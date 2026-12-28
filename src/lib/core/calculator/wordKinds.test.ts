@@ -41,6 +41,12 @@ describe('the table of word kinds', () => {
     expect(seen).toBeGreaterThan(400);
   });
 
+  it('5h-06: Q256 of cycle 209 is a factor of the pitch, and a distance in the other cycles', () => {
+    const kinds = (dialect: string, code: string) => WORD_KIND_TABLES[dialect].filter((row) => row.codes?.includes(code) && row.words.includes('Q256')).map((row) => row.kind);
+    expect([kinds('heidenhain', 'CYCL DEF 209'), kinds('heidenhain-iso', 'G209')]).toEqual([['factor'], ['factor']]);
+    for (const code of ['CYCL DEF 203', 'CYCL DEF 205', 'CYCL DEF 264', 'G203']) expect(kinds('heidenhain', code), code).toEqual(['length']);
+  });
+
   it('has sorted every Q parameter of the Heidenhain cycles it knows', () => {
     const rows = WORD_KIND_TABLES.heidenhain.filter((row) => row.codes !== undefined && row.words !== 'axes' && row.words !== 'all' && row.words.some((word) => /^Q\d/.test(word)));
     const codes = rows[0].codes!;

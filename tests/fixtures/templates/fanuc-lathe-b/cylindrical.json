@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "fanuc-lathe-b",
+  "profile": "fanuc-lathe",
+  "template": "cylindrical",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G90 G94 G40 G0 X54. Z-20. C0.\nN120 G91 G1 G18 Z0. C0. F200.\nN130 G90\nN140 G7.1 C25.\nN150 (FEED IN, CONTOUR IN Z AND C, FEED OUT)\nN160 G7.1 C0\nN170 G0 X54.\nN180 G18 G95"
+}

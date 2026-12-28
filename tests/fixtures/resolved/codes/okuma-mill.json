@@ -1578,7 +1578,7 @@
     },
     {
       "code": "G87",
-      "description": "Goes down beside the wall to the R level below the bore, moves in and feeds up to Z. It is the only cycle whose R lies below Z. The shift is required. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. With M54 the tool goes back to the start point, not to the R level; M53 goes to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
+      "description": "Goes down beside the wall to the R level below the bore, moves in and feeds up to Z. It is the only cycle whose R lies below Z. The shift is required. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. With M54 the tool goes back to the start point, not to the R level; M53 goes to the level of G71. The manual lists M52 for it in one place and rules it out in another, so do not count on M52 here. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "group": "cycle",
       "label": "Back boring",
       "modal": true,
@@ -3934,6 +3934,50 @@
       "group": "nonmodal",
       "label": "Set the count of a multi-turn table back",
       "review": "pending"
+    },
+    {
+      "code": "G445",
+      "description": "gEdit leaves the positions alone from here to the end of the program: the end should be G444. The table of the programming manual that names it is hard to read, so check the number on the machine. It does not describe the words. The manual of the lathe control does: TFA=, TFB= and TFC= are how far the A, B and C axis may correct towards plus, TFP=, TFQ= and TFR= towards minus, and G445 and G444 each stand in a block without a move.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "postureComp",
+      "label": "Correction for the tool posture on",
+      "review": "pending",
+      "verify": true,
+      "wordsAreData": true
+    },
+    {
+      "code": "G453",
+      "description": "gEdit leaves the positions alone from here to the end of the program: the end should be G452. The table of the programming manual that names it is hard to read, so check the number on the machine. It does not describe its words.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "geometryComp",
+      "label": "Geometric error correction, reference-point mode on",
+      "review": "pending",
+      "verify": true,
+      "wordsAreData": true
+    },
+    {
+      "code": "G467",
+      "description": "It moves the rotary axes. gEdit leaves the positions alone from here to the end of the program: the end should be G468. The table of the programming manual that names it is hard to read, so check the number on the machine. It does not describe its words.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "inclinedPlane",
+      "label": "Tilted plane: turn the tool axis to it",
+      "review": "pending",
+      "verify": true,
+      "wordsAreData": true
+    },
+    {
+      "code": "G469",
+      "description": "gEdit leaves the positions alone from here to the end of the program: the end should be G468. The table of the programming manual that names it is hard to read, so check the number on the machine. It does not describe its words.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "inclinedPlane",
+      "label": "Tilted plane on",
+      "review": "pending",
+      "verify": true,
+      "wordsAreData": true
     },
     {
       "call": true,
@@ -7096,7 +7140,7 @@
         "code:G3",
         "code:MODIN"
       ],
-      "description": "Clears a rectangular pocket in passes back and forth. FA and FB count in this block only. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
+      "description": "Clears a rectangular pocket in passes back and forth. FA and FB count in this block only. The last round takes 1 mm off the sides. The tool goes straight down into the material. The short side has to be longer than the cutter diameter plus twice K plus 7 mm, or the control stops with an alarm. At the end the tool stands away from the walls. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
       "group": "cycle",
       "label": "Pocket, back and forth",
       "params": [
@@ -7189,7 +7233,7 @@
         "code:G3",
         "code:MODIN"
       ],
-      "description": "Clears a rectangular pocket in a spiral. FA and FB count in this block only. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
+      "description": "Clears a rectangular pocket in a spiral. FA and FB count in this block only. The tool goes straight down into the material. The short side has to be longer than the cutter diameter plus twice K plus 5 mm, or the control stops with an alarm. At the end the tool stands away from the walls. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
       "group": "cycle",
       "label": "Pocket, spiral",
       "params": [
@@ -7282,7 +7326,7 @@
         "code:G3",
         "code:MODIN"
       ],
-      "description": "Mills around the outside of a rectangle. The full depth is reached in one infeed. FA counts in this block only. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
+      "description": "Mills around the outside of a rectangle. The full depth is reached in one infeed. FA counts in this block only. At the end the tool does not move away from the wall. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
       "group": "cycle",
       "label": "Mill around the outside",
       "params": [
@@ -7369,7 +7413,7 @@
         "code:G3",
         "code:MODIN"
       ],
-      "description": "Mills around the inside of a rectangle. The full depth is reached in one infeed. FA counts in this block only. Twice the sum of the radius offset, Q and 5 mm has to be smaller than the shorter side. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
+      "description": "Mills around the inside of a rectangle. The full depth is reached in one infeed. FA counts in this block only. Twice the sum of the radius offset, Q and 5 mm has to be smaller than the shorter side. At the end the tool stands 5 mm off the walls. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
       "group": "cycle",
       "label": "Mill around the inside",
       "params": [
@@ -7473,7 +7517,7 @@
     {
       "call": true,
       "code": "MODIN",
-      "description": "Runs the named program after every following move, until MODOUT ends it. Calls can be nested eight deep. A move in the MODIN block itself is not made.",
+      "description": "Runs the named program after every following move, until MODOUT ends it; the MODOUT has to stand in the same program. Calls can be nested eight deep. A move in the MODIN block itself is not made.",
       "group": "subprogram",
       "label": "Modal subprogram call",
       "modal": true,
@@ -7500,7 +7544,7 @@
     },
     {
       "code": "MODOUT",
-      "description": "Ends the last MODIN call.",
+      "description": "Ends the last MODIN call that is still open. It has to stand in the same program as that MODIN.",
       "group": "subprogram",
       "label": "End the modal subprogram call",
       "modal": true,
@@ -9192,12 +9236,30 @@
       "review": "pending"
     },
     {
-      "body": "{{N}}G85 {{x}} {{y}} Z{{z}} R{{r}} {{p}} F{{f}} {{fa}} {{ret}}\n{{N}}G80",
+      "body": "{{N}}{{code}} {{x}} {{y}} Z{{z}} R{{r}} {{p}} F{{f}} {{fa}} {{ret}}\n{{N}}G80",
       "description": "Feeds to the bottom and back out to the R level. Add more hole positions between the cycle block and G80; each one makes another hole. G80 also stops the spindle. Feed per minute: G94 has to be in force. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
       "group": "Drilling",
       "id": "boring",
-      "label": "Boring, feed out (G85)",
+      "label": "Boring, feed out (G85, G89)",
       "params": [
+        {
+          "choices": [
+            {
+              "label": "G85",
+              "value": "G85"
+            },
+            {
+              "label": "G89",
+              "value": "G89"
+            }
+          ],
+          "default": "G85",
+          "help": "Both work the same way on this control.",
+          "id": "code",
+          "label": "Code",
+          "required": true,
+          "type": "choice"
+        },
         {
           "decimals": "min1",
           "default": "15",
@@ -9292,6 +9354,184 @@
           "label": "Return after each hole",
           "required": true,
           "type": "choice"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G86 {{x}} {{y}} Z{{z}} R{{r}} {{p}} F{{f}} {{ret}}\n{{N}}G80",
+      "description": "Feeds to the bottom, stops the spindle, goes out at rapid and starts the spindle again. The tool stays at the wall on the way out and can leave a line, so it suits roughing. Where holes lie close together, write a G4 between them, so that the spindle gets its speed back. Add more hole positions before G80, which also stops the spindle. The spindle has to turn clockwise, and G94 has to be in force. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
+      "group": "Drilling",
+      "id": "boring-rapid-out",
+      "label": "Boring, spindle stop and rapid out (G86)",
+      "params": [
+        {
+          "decimals": "min1",
+          "default": "15",
+          "help": "Leave empty to drill where the tool stands.",
+          "id": "x",
+          "label": "Hole position X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "15",
+          "id": "y",
+          "label": "Hole position Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-20",
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "3",
+          "help": "Where the feed starts; the tool comes down to it at rapid. It is a height, not a clearance.",
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "help": "Leave empty for none.",
+          "id": "p",
+          "label": "Dwell at the bottom (s)",
+          "max": 99999.999,
+          "min": 0.001,
+          "prefix": "P",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "110",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 24000,
+          "min": 0.1,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "Back to the R level (M54)",
+              "value": "M54"
+            },
+            {
+              "label": "Back to the G71 level (M53)",
+              "value": "M53"
+            },
+            {
+              "label": "Up to the travel limit (M52)",
+              "value": "M52"
+            }
+          ],
+          "default": "M54",
+          "help": "M53 needs a G71 Z before it. M52 counts for this block only.",
+          "id": "ret",
+          "label": "Return after each hole",
+          "required": true,
+          "type": "choice"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G87 {{x}} {{y}} Z{{z}} R{{r}} Q{{q}} {{p}} F{{f}} M54\n{{N}}G80",
+      "description": "Cuts upwards from below: the tool stops at a fixed angle, moves aside by Q, goes down through the bore to R, moves back and feeds up to Z. Stand clear above the part first: the tool goes back to that height (M54). M54 stays on; write M53 again if the program uses it. Try it in the air: a setting decides the direction of the shift, and Q needs Z as cycle axis. G80 stops the spindle. Needs M3 and G94. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
+      "group": "Drilling",
+      "id": "back-boring",
+      "label": "Back boring (G87)",
+      "params": [
+        {
+          "decimals": "min1",
+          "default": "15",
+          "help": "Leave empty to drill where the tool stands.",
+          "id": "x",
+          "label": "Hole position X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "15",
+          "id": "y",
+          "label": "Hole position Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-20",
+          "help": "Above the R level: the tool cuts upwards.",
+          "id": "z",
+          "label": "End of the cut (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-45",
+          "help": "Where the cut starts, below the part of the bore to be cut. The tool comes down to it at rapid, beside the wall.",
+          "id": "r",
+          "label": "R level below the bore (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "5",
+          "help": "Without a sign. The machine's settings give the direction. With the shift the bar has to fit through the bore.",
+          "id": "q",
+          "label": "Shift off the wall (Q)",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "help": "Leave empty for none.",
+          "id": "p",
+          "label": "Dwell at the end of the cut (s)",
+          "max": 99999.999,
+          "min": 0.001,
+          "prefix": "P",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "60",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 24000,
+          "min": 0.1,
+          "required": true,
+          "type": "number"
         }
       ],
       "review": "pending"
@@ -9460,6 +9700,112 @@
           "min": 1,
           "required": true,
           "type": "integer"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}{{kind}} {{x}} {{y}} I{{i}} J{{j}} K{{k}} P{{p}} {{q}} {{r}}",
+      "description": "Two grids of the same size, the second one shifted against the first, for holes in staggered rows. K and P count the spacings, not the holes: K4 and P3 make two grids of 5 by 4 places. Write it after the block of a drilling cycle, before G80. The reference point gets no hole from the pattern: the cycle block drills one at its own position. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
+      "group": "Hole patterns",
+      "id": "double-grid",
+      "label": "Double hole grid (DGRDX, DGRDY)",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "Rows along X (DGRDX)",
+              "value": "DGRDX"
+            },
+            {
+              "label": "Rows along Y (DGRDY)",
+              "value": "DGRDY"
+            }
+          ],
+          "default": "DGRDX",
+          "id": "kind",
+          "label": "Order of the holes",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "min1",
+          "default": "50",
+          "help": "Leave empty for the position where the tool stands.",
+          "id": "x",
+          "label": "Reference corner X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "40",
+          "id": "y",
+          "label": "Reference corner Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "18",
+          "id": "i",
+          "label": "Spacing in X (I)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "14",
+          "id": "j",
+          "label": "Spacing in Y (J)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 4,
+          "id": "k",
+          "label": "Number of spacings in X (K)",
+          "max": 9999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "default": 3,
+          "id": "p",
+          "label": "Number of spacings in Y (P)",
+          "max": 9999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "min1",
+          "help": "With its sign. Empty: half of the spacing I.",
+          "id": "q",
+          "label": "Shift of the second grid in X (Q)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Q",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "help": "With its sign; not the R level of the cycle. Empty: half of the spacing J.",
+          "id": "r",
+          "label": "Shift of the second grid in Y (R)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "R",
+          "type": "number"
         }
       ],
       "review": "pending"
@@ -9669,6 +10015,325 @@
       "review": "pending"
     },
     {
+      "body": "{{N}}{{kind}} {{x}} {{y}} Z{{z}} I{{i}} J{{j}} {{k}} {{p}} {{q}} R{{r}} D{{d}} F{{f}} {{fa}} {{fb}}",
+      "description": "Clears a rectangular pocket; the control works out the paths from the radius offset D. The tool goes straight down, so it has to cut over its centre, or drill a hole there first. Afterwards it stands in the pocket away from the walls: go up with a block of your own before you move in X or Y. The spindle has to turn clockwise and stays on. End a drilling cycle and radius compensation first. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
+      "group": "Milling",
+      "id": "pocket",
+      "label": "Rectangular pocket (PMIL, PMILR)",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "Back and forth, with a last round (PMIL)",
+              "value": "PMIL"
+            },
+            {
+              "label": "Spiral (PMILR)",
+              "value": "PMILR"
+            }
+          ],
+          "default": "PMIL",
+          "help": "The short side has to be longer than the cutter diameter plus twice K plus 7 mm (PMIL) or 5 mm (PMILR), or the control stops with an alarm. The allowance K has to be smaller than Z without its sign.",
+          "id": "kind",
+          "label": "Path",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "min1",
+          "default": "15",
+          "help": "Leave empty for the position where the tool stands.",
+          "id": "x",
+          "label": "Corner X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "10",
+          "id": "y",
+          "label": "Corner Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-12",
+          "id": "z",
+          "label": "Pocket bottom (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "80",
+          "help": "With its sign.",
+          "id": "i",
+          "label": "Length in X from the corner (I)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "40",
+          "help": "With its sign.",
+          "id": "j",
+          "label": "Length in Y from the corner (J)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "0.3",
+          "help": "Smaller than Z without its sign, or the control stops with an alarm. Leave empty for none.",
+          "id": "k",
+          "label": "Allowance that stays (K)",
+          "max": 99999.999,
+          "min": 0,
+          "prefix": "K",
+          "type": "number"
+        },
+        {
+          "default": 65,
+          "help": "Of the cutter diameter. Empty: 70.",
+          "id": "p",
+          "label": "Width of cut in per cent (P)",
+          "max": 100,
+          "min": 1,
+          "prefix": "P",
+          "type": "integer"
+        },
+        {
+          "decimals": "min1",
+          "default": "4",
+          "help": "Counted from the R level. Leave empty for one pass.",
+          "id": "q",
+          "label": "Depth of each pass (Q)",
+          "max": 99999.999,
+          "min": 0.001,
+          "prefix": "Q",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "4",
+          "help": "Absolute height above the raw surface. The tool goes down to it at rapid.",
+          "id": "r",
+          "label": "Rapid level (R)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 1,
+          "help": "The control takes the cutter radius from it.",
+          "id": "d",
+          "label": "Radius offset number (D)",
+          "max": 9999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "min1",
+          "default": "600",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 24000,
+          "min": 0.1,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "help": "From the R level down to 1 mm above the last depth. Empty: four times F.",
+          "id": "fa",
+          "label": "Feed down to the depth (mm/min)",
+          "max": 24000,
+          "min": 0.1,
+          "prefix": "FA=",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "80",
+          "help": "Empty: a quarter of F.",
+          "id": "fb",
+          "label": "Feed into the material (mm/min)",
+          "max": 24000,
+          "min": 0.1,
+          "prefix": "FB=",
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}{{kind}} {{x}} {{y}} Z{{z}} I{{i}} J{{j}} {{k}} {{p}} Q{{q}} R{{r}} D{{d}} F{{f}} {{fa}}",
+      "description": "Takes the stock off the sides of a rectangle, outside or inside, at the full depth in one go; the control works out the paths from the radius offset D. RMILI needs a pocket that is hollow already. After RMILO the tool still touches the wall: move away with a block of your own. The spindle has to turn clockwise and stays on. End a drilling cycle and radius compensation first. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
+      "group": "Milling",
+      "id": "rim",
+      "label": "Mill around a rectangle (RMILO, RMILI)",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "Around the outside (RMILO)",
+              "value": "RMILO"
+            },
+            {
+              "label": "Around the inside (RMILI)",
+              "value": "RMILI"
+            }
+          ],
+          "default": "RMILO",
+          "help": "RMILI: the short side has to be longer than twice the sum of cutter radius, stock Q and 5 mm. The allowance K has to be smaller than Z without its sign.",
+          "id": "kind",
+          "label": "Where the tool cuts",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "min1",
+          "default": "15",
+          "help": "Leave empty for the position where the tool stands.",
+          "id": "x",
+          "label": "Corner X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "10",
+          "id": "y",
+          "label": "Corner Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-10",
+          "id": "z",
+          "label": "Finished depth (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "90",
+          "help": "Of the finished rectangle. With its sign.",
+          "id": "i",
+          "label": "Length in X from the corner (I)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "60",
+          "help": "Of the finished rectangle. With its sign.",
+          "id": "j",
+          "label": "Length in Y from the corner (J)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "0.2",
+          "help": "Smaller than Z without its sign, or the control stops with an alarm. Leave empty for none.",
+          "id": "k",
+          "label": "Allowance that stays (K)",
+          "max": 99999.999,
+          "min": 0,
+          "prefix": "K",
+          "type": "number"
+        },
+        {
+          "default": 65,
+          "help": "Of the cutter diameter. Empty: 70.",
+          "id": "p",
+          "label": "Width of cut in per cent (P)",
+          "max": 100,
+          "min": 1,
+          "prefix": "P",
+          "type": "integer"
+        },
+        {
+          "decimals": "min1",
+          "default": "3",
+          "help": "Per side; at least as much as the allowance K. It is not a depth.",
+          "id": "q",
+          "label": "Stock at the sides (Q)",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "4",
+          "help": "Absolute height above the raw surface. The tool goes down to it at rapid.",
+          "id": "r",
+          "label": "Rapid level (R)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 1,
+          "help": "The control takes the cutter radius from it.",
+          "id": "d",
+          "label": "Radius offset number (D)",
+          "max": 9999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "min1",
+          "default": "500",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 24000,
+          "min": 0.1,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "help": "The tool goes down to the full depth in one go, beside the stock. Empty: four times F.",
+          "id": "fa",
+          "label": "Feed down to the depth (mm/min)",
+          "max": 24000,
+          "min": 0.1,
+          "prefix": "FA=",
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
       "body": "{{N}}M9\n{{N}}G0 G16 H0 Z{{z}}\n{{N}}M5\n{{N}}{{stop}}",
       "description": "Coolant off, retract in machine coordinates, spindle off and an optional stop. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
       "group": "Tool change",
@@ -9785,6 +10450,77 @@
           "min": 1,
           "prefix": "Q",
           "type": "integer"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}MODIN {{prog}} {{q}}\n{{N}}G0 X{{x1}} Y{{y1}}\n{{N}}G0 X{{x2}} Y{{y2}}\n{{N}}MODOUT",
+      "description": "Runs a subprogram after every move between the two codes, also after a move of Z alone. Add a line for each further place. Let the subprogram end at the point and the height where it started. A move in the MODIN block itself is not made. MODOUT has to stand in the same program as its MODIN. A drilling cycle inside the subprogram needs its G80 before RTS. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
+      "group": "Subprograms",
+      "id": "subprogram-after-moves",
+      "label": "Subprogram at several places (MODIN, MODOUT)",
+      "params": [
+        {
+          "charset": "okuma-program",
+          "default": "2000",
+          "help": "At most four characters after O: digits only, or a letter, then letters and digits. Exactly as the subprogram is named (O100 and O0100 are two names).",
+          "id": "prog",
+          "label": "Subprogram name (O)",
+          "maxLength": 4,
+          "prefix": "O",
+          "required": true,
+          "type": "text",
+          "uppercase": true
+        },
+        {
+          "help": "Empty: once.",
+          "id": "q",
+          "label": "How often it runs at each place",
+          "max": 9999,
+          "min": 1,
+          "prefix": "Q",
+          "type": "integer"
+        },
+        {
+          "decimals": "min1",
+          "default": "20",
+          "id": "x1",
+          "label": "Place 1: X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "15",
+          "id": "y1",
+          "label": "Place 1: Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "80",
+          "id": "x2",
+          "label": "Place 2: X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "15",
+          "id": "y2",
+          "label": "Place 2: Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
         }
       ],
       "review": "pending"

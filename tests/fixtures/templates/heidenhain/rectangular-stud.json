@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "rectangular-stud",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 256 RECTANGULAR STUD ~\n    Q218=60 ;LENGTH ~\n    Q424=74 ;STOCK LENGTH ~\n    Q219=40 ;WIDTH ~\n    Q425=54 ;STOCK WIDTH ~\n    Q220=5 ;CORNER RADIUS ~\n    Q368=0 ;SIDE ALLOWANCE ~\n    Q224=0 ;ROTATION ~\n    Q367=0 ;STUD POSITION ~\n    Q207=500 ;MILLING FEED ~\n    Q351=+1 ;CLIMB OR CONVENTIONAL ~\n    Q201=-10 ;DEPTH ~\n    Q202=5 ;INFEED ~\n    Q206=150 ;PLUNGE FEED ~\n    Q200=2 ;CLEARANCE ~\n    Q203=0 ;SURFACE ~\n    Q204=50 ;2ND CLEARANCE ~\n    Q370=1 ;PATH OVERLAP ~\n    Q437=0 ;APPROACH\n6 L X+50 Y+50 R0 FMAX M99"
+}

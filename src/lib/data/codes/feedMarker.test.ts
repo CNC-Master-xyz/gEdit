@@ -76,8 +76,13 @@ const NOT_A_FEED: Record<string, string> = {
   // D7.7: Z is the plane where the feed starts, J multiplies the feed that is in force.
   ...Object.fromEntries(['G81', 'G82', 'G83', 'G84', 'G85', 'G86', 'G87', 'G88'].map((code) => [`fagor-8065 ${code} Z`, 'a position'])),
   'fagor-8065 G84 J': 'a factor, it follows the feed',
+  // 5h-06: how far in front of the last peck the feed starts, and the way out of the hole.
+  'fagor-8065 G82 C': 'a distance',
+  'fagor-8065 G86 R': 'a choice',
   // D7.4: after M103 the F is the share of the last feed used when plunging (TNC 640 DIN/ISO p. 231).
   'heidenhain-iso M103 F': 'a percentage, it follows the feed',
+  // 5h-06: the grooving cycles: the share of the feed when the full width plunges.
+  ...Object.fromEntries(['G860', 'G861', 'G862', 'G870', 'G871', 'G872'].map((code) => [`heidenhain-iso ${code} Q511`, 'a percentage, it follows the feed'])),
   'heidenhain M103 F': 'a percentage, it follows the feed',
 };
 
@@ -118,12 +123,15 @@ describe('the feed marker (T210)', () => {
     for (const [dialect, , param] of params()) if (param.unit === 'feed') counts[dialect] = (counts[dialect] ?? 0) + 1;
     expect(counts).toEqual({
       // 5h-18: with the F of G5 and G5.1: the feed stays in force after the block (B-63534EN-02 p. 537).
-      fanuc: 17,
-      // D7.7: the feeds of the hole patterns, of G145 and the like.
-      'fagor-8065': 10,
+      // 5h-06: with the feed at the end point (Q of G2.3 and G3.3) and the feed of the cuts in depth (R of G75, G77 and G79).
+      fanuc: 22,
+      // D7.7: the feeds of the hole patterns, of G145 and the like. 5h-06: G160 to G162 have no F.
+      'fagor-8065': 7,
       'fanuc-lathe': 17,
       'fanuc-lathe-b': 10,
-      heidenhain: 91,
+      // 5h-06: the feeds of 27, 28, 29, 39, 272 to 276 and the F of FUNCTION TCPM.
+      // 5h-31, 5h-33: those of the gear cycles 286 and 287, of 292 and of the turning cycles.
+      heidenhain: 182,
       // Owner 2026-10-30: G181, G182, G183 and G189 moved to feedPerMin (LG33-019-R22 p.210).
       // Control help round: the F of G178, G179 and G298, the driven-tool tapping cycles.
       // D7.2: the Haas and Mazak cycle feeds, in their own files.
@@ -135,11 +143,14 @@ describe('the feed marker (T210)', () => {
       brother: 45,
       // D7.4: the cycle feeds, the feeds of G24, G25 and G26, and the approach feeds. G60 names
       // its feeds in the text only: the manuals number its words in two ways.
-      'heidenhain-iso': 144,
-      okuma: 12,
+      // 5h-06: with the feeds of the turning, dressing and grinding cycles. 5h-31: of G272 to G276, G286, G287 and G292.
+      'heidenhain-iso': 231,
+      // 5h-06: the F of G107 and G108.
+      okuma: 14,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
       'okuma-mill': 27,
-      sinumerik: 45,
+      // 5h-06: with the feed of CYCLE940.
+      sinumerik: 46,
     });
   });
 
@@ -154,7 +165,8 @@ describe('the feed marker (T210)', () => {
     expect(unit('fanuc', 'G81', 'F')).toBe('feed');
     expect(unit('fanuc', 'G81', 'R')).toBeUndefined();
     expect(unit('okuma', 'G101', 'F')).toBe('feedPerMin');
-    for (const code of ['G181', 'G182', 'G183', 'G189']) expect(unit('okuma', code, 'F'), code).toBe('feedPerMin');
+    for (const code of ['G181', 'G182', 'G183', 'G189', 'G190', 'G191', 'G296', 'G297']) expect(unit('okuma', code, 'F'), code).toBe('feedPerMin');
+    expect(unit('okuma', 'G190', 'E')).toBe('feedPerMin');
     expect(unit('okuma', 'G184', 'F')).toBe('feed');
     expect(unit('okuma', 'G84', 'FA')).toBe('feed');
   });

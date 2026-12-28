@@ -159,7 +159,7 @@ writes a block N130 as well.* The template is still inserted; renumber or move i
 
 Some templates name their own blocks: the Fanuc lathe *Roughing and finishing* writes
 `G71 P… Q…` and `G70 P… Q…` and numbers the first and last contour block with those numbers;
-the Okuma *LAP roughing and finishing* names its contour (`NLAP1 G81` … `G85 NLAP1`). The
+the Okuma *LAP roughing and finishing* (along Z and on the face) names its contour (`NLAP1 G81` … `G85 NLAP1`). The
 control allows each such number or name **once in a program**: with two `N100`, the cycle
 roughs along whichever contour it finds. So:
 
@@ -423,7 +423,7 @@ The star on a row is the [favourite](#favourites).
   cannot be reordered.
 
 **System B.** If the selected built-in template has a different version for another
-G-code system (six templates of the Fanuc lathe in system B, [What ships](#what-ships)), the manager
+G-code system (fourteen templates of the Fanuc lathe in system B, [What ships](#what-ships)), the manager
 says so, on that template only: *G-code system B documents use their own version of this template (fanuc-lathe-b).*
 
 **The editor.** Selecting a template of yours shows what it is made of:
@@ -644,8 +644,7 @@ of it, and a template of yours does not need it.
 
 ## What ships
 
-gEdit ships 257 built-in templates, every one marked *Review pending*. Heidenhain DIN/ISO and Fagor have
-none. The names are as the
+gEdit ships 355 built-in templates, every one marked *Review pending*. The names are as the
 Insert panel shows them. Bold are the ones shown first in their group, the others follow them.
 The panel files them under the headings *Program*, *Tool change*, *Drilling*, *Tapping*,
 *Threading*, *Turning*, *Milling*, *Patterns* (holes on a line or a circle), *Moves*,
@@ -654,29 +653,32 @@ control has templates for them.
 
 | Control | Templates |
 |---|---|
-| **Fanuc mill** | **Program start**, **Tool change**, **Drilling (G81)**, Drilling with dwell (G82), Peck drilling (G83), Chip-breaking drilling (G73), Rigid tapping (G84), Rigid tapping, left-hand (G74), Boring (G85), Fine boring (G76), Boring with spindle stop (G86), Boring with dwell (G89), Set a work offset (G10 L2), Set an extended work offset (G10 L20), Local zero point (G52), Rotate a contour (G68, G69), Tilted working plane (G68.2, G53.1), Subprogram call (M98), Tool end, **Program end** |
-| **Haas milling** | **Program start**, **Tool change**, **Drilling (G81)**, Drilling with dwell (G82), Peck drilling (G83), Chip-breaking drilling (G73), Tapping (G84), Tapping, left-hand (G74), Boring (G85), Fine boring (G76), Boring with spindle stop (G86), Boring with dwell (G89), Select a work offset (G54 to G129), Select an extra work offset (G154), Local zero point (G52), Rotate a contour (G68, G69), Five-axis drilling along the tool (G161), Subprogram call (M98), Tool end, **Program end**, Peck drilling, pecks getting smaller (G83), Chip-breaking drilling with full retract (G73), Back boring (G77), Bolt circle (G70), Holes on part of a circle (G71), Holes on a line (G72), Mill a circle (G13), Circular pocket (G13), Pocket with a free contour (G150), Engrave text (G47), Scale a contour (G51, G50), Mirror a contour (G101, G100), Rigid tapping at an angle (G184), Local subprogram call (M97), Smoothness (G187), Limit the look-ahead (G103), Ask the operator (M109) |
-| **Mazak EIA/ISO milling** | **Program start**, **Tool change with next tool (M6)**, **Drilling (G81)**, Drilling with dwell (G82), Peck drilling (G83), Chip-breaking drilling (G73), Tapping (G84), Tapping, left-hand (G74), Reaming or boring (G85), Fine boring (G76), Boring with spindle stop (G86), Boring with dwell (G89), Set a work offset (G10 L2), Set an extended work offset (G10 L20), Local zero point (G52), Rotate a contour (G68, G69), Tilted working plane (G68.2, G53.1), Subprogram call by number (M98), Tool end, **Program end**, Empty the spindle (T0 T0 M6), Tool length offset (G43), Tool tip point control by rotary axes (G43.4), Tool tip point control by tool direction (G43.5), Synchronous tapping (G84.2, G84.3), Chamfer round a hole (G71.1, G72.1), Spot face from behind (G77), Holes on a full circle (G34.1), Holes on a line (G35), Holes on an arc (G36), Holes on a grid (G37.1), Subprogram call by name (M98), Repeat a part of this program (M98 H), Go on with another program (M998), High-speed machining mode (G5 P2), Geometry compensation with tolerance (G61.1), Machining quality (M821 to M830), Dynamic offset on a turning table (G54.2), Turn the work coordinate system (G92.5), Tilted plane by roll, pitch and yaw (G68.2 P1), Helix with several turns (G2, G3 with P), Measure the tool length (G37), Spindle speed limits (G92 S Q) |
-| **Brother milling** | **Program start**, **Tool change (G100)**, **Drilling (G81)**, Drilling with dwell (G82), Peck drilling (G83), Chip-breaking drilling (G73), Tapping (G77), Tapping, left-hand (G78), Boring (G85), Fine boring (G76), Boring with spindle stop (G86), Boring with dwell (G89), Set a work offset (G10 L2), Set an extra work offset (G10 L20), Local zero point (G52), Rotate a contour (G68, G69), Mirror a contour (G51.1, G50.1), Subprogram call (M98), Tool end, **Program end**, Tool change with the next tool in the block (G100 L), Drilling, slow entry and exit (G81), Peck drilling, pecks getting smaller (G83), Tapping in steps (G77, G78), Holes on a circle (G36), Holes on a line (G37), Hole grid (G39), Mill a circle inside (G13), High-accuracy mode (M260), Subprogram in this file (M98 H) |
-| **Fanuc lathe** | **Program start**, **Tool start**, **Roughing and finishing (G71, G70)**, Face roughing and finishing (G72, G70), Pattern repeating and finishing (G73, G70), **Threading (G76)**, Threading pass by pass (G92), Grooving (G75), Face grooving or drilling (G74), Drilling on the face (G83), Rigid tapping on the face (G84), Drilling on the side (G87), Tool end, **Program end**, Subprogram call (M98). Under G-code system B, *Program start*, *Tool start*, *Threading pass by pass (G78)*, *Drilling on the face (G83)*, *Rigid tapping on the face (G84)* and *Drilling on the side (G87)* are versions of their own |
-| **Mazak EIA/ISO, series T** | **Program start**, **Tool change, upper turret (M6)**, Tool change, lower turret, Two turrets in one file (G109), **Roughing and finishing (G71, G70)**, Face roughing and finishing (G72, G70), Pattern repeating and finishing (G73, G70), **Threading (G76)**, Threading pass by pass (G92), Grooving (G75), Face grooving or drilling (G74), Drilling on the face (G83), Synchronous tapping on the face (G84.2), Drilling on the side (G87), Synchronous tapping on the side (G88.2), Tool end, **Program end**, Subprogram call (M98) |
-| **Heidenhain Klartext** | **Program start**, **Tool call**, **Drilling (cycle 200)**, Universal drilling (cycle 203), Reaming (cycle 201), Boring (cycle 202), Universal deep-hole drilling (cycle 205), Rigid tapping (cycle 207), Tapping with a floating holder (cycle 206), Centering (cycle 240), Bore milling (cycle 208), Thread milling (cycle 262), Rectangular pocket (cycle 251), Circular pocket (cycle 252), Slot (cycle 253), Face milling (cycle 233), Point pattern on a circle (cycle 220), Point pattern on lines (cycle 221), Straight move (L), Circle around a centre (CC, C), Datum shift (TRANS DATUM AXIS), Cancel the datum shift (TRANS DATUM RESET), Tilt the working plane (PLANE SPATIAL), Cancel the tilt (PLANE RESET), Subprogram (LBL, LBL 0), Call a subprogram (CALL LBL), Repeat a program section (LBL, CALL LBL REP), Program stop, **Program end** |
-| **Okuma lathe** | **Program start**, **Tool start**, Face drilling (G74), Tapping with the turning spindle (G77, G78), Threading (G71), Threading on the face (G72), LAP roughing and finishing (G85, G87), Grooving (G73), Driven-tool drilling (G181), Driven-tool deep-hole drilling (G183), Driven-tool tapping (G184), Driven-tool synchronized tapping (G178, G179), Tool end, **Program end**, Subprogram call (CALL), Subprogram frame (O, RTS) |
-| **Okuma machining centre** | **Program start**, **Tool change**, Work coordinate system (G15), **Retract in machine coordinates (G16 H0)**, Move to a fixed machine position (G30), Local shift and rotation (G11, G10), Tool length compensation (G56), Tool length compensation off (G53), Cutter radius compensation (G41, G42, G40), Arc with centre and with radius (G2, G3), Helix (G2, G3), Dwell (G4), **Drilling (G81)**, Peck drilling with chip break (G73), Deep-hole drilling (G83), Deep-hole drilling with short and full retracts (G83 I J), Tapping (G84), Tapping, left-hand (G74), Fine boring (G76), Boring, feed out (G85), Return level for M53 (G71), Bolt circle (BHC), Hole grid (GRDX), Hole line (LAA), Face a rectangle (FMILR, FMILF), Tool end, **Program end**, Subprogram call (CALL), Subprogram frame (O, RTS), Conditional jump (IF) |
-| **Sinumerik turning** | **Program start**, **Tool start**, Stock removal (CYCLE95), Grooving (CYCLE93), Parting off (CYCLE92), Thread turning (CYCLE99), Thread turning, older controls (CYCLE97), Tool end, **Program end** |
-| **Sinumerik milling** | **Program start**, **Tool change**, **Drilling (CYCLE81)**, Drilling with dwell (CYCLE82), Deep-hole drilling (CYCLE83), Reaming (CYCLE85), Boring with an oriented stop (CYCLE86), Rigid tapping (CYCLE84), Tapping with a compensating chuck (CYCLE840), Row of holes (HOLES1), Bolt circle (HOLES2), Rectangular pocket (POCKET3), Circular pocket (POCKET4), Face milling (CYCLE61), Swivel the working plane (CYCLE800), Offset and rotation (TRANS, AROT), **Program end** |
+| **Fanuc mill** | **Program start**, **Tool change**, Look-ahead on and off (G5.1 Q1, Q0), **Drilling (G81)**, Drilling with dwell (G82), Peck drilling (G83), Chip-breaking drilling (G73), Rigid tapping (G84), Rigid tapping, left-hand (G74), Boring (G85), Fine boring (G76), Boring with spindle stop (G86), Boring with dwell (G89), Back boring (G87), Holes on a circle (G16), Set a work offset (G10 L2), Set an extended work offset (G10 L20), Set a tool offset (G10 L10 to L13), Local zero point (G52), Rotate a contour (G68, G69), Mirror a contour (G51.1, G50.1), Tilted working plane (G68.2, G53.1), Tool centre point control (G43.4, G49), Contour on a cylinder (G7.1), Subprogram call (M98), Subprogram frame (O, M99), Macro call with values (G65), Tool end, **Program end** |
+| **Haas milling** | **Program start**, **Tool change**, **Drilling (G81)**, Drilling with dwell (G82), Peck drilling (G83), Chip-breaking drilling (G73), Tapping (G84), Tapping, left-hand (G74), Boring (G85), Fine boring (G76), Boring with spindle stop (G86), Boring with dwell (G89), Back boring (G77), Bolt circle (G70), Select a work offset (G54 to G129), Select an extra work offset (G154), Local zero point (G52), Rotate a contour (G68, G69), Mirror a contour (G101, G100), Five-axis drilling along the tool (G161), Subprogram call (M98), Subprogram frame (O, M99), Tool end, **Program end**, Peck drilling, pecks getting smaller (G83), Chip-breaking drilling with full retract (G73), Holes on part of a circle (G71), Holes on a line (G72), Mill a circle (G13), Circular pocket (G13), Pocket with a free contour (G150), Engrave text (G47), Scale a contour (G51, G50), Rigid tapping at an angle (G184), Local subprogram call (M97), Smoothness (G187), Limit the look-ahead (G103), Ask the operator (M109) |
+| **Mazak EIA/ISO milling** | **Program start**, **Tool change with next tool (M6)**, **Drilling (G81)**, Drilling with dwell (G82), Peck drilling (G83), Chip-breaking drilling (G73), Tapping (G84), Tapping, left-hand (G74), Reaming or boring (G85), Fine boring (G76), Boring with spindle stop (G86), Boring with dwell (G89), Holes on a full circle (G34.1), Set a work offset (G10 L2), Set an extended work offset (G10 L20), Set a tool offset (G10 L10 to L13), Local zero point (G52), Rotate a contour (G68, G69), Mirror a contour (G51.1, G50.1), Tilted working plane (G68.2, G53.1), Tool tip point control by rotary axes (G43.4), Contour on a cylinder (G7.1), Subprogram call by number (M98), Subprogram frame (O, M99), Macro call with values (G65), Tool end, **Program end**, Empty the spindle (T0 T0 M6), Tool length offset (G43), Tool tip point control by tool direction (G43.5), Synchronous tapping (G84.2, G84.3), Chamfer round a hole (G71.1, G72.1), Spot face from behind (G77), Holes on a line (G35), Holes on an arc (G36), Holes on a grid (G37.1), Subprogram call by name (M98), Repeat a part of this program (M98 H), Go on with another program (M998), High-speed machining mode (G5 P2), Geometry compensation with tolerance (G61.1), Machining quality (M821 to M830), Dynamic offset on a turning table (G54.2), Turn the work coordinate system (G92.5), Tilted plane by roll, pitch and yaw (G68.2 P1), Helix with several turns (G2, G3 with P), Measure the tool length (G37), Spindle speed limits (G92 S Q) |
+| **Brother milling** | **Program start**, **Tool change (G100)**, **Drilling (G81)**, Drilling with dwell (G82), Peck drilling (G83), Chip-breaking drilling (G73), Tapping (G77), Tapping, left-hand (G78), Boring (G85), Fine boring (G76), Boring with spindle stop (G86), Boring with dwell (G89), Holes on a circle (G36), Set a work offset (G10 L2), Set an extra work offset (G10 L20), Local zero point (G52), Rotate a contour (G68, G69), Mirror a contour (G51.1, G50.1), Subprogram call (M98), Macro call with values (G65), Tool end, **Program end**, Tool change with the next tool in the block (G100 L), Drilling, slow entry and exit (G81), Peck drilling, pecks getting smaller (G83), Tapping in steps (G77, G78), Holes on a line (G37), Hole grid (G39), Mill a circle inside (G13), High-accuracy mode (M260), Subprogram in this file (M98 H) |
+| **Fanuc lathe** | **Program start**, **Tool start**, **Roughing and finishing (G71, G70)**, Face roughing and finishing (G72, G70), Pattern repeating and finishing (G73, G70), Turning pass by pass (G90), Facing pass by pass (G94), **Threading (G76)**, Threading pass by pass (G92), One threading pass (G32), Grooving (G75), Face grooving or drilling (G74), Drilling on the face (G83), Rigid tapping on the face (G84), Drilling on the side (G87), Rigid tapping on the side (G88), Boring on the face (G85), Boring on the side (G89), Milling on the face with C (G12.1, G13.1), Milling on the round side with C (G7.1), Tool end, **Program end**, Subprogram call (M98), Subprogram frame (O, M99), Macro call with values (G65). Under G-code system B, the program start, the tool start, the passes (`G77`, `G79`, `G78`, `G33`) and the drilling, tapping, boring and C-axis milling templates are versions of their own |
+| **Mazak EIA/ISO, series T** | **Program start**, **Tool change, upper turret (M6)**, Tool change, lower turret, Two turrets in one file (G109), **Roughing and finishing (G71, G70)**, Face roughing and finishing (G72, G70), Pattern repeating and finishing (G73, G70), **Threading (G76)**, Threading pass by pass (G92), Grooving (G75), Face grooving or drilling (G74), Drilling on the face (G83), Synchronous tapping on the face (G84.2), Drilling on the side (G87), Synchronous tapping on the side (G88.2), Turning pass by pass (G90), Facing pass by pass (G94), One threading pass (G32), Boring on the face (G85), Boring on the side (G89), Milling on the face with C (G12.1, G13.1), Tool end, **Program end**, Subprogram call (M98), Subprogram frame (O, M99), Macro call with values (G65) |
+| **Heidenhain Klartext** | **Program start**, **Tool call**, **Drilling (cycle 200)**, Universal drilling (cycle 203), Reaming (cycle 201), Boring (cycle 202), Universal deep-hole drilling (cycle 205), Rigid tapping (cycle 207), Tapping with a floating holder (cycle 206), Rigid tapping with chip breaking (cycle 209), Centering (cycle 240), Bore milling (cycle 208), Thread milling (cycle 262), Rectangular pocket (cycle 251), Circular pocket (cycle 252), Slot (cycle 253), Circular slot (cycle 254), Rectangular stud (cycle 256), Circular stud (cycle 257), Face milling (cycle 233), Face milling (cycle 232), Contour pocket (cycles 14, 20, 22, 23, 24), Engraving (cycle 225), Point pattern on a circle (cycle 220), Point pattern on lines (cycle 221), Points in a row (PATTERN DEF ROW), Points in rows and columns (PATTERN DEF PAT), Points on a full circle (PATTERN DEF CIRC), Single points (PATTERN DEF POS), Straight move (L), Circle around a centre (CC, C), Contour with approach and departure (APPR, DEP), Datum shift (TRANS DATUM AXIS), Cancel the datum shift (TRANS DATUM RESET), Tilt the working plane (PLANE SPATIAL), Cancel the tilt (PLANE RESET), Tool tip control for 5 axes (FUNCTION TCPM), Tool tip control for 5 axes, older (M128, M129), Subprogram (LBL, LBL 0), Contour of a pocket or an island (LBL), Call a subprogram (CALL LBL), Repeat a program section (LBL, CALL LBL REP), Program stop, Dwell (cycle 9), Tolerance for fast contours (cycle 32), Tolerance back to the setting of the machine (cycle 32), **Program end** |
+| **Heidenhain DIN/ISO** | **Drilling (G200)**, Reaming (G201), Universal drilling (G203), Deep-hole drilling (G205), Tapping with a floating holder (G206), Rigid tapping (G207), Bore milling (G208). No program start and end |
+| **Fagor CNC 8065/8070, milling** | **Drilling (G81)**, Peck drilling, smaller pecks (G82), Deep-hole drilling (G83), Tapping (G84), Reaming (G85), Boring (G86), Rectangular pocket (G87), Round pocket (G88). No program start and end |
+| **Okuma lathe** | **Program start**, **Tool start**, Face drilling (G74), Tapping with the turning spindle (G77, G78), Synchronized tapping with the turning spindle (G107, G108), Threading (G71), Threading on the face (G72), Thread pass by pass (G33, G31), Face thread pass by pass (G32), LAP roughing and finishing (G85 or G86, G87), LAP roughing and finishing on the face (G82, G85, G87), Grooving (G73), Driven-tool drilling (G181), Driven-tool deep-hole drilling (G183), Driven-tool tapping (G184), Driven-tool synchronized tapping (G178, G179), the same four from the side of the part, Driven-tool reaming or boring (G189, G182) on the face and from the side, Driven-tool keyway on the side and on the face (G190), Driven-tool thread along Z (G185), Tool end, **Program end**, Subprogram call (CALL), Subprogram frame (O, RTS) |
+| **Okuma machining centre** | **Program start**, **Tool change**, Work coordinate system (G15), **Retract in machine coordinates (G16 H0)**, Move to a fixed machine position (G30), Local shift and rotation (G11, G10), Tool length compensation (G56), Tool length compensation off (G53), Cutter radius compensation (G41, G42, G40), Arc with centre and with radius (G2, G3), Helix (G2, G3), Dwell (G4), **Drilling (G81)**, Peck drilling with chip break (G73), Deep-hole drilling (G83), Deep-hole drilling with short and full retracts (G83 I J), Tapping (G84), Tapping, left-hand (G74), Fine boring (G76), Boring, feed out (G85, G89), Boring, spindle stop and rapid out (G86), Back boring (G87), Return level for M53 (G71), Bolt circle (BHC), Hole grid (GRDX), Double hole grid (DGRDX, DGRDY), Hole line (LAA), Face a rectangle (FMILR, FMILF), Rectangular pocket (PMIL, PMILR), Mill around a rectangle (RMILO, RMILI), Tool end, **Program end**, Subprogram call (CALL), Subprogram at several places (MODIN, MODOUT), Subprogram frame (O, RTS), Conditional jump (IF) |
+| **Sinumerik turning** | **Program start**, **Tool start**, Stock removal (CYCLE95), Grooving (CYCLE93), Parting off (CYCLE92), Groove outside (CYCLE930), Shoulder outside (CYCLE951), Turning along a contour (CYCLE952), Thread turning (CYCLE99), Thread turning, older controls (CYCLE97), Tool end, **Program end** |
+| **Sinumerik milling** | **Program start**, **Tool change**, **Drilling (CYCLE81)**, Drilling with dwell (CYCLE82), Deep-hole drilling (CYCLE83), Reaming (CYCLE85), Boring with an oriented stop (CYCLE86), Boring, feed in and out (CYCLE89), Rigid tapping (CYCLE84), Tapping with a compensating chuck (CYCLE840), Row of holes (HOLES1), Bolt circle (HOLES2), Grid of holes (CYCLE801), Rectangular pocket (POCKET3), Circular pocket (POCKET4), Face milling (CYCLE61), Slot (SLOT1), Slots on a circle (SLOT2), Slot as wide as the cutter (LONGHOLE), Rectangular spigot (CYCLE76), Circular spigot (CYCLE77), Spigot with flats (CYCLE79), Milling along a contour (CYCLE72), Thread milling (CYCLE70), Swivel the working plane (CYCLE800), Offset and rotation (TRANS, AROT), **Program end** |
 
 The Sinumerik **Program start** is a template of its own for turning (`G18`) and for milling
 (`G17`); **Program end** is one template for both. A sample job is behind every default; read
 the values as examples to overwrite, not as a recommendation for your machine. Some things the
 templates do on purpose:
 
-- The Sinumerik drilling templates (`CYCLE81`, `CYCLE82`, `CYCLE83`) program the **drilling
-  feed in a block of its own before `MCALL`**: a feed written after `MCALL` would drill at once
-  where the tool stands.
+- The Sinumerik drilling templates (`CYCLE81`, `CYCLE82`, `CYCLE83`, `CYCLE86`, `CYCLE89` and the
+  hole patterns) program the **drilling feed in a block of its own before `MCALL`**: a feed written
+  after `MCALL` would drill at once where the tool stands.
 - The Fanuc lathe *Roughing and finishing* moves to the **cycle start point** (`G0 X… Z…`, a
   point outside the stock) before `G71`; `G70` returns there.
-- The Klartext depths (`Q201`, the centring diameter `Q344`) take **no positive value**.
+- The Klartext depths (`Q201`, `Q1` of the contour pocket, the centring diameter `Q344`) take **no
+  positive value**.
 - The Okuma sample values are for the **1 mm unit setting** (`X600` is 600 mm); the template
   descriptions say so, and the form warns on a machine set to 1 µm or 10 µm.
 - The Fanuc *Rigid tapping* computes `F` as pitch × speed, a feed **per minute**: `G94` has to
@@ -688,25 +690,67 @@ templates do on purpose:
 
 Things to know before you use one of these:
 
-- **Fanuc system B** has its own version of six lathe templates. Its drilling, face tapping and
-  side drilling write the cycle block in incremental positions (`G91`) and go back to `G90`
-  after it.
+- The **Heidenhain DIN/ISO** templates write the one-line form that the manual of the TNC 426 and
+  TNC 430 prints. Try the line on a newer control, or on a programming station, before you rely on it.
+- The words of the **Fagor** cycles come from a manual of the CNC 8070 and are not confirmed for the
+  CNC 8065.
+- **Fanuc system B** has its own version of fourteen lathe templates. Its drilling, tapping and
+  boring write the cycle block in incremental positions (`G91`) and go back to `G90` after it.
+- The Fanuc lathe *Turning pass by pass* and *Facing pass by pass* are one block per pass. Write
+  nothing between the passes: a block without a position runs the pass once more.
+- The Fanuc lathe templates for a driven tool (*on the side*, *with C*) do not switch the C axis
+  or the tool on: the codes are those of your machine. *Milling on the face with C* and *Milling
+  on the round side with C* leave a comment line where the contour goes.
 - The Fanuc *Rigid tapping, left-hand (G74)* computes `F` like the right-hand one, so `G94`
   has to be in force. After `G80` the speed is cleared: write `S` again.
 - The Fanuc *Tilted working plane* leaves a comment line where the machining goes. Switch the
   length offset, cutter compensation and any cycle off again before `G69`. The rotary axes stay
   tilted after `G69`: turn them back yourself.
+- The Fanuc *Tool centre point control*, *Look-ahead on and off*, *Mirror a contour* and *Contour on
+  a cylinder* also leave a comment line where the machining goes, and they end what they start. Write
+  the moves between the first and the last line.
+- **`G49` behind tool centre point control moves the tool by its length.** The Fanuc template therefore
+  writes the height of the spindle nose beside it (`G49 Z400.`): at least the clear height plus the length
+  of the tool with its holder. On a head that swivels the tool the height counts at the centre of the
+  head, so add the distance from the spindle nose to it. On a Mazak `G49` stands alone in its block, so the two templates *Tool tip point control*
+  go to a safe height first: at least one tool length above everything in the way. There the tool moves
+  along its own axis.
+- The Fanuc *Back boring* works upwards: `Z` is above `R`. The tool goes down through the hole moved
+  aside by `Q`, so check first in which direction your machine moves it.
+- The Fanuc *Set a tool offset* writes over the value in the control. `L10` and `L11` are the length,
+  `L12` and `L13` the radius.
 - The Sinumerik *Swivel the working plane* writes three calls. The machining goes between the
   first and the second. The second turns the rotary axes back to zero (move the tool clear
   first) and `CYCLE800()` then clears the swivel; on its own it would leave the axes tilted.
+- The Sinumerik *Milling along a contour* and *Turning along a contour* need the contour in a
+  subprogram of its own; `CYCLE62` names it. For *Turning along a contour* the control writes a program
+  with the name in the form: it overwrites a program that has this name already.
+- The Sinumerik *Slot*, *Slots on a circle* and *Slot as wide as the cutter* are for controls with the
+  current input forms. Older 840D controls stop with an alarm or read the same calls in another way.
+  For several slots with *Slot* or *Slot as wide as the cutter*, leave the reference point at 0 and 0,
+  write `MCALL` before the cycle, a position pattern after it, and `MCALL` alone at the end.
+- After the Sinumerik *Shoulder outside* the tool can stand at the end of the last cut: write a move
+  that takes it clear.
 - The Okuma driven-tool templates start with `M5`, `M110` and `M146`: the C axis cannot be
   switched on while the turning spindle runs, and `M146` releases it. After the *Tapping with
   the turning spindle* the spindle stands: write `M3` or `M4` again.
 - The Klartext templates write the parameter sets of the TNC 640. The form says which lines an
   older control does not know (`Q439`, `Q512`, `Q208` and `Q395` of cycle 205, `Q367` of cycle
-  233), and cycle 233 does not exist on an iTNC 530.
-- The Klartext point patterns (cycles 220 and 221) run the cycle defined just before them:
-  define it first and delete the line with `M99` behind it.
+  233, `Q437` of cycle 256, `Q376` of cycle 257); leave the field of `Q439` in cycle 254, of `Q437`
+  or of `Q376` empty and the line is left out. Cycle 233 does not exist on an iTNC 530: use cycle 232
+  there.
+- The Klartext point patterns (cycles 220 and 221, and the ones with `PATTERN DEF`) run the cycle
+  defined just before them: define it first and delete the line with `M99` behind it. The *Circular
+  slot* does not go with cycle 220; with the other patterns it needs `Q367` at 1, 2 or 3, because with 0
+  every slot lies in the same place.
+- The Klartext *Contour pocket* needs its contour in a subprogram behind `M30`: insert *Contour of a
+  pocket or an island* there, with the same label number.
+- The Klartext *Tolerance* stays in force until cycle 32 is written again: insert *Tolerance back to
+  the setting of the machine* behind the cuts. What 0 means there is written in the manual of the
+  TNC 640 only.
+- The two Klartext templates for tool tip control leave a comment line where the 5-axis moves go.
+  Start and end with the rotary axes at 0: after the function is off, a turning axis swings the tool
+  tip.
 - The Sinumerik templates write the argument lists of the current controls. Where an older
   control has another cycle for the job, the description names it (`CYCLE93` and `CYCLE930`,
   `CYCLE97` and `CYCLE99`, `CYCLE61` and `CYCLE71`).

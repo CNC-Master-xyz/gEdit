@@ -1626,11 +1626,11 @@
       },
       "review": "pending",
       "label": "Drilling",
-      "description": "Z is the reference height and I the depth. The cycle runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
+      "description": "Z is the reference height and I the depth. Under G90 both are positions from the part zero; under G91 Z counts from the start height and I from the reference height. F and S stand in the cycle block or above it, in front of the cycle. The cycle switches the spindle on (M3) if it stands still and keeps its direction if it turns. It runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "Z",
-          "label": "Reference height, where the feed starts"
+          "label": "Reference height, where the feed starts; left out, the present height"
         },
         {
           "address": "I",
@@ -1639,7 +1639,7 @@
         },
         {
           "address": "K",
-          "label": "Dwell at the bottom, in seconds",
+          "label": "Dwell at the bottom, in seconds; left out 0",
           "unit": "dwell"
         }
       ]
@@ -1659,11 +1659,11 @@
       ],
       "review": "pending",
       "label": "Drilling with a changing peck",
-      "description": "Z is the reference height and I the depth. The cycle runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
+      "description": "Z is the reference height and I the depth. Under G90 both are positions from the part zero; under G91 Z counts from the start height and I from the reference height. Each peck is smaller than the one before by the factor R, down to L. F and S stand in the cycle block or above it, in front of the cycle. The cycle switches the spindle on (M3) if it stands still and keeps its direction if it turns. It runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "Z",
-          "label": "Reference height, where the feed starts"
+          "label": "Reference height, where the feed starts; left out, the present height"
         },
         {
           "address": "I",
@@ -1672,24 +1672,24 @@
         },
         {
           "address": "D",
-          "label": "Distance between the reference height and the surface"
+          "label": "Distance between the reference height and the surface; left out 0"
         },
         {
           "address": "B",
-          "label": "Peck",
+          "label": "First peck",
           "required": true
         },
         {
           "address": "H",
-          "label": "Way back after each peck"
+          "label": "With J: how far the tool goes back after a peck. Without J: the height it goes back to, as a position; left out, the reference height"
         },
         {
           "address": "C",
-          "label": "How far the tool comes near the last peck"
+          "label": "How far in front of the last peck the feed starts again; left out 1 mm, 0 is an error"
         },
         {
           "address": "J",
-          "label": "Pecks after which the tool goes back to the reference height",
+          "label": "After this many pecks the tool goes back to the reference height; 1 after each one",
           "unit": "count"
         },
         {
@@ -1699,13 +1699,13 @@
         },
         {
           "address": "R",
-          "label": "Factor that makes each peck smaller",
+          "label": "Factor that makes each peck smaller; left out or 0, 1",
           "unit": "count",
           "decimals": true
         },
         {
           "address": "L",
-          "label": "Smallest peck"
+          "label": "Smallest peck; left out or 0, 1 mm"
         }
       ]
     },
@@ -1720,15 +1720,15 @@
       },
       "review": "pending",
       "label": "Deep-hole drilling with a constant peck",
-      "description": "I is the size of one peck and J the number of pecks, so the depth is I times J. Z is the reference height. The cycle runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
+      "description": "I is the size of one peck and J the number of pecks, so the depth is I times J, from the reference height Z. The sign of I is the direction, minus is down. F and S stand in the cycle block or above it, in front of the cycle. The cycle switches the spindle on (M3) if it stands still and keeps its direction if it turns. It runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "Z",
-          "label": "Reference height, where the feed starts"
+          "label": "Reference height, where the feed starts; left out, the present height"
         },
         {
           "address": "I",
-          "label": "Size of one peck",
+          "label": "Size of one peck; minus drills downwards",
           "required": true
         },
         {
@@ -1739,7 +1739,7 @@
         },
         {
           "address": "B",
-          "label": "Way back after each peck"
+          "label": "How far the tool goes back after each peck; left out, to the reference height"
         },
         {
           "address": "K",
@@ -1760,11 +1760,11 @@
       "tapping": true,
       "review": "pending",
       "label": "Tapping",
-      "description": "Z is the reference height and I the depth. The cycle has no word for the pitch: it works with the active F and S, which may stand many blocks above. Change one of them only together with the other. The words are taken from a manual of the CNC 8070.",
+      "description": "Z is the reference height and I the depth. Under G90 both are positions from the part zero; under G91 Z counts from the start height and I from the reference height. The cycle has no word for the pitch: it works with the active F and S, which may stand many blocks above. Change one of them only together with the other. It runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "Z",
-          "label": "Reference height, where the feed starts"
+          "label": "Reference height, where the feed starts; left out, the present height"
         },
         {
           "address": "I",
@@ -1773,7 +1773,7 @@
         },
         {
           "address": "K",
-          "label": "Dwell at the bottom, in seconds",
+          "label": "Dwell at the bottom, in seconds; other than 0 also stops the spindle there",
           "unit": "dwell"
         },
         {
@@ -1783,7 +1783,7 @@
         },
         {
           "address": "J",
-          "label": "Factor for the feed on the way out",
+          "label": "Factor for the feed on the way out, with rigid tapping (R1) only; left out 1",
           "unit": "count",
           "decimals": true
         }
@@ -1800,11 +1800,11 @@
       },
       "review": "pending",
       "label": "Reaming",
-      "description": "Z is the reference height and I the depth. The cycle runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
+      "description": "Z is the reference height and I the depth. Under G90 both are positions from the part zero; under G91 Z counts from the start height and I from the reference height. The tool comes out at feed. F and S stand in the cycle block or above it, in front of the cycle. The cycle switches the spindle on (M3) if it stands still and keeps its direction if it turns. It runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "Z",
-          "label": "Reference height, where the feed starts"
+          "label": "Reference height, where the feed starts; left out, the present height"
         },
         {
           "address": "I",
@@ -1829,11 +1829,11 @@
       },
       "review": "pending",
       "label": "Boring",
-      "description": "Z is the reference height and I the depth. The cycle runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
+      "description": "Z is the reference height and I the depth. Under G90 both are positions from the part zero; under G91 Z counts from the start height and I from the reference height. F and S stand in the cycle block or above it, in front of the cycle. The cycle switches the spindle on (M3) if it stands still and keeps its direction if it turns. It runs again after every block with a move, until G80. Without R or with R0 the spindle stands still after the hole, also after the last one, and the next hole starts it with M3. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "Z",
-          "label": "Reference height, where the feed starts"
+          "label": "Reference height, where the feed starts; left out, the present height"
         },
         {
           "address": "I",
@@ -1847,7 +1847,7 @@
         },
         {
           "address": "R",
-          "label": "How the tool goes back",
+          "label": "Way out: 0 or left out at rapid with the spindle stopped, 1 at F with the spindle turning",
           "unit": "count"
         }
       ]
@@ -1868,11 +1868,11 @@
       ],
       "review": "pending",
       "label": "Rectangular pocket",
-      "description": "Z is the reference height and I the depth. In this block M is the kind of corner and no M function, H and V are feeds. The words are taken from a manual of the CNC 8070.",
+      "description": "Z is the reference height and I the depth. Under G90 both are positions from the part zero; under G91 Z counts from the start height and I from the reference height. The cycle starts from the centre of the pocket. In this block M is the kind of corner and no M function, H and V are feeds. F and S stand in the cycle block or above it, in front of the cycle. The cycle switches the spindle on (M3) if it stands still and keeps its direction if it turns. It runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "Z",
-          "label": "Reference height, where the feed starts"
+          "label": "Reference height, where the feed starts; left out, the present height"
         },
         {
           "address": "I",
@@ -1881,15 +1881,15 @@
         },
         {
           "address": "D",
-          "label": "Distance between the reference height and the surface"
+          "label": "Distance between the reference height and the surface; left out 0"
         },
         {
           "address": "A",
-          "label": "Angle of the pocket"
+          "label": "Angle of the pocket to the first axis"
         },
         {
           "address": "J",
-          "label": "Half length of the pocket",
+          "label": "Half length of the pocket; the sign is the cutting direction: plus clockwise, minus counter-clockwise",
           "required": true
         },
         {
@@ -1899,33 +1899,33 @@
         },
         {
           "address": "M",
-          "label": "Kind of corner",
+          "label": "Kind of corner: 0 square, 1 rounded, 2 chamfered",
           "unit": "count"
         },
         {
           "address": "Q",
-          "label": "Size of the corner"
+          "label": "Radius of the rounding or size of the chamfer"
         },
         {
           "address": "B",
-          "label": "Depth of one cut"
+          "label": "Depth of one cut. Plus: equal cuts, none deeper than this. Minus: exactly this, the rest in the last cut"
         },
         {
           "address": "C",
-          "label": "Width of one cut"
+          "label": "Width of one cut; left out or 0, three quarters of the tool diameter; equal to K, finishing only"
         },
         {
           "address": "L",
-          "label": "Allowance for finishing"
+          "label": "Allowance for finishing; 0 no finishing"
         },
         {
           "address": "H",
-          "label": "Feed for finishing",
+          "label": "Feed for finishing; 0 the feed of the roughing",
           "unit": "feed"
         },
         {
           "address": "V",
-          "label": "Feed downwards",
+          "label": "Feed downwards; 0 half the feed",
           "unit": "feed"
         }
       ]
@@ -1945,11 +1945,11 @@
       ],
       "review": "pending",
       "label": "Round pocket",
-      "description": "Z is the reference height and I the depth. In this block H and V are feeds. The words are taken from a manual of the CNC 8070.",
+      "description": "Z is the reference height and I the depth. Under G90 both are positions from the part zero; under G91 Z counts from the start height and I from the reference height. The cycle starts from the centre of the pocket. In this block H and V are feeds. F and S stand in the cycle block or above it, in front of the cycle. The cycle switches the spindle on (M3) if it stands still and keeps its direction if it turns. It runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "Z",
-          "label": "Reference height, where the feed starts"
+          "label": "Reference height, where the feed starts; left out, the present height"
         },
         {
           "address": "I",
@@ -1958,33 +1958,33 @@
         },
         {
           "address": "D",
-          "label": "Distance between the reference height and the surface"
+          "label": "Distance between the reference height and the surface; left out 0"
         },
         {
           "address": "J",
-          "label": "Radius of the pocket",
+          "label": "Radius of the pocket; the sign is the cutting direction: plus clockwise, minus counter-clockwise",
           "required": true
         },
         {
           "address": "B",
-          "label": "Depth of one cut"
+          "label": "Depth of one cut. Plus: equal cuts, none deeper than this. Minus: exactly this, the rest in the last cut"
         },
         {
           "address": "C",
-          "label": "Width of one cut"
+          "label": "Width of one cut; left out or 0, three quarters of the tool diameter; equal to J, finishing only"
         },
         {
           "address": "L",
-          "label": "Allowance for finishing"
+          "label": "Allowance for finishing; 0 no finishing"
         },
         {
           "address": "H",
-          "label": "Feed for finishing",
+          "label": "Feed for finishing; 0 the feed of the roughing",
           "unit": "feed"
         },
         {
           "address": "V",
-          "label": "Feed downwards",
+          "label": "Feed downwards; 0 half the feed",
           "unit": "feed"
         }
       ]
@@ -2022,11 +2022,11 @@
       ],
       "review": "pending",
       "label": "Points on a line",
-      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "description": "Runs the active canned cycle at points on a line; the first point is where the tool stands, and the tool goes from point to point at rapid. Of length, distance and number only two are written. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. P, Q, R, S, T, U and V, in this order and with rising numbers, name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "A",
-          "label": "Angle of the line"
+          "label": "Angle of the line to the first axis; left out 0"
         },
         {
           "address": "X",
@@ -2038,48 +2038,50 @@
         },
         {
           "address": "K",
-          "label": "Number of points",
+          "label": "Number of points, the first one counted",
           "unit": "count"
-        },
-        {
-          "address": "F",
-          "label": "Feed between the points",
-          "unit": "feed"
         },
         {
           "address": "P",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "Q",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "R",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "S",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "T",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "U",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "V",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         }
       ]
     },
@@ -2095,15 +2097,15 @@
       ],
       "review": "pending",
       "label": "Points on a rectangle",
-      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "description": "Runs the active canned cycle at points on the sides of a rectangle; the first point is where the tool stands, and the tool goes from point to point at rapid. Of length, distance and number only two are written for each direction: X, I, K and Y, J, D. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. P, Q, R, S, T, U and V, in this order and with rising numbers, name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "A",
-          "label": "Angle of the pattern"
+          "label": "Angle of the pattern to the first axis; left out 0"
         },
         {
           "address": "B",
-          "label": "Angle between its sides"
+          "label": "Angle between its sides; left out 90"
         },
         {
           "address": "X",
@@ -2132,44 +2134,46 @@
           "unit": "count"
         },
         {
-          "address": "F",
-          "label": "Feed between the points",
-          "unit": "feed"
-        },
-        {
           "address": "P",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "Q",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "R",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "S",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "T",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "U",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "V",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         }
       ]
     },
@@ -2185,15 +2189,15 @@
       ],
       "review": "pending",
       "label": "Points on a grid",
-      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "description": "Runs the active canned cycle at points on a grid; the first point is where the tool stands, and the tool goes from point to point at rapid. Of length, distance and number only two are written for each direction: X, I, K and Y, J, D. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. P, Q, R, S, T, U and V, in this order and with rising numbers, name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "A",
-          "label": "Angle of the pattern"
+          "label": "Angle of the pattern to the first axis; left out 0"
         },
         {
           "address": "B",
-          "label": "Angle between its sides"
+          "label": "Angle between its sides; left out 90"
         },
         {
           "address": "X",
@@ -2222,44 +2226,46 @@
           "unit": "count"
         },
         {
-          "address": "F",
-          "label": "Feed between the points",
-          "unit": "feed"
-        },
-        {
           "address": "P",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "Q",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "R",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "S",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "T",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "U",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "V",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         }
       ]
     },
@@ -2274,69 +2280,76 @@
       ],
       "review": "pending",
       "label": "Points on a full circle",
-      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "description": "Runs the active canned cycle at points on a full circle; the first point is where the tool stands. X and Y give the way from this first point to the centre, not the other way round. I or K is written, not both: K points, or a step of I that divides 360 degrees without a rest. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. P, Q, R, S, T, U and V, in this order and with rising numbers, name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "X",
-          "label": "First point from the centre, X"
+          "label": "From the first point to the centre, X (signed, like I of an arc)"
         },
         {
           "address": "Y",
-          "label": "First point from the centre, Y"
+          "label": "From the first point to the centre, Y (signed, like J of an arc)"
         },
         {
           "address": "I",
-          "label": "Angle between the points"
+          "label": "Angle between the points; plus counter-clockwise, minus clockwise, when the tool goes from point to point straight or at rapid"
         },
         {
           "address": "K",
-          "label": "Number of points",
+          "label": "Number of points, the first one counted; with C0 or C1 they run counter-clockwise",
           "unit": "count"
         },
         {
           "address": "C",
-          "label": "How the tool moves between the points",
+          "label": "Move between the points: 0 or left out rapid, 1 straight, 2 clockwise arc, 3 counter-clockwise arc",
           "unit": "count"
         },
         {
           "address": "F",
-          "label": "Feed between the points",
+          "label": "Feed between the points; counts only with C1, C2 or C3",
           "unit": "feed"
         },
         {
           "address": "P",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "Q",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "R",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "S",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "T",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "U",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "V",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         }
       ]
     },
@@ -2351,15 +2364,15 @@
       ],
       "review": "pending",
       "label": "Points on an arc",
-      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "description": "Runs the active canned cycle at points on an arc; the first point is where the tool stands. X and Y give the way from this first point to the centre, not the other way round. B is the angle of the arc; I or K is written, not both, and a step of I has to divide B without a rest. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. P, Q, R, S, T, U and V, in this order and with rising numbers, name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "X",
-          "label": "First point from the centre, X"
+          "label": "From the first point to the centre, X (signed, like I of an arc)"
         },
         {
           "address": "Y",
-          "label": "First point from the centre, Y"
+          "label": "From the first point to the centre, Y (signed, like J of an arc)"
         },
         {
           "address": "B",
@@ -2367,57 +2380,64 @@
         },
         {
           "address": "I",
-          "label": "Angle between the points"
+          "label": "Angle between the points; plus counter-clockwise, minus clockwise, when the tool goes from point to point straight or at rapid"
         },
         {
           "address": "K",
-          "label": "Number of points",
+          "label": "Number of points, the first one counted; with C0 or C1 they run counter-clockwise",
           "unit": "count"
         },
         {
           "address": "C",
-          "label": "How the tool moves between the points",
+          "label": "Move between the points: 0 or left out rapid, 1 straight, 2 clockwise arc, 3 counter-clockwise arc",
           "unit": "count"
         },
         {
           "address": "F",
-          "label": "Feed between the points",
+          "label": "Feed between the points; counts only with C1, C2 or C3",
           "unit": "feed"
         },
         {
           "address": "P",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "Q",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "R",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "S",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "T",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "U",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         },
         {
           "address": "V",
-          "label": "Points to leave out",
-          "unit": "count"
+          "label": "Point to leave out: 4, or 10.013 for the points 10 to 13 (always three digits behind the point)",
+          "unit": "count",
+          "decimals": true
         }
       ]
     },
@@ -2431,32 +2451,32 @@
       ],
       "review": "pending",
       "label": "Point on an arc by its chord",
-      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "description": "Runs the active canned cycle at one more point, on the arc through the point where the tool stands. X and Y give the way from this point to the centre, not the other way round. A or I gives the new point, not both. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. The words are taken from a manual of the CNC 8070.",
       "params": [
         {
           "address": "X",
-          "label": "First point from the centre, X"
+          "label": "From the first point to the centre, X (signed, like I of an arc)"
         },
         {
           "address": "Y",
-          "label": "First point from the centre, Y"
+          "label": "From the first point to the centre, Y (signed, like J of an arc)"
         },
         {
           "address": "A",
-          "label": "Angle of the chord"
+          "label": "Angle of the line that halves the chord at a right angle, from the first axis; written instead of I"
         },
         {
           "address": "I",
-          "label": "Length of the chord"
+          "label": "Length of the chord; plus counter-clockwise, minus clockwise; written instead of A"
         },
         {
           "address": "C",
-          "label": "How the tool moves between the points",
+          "label": "Move to the point: 0 or left out rapid, 1 straight, 2 clockwise arc, 3 counter-clockwise arc",
           "unit": "count"
         },
         {
           "address": "F",
-          "label": "Feed between the points",
+          "label": "Feed to the point; counts only with C1, C2 or C3",
           "unit": "feed"
         }
       ]
@@ -3715,7 +3735,7 @@
       ],
       "review": "pending",
       "label": "Probing cycle",
-      "description": "The number behind it chooses the cycle, for example 1 to measure the tool, 3 a surface and 8 a hole. B is the safety distance and F the probing feed; the meaning of the other words depends on the number. In cycle 3, T and D name the tool and the offset to correct, and no tool is called. The words are taken from a manual of the CNC 8070."
+      "description": "The number behind it chooses the cycle, and the same letter means something else in another one. Milling: 1 measures the tool on the table probe (B, F; I 0 the length on the axis, 1 at the edge, 2 the radius, 3 both), 2 calibrates the probe in a hole, 3 measures a surface (K 0 first, 1 second, 2 tool axis), 4 an outside corner, 5 an inside corner, 8 a hole, 9 a round boss (J the diameter), 10 centres a rectangular part (I and J its lengths), 11 a round one. X, Y and Z are the point or the centre; in 1 the position of the table probe, in 10 and 11 the position of the probe at the call. B is the safety distance, F the probing feed, H the feed of the first touch, E the way back after it. In 3, T and D name the tool and the offset to correct, and no tool is called. On a lathe 1 to 4 are other cycles. The words are taken from a manual of the CNC 8070."
     },
     {
       "code": "#ROTATEMZ1",
@@ -4010,6 +4030,1040 @@
       "review": "pending",
       "label": "All bits turned round",
       "description": "Turns every bit of the value round."
+    }
+  ],
+  "templates": [
+    {
+      "id": "drill",
+      "label": "Drilling (G81)",
+      "group": "Drilling",
+      "description": "Goes to the hole and feeds to the bottom in one go; the tool pulls out at rapid. More hole positions go between the cycle and G80; each one runs the cycle again. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
+      "toolbar": true,
+      "review": "pending",
+      "body": "{{N}}{{ret}} {{x}} {{y}} F{{f}} {{s}}\n{{N}}G81 Z{{z}} I{{i}} {{k}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            { "label": "To the reference height (G99)", "value": "G99" },
+            { "label": "To the start height (G98)", "value": "G98" }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999,
+          "default": "150",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "type": "integer",
+          "help": "Leave empty when the speed is in force already.",
+          "min": 1,
+          "max": 99999,
+          "prefix": "S"
+        },
+        {
+          "id": "z",
+          "label": "Reference height (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "i",
+          "label": "Depth (I, absolute)",
+          "type": "number",
+          "help": "Position of the hole bottom from the part zero.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "k",
+          "label": "Dwell at the bottom (seconds)",
+          "type": "number",
+          "min": 0,
+          "max": 9999,
+          "prefix": "K",
+          "decimals": "as-entered"
+        }
+      ]
+    },
+    {
+      "id": "drill-decreasing",
+      "label": "Peck drilling, smaller pecks (G82)",
+      "group": "Drilling",
+      "description": "Drills in pecks; the factor R makes each one smaller than the one before. More hole positions go between the cycle and G80; each one runs the cycle again. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
+      "review": "pending",
+      "body": "{{N}}{{ret}} {{x}} {{y}} F{{f}} {{s}}\n{{N}}G82 Z{{z}} I{{i}} {{d}} B{{b}} {{h}} {{c}} {{j}} {{k}} {{r}} {{l}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            { "label": "To the reference height (G99)", "value": "G99" },
+            { "label": "To the start height (G98)", "value": "G98" }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999,
+          "default": "150",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "type": "integer",
+          "help": "Leave empty when the speed is in force already.",
+          "min": 1,
+          "max": 99999,
+          "prefix": "S"
+        },
+        {
+          "id": "z",
+          "label": "Reference height (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "i",
+          "label": "Depth (I, absolute)",
+          "type": "number",
+          "help": "Position of the hole bottom from the part zero.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "d",
+          "label": "Distance from the reference height to the surface",
+          "type": "number",
+          "help": "Leave empty when the reference height is the surface.",
+          "min": 0,
+          "max": 99999.999,
+          "prefix": "D",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "b",
+          "label": "First peck",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999.999,
+          "default": "4",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "h",
+          "label": "Way back after a peck",
+          "type": "number",
+          "help": "With J this is a distance, without J the height the tool goes back to. Leave empty to go back to the reference height.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "H",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "c",
+          "label": "Clearance in front of the next peck",
+          "type": "number",
+          "help": "Leave empty for 1 mm; 0 is an error.",
+          "min": 0.001,
+          "max": 99999.999,
+          "prefix": "C",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "j",
+          "label": "All the way back after this many pecks",
+          "type": "integer",
+          "min": 1,
+          "max": 9999,
+          "prefix": "J"
+        },
+        {
+          "id": "k",
+          "label": "Dwell at the bottom (seconds)",
+          "type": "number",
+          "min": 0,
+          "max": 9999,
+          "prefix": "K",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "r",
+          "label": "Factor for the next peck",
+          "type": "number",
+          "help": "0.8 makes each peck a fifth smaller. Leave empty for equal pecks.",
+          "min": 0.001,
+          "max": 1,
+          "default": "0.8",
+          "prefix": "R",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "l",
+          "label": "Smallest peck",
+          "type": "number",
+          "help": "Leave empty for 1 mm.",
+          "min": 0.001,
+          "max": 99999.999,
+          "prefix": "L",
+          "decimals": "as-entered"
+        }
+      ]
+    },
+    {
+      "id": "peck-drill",
+      "label": "Deep-hole drilling (G83)",
+      "group": "Drilling",
+      "description": "Drills in equal pecks. The depth is the peck times the number of pecks, from the reference height, not a position. More hole positions go between the cycle and G80; each one runs the cycle again. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
+      "review": "pending",
+      "body": "{{N}}{{ret}} {{x}} {{y}} F{{f}} {{s}}\n{{N}}G83 Z{{z}} I{{i}} J{{j}} {{b}} {{k}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            { "label": "To the reference height (G99)", "value": "G99" },
+            { "label": "To the start height (G98)", "value": "G98" }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999,
+          "default": "150",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "type": "integer",
+          "help": "Leave empty when the speed is in force already.",
+          "min": 1,
+          "max": 99999,
+          "prefix": "S"
+        },
+        {
+          "id": "z",
+          "label": "Reference height (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "i",
+          "label": "Size of one peck (I, minus is down)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": -0.001,
+          "default": "-5",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "j",
+          "label": "Number of pecks",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 9999,
+          "default": 4
+        },
+        {
+          "id": "b",
+          "label": "Way back after each peck",
+          "type": "number",
+          "help": "Leave empty to go back to the reference height.",
+          "min": 0.001,
+          "max": 99999.999,
+          "prefix": "B",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "k",
+          "label": "Dwell at the bottom (seconds)",
+          "type": "number",
+          "min": 0,
+          "max": 9999,
+          "prefix": "K",
+          "decimals": "as-entered"
+        }
+      ]
+    },
+    {
+      "id": "tapping",
+      "label": "Tapping (G84)",
+      "group": "Tapping",
+      "description": "Taps the hole. No word gives the pitch: the cycle works with the F and S written here. The manual prints no rule for them; at feed per minute (G94), F is usually the pitch times S. Check both on the control. More hole positions go between the cycle and G80; each one runs the cycle again. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
+      "review": "pending",
+      "body": "{{N}}{{ret}} {{x}} {{y}} F{{f}} S{{s}}\n{{N}}G84 Z{{z}} I{{i}} {{k}} R{{r}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            { "label": "To the reference height (G99)", "value": "G99" },
+            { "label": "To the start height (G98)", "value": "G98" }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "help": "Belongs to the speed below: change both together.",
+          "required": true,
+          "min": 0.001,
+          "max": 99999,
+          "default": "500",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": 500
+        },
+        {
+          "id": "z",
+          "label": "Reference height (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "5",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "i",
+          "label": "Depth (I, absolute)",
+          "type": "number",
+          "help": "Position of the hole bottom from the part zero.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-15",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "k",
+          "label": "Dwell at the bottom (seconds)",
+          "type": "number",
+          "min": 0,
+          "max": 9999,
+          "prefix": "K",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "r",
+          "label": "Kind of tapping",
+          "type": "choice",
+          "help": "Rigid tapping needs a spindle that can do it.",
+          "required": true,
+          "choices": [
+            { "label": "Floating holder (R0)", "value": "0" },
+            { "label": "Rigid (R1)", "value": "1" }
+          ],
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "id": "ream",
+      "label": "Reaming (G85)",
+      "group": "Boring",
+      "description": "Feeds to the bottom and comes out at feed as well. More hole positions go between the cycle and G80; each one runs the cycle again. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
+      "review": "pending",
+      "body": "{{N}}{{ret}} {{x}} {{y}} F{{f}} {{s}}\n{{N}}G85 Z{{z}} I{{i}} {{k}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            { "label": "To the reference height (G99)", "value": "G99" },
+            { "label": "To the start height (G98)", "value": "G98" }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999,
+          "default": "150",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "type": "integer",
+          "help": "Leave empty when the speed is in force already.",
+          "min": 1,
+          "max": 99999,
+          "prefix": "S"
+        },
+        {
+          "id": "z",
+          "label": "Reference height (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "i",
+          "label": "Depth (I, absolute)",
+          "type": "number",
+          "help": "Position of the hole bottom from the part zero.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "k",
+          "label": "Dwell at the bottom (seconds)",
+          "type": "number",
+          "min": 0,
+          "max": 9999,
+          "prefix": "K",
+          "decimals": "as-entered"
+        }
+      ]
+    },
+    {
+      "id": "bore",
+      "label": "Boring (G86)",
+      "group": "Boring",
+      "description": "Feeds to the bottom; the way out is at rapid with the spindle stopped, or at feed with the spindle turning. After a rapid way out it stands still: each further hole starts it with M3, after the last one write M3 or M4 yourself. More hole positions go between the cycle and G80. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
+      "review": "pending",
+      "body": "{{N}}{{ret}} {{x}} {{y}} F{{f}} {{s}}\n{{N}}G86 Z{{z}} I{{i}} {{k}} R{{r}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            { "label": "To the reference height (G99)", "value": "G99" },
+            { "label": "To the start height (G98)", "value": "G98" }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999,
+          "default": "150",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "type": "integer",
+          "help": "Leave empty when the speed is in force already.",
+          "min": 1,
+          "max": 99999,
+          "prefix": "S"
+        },
+        {
+          "id": "z",
+          "label": "Reference height (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "i",
+          "label": "Depth (I, absolute)",
+          "type": "number",
+          "help": "Position of the hole bottom from the part zero.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "k",
+          "label": "Dwell at the bottom (seconds)",
+          "type": "number",
+          "min": 0,
+          "max": 9999,
+          "prefix": "K",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "r",
+          "label": "Way out",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            { "label": "At rapid, spindle stopped (R0)", "value": "0" },
+            { "label": "At feed, spindle turning (R1)", "value": "1" }
+          ],
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "id": "rectangular-pocket",
+      "label": "Rectangular pocket (G87)",
+      "group": "Milling",
+      "description": "Mills a pocket from its centre. J and K are half the length and half the width. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
+      "review": "pending",
+      "body": "{{N}}{{ret}} {{x}} {{y}} F{{f}} {{s}}\n{{N}}G87 Z{{z}} I{{i}} {{d}} {{a}} J{{j}} K{{k}} {{m}} {{q}} B{{b}} {{c}} {{l}} {{h}} {{v}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            { "label": "To the reference height (G99)", "value": "G99" },
+            { "label": "To the start height (G98)", "value": "G98" }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Centre X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "y",
+          "label": "Centre Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999,
+          "default": "150",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "type": "integer",
+          "help": "Leave empty when the speed is in force already.",
+          "min": 1,
+          "max": 99999,
+          "prefix": "S"
+        },
+        {
+          "id": "z",
+          "label": "Reference height (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "i",
+          "label": "Depth (I, absolute)",
+          "type": "number",
+          "help": "Position of the hole bottom from the part zero.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-10",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "d",
+          "label": "Distance from the reference height to the surface",
+          "type": "number",
+          "help": "With the surface at Z0 it is the same as the reference height: change both together.",
+          "min": 0,
+          "max": 99999.999,
+          "default": "2",
+          "prefix": "D",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "a",
+          "label": "Angle of the pocket (degrees)",
+          "type": "number",
+          "min": -360,
+          "max": 360,
+          "prefix": "A",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "j",
+          "label": "Half length (J)",
+          "type": "number",
+          "help": "Plus cuts clockwise, minus counter-clockwise.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "40",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "k",
+          "label": "Half width (K)",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999.999,
+          "default": "20",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "m",
+          "label": "Corners",
+          "type": "choice",
+          "choices": [
+            { "label": "Square", "value": "" },
+            { "label": "Rounded (Q the radius)", "value": "M1" },
+            { "label": "Chamfered (Q the size)", "value": "M2" }
+          ],
+          "default": ""
+        },
+        {
+          "id": "q",
+          "label": "Size of the corner",
+          "type": "number",
+          "help": "Only for rounded or chamfered corners.",
+          "min": 0.001,
+          "max": 99999.999,
+          "prefix": "Q",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "b",
+          "label": "Depth of one cut",
+          "type": "number",
+          "help": "Plus: equal cuts, none deeper than this. Minus: exactly this, the rest in the last cut.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "5",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "c",
+          "label": "Width of one cut",
+          "type": "number",
+          "help": "Leave empty for three quarters of the tool diameter. More than the tool diameter is an error.",
+          "min": 0.001,
+          "max": 99999.999,
+          "prefix": "C",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "l",
+          "label": "Allowance for finishing",
+          "type": "number",
+          "help": "Leave empty for no finishing cut.",
+          "min": 0.001,
+          "max": 99999.999,
+          "prefix": "L",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "h",
+          "label": "Feed for finishing",
+          "type": "number",
+          "help": "Leave empty for the feed of the roughing.",
+          "min": 0.001,
+          "max": 99999,
+          "prefix": "H",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "v",
+          "label": "Feed downwards",
+          "type": "number",
+          "help": "Leave empty for half the feed.",
+          "min": 0.001,
+          "max": 99999,
+          "prefix": "V",
+          "decimals": "as-entered"
+        }
+      ]
+    },
+    {
+      "id": "circular-pocket",
+      "label": "Round pocket (G88)",
+      "group": "Milling",
+      "description": "Mills a round pocket from its centre. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
+      "review": "pending",
+      "body": "{{N}}{{ret}} {{x}} {{y}} F{{f}} {{s}}\n{{N}}G88 Z{{z}} I{{i}} {{d}} J{{j}} B{{b}} {{c}} {{l}} {{h}} {{v}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            { "label": "To the reference height (G99)", "value": "G99" },
+            { "label": "To the start height (G98)", "value": "G98" }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Centre X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "y",
+          "label": "Centre Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999,
+          "default": "150",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "type": "integer",
+          "help": "Leave empty when the speed is in force already.",
+          "min": 1,
+          "max": 99999,
+          "prefix": "S"
+        },
+        {
+          "id": "z",
+          "label": "Reference height (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "i",
+          "label": "Depth (I, absolute)",
+          "type": "number",
+          "help": "Position of the hole bottom from the part zero.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-10",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "d",
+          "label": "Distance from the reference height to the surface",
+          "type": "number",
+          "help": "With the surface at Z0 it is the same as the reference height: change both together.",
+          "min": 0,
+          "max": 99999.999,
+          "default": "2",
+          "prefix": "D",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "j",
+          "label": "Radius (J)",
+          "type": "number",
+          "help": "Plus cuts clockwise, minus counter-clockwise.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "20",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "b",
+          "label": "Depth of one cut",
+          "type": "number",
+          "help": "Plus: equal cuts, none deeper than this. Minus: exactly this, the rest in the last cut.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "5",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "c",
+          "label": "Width of one cut",
+          "type": "number",
+          "help": "Leave empty for three quarters of the tool diameter. More than the tool diameter is an error.",
+          "min": 0.001,
+          "max": 99999.999,
+          "prefix": "C",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "l",
+          "label": "Allowance for finishing",
+          "type": "number",
+          "help": "Leave empty for no finishing cut.",
+          "min": 0.001,
+          "max": 99999.999,
+          "prefix": "L",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "h",
+          "label": "Feed for finishing",
+          "type": "number",
+          "help": "Leave empty for the feed of the roughing.",
+          "min": 0.001,
+          "max": 99999,
+          "prefix": "H",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "v",
+          "label": "Feed downwards",
+          "type": "number",
+          "help": "Leave empty for half the feed.",
+          "min": 0.001,
+          "max": 99999,
+          "prefix": "V",
+          "decimals": "as-entered"
+        }
+      ]
     }
   ]
 }

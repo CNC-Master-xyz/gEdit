@@ -5,7 +5,40 @@
   "remove": [
     "G7.1",
     "G12.1",
-    "G13.1"
+    "G13.1",
+    "G27",
+    "G45",
+    "G46",
+    "G48",
+    "G2.1",
+    "G3.1",
+    "G2.2",
+    "G3.2",
+    "G2.3",
+    "G3.3",
+    "G2.4",
+    "G3.4",
+    "G40.1",
+    "G41.1",
+    "G42.1",
+    "G72.1",
+    "G72.2",
+    "G75",
+    "G78",
+    "G79",
+    "G80.4",
+    "G80.5",
+    "G81.1",
+    "G81.4",
+    "G81.5",
+    "G160"
+  ],
+  "removeTemplates": [
+    "look-ahead",
+    "tool-offset",
+    "tool-tip-rotary",
+    "cylindrical",
+    "macro-call"
   ],
   "addresses": {
     "M": {
@@ -334,7 +367,7 @@
       "mayStopShort": true,
       "review": "pending",
       "label": "Move until a signal comes",
-      "description": "A straight feed move, for this block only, that stops as soon as the probe signals; the program goes on with the next block. M78 in the same or a later block raises an alarm if a signal came, M79 if none came. The function is an option.",
+      "description": "A straight feed move, for this block only, that stops as soon as the probe signals; the program goes on with the next block. M78 in the same or a later block raises an alarm if a signal came, M79 if none came. The offsets of the probe come from settings 59 to 62. The function is an option.",
       "params": [
         {
           "address": "X",
@@ -362,7 +395,7 @@
       "axisWords": "machine",
       "review": "pending",
       "label": "Measure the tool diameter",
-      "description": "Measures the diameter of the tool on the probe. M75 sets the reference point for it. The function is an option. gEdit does not know the words of this block yet, so it leaves the positions in it as they are."
+      "description": "Measures the diameter of the tool on the probe. M75 sets the reference point for it. The width of the probe comes from setting 63. The function is an option. gEdit does not know the words of this block yet, so it leaves the positions in it as they are."
     },
     {
       "code": "G36",
@@ -371,7 +404,7 @@
       "mayStopShort": true,
       "review": "pending",
       "label": "Measure a work offset",
-      "description": "Measures a workpiece with the probe and sets the work offset from it. The function is an option. gEdit does not know the words of this block yet, so it leaves the positions in it as they are."
+      "description": "Measures a workpiece with the probe and sets the work offset from it. The offsets of the probe come from settings 59 to 62. M79 in the same or a later block raises an alarm if the probe did not touch. The function is an option. gEdit does not know the words of this block yet, so it leaves the positions in it as they are."
     },
     {
       "code": "G37",
@@ -380,7 +413,7 @@
       "mayStopShort": true,
       "review": "pending",
       "label": "Measure the tool length",
-      "description": "Measures the length of the tool on the probe. The function is an option. gEdit does not know the words of this block yet, so it leaves the positions in it as they are."
+      "description": "Measures the length of the tool on the probe. M79 in the same or a later block raises an alarm if the tool did not touch. The function is an option. gEdit does not know the words of this block yet, so it leaves the positions in it as they are."
     },
     {
       "code": "G47",
@@ -444,6 +477,15 @@
           "position": "none"
         }
       ]
+    },
+    {
+      "code": "G49",
+      "group": "lengthComp",
+      "modal": true,
+      "sets": { "tcp": "off", "lengthComp": "off" },
+      "review": "pending",
+      "label": "Cancel tool length offset",
+      "description": "Drops the active tool length offset. M30 at the end of the program drops it too. It also ends tool centre point control (G43.4, G43.5) on a control that has it. It is part of the usual safe-start block."
     },
     {
       "code": "G50",
@@ -1782,7 +1824,7 @@
       "axisWords": "machine",
       "review": "pending",
       "label": "Find the centre of the workpiece",
-      "description": "Measures the centre of the workpiece with the probe. M75 sets the reference point for it. The function is an option. gEdit does not know the words of this block yet, so it leaves the positions in it as they are."
+      "description": "Measures the centre of the workpiece with the probe. M75 sets the reference point for it. The offsets of the probe come from settings 59 to 62. The function is an option. gEdit does not know the words of this block yet, so it leaves the positions in it as they are."
     },
     {
       "code": "G141",
@@ -1804,7 +1846,7 @@
       },
       "review": "pending",
       "label": "Tool length compensation with rotary axes",
-      "description": "Corrects the tool length also while the rotary axes turn. G49 ends it. The function is an option. gEdit does not know the words of this block yet."
+      "description": "Corrects the tool length also while the rotary axes turn. G49 ends it. It uses the pivot length of setting 116, set by the maker of the machine, and adds setting 117, the difference to another machine of the same kind. The function is an option. gEdit does not know the words of this block yet."
     },
     {
       "code": "G150",
@@ -2907,7 +2949,7 @@
       "code": "M75",
       "review": "pending",
       "label": "Set the measuring reference point",
-      "description": "Takes the reference point for G35 or G136. Written after a probing move."
+      "description": "Takes the reference point for G35 or G136. Written after a probing move; the offsets of the probe come from settings 59 to 62."
     },
     {
       "code": "M76",
@@ -2925,13 +2967,13 @@
       "code": "M78",
       "review": "pending",
       "label": "Alarm if the probe touched",
-      "description": "Raises an alarm if the probing move (G31, G36 or G37) got a signal. For moves where the probe must not touch anything."
+      "description": "Raises an alarm if the probing move (G31, G36 or G37) got a signal. It stands in the same block or in a later one. For moves where the probe must not touch anything."
     },
     {
       "code": "M79",
       "review": "pending",
       "label": "Alarm if the probe did not touch",
-      "description": "Raises an alarm if the probing move (G31, G36 or G37) got no signal."
+      "description": "Raises an alarm if the probing move (G31, G36 or G37) got no signal, so the program does not go on with a wrong measurement. It stands in the same block or in a later one."
     },
     {
       "code": "M80",

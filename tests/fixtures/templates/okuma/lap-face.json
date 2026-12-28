@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "okuma",
+  "profile": "okuma-osp",
+  "template": "lap-face",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "NLAP1 G82\nG0 X64 Z0\nG1 X0\nG80\nN110 G95\nN120 G0 X68 Z8\nN130 G85 NLAP1 D2 F0.25 U0 W0.2\nN140 G87 NLAP1"
+}

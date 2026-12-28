@@ -446,7 +446,7 @@ columns as the turning one, with the differences in
 | Program start / end | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | the `%_N_NAME_MPF` or `%NAME_MPF` header or `PROC name` / `M30`, `M2`, and `M17` or `RET` for a subprogram |
 | Renumber defaults | start 10, step 10, no padding, at most 9999 and then it stops, restart at each `O` program, skip `$`, `%`, `O` and comment lines; a name such as `NLAP1` is never renumbered | start 10, step 10, no padding, at most 99999 and then it stops, restart at each `O` program, skip `$`, `&`, `%`, `O` and comment lines | start 10, step 10, no padding, at most 2147483647 (the control's limit) and then it stops (the control wants every number once), restart at each program start, skip `%`, `;`, `PROC`, `DEF` and `EXTERN` lines; a label is never renumbered |
 | Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTO N…` and `IF […] N…` | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
-| Code help entries | 211 codes (6 not verified yet) and 50 addresses | 613 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
+| Code help entries | 233 codes (6 not verified yet) and 50 addresses | 617 codes (14 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
 
 **Mazak series T** has the values of the Fanuc lathe column; what differs is in [its
 section](#the-mazak-series-t-turning-profile). **Heidenhain DIN/ISO** is not in these tables; its [own section](#heidenhain-diniso) says
@@ -647,8 +647,8 @@ list it stands under its own name, **Mazak EIA/ISO milling**, after *Fanuc (ISO)
   rewrites `H` for the program's own blocks; with `P` or a name in `<…>` it points into the
   called program and is left as written.
 
-**Codes.** gEdit knows 225 codes (7 not verified yet) and 26 addresses for this dialect. The
-Mazak file adds 67 entries, replaces 59 Fanuc ones and removes 15 that the Mazak manuals do not
+**Codes.** gEdit knows 227 codes (7 not verified yet) and 26 addresses for this dialect. The
+Mazak file adds 67 entries, replaces 61 Fanuc ones and removes 15 that the Mazak manuals do not
 list, and a control of this kind answers a code outside its list with an alarm: `G4.1`, `G5.1`,
 `G5.4`, `G8`, `G25`, `G26`, `G28.2`, `G30.2`, `G41.3`, `G41.6`, `G42.6`, `G53.2`, `G53.6`,
 `G69.1` and `G92.1`. There are 43 templates ([Writing with templates](templates.md#what-ships)).
@@ -752,7 +752,7 @@ its own name, **Brother CNC-C00 milling**.
   speed (tapping), not a count.
 - **Up to three `M` codes and 128 characters in a block.** Check Program reports more.
 
-**Codes.** gEdit knows 325 codes (9 not verified yet) and 26 addresses for this dialect. The
+**Codes.** gEdit knows 325 codes (8 not verified yet) and 26 addresses for this dialect. The
 Brother file adds 204 entries, replaces 71 Fanuc ones and removes 52 that the control does not
 have, among them `G20`, `G21`, `M29`, tool centre point control (`G43.4`, `G43.5`) and the
 tilted plane (`G68.2`, `G53.1`). There are 30 templates
@@ -844,6 +844,14 @@ them.
 - **Alarms Check Program does not report:** some codes under scaling, mirroring or rotation
   (`G10 L2`, `L20`, `L98`, `L99`, corner `C` and `R`, spiral and cone), and `G17` to `G19` under
   `G68`. It allows three `M` codes in a block although your control may be set to one.
+
+**A code of your own machine.**
+
+- **Macro calls set up as a G or M code.** The settings of a CNC-C00 can give a G or an M number to a
+  macro program. gEdit cannot know these numbers: it reports the code as unknown and leaves its words.
+  With call type 2 in the settings the macro runs again after every block that follows, until `G67`. You can
+  describe such a code in [a code file of your own](profiles.md), with `wordsAreData` and `call`, and for
+  call type 2 with the members that `G66` has in the built-in set.
 
 **Refused more than needed.**
 
@@ -1040,7 +1048,7 @@ of your machine is the authority.
 |---|---|
 | Everything from the first `G109` on | gEdit does not know the zero point of each part. Work on a copy of one part without the `G109` line |
 | `G110` to `G111` | The axis words move an axis of the other side |
-| `G68.5` to `G69.5`, `G122` to `G123` or `G13.1`, `G12.1` to `G13.1`, `G7.1` with a value to `G7.1` with 0 | Tilted plane, polar positions, polar and cylindrical interpolation |
+| `G68.5` to `G69.5`, `G122` to `G123` or `G13.1`, `G12.1` to `G13.1`, `G7.1` (also without a value) to `G7.1` with 0 | Tilted plane, polar positions, polar and cylindrical interpolation |
 | `G122.1` to `G123.1`, `G12.1`, `G7.1` or `G69.5` | `X` is a radius there |
 | `M902` to `M901`, `M562` to `M563` | The second spindle, and both turrets on one cut |
 | `G43.4`, `G43.5`, `G5 P2`, `G7`, `G51.2`, `G114.3` until they end; `G1.1`, `G2.1`, `G3.1`, `G6.1`, `G6.2` | The manual does not say, or gEdit does not read, where these positions are |
@@ -1160,11 +1168,15 @@ A script of yours that lists dialects in `profiles` needs `heidenhain-iso` added
 
 ### Code help and cycles
 
-gEdit knows about 423 codes and 105 addresses for this dialect. The 36 cycles that
+gEdit knows about 423 codes and 106 addresses for this dialect. The 47 cycles that
 Klartext also has (from `G200` on with the same number, the contour cycles 20 to 25 as `G120`
 to `G125`) have the same words as there, each checked against a manual page of its cycle.
-102 entries, mostly probing, turning and grinding, have a name and one sentence only:
-gEdit has no help for their words yet. 10 entries are not checked and the hover leaves
+The turning, dressing and grinding cycles (`G800` to `G1033`) have their words from the cycle manual of the
+TNC 640, and so have the contour cycles (`G271` to `G276`), the gears (`G285` to `G287`), turning by
+interpolation (`G291`, `G292`), the probing cycles (`G400` to `G485`, `G1410` to `G1420`) and the camera cycles
+`G600` and `G601`: what they set, and which word decides when a datum becomes active. Two of the probing
+cycles are in other manuals: `G440` in one of the iTNC 530, `G485` in the measuring cycle manual of the
+TNC 640. 10 entries are not checked and the hover leaves
 them out, `D25` and `FMAXT` among them. Every entry is marked *review pending*. Where a code
 differs between the control generations, one help text covers them.
 
@@ -1173,8 +1185,13 @@ first line followed by one `Q` line each. gEdit reads all three as one block for
 the inspector and the tool list. **Edit Cycle** changes values that are written; it does not
 add or remove a parameter and does not insert a new cycle in this dialect yet, because the
 manuals do not say how a file writes such a definition. It has no form for the point patterns
-(`G220`, `G221`, `G224`), the contour data `G120` and `G270`, `G247`, `G418` and `G800`, and a comment
-line between two value lines hides the values below it. There are **no templates**.
+(`G220`, `G221`, `G224`), the contour data `G120`, `G270` and `G271`, the gear `G285`, `G247`, `G800` and the probing cycles, and a comment
+line between two value lines hides the values below it.
+
+There are seven **templates**, for drilling, reaming, tapping and bore milling (`G200`, `G201`, `G203`,
+`G205` to `G208`). Each writes the definition as one block on one line, as the manual of the TNC 426
+and TNC 430 prints it, and a position with `M99` that calls it. No manual shows whether a newer control
+takes this line without the name of the cycle: try it on the control or a programming station first.
 
 ### Heidenhain DIN/ISO: not read yet
 
@@ -1216,7 +1233,7 @@ Check these by hand.
 - **After `G79:G01 X+3 F500`** the inspector shows `G01` as still in force, and after `G73` it still shows the
   radius compensation, which `G73` ends. Check Program reads `G73` correctly.
 - **A tool call while `M128` is on** is not reported, although the control wants `M128` off first.
-- **Templates:** none ship.
+- **Templates** ship for seven drilling and tapping cycles only; there is no program start.
 
 ## Fagor CNC 8065 and 8070
 
@@ -1352,13 +1369,18 @@ formulas, and 26 addresses. Every entry is marked *review pending*.
 - **The words of the drilling, pocket and pattern cycles** (`G81` to `G88`, `G160` to `G165`) **come
   from manuals of the CNC 8070**; the 8065 manual names these cycles and refers to a cycle manual we do
   not have. The help text of each cycle says so.
+- **The hole patterns on a circle** (`G163` to `G165`): `X` and `Y` go from the first point to the centre,
+  with their sign, like the `I` and `J` of an arc. Points to leave out are written `4` or `10.013`, the
+  points 10 to 13, always with three digits behind the point.
 - **`G210`, `G211` and `G212`** (bore and thread milling) have a name only. **`#PROBE`** has a
-  description, also from a manual of the CNC 8070, and no form.
+  description of each cycle by its number, also from a manual of the CNC 8070, and no form.
 - **`G84`** (tapping) has no word for the pitch: it works with the `F` and the `S` in force.
 - `G180` to `G189` and `G380` to `G399` call subroutines of the machine builder. gEdit cannot know what
   they do.
 
-There are **no templates** and no machine configuration for this dialect.
+There are eight **templates**, for `G81` to `G88`: the position with `F` and `S`, the cycle in the next block,
+and `G80`. Their words come from the CNC 8070 too; the text of each says so. There is no program start
+and no machine configuration for this dialect.
 
 ### Fagor: not read yet
 
@@ -1564,6 +1586,13 @@ help either leaves them out or marks them as not verified:
   `G15`/`G16` are explained;
 - the G-code macro calls `G172`–`G176` and `G205`–`G214`: the map lists them as calls, and the
   code help has no entry for them (`G161`–`G171` are explained);
+- codes that move or turn the coordinate system: the local system `G11`/`G10`, the repeated blocks
+  `COPY`/`COPYE`, the slant `G127`/`G126`, the 3D conversion `G303`/`G302`, the B-axis mode
+  `G149`/`G148`, the tool offset turned with the B axis `G158`, `G159`/`G160`, the tool centre point
+  control `G255`/`G254` and the mirrored X `G105`. The commands leave the positions up to the end of
+  each alone. After `G303` or `G302` and after `G105` that is the end of the program: `G302` takes off
+  one step of up to three, and the manual does not describe the end of `G105`. After `G171` it
+  is the next `G136`, because the code can leave the Y mode on, where `X` is a radius;
 - schedule programs (`.SDF`, `PSELECT`).
 
 M-codes the database does not describe are machine functions set up by the builder; they are
@@ -1733,8 +1762,7 @@ and keeps it. `GOTOF:20` and `GOTOB:20`, written without a blank, are followed l
 **Recognised, but not explained yet.** These are read and coloured correctly, and the code
 help either leaves them out or marks them as not verified:
 
-- cycles: `CYCLE940`, `CYCLE98` and `CYCLE62` are explained, their parameters not yet;
-  `CYCLE60`, `CYCLE63`, `CYCLE64` and `CYCLE899` are coloured and listed in the program map as
+- cycles: `CYCLE60`, `CYCLE63`, `CYCLE64` and `CYCLE899` are coloured and listed in the program map as
   calls, with no code help at all (the other cycles gEdit knows, among them `CYCLE93`,
   `CYCLE97`, `CYCLE800`, `CYCLE832`, `CYCLE61`, `CYCLE70`, `CYCLE72`, `CYCLE76`–`CYCLE79`,
   `POCKET3`, `POCKET4`, `SLOT1`, `SLOT2`, `LONGHOLE`, `HOLES1` and `HOLES2`, are explained,
@@ -1806,13 +1834,14 @@ programs. It was **not tried on a machine**, and OSP-P300 and newer controls are
 
 `G80` ends a drilling cycle and stops the spindle, unless `G0` or `G1` ended the cycle first.
 
-**Code help.** 613 codes (354 G codes, 207 M codes and 52 words) and 31 templates, all marked
+**Code help.** 617 codes (358 G codes, 207 M codes and 52 words) and 37 templates, all marked
 *Review pending*. Many special functions (five-axis, high-speed, turning on the mill) are named
 in the manual's tables only; their entries give the name and no words. The macros of the machine
 builder (`G300` to `G399`) have entries that say how such a code runs; what it does stands in the
 documentation of your machine. So have the macros `G501` to `G580`; the manual says only that a
-setting of the machine runs them once or after every move. Ten are marked not
-verified: `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`.
+setting of the machine runs them once or after every move. Fourteen are marked not
+verified: `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`, and `G445`,
+`G453`, `G467`, `G469`, whose rows in the manual are hard to read.
 
 ### Presets: the unit system of the machine
 

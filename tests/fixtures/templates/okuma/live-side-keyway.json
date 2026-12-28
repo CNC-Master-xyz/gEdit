@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "okuma",
+  "profile": "okuma-osp",
+  "template": "live-side-keyway",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 M5\nN120 M110\nN130 M146\nN140 G0 X70 Z-10 C0\nN150 SB=1500 M13\nN160 G94\nN170 G190 X50 Z-40 C0 I3 D1 E40 F120 M211 M213\nN180 G180\nN190 G0 X600 Z400\nN200 M12\nN210 G95\nN220 M109"
+}

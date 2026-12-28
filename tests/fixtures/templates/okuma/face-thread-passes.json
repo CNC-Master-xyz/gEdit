@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "okuma",
+  "profile": "okuma-osp",
+  "template": "face-thread-passes",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G97 S400 M3\nN120 G95\nN130 G0 X84 Z4 M22\nN140 G32 X40 Z-0.3 F2\nN150 Z-0.6\nN160 Z-0.9\nN170 Z-1.1\nN180 Z-1.2\nN190 G0 X84 Z4"
+}

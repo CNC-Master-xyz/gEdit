@@ -383,10 +383,10 @@ describe('a Klartext cycle defined over several lines', () => {
   });
 
   it('shows no table at the call of a cycle without code data, and names it (5c-42)', () => {
-    const own = { code: 'CYCL DEF 272', line: 3, pitchFeed: false };
+    const own = { code: 'CYCL DEF 380', line: 3, pitchFeed: false };
     const r = inspectBlock(doc(text, 7), view, state({ definedCycle: own }), state({ definedCycle: own, block: { cycle: own.code } }));
     expect(r.cycle).toBeNull();
-    expect(r.state.find((s) => s.key === 'definedCycle')?.value).toBe('CYCL DEF 272');
+    expect(r.state.find((s) => s.key === 'definedCycle')?.value).toBe('CYCL DEF 380');
   });
 
   it('reads the incremental prefix and the rapid marker', () => {
@@ -706,7 +706,6 @@ describe('B1 NC-06: a count that is a real number takes decimals in the edit', (
     ['G90 G0 X0 Y0\nG6.2 P4 X0 Y0 K0.5 R1.', 'K0.5', '0.75'],
     ['G90 G0 X0 Y0\nG43.5 X0 Y0 Z10. I0.707 J0 K0.707 H1', 'I0.707', '0.5'],
     ['G90 G0 X0 Y0\nG68 X0 Y0 R30. I0 J0 K1.', 'K1.', '0.5'],
-    ['G90 G0 X0 Y0\nG51 X0 Y0 Z0 I1.5 J1.5 K1.', 'I1.5', '0.75'],
     ['G90 G0 X0 Y0\nG41.6 X10. Y5. I0 J0 K1. D1 Q2.', 'K1.', '0.5'],
   ];
   for (const [text, word, typed] of cases) {
@@ -718,6 +717,13 @@ describe('B1 NC-06: a count that is a real number takes decimals in the edit', (
       expect(checkValue(w, typed, view)).toBeNull();
     });
   }
+
+  it('5h-06: refuses a fraction for a scale factor of G51, which the control takes without a decimal point only', () => {
+    const view = viewOf('fanuc-gcode');
+    const factor = row(inspectReal('fanuc-gcode', 'G90 G0 X0 Y0\nG51 X0 Y0 Z0 I1500 J1500 K1000', 2), 'I1500');
+    expect(checkValue(factor, '1.5', view)).toEqual({ key: 'inspector.why.wholeNumber' });
+    expect(checkValue(factor, '2000', view)).toBeNull();
+  });
 
   it('still refuses a fraction for a real count (the repeat count K of G81)', () => {
     const view = viewOf('fanuc-gcode');

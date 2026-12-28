@@ -125,12 +125,15 @@ const LOWER_CASE: usize = 32;
 const CHARACTERS: usize = 33;
 const STOPS: usize = 34;
 
+/// How the finding on a condition that holds begins.
+const REFUSED_WHILE: &str = "the control refuses it while ";
+
 /// What a condition of `CodeEntry.conflicts` reads like in a finding.
 fn condition_text(name: &str) -> &str {
     match name {
         "tcp" => "tool centre point control is on",
         "radiusComp" => "radius compensation is on",
-        "lengthComp" => "a tool length offset is on, unless your control allows a tilted plane under tool length compensation",
+        "lengthComp" => "a tool length offset is on",
         "cycle" => "a modal cycle is in force",
         "surfaceSpeed" => "constant surface speed is on",
         "feedNotPerMinute" => "the feed is not a feed per minute",
@@ -2217,6 +2220,9 @@ struct Facts {
     cycle: Option<String>,
     axis_words: Option<String>,
     conflicts: Vec<String>,
+    /// The move ends at another place than the one written (`mayStopShort`: `G27`, `G45`): an offset
+    /// in force changes the position, it does not refuse the word.
+    ends_elsewhere: bool,
     /// The states that refuse single words of the code.
     word_conflicts: Vec<WordConflict>,
     /// The addresses of the parameters.
@@ -2282,6 +2288,8 @@ impl Facts {
         if entry.get("alone").is_true() {
             let params = entry.get("params").items().iter();
             own.extend(params.filter_map(|param| upper_text(param.get("address"))));
+            // `G81.1 Z10. Q-25. R5. F3000.`: the feed of the stroke is a word of the code.
+            own.extend(entry.get("ownWords").items().iter().filter_map(upper_text));
         }
         let mut facts = Facts {
             own,
@@ -2300,6 +2308,7 @@ impl Facts {
                 .iter()
                 .filter_map(|c| c.as_str().filter(|c| !c.is_empty()).map(str::to_string))
                 .collect(),
+            ends_elsewhere: read.may_stop_short,
             word_conflicts: read.word_conflicts(),
             params: crate::code_entry::addressed_params_of(entry)
                 .filter_map(|param| upper_text(param.get("address")))
@@ -3820,7 +3829,9 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
         }
         // The code's own words: its parameters, and the axes where they are data (`axisWords`).
         let address = upper(address_of(t));
-        let axis_data = f.axis_words.as_deref() == Some("data") && run.axes.contains(&address);
+        // `G7.1 H20.`: a step of the axis (`addresses.incremental`) is a word of that axis.
+        let axis_data = f.axis_words.as_deref() == Some("data")
+            && (run.axes.contains(&address) || run.twins.contains(&address));
         if t.kind == Kind::Word
             && !modal::is_assignment(t)
             && (f.own.contains(&address) || axis_data)
@@ -4471,7 +4482,7 @@ fn conflict_in_force(run: &Run, own: &str, at: i64, conflicts: &[String]) -> Opt
             Some(detail) if !detail.is_empty() => detail,
             _ => condition_text(name).to_string(),
         };
-        return Some(format!("the control refuses it while {}", text));
+        return Some(format!("{}{}", REFUSED_WHILE, text));
     }
     None
 }
@@ -4540,7 +4551,17 @@ fn refused_words(run: &mut Run, block: &Block, moves: bool) {
                 None => String::new(),
                 Some(named) => written_offset(run, block, named)?,
             };
-            let reason = conflict_in_force(run, &f.code, *line, &row.conflicts)?;
+            let mut reason = conflict_in_force(run, &f.code, *line, &row.conflicts)?;
+            // `G27` under a length offset (B-64694EN p.145): no refusal, another place is checked.
+            if let Some(state) = reason
+                .strip_prefix(REFUSED_WHILE)
+                .filter(|_| f.ends_elsewhere)
+            {
+                reason = format!(
+                    "{}, and the control adds it to this position, so it goes to another place",
+                    state
+                );
+            }
             Some(format!(
                 "{} {}: {}{}",
                 f.code,
@@ -4581,33 +4602,61 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<
             None => (false, None),
             Some(tcp) => (
                 true,
-                Some(format!("tool centre point control is on ({}, line {})", tcp.code, tcp.line)),
+                Some(format!(
+                    "tool centre point control is on ({}, line {})",
+                    tcp.code, tcp.line
+                )),
             ),
         }),
         "radiusComp" => Some(match &run.radius_comp {
             None => (false, None),
-            Some((code, line)) => (true, Some(format!("radius compensation is on ({}, line {})", code, line))),
-        }),
-        "lengthComp" => Some(match &run.length_comp {
-            None => (false, None),
-            // D6-3: an offset in force that is tool centre point control is judged by `tcp`.
-            Some((code, _)) if interp.entry(code).is_some_and(|e| interp.entries.of(e).sets.text("tcp") == Some("on")) => {
-                (false, None)
-            }
             Some((code, line)) => (
                 true,
                 Some(format!(
-                    "a tool length offset is on ({}, line {}), unless your control allows a tilted plane under tool length compensation",
+                    "radius compensation is on ({}, line {})",
                     code, line
                 )),
             ),
         }),
+        "lengthComp" => {
+            Some(match &run.length_comp {
+                None => (false, None),
+                // D6-3: an offset in force that is tool centre point control is judged by `tcp`.
+                Some((code, _))
+                    if interp
+                        .entry(code)
+                        .is_some_and(|e| interp.entries.of(e).sets.text("tcp") == Some("on")) =>
+                {
+                    (false, None)
+                }
+                Some((code, line)) => {
+                    // `G68.2`, not a check of the reference point (`G27`) or a grinding cycle.
+                    let plane = interp
+                        .entry(own)
+                        .is_some_and(|e| e.get("group").as_str() == Some("frame"));
+                    let unless = match plane {
+                    true => ", unless your control allows a tilted plane under tool length compensation",
+                    false => "",
+                };
+                    (
+                        true,
+                        Some(format!(
+                            "a tool length offset is on ({}, line {}){}",
+                            code, line, unless
+                        )),
+                    )
+                }
+            })
+        }
         "cycle" => {
             if let Some(cycle) = interp.active_cycle().filter(|cycle| *cycle != own) {
                 return Some((true, Some(format!("the cycle {} is in force", cycle))));
             }
             Some(match &run.mcall {
-                Some((code, _)) => (true, Some(format!("the modal call of {} is in force", code))),
+                Some((code, _)) => (
+                    true,
+                    Some(format!("the modal call of {} is in force", code)),
+                ),
                 None => (false, None),
             })
         }
@@ -4619,7 +4668,10 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<
             "unknown" => None,
             unit => Some((
                 unit != "per-minute",
-                Some(format!("the feed is {}, not per minute", unit.replace('-', " "))),
+                Some(format!(
+                    "the feed is {}, not per minute",
+                    unit.replace('-', " ")
+                )),
             )),
         },
         _ => {
@@ -4630,13 +4682,20 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<
                         continue;
                     }
                     if upper(&code_of(interp.entry(&frame.code), &frame.code)) == wanted {
-                        return Some((true, Some(format!("{} (line {}) is in force", frame.code, frame.line))));
+                        return Some((
+                            true,
+                            Some(format!("{} (line {}) is in force", frame.code, frame.line)),
+                        ));
                     }
                 }
                 for (_, value) in interp.groups() {
                     let code = &value.code;
                     if *code != own && upper(&code_of(interp.entry(code), code)) == wanted {
-                        let since = if value.line > 0 { format!(" (line {})", value.line) } else { String::new() };
+                        let since = if value.line > 0 {
+                            format!(" (line {})", value.line)
+                        } else {
+                            String::new()
+                        };
                         return Some((true, Some(format!("{}{} is in force", code, since))));
                     }
                 }
@@ -4651,10 +4710,16 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<
                     if frame.line == at && (plane || frame.code == own) {
                         continue;
                     }
-                    if interp.entry(&frame.code).is_some_and(|e| e.get("group").as_str() == Some(group)) {
+                    if interp
+                        .entry(&frame.code)
+                        .is_some_and(|e| e.get("group").as_str() == Some(group))
+                    {
                         return Some((
                             true,
-                            Some(format!("the frame of {} (line {}) is open", frame.code, frame.line)),
+                            Some(format!(
+                                "the frame of {} (line {}) is open",
+                                frame.code, frame.line
+                            )),
                         ));
                     }
                 }

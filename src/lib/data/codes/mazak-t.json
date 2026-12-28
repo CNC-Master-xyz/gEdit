@@ -53,7 +53,29 @@
     "POW",
     "ADP",
     "AX",
-    "AXNUM"
+    "AXNUM",
+    "G37",
+    "G2.2",
+    "G3.2",
+    "G2.3",
+    "G3.3",
+    "G2.4",
+    "G3.4",
+    "G40.1",
+    "G41.1",
+    "G42.1",
+    "G72.1",
+    "G72.2",
+    "G80.4",
+    "G80.5",
+    "G81.4",
+    "G81.5",
+    "G36",
+    "G37.1",
+    "G37.2"
+  ],
+  "removeTemplates": [
+    "cylindrical"
   ],
   "addresses": {
     "A": {
@@ -1278,7 +1300,7 @@
       ],
       "review": "pending",
       "label": "Tool tip point control, by rotary positions",
-      "description": "Keeps the tool tip on the programmed path while the tool tilts. The manual at hand lists it without a chapter that says how it is written or ended on this machine, so gEdit leaves the blocks behind it alone."
+      "description": "Keeps the tool tip on the programmed path while the rotary axes turn. The rotary axes are written with their own letters; a tool direction by I, J and K is an alarm. An arc block may not hold a rotary axis. Parameter F161 bit 1 has to be 1 on a machine with the turning codes. Some G codes and a tool call are an alarm while it is on. The function is an option. The alarm list names G49, alone in its block, as its end; the list of the turning codes has no G49, so gEdit leaves the blocks behind it alone."
     },
     {
       "code": "G43.5",
@@ -1290,7 +1312,7 @@
       ],
       "review": "pending",
       "label": "Tool tip point control, by tool direction",
-      "description": "Keeps the tool tip on the programmed path while the tool tilts. The manual at hand lists it without a chapter that says how it is written or ended on this machine, so gEdit leaves the blocks behind it alone."
+      "description": "Keeps the tool tip on the programmed path while the tool tilts. I, J and K give the direction of the tool; the letter of a rotary axis is an alarm. The positions count in the coordinates of the table, and arcs are not allowed. Parameter F161 bit 1 has to be 1 on a machine with the turning codes. Some G codes and a tool call are an alarm while it is on. The function is an option. The alarm list names G49, alone in its block, as its end; the list of the turning codes has no G49, so gEdit leaves the blocks behind it alone."
     },
     {
       "code": "G50",
@@ -2689,7 +2711,8 @@
         {
           "address": "M",
           "label": "M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -2768,7 +2791,8 @@
         {
           "address": "M",
           "label": "Direction of the spindle that taps (M3, M4, M203, M204), and the M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -2847,7 +2871,8 @@
         {
           "address": "M",
           "label": "Direction of the spindle that taps (M3, M4, M203, M204), and the M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -2925,7 +2950,8 @@
         {
           "address": "M",
           "label": "M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -3010,7 +3036,8 @@
         {
           "address": "M",
           "label": "M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -3089,7 +3116,8 @@
         {
           "address": "M",
           "label": "Direction of the spindle that taps (M3, M4, M203, M204), and the M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -3168,7 +3196,8 @@
         {
           "address": "M",
           "label": "Direction of the spindle that taps (M3, M4, M203, M204), and the M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -3246,7 +3275,8 @@
         {
           "address": "M",
           "label": "M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -4926,6 +4956,639 @@
           "min": 0.0001,
           "required": true,
           "type": "number"
+        }
+      ]
+    },
+    {
+      "id": "single-passes",
+      "label": "Turning pass by pass (G90)",
+      "group": "Turning",
+      "description": "One block for each turning pass along Z: the first gives the end of the cut, the feed and the first diameter, the next ones only their diameter, and G0 ends the cycle. After every pass the tool is back at the start point. Write nothing between the passes: with one setting of the control every block in this mode runs the pass again, also one without a position. Speed and feed per revolution come from the tool start.",
+      "machineType": "lathe",
+      "review": "pending",
+      "body": "{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G90 X{{x1}} Z{{z}} {{taper}} F{{f}}\n{{N}}{{x2}}\n{{N}}{{x3}}\n{{N}}{{x4}}\n{{N}}{{x5}}\n{{N}}{{x6}}\n{{N}}{{x7}}\n{{N}}{{x8}}\n{{N}}G0 X{{xs}} Z{{zs}}",
+      "params": [
+        {
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "type": "number",
+          "help": "Clear of the stock: larger than the part for an outside cut, smaller than the bore for an inside one. The tool returns here after every pass.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "62",
+          "decimals": "min1"
+        },
+        {
+          "id": "zs",
+          "label": "Start point Z",
+          "type": "number",
+          "help": "In front of the face. The tool goes from here to the diameter of the pass at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "x1",
+          "label": "Pass 1: diameter (X)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "56",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "End of the cut (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-30",
+          "decimals": "min1"
+        },
+        {
+          "id": "taper",
+          "label": "Taper (radius difference)",
+          "type": "number",
+          "help": "The taper is I in the chapter of the cycle and R in the overview of the manual: check it on the control. The radius at the start of the cut minus the radius at its end: negative when the diameter grows towards the chuck. Leave empty for a straight pass.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "I",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/rev)",
+          "type": "number",
+          "required": true,
+          "min": 0.0001,
+          "max": 99999,
+          "default": "0.25",
+          "decimals": "min1"
+        },
+        {
+          "id": "x2",
+          "label": "Pass 2: diameter (X)",
+          "type": "number",
+          "help": "Leave empty when fewer passes are enough.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "52",
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "x3",
+          "label": "Pass 3: diameter (X)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "48",
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "x4",
+          "label": "Pass 4: diameter (X)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "x5",
+          "label": "Pass 5: diameter (X)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "x6",
+          "label": "Pass 6: diameter (X)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "x7",
+          "label": "Pass 7: diameter (X)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "x8",
+          "label": "Pass 8: diameter (X)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "X",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "face-passes",
+      "label": "Facing pass by pass (G94)",
+      "group": "Turning",
+      "description": "One block for each facing pass along X: the first gives the end of the cut, the feed and the first Z, the next ones only their Z, and G0 ends the cycle. After every pass the tool is back at the start point. Write nothing between the passes: with one setting of the control every block in this mode runs the pass again, also one without a position. Speed and feed per revolution come from the tool start.",
+      "machineType": "lathe",
+      "review": "pending",
+      "body": "{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G94 X{{x}} Z{{z1}} {{taper}} F{{f}}\n{{N}}{{z2}}\n{{N}}{{z3}}\n{{N}}{{z4}}\n{{N}}{{z5}}\n{{N}}{{z6}}\n{{N}}{{z7}}\n{{N}}{{z8}}\n{{N}}G0 X{{xs}} Z{{zs}}",
+      "params": [
+        {
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "type": "number",
+          "help": "Outside the stock. The tool returns here after every pass.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "62",
+          "decimals": "min1"
+        },
+        {
+          "id": "zs",
+          "label": "Start point Z",
+          "type": "number",
+          "help": "In front of the stock. The tool goes from here to the Z of the pass at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "5",
+          "decimals": "min1"
+        },
+        {
+          "id": "x",
+          "label": "End of the cut (X, diameter)",
+          "type": "number",
+          "help": "A little past the centre for a full face.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-1.6",
+          "decimals": "min1"
+        },
+        {
+          "id": "z1",
+          "label": "Pass 1: position (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "taper",
+          "label": "Taper (difference along Z)",
+          "type": "number",
+          "help": "The taper is K in the chapter of the cycle and R in the overview of the manual: check it on the control. Along Z: the start of the cut minus its end, with sign. Leave empty for a flat face.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "K",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/rev)",
+          "type": "number",
+          "required": true,
+          "min": 0.0001,
+          "max": 99999,
+          "default": "0.2",
+          "decimals": "min1"
+        },
+        {
+          "id": "z2",
+          "label": "Pass 2: position (Z)",
+          "type": "number",
+          "help": "Leave empty when fewer passes are enough.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "1",
+          "prefix": "Z",
+          "decimals": "min1"
+        },
+        {
+          "id": "z3",
+          "label": "Pass 3: position (Z)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "prefix": "Z",
+          "decimals": "min1"
+        },
+        {
+          "id": "z4",
+          "label": "Pass 4: position (Z)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "Z",
+          "decimals": "min1"
+        },
+        {
+          "id": "z5",
+          "label": "Pass 5: position (Z)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "Z",
+          "decimals": "min1"
+        },
+        {
+          "id": "z6",
+          "label": "Pass 6: position (Z)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "Z",
+          "decimals": "min1"
+        },
+        {
+          "id": "z7",
+          "label": "Pass 7: position (Z)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "Z",
+          "decimals": "min1"
+        },
+        {
+          "id": "z8",
+          "label": "Pass 8: position (Z)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "Z",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "thread-pass",
+      "label": "One threading pass (G32)",
+      "group": "Threading",
+      "description": "One straight threading pass: in to the depth, one cut along Z, out and back at rapid. G32 makes one stroke only, so every pass needs these blocks again. Keep the same spindle speed for all passes. For a normal thread the pass by pass template is shorter.",
+      "machineType": "lathe",
+      "review": "pending",
+      "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G0 X{{x}}\n{{N}}G32 Z{{z}} F{{lead}}\n{{N}}G0 X{{xs}}\n{{N}}G0 Z{{zs}}",
+      "params": [
+        {
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": 800
+        },
+        {
+          "id": "dir",
+          "label": "Spindle direction",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "label": "Clockwise (M3)",
+              "value": "M3"
+            },
+            {
+              "label": "Counter-clockwise (M4)",
+              "value": "M4"
+            }
+          ],
+          "default": "M3"
+        },
+        {
+          "id": "xs",
+          "label": "Clear X (diameter)",
+          "type": "number",
+          "help": "Clear of the thread: larger than the thread for an outside one, smaller than the bore for an inside one.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "24",
+          "decimals": "min1"
+        },
+        {
+          "id": "zs",
+          "label": "Start Z",
+          "type": "number",
+          "help": "Leave a few leads of run-in in front of the thread.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "5",
+          "decimals": "min1"
+        },
+        {
+          "id": "x",
+          "label": "Thread diameter of this pass (X)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "19.4",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "Thread end (Z)",
+          "type": "number",
+          "help": "The tool goes out at rapid here: end in a groove or past the part.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-25",
+          "decimals": "min1"
+        },
+        {
+          "id": "lead",
+          "label": "Thread lead (mm)",
+          "type": "number",
+          "help": "For a thread with several starts this is the lead, not the pitch.",
+          "required": true,
+          "min": 0.0001,
+          "max": 500,
+          "default": "1.5",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "face-boring",
+      "label": "Boring on the face (G85)",
+      "group": "Drilling",
+      "description": "Reams or bores on centre along Z: feeds to the bottom and back out at twice the feed, then cancels the cycle with G80. Whether the tool ends at the start level or at the R point is parameter F162 bit 3.",
+      "machineType": "lathe",
+      "review": "pending",
+      "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}G0 X0. Z{{zs}} {{coolant}}\n{{N}}G85 Z{{z}} R{{r}} F{{f}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": 800
+        },
+        {
+          "id": "dir",
+          "label": "Spindle direction",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "label": "Clockwise (M3)",
+              "value": "M3"
+            },
+            {
+              "label": "Counter-clockwise (M4)",
+              "value": "M4"
+            }
+          ],
+          "default": "M3"
+        },
+        {
+          "id": "zs",
+          "label": "Start level (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "6",
+          "decimals": "min1"
+        },
+        {
+          "id": "coolant",
+          "label": "Coolant",
+          "type": "choice",
+          "choices": [
+            {
+              "label": "Coolant on (M8)",
+              "value": "M8"
+            },
+            {
+              "label": "No coolant",
+              "value": ""
+            }
+          ],
+          "default": "M8"
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-20",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "Way to the R point",
+          "type": "number",
+          "help": "The way from the start level to the R point, without a sign: the control ignores one.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "4",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/rev)",
+          "type": "number",
+          "required": true,
+          "min": 0.0001,
+          "max": 99999,
+          "default": "0.15",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "side-boring",
+      "label": "Boring on the side (G89)",
+      "group": "Drilling",
+      "description": "Reams or bores along X with the milling spindle of the upper turret, in feed per minute: feeds to the bottom and back out at twice the feed. Milling mode, milling spindle and hole angle first. For further holes at other angles write a block with C for each, before G80. Whether the tool ends at the start level or at the R point is parameter F162 bit 3.",
+      "machineType": "lathe",
+      "review": "pending",
+      "body": "{{N}}M200\n{{N}}G97 G98 S{{s}} M203\n{{N}}G0 X{{xs}} Z{{zs}} C{{c}} {{coolant}}\n{{N}}G89 X{{x}} R{{r}} F{{f}} M210\n{{N}}G80\n{{N}}M205\n{{N}}M202\n{{N}}G99",
+      "params": [
+        {
+          "id": "s",
+          "label": "Milling spindle speed (rpm)",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": 800
+        },
+        {
+          "id": "xs",
+          "label": "Start level X (diameter)",
+          "type": "number",
+          "help": "Outside the part.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "54",
+          "decimals": "min1"
+        },
+        {
+          "id": "zs",
+          "label": "Hole position (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-15",
+          "decimals": "min1"
+        },
+        {
+          "id": "c",
+          "label": "Hole angle (C)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "coolant",
+          "label": "Coolant",
+          "type": "choice",
+          "choices": [
+            {
+              "label": "Coolant on (M8)",
+              "value": "M8"
+            },
+            {
+              "label": "No coolant",
+              "value": ""
+            }
+          ],
+          "default": "M8"
+        },
+        {
+          "id": "x",
+          "label": "Hole bottom (X, diameter)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "30",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "Way to the R point",
+          "type": "number",
+          "help": "The way from the start level to the R point, without a sign: the control ignores one.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "4",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999,
+          "default": "120",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "polar",
+      "label": "Milling on the face with C (G12.1, G13.1)",
+      "group": "Milling",
+      "description": "Mills a contour on the face with X and C as a flat plane, with a driven tool. Milling mode and milling spindle first. Turn C to the wanted angle before G12.1: there it becomes 0. Between the codes C is a length, not an angle, both measured from the centre, and the manual leaves open whether X is a radius or a diameter: check it on the machine. Write G42, the contour and G40 there with G1, G2 and G3; no cycle, no offset change.",
+      "machineType": "lathe",
+      "review": "pending",
+      "body": "{{N}}M200\n{{N}}G97 G98 S{{s}} M203\n{{N}}G40 G0 X{{xs}} Z{{zs}} C{{c}}\n{{N}}G1 Z{{z}} F{{f}}\n{{N}}G12.1\n{{N}}(CONTOUR IN X AND C)\n{{N}}G13.1\n{{N}}G0 Z{{zs}}\n{{N}}M205\n{{N}}M202\n{{N}}G99",
+      "params": [
+        {
+          "id": "s",
+          "label": "Milling spindle speed (rpm)",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": 1200
+        },
+        {
+          "id": "xs",
+          "label": "Start X (diameter)",
+          "type": "number",
+          "help": "Outside the part: the tool goes down beside it.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "70",
+          "decimals": "min1"
+        },
+        {
+          "id": "zs",
+          "label": "Clear Z",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "5",
+          "decimals": "min1"
+        },
+        {
+          "id": "c",
+          "label": "Start angle (C)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "Depth (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-3",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999,
+          "default": "200",
+          "decimals": "min1"
         }
       ]
     }

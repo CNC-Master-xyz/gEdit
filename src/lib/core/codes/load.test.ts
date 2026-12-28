@@ -146,7 +146,8 @@ describe('built-in code databases', () => {
     expect(fanuc.db.codes.find((e) => e.code === 'G76')?.pitchFeed).toBeUndefined();
 
     const klartextPitch = heidenhain.db.codes.filter((e) => e.pitchFeed).map((e) => e.code);
-    expect(klartextPitch.sort()).toEqual(['CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 2', 'CYCL DEF 206', 'CYCL DEF 207', 'CYCL DEF 209']);
+    // 5h-33: 830 to 832 turn a thread (892905-18 p. 547-567).
+    expect(klartextPitch.sort()).toEqual(['CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 2', 'CYCL DEF 206', 'CYCL DEF 207', 'CYCL DEF 209', 'CYCL DEF 830', 'CYCL DEF 831', 'CYCL DEF 832']);
   });
 
   // Owner decision of 2026-09-27: the speed of a tap is not scaled. `tapping` is what
@@ -163,7 +164,8 @@ describe('built-in code databases', () => {
   // The words of a macro call and of a data-setting block are no feeds.
   it('marks the macro calls and the data-setting block as blocks whose words are data', () => {
     // M9 (WP9.2): the modal call that runs after every block, G66.1, is one of them.
-    expect(fanuc.db.codes.filter((e) => e.wordsAreData).map((e) => e.code)).toEqual(['G10', 'G22', 'G26', 'G65', 'G66', 'G66.1']);
+    // 5h-06: the figure copy hands its words to a subprogram, the gear box couples axes with them.
+    expect(fanuc.db.codes.filter((e) => e.wordsAreData).map((e) => e.code)).toEqual(['G10', 'G22', 'G26', 'G65', 'G66', 'G66.1', 'G72.1', 'G72.2', 'G81.4', 'G81.5', 'G161']);
     // G67 ends the modal call; its block has no arguments.
     expect(fanuc.db.codes.find((e) => e.code === 'G67')?.wordsAreData).toBeUndefined();
     expect(heidenhain.db.codes.some((e) => e.wordsAreData)).toBe(false);
@@ -276,8 +278,22 @@ describe('built-in code databases', () => {
       'CYCL DEF 252': ['Q439'],
       'CYCL DEF 253': ['Q439'],
       'CYCL DEF 254': ['Q439'],
-      'CYCL DEF 256': ['Q215', 'Q369', 'Q338', 'Q385'],
-      'CYCL DEF 257': ['Q215', 'Q369', 'Q338', 'Q385'],
+      // 5h-06: Q437 and Q376 too: the iTNC 530 (670388-12, p. 164-171) has neither.
+      'CYCL DEF 256': ['Q437', 'Q215', 'Q369', 'Q338', 'Q385'],
+      'CYCL DEF 257': ['Q376', 'Q215', 'Q369', 'Q338', 'Q385'],
+      // 5h-06: the coarse tool, by number or by name; the later words of 275 and 276; Q21 of 28.
+      'CYCL DEF 24': ['Q438', 'QS438'],
+      'CYCL DEF 28': ['Q21'],
+      'CYCL DEF 272': ['QS438'],
+      'CYCL DEF 273': ['QS438'],
+      'CYCL DEF 274': ['QS438'],
+      'CYCL DEF 275': ['Q369', 'Q439'],
+      'CYCL DEF 276': ['Q18', 'QS18', 'Q446', 'Q447', 'Q448'],
+      // 5h-33: the manual says what holds without them (892905-18 p. 473, 512, 524).
+      ...Object.fromEntries([810, 820, 840, 841, 850, 851].map((n) => [`CYCL DEF ${n}`, ['Q488']])),
+      ...Object.fromEntries([812, 814, 822, 824, 862, 872].map((n) => [`CYCL DEF ${n}`, ['Q500']])),
+      'CYCL DEF 842': ['Q488', 'Q500'],
+      'CYCL DEF 852': ['Q488', 'Q500'],
       // Control help: not in the iTNC 530 cycle manual of 2011, but in the TNC 640 one of 2019.
       'CYCL DEF 225': ['Q367', 'Q574'],
       'CYCL DEF 241': ['Q401', 'Q202', 'Q212', 'Q205'],
@@ -928,12 +944,16 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
         .filter((e) => e.review === 'pending')
         .map((e) => e.code);
     expect(marked('fanuc')).toEqual([
-      'G2', 'G3', 'G4', 'G4.1', 'G5', 'G5.1', 'G5.4', 'G6.2', 'G8', 'G10', 'G11', 'G22', 'G23', 'G25', 'G26', 'G28.2', 'G29', 'G30.1', 'G30.2', 'G31', 'G32', 'G33', 'G34', 'G41', 'G42', 'G41.2', 'G41.3', 'G41.4', 'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G43.1', 'G43.4', 'G43.5', 'G52', 'G53.1', 'G53.2',
       // The manual-check round (D6-2, D6-3, 2026-10-25): G53.6, and tilt and TCP together.
       // Wave Y (T107): the macro calls G65 and G66 need P.
       // The command-fault round (2026-12-25): G54 lists P, the number of an additional offset.
-      'G53.6', 'G54', 'G54.4', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4',
-      'G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89', 'G92.1', 'G98', 'G99', 'M19', 'M96', 'M97',
+      // 5h-06 (2026-12-28): the reference check, tool measuring, moves with the offset, and the curve, grinding, gear and copy functions; G51.
+      'G2', 'G3', 'G2.1', 'G3.1', 'G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4', 'G4', 'G4.1', 'G5', 'G5.1', 'G5.4', 'G6.2', 'G7.1', 'G8', 'G10', 'G11',
+      'G22', 'G23', 'G25', 'G26', 'G27', 'G28.2', 'G29', 'G30.1', 'G30.2', 'G31', 'G32', 'G33', 'G34', 'G37', 'G41', 'G42', 'G41.2', 'G41.3', 'G41.4',
+      'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G40.1', 'G41.1', 'G42.1', 'G43.1', 'G43.4', 'G43.5', 'G49', 'G45', 'G46', 'G47', 'G48', 'G51',
+      'G52', 'G53.1', 'G53.2', 'G53.6', 'G54', 'G60', 'G54.4', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4', 'G72.1', 'G72.2', 'G73', 'G74', 'G75', 'G76',
+      'G77', 'G78', 'G79', 'G80.4', 'G80.5', 'G81', 'G81.1', 'G81.4', 'G81.5', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88',
+      'G89', 'G92.1', 'G98', 'G99', 'G160', 'G161', 'M19', 'M96', 'M97',
       // P4a fix B1 (§7 #312): the flow codes.
       'GOTO', 'DO', 'END',
     ]);
@@ -943,7 +963,8 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
     // own G53.6 with D, and the drilling cycles G83-G89 with their roles (D5-8).
     // 5h-16 (2026-12-28): the leads of the single thread passes, G32 and system B's G33.
     expect(marked('fanuc-lathe')).toEqual([
-      'G32', 'G41', 'G42', 'G50.3', 'G50.2', 'G51.2', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69.1', 'G53.6', 'G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76',
+      // 5h-06 (2026-12-28): tool measuring, and the lathe's own texts of G7.1 and G12.1.
+      'G32', 'G36', 'G37', 'G37.1', 'G37.2', 'G7.1', 'G12.1', 'G41', 'G42', 'G50.3', 'G50.2', 'G51.2', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69.1', 'G53.6', 'G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76',
       'G77', 'G78', 'G79', 'G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89', 'G90', 'G92', 'G94',
     ]);
     expect(marked('fanuc-lathe-b')).toEqual(['G33', 'G77', 'G78', 'G79', 'G92.1', 'G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89']);
@@ -957,7 +978,8 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
     // G190, the left-hand tapping G298, and the M codes for waits, overrides, barriers and cycle options.
     // 5h-03 (2026-12-28): the cycles whose words no longer take 0, or whose labels say what 0 does.
     // 5h-07 (2026-12-28): the blank for the graphic, with the new texts of DRAW and END.
-    expect(marked('okuma')).toEqual(['G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G34', 'G35', 'G41', 'G42', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76', 'G77', 'G78', 'G84', 'G85', 'G86', 'G87', 'G88', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G171', 'G178', 'G179', 'G181', 'G182', 'G183', 'G184', 'G189', 'G190', 'G224', 'G298', 'G313', 'G314', 'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', 'M160', 'M161', 'M162', 'M163', 'M164', 'M165', 'M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'GOTO', 'IF', 'END', 'TLID', 'DEF WORK', 'DEF WORKF', 'PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT', 'DRAW']);
+    // 5h-06 (2026-12-28): the frame codes, the words of the driven-tool cycles.
+    expect(marked('okuma')).toEqual(['G2', 'G3', 'G10', 'G11', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G34', 'G35', 'G41', 'G42', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76', 'G77', 'G78', 'G82', 'G84', 'G85', 'G86', 'G87', 'G88', 'G93', 'G102', 'G103', 'G105', 'G107', 'G108', 'G119', 'G126', 'G127', 'G132', 'G133', 'G136', 'G148', 'G149', 'G158', 'G159', 'G160', 'G171', 'G178', 'G179', 'G180', 'G181', 'G182', 'G183', 'G184', 'G185', 'G186', 'G187', 'G188', 'G189', 'G190', 'G191', 'G224', 'G254', 'G255', 'G296', 'G297', 'G298', 'G302', 'G303', 'G313', 'G314', 'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', 'M160', 'M161', 'M162', 'M163', 'M164', 'M165', 'M211', 'M212', 'M213', 'M214', 'M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'COPY', 'COPYE', 'GOTO', 'IF', 'END', 'TLID', 'DEF WORK', 'DEF WORKF', 'PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT', 'DRAW']);
     // The Sinumerik and Klartext codes (package A7-S); SLOT2, CYCLE72, ADIS and ADISPOS were
     // added from the manuals afterwards (owner decision 2026-10-12) and carry the same mark,
     // as does CYCLE62, whose description now names CYCLE72 next to the turning cycles.
@@ -999,11 +1021,20 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       'CYCL DEF 2', 'CYCL DEF 7', 'CYCL DEF 8', 'CYCL DEF 9', 'CYCL DEF 10', 'CYCL DEF 11', 'CYCL DEF 12', 'CYCL DEF 13', 'CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 19',
       // v1.2 NC fix round (NCF-A follow-up): the bore and thread milling diameters, the centring diameter.
       // P4b fix batch 3 (NC-6): CYCL CALL POS, whose feed counts for its own block only.
-      'CYCL DEF 26', 'PATTERN DEF', 'CYCL CALL POS', 'CYCL DEF 200', 'CYCL DEF 201', 'CYCL DEF 204', 'CYCL DEF 208', 'CYCL DEF 240', 'CYCL DEF 241', 'CYCL DEF 262', 'CYCL DEF 263', 'CYCL DEF 264', 'CYCL DEF 265', 'CYCL DEF 267', 'CYCL DEF 251', 'CYCL DEF 252', 'CYCL DEF 253', 'CYCL DEF 254', 'CYCL DEF 256',
+      // 5h-06: 32 (the unit of the tolerance), CYCL CALL PAT (its F), 209 (the way back is a factor).
+      'CYCL DEF 26', 'CYCL DEF 32', 'PATTERN DEF', 'CYCL CALL PAT', 'CYCL CALL POS', 'CYCL DEF 200', 'CYCL DEF 201', 'CYCL DEF 204', 'CYCL DEF 208', 'CYCL DEF 209', 'CYCL DEF 240', 'CYCL DEF 241', 'CYCL DEF 262', 'CYCL DEF 263', 'CYCL DEF 264', 'CYCL DEF 265', 'CYCL DEF 267', 'CYCL DEF 251', 'CYCL DEF 252', 'CYCL DEF 253', 'CYCL DEF 254', 'CYCL DEF 256',
       // Wave Y (T093-T095): the pattern calls 220 and 221 (224 since: it runs a tap as they do), face milling 233 and the contour data of cycle 20.
-      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 291', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
+      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233',
+      // 5h-33: the 3-D data and the older face milling of the iTNC 530.
+      'CYCL DEF 30', 'CYCL DEF 230', 'CYCL DEF 231', 'CYCL DEF 225', 'CYCL DEF 291',
+      // 5h-06: gears and turning; then the cylinder surface, the trochoidal slot, the 3-D contour train and the OCM cycles.
+      'CYCL DEF 292', 'CYCL DEF 285', 'CYCL DEF 286', 'CYCL DEF 287', 'CYCL DEF 810', 'CYCL DEF 811', 'CYCL DEF 812', 'CYCL DEF 813', 'CYCL DEF 814', 'CYCL DEF 815',
+      'CYCL DEF 820', 'CYCL DEF 821', 'CYCL DEF 822', 'CYCL DEF 823', 'CYCL DEF 824', 'CYCL DEF 830', 'CYCL DEF 831', 'CYCL DEF 832', 'CYCL DEF 840', 'CYCL DEF 841', 'CYCL DEF 842', 'CYCL DEF 850',
+      'CYCL DEF 851', 'CYCL DEF 852', 'CYCL DEF 860', 'CYCL DEF 861', 'CYCL DEF 862', 'CYCL DEF 870', 'CYCL DEF 871', 'CYCL DEF 872', 'CYCL DEF 880', 'CYCL DEF 883',
+      'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
+      'CYCL DEF 27', 'CYCL DEF 28', 'CYCL DEF 29', 'CYCL DEF 39', 'CYCL DEF 275', 'CYCL DEF 276', 'CYCL DEF 271', 'CYCL DEF 272', 'CYCL DEF 273', 'CYCL DEF 274',
       'PLANE SPATIAL', 'PLANE PROJECTED', 'PLANE EULER', 'PLANE VECTOR', 'PLANE POINTS', 'PLANE RELATIV',
-      'PLANE AXIAL', 'PLANE RESET', 'M103', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
+      'PLANE AXIAL', 'PLANE RESET', 'FUNCTION TCPM', 'M103', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
       // v1.2.0 manual-check fix round (D6-8): the words that choose between the two rotary solutions.
       'SEQ+', 'SEQ-', 'SYM+', 'SYM-',
     ]);
@@ -1031,12 +1062,12 @@ describe('B1: the words a code owns (`ownWords`, package A6)', () => {
     // the loaded entries, would read every one of these F words as a path feed.
     const owning = heidenhain.db.codes.filter((e) => e.ownWords !== undefined).map((e) => e.code).sort();
     expect(owning).toEqual([
-      'CYCL DEF 19', 'M103', 'M128', 'M140', 'PLANE AXIAL', 'PLANE EULER', 'PLANE POINTS', 'PLANE PROJECTED',
+      'CYCL DEF 19', 'FUNCTION TCPM', 'M103', 'M128', 'M140', 'PLANE AXIAL', 'PLANE EULER', 'PLANE POINTS', 'PLANE PROJECTED',
       'PLANE RELATIV', 'PLANE RESET', 'PLANE SPATIAL', 'PLANE VECTOR',
     ]);
     for (const code of owning) expect(lookupCode(heidenhain.db, code)?.ownWords, code).toEqual(['F']);
-    // FUNCTION TCPM's `F TCP` is a keyword, not a value: it owns nothing.
-    expect(lookupCode(heidenhain.db, 'FUNCTION TCPM')?.ownWords).toBeUndefined();
+    // 5h-06: `F TCP` of FUNCTION TCPM is a keyword, but an F with a value in the block is the
+    // highest feed of the compensating moves (TNC 640 Klartext manual 892903-18, p. 450, 451).
   });
 });
 
@@ -1589,5 +1620,11 @@ describe('P4.39b: the loader agrees with schemas/codes.schema.json', () => {
     expect(load({ dialect: 'x', version: 1, codes: [], remove: 'G81' }).problems.map((p) => p.path)).toEqual(['remove']);
     expect(load({ dialect: 'x', version: 1, codes: [], remove: ['G81', 5, ' '] }).problems.map((p) => p.path)).toEqual(['remove[1]', 'remove[2]']);
     expect(load({ dialect: 'x', version: 1, codes: [], remove: ['G81', 'G82'] }).problems).toEqual([]);
+  });
+
+  it('5h-06: reports a removeTemplates list it cannot read; a good one says nothing', () => {
+    expect(load({ dialect: 'x', version: 1, codes: [], removeTemplates: 'drill' }).problems.map((p) => p.path)).toEqual(['removeTemplates']);
+    expect(load({ dialect: 'x', version: 1, codes: [], removeTemplates: ['drill', 5] }).problems.map((p) => p.path)).toEqual(['removeTemplates[1]']);
+    expect(load({ dialect: 'x', version: 1, codes: [], removeTemplates: ['drill'] }).problems).toEqual([]);
   });
 });

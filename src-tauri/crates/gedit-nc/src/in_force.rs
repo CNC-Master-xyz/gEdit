@@ -2411,9 +2411,14 @@ fn held_of(state: &State<'_>) -> Held {
 mod tests {
     use super::*;
 
-    /// Whatever makes the state longer with every pass, the walk gives up soon.
-    #[test]
-    fn a_state_that_grows_with_every_pass_ends_the_walk() {
+    /// What the walk over `lines` answers. `prepare` comes between the written order and the other
+    /// ways.
+    fn walked<'a, T>(
+        (profile, codes): (&str, &str),
+        lines: &'a [&'a str],
+        prepare: impl Fn(&mut Reader),
+        answer: impl Fn(&Reader) -> T,
+    ) -> T {
         let read = |path: &str| {
             let root = concat!(
                 env!("CARGO_MANIFEST_DIR"),
@@ -2422,10 +2427,22 @@ mod tests {
             let text = std::fs::read_to_string(format!("{root}{path}")).expect("a fixture");
             Json::parse(&text).expect("JSON")
         };
-        let cp = lex::compile_profile(&read("profiles/brother.json")).expect("a profile");
-        let codes = read("codes/brother.json");
+        let profile = read(&format!("profiles/{profile}.json"));
+        let cp = lex::compile_profile(&profile).expect("a profile");
+        let codes = read(&format!("codes/{codes}.json"));
         let known = FeedModeTracker::new(codes.get("codes").items());
         let entries = Rc::clone(known.entries());
+        let mut reader = Reader::new(&cp, &entries, lines, 1);
+        prepare(&mut reader);
+        reader.read();
+        reader.follow();
+        answer(&reader)
+    }
+
+    /// Whatever makes the state longer with every pass, the walk gives up soon: at 2,288 blocks,
+    /// and not at [`READS`].
+    #[test]
+    fn a_state_that_grows_with_every_pass_ends_the_walk() {
         let lines = [
             "O1",
             "G90 G0 X0. Y0.",
@@ -2435,14 +2452,50 @@ mod tests {
             "END1",
             "M30",
         ];
-        for (deepest, gives_up) in [(CALLS, false), (usize::MAX, true)] {
-            let start = std::time::Instant::now();
-            let mut reader = Reader::new(&cp, &entries, &lines, 1);
-            reader.deepest = deepest;
-            reader.read();
-            reader.follow();
-            assert_eq!(reader.gave_up, gives_up);
-            assert!(start.elapsed().as_secs() < 10);
+        for (deepest, gives_up, most) in [(CALLS, false, 100), (usize::MAX, true, 5_000)] {
+            let (gave_up, reads) = walked(
+                ("brother", "brother"),
+                &lines,
+                |reader| reader.deepest = deepest,
+                |reader| (reader.gave_up, reader.reads),
+            );
+            assert_eq!(gave_up, gives_up);
+            assert!(reads < most, "{reads} blocks");
         }
+    }
+
+    /// Every mix of modes behind nine skip marks is another state. The work until the walk gives up
+    /// is counted, not timed: seconds say how fast the machine is. The limits stand here again, so
+    /// that a higher one shows; from the start a debug build needs a minute to get there.
+    #[test]
+    fn a_walk_that_reaches_its_limit_ends_there() {
+        assert_eq!((READS, STEPS), (60_000, 2_000_000));
+        let modes = "G91 G90 G18 G17 G20 G21 G68X0.Y0.R30. G69 G43.4H1 G49 G41D1 G40 G16 G15 \
+                     G51.1X0. G50.1 G66P1 G67 G2X1.Y1.R9. G1 G81Z-3.R2. G80";
+        let skipped = modes.split_whitespace().enumerate();
+        let skipped: Vec<String> = skipped
+            .map(|(at, code)| format!("/{} {code}", at % 9 + 1))
+            .collect();
+        let mut lines = vec![
+            "O1",
+            "G17 G90 G0 X0. Y0. Z5.",
+            "WHILE[#1LT3]DO1",
+            "X20. Y3.",
+        ];
+        lines.extend(skipped.iter().map(String::as_str));
+        lines.extend(["END1", "M30"]);
+        let count = lines.len();
+        let near = |reads: usize, steps: usize| {
+            walked(
+                ("fanuc-gcode", "fanuc"),
+                &lines,
+                move |reader| (reader.reads, reader.steps) = (reads, steps),
+                |reader| (reader.gave_up, reader.reads, reader.steps),
+            )
+        };
+        let (gave_up, _, steps) = near(0, STEPS - 1_000);
+        assert!(gave_up && steps <= 10 * count + STEPS + 1, "{steps} blocks");
+        let (gave_up, reads, _) = near(READS - 1_000, 0);
+        assert!(gave_up && reads <= 2 * count + READS + 1, "{reads} blocks");
     }
 }
