@@ -1093,3 +1093,73 @@ fn a_speed_changed_before_a_cycle_of_a_called_program_gets_a_warning() {
         none
     );
 }
+
+/// 5h-06: the overview of the cycles (892905 p.896-901) says which one acts where it is defined and
+/// which one runs at a call. A call with nothing but the first kind before it runs no cycle.
+#[test]
+fn a_call_behind_a_cycle_that_acts_at_its_definition_finds_no_cycle() {
+    let drill = "N15 G200 Q200=2 Q201=-20 Q206=150 Q202=5 Q210=0 Q203=+0 Q204=50 *";
+    let call = "N30 G00 G40 G90 X+30 Y+20 M99 *";
+    for code in [
+        "G239", "G600", "G601", "G800", "G801", "G1000", "G1001", "G1002", "G1010", "G1015",
+        "G1030", "G1032", "G1033",
+    ] {
+        let block = format!("N20 {} *", code);
+        let alone = [
+            "%P G71 *",
+            "N10 T1 G17 S500 *",
+            "N12 G00 G40 G90 Z+50 M3 *",
+            &block,
+            call,
+            "N99999999 %P G71 *",
+        ];
+        let found: Vec<String> = checked(&alone).into_iter().map(|(at, _)| at).collect();
+        assert_eq!(found, ["5 cycleUndefined"], "{}", code);
+        let behind = [
+            "%P G71 *",
+            "N10 T1 G17 S500 *",
+            "N12 G00 G40 G90 Z+50 M3 *",
+            drill,
+            &block,
+            call,
+            "N99999999 %P G71 *",
+        ];
+        assert_eq!(checked(&behind), [], "{}", code);
+    }
+    // The turning cycles run at the call.
+    for code in ["G811", "G830", "G861", "G872", "G880", "G883"] {
+        let block = format!("N20 {} *", code);
+        let program = [
+            "%P G71 *",
+            "N10 T1 G17 S500 *",
+            "N12 G00 G40 G90 Z+50 M3 *",
+            &block,
+            call,
+            "N99999999 %P G71 *",
+        ];
+        assert_eq!(checked(&program), [], "{}", code);
+    }
+}
+
+/// 5h-06: `G830` to `G832` cut a thread, so a speed scaled for them is said on their block. Before,
+/// Scale Spindle Speeds passed them without a word.
+#[test]
+fn a_speed_scaled_for_a_thread_turning_cycle_is_said() {
+    for code in ["G830", "G831", "G832"] {
+        let block = format!("N20 {} *", code);
+        let program = [
+            "%P G71 *",
+            "N10 T1 G17 S500 *",
+            &block,
+            "N30 G00 X+30 M99 *",
+            "N99999999 %P G71 *",
+        ];
+        let answer = Iso::new().answer("scale_speed", r#"{"percent": 200}"#, &program);
+        let findings = answer.get("findings");
+        let said = findings.items().iter().find(|finding| {
+            let message = finding.get("message").as_str().unwrap_or("");
+            finding.get("line").as_int() == Some(3) && message.contains(code)
+        });
+        assert!(said.is_some(), "{}: {}", code, findings.dump());
+    }
+}

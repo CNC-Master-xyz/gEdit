@@ -1,0 +1,25 @@
+{
+  "$format": 1,
+  "codes": "fanuc",
+  "profile": "fanuc-gcode",
+  "template": "macro-call",
+  "values": {
+    "count": "2",
+    "a": "30",
+    "i": "1.5",
+    "x": "10",
+    "z": "-5",
+    "f": "100"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G65 P9010 L2 A30. I1.5 X10. Z-5. F100."
+}

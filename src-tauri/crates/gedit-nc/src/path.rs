@@ -65,6 +65,9 @@ pub const LEAVES_POSITION: &str = "reach:";
 /// The beginning of the `key` of an unknown `data` whose words are the target of a move before the
 /// change ([`modal::moves_first`]).
 pub const MOVES_FIRST: &str = "first:";
+/// The beginning of the `key` of an unknown `cycle-position` of a block that may end somewhere
+/// else than at the position it writes (`mayStopShort`: Fanuc `G37`, `G45`).
+pub const ENDS_ELSEWHERE: &str = "ends:";
 /// The words that count the turns of an arc or its repeats on the controls of the Fanuc
 /// family, where the arc code does not describe them (Fanuc spiral and conical
 /// interpolation: `L` revolutions, `Q` change of the radius per revolution).
@@ -2572,7 +2575,15 @@ impl<'a> PathTracker<'a> {
                 // The level the drilling cycles return to: no axis moves here.
                 return true;
             }
-            if !moves.is_empty() {
+            let stops = |(entry, _): &&(&Json, &str)| self.entries.of(entry).may_stop_short;
+            let stops = data.iter().find(stops).filter(|_| !moves.is_empty());
+            if let Some((_, code)) = stops {
+                // Tool measuring of a lathe (`G37 Z-50.`): the tool moves, but not to a place the
+                // program gives.
+                let axes: Vec<&String> = moves.iter().map(|(axis, _)| axis).collect();
+                let key = format!("{ENDS_ELSEWHERE}{code}");
+                self.miss(step, &axes, "cycle-position", code, &key, None);
+            } else if !moves.is_empty() {
                 let none: [&str; 0] = [];
                 let first = data.iter().find(|(entry, _)| modal::moves_first(entry));
                 let key = first.map(|(_, code)| format!("{MOVES_FIRST}{code}"));
@@ -2680,7 +2691,12 @@ impl<'a> PathTracker<'a> {
                 .collect();
             if !hit.is_empty() {
                 let axes: Vec<&String> = hit.iter().map(|(axis, _)| axis).collect();
-                self.miss(step, &axes, "cycle-position", &code, &code, None);
+                let elsewhere = entries.iter().any(|e| self.entries.of(e).may_stop_short);
+                let key = match elsewhere {
+                    true => format!("{ENDS_ELSEWHERE}{code}"),
+                    false => code.clone(),
+                };
+                self.miss(step, &axes, "cycle-position", &code, &key, None);
             }
             for (axis, place) in &hit {
                 let read = self.unknown_read(axis, *place, tokens, &distance, "cycle-position");

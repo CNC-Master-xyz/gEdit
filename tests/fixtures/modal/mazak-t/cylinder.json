@@ -1,0 +1,24 @@
+{
+  "about": "5h-06: G7.1 stands in a block of its own; without C the control takes the radius from X, so the bare code starts the cylinder and only C0 ends it (series T, EIA/ISO programming manual H740PB0031E, PDF page 96).",
+  "input": "cylinder.nc",
+  "states": [
+    { "line": 2, "after": { "frame": null } },
+    { "line": 3, "about": "The radius of the cylinder.", "after": { "frame": "G7.1" } },
+    { "line": 4, "after": { "frame": "G7.1" } },
+    { "line": 5, "about": "C0 ends it.", "after": { "frame": null } },
+    { "line": 6, "about": "Without C the radius is the X the tool stands at.", "after": { "frame": "G7.1" } },
+    { "line": 7, "after": { "frame": null } },
+    { "line": 8, "after": { "frame": "G7.1" } },
+    { "line": 9, "about": "A second radius.", "after": { "frame": "G7.1" } },
+    { "line": 10, "about": "Without a word nothing ends.", "after": { "frame": "G7.1" } },
+    { "line": 11, "after": { "frame": null } },
+    { "line": 12, "about": "A variable may be a radius.", "after": { "frame": "G7.1" } },
+    { "line": 13, "about": "Nor does a variable end it.", "after": { "frame": "G7.1" } },
+    { "line": 14, "after": { "frame": null } },
+    { "line": 15, "about": "High-speed mode.", "after": { "frame": "G5" } },
+    { "line": 16, "about": "Without P nothing ends.", "after": { "frame": "G5" } },
+    { "line": 17, "after": { "frame": null } },
+    { "line": 18, "about": "P is missing: the mode is not known to be off.", "after": { "frame": "G5" } },
+    { "line": 19, "after": { "frame": null } }
+  ]
+}

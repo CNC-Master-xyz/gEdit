@@ -16,6 +16,8 @@
 //   - **`remove` drops a parent code** (by its normalized spelling), for codes the child's
 //     control does not have at all — a lathe has no `G81` drilling cycle in the mill's
 //     sense, and offering one in completion is worse than offering nothing.
+//   - **`removeTemplates` drops a parent template** by its id (5h-06), for a template whose
+//     function the child's control does not have or whose words nobody has read there.
 //   - **Addresses override by letter**; everything else the parent lists stays.
 //   - **Aliases are re-checked after the merge**, by `loadCodeDb`: a child may take over an
 //     alias the parent gave to another entry, and the clash has to be found on the result,
@@ -271,7 +273,10 @@ function mergeList(
   return out;
 }
 
-/** `child` merged over `parent`, both raw database files. `extends` and `remove` are consumed. */
+/** Members of a file that say how it is merged; the merged file has none of them. */
+const MERGE_KEYS = new Set(['$schema', 'extends', 'remove', 'removeTemplates']);
+
+/** `child` merged over `parent`, both raw database files. `extends`, `remove` and `removeTemplates` are consumed. */
 function mergeFile(
   parent: Record<string, unknown>,
   child: Record<string, unknown>,
@@ -284,10 +289,13 @@ function mergeFile(
       if (typeof code === 'string' && code.trim() !== '') removed.add(normalizeCode(code));
     }
   }
+  const removedTemplates = new Set<string>(
+    Array.isArray(child.removeTemplates) ? child.removeTemplates.filter((id) => typeof id === 'string' && id !== '') : [],
+  );
 
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(parent)) {
-    if (key === '$schema' || key === 'extends' || key === 'remove' || FORBIDDEN_KEYS.has(key)) continue;
+    if (MERGE_KEYS.has(key) || FORBIDDEN_KEYS.has(key)) continue;
     out[key] = clone(value);
   }
 
@@ -298,7 +306,7 @@ function mergeFile(
   const parentTemplates = Array.isArray(parent.templates) ? parent.templates : [];
   const childTemplates = Array.isArray(child.templates) ? child.templates : [];
   if (parentTemplates.length > 0 || childTemplates.length > 0) {
-    out.templates = mergeList(parentTemplates, childTemplates, idOf, new Set());
+    out.templates = mergeList(parentTemplates, childTemplates, idOf, removedTemplates);
   }
 
   const addresses: Record<string, unknown> = isRecord(out.addresses) ? (out.addresses as Record<string, unknown>) : {};
@@ -311,7 +319,7 @@ function mergeFile(
   if (Object.keys(addresses).length > 0 || out.addresses !== undefined) out.addresses = addresses;
 
   for (const [key, value] of Object.entries(child)) {
-    if (key === '$schema' || key === 'extends' || key === 'remove' || FORBIDDEN_KEYS.has(key)) continue;
+    if (MERGE_KEYS.has(key) || FORBIDDEN_KEYS.has(key)) continue;
     if (key === 'codes' || key === 'templates' || key === 'addresses') continue;
     out[key] = clone(value);
   }

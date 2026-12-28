@@ -84,11 +84,21 @@ describe('the Haas file', () => {
     for (const code of codes) expect(entry(code).code).toBe(code);
   });
 
-  it('removes only the three Fanuc codes whose aliases are other codes here', () => {
-    expect(haasJson.remove).toEqual(['G7.1', 'G12.1', 'G13.1']);
+  it('removes the three Fanuc codes whose aliases are other codes here, and the codes of 5h-06 that no readable source names', () => {
+    expect(haasJson.remove).toEqual([
+      'G7.1', 'G12.1', 'G13.1',
+      'G27', 'G45', 'G46', 'G48', 'G2.1', 'G3.1', 'G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4', 'G40.1', 'G41.1', 'G42.1', 'G72.1', 'G72.2', 'G75',
+      'G78', 'G79', 'G80.4', 'G80.5', 'G81.1', 'G81.4', 'G81.5', 'G160',
+    ]);
     for (const code of haasJson.remove) expect(lookupCode(DBS.haas, code), code).toBeNull();
     // Absence from the readable pages is no proof, so these stay known.
     for (const code of ['M7', 'M29', 'M198', 'G54.1', 'G95']) expect(lookupCode(DBS.haas, code), code).not.toBeNull();
+  });
+
+  it('G49 has its own text: nothing of the Fanuc spindle nose, and M30 ends the offset too (96-0107 p. 169)', () => {
+    expect(entry('G49')).toMatchObject({ group: 'lengthComp', sets: { tcp: 'off', lengthComp: 'off' } });
+    expect(entry('G49').description).toMatch(/M30/);
+    expect(entry('G49').description).not.toMatch(/spindle nose|swivel/);
   });
 
   it('knows the address E', () => {
@@ -421,5 +431,17 @@ describe('the templates', () => {
     const g = JSON.parse(readFileSync(join(DIR, `${id}.json`), 'utf8')) as { codes: string; template: string; values: Record<string, string>; expected: string };
     expect([g.codes, g.template]).toEqual(['haas', id]);
     expect(render(template(id), g.values)).toBe(g.expected);
+  });
+});
+
+describe('5h-06: the settings behind the probing codes', () => {
+  it('names the setting each code takes its values from', () => {
+    for (const code of ['G31', 'G36', 'G136', 'M75']) expect(entry(code).description, code).toMatch(/settings 59 to 62/);
+    expect(entry('G35').description).toMatch(/setting 63/);
+    expect(entry('G143').description).toMatch(/setting 116.*setting 117/);
+  });
+
+  it('M78 and M79 name the probing moves they watch', () => {
+    for (const code of ['M78', 'M79']) expect(entry(code).description, code).toMatch(/\(G31, G36 or G37\)/);
   });
 });

@@ -284,7 +284,10 @@ describe('opening a code set', () => {
     // `fanuc-lathe-b` -> `fanuc-lathe` -> `fanuc`, and the lathe set defines "Program start" and "Tool start" again.
     // Since the control help round system B also has its own threading passes and face and side cycles.
     expect(variantsFrom(sources, 'fanuc-lathe', labels).map((v) => v.ids)).toEqual([
-      ['program-start', 'tool-start', 'threading-passes', 'face-drill', 'face-tapping', 'side-drill'],
+      [
+        'program-start', 'tool-start', 'single-passes', 'face-passes', 'threading-passes', 'thread-pass', 'face-drill',
+        'face-tapping', 'side-drill', 'side-tapping', 'face-boring', 'side-boring', 'polar', 'cylindrical',
+      ],
     ]);
     expect(variantsFrom(sources, 'fanuc', labels)).toEqual([]);
     // A set between the variant and `dialect` that does not define the id leaves it to the variant.

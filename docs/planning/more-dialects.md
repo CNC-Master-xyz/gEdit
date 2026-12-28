@@ -112,7 +112,7 @@ data first, with four small code gaps and several inherited lists to restate. Se
 - **Stays open:** OSP-P300 machining centres, which have no manual in the knowledge base.
 
 **Done:** the syntax note; the profile `okuma-osp-mill` with detection; the code file
-`okuma-mill` (436 entries, 613 since 2026-12-28, 31 templates, all review pending); the fixtures and goldens; the
+`okuma-mill` (436 entries, 617 since 2026-12-28, 31 templates, 37 since then, all review pending); the fixtures and goldens; the
 command changes (the machine system `G15 H0`, the return level `G71`/`M53`, the position after
 hole patterns, areas and calls, nested `MODIN`, `G60`, `U`/`V`/`W` in a cycle, stored feeds,
 spindle positions after `G297`, the travel check, two `T` words and `T=VC1`); the user guide,
@@ -120,12 +120,12 @@ the coverage page, the review pages and the changelog entry. Roadmap R9 is close
 tried on a machine.
 
 **Landed** on `dev` through pull request #4 on 2026-12-26. **Still open:** the owner's review of
-the 613 code entries and 31 templates.
+the 617 code entries and 37 templates.
 
 **Open point for the owner: no manual page on the code entries.** The rules below ask for a
 manual page behind every entry and the list in [Done means](#done-means) asks for every entry to
 name it. The code file `okuma-mill` names none, and the
-[review page](reviews/code-data.md#okuma-machining-centre-added-with-d71) lists the 613 entries
+[review page](reviews/code-data.md#okuma-machining-centre-added-with-d71) lists the 617 entries
 as group rows. The pages are in [the syntax note](syntax/syntax-okuma-mc.md), by section, not on
 the entries. The owner decides whether that is enough or the pages are added per entry.
 
@@ -475,8 +475,9 @@ needed: samples go by grammar and machine type, and `okuma-mill.nc` and `iso-mil
 - **Profiles** (`mergeProfile` in `src/lib/core/profiles/resolve.ts`): objects merge member
   by member, **lists are replaced whole**, `id`, `name` and `shortName` must be its own.
 - **Code files** (`src/lib/core/codes/resolve.ts`): an entry replaces the parent's entry of
-  the same code whole, `remove` drops parent codes, templates merge by `id`. A template
-  cannot be removed, only replaced: a Haas file keeps every Fanuc template it does not rewrite.
+  the same code whole, `remove` drops parent codes, templates merge by `id`, and
+  `removeTemplates` drops parent templates by `id` (5h-06): a Haas file keeps every Fanuc
+  template it neither rewrites nor lists there.
 - **`codes` is a plain name.** A child of `okuma-osp` may name a file that does not extend
   `okuma.json`. That file then needs an entry in every group the profile lists in
   `machineParams.modalGroups`.

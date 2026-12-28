@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain-iso",
+  "profile": "heidenhain-iso",
+  "template": "ream",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G201 Q200=2 Q201=-15 Q206=150 Q211=0.25 Q208=500 Q203=0 Q204=50 *\nN120 G00 G40 G90 X+30 Y+20 M99 *"
+}

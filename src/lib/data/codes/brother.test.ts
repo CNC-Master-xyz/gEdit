@@ -108,6 +108,13 @@ const REMOVED: Record<string, string[]> = {
   'G66 only': ['G66.1'],
   'G77 and G78 instead': ['G84.2', 'G84.3'],
   'no inverse-time feed': ['G93'],
+  // 5h-06: codes the Fanuc mill got later; none is in the lists of §5 and §6.
+  'no involute, conical or space curves, no arc with a rotary axis': ['G2.1', 'G3.1', 'G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4'],
+  'no reference check, no moves with the offset': ['G27', 'G45', 'G46', 'G47', 'G48'],
+  'no tool held square to the path': ['G40.1', 'G41.1', 'G42.1'],
+  'no figure copy': ['G72.1', 'G72.2'],
+  'no grinding cycles, stroke or infeed': ['G75', 'G79', 'G81.1', 'G160', 'G161'],
+  'no electronic gear box by G code': ['G80.4', 'G80.5', 'G81.4', 'G81.5'],
   'no fixed meaning (M7), not needed (M29), not in the list (M198)': ['M7', 'M29', 'M198'],
 };
 
@@ -306,6 +313,10 @@ describe('coordinates', () => {
       expect(param(code, 'P')?.required, code).toBeUndefined();
     }
     expect(entry('G54.2')).toMatchObject({ requires: ['P'], modal: true });
+    expect(param('G54.2', 'P')).toMatchObject({ min: 0, max: 8 });
+    expect(entry('G54.2').description).toMatch(/go clear of the part first/);
+    // CNC-C00 advanced operation 2015 p.604-605: at P0 the axes stay, whatever the parameter says.
+    expect(entry('G54.2').description).toMatch(/At P0 the axes stay and the coordinates change/);
   });
 
   it('G10 names the tool tables it knows and writes data only; G210 and G22 are data too', () => {
@@ -502,7 +513,11 @@ describe('measuring and threads', () => {
       expect(entry(code).description, code).toMatch(/lathe option/);
     }
     expect(param('G376', 'I')).toMatchObject({ unit: 'count' });
+    // The letter of the start angle cannot be read in the manual.
     expect(entry('G376').verify).toBe(true);
+    // 5h-06: M497 stands in a second manual with the same meaning.
+    expect(entry('M497').verify).toBeUndefined();
+    expect(entry('M497').label).toBe('No tool washing at the next tool change');
     expect(TEMPLATES.filter((t) => /G(33|376|392)\b/.test(t.body))).toEqual([]);
   });
 });
@@ -595,8 +610,9 @@ describe('the templates', () => {
     }
   });
 
-  // The control has no tilted working plane, and a child database cannot drop a template of its
-  // parent: the id `tilted-plane` carries a mirror here. The Insert panel and the quick pick show
+  // The control has no tilted working plane, and a child database could not drop a template of its
+  // parent when this set was written (`removeTemplates` came with 5h-06): the id `tilted-plane`
+  // carries a mirror here, and the parent's own `mirror` is removed. The Insert panel and the quick pick show
   // the label and the group (the palette's command title: contrib/templates.test.ts).
   it('the template with the parent id `tilted-plane` is titled and grouped as a mirror', () => {
     const t = template('tilted-plane');

@@ -1306,6 +1306,19 @@ impl<'a, 'p> Walk<'a, 'p> {
             );
         }
         if kind != "move" {
+            // `G37 Z-50.`, `G45 X300. D5`: the block moves, to a place gEdit does not compute.
+            let elsewhere = entries
+                .iter()
+                .find(|e| self.tracker.entries.of(e).may_stop_short);
+            if let (Some(entry), false) = (elsewhere, step.moves.is_empty()) {
+                return skip(
+                    "position-unknown",
+                    format!(
+                        "{} may end somewhere else than at the position written there",
+                        py_str(entry.get("code"))
+                    ),
+                );
+            }
             return Ok(());
         }
         self.move_block(step, &entries, out)

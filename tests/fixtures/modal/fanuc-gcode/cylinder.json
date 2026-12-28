@@ -1,0 +1,27 @@
+{
+  "about": "5h-06: G7.1 stands in a block of its own (B-64694EN p.94), so a block without the word of the rotary axis opens the cylinder too, and only that word with 0 ends it.",
+  "input": "cylinder.nc",
+  "states": [
+    { "line": 2, "after": { "frame": null } },
+    { "line": 3, "about": "The radius of the cylinder.", "after": { "frame": "G7.1" } },
+    { "line": 4, "after": { "frame": "G7.1" } },
+    { "line": 5, "about": "C0 ends it.", "after": { "frame": null } },
+    { "line": 6, "about": "No radius: still a cylinder, never the coordinates of the program.", "after": { "frame": "G7.1" } },
+    { "line": 7, "after": { "frame": null } },
+    { "line": 8, "after": { "frame": "G7.1" } },
+    { "line": 9, "about": "A second radius.", "after": { "frame": "G7.1" } },
+    { "line": 10, "about": "Without a word nothing ends.", "after": { "frame": "G7.1" } },
+    { "line": 11, "after": { "frame": null } },
+    { "line": 12, "about": "A variable may be a radius.", "after": { "frame": "G7.1" } },
+    { "line": 13, "about": "Nor does a variable end it.", "after": { "frame": "G7.1" } },
+    { "line": 14, "after": { "frame": null } },
+    { "line": 15, "about": "The other name of the code, on another rotary axis.", "after": { "frame": "G7.1" } },
+    { "line": 16, "about": "0 of an axis that did not open the cylinder does not end it.", "after": { "frame": "G7.1" } },
+    { "line": 17, "after": { "frame": null } },
+    { "line": 18, "about": "A wrong word opens it as well.", "after": { "frame": "G7.1" } },
+    { "line": 19, "about": "H is no rotary axis, so H0 ends nothing.", "after": { "frame": "G7.1" } },
+    { "line": 20, "about": "Opened without a rotary axis: any of them ends it.", "after": { "frame": null } },
+    { "line": 21, "about": "Opened for an axis that is no rotary one,", "after": { "frame": "G7.1" } },
+    { "line": 22, "about": "so the end cannot be read.", "after": { "frame": "G7.1" } }
+  ]
+}

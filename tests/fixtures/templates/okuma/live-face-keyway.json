@@ -1,0 +1,22 @@
+{
+  "$format": 1,
+  "codes": "okuma",
+  "profile": "okuma-osp",
+  "template": "live-face-keyway",
+  "values": {
+    "w": "0.1",
+    "way": "M212",
+    "depth": "M214"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 M5\nN120 M110\nN130 M146\nN140 G0 X70 Z5 C0\nN150 SB=1500 M13\nN160 G94\nN170 G190 X30 Z-5 C0 K3 D1 W0.1 E40 F120 M212 M214\nN180 G180\nN190 G0 X600 Z400\nN200 M12\nN210 G95\nN220 M109"
+}

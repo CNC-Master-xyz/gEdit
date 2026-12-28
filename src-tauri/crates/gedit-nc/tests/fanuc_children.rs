@@ -1071,6 +1071,79 @@ fn look_ahead_and_set_up_error_stand_in_a_block_of_their_own() {
     assert!(alone(&mazak, "G54.4 P1 G0 X20."));
 }
 
+/// Check Program on three codes of 5h-06: the stroke of `G81.1` has a feed of its own
+/// (B-64694EN p.672), `G37` needs the number of the offset in an `H` before it, with `G43` or
+/// without (B-64694EN-2 p.120-121), and `G27` checks another place while an offset is on
+/// (B-64694EN p.145).
+#[test]
+fn chopping_measuring_and_the_reference_check_are_judged_by_their_manual() {
+    let fanuc = Dialect::new(FANUC);
+    let rows = |block: [&str; 2]| {
+        let program = ["G90 G21 G17", "G0 X10. Y10. Z5.", block[0], block[1], "M2"];
+        let checked = fanuc.checked(&program);
+        let of_block = |row: &String| row.starts_with("3 ") || row.starts_with("4 ");
+        checked.into_iter().filter(of_block).collect::<Vec<_>>()
+    };
+    assert_eq!(rows(["G81.1 Z10. Q-25. R5. F3000.", "G80"]), [""; 0]);
+    assert_eq!(
+        rows(["G81.1 Z10. Q-25. R5. F3000. M8", "G80"]),
+        ["3 aloneInBlock"]
+    );
+    assert_eq!(rows(["H1", "G37 Z-50."]), [""; 0]);
+    assert_eq!(rows(["G43 H1", "G37 Z-50."]), [""; 0]);
+    assert_eq!(rows(["G49", "G27 X100. Y100."]), [""; 0]);
+    // The length offset moves the tool axis only, the radius offset the plane only.
+    assert_eq!(rows(["G43 H1", "G27 X100. Y100."]), [""; 0]);
+    assert_eq!(rows(["G43 H1", "G27 Z100."]), ["4 stateConflicts"]);
+    assert_eq!(rows(["G41 D1", "G27 Z100."]), [""; 0]);
+    assert_eq!(rows(["G41 D1", "G27 X100."]), ["4 stateConflicts"]);
+}
+
+/// B-64694EN p.145: the control does not refuse `G27` under an offset, it checks another place.
+#[test]
+fn the_reference_check_under_an_offset_is_not_called_refused() {
+    let fanuc = Dialect::new(FANUC);
+    for (on, check) in [("G43 H1", "G27 Z100."), ("G41 D1", "G27 X100.")] {
+        let program = ["G90 G21 G17", "G0 X10. Y10. Z5.", on, check, "M2"];
+        let rows = fanuc.run("program_checks", &[], &program, None);
+        let told: Vec<String> = rows
+            .payload
+            .get("rows")
+            .items()
+            .iter()
+            .filter(|row| row.get("line").dump() == "4")
+            .map(|row| row.get("message").as_str().unwrap_or("").to_string())
+            .collect();
+        let told = told.join("\n");
+        assert!(
+            told.contains("goes to another place"),
+            "{}: {}",
+            check,
+            told
+        );
+        assert!(!told.contains("refuses"), "{}: {}", check, told);
+    }
+}
+
+/// With `H` set as the step of `C` (machine setting "U, W, V and H move incrementally") it is a word
+/// of the cylinder and no foreign one. Without the setting gEdit does not know what `H` is there.
+#[test]
+fn the_step_of_an_axis_is_no_stranger_beside_a_code_that_takes_the_axis() {
+    let mut lathe = Dialect::new("fanuc-lathe");
+    let steps = object(&[("U", "X"), ("W", "Z"), ("H", "C")].map(|(w, a)| (w, Json::from(a))));
+    let addresses = object(&[("incremental", steps)]);
+    lathe.profile = merged(&lathe.profile, &object(&[("addresses", addresses)]));
+    let alone = |block: &str| {
+        let program = ["G0 X54. Z5.", block, "M2"];
+        lathe
+            .checked(&program)
+            .contains(&"2 aloneInBlock".to_string())
+    };
+    assert!(!alone("G7.1 C20."));
+    assert!(!alone("G7.1 H20."));
+    assert!(alone("G7.1 H20. M8"));
+}
+
 /// `G5` and `G5.1` stand in a block of their own too (B-64694EN p.597-598; B-64484EN p.121).
 /// Every form the manuals print passes: the level `R`, the speed `F` for the acceleration
 /// (B-63534EN-02 p.536-537), the axes of the smoothing modes with their rotary axes
@@ -1290,5 +1363,610 @@ fn a_stored_cycle_on_a_fanuc_lathe_is_never_said_to_drill_nothing() {
         let said = time(&lathe, &["G0 X0. Z5.", &block, "G80"]).said(2);
         assert!(said.contains("G83"), "{said}");
         assert!(!said.contains("parameter of the control"), "{said}");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The codes the mill data got with roadmap item 5h-06
+// ---------------------------------------------------------------------------
+
+/// The reasons a command gives on `line`, in their order.
+fn reasons(answer: &Answer, line: i64) -> Vec<String> {
+    let prefix = format!("{} ", line);
+    answer
+        .findings()
+        .iter()
+        .filter_map(|finding| finding.strip_prefix(prefix.as_str()).map(str::to_string))
+        .collect()
+}
+
+/// A block of each code that was unknown before, the reason the transforms refuse it for, and
+/// whether it closes something and is harmless by itself.
+const NEW_CODES: [(&str, &str); 26] = [
+    // Moves whose words are not the place the tool ends at, or a move that may stop short:
+    // B-64694EN p. 71-73, 141-145; B-64694EN-2 p. 120-127.
+    ("G27 X30. Y0.", "cycle-position"),
+    ("G37 Z-50.", "cycle-position"),
+    ("G45 X30. D1", "cycle-position"),
+    // The last D counts when the block has none.
+    ("G45 X30.", "cycle-position"),
+    ("G46 X30. D1", "cycle-position"),
+    ("G47 X30. D1", "cycle-position"),
+    ("G48 X30. D1", "cycle-position"),
+    ("G60 X30. Y0.", "cycle-position"),
+    ("G81.1 Z10. Q-5. R2. F500.", "cycle-position"),
+    // Curves and grinding cycles: B-64484EN p. 115-118, 157-162; B-64484EN-2 p. 32-36;
+    // B-64694EN-2 p. 100-111.
+    ("G2.1 X30. Y10. Z-3. I10. J0. F100.", "frame"),
+    ("G3.1 X30. Y10. Z-3. I10. J0. F100.", "frame"),
+    ("G2.2 X30. Y30. I5. J5. R3. F100.", "frame"),
+    ("G3.2 X30. Y30. I5. J5. R3. F100.", "frame"),
+    ("G2.3 X30. Z-5. I10. J20. R5. F100. Q50.", "frame"),
+    ("G3.3 X30. Z-5. I10. J20. R5. F100. Q50.", "frame"),
+    ("G2.4 X30. Y5. Z1. F100.", "frame"),
+    ("G3.4 X30. Y5. Z1. F100.", "frame"),
+    ("G75 I0.1 K1. X20. R50. F100.", "frame"),
+    ("G77 I0.1 K1. X20. R50. F100.", "frame"),
+    ("G78 I0.1 K1. X20. F100.", "frame"),
+    ("G79 I0.1 K1. X20. R50. F100.", "frame"),
+    // Calls: B-64694EN p. 281-285.
+    ("G72.1 P1000 L3 X0. Y0. R30.", "call"),
+    ("G72.2 P1000 L3 I30. J0.", "call"),
+    // Switches without a move of their own: B-64694EN p. 381-385, 637-641; B-64694EN-2
+    // p. 97-100. The finding of Extents and arithmetic stands on the move under them.
+    ("G41.1", "frame"),
+    ("G81.4 T20 L1", "frame"),
+    ("G161 R5.", "frame"),
+];
+
+/// 5h-06: a code the data explains now is refused or reported at least where it was as an
+/// unknown code, by every command that reads positions.
+#[test]
+fn a_new_code_of_the_mill_is_never_quieter_than_an_unknown_one() {
+    let arithmetic = |operation: &'static str, operand: i64| {
+        vec![
+            ("operation", Json::from(operation)),
+            ("operand", Json::Int(operand)),
+            ("addresses", texts(&["X", "Y", "Z", "I", "J", "K", "R"])),
+        ]
+    };
+    let known = Dialect::new(FANUC);
+    for (block, reason) in NEW_CODES {
+        let program = ["G90 G21 G17", "G0 X10. Y10. Z5.", block, "G4 P100", "M30"];
+        let code = block.split(' ').next().expect("a code");
+        let mut unknown = Dialect::new(FANUC);
+        let before = unknown.codes.len();
+        unknown
+            .codes
+            .retain(|entry| entry.get("code").as_str() != Some(code));
+        assert_eq!(unknown.codes.len(), before - 1, "{}", code);
+
+        for (command, params) in [
+            (
+                "translate",
+                vec![("dx", Json::Int(5)), ("dy", Json::Int(3))],
+            ),
+            ("rotate", vec![("angle", Json::Int(90))]),
+            ("mirror", vec![("about", Json::from("y-axis"))]),
+        ] {
+            let answer = known.run(command, &params, &program, None);
+            assert_eq!(answer.text(), answer.before, "{} {}", command, block);
+            assert_eq!(reasons(&answer, 3), [reason], "{} {}", command, block);
+            let old = unknown.run(command, &params, &program, None);
+            assert_eq!(reasons(&old, 3), ["unknown-code"], "{} {}", command, block);
+        }
+        for (command, params) in [
+            ("address_arithmetic", arithmetic("add", 5)),
+            ("address_arithmetic", arithmetic("multiply", 2)),
+            ("extents", vec![]),
+        ] {
+            let answer = known.run(command, &params, &program, None);
+            if command != "extents" {
+                assert_eq!(
+                    answer.text().lines().nth(2),
+                    Some(block),
+                    "{} is left as written",
+                    block
+                );
+            }
+            let old = unknown.run(command, &params, &program, None);
+            if !reasons(&old, 3).is_empty() {
+                assert!(
+                    !reasons(&answer, 3).is_empty(),
+                    "{} {} was reported and is not any more",
+                    command,
+                    block
+                );
+            }
+        }
+    }
+}
+
+/// A block that moves to a place its words do not give is no block without a move: Time and
+/// Statistics list it, Extents counts its positions as not resolved and says that the end is not
+/// known, and the next move starts from nowhere.
+#[test]
+fn a_block_that_ends_elsewhere_is_listed_by_time_and_extents() {
+    let mill = NEW_CODES
+        .iter()
+        .filter(|(_, reason)| *reason == "cycle-position")
+        .map(|(block, _)| (FANUC, *block));
+    let lathe = ["G36 X30.", "G37 Z-50.", "G37.1 X30.", "G37.2 Z-50."];
+    for (dialect, block) in mill.chain(lathe.map(|block| ("fanuc-lathe", block))) {
+        let program = [
+            // Under system A `G90` is a turning cycle, and X, Z are always absolute.
+            if dialect == FANUC {
+                "G90 G0 X10. Z5."
+            } else {
+                "G0 X10. Z5."
+            },
+            "G1 X20. Z8. F100.",
+            block,
+            "G1 X40. Z9.",
+            "M30",
+        ];
+        let machine = Dialect::new(dialect);
+        let time = machine.run("time_estimate", &[], &program, None);
+        assert_eq!(
+            reasons(&time, 3),
+            ["position-unknown"],
+            "{} {}",
+            dialect,
+            block
+        );
+        assert!(
+            time.said(3).contains("may end somewhere else"),
+            "{}",
+            time.said(3)
+        );
+        assert_eq!(
+            reasons(&time, 4),
+            ["position-unknown"],
+            "{} {}",
+            dialect,
+            block
+        );
+
+        let extents = machine.run("extents", &[], &program, None);
+        assert_eq!(
+            reasons(&extents, 3),
+            ["cycle-position"],
+            "{} {}",
+            dialect,
+            block
+        );
+        assert!(
+            extents.said(3).contains("not known and not resolved"),
+            "{}",
+            extents.said(3)
+        );
+        let axis = if block.contains('Z') { "Z " } else { "X " };
+        let counted = extents
+            .ranges()
+            .into_iter()
+            .find(|range| range.starts_with(axis))
+            .is_some_and(|range| range.ends_with(" 1"));
+        assert!(counted, "{} {}: {:?}", dialect, block, extents.ranges());
+    }
+}
+
+/// Under `G41.1`, the gear box and the infeed the moves that follow are not those of the
+/// program; the code that ends the state ends the refusal.
+#[test]
+fn a_state_of_the_new_codes_holds_until_its_end() {
+    let fanuc = Dialect::new(FANUC);
+    for (on, off) in [
+        ("G41.1", "G40.1"),
+        ("G42.1", "G40.1"),
+        ("G81.4 T20 L1", "G80.4"),
+        ("G81.5 T1 C0 L1", "G80.5 C0"),
+        ("G161 R5.", "G160"),
+        ("G2.2 X1. Y2. I3. J4. R1. F100.", "G0"),
+        ("G75 I0.1 K1. X20. F100.", "G1"),
+    ] {
+        let program = [
+            "G90 G21 G17",
+            "G0 X10. Y10. Z5.",
+            on,
+            "X30.",
+            off,
+            "G1 X40. F100.",
+        ];
+        let extents = fanuc.run("extents", &[], &program, None);
+        assert!(
+            extents.findings().iter().any(|f| f.ends_with(" frame")),
+            "{}",
+            on
+        );
+        assert!(reasons(&extents, 6).is_empty(), "{}", off);
+        let shift = [("dx", Json::Int(5))];
+        let moved = fanuc.run("translate", &shift, &program, None);
+        assert_eq!(moved.text(), moved.before, "{}", on);
+        assert!(reasons(&moved, 4).contains(&"frame".to_string()), "{}", on);
+        assert!(reasons(&moved, 6).is_empty(), "{}", off);
+    }
+}
+
+/// A move of one block between the holes of a drilling cycle: the holes behind it are not
+/// written out from a place nobody knows.
+#[test]
+fn a_new_code_inside_a_drilling_cycle_stops_the_expansion() {
+    let fanuc = Dialect::new(FANUC);
+    for block in ["G27 X30. Y0.", "G45 X30. Y0. D1", "G60 X30. Y0."] {
+        let program = [
+            "G90 G21 G17",
+            "G0 X10. Y10. Z5.",
+            "G98 G81 X0. Y0. Z-5. R2. F100.",
+            block,
+            "X50. Y20.",
+            "G80",
+        ];
+        let answer = fanuc.expand(&program);
+        assert_eq!(answer.text(), answer.before, "{}", block);
+        assert_eq!(reasons(&answer, 4), ["call-form"], "{}", block);
+    }
+}
+
+/// The peck `Q` and the way back `,D` of a tap (B-64694EN-2 p.81-88) are lengths along the tool
+/// axis: the hole is turned and they stay. Before, `G74` with `Q` was refused.
+#[test]
+fn the_peck_of_a_tap_is_kept_when_its_hole_is_turned() {
+    let fanuc = Dialect::new(FANUC);
+    let quarter = [("angle", Json::Int(90))];
+    for cycle in ["G74", "G84"] {
+        let tap = format!("G98 {} X10. Y0. Z-9. R2. Q3. ,D0.5 F100.", cycle);
+        let turned = format!("G98 {} X0. Y10. Z-9. R2. Q3. ,D0.5 F100.", cycle);
+        let program = ["G90 G21 G17", "G0 X10. Y0. Z5.", tap.as_str(), "G80"];
+        fanuc.run("rotate", &quarter, &program, None).wrote(&[
+            "G90 G21 G17",
+            "G0 X0. Y10. Z5.",
+            turned.as_str(),
+            "G80",
+        ]);
+    }
+}
+
+/// `block` between two moves of the lathe `dialect`: what Translate, Mirror for the counter
+/// spindle, Address Arithmetic and Extents say to it, as `line reason`.
+fn lathe_reasons(dialect: &'static str, block: &str) -> [Vec<String>; 4] {
+    let lathe = Dialect::new(dialect);
+    let program = ["G0 X40. Z5.", block, "G0 X60. Z8."];
+    let shift = [
+        ("dx", Json::Int(0)),
+        ("dy", Json::Int(0)),
+        ("dz", Json::Int(1)),
+    ];
+    let add = [
+        ("operation", Json::from("add")),
+        ("operand", Json::Int(1)),
+        ("addresses", texts(&["X", "Z", "C", "R", "Q", "F"])),
+    ];
+    let of = |command: &str, params: &[(&str, Json)]| {
+        lathe.run(command, params, &program, None).findings()
+    };
+    [
+        of("translate", &shift),
+        of("mirror", &[("about", Json::from("z"))]),
+        of("address_arithmetic", &add),
+        of("extents", &[]),
+    ]
+}
+
+/// The codes the lathe learned with roadmap 5h-06 (0i-F Plus lathe B-64694EN-1 p.233-237,
+/// p.31-36, p.93-104): before, each of these blocks was refused or reported as an unknown code
+/// or word, and an entry may not make a command quieter.
+#[test]
+fn a_new_code_of_the_lathe_never_passes_without_a_word() {
+    for block in ["G36 X30.", "G37 Z-5.", "G37.1 X30.", "G37.2 Z-5."] {
+        let shift = vec!["2 coordinate-shift".to_string()];
+        let data = vec!["2 data".to_string()];
+        let elsewhere = vec!["2 cycle-position".to_string()];
+        assert_eq!(
+            lathe_reasons("fanuc-lathe", block),
+            [shift.clone(), shift, data, elsewhere],
+            "{block}"
+        );
+    }
+    // Left out, or codes of the mill the lathe does not have: still unknown to every command.
+    for block in [
+        "G35 X30. Z-5. R5. F1.",
+        "G2.1 X30. Z-5. R5.",
+        "G27 X200.",
+        "G45 X30.",
+        "G60 X30.",
+        "G81.1 X30. Q2. R1. F100.",
+    ] {
+        let unknown = vec!["2 unknown-code".to_string()];
+        assert_eq!(
+            lathe_reasons("fanuc-lathe", block),
+            [unknown.clone(), unknown.clone(), unknown.clone(), unknown],
+            "{block}"
+        );
+    }
+    for block in ["G96.1 P1 R90.", "G96.2 P1 R90."] {
+        let [translate, mirror, ..] = lathe_reasons("fanuc-lathe", block);
+        assert_eq!(
+            [translate, mirror],
+            [["2 unknown-code"], ["2 unknown-code"]]
+        );
+    }
+    // Series T of Mazak has none of them.
+    for block in [
+        "G36 X30.",
+        "G37 Z-5.",
+        "G37.1 X30.",
+        "G45 X30.",
+        "G2.2 X30.",
+    ] {
+        let [translate, mirror, ..] = lathe_reasons("mazak-t", block);
+        assert_eq!(
+            [translate, mirror],
+            [["2 unknown-code"], ["2 unknown-code"]],
+            "{block}"
+        );
+    }
+}
+
+/// The hole angle `C`, the clamp code `M`, the way back `,D`, the peck `Q` and the start angle of
+/// a thread have a reading now: positions are calculated, the other words stay and are listed.
+#[test]
+fn the_other_words_of_a_lathe_cycle_are_no_sizes() {
+    let lathe = Dialect::new("fanuc-lathe");
+    let add = [
+        ("operation", Json::from("add")),
+        ("operand", Json::Int(1)),
+        ("addresses", texts(&["X", "Z", "C", "R", "Q", "F"])),
+    ];
+    let of = |block: &str| {
+        let program = ["G0 X40. Z5.", block];
+        let answer = lathe.run("address_arithmetic", &add, &program, None);
+        let block = answer.text().split('\n').nth(1).unwrap_or("").to_string();
+        (block, answer.findings())
+    };
+    let (block, kept) = of("G88 X30. R-5. F1.5 C90. M31");
+    assert_eq!(block, "G88 X31. R-5. F1.5 C91. M31");
+    assert_eq!(kept, ["2 data", "2 data"]);
+    let (block, kept) = of("G83 Z-20. R-4. Q5000 F0.1 C90. M31 ,D1.");
+    assert_eq!(block, "G83 Z-19. R-4. Q5000 F0.1 C91. M31 ,D1.");
+    assert_eq!(kept, ["2 data", "2 data", "2 data"]);
+    let (block, kept) = of("G32 Z-20. F1.5 Q180000");
+    // The lead of the thread stays as well (5b-03).
+    assert_eq!(block, "G32 Z-19. F1.5 Q180000");
+    assert_eq!(kept, ["2 thread-lead", "2 count"]);
+}
+
+/// `G7.1 C0` ends the cylinder (B-64694EN p.89-93): behind it the commands work again, as they
+/// do on series T of Mazak. Before, everything behind the first `G7.1` was refused.
+#[test]
+fn the_cylinder_of_a_fanuc_lathe_ends_with_c0() {
+    let lathe = Dialect::new("fanuc-lathe");
+    let program = [
+        "G0 X54. Z-20.",
+        "G7.1 C25.",
+        "G1 Z-30. C40. F200.",
+        "G7.1 C0",
+        "G0 X60.",
+    ];
+    let shift = [
+        ("dx", Json::Int(0)),
+        ("dy", Json::Int(0)),
+        ("dz", Json::Int(1)),
+    ];
+    let all = lathe.run("translate", &shift, &program, None);
+    all.refused(&["2 frame", "3 frame"]);
+    // Without the mark the frame stays to the end.
+    let open = Dialect::new("fanuc-lathe").entry("G7.1", "frameZeroWords", Json::Null);
+    let all = open.run("translate", &shift, &program, None);
+    all.refused(&["2 frame", "3 frame", "4 frame", "5 frame"]);
+}
+
+/// `G7.1` stands in a block of its own (B-64694EN p.94; Mazak H740PB6043G p.92-93, H740PB0031E
+/// p.96), so a block that leaves the word of the rotary axis out opens the cylinder too. Until its
+/// end no command reads a position of it as one of the program.
+#[test]
+fn a_cylinder_opens_without_the_word_of_its_axis() {
+    let shift = [
+        ("dx", Json::Int(0)),
+        ("dy", Json::Int(0)),
+        ("dz", Json::Int(1)),
+    ];
+    let add = [
+        ("operation", Json::from("add")),
+        ("operand", Json::Int(1)),
+        ("addresses", texts(&["X", "Z", "C", "A"])),
+    ];
+    for (dialect, end) in [
+        (FANUC, "G7.1 A0"),
+        (MAZAK, "G7.1 C0"),
+        ("fanuc-lathe", "G7.1 C0"),
+        ("mazak-t", "G7.1 C0"),
+    ] {
+        let machine = Dialect::new(dialect);
+        for start in ["G7.1", "G7.1 H20."] {
+            // Under system A `G90` is a turning cycle, and X, Z are always absolute.
+            let first = match dialect {
+                FANUC | MAZAK => "G90 G0 X54. Z-20.",
+                _ => "G0 X54. Z-20.",
+            };
+            let program = [first, start, "G1 Z-30. F200.", end, "G0 Z60."];
+            // Translate changes nothing at all as long as one block is refused. The last block is
+            // not among them, so the cylinder has ended there.
+            let moved = machine.run("translate", &shift, &program, None);
+            moved.refused(&["2 frame", "3 frame"]);
+            let added = machine.run("address_arithmetic", &add, &program, None);
+            let lines: Vec<&str> = added.text().split('\n').collect();
+            let named = format!("{dialect} {start}: {}", added.payload.dump());
+            assert_eq!(lines[1..4], program[1..4], "{named}");
+            assert_eq!(lines[4], "G0 Z61.", "{named}");
+            assert!(added.findings().contains(&"3 frame".to_string()), "{named}");
+            let extents = machine.run("extents", &[], &program, None);
+            assert!(
+                extents.ranges().contains(&"Z -20 60 1".to_string()),
+                "{dialect} {start}: {:?}",
+                extents.ranges()
+            );
+            let time = machine.run("time_estimate", &[], &program, None);
+            assert!(
+                time.findings().contains(&"3 position-unknown".to_string()),
+                "{dialect} {start}: {:?}",
+                time.findings()
+            );
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The Mazak codes of roadmap item 5h-06
+// ---------------------------------------------------------------------------
+
+/// `commands` with their form, for the codes that hold a path back.
+fn path_commands() -> [(&'static str, Vec<(&'static str, Json)>); 3] {
+    [
+        (
+            "translate",
+            vec![("dx", Json::Int(5)), ("dy", Json::Int(3))],
+        ),
+        ("rotate", vec![("angle", Json::Int(90))]),
+        ("mirror", vec![("about", Json::from("y-axis"))]),
+    ]
+}
+
+/// 5h-06: the involutes `G2.2` and `G3.2` (SmoothG, H749PB0026E p.121-125) are modal. They and
+/// the blocks behind them are refused, on the whole program and on a selection behind the code;
+/// `G1` ends it.
+#[test]
+fn an_involute_of_a_mazak_is_never_moved() {
+    let mazak = Dialect::new(MAZAK);
+    for code in ["G2.2", "G3.2"] {
+        let block = format!("{} X40. Y10. I-20. J0. R10. F150", code);
+        let program = [
+            "G21 G90 G17",
+            "G0 X20. Y0. Z5.",
+            &block,
+            "X50. Y30.",
+            "G1 X60. Y20.",
+        ];
+        for (command, params) in path_commands() {
+            let answer = mazak.run(command, &params, &program, None);
+            answer.refused(&["3 frame", "4 frame"]);
+            let behind = mazak.run(command, &params, &program, Some((4, 5)));
+            assert_eq!(behind.text(), behind.before, "{} {}", command, code);
+            assert_eq!(reasons(&behind, 4), ["frame"], "{} {}", command, code);
+        }
+        let extents = mazak.run("extents", &[], &program, None);
+        assert_eq!(reasons(&extents, 3), ["frame"], "{}", code);
+        assert!(reasons(&extents, 5).is_empty(), "{}", code);
+    }
+}
+
+/// `G10.1` (command address off) is a line in a list, `G10.9` changes between diameter and radius
+/// input (SmoothG, H749PB0026E p.41, 52-53). Neither has an entry: no mark says that a code changes
+/// what the words behind it are worth, and an entry without one would be moved past in silence.
+#[test]
+fn a_mazak_code_that_changes_the_reading_stays_unknown() {
+    let mazak = Dialect::new(MAZAK);
+    for block in ["G10.1", "G10.9 X1"] {
+        let program = ["G21 G90 G17", "G0 X20. Y0. Z5.", block, "G1 X60. Y20. F100"];
+        for (command, params) in path_commands() {
+            let answer = mazak.run(command, &params, &program, None);
+            assert_eq!(answer.text(), answer.before, "{} {}", command, block);
+            assert_eq!(reasons(&answer, 3).len(), 1, "{} {}", command, block);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The Sinumerik cycles that got their words with roadmap item 5h-06
+// ---------------------------------------------------------------------------
+
+/// The commands of the probes: a name and its parameters.
+fn probes() -> Vec<(&'static str, Vec<(&'static str, Json)>)> {
+    let arithmetic = |operation: &'static str| {
+        vec![
+            ("operation", Json::from(operation)),
+            ("operand", Json::Int(2)),
+            ("addresses", texts(&["X", "Y", "Z"])),
+        ]
+    };
+    vec![
+        (
+            "translate",
+            vec![("dx", Json::Int(5)), ("dz", Json::Int(7))],
+        ),
+        ("rotate", vec![("angle", Json::Int(90))]),
+        ("mirror", vec![("about", Json::from("y-axis"))]),
+        ("mirror", vec![("about", Json::from("z"))]),
+        ("address_arithmetic", arithmetic("add")),
+        ("address_arithmetic", arithmetic("multiply")),
+        ("scale_feed", vec![("percent", Json::Int(50))]),
+        ("scale_speed", vec![("percent", Json::Int(50))]),
+        ("extents", vec![]),
+        ("time_estimate", vec![]),
+        ("program_checks", vec![]),
+    ]
+}
+
+/// The lines `answer` says something to.
+fn spoken(answer: &Answer) -> std::collections::BTreeSet<String> {
+    let line = |finding: &String| finding.split(' ').next().unwrap_or("").to_string();
+    answer.findings().iter().map(line).collect()
+}
+
+/// Every line `old` has a finding on has one in `new` too, with every command.
+fn never_quieter(new: &Dialect, old: &Dialect, program: &[&str], from: Option<usize>) {
+    for (command, params) in probes() {
+        let part = from.map(|from| (from, program.len()));
+        let was = old.run(command, &params, program, part);
+        let is = new.run(command, &params, program, part);
+        let gone: Vec<String> = spoken(&was).difference(&spoken(&is)).cloned().collect();
+        assert!(
+            gone.is_empty(),
+            "{} {} {:?}: quiet on {:?}",
+            command,
+            program[0],
+            from,
+            gone
+        );
+    }
+}
+
+/// `CYCLE62`, `CYCLE940` and `CYCLE98` had no words before (840D sl, NC programming SW 4.94,
+/// p. 1050, 1084-1088, 1123-1126).
+#[test]
+fn a_sinumerik_cycle_with_words_is_never_quieter_than_without() {
+    for (code, call) in [
+        ("CYCLE62", "CYCLE62(\"K1\",0)"),
+        ("CYCLE62", "CYCLE62(,2,\"A\",\"B\")"),
+        (
+            "CYCLE940",
+            "CYCLE940(40,-20,\"E\",0,1,0.1,,0.2,0.1,,,,1,,,,,1,\"\",\"\",0,111)",
+        ),
+        (
+            "CYCLE98",
+            "CYCLE98(0,40,-20,40,-40,50,-60,50,3,3,1.2,0.1,29,0,6,1,2,2,2,300101,1,0,0.5,0,0,1,\"\",\"\",\"\",0,0)",
+        ),
+    ] {
+        let program = [
+            "G18 G90 G95 DIAMON",
+            "T1 D1",
+            "G96 S200 LIMS=2000 M3",
+            "G0 X50 Z5",
+            call,
+            "G91 X10",
+            "G90 G1 X20 F0.2",
+            "Z-5",
+            "G0 Z100",
+            "M30",
+        ];
+        let new = Dialect::new("sinumerik");
+        let old = Dialect::new("sinumerik").entry(code, "params", Json::Null);
+        never_quieter(&new, &old, &program, None);
+        never_quieter(&new, &old, &program, Some(6));
+        for (command, params) in probes() {
+            if ["translate", "mirror", "address_arithmetic"].contains(&command) {
+                let answer = new.run(command, &params, &program, None);
+                assert!(spoken(&answer).contains("5"), "{} {}", command, code);
+            }
+        }
     }
 }

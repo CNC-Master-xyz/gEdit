@@ -171,6 +171,17 @@ export default {
     setupError: 'Workpiece set-up error',
     spindleCheck: 'Spindle speed check',
     polygon: 'Polygon turning',
+    /** 5h-06: Fanuc options, each a modal group of its own. */
+    normalDirection: 'Tool square to the path',
+    gearBox: 'Electronic gear box',
+    gearBoxPair: 'Electronic gear box for two axes',
+    infeed: 'Infeed on a signal',
+    /** 5h-06: Okuma lathe, the mode that lets the B axis turn the tool. */
+    bAxisMode: 'B-axis mode',
+    /** 5h-06: Okuma machining centre, from the last rows of the G code table. */
+    postureComp: 'Correction for the tool posture',
+    geometryComp: 'Correction of geometric errors',
+    inclinedPlane: 'Tilted plane along the tool',
     /** Control help round: Sinumerik G450/G451, how an outside corner is passed under radius compensation. */
     corner: 'Corner behaviour',
     /** D7.7: Fagor, modal groups of their own. */
