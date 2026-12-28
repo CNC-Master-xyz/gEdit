@@ -333,8 +333,8 @@ Dialect `mazak-t` ([D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26)), the 
 
 Dialect `heidenhain-iso` ([D7.4](more-dialects.md#d74-heidenhain-diniso)), a first version with positions not read. Some items hold for Klartext too and say so.
 
-- [ ] 5d-29 **Labels are not checked:** `L4,0` with no `G98 L4`, `G98 L4` set twice, a call of `L0`.
-- [ ] 5d-30 **Jumps by `D09` to `D12`** are not followed or checked: `D09 P01 +Q1 P02 +0 P03 9` with no `G98 L9`.
+- [x] 5d-29 **Labels are not checked:** `L4,0` with no `G98 L4`, `G98 L4` set twice, a call of `L0`. *Done 2026-12-28:* Check Program reports a label called or jumped to that stands nowhere, a label set twice and label 0 called, in Klartext and DIN/ISO; labels from a parameter, a selection and names that differ only in upper and lower case stay silent.
+- [x] 5d-30 **Jumps by `D09` to `D12`** are not followed or checked: `D09 P01 +Q1 P02 +0 P03 9` with no `G98 L9`. *Done 2026-12-28:* Check Program reads the target of `D09` to `D12` (`P03`) and of `FN 9` to `FN 12` and reports one that stands nowhere, or label 0.
 - [ ] 5d-31 **Names without quotes** are kept as one text. In a kind of block gEdit does not know, a name between words that all read as words (`ABC S500`) is still taken for a speed.
 - [x] 5d-32 **Klartext: a program without `END PGM`** is not reported when it has an `M30`. *Done 2026-12-28:* A warning, as in DIN/ISO.
 - [ ] 5d-33 **Words that are split:** `FUNCTION COUNT INC` (read as `I`, `N`, `C`), `RESET`, `ANGLE`, `REPEAT`, `TARGET`; the hover calls the distance `D5` of a free contour a square root.
