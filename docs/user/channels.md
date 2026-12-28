@@ -654,7 +654,9 @@ uses the rules of the program you started it from.
 If the check takes too long, it stops and the report says *The check took too long and was
 stopped; the findings below are incomplete.* If the program itself could not be read in time,
 nothing is checked and the report is titled *Wait codes, Lathe 2: not checked*, with the reason;
-run it again in a moment.
+run it again in a moment. The patterns of the channel rules are read in the background first; one
+that is [stopped there](regex.md#when-a-pattern-is-slow) leaves the program unchecked, and gEdit
+says which pattern it was.
 
 ### What it finds, and what to do about each
 
@@ -965,6 +967,8 @@ back into the program, each into the lines of its own channel. It asks nothing f
 
 gEdit **refuses the whole merge** and changes nothing, saying why, when:
 
+- **A pattern of the channel rules takes too long** on the program or on a channel document (see
+  [When a pattern is slow](regex.md#when-a-pattern-is-slow)).
 - **The program changed in the lines of a channel you are merging** since the split (or the
   last merge). Merge before you edit that channel in the program, or split again. Changes in
   the lines of another channel, or between the channels, do not matter.
@@ -1043,7 +1047,9 @@ A comparison limited to a channel shows only part of the program, so:
 For one program for each channel, the choice is the file of that channel; a document that
 is the file of another channel is refused (*… is the file of Path 2, not of Path 1*), and one
 whose channel is not known says to assign it first. Comparing a channel file with its saved
-version works, and the channel stays the document's own.
+version works, and the channel stays the document's own. A comparison of one channel with the
+saved file reads the saved version for channels in the background first; a pattern that is
+[stopped there](regex.md#when-a-pattern-is-slow) means no comparison, and gEdit says which.
 
 Both commands refuse in plain words a document with no channel sections, and a channel that
 has no lines in it.

@@ -942,6 +942,55 @@ describe('the background reader in front of the resolution (T171)', () => {
     expect(r.jobs).toEqual([]);
   });
 
+  describe('the check behind the reader (5f-05)', () => {
+    const rule = { id: 'rx', label: 'rx', match: { kind: 'regex' as const, pattern: '(?<mark>WAIT\\d+)' }, partners: { kind: 'all' as const } };
+    const params: ChannelParams = { ...multi, syncMarks: [rule] };
+
+    async function opened() {
+      const r = reader();
+      // The reader stops the pattern on a text that holds SLOW.
+      const run = r.runner.run;
+      r.runner.run = (job, budgetMs) =>
+        job.lines.some((l) => l.includes('SLOW')) ? (r.jobs.push({ job, budgetMs }), Promise.resolve({ status: 'timeout' as const, budgetMs, probe: 'syncMarks[0].match.pattern' })) : run(job, budgetMs);
+      guarded(r, params);
+      const a = w.open('P_CH1.nc', ['O1', 'WAIT1'], '/nc/P_CH1.nc');
+      const b = w.open('P_CH2.nc', ['O1', 'WAIT1'], '/nc/P_CH2.nc');
+      w.svc.forDoc(a);
+      w.runTimers();
+      await flush();
+      expect(w.svc.forDoc(a).members.map((m) => (m.kind === 'file' ? m.docId : null))).toEqual([a, b]);
+      r.jobs.length = 0;
+      seen.length = 0;
+      return { r, a, b };
+    }
+
+    it('reads every open channel in the reader, then checks what it read', async () => {
+      const { r, a } = await opened();
+      const out = await w.svc.checkGuarded(a);
+      expect(r.jobs.map((j) => j.job.lines)).toEqual([
+        ['O1', 'WAIT1'],
+        ['O1', 'WAIT1'],
+      ]);
+      expect(out).toMatchObject({ result: { checked: ['1', '2'], notChecked: [] } });
+      expect(seen[0].perChannel['2'].map((m) => m.line)).toEqual([2]);
+    });
+
+    it('checks nothing when a pattern is stopped on another channel', async () => {
+      const { a, b } = await opened();
+      w.lines.set(b, ['O1', 'SLOW WAIT1']);
+      const out = await w.svc.checkGuarded(a);
+      expect(out).toMatchObject({ stopped: { path: 'syncMarks[0].match.pattern', message: { key: 'channels.problems.patternStopped' } } });
+      expect(seen).toEqual([]); // no report over a part of the channels
+    });
+
+    it('guardLines reads any text with the patterns of the document\'s machine', async () => {
+      const { r, a } = await opened();
+      expect(await w.svc.guardLines(a, ['X'])).toBeNull();
+      expect(await w.svc.guardLines(a, ['SLOW'])).toMatchObject({ message: { key: 'channels.problems.patternStopped' } });
+      expect(r.jobs.map((j) => j.job.lines)).toContainEqual(['X']);
+    });
+  });
+
   it('reads in place, as before, when no reader can be had', async () => {
     guarded(reader());
     w = world(() => Promise.resolve(null));

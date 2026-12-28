@@ -142,7 +142,9 @@ Two habits that save a program:
 
 A pattern with a group inside a group that both repeat (`(\d+)*`) can take very long on a
 line that almost matches. gEdit runs the pattern you wrote in **Find All**, **Replace All**
-and the channel rules of a machine in the background first. A pattern that needs more than
+and the channel rules of a machine in the background first, also for **Check Wait Codes**,
+**Merge Channels Back**, a comparison of one channel with the saved file and **Try these
+settings on a program**. A pattern that needs more than
 2 seconds (half a second for the lines you just edited, when channels are read again) is
 stopped, and gEdit says so: *The regular expression took longer than 2 seconds and was
 stopped. Nothing was found or changed.* For channel rules the status bar shows
@@ -150,7 +152,8 @@ stopped. Nothing was found or changed.* For channel rules the status bar shows
 changed. Write the pattern with fewer repeats: `\d+` instead of `(\d+)*`, and no repeat
 inside a repeat such as `(a+)+`.
 
-Two places are not guarded yet: the editor's own find box and the file-name and outline
-patterns of a profile. A pattern that runs away there freezes the program until it ends or
-you close the application, so **save your work before you try a pattern with nested
+Three places are not guarded yet: the editor's own find box, the file-name and outline
+patterns of a profile, and typing in the channel view, where the channel patterns are applied
+at once to the line you change. A pattern that runs away there freezes the program until it
+ends or you close the application, so **save your work before you try a pattern with nested
 repeats** in them.
