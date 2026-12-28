@@ -1832,6 +1832,7 @@
       "group": "macro",
       "label": "User macro 1 after every move",
       "modal": true,
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -1845,6 +1846,7 @@
       "group": "macro",
       "label": "User macro 2 after every move",
       "modal": true,
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -1858,6 +1860,7 @@
       "group": "macro",
       "label": "User macro 3 after every move",
       "modal": true,
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -1871,6 +1874,7 @@
       "group": "macro",
       "label": "User macro 4 after every move",
       "modal": true,
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -1884,6 +1888,7 @@
       "group": "macro",
       "label": "User macro 5 after every move",
       "modal": true,
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -1897,6 +1902,7 @@
       "group": "macro",
       "label": "User macro 6 after every move",
       "modal": true,
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -1910,6 +1916,7 @@
       "group": "macro",
       "label": "User macro 7 after every move",
       "modal": true,
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -1923,6 +1930,7 @@
       "group": "macro",
       "label": "User macro 8 after every move",
       "modal": true,
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -1936,6 +1944,7 @@
       "group": "macro",
       "label": "User macro 9 after every move",
       "modal": true,
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -1949,6 +1958,7 @@
       "group": "macro",
       "label": "User macro 10 after every move",
       "modal": true,
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -1961,6 +1971,7 @@
       "description": "Runs the program that the machine's settings give this code, once. The other words of the block are values for that program, not moves.",
       "group": "nonmodal",
       "label": "User macro 11, called once",
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -1970,6 +1981,7 @@
       "description": "Runs the program that the machine's settings give this code, once. The other words of the block are values for that program, not moves.",
       "group": "nonmodal",
       "label": "User macro 12, called once",
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -1979,6 +1991,7 @@
       "description": "Runs the program that the machine's settings give this code, once. The other words of the block are values for that program, not moves.",
       "group": "nonmodal",
       "label": "User macro 13, called once",
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -1988,6 +2001,7 @@
       "description": "Runs the program that the machine's settings give this code, once. The other words of the block are values for that program, not moves.",
       "group": "nonmodal",
       "label": "User macro 14, called once",
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -1997,6 +2011,7 @@
       "description": "Runs the program that the machine's settings give this code, once. The other words of the block are values for that program, not moves.",
       "group": "nonmodal",
       "label": "User macro 15, called once",
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -2006,6 +2021,7 @@
       "description": "Runs the program that the machine's settings give this code, once. The other words of the block are values for that program, not moves.",
       "group": "nonmodal",
       "label": "User macro 16, called once",
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -2015,6 +2031,7 @@
       "description": "Runs the program that the machine's settings give this code, once. The other words of the block are values for that program, not moves.",
       "group": "nonmodal",
       "label": "User macro 17, called once",
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -2024,6 +2041,7 @@
       "description": "Runs the program that the machine's settings give this code, once. The other words of the block are values for that program, not moves.",
       "group": "nonmodal",
       "label": "User macro 18, called once",
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -2033,6 +2051,7 @@
       "description": "Runs the program that the machine's settings give this code, once. The other words of the block are values for that program, not moves.",
       "group": "nonmodal",
       "label": "User macro 19, called once",
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -2042,6 +2061,7 @@
       "description": "Runs the program that the machine's settings give this code, once. The other words of the block are values for that program, not moves.",
       "group": "nonmodal",
       "label": "User macro 20, called once",
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -2633,12 +2653,503 @@
     {
       "code": "G300",
       "description": "Ends a macro of the machine builder that was started with a code from G301 to G349, the way G100 ends G101 to G110.",
+      "group": "builderMacro",
       "label": "Builder macro off",
       "modal": true,
       "review": "pending",
       "sets": {
         "callAfterMoves": "off"
       }
+    },
+    {
+      "call": true,
+      "code": "G301",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 1 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G302",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 2 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G303",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 3 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G304",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 4 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G305",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 5 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G306",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 6 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G307",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 7 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G308",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 8 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G309",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 9 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G310",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 10 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G311",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 11 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G312",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 12 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G313",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 13 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G314",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 14 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G315",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 15 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G316",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 16 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G317",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 17 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G318",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 18 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G319",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 19 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G320",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 20 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G321",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 21 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G322",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 22 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G323",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 23 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G324",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 24 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G325",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 25 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G326",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 26 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G327",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 27 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G328",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 28 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G329",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 29 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G330",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 30 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G331",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 31 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G332",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 32 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G333",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 33 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G334",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 34 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G335",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 35 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
     },
     {
       "axisWords": "data",
@@ -2661,6 +3172,674 @@
       "sets": {
         "cycle": "start"
       }
+    },
+    {
+      "call": true,
+      "code": "G338",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 38 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G339",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 39 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G340",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 40 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G341",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 41 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G342",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 42 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G343",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 43 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G344",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 44 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G345",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 45 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G346",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 46 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G347",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 47 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G348",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 48 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G349",
+      "description": "Runs a program of the machine builder after every following move, until G300. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "builderMacro",
+      "label": "Builder macro 49 after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G350",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 50, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G351",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 51, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G352",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 52, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G353",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 53, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G354",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 54, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G355",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 55, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G356",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 56, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G357",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 57, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G358",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 58, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G359",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 59, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G360",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 60, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G361",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 61, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G362",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 62, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G363",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 63, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G364",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 64, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G365",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 65, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G366",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 66, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G367",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 67, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G368",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 68, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G369",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 69, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G370",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 70, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G371",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 71, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G372",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 72, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G373",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 73, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G374",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 74, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G375",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 75, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G376",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 76, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G377",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 77, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G378",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 78, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G379",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 79, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G380",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 80, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G381",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 81, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G382",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 82, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G383",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 83, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G384",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 84, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G385",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 85, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G386",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 86, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G387",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 87, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G388",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 88, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G389",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 89, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G390",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 90, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G391",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 91, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G392",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 92, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G393",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 93, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G394",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 94, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G395",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 95, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G396",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 96, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G397",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 97, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G398",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 98, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G399",
+      "description": "Runs a program of the machine builder, once. The machine builder sets which one, and the control manual does not describe it. The other words of the block are values for that program, not moves.",
+      "group": "nonmodal",
+      "label": "Builder macro 99, called once",
+      "ratesFor": "macro",
+      "review": "pending",
+      "wordsAreData": true
     },
     {
       "code": "G414",

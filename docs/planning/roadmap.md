@@ -278,7 +278,7 @@ Before the phase closes, each of these dialects passes the full gate with the ot
 
 Dialect `okuma-osp-mill` ([D7.1](more-dialects.md#d71-okuma-osp-machining-centre)).
 
-- [ ] 5d-01 **`G301`–`G349` have no code entries** (builder macros): `G15 H1` / `G0 X0 Y0` / `G301` / `X10`, Address Arithmetic X +5 changes the `X10`, with only the unknown-code row.
+- [x] 5d-01 **`G301`–`G349` have no code entries** (builder macros): `G15 H1` / `G0 X0 Y0` / `G301` / `X10`, Address Arithmetic X +5 changes the `X10`, with only the unknown-code row. *Done 2026-12-28:* `G301` to `G349` (without the circle cycles `G336` and `G337`) run a program of the machine builder after every move until `G300`, `G350` to `G399` run one once, as the manual lists them; their entries say so, and the positions behind them are left with a row that says why.
 - [ ] 5d-02 **A program without `G15`** is read as work coordinates, although the control restores the last choice: `G0 X0 Y0 Z300` on a machine left in `H0`.
 - [ ] 5d-03 **Cycles under `G18` or `G19` are refused:** `G18` / `G81 X10 Z10 Y-10 R2 F100`.
 - [ ] 5d-04 **A `G71` with `X` or `Y` is refused:** `G71 X50` / `X5 Y5`.

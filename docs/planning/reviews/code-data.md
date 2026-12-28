@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-415 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+415 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 533 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -19,14 +19,14 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain Klartext | `heidenhain.json` | 75 |
 | Okuma | `okuma.json` | 60 |
 | Sinumerik (turning and milling) | `sinumerik.json` | 192 |
-| Okuma machining centre | `okuma-mill.json` | 436 |
+| Okuma machining centre | `okuma-mill.json` | 533 |
 | Haas milling | `haas.json` | 148 |
 | Mazak EIA/ISO milling | `mazak.json` | 126 |
 | Brother milling | `brother.json` | 275 |
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2299** |
+| **Total** | | **2396** |
 
 The 257 templates have their own page: [templates.md](templates.md).
 
@@ -668,8 +668,8 @@ File `sinumerik.json`, 192 entries (96 in [the section above](#changed-with-the-
 
 ## Okuma machining centre: added with D7.1
 
-File `okuma-mill.json`: 436 entries, every one `"review": "pending"` (counted in the file on
-2026-12-25). One row per code would be longer than it is useful, so the rows below take a group
+File `okuma-mill.json`: 533 entries, every one `"review": "pending"` (counted in the file on
+2026-12-28). One row per code would be longer than it is useful, so the rows below take a group
 each. **No entry names its manual page:** the code file holds none, and this page does not add
 them. The manual pages are in [the syntax note](../syntax/syntax-okuma-mc.md), by section, in the
 sections the source column names, so checking one code means looking it up there. This is less
@@ -678,7 +678,8 @@ row when the whole group is read; write the codes that are wrong beside it.
 
 | Done | Entries | Count | Source | What to check |
 |---|---|---|---|---|
-| [ ] | G codes | 177 | syntax note §6 | Label, description, group and words. Many special functions are named in the manual's tables only and have no words. |
+| [ ] | G codes | 177 | syntax note §6 | Label, description, group and words. Many special functions are named in the manual's tables only and have no words. **Changed 2026-12-28 (5d-01):** an `F`, an `S` or a `T` beside the user's macros `G101` to `G120` hands over a value (MG33-018-R11 p.195). |
+| [ ] | Macros of the machine builder: `G301` to `G335` and `G338` to `G349` (47), `G350` to `G399` (50) | 97 | MG33-018-R11 p.195, p.277; MG33-018-R1 p.176 | Added 2026-12-28 (5d-01). The first group runs a program after every move until `G300`, the second runs one once. What each does, and its words, is in your machine's documentation. `G336` and `G337` keep their entries as circle cycles. |
 | [ ] | M codes | 207 | syntax note §7 | Label and description. `M138` to `M141`, `M238`, `M239`, `M326`, `M327`: the manual's table and chapter say opposite things. |
 | [ ] | Words: subprograms, jumps, hole patterns, area milling and others | 52 | syntax note §3.2, §6.5, §9 | Words in order, and what each one does. |
 | [ ] | Entries marked not verified | 10 (of the above) | syntax note §6 | `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`. |

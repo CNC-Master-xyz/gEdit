@@ -597,6 +597,8 @@ fn a_macro_after_every_move_refuses_until_its_own_end() {
         ("MODIN O100", "MODOUT"),
         ("G101 A5", "G100"),
         ("G110 A5", "G100"),
+        ("G301 A5", "G300"),
+        ("G349 A5", "G300"),
         ("CALIN O5", "CALOUT"),
     ] {
         let program = [
@@ -618,6 +620,103 @@ fn a_macro_after_every_move_refuses_until_its_own_end() {
     // The end of a macro of the machine builder ends no MODIN.
     let program = ["G15 H1 G17 G90", "MODIN O1", "G300", "G0 X5 Y5 Z5"];
     translate((5, 0, 0), &program, Some((4, 4))).refused(&["4 call"]);
+}
+
+/// `G301` to `G349` run a program of the machine builder after every move until `G300`, `G350`
+/// to `G399` run one once (11-195, 11-277; 05-176). They were unknown codes, so Address
+/// Arithmetic wrote the `X10` behind `G301` as `X15` and said only that it does not know `G301`.
+#[test]
+fn a_macro_of_the_machine_builder_hides_the_positions_behind_it() {
+    let program = [
+        "G15 H1 G90",
+        "G0 X0 Y0",
+        "G301",
+        "X10",
+        "G300",
+        "G0 X20 Y5",
+        "G350 X7",
+        "G0 X30 Y5",
+    ];
+    let answer = add(5, &["X"], &program, None);
+    answer.wrote(&[
+        "G15 H1 G90",
+        "G0 X5 Y0",
+        "G301",
+        "X10",
+        "G300",
+        "G0 X25 Y5",
+        "G350 X7",
+        "G0 X35 Y5",
+    ]);
+    assert_eq!(
+        answer.findings(),
+        [
+            "3 cycle-not-reviewed",
+            "4 cycle-not-reviewed",
+            "7 cycle-not-reviewed"
+        ]
+    );
+    translate((5, 0, 0), &program, None).refused(&["3 call", "4 call", "7 call"]);
+    rotate(&program, None).refused(&["3 call", "4 call", "7 call"]);
+    mirror(&program, None).refused(&["3 call", "4 call", "7 call"]);
+    translate((5, 0, 0), &program, Some((4, 4))).refused(&["4 call"]);
+    translate((5, 0, 0), &program, Some((8, 8))).wrote(&["G0 X35 Y5"]);
+}
+
+/// Every command reads a macro of the machine builder as it reads one of the user: the same
+/// text, the same rows, the same messages.
+#[test]
+fn every_command_reads_the_builder_macros_like_the_user_macros() {
+    let program = |on: &str, off: &str, once: &str| -> Vec<String> {
+        let lines = [
+            "G15 H1 G17 G90 G94".to_string(),
+            "T1 M6".to_string(),
+            "G0 X0 Y0 Z100 S1000 M3".to_string(),
+            format!("{} A5 F200 S90", on),
+            "X10".to_string(),
+            "G1 X12 F300".to_string(),
+            off.to_string(),
+            "G0 X50 Y5".to_string(),
+            format!("{} X7 F250 S80 T9", once),
+            "G1 X60 F400".to_string(),
+            "M2".to_string(),
+        ];
+        lines.to_vec()
+    };
+    let builder = program("G301", "G300", "G350");
+    let user = program("G101", "G100", "G111");
+    let percent = [("percent", Json::Int(50))];
+    let shift = [("dx", Json::Int(5))];
+    let turn = [("angle", Json::Int(90))];
+    let about = [("about", Json::from("y-axis"))];
+    let sum = [
+        ("operation", Json::from("add")),
+        ("operand", Json::Int(5)),
+        ("addresses", Json::Arr(vec![Json::from("X")])),
+    ];
+    let runs: [(&str, &[(&str, Json)]); 10] = [
+        ("translate", &shift),
+        ("rotate", &turn),
+        ("mirror", &about),
+        ("address_arithmetic", &sum),
+        ("scale_feed", &percent),
+        ("scale_speed", &percent),
+        ("extents", &[]),
+        ("time_estimate", &[]),
+        ("program_checks", &[]),
+        ("tool_list", &[]),
+    ];
+    for (command, params) in runs {
+        let answer = |lines: &[String]| {
+            let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+            run(command, params, &lines, None).payload.dump()
+        };
+        let read = answer(&builder)
+            .replace("G301", "G101")
+            .replace("G300", "G100")
+            .replace("G350", "G111");
+        assert_eq!(read, answer(&user), "{}", command);
+    }
 }
 
 // ---------------------------------------------------------------------------

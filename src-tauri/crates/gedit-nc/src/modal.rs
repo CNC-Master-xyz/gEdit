@@ -2268,8 +2268,8 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     /// The end of the last call after every move that a code of the same group began: the
-    /// calls nest (Okuma `MODIN` in `MODIN`). A code that ends calls gEdit does not know
-    /// (`G300`) ends no other.
+    /// calls nest (Okuma `MODIN` in `MODIN`). The end of the calls of another group ends no
+    /// other: `G300` ends a macro of the machine builder and never a `MODIN`.
     fn end_modal_program(&mut self, group: Option<&str>) {
         let last = self.modal_programs.iter().rposition(|code| {
             self.entry_at(code)
