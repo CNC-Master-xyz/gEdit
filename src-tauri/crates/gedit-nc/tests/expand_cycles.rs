@@ -15,6 +15,7 @@ const FANUC: &str = "fanuc-gcode";
 const BROTHER: &str = "brother";
 const HAAS: &str = "haas";
 const SINUMERIK: &str = "sinumerik-mill";
+const KLARTEXT: &str = "heidenhain-klartext";
 
 fn load(path: &Path) -> Json {
     let text =
@@ -1914,5 +1915,172 @@ fn a_level_or_a_mode_that_two_skipped_lines_in_a_row_write_is_not_known() {
         program[4] = holds;
         let answer = expand(FANUC, &program, None);
         assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+    }
+}
+// ---------------------------------------------------------------------------
+// The points of a Klartext pattern are no moves (5c-59)
+// ---------------------------------------------------------------------------
+
+/// `axis min max` of the whole program in the Extents.
+fn ranges(answer: &Answer) -> Vec<String> {
+    let rows = answer.payload.get("rows").items();
+    let rows = rows
+        .iter()
+        .filter(|row| row.get("scope").as_str() == Some("program"));
+    let of = |row: &Json, key: &str| row.get(key).as_str().unwrap_or("").to_string();
+    rows.map(|row| {
+        let (min, max) = (of(row, "min"), of(row, "max"));
+        format!("{} {} {}", of(row, "axisId"), min, max)
+    })
+    .collect()
+}
+
+/// The lines of a `CYCL DEF 200` that drills to `depth`.
+fn cycle200(depth: &str) -> Vec<String> {
+    let lines = [
+        "CYCL DEF 200 DRILLING ~",
+        "  Q200=2 ~",
+        "  Q201=DEPTH ~",
+        "  Q206=150 ~",
+        "  Q202=20 ~",
+        "  Q210=0 ~",
+        "  Q203=+0 ~",
+        "  Q204=50 ~",
+        "  Q211=0",
+    ];
+    lines.map(|line| line.replace("DEPTH", depth)).to_vec()
+}
+
+const HOLE: &str = "L X+10 Y+10 R0 FMAX M99";
+const UP: &str = "L Z+100 R0 FMAX";
+
+const PATTERN: [&str; 1] = ["PATTERN DEF CIRC1 (X+200 Y+200 D80 START+45 NUM8 Z+0 )"];
+const PATTERN_LINES: [&str; 3] = [
+    "PATTERN DEF ~",
+    "POS1 (X+170 Y+180 Z+0 ) ~",
+    "POS2 (X+190 Y+180 Z-30 )",
+];
+/// The same as the control writes it, without a blank in front of the bracket.
+const PATTERN_TIGHT: [&str; 1] = ["PATTERN DEF CIRC1 (X+200 Y+200 D80 START+45 NUM8 Z+0)"];
+const PATTERN_TIGHT_LINES: [&str; 3] = [
+    "PATTERN DEF ~",
+    "POS1 (X+170 Y+180 Z+0) ~",
+    "POS2 (X+190 Y+180 Z-30)",
+];
+const PATTERNS: [&[&str]; 4] = [
+    &PATTERN,
+    &PATTERN_LINES,
+    &PATTERN_TIGHT,
+    &PATTERN_TIGHT_LINES,
+];
+
+fn pattern_program(pattern: &[&str], between: &[&str]) -> Vec<String> {
+    let mut program = vec![
+        "BEGIN PGM T MM".to_string(),
+        "TOOL CALL 5 Z S3000 F200".to_string(),
+        "L Z+100 R0 FMAX M3".to_string(),
+        "L X+5 Y+5 R0 FMAX".to_string(),
+    ];
+    program.extend(cycle200("-20"));
+    let end = [UP, "L X+6 Y+5 R0 FMAX", "M30", "END PGM T MM"];
+    let below = pattern.iter().chain(between).chain(&end);
+    program.extend(below.map(|line| line.to_string()));
+    program
+}
+
+#[test]
+fn a_pattern_definition_is_no_move() {
+    let drawn_from = |program: &[&str]| {
+        let drawn = run("backplot", KLARTEXT, &[], program, None);
+        drawn.payload.get("seg").dump()
+    };
+    for pattern in PATTERNS {
+        let program = pattern_program(pattern, &[]);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        let extents = run("extents", KLARTEXT, &[], &program, None);
+        assert_eq!(ranges(&extents), ["X 5 6", "Y 5 5", "Z 100 100"]);
+        assert_eq!(extents.findings(), [""; 0]);
+
+        // The next move starts from where the tool stands: 1 mm away, not from the points.
+        assert!(drawn_from(&program).contains("\"from\": [5, 5, 100]"));
+        let far = time(KLARTEXT, &program, Json::Null).payload.dump();
+        assert!(!far.contains("PATTERN DEF"), "{}", far);
+
+        // A call at a written position behind it drills there.
+        let program = pattern_program(pattern, &[UP, HOLE]);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        let answer = expand(KLARTEXT, &program, None);
+        assert_eq!(answer.findings().len(), 1, "{}", answer.why());
+        assert!(answer.text().contains("L Z-20 F150"));
+        assert!(answer.text().contains(pattern[0]));
+    }
+}
+
+#[test]
+fn a_cycle_called_on_a_pattern_leaves_the_tool_where_nobody_knows() {
+    for pattern in PATTERNS {
+        let program = pattern_program(pattern, &["CYCL CALL PAT FMAX"]);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        let call = program.iter().position(|line| line.contains("PAT F"));
+        let call = call.expect("the call") + 1;
+        let extents = run("extents", KLARTEXT, &[], &program, None);
+        assert_eq!(ranges(&extents), ["X 5 6", "Y 5 5", "Z 100 100"]);
+        let row = format!("{} cycle", call);
+        // The points, and the depth of the cycle.
+        assert_eq!(extents.findings(), [row.clone(), row]);
+
+        let timed = time(KLARTEXT, &program, Json::Null);
+        for row in [
+            format!("{} pattern", call),
+            format!("{} position-unknown", call + 1),
+        ] {
+            assert!(timed.findings().contains(&row), "{:?}", timed.findings());
+        }
+        expand(KLARTEXT, &program, None).refused(&[&format!("{} call-form", call)]);
+
+        // No move is drawn from the points or from where the tool stood before the call.
+        let drawn = run("backplot", KLARTEXT, &[], &program, None);
+        let lines = drawn.payload.get("seg").get("line").dump();
+        assert!(!lines.contains(&(call + 1).to_string()), "{}", lines);
+    }
+}
+
+#[test]
+fn a_program_with_a_pattern_is_not_moved_turned_or_mirrored() {
+    for pattern in PATTERNS {
+        let program = pattern_program(pattern, &["CYCL CALL PAT FMAX"]);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        for (command, params) in [
+            ("translate", vec![("x", Json::Int(10))]),
+            ("rotate", vec![("angle", Json::Int(90))]),
+            ("mirror", vec![("mirrorX", Json::Bool(true))]),
+        ] {
+            let answer = run(command, KLARTEXT, &params, &program, None);
+            assert_eq!(answer.text(), program.join("\n"), "{}", command);
+        }
+    }
+}
+
+/// A definition with a gap, or one that breaks off behind `~`: a line of the pattern stays one, and
+/// a move behind it still counts.
+#[test]
+fn a_cut_pattern_definition_hides_no_move() {
+    let gaps = [&["; the second point"][..], &[""][..], &[][..]];
+    for (gap, end) in gaps.iter().flat_map(|gap| [(gap, ""), (gap, " ~")]) {
+        let first = format!("POS1 (X+170 Y+180 Z+0 ){}", end);
+        let mut lines = vec!["PATTERN DEF ~", &first];
+        lines.extend(*gap);
+        for (behind, reach) in [
+            ("L X+30 Y+5 R0 FMAX", "X 5 30"),
+            ("POS2 (X+190 Y+180 Z-30 )", "X 5 6"),
+        ] {
+            let mut lines = lines.clone();
+            lines.push(behind);
+            let program = pattern_program(&lines, &[]);
+            let program: Vec<&str> = program.iter().map(String::as_str).collect();
+            let extents = run("extents", KLARTEXT, &[], &program, None);
+            let want = [reach, "Y 5 5", "Z 100 100"];
+            assert_eq!(ranges(&extents), want, "{:?}", lines);
+        }
     }
 }

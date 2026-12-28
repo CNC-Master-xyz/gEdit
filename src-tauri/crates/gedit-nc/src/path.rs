@@ -551,6 +551,9 @@ pub struct Step<'a> {
     pub entries: Vec<(&'a Json, String, Kind)>,
     /// The places in `tokens` of the tokens that are one of `entries`.
     pub code_ids: Vec<usize>,
+    /// The block defines points for a later call (Klartext `PATTERN DEF` and its lines): its axis
+    /// words move nothing.
+    pub points: bool,
     /// Codes under the database's motion letter that the database lacks.
     pub unknown_codes: Vec<String>,
     /// The call tokens of the line, by place.
@@ -592,6 +595,7 @@ impl<'a> Step<'a> {
             masked: String::new(),
             entries: Vec::new(),
             code_ids: Vec::new(),
+            points: false,
             unknown_codes: Vec::new(),
             calls: Vec::new(),
             moves: Vec::new(),
@@ -1822,6 +1826,8 @@ pub struct PathTracker<'a> {
     /// Whether the tool-axis levels of a cycle with parameters were written as numbers.
     pub cycle_levels: BTreeMap<String, bool>,
     open_define: Option<(String, BTreeSet<String>, BTreeSet<String>)>,
+    /// The next line goes on with a definition of points (Klartext `PATTERN DEF` with `~`).
+    in_points: bool,
     /// What the straight walk does not see.
     pub flow: Flow<'a>,
     /// The level a cycle left the tool at (where `pos` has none) and its data, kept by
@@ -1935,6 +1941,7 @@ impl<'a> PathTracker<'a> {
             pass_unknown: None,
             cycle_levels: BTreeMap::new(),
             open_define: None,
+            in_points: false,
             flow: flow_state,
             drill: None,
             ext: HashMap::new(),
@@ -2459,6 +2466,22 @@ impl<'a> PathTracker<'a> {
         step.moves = moves.clone();
         step.words = words.clone();
         self.read_levels(&written, tokens);
+        let goes_on = std::mem::take(&mut self.in_points) && written.entries.is_empty();
+        let defines = |(entry, _, kind): &(&'a Json, String, Kind)| {
+            *kind == Kind::Keyword && self.defines_points(entry)
+        };
+        step.points = goes_on || written.entries.iter().any(defines) || self.writes_points(tokens);
+        if step.points {
+            // `PATTERN DEF CIRC1 (X+200 Y+200 D80 ...)` moves nothing: a later call runs the
+            // cycle at the points (TNC 640 cycles, 892905-18, p. 75).
+            self.in_points = tokens.iter().any(|t| t.kind == Kind::Continuation);
+            let units = self.interp.units().value.clone();
+            let distance = self.interp.distance().to_string();
+            step.kind = "data";
+            step.units = Some(units.clone()).filter(|units| units == "mm" || units == "inch");
+            step.reads = self.plain_reads(tokens, &moves, &units, &entries, &distance);
+            return true;
+        }
         if self.leaves_words && self.unread_block(step, tokens) {
             return true;
         }
@@ -3335,6 +3358,31 @@ impl<'a> PathTracker<'a> {
         self.pole = Rc::new(known);
         self.pole_line = step.line;
         self.last_polar = None;
+    }
+
+    /// The code only defines points for a later call: every parameter holds positions of another
+    /// block, and none is written as an axis word of its own.
+    fn defines_points(&self, entry: &Json) -> bool {
+        let mut params = crate::code_entry::addressed_params_of(entry).peekable();
+        entry.get("sets").is_null()
+            && params.peek().is_some()
+            && params.all(|param| {
+                let address = param.get("address").as_str().unwrap_or("");
+                modal::position_of(param) == Some("other") && self.axes.axis_of(address).is_none()
+            })
+    }
+
+    /// A line of a Klartext pattern definition over several lines: `POS2 (X+10 Y+20 Z+0)`,
+    /// `POS2(X+10`.
+    fn writes_points(&self, tokens: &[Token]) -> bool {
+        if self.interp.code_entry("PATTERN DEF").is_none() {
+            return false;
+        }
+        let shapes = ["POS", "ROW", "PAT", "FRAME", "CIRC", "PITCHCIRC"];
+        let words = tokens.iter().filter(|t| !lex::LEAD_KINDS.contains(&t.kind));
+        let head: String = words.take(2).map(|t| t.text.to_uppercase()).collect();
+        let shape = head.split_once('(').map_or("", |(name, _)| name);
+        shapes.contains(&shape.trim_end_matches(|c: char| c.is_ascii_digit()))
     }
 
     /// The axis words that are a called cycle's own positions (`position: 'other'`).
@@ -4483,7 +4531,8 @@ impl<'a> PathTracker<'a> {
     /// word with a length along the plane (`lengthAlong`: the radius of a circular pocket, Haas
     /// `G12`; the circle or the row of a hole pattern, `G70`, `G72`), or a hole pattern with
     /// positions of its own (Mazak `G34.1`) while a cycle is in force. A pattern leaves the tool
-    /// at its last hole, and drills to the depth of the cycle before it. Where no code says which
+    /// at its last hole, and drills to the depth of the cycle before it. So does a call that runs
+    /// the cycle at points defined elsewhere (Klartext `CYCL CALL PAT`). Where no code says which
     /// plane is in force, none of X, Y and Z is known.
     fn beside_position(
         &mut self,
@@ -4505,6 +4554,9 @@ impl<'a> PathTracker<'a> {
         let in_cycle = self.interp.active_cycle().is_some_and(|c| !c.is_empty());
         let mut found: Option<(&str, bool)> = None;
         for (entry, code, kind) in &written.entries {
+            if *kind == Kind::Keyword && found.is_none() && self.calls_points(entry, &word) {
+                found = Some((code, false));
+            }
             if *kind != Kind::Word || found.is_some() {
                 continue;
             }
@@ -4556,6 +4608,22 @@ impl<'a> PathTracker<'a> {
                 self.pos.insert(axis, None);
             }
         }
+    }
+
+    /// The block runs the cycle at the points of a pattern (`CYCL CALL PAT`): positions of the
+    /// call that the block itself does not write.
+    fn calls_points(&self, entry: &Json, written: &dyn Fn(&str) -> bool) -> bool {
+        let own = |param: &Json| {
+            let address = param.get("address").as_str().unwrap_or("");
+            let other = modal::position_of(param) == Some("other");
+            (other && self.axes.axis_of(address).is_some()).then(|| written(address))
+        };
+        let own: Vec<bool> = crate::code_entry::addressed_params_of(entry)
+            .filter_map(own)
+            .collect();
+        self.entries.of(entry).sets.text("cycle") == Some("call")
+            && !own.is_empty()
+            && own.iter().all(|written| !written)
     }
 
     /// What a block that runs a cycle leaves behind, and what of it is not resolved.
