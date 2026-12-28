@@ -376,7 +376,9 @@ export function buildModel(data: BackplotData, options: ModelOptions): BackplotM
   }
 
   // Programmed points: drawable in this view and in the filtered channel. A point's channel is the channel of the
-  // segment its block makes (else of the segment that starts at it); a point no segment names shows in every filter.
+  // segment its block makes (else of the segment that starts at it). A block that writes the position the tool
+  // stands at has a point and no segment: it takes the channel of the point before it, when both stand at one place.
+  // Any other point no segment names shows in every filter.
   const pt = data.pt;
   const m = pt.line.length;
   let lineChannel: Int32Array | null = null;
@@ -396,13 +398,16 @@ export function buildModel(data: BackplotData, options: ModelOptions): BackplotM
   const at = pt.at;
   const keep = new Uint8Array(m);
   let pointCount = 0;
+  let before = -2; // the channel of the point before, -2 when it is not known
   for (let j = 0; j < m; j++) {
     const o = 3 * j;
-    if (at[o] === null || at[o + 2] === null || (!is2d && at[o + 1] === null)) continue;
     if (lineChannel !== null) {
       const ch = lineChannel[pt.line[j]];
-      if (ch !== -2 && ch !== channel) continue;
+      const stays = j > 0 && at[o] === at[o - 3] && at[o + 1] === at[o - 2] && at[o + 2] === at[o - 1];
+      if (ch !== -2 || !stays) before = ch;
+      if (before !== -2 && before !== channel) continue;
     }
+    if (at[o] === null || at[o + 2] === null || (!is2d && at[o + 1] === null)) continue;
     keep[j] = 1;
     pointCount++;
   }

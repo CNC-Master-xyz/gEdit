@@ -47,6 +47,8 @@
 //     added where the word reads as a length, an angle or a feed and the profile's decimal point
 //     is significant, `min1`, and where the machine counts this feed in steps without one), with
 //     the block's own separator (a space, or none in a packed block), before a trailing comment.
+//     5c-04: a word the control reads only with `=` is written so (Okuma `FA=100`), and in a
+//     packed block it gets the blanks that keep it and its neighbours apart.
 //     The new block is read again and every changed or added word must read back as the value
 //     typed, or the field is refused (`refused.noWord`).
 //  5. **Klartext** (`define` over several lines): a `Qnnn=` line changes after the `=` only; a
@@ -326,6 +328,9 @@ function paramRows(words: readonly InspectedWord[], entry: CodeEntry, part?: Cyc
 function isWholeNumberWord(param: CodeParam, profile: Profile): boolean {
   // B1 (NC-06): a count with `decimals` is a real number read as written.
   if (param.unit === 'count') return param.decimals !== true;
+  // 5c-29: a `D` or `H` the code entry gives a unit is that amount, not an offset number (the
+  // Okuma lathe `G71 … D0.4 H1.84`, the depth `D` of the Mazak cycles).
+  if (param.unit !== undefined) return false;
   const address = upper(param.address);
   return address === upper(profile.addresses?.tool) || address === 'D' || address === 'H';
 }
@@ -716,6 +721,34 @@ function applyPatches(lines: readonly string[], patches: readonly Patch[]): stri
   return out;
 }
 
+/**
+ * 5c-04: a new word as the control reads it. Some addresses of more than one letter are read only
+ * with `=`: the extended addresses of an Okuma take it (OSP-P200M programming manual
+ * MG33-018-R11: `FA=` of `G85`/`G89` p. 142, `FA=` and `FB=` of `PMIL` p. 172, the equals sign
+ * for an extended address p. 204), and `FA100` would be another word. The tokenizer says which:
+ * the letter-address form where it reads as this address, else the form with `=`.
+ */
+function newWord(address: string, value: string, view: InspectView): string {
+  const reads = (text: string): boolean => {
+    const tokens = tokenizeLine(text, view.cp).tokens;
+    return tokens.length === 1 && tokens[0].kind === 'word' && upper(tokens[0].address) === upper(address);
+  };
+  const equals = !reads(`${address}1`) && reads(`${address}=1`);
+  return `${address}${equals ? '=' : ''}${value}`;
+}
+
+/**
+ * 5c-04: whether two pieces of a block, put side by side, need a blank between them. An address
+ * with `=` takes the letters and digits in front of it (`F9FA=300` is a word `F9FA`), and its
+ * value takes what follows up to the next blank (`FA=300M54`).
+ */
+function needsBlank(left: string, right: string, view: InspectView): boolean {
+  if (left === '' || /\s$/.test(left) || !/^[A-Za-z,]/.test(right)) return false;
+  if (/^[A-Za-z][A-Za-z0-9_]*\s*=/.test(right)) return true;
+  const last = tokenizeLine(left, view.cp).tokens.at(-1);
+  return last?.kind === 'word' && left.slice(last.start, last.end).includes('=');
+}
+
 /** The span of a word with one space next to it (the one after, else the one before). */
 function removalOf(line: string, token: NcToken): { start: number; end: number } {
   if (line[token.end] === ' ') return { start: token.start, end: token.end + 1 };
@@ -742,7 +775,9 @@ function editWords(r: Reading, changes: readonly Change[], view: InspectView, er
     const lineIndex = row.line - r.block.first;
     const line = r.block.lines[lineIndex];
     if (change.typed === '') {
-      patches.push({ line: lineIndex, ...removalOf(line, row.token), text: '' });
+      const span = removalOf(line, row.token);
+      const gap = needsBlank(line.slice(0, span.start), line.slice(span.end), view) ? ' ' : '';
+      patches.push({ line: lineIndex, ...span, text: gap });
       continue;
     }
     const result = rewriteRow(line, row, change.typed, view);
@@ -769,7 +804,14 @@ function editWords(r: Reading, changes: readonly Change[], view: InspectView, er
       for (const c of added) errors[c.param.address] = CYCLE_FORM_REFUSALS.noWord;
     } else {
       const sep = spaced(r.block.tokens[anchor.line]) ? ' ' : '';
-      const text = added.map((c) => `${sep}${c.param.address}${c.typed}`).join('');
+      const line = r.block.lines[anchor.line];
+      const head = line.slice(0, anchor.end);
+      let text = '';
+      for (const c of added) {
+        const word = newWord(c.param.address, c.typed, view);
+        text += (sep || (needsBlank(head + text, word, view) ? ' ' : '')) + word;
+      }
+      if (needsBlank(head + text, line.slice(anchor.end), view)) text += ' ';
       patches.push({ line: anchor.line, start: anchor.end, end: anchor.end, text });
     }
   }
@@ -1036,7 +1078,7 @@ function insertCycle(form: CycleForm, values: Record<string, unknown>, input: In
       }
       return [`${number}${entry.code}(${args.join(',')})`];
     }
-    return [`${number}${[entry.code, ...items.map((t) => `${t.param.address}${t.text}`)].join(' ')}`];
+    return [`${number}${[entry.code, ...items.map((t) => newWord(t.param.address, t.text, view))].join(' ')}`];
   };
 
   // Where the new block goes: after the cursor's block (never inside a `~` block).

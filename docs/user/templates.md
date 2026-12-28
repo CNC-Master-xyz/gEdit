@@ -325,7 +325,9 @@ in the text.*
   the middle leaves it empty. An `MCALL CYCLE83(…)` line is edited the same way.
 - **Okuma:** the `G181` and other cycle blocks are edited word by word, like Fanuc. A
   one-block cycle written twice in a row (two `G74` blocks) is two cycles, each with its own
-  form.
+  form. A word the control reads only with `=` is written so when you add it (`FA=300` of a
+  `G85`, `DA=0.5` of a grooving cycle), with a space where a block written without spaces
+  would otherwise run it into its neighbour.
 - **A cycle written in two blocks** (the lathe roughing, grooving and threading cycles
   `G71` to `G76` in their two-block form) is edited **one block at a time**: the form shows
   the parameters of the block the cursor is on, and its title says which (*block 2 of 2*).

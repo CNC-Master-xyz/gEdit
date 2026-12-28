@@ -3,13 +3,17 @@
 // highlight, the caliper takes two snapped points and reads them out, a large model is
 // decimated while dragging, and the texts of the reason and note ids fall back to the id.
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FLAG_CONTOUR, buildModel, project, resolveStyle, type RenderContext } from '$lib/core/backplot';
 import { bigData, makeData } from '$lib/core/backplot/testData';
 import {
   BackplotView,
   CLICK_SLOP_PX,
   DECIMATE_ABOVE_VERTICES,
+  contextOf,
+  followSize,
+  followWheel,
+  goToBlock,
   hasContourMoves,
   hasRotaryMoves,
   hasVectors,
@@ -305,10 +309,12 @@ describe('what the HTML shows', () => {
       'incremental-start',
       'unknown-code',
       'data',
+      'repeat',
       'start-unknown',
       'machine-position',
       'motion-unknown',
       'axis-unknown',
+      'corner',
       'vector',
     ]) {
       expect(reasonLabel(id), id).not.toBe(id);
@@ -343,5 +349,84 @@ describe('what the HTML shows', () => {
     expect(hasRotaryMoves(flagged)).toBe(true);
     expect(hasContourMoves(flagged)).toBe(true);
     expect(hasContourMoves(MILL)).toBe(false);
+  });
+});
+
+// 5c-27: a comparison takes the place of the editors, and the editor's reveal did nothing then.
+describe('a click while a comparison is open (5c-27)', () => {
+  function clicked(compared: string | null, docId: string | null): string[] {
+    const calls: string[] = [];
+    goToBlock(
+      {
+        comparedDoc: () => compared,
+        goToComparedLine: (line) => calls.push(`comparison ${line}`) > 0,
+        reveal: (id, line) => calls.push(`editor ${id} ${line}`),
+      },
+      docId,
+      7,
+    );
+    return calls;
+  }
+
+  it('goes to the block in the comparison of the plotted program, else in the editor', () => {
+    expect(clicked('doc1', 'doc1')).toEqual(['comparison 7']);
+    expect(clicked(null, 'doc1')).toEqual(['editor doc1 7']);
+    expect(clicked('doc2', 'doc1')).toEqual(['editor doc1 7']);
+    expect(clicked('doc1', null)).toEqual([]);
+  });
+});
+
+// 5c-38: Svelte sets a `bind:this` variable to `null`, not back to `undefined`, when its element goes
+// away (a switch to a tab that is no NC program). The effects run again then, and one that throws is gone
+// for good: the plot did not come back.
+describe('the plot that goes away and comes back (5c-38)', () => {
+  const watched: unknown[] = [];
+  let sizes: (() => void)[] = [];
+  class FakeObserver {
+    constructor(private readonly tell: () => void) {}
+    observe(el: unknown): void {
+      if (el == null) throw new TypeError('parameter 1 is not of type Element');
+      watched.push(el);
+      sizes.push(this.tell);
+    }
+    disconnect(): void {
+      sizes = sizes.filter((tell) => tell !== this.tell);
+    }
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    watched.length = 0;
+    sizes = [];
+  });
+
+  it('follows the size of the box, stops without one, and follows the next box', () => {
+    vi.stubGlobal('ResizeObserver', FakeObserver);
+    const seen: [number, number][] = [];
+    const box = (width: number, height: number): HTMLElement => ({ getBoundingClientRect: () => ({ width, height }) }) as unknown as HTMLElement;
+    const stop = followSize(box(300.7, 200.2), (w, h) => seen.push([w, h]));
+    sizes.forEach((tell) => tell());
+    stop?.();
+    expect(followSize(null, (w, h) => seen.push([w, h]))).toBeUndefined();
+    expect(followSize(undefined, (w, h) => seen.push([w, h]))).toBeUndefined();
+    followSize(box(400, 100), (w, h) => seen.push([w, h]));
+    sizes.forEach((tell) => tell());
+    expect(seen).toEqual([[300, 200], [400, 100]]);
+    expect(watched).toHaveLength(2);
+  });
+
+  it('listens to the wheel and draws only while there is a canvas', () => {
+    const calls: string[] = [];
+    const context = {};
+    const canvas = {
+      addEventListener: (name: string) => calls.push(`add ${name}`),
+      removeEventListener: (name: string) => calls.push(`remove ${name}`),
+      getContext: () => context,
+    } as unknown as HTMLCanvasElement;
+    expect(followWheel(null, () => {})).toBeUndefined();
+    expect(contextOf(null)).toBeNull();
+    expect(contextOf(undefined)).toBeNull();
+    followWheel(canvas, () => {})?.();
+    expect(calls).toEqual(['add wheel', 'remove wheel']);
+    expect(contextOf(canvas)).toBe(context);
   });
 });
