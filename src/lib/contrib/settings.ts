@@ -10,13 +10,12 @@
 // watches for a save of exactly that document: without it the file on disk and the
 // effective values would drift apart until the next start.
 
-import Settings2 from 'lucide-svelte/icons/settings-2';
+import Settings2 from '@lucide/svelte/icons/settings-2';
 import SettingsDialog, {
   PROFILES_TAB,
   settingsModal,
   type DialogTab,
 } from '$lib/components/dialogs/SettingsDialog.svelte';
-import { asIcon } from '$lib/app/icons';
 import { files } from '$lib/app/fileOps';
 import { modals } from '$lib/app/modals';
 import { status } from '$lib/app/status';
@@ -50,7 +49,7 @@ export default {
       id: 'settings.open',
       title: 'settings.open',
       category: 'settings.category',
-      icon: asIcon(Settings2),
+      icon: Settings2,
       keys: 'Mod+,',
       global: true,
       run: () => openSettings(),

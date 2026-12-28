@@ -7,11 +7,10 @@
 // The group orders are high on purpose: the group's position inside a tab is the smallest
 // order any of its entries carries, so Help sorts after Commands and Panels.
 
-import Info from 'lucide-svelte/icons/info';
-import Keyboard from 'lucide-svelte/icons/keyboard';
+import Info from '@lucide/svelte/icons/info';
+import Keyboard from '@lucide/svelte/icons/keyboard';
 import AboutDialog from '$lib/components/dialogs/AboutDialog.svelte';
 import ShortcutsDialog from '$lib/components/dialogs/ShortcutsDialog.svelte';
-import { asIcon } from '$lib/app/icons';
 import { modals } from '$lib/app/modals';
 import type { Contribution } from '$lib/app/types';
 
@@ -22,7 +21,7 @@ export default {
       id: 'help.about',
       title: 'help.about',
       category: 'help.category',
-      icon: asIcon(Info),
+      icon: Info,
       global: true,
       run: () => modals.open(AboutDialog, {}),
     },
@@ -30,7 +29,7 @@ export default {
       id: 'help.shortcuts',
       title: 'help.shortcuts',
       category: 'help.category',
-      icon: asIcon(Keyboard),
+      icon: Keyboard,
       global: true,
       run: () => modals.open(ShortcutsDialog, {}),
     },

@@ -1775,6 +1775,11 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     start_unwritten: Option<(i64, Option<Opened>)>,
     /// By axis of the plane: the block that left it at a point the text does not give.
     opened: BTreeMap<&'static str, Opened>,
+    /// The axes of the plane that a return (`G28 X0.`) has taken to a point of the machine, while
+    /// no block since has written them.
+    homed: BTreeSet<&'static str>,
+    /// The axes of the plane that a block above has written.
+    seen: BTreeSet<&'static str>,
     /// The axes of the plane that stand at a known point behind the block above.
     placed: BTreeSet<&'static str>,
     /// The positions behind the lines above the selection, while the program has other ways.
@@ -1888,6 +1893,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             added_at: BTreeSet::new(),
             start_unwritten: None,
             opened: BTreeMap::new(),
+            homed: BTreeSet::new(),
+            seen: BTreeSet::new(),
             placed: BTreeSet::new(),
             above: Vec::new(),
             above_from: 0,
@@ -2026,7 +2033,26 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
 
     /// Keeps the block that leaves an axis at a point the text does not give.
     fn note_opened(&mut self, step: &Step<'a>, text: &str) {
+        if modal::program_start_of(text, self.cp).is_some() {
+            self.homed.clear();
+        }
         for axis in PLANE {
+            let codes = || {
+                let entries = step.entries.iter();
+                entries.map(|(entry, _, _)| self.entries.of(entry))
+            };
+            let mut homes = codes().flat_map(|entry| entry.sets.get("home").items());
+            let machine = step.kind == "machine" && step.moves.iter().any(|(at, _)| at == axis);
+            if machine || homes.any(|home| home.as_str() == Some(axis)) {
+                self.homed.insert(axis);
+            } else if codes().any(|entry| entry.calls())
+                || step.reads.iter().any(|read| read.axis == axis)
+            {
+                self.homed.remove(axis);
+            }
+            if step.reads.iter().any(|read| read.axis == axis) {
+                self.seen.insert(axis);
+            }
             if self.tracker.geo_pos(axis).is_some() {
                 self.opened.remove(axis);
                 self.placed.insert(axis);
@@ -2906,6 +2932,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if !self.lathe_z && known.len() != PLANE.len() {
             let down = self.plunges(step, roles);
             self.note_unwritten_start(step, roles, &known, arc || down)?;
+            if !arc && polar.is_empty() && step.polar.is_none() {
+                self.judge_unwritten_axis(step, roles, &known, block, written);
+            }
             if moving {
                 self.join = Some((block.index, written.to_string()));
             }
@@ -2972,6 +3001,46 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             self.join = Some((block.index, written.to_string()));
         }
         Ok(moving)
+    }
+
+    /// Mirror writes no word into a block that leaves out the mirrored axis, unless it knows where
+    /// the tool stands in it (`G0 X#1` / `[G0 Y20.`). The block then runs at the point the lines
+    /// above have left, which the run does not move. Behind a return (`G28 X0.`) that point is no
+    /// point of the part, and it stays. Where no line above writes the axis, the run only says so.
+    /// Rotate needs both words and refuses such a block itself.
+    fn judge_unwritten_axis(
+        &mut self,
+        step: &Step<'a>,
+        roles: &[WordRole<'a>],
+        known: &OrdMap<Decimal>,
+        block: &mut RunBlock,
+        written: &str,
+    ) {
+        let has = |axis: &str, role: &str| {
+            let mut words = roles.iter();
+            words.any(|r| r.role == role && r.axis.as_deref() == Some(axis))
+        };
+        let position = |axis: &str| has(axis, "point") || has(axis, "cycle-position");
+        if self.both || !PLANE.iter().any(|axis| position(axis)) {
+            return;
+        }
+        for axis in PLANE {
+            let open = known.get(axis).is_none() && !position(axis) && !has(axis, "point-inc");
+            if !open || self.keeps(axis) || self.homed.contains(axis) {
+                continue;
+            }
+            if self.seen.contains(axis) {
+                if !block
+                    .refusals
+                    .iter()
+                    .any(|r| r.reason == "position-unknown")
+                {
+                    block.refuse("position-unknown", written, axis);
+                }
+            } else if self.start_unwritten.is_none() {
+                self.start_unwritten = Some((step.line, None));
+            }
+        }
     }
 
     /// A distance or an arc counts from where the tool stands. Where the text does not give that

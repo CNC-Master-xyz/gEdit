@@ -103,6 +103,7 @@ export function createConfigurationActions(deps: ConfigurationDeps): Configurati
           deps.status.show(text);
         } else {
           deps.status.show(`${text} ${t('configuration.exportSkipped', { count: result.skipped.length })}`, {
+            warning: true,
             detail: result.skipped.map((s) => `${s.path}: ${s.reason}`).join('\n'),
           });
         }

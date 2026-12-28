@@ -543,7 +543,13 @@ G1 X40. F0.2          cursor here: fills the spindle speed 1200 and the feed per
 - Under constant surface speed, the `S` word is a **cutting speed** and fills that field. The
   spindle speed is then not filled.
 - It never fills the result field.
-- If you set the units switch against the program, it leaves out the fields whose unit differs.
+- If you set the units switch against the program, it leaves out the fields whose unit differs, and
+  the status bar names them.
+- When you use it again at another block, a field that it filled before and cannot fill now is
+  **emptied**, so a card never holds the speed of one block and the feed of another. The status bar
+  says which field, and why the word there was not taken (`S#101` is a variable). A value you typed
+  yourself stays, and so does a calculated one once you have moved the result mark to another field:
+  take the feed per tooth from one block, mark the feed per minute, and use the speed of the next.
 - It does not take a variable, the lead of a thread or the feed of a tap. It also does not take a
   speed or feed that was written before the unit changed (for example feed per minute to feed per
   revolution).
@@ -617,9 +623,8 @@ the palette). How to edit it and the file behind it:
 gEdit starts with a short **starter list**: unalloyed steel, alloy steel, austenitic stainless
 steel, grey cast iron, aluminium wrought and cast alloy, free-cutting brass, titanium alloy, nickel
 alloy and hardened steel. Each is marked **verify**. The values are **typical values for roughing**,
-without tool wear. The Materials page names their source: *Typical values for a chip thickness of
-0.2 mm, calculated from the base value and the exponent given per material in Tabellenbuch
-Zerspantechnik, Verlag Europa-Lehrmittel, 1st edition 2015.*
+without tool wear. While a row is still marked **verify**, the Materials page says so: *Typical values for a chip
+thickness of 0.2 mm, for roughing, without tool wear. Verify them before you rely on them.*
 
 **Check each value against your own data** or your tool maker's before you rely on it. Then press
 **Confirm**, or change the row.

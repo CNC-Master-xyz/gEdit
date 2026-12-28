@@ -337,7 +337,7 @@ describe('the scratch-path check of harness.rs follows links (WX-CODE-9)', () =>
     expect(body).toContain('resolve_parent(path)');
     expect(body).toContain('.canonicalize()');
     expect(body).toContain('resolved.starts_with(&real)');
-    // the Rust unit tests compile with `cargo clippy --all-targets` (tests/runtime/clippy.sh)
+    // the Rust unit tests run in harness.yml (tests/runtime/rust-tests.sh)
     expect(rust).toContain('#[cfg(test)]\nmod tests');
     expect(rust).toContain('fn a_link_in_the_folders_above_cannot_lead_out_of_the_root()');
   });

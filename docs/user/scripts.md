@@ -1973,7 +1973,9 @@ same on every way. When it is not, because the loop steps on, the run is refused
 (`position-unknown`) and the row names the block that has to write `X` and `Y`. When the text does not say where the tool stands (behind `M98 P2`, or behind `G0 X#1`) and the
 first move is a distance or an arc, the selection is changed and one warning names that block
 (`start-unwritten`) and the line that leaves the point open: the moves are turned or mirrored as they are written, the point they start
-from is not. If you rotate the middle of a program, start the selection at such a block. The lines
+from is not. A first move that leaves out the mirrored axis there (`G0 X#1` / `G0 Y20.`, mirrored in X) is refused by mirror
+(`position-unknown`), because it would run at the old X; where no line above writes that axis at all, it gets
+the same warning instead. If you rotate the middle of a program, start the selection at such a block. The lines
 before and after stay where they were.
 
 A feed move down in front of the first X and Y of the selection, or a drilling cycle there, runs at the point

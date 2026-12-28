@@ -96,6 +96,8 @@ interface CardMemory {
   exact: Readonly<Record<string, DecimalText>>;
   /** By material field id: the row picked. */
   picked: Readonly<Record<string, string>>;
+  /** The slots whose value came from the program with Use State at Cursor. */
+  fromState: readonly string[];
 }
 
 interface State {
@@ -204,7 +206,7 @@ export function createCardSession(deps: CardSessionDeps): CardFormService {
         open: cardId,
         memories: s.memories[cardId]
           ? s.memories
-          : { ...s.memories, [cardId]: { result: card.result ?? null, typed: {}, exact: {}, picked: {} } },
+          : { ...s.memories, [cardId]: { result: card.result ?? null, typed: {}, exact: {}, picked: {}, fromState: [] } },
       }));
     },
 
@@ -218,6 +220,7 @@ export function createCardSession(deps: CardSessionDeps): CardFormService {
           typed: { ...memory.typed, [slot]: text },
           exact: without(memory.exact, [slot]),
           picked: without(memory.picked, [fieldId]),
+          fromState: memory.fromState.filter((s) => s !== slot),
         };
       });
     },
@@ -249,7 +252,9 @@ export function createCardSession(deps: CardSessionDeps): CardFormService {
         const slot = slotOf(old, now.units);
         const exact = without(memory.exact, [slot]);
         if (old.kind !== 'integer') exact[slot] = solved.exact;
-        return { ...memory, result: fieldId, typed: { ...memory.typed, [slot]: solved.shown }, exact };
+        // From here on it is a value the user has chosen, and no use at another block empties it.
+        const fromState = memory.fromState.filter((s) => s !== slot);
+        return { ...memory, result: fieldId, typed: { ...memory.typed, [slot]: solved.shown }, exact, fromState };
       });
     },
 
@@ -260,28 +265,40 @@ export function createCardSession(deps: CardSessionDeps): CardFormService {
     fill(values: Partial<Record<ModalQuantity, DecimalText>>) {
       const now = get(session);
       const { card } = now;
-      if (!card) return [];
+      const none = { filled: [], emptied: [], otherUnits: [] };
+      if (!card) return none;
       // With the switch set against the program, a value of the program fits only a field that has
       // the same unit in both: 200 mm/min must not arrive as 200 in/min.
       const program = get(deps.context).units?.value;
       const otherUnits = program !== undefined && program !== now.units;
       const filled: Record<string, string> = {};
       const ids: string[] = [];
+      const skipped: string[] = [];
       for (const field of card.fields) {
         const value = field.state === undefined ? undefined : values[field.state];
         if (value === undefined || field.id === now.result || field.kind === 'material') continue;
-        if (otherUnits && unitDiffers(field)) continue;
+        if (otherUnits && unitDiffers(field)) {
+          skipped.push(field.id);
+          continue;
+        }
         filled[slotOf(field, now.units)] = value;
         ids.push(field.id);
       }
-      if (ids.length > 0) {
-        change(card.id, (memory) => ({
-          ...memory,
-          typed: { ...memory.typed, ...filled },
-          exact: without(memory.exact, Object.keys(filled)),
-        }));
-      }
-      return ids;
+      if (ids.length === 0) return { ...none, otherUnits: skipped };
+      // What another block left on the card goes, also from the slots of the other units: a speed of
+      // this block beside a feed of that one is a pair no block has.
+      const slots = Object.keys(filled);
+      const memory = get(state).memories[card.id];
+      const stale = memory.fromState.filter((slot) => !slots.includes(slot) && (memory.typed[slot] ?? '') !== '');
+      // Said only of what the form shows: the slot of the other units was not on it.
+      const emptied = card.fields.filter((field) => field.id !== now.result && stale.includes(slotOf(field, now.units)));
+      change(card.id, (old) => ({
+        ...old,
+        typed: { ...old.typed, ...Object.fromEntries(stale.map((slot) => [slot, ''])), ...filled },
+        exact: without(old.exact, [...stale, ...slots]),
+        fromState: slots,
+      }));
+      return { filled: ids, emptied: emptied.map((field) => field.id), otherUnits: skipped };
     },
 
     keep(id, once = false) {

@@ -7,10 +7,10 @@
 // (Settings, Assistance, on by default). No key: it is a View-tab button and a palette entry,
 // and §7.13 lists every default binding.
 
-import Route from 'lucide-svelte/icons/route';
+import Route from '@lucide/svelte/icons/route';
 import { derived } from 'svelte/store';
 import { modal } from '$lib/app/modalService';
-import { asIcon } from '$lib/app/icons';
+import { notifyContextChanged } from '$lib/app/registry/commands';
 import { effectiveTheme } from '$lib/app/theme';
 import { status } from '$lib/app/status';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
@@ -37,14 +37,18 @@ export default {
       id: 'view.toggleMotionColors',
       title: 'motionColors.toggle',
       category: 'motionColors.category',
-      icon: asIcon(Route),
+      icon: Route,
       global: true,
+      pressed: () => settings.get('assist.motionColors'),
       run: () => toggle(),
     },
   ],
   // After Panels (10-30) and before Appearance (90).
   ribbon: [{ tab: 'view', group: 'motionColors.group', command: 'view.toggleMotionColors', order: 50 }],
   activate(): Disposable {
+    const on = derived(settings.values, (values) => values['assist.motionColors']);
+    // Also when the settings dialog switches it: the ribbon button shows it.
+    const stopPressed = on.subscribe(() => notifyContextChanged());
     const colors = createMotionColors({
       editor,
       docs,
@@ -57,7 +61,7 @@ export default {
         return { cp: view.cp, db: view.codes };
       },
       isNc: (id) => isNcDocumentPath(docs.get(id)?.path),
-      enabled: derived(settings.values, (values) => values['assist.motionColors']),
+      enabled: on,
       theme: effectiveTheme,
       machineRevision: machines.revision,
       profileRevision: profiles.revision,
@@ -77,6 +81,10 @@ export default {
         if (typeof document !== 'undefined') document.documentElement.style.setProperty(name, value);
       },
     });
-    return colors.start();
+    const stop = colors.start();
+    return () => {
+      stopPressed();
+      stop();
+    };
   },
 } satisfies Contribution;

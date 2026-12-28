@@ -12,9 +12,8 @@
 // undo step, and the cursor goes to where the range was. The numbers are document lines in a channel pane as well
 // (§6.7 rule 3), so both read and write the document, not the pane.
 
-import ListX from 'lucide-svelte/icons/list-x';
-import TextSelect from 'lucide-svelte/icons/text-select';
-import { asIcon } from '$lib/app/icons';
+import ListX from '@lucide/svelte/icons/list-x';
+import TextSelect from '@lucide/svelte/icons/text-select';
 import { lockRefusal } from '$lib/app/readOnlyLock';
 import { modals } from '$lib/app/modals';
 import { status } from '$lib/app/status';
@@ -237,7 +236,7 @@ export default {
       id: 'edit.selectBlockRange',
       title: 'ranges.select',
       category: 'ranges.category',
-      icon: asIcon(TextSelect),
+      icon: TextSelect,
       global: true,
       enabled: hasDocument,
       run: (context) => run('select', context),
@@ -246,7 +245,7 @@ export default {
       id: 'edit.deleteBlockRange',
       title: 'ranges.delete',
       category: 'ranges.category',
-      icon: asIcon(ListX),
+      icon: ListX,
       global: true,
       enabled: canDelete,
       run: (context) => run('delete', context),

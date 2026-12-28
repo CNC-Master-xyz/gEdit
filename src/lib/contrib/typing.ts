@@ -50,10 +50,9 @@
 //   - A channel pane (its model is `inmemory://pane/…`, §6.7) numbers from its own lines; consecutive
 //     numbering refuses there (`inPane`).
 
-import CaseUpper from 'lucide-svelte/icons/case-upper';
-import ListOrdered from 'lucide-svelte/icons/list-ordered';
-import Space from 'lucide-svelte/icons/space';
-import { asIcon } from '$lib/app/icons';
+import CaseUpper from '@lucide/svelte/icons/case-upper';
+import ListOrdered from '@lucide/svelte/icons/list-ordered';
+import Space from '@lucide/svelte/icons/space';
 import { status } from '$lib/app/status';
 import { isBlankLine, wouldJoinBlocks } from '$lib/core/nc/typing';
 import type { JoinSelection, KeyInput, TypingSite } from '$lib/core/nc/typing';
@@ -62,6 +61,7 @@ import { blockBaseLine, decideAutoNumber, type AutoNumberRefusal } from '$lib/co
 import { blockNumberLabel } from '$lib/core/nc/blockNumbering';
 import { inBlockComment } from '$lib/core/nc/tokenizer';
 import type { CompiledProfile } from '$lib/core/profiles/types';
+import { notifyContextChanged } from '$lib/app/registry/commands';
 import { editor } from '$lib/monaco/editorService';
 import { getMonaco } from '$lib/monaco/setup';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
@@ -113,6 +113,7 @@ function toggle(docId: DocId | null): void {
   }
   override = !uppercaseOn(docId);
   status.show(t(override ? 'typing.upperOn' : 'typing.upperOff'));
+  notifyContextChanged(); // the switch is no part of the command context
 }
 
 function toggleSpace(docId: DocId | null): void {
@@ -123,6 +124,7 @@ function toggleSpace(docId: DocId | null): void {
   }
   spaceOverride = !autoSpaceOn(docId);
   status.show(t(spaceOverride ? 'typing.spaceOn' : 'typing.spaceOff'));
+  notifyContextChanged(); // the switch is no part of the command context
 }
 
 function toggleNumber(docId: DocId | null): void {
@@ -133,6 +135,7 @@ function toggleNumber(docId: DocId | null): void {
   }
   numberOverride = !autoNumberOn(docId);
   status.show(t(numberOverride ? 'typing.numberOn' : 'typing.numberOff'));
+  notifyContextChanged(); // the switch is no part of the command context
 }
 
 /** The status bar's sentence for a new line that stays without a number (§6.5 rule 2). */
@@ -473,7 +476,8 @@ function realDeps(docId: () => DocId | null = () => docs.getActiveId()): TypingD
     autoSpaceOn,
     autoNumberOn,
     applies: isNcDocument,
-    hint: (text) => status.show(text),
+    // Both hints are warnings: the key did not do all it does elsewhere.
+    hint: (text) => status.show(text, { warning: true }),
     makeSelection: (line, column) => (selectionCtor ? new selectionCtor(line, column, line, column) : null),
     enterOption: () => enterOptionId,
   };
@@ -534,24 +538,27 @@ export default {
       id: 'edit.toggleForceUppercase',
       title: 'typing.toggleForceUppercase',
       category: 'typing.category',
-      icon: asIcon(CaseUpper),
+      icon: CaseUpper,
       enabled: (c) => c.activeDocId !== null && isNcDocument(c.activeDocId),
+      pressed: (c) => c.activeDocId !== null && uppercaseOn(c.activeDocId),
       run: (c) => toggle(c.activeDocId),
     },
     {
       id: 'edit.toggleAutoSpace',
       title: 'typing.toggleAutoSpace',
       category: 'typing.category',
-      icon: asIcon(Space),
+      icon: Space,
       enabled: (c) => c.activeDocId !== null && isNcDocument(c.activeDocId),
+      pressed: (c) => c.activeDocId !== null && autoSpaceOn(c.activeDocId),
       run: (c) => toggleSpace(c.activeDocId),
     },
     {
       id: 'edit.toggleAutoNumber',
       title: 'typing.toggleAutoNumber',
       category: 'typing.category',
-      icon: asIcon(ListOrdered),
+      icon: ListOrdered,
       enabled: (c) => c.activeDocId !== null && isNcDocument(c.activeDocId),
+      pressed: (c) => c.activeDocId !== null && autoNumberOn(c.activeDocId),
       run: (c) => toggleNumber(c.activeDocId),
     },
   ],
