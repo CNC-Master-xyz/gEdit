@@ -21,7 +21,8 @@
 #![allow(clippy::too_many_arguments)]
 
 use std::borrow::Borrow;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::channels;
@@ -29,6 +30,7 @@ use crate::code_entry::{self, CodeEntries};
 use crate::data_entry::{self, Unclosed};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom::{self, Op, Refusal, WordRole, Wrote};
+use crate::height::{self, Across, Drill, Kept, Lift, Rig, Trace, ZWord};
 use crate::in_force::{self, InForce};
 use crate::json::{float_repr, py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -2030,6 +2032,114 @@ struct Opened {
     meets: bool,
 }
 
+/// A block that takes the tool down along Z, or drills, at a point of the plane that the run does
+/// not move.
+struct Fall {
+    line: i64,
+    says: Says,
+    /// The block itself cuts.
+    own: bool,
+    /// So it does, or a cut starts at its point.
+    cuts: bool,
+    /// The highest the tool can stand in front of it.
+    from: Option<Decimal>,
+    /// Where it stands behind it, as far as the walk has come.
+    stand: Stand,
+    /// A block behind it moves the plane, and takes an axis from that point.
+    goes_on: Option<bool>,
+}
+
+/// What a [`Fall`] leads to.
+enum Says {
+    /// The reason and the detail of a refusal.
+    Refuses(&'static str, String),
+    /// The text does not give the point: the warning about it, and what left it open.
+    Warns(Option<Opened>),
+}
+
+/// The lowest the tool can stand.
+#[derive(Clone, Debug)]
+enum Place {
+    At(Decimal),
+    /// At a reference point.
+    Home,
+    Unknown,
+}
+
+#[derive(Clone, Debug)]
+struct Stand {
+    place: Place,
+    /// Since the fall there was another tool, table position or zero: the heights do not compare.
+    changed: bool,
+}
+
+impl Stand {
+    fn new(at: Option<Decimal>) -> Stand {
+        Stand {
+            place: at.map_or(Place::Unknown, Place::At),
+            changed: false,
+        }
+    }
+
+    /// Behind this block.
+    fn behind(&self, trace: &Trace) -> Stand {
+        let same = trace.rig == Rig::Same;
+        let to = match (&trace.lift, &self.place) {
+            (Lift::To(to), _) => Place::At(to.clone()),
+            (Lift::Home, _) | (Lift::Keeps, Place::Home) => Place::Home,
+            (Lift::Keeps, here) if same => here.clone(),
+            (Lift::By(by), Place::At(here)) if same => Place::At(here.add(by, D28)),
+            _ => Place::Unknown,
+        };
+        let place = match (to, &self.place) {
+            (to, _) if !trace.optional => to,
+            (Place::At(to), Place::At(here)) if to >= *here => Place::At(here.clone()),
+            (Place::At(to), Place::At(_) | Place::Home) => Place::At(to),
+            (Place::Home, here) => here.clone(),
+            _ => Place::Unknown,
+        };
+        Stand {
+            place,
+            changed: self.changed || !same,
+        }
+    }
+
+    /// Not lower than the tool stood in front of the fall.
+    fn is_back(&self, from: &Option<Decimal>) -> bool {
+        match &self.place {
+            Place::At(here) => !self.changed && from.as_ref().is_some_and(|from| here >= from),
+            Place::Home => true,
+            Place::Unknown => false,
+        }
+    }
+
+    /// For a map: equal heights give equal keys.
+    fn key(&self) -> (u8, String, bool) {
+        let (place, at) = match &self.place {
+            Place::At(at) => (0, height_key(at)),
+            Place::Home => (1, String::new()),
+            Place::Unknown => (2, String::new()),
+        };
+        (place, at, self.changed)
+    }
+}
+
+fn height_key(height: &Decimal) -> String {
+    height.normalize(D28).to_plain()
+}
+
+/// How a block takes the tool down at the point of the plane where it stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Falling {
+    No,
+    /// At rapid, to a height.
+    Rapid,
+    /// At feed, to a height above the lowest the tool has been at there.
+    Free,
+    /// Into the part.
+    Cuts,
+}
+
 /// One walk over the scope with the path tracker: every block judged and rewritten in memory;
 /// the text is written only when nothing refused (Q4-1).
 pub struct PlaneRun<'a, P: PlaneParams> {
@@ -2134,19 +2244,30 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     /// The first move behind the selection takes its start from the changed end: its line and the
     /// warning.
     behind: Option<(i64, String)>,
-    /// The line of [`PlaneRun::note_plunge`], the reason and the detail.
-    plunge: Option<(i64, &'static str, String)>,
-    /// The highest Z a block that may be skipped has left, while no block since has written Z.
-    z_high: Option<Decimal>,
+    /// The way down in front of the first X and Y ([`PlaneRun::falling`]), until the run knows whether
+    /// a cut starts there.
+    falls: Vec<Fall>,
+    /// The highest the tool can stand in written order, where the text gives it.
+    height: Option<Decimal>,
+    /// The tool has been at this height or lower since it came to the point of the plane where it
+    /// stands.
+    floor: Option<Decimal>,
+    drill: Drill,
+    /// The block changes the zero point.
+    zero_here: bool,
+    /// The offsets in force, while the height is followed.
+    kept: Kept,
     /// The whole program has one zero point: selecting it again is no change.
     one_zero: bool,
-    /// The zero point has changed since a block has surely written Z.
-    z_old_zero: bool,
-    /// The same for a rapid move down along Z, until the first move of the plane says whether it
-    /// cuts from that point.
-    dive: Option<(i64, &'static str, String)>,
-    /// A block behind the plunge moves the plane, and takes an axis from the point of the plunge.
-    plunge_goes_on: Option<bool>,
+    /// What each block above the selection and in it does to the height, while the program has other
+    /// ways.
+    traces: Vec<Trace>,
+    /// Reads a block the walk has not come to yet ([`PlaneRun::trace_of`]).
+    aside: RefCell<Option<Box<PathTracker<'a>>>>,
+    /// The lines of the selection, while the program has other ways.
+    texts: Vec<String>,
+    /// How the block moves the tool in the plane.
+    across: Across,
     /// The block above the selection that set or shifted the coordinate system, and its line.
     shift_above: Option<(String, i64)>,
     /// [`Setup::known_below`].
@@ -2237,12 +2358,17 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             met: HashSet::new(),
             plane_above: None,
             behind: None,
-            plunge: None,
-            dive: None,
-            z_high: None,
-            z_old_zero: false,
+            falls: Vec::new(),
+            height: None,
+            floor: None,
+            drill: Drill::default(),
+            zero_here: false,
+            kept: Kept::default(),
             one_zero: false,
-            plunge_goes_on: None,
+            traces: Vec::new(),
+            aside: RefCell::new(None),
+            texts: Vec::new(),
+            across: Across::No,
             shift_above: None,
             known_below: None,
             unplaced_above: BTreeMap::new(),
@@ -2292,8 +2418,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             geom::observe(&step, &mut self.tracker);
             self.note_zero(&step);
             self.settle_zero(&step);
-            self.settle_z(&step);
-            geom::forget_after_call(&step, &mut self.tracker);
+            let calls = !height::only_calculates(&step, &self.tracker)
+                && geom::forget_after_call(&step, &mut self.tracker);
+            self.follow_height(&step, calls);
             if self.selection {
                 self.note_opened(&step, text);
                 let code = geom::unknown_code(&step, &self.tracker);
@@ -2329,6 +2456,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if self.selection {
             self.prime_selection(state, first);
         }
+        if self.has_ways() {
+            self.texts = lines.to_vec();
+        }
         for (index, text) in lines.iter().enumerate() {
             let number = first + index as i64;
             let (next, step) = self.tracker.line(text, number, state, true);
@@ -2339,16 +2469,17 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             self.note_zero(&step);
             let block = self.judge(&step, index, text)?;
             self.settle_zero(&step);
-            self.settle_z(&step);
             geom::note_tool(&mut self.plane_above, &step, &self.tracker);
             self.blocks.push(block);
-            geom::forget_after_call(&step, &mut self.tracker);
+            let calls = !height::only_calculates(&step, &self.tracker)
+                && geom::forget_after_call(&step, &mut self.tracker);
+            self.follow_height(&step, calls);
             if self.selection {
                 self.note_opened(&step, text);
             }
         }
         self.end_first_blocks();
-        self.settle_plunge();
+        self.settle_falls();
         if let Some(numbers) = named_outside {
             if !numbers.named.is_empty() {
                 self.end_contours(&numbers);
@@ -2696,10 +2827,14 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             });
         let arc = step.arc.is_some() || arc_event(step);
         let detail = format!("{}{}", geom::OTHER_WAY, self.elsewhere_from);
-        if open && self.plunges(step, roles) {
-            self.note_plunge(step, "selection-start", detail);
-        } else if open && self.dives(step, roles) {
-            self.note_dive(step, "selection-start", detail);
+        let falling = if open {
+            self.falling(step, roles)
+        } else {
+            Falling::No
+        };
+        if falling != Falling::No {
+            let says = Says::Refuses("selection-start", detail);
+            self.note_fall(step, falling, says);
         } else if open && (arc || increment || without) {
             block.refuse("selection-start", written, &detail);
         }
@@ -3004,7 +3139,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         self.loose |= self.tracker.joins.contains(&step.line)
             || (index == 0 && PLANE.iter().any(|axis| self.elsewhere.contains(*axis)));
-        self.follow_dive(step, &roles);
+        self.across = self.across_of(step, &roles);
         self.follow_plunge(step, &roles);
         self.judge_zero(step, &roles, &mut block, &written);
         let mut moving = false;
@@ -3262,8 +3397,15 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
         }
         if !self.lathe_z && known.len() != PLANE.len() {
-            let down = self.plunges(step, roles);
-            self.note_unwritten_start(step, roles, &known, arc || down)?;
+            let falling = self.falling(step, roles);
+            let cuts = arc || falling == Falling::Cuts;
+            if cuts || self.counts_from_start(roles) {
+                self.note_unwritten_start(step, &known)?;
+            } else if falling != Falling::No && self.start_unwritten.is_none() {
+                if let Some(cause) = self.unwritten_start(&known)? {
+                    self.note_fall(step, falling, Says::Warns(cause));
+                }
+            }
             if !arc && polar.is_empty() && step.polar.is_none() {
                 self.judge_unwritten_axis(step, roles, &known, block, written);
             }
@@ -3287,14 +3429,17 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         let start = self.plane_above.as_ref().and_then(|above| above.start());
         let start = start.unwrap_or_default();
-        if self.plunges(step, roles) {
-            let detail = format!("{}{start}", geom::UNMOVED_POINT);
-            self.note_plunge(step, "selection-start", detail);
-            return Ok(true);
+        let falling = self.falling(step, roles);
+        if falling != Falling::No {
+            let point = match falling {
+                Falling::Rapid => geom::RAPID_POINT,
+                _ => geom::UNMOVED_POINT,
+            };
+            let says = Says::Refuses("selection-start", format!("{point}{start}"));
+            self.note_fall(step, falling, says);
         }
-        if self.dives(step, roles) {
-            let detail = format!("{}{start}", geom::RAPID_POINT);
-            self.note_dive(step, "selection-start", detail);
+        if falling == Falling::Cuts {
+            return Ok(true);
         }
         let increments: Vec<&WordRole> = roles
             .iter()
@@ -3381,17 +3526,26 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
     fn note_unwritten_start(
         &mut self,
         step: &Step<'a>,
-        roles: &[WordRole<'a>],
         known: &OrdMap<Decimal>,
-        arc: bool,
     ) -> Result<(), String> {
-        let counts = |r: &WordRole| match r.role {
+        if self.start_unwritten.is_none() {
+            let cause = self.unwritten_start(known)?;
+            self.start_unwritten = cause.map(|cause| (step.line, cause));
+        }
+        Ok(())
+    }
+
+    /// The block writes a distance in the plane.
+    fn counts_from_start(&self, roles: &[WordRole<'a>]) -> bool {
+        roles.iter().any(|r| match r.role {
             "point-inc" => r.axis.as_deref().is_some_and(|a| PLANE.contains(&a)),
             role => matches!(role, "polar-angle-inc" | "polar-radius-inc"),
-        };
-        if self.start_unwritten.is_some() || !(arc || roles.iter().any(counts)) {
-            return Ok(());
-        }
+        })
+    }
+
+    /// What has left the point open where the tool stands; `None` where the run does not move it,
+    /// whatever the axes the text does not give are.
+    fn unwritten_start(&self, known: &OrdMap<Decimal>) -> Result<Option<Option<Opened>>, String> {
         // An axis that keeps its value (Y, where X is mirrored) does not matter.
         for tried in [0, 1] {
             let mut start = known.clone();
@@ -3407,12 +3561,10 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 let open = PLANE.iter().filter(|axis| known.get(axis).is_none());
                 let mut cause = open.filter_map(|axis| self.opened.get(axis)).cloned();
                 let first = cause.next();
-                let cause = cause.chain(first).max_by_key(|opened| opened.line);
-                self.start_unwritten = Some((step.line, cause));
-                break;
+                return Ok(Some(cause.chain(first).max_by_key(|opened| opened.line)));
             }
         }
-        Ok(())
+        Ok(None)
     }
 
     /// The block starts in the direction the move before it ends in.
@@ -3439,52 +3591,396 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             })
     }
 
-    /// The block goes along Z, or runs a cycle, at the point of the plane where the tool stands. A
-    /// move that only takes the tool up does no harm there.
-    fn plunges(&self, step: &Step<'a>, roles: &[WordRole<'a>]) -> bool {
+    /// The run asks for the height on other ways than the one written.
+    fn has_ways(&self) -> bool {
+        self.selection && !self.lathe_z && !self.in_force.is_plain()
+    }
+
+    /// Whether the block goes down along Z, or runs a cycle, at the point of the plane where the tool
+    /// stands. A move that takes the tool up on every way to the block does no harm there.
+    fn falling(&self, step: &Step<'a>, roles: &[WordRole<'a>]) -> Falling {
         if self.lathe_z || self.plane_move(step, roles) {
+            return Falling::No;
+        }
+        if step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty()) {
+            return if height::only_stores(step, &self.tracker) {
+                Falling::No
+            } else {
+                Falling::Cuts
+            };
+        }
+        let words = height::z_words(step, &self.tracker);
+        if words.is_empty() || words.iter().all(|word| self.goes_up(step, word)) {
+            return Falling::No;
+        }
+        let rapid = height::measures(step, &self.tracker)
+            || (!height::positions_z(step)
+                && geom::at_rapid(step, &self.tracker)
+                && (motion_in(step, &self.tracker).is_some() || !self.comes_at_feed(step.line)));
+        // Where the tool has been lower at this point there is nothing left to cut.
+        let same = self.floor.is_some() && self.same_rig(step);
+        let open = |word: &ZWord| {
+            let to = word.to.as_ref().filter(|_| !self.zero_here && same);
+            to.zip(self.floor.as_ref())
+                .is_some_and(|(to, floor)| to >= floor)
+        };
+        if rapid {
+            Falling::Rapid
+        } else if words.iter().all(open) {
+            Falling::Free
+        } else {
+            Falling::Cuts
+        }
+    }
+
+    /// The word takes the tool up, or leaves it where it is, on every way to the block.
+    fn goes_up(&self, step: &Step<'a>, word: &ZWord) -> bool {
+        let asked = self.has_ways() && !word.fixed;
+        let (by, point) = match word.by.filter(|_| !asked) {
+            Some(by) => (by, !by),
+            None if asked => match self.in_force.writes_distances(step.line) {
+                Some(by) => (by, !by),
+                None => (true, true),
+            },
+            None => return false,
+        };
+        let above = || {
+            let to = word.to.as_ref().or(word.number.as_ref());
+            to.zip(self.height_at(step))
+                .is_some_and(|(to, height)| *to >= height)
+        };
+        (!by || word.rises) && (!point || above())
+    }
+
+    /// The highest the tool can stand in front of the block, on every way on which it still stands at
+    /// a point the run does not move. `None` where the text does not say.
+    fn height_at(&self, step: &Step<'a>) -> Option<Decimal> {
+        if self.zero_here || !self.same_rig(step) {
+            return None;
+        }
+        let plane = PLANE.iter().any(|axis| self.elsewhere.contains(*axis));
+        let unmoved = self.outside || plane || !self.old_zero.is_empty();
+        if self.has_ways() && unmoved {
+            return self.height_on_ways(step.line);
+        }
+        let met = self.met.contains(&step.line);
+        self.height.clone().filter(|_| !met)
+    }
+
+    fn same_rig(&self, step: &Step<'a>) -> bool {
+        height::rig_of(step, &self.tracker, false, self.kept_at(step.line)) == Rig::Same
+    }
+
+    /// The numbers in force in front of the block. Another way can bring others.
+    fn kept_at(&self, line: i64) -> Option<&Kept> {
+        (!self.met.contains(&line)).then_some(&self.kept)
+    }
+
+    fn height_on_ways(&self, line: i64) -> Option<Decimal> {
+        // Whether a block has written the height the way began with, that height or what the
+        // distances behind it add up to, and whether a block outside the selection has moved the
+        // plane since.
+        let mut states = vec![(false, Decimal::zero(), false)];
+        let mut places = HashMap::new();
+        let mut highest: Option<Decimal> = None;
+        let mut known = true;
+        let walked = self.in_force.back(line, 0, &mut |line, at| {
+            if !known {
+                return Vec::new();
+            }
+            let (written, sum, mut unmoved) = states[at].clone();
+            let plane = line.and_then(|line| self.in_force.moves_plane(line));
+            match (plane, line.is_some_and(|line| self.is_selected(line))) {
+                // Behind a move of the selection the tool stands at a point of the run.
+                (Some(true), true) if !unmoved => return Vec::new(),
+                (Some(_), false) => unmoved = true,
+                _ => {}
+            }
+            let mut on = Vec::new();
+            let mut put = |state: (bool, Decimal, bool)| {
+                let place = places.entry((state.0, height_key(&state.1), state.2));
+                on.push(*place.or_insert_with(|| {
+                    states.push(state);
+                    states.len() - 1
+                }));
+            };
+            let line = match line {
+                Some(line) if !written => line,
+                Some(_) if !unmoved => {
+                    put((written, sum, unmoved));
+                    return on;
+                }
+                _ => {
+                    known = written;
+                    if highest.as_ref().is_none_or(|highest| sum > *highest) {
+                        highest = Some(sum);
+                    }
+                    return Vec::new();
+                }
+            };
+            let trace = self.trace_of(line);
+            let same = trace.rig == Rig::Same;
+            let to = match trace.lift {
+                Lift::To(to) => (true, to.add(&sum, D28), unmoved),
+                Lift::Keeps if same => (false, sum.clone(), unmoved),
+                Lift::By(by) if same => (false, by.add(&sum, D28), unmoved),
+                _ => {
+                    known = false;
+                    return Vec::new();
+                }
+            };
+            put(to);
+            if trace.optional {
+                put((false, sum, unmoved));
+            }
+            on
+        });
+        highest.filter(|_| walked && known)
+    }
+
+    fn is_selected(&self, line: i64) -> bool {
+        (self.first..=self.last).contains(&line)
+    }
+
+    /// Whether another way brings a feed motion to the block of `line`, which writes none.
+    fn comes_at_feed(&self, line: i64) -> bool {
+        if !self.has_ways() {
             return false;
         }
-        if let Some(cycle) = step.cycle.as_deref().filter(|cycle| !cycle.is_empty()) {
-            // `G81 Z-10. R2. K0` stores the values and drills nothing.
-            let count = self
-                .tracker
-                .interp
-                .entry(cycle)
-                .and_then(|entry| self.tracker.entries.of(entry).repeat)
-                .and_then(|address| step.word(&address.to_uppercase()))
-                .and_then(|token| token.value.as_ref())
-                .map(lex::decimal_of);
-            return !count.is_some_and(|count| count.is_zero());
+        let mut feed = false;
+        let walked = self.in_force.back(line, 0, &mut |line, _| {
+            let rapid = line.map(|line| self.trace_of(line).rapid);
+            feed |= matches!(rapid, None | Some(Some(false)));
+            if rapid == Some(None) {
+                vec![0]
+            } else {
+                Vec::new()
+            }
+        });
+        feed || !walked
+    }
+
+    /// What the block of `line` does to the height. The walk has not come to a block below yet: that
+    /// one is read on its own, with the modes in force here.
+    fn trace_of(&self, line: i64) -> Trace {
+        let known = usize::try_from(line - self.above_from).ok();
+        if let Some(trace) = known.and_then(|at| self.traces.get(at)) {
+            return trace.clone();
         }
-        // At rapid the tool goes to a height, not into the part.
-        geom::cuts(step, &self.tracker) && self.goes_down(step)
-    }
-
-    /// The block takes the tool down along Z at rapid, at the point of the plane where it stands.
-    fn dives(&self, step: &Step<'a>, roles: &[WordRole<'a>]) -> bool {
-        !self.lathe_z
-            && !self.plane_move(step, roles)
-            && !geom::cuts(step, &self.tracker)
-            && self.goes_down(step)
-    }
-
-    /// The block moves Z, and not surely up.
-    fn goes_down(&self, step: &Step<'a>) -> bool {
-        let at = |positions| path::position(positions, "Z");
-        let up = at(&step.before)
-            .zip(at(&step.after))
-            .is_some_and(|(from, to)| to >= from && self.z_high.as_ref().is_none_or(|z| to >= z));
-        let mut reads = step.reads.iter().filter(|read| read.axis == "Z").peekable();
-        // A distance up is a way up from every height.
-        let rise = |read: &path::WordRead| {
-            let token = step.tokens.get(read.token);
-            let value = token.and_then(|token| token.value.as_ref());
-            read.incremental == Some(true)
-                && value.is_some_and(|value| lex::decimal_of(value) >= Decimal::zero())
+        let at = |from: i64| usize::try_from(line - from).ok();
+        let below = as_dict(self.context.get("input")).get("followingLines");
+        let text = match at(self.first).and_then(|at| self.texts.get(at)) {
+            Some(text) => Some(text.as_str()),
+            None => at(self.last + 1)
+                .and_then(|at| below.items().get(at))
+                .and_then(Json::as_str),
         };
-        let up = up && !self.z_old_zero;
-        step.kind == "move" && !up && reads.peek().is_some() && !reads.all(rise)
+        let mut aside = self.aside.borrow_mut();
+        let tracker = aside.get_or_insert_with(|| {
+            let entries = Rc::clone(&self.entries);
+            let mut tracker =
+                PathTracker::with_entries(self.context, self.cp, entries, false, false);
+            geom::ensure_data(&mut tracker);
+            Box::new(tracker)
+        });
+        tracker.interp.restore_modes(&self.tracker.interp);
+        tracker.report_units = self.tracker.report_units.clone();
+        let (_, step) = tracker.line(text.unwrap_or(""), line, None, false);
+        self.trace(&step, tracker, &mut Drill::alone(), Across::No)
+    }
+
+    fn trace(
+        &self,
+        step: &Step<'a>,
+        tracker: &PathTracker<'a>,
+        drill: &mut Drill,
+        across: Across,
+    ) -> Trace {
+        let by = || {
+            self.has_ways()
+                .then(|| self.in_force.writes_distances(step.line))
+        };
+        let (mut lift, maybe) = height::lift_of(step, tracker, drill, by);
+        let walked = std::ptr::eq(tracker, &self.tracker);
+        let zero = if walked {
+            self.zero_here
+        } else {
+            !self.one_zero && self.in_force.sets_zero(step.line)
+        };
+        let away = self.in_force.calls_away(step.line) && !height::only_calculates(step, tracker);
+        let kept = self.kept_at(step.line).filter(|_| walked);
+        let rig = height::rig_of(step, tracker, self.has_ways() && !away, kept);
+        let unknown = rig == Rig::Unknown || away;
+        if unknown || (zero && !matches!(lift, Lift::To(_))) {
+            lift = Lift::Open;
+        }
+        Trace {
+            lift,
+            rig,
+            optional: maybe || geom::may_not_run(step) || height::may_only_wait(step),
+            across,
+            rapid: motion_in(step, tracker),
+        }
+    }
+
+    /// Takes over what the block does to the height, and follows the falls above it.
+    fn follow_height(&mut self, step: &Step<'a>, calls: bool) {
+        if self.lathe_z {
+            return;
+        }
+        // The height counts where the tool can stand at a point the run does not move. A jump and a
+        // new zero point lead there again, and both take the height away.
+        let open = step.line < self.first
+            || self.outside
+            || !self.elsewhere.is_empty()
+            || !self.old_zero.is_empty()
+            || self.falls.iter().any(|fall| !fall.cuts);
+        if !open && !self.has_ways() {
+            (self.height, self.floor, self.zero_here) = (None, None, false);
+            (self.drill, self.kept) = (Drill::default(), Kept::default());
+            return;
+        }
+        let mut drill = std::mem::take(&mut self.drill);
+        let across = std::mem::replace(&mut self.across, Across::No);
+        let trace = self.trace(step, &self.tracker, &mut drill, across);
+        self.drill = drill;
+        self.zero_here = false;
+        if self.met.contains(&step.line) {
+            (self.height, self.floor) = (None, None);
+            self.kept = Kept::default();
+        }
+        // The next line of the text is not the next block there.
+        let parts = self.has_ways() && height::parts_programs(step, &self.tracker);
+        let same = trace.rig == Rig::Same && !parts;
+        if parts || calls {
+            self.kept = Kept::default();
+        } else {
+            self.kept.follow(step, &self.tracker, trace.rig);
+        }
+        let here = self.height.take().filter(|_| same);
+        self.floor = self.floor.take().filter(|_| same);
+        // A program that starts here has not written Z.
+        let here = here.filter(|_| !(trace.lift == Lift::Keeps && step.unwritten.contains("Z")));
+        let higher = |here: &Option<Decimal>, to: Decimal| match here {
+            Some(here) if trace.optional && *here > to => here.clone(),
+            _ => to,
+        };
+        self.height = match &trace.lift {
+            Lift::Keeps => here,
+            Lift::To(_) if trace.optional && here.is_none() => None,
+            Lift::To(to) => Some(higher(&here, to.clone())),
+            Lift::By(by) => {
+                let to = here.as_ref().map(|here| here.add(by, D28));
+                to.map(|to| higher(&here, to))
+            }
+            Lift::Home | Lift::Open => None,
+        };
+        if calls {
+            (self.height, self.floor) = (None, None);
+        }
+        let polar = step.polar.is_some() || step.arc.is_some();
+        let plane = |read: &path::WordRead| PLANE.contains(&&*read.axis);
+        let nowhere = step.kind == "machine" && step.reads.is_empty();
+        if polar || nowhere || (step.reads.iter().any(plane) && !height::only_waits(step)) {
+            // At its hole a drilling cycle has the tool at the R point.
+            let drills = step.cycle.is_some() && !height::only_stores(step, &self.tracker);
+            let r = self.drill.r.clone();
+            let r = r.filter(|_| drills && trace.rig != Rig::Unknown);
+            let floor = r.or_else(|| self.height.clone());
+            self.floor = floor.filter(|_| !geom::may_not_run(step));
+        } else if let (Lift::To(to), false) = (&trace.lift, trace.optional) {
+            if self.floor.as_ref().is_some_and(|floor| to < floor) {
+                self.floor = Some(to.clone());
+            }
+        }
+        if self.has_ways() {
+            self.traces.push(trace);
+        } else if self.falls.iter().any(|fall| !fall.cuts) {
+            self.follow_falls(step.line, &trace);
+        }
+    }
+
+    /// Behind a fall the first move of the plane says whether the tool went to a height or to a cut
+    /// that starts from the unmoved point, as long as no block has taken it up again.
+    fn follow_falls(&mut self, line: i64, trace: &Trace) {
+        for mut fall in std::mem::take(&mut self.falls) {
+            if !fall.cuts && fall.line != line && trace.across != Across::No {
+                let feed = trace.across == Across::Feed && !fall.stand.is_back(&fall.from);
+                fall.cuts = feed;
+                if !feed && !trace.optional {
+                    continue;
+                }
+            }
+            if !fall.cuts {
+                fall.stand = fall.stand.behind(trace);
+            }
+            self.falls.push(fall);
+        }
+    }
+
+    /// The same over every way that goes on from the fall in the selection.
+    fn cuts_on_a_way(&self, fall: &Fall) -> bool {
+        let own = self.trace_of(fall.line);
+        // The height, and whether the motion in force is a rapid one: on this way.
+        let rapid = own.rapid.unwrap_or_else(|| !self.comes_at_feed(fall.line));
+        let mut states = vec![(fall.stand.behind(&own), rapid)];
+        let mut places = HashMap::from([((states[0].0.key(), rapid), 0)]);
+        let mut cuts = false;
+        let walked = self.in_force.ahead(fall.line, 0, &mut |line, at| {
+            if cuts || (!self.is_selected(line) && self.in_force.moves_plane(line) == Some(true)) {
+                return Vec::new();
+            }
+            let trace = self.trace_of(line);
+            let (here, rapid) = states[at].clone();
+            let rapid = trace.rapid.unwrap_or(rapid);
+            let feeds = match trace.across {
+                Across::Feed => true,
+                Across::Rapid(true) => !rapid,
+                Across::No | Across::Rapid(false) | Across::Away => false,
+            };
+            cuts |= feeds && !here.is_back(&fall.from);
+            if trace.across != Across::No && !trace.optional {
+                return Vec::new();
+            }
+            let to = here.behind(&trace);
+            let place = places.entry((to.key(), rapid)).or_insert_with(|| {
+                states.push((to, rapid));
+                states.len() - 1
+            });
+            vec![*place]
+        });
+        cuts || !walked
+    }
+
+    /// How the block moves the tool in the plane. A cycle of the Fanuc kind goes to its hole at rapid,
+    /// also with `G1` in force. The block that calls a cycle of a Sinumerik (behind `MCALL`) or of
+    /// Klartext (`M99`, `M89`) is a move of its own, which keeps its feed (840D sl NC programming 2019,
+    /// p. 539; TNC 640 cycles, 892905-18, p. 66).
+    fn across_of(&self, step: &Step<'a>, roles: &[WordRole<'a>]) -> Across {
+        if !self.has_ways() && self.falls.iter().all(|fall| fall.cuts) {
+            return Across::No;
+        }
+        let plane = |(axis, _): &(String, usize)| PLANE.contains(&axis.as_str());
+        if step.kind == "machine" && step.moves.iter().any(plane) {
+            return Across::Away;
+        }
+        if !self.plane_move(step, roles) {
+            return Across::No;
+        }
+        let entry = step.cycle.as_deref();
+        let entry = entry.and_then(|cycle| self.tracker.interp.entry(cycle));
+        let entries = &self.tracker.entries;
+        let goes = |entry| entries.of(entry).sets.text("cycle") == Some("start");
+        let mut all = entries.iter();
+        let called =
+            |known: &code_entry::CodeEntry<'_>| known.sets.text("cycle") == Some("call-modal-next");
+        if entry.is_some_and(goes) && !all.any(called) {
+            Across::Rapid(false)
+        } else if geom::at_rapid(step, &self.tracker) {
+            Across::Rapid(motion_in(step, &self.tracker).is_none())
+        } else {
+            Across::Feed
+        }
     }
 
     /// Whether the first move behind the selection takes the point the run has changed.
@@ -3559,32 +4055,13 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             return;
         }
         self.zero_line = Some((step.line, geom::written_at(step)));
-        self.z_old_zero = true;
+        (self.height, self.floor, self.zero_here) = (None, None, true);
         for axis in if self.lathe_z { &["Z"][..] } else { &PLANE } {
             // An axis the run leaves alone needs no place.
             let counts = self.lathe_z || self.both || !self.keeps(axis);
             if counts && path::position(&step.before, axis).is_some() {
                 self.old_zero.insert(axis, geom::written_at(step));
             }
-        }
-    }
-
-    /// Where a `/` block is left out, the tool stands at the Z above it.
-    fn settle_z(&mut self, step: &Step<'a>) {
-        let mut reads = step.reads.iter().filter(|read| read.axis == "Z");
-        let Some(read) = reads.next() else {
-            return;
-        };
-        if geom::may_not_run(step) {
-            let before = path::position(&step.before, "Z").cloned();
-            let high = self.z_high.take();
-            self.z_high = match (high, before) {
-                (Some(high), Some(before)) if high >= before => Some(high),
-                (high, before) => before.or(high),
-            };
-        } else if read.incremental == Some(false) {
-            self.z_high = None;
-            self.z_old_zero = false;
         }
     }
 
@@ -3640,10 +4117,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
         }
         let moves = self.plane_move(step, roles);
-        let cuts = self.plunges(step, roles);
-        let dives = self.dives(step, roles);
+        let falling = self.falling(step, roles);
         self.judge_zero_again(step, block, written);
-        if !moves && !cuts && !dives {
+        if !moves && falling == Falling::No {
             return;
         }
         let starts = step.arc.is_some() || arc_event(step);
@@ -3679,10 +4155,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let detail = format!("{}{}|{}", geom::OLD_ZERO, line, axes.join(" and "));
         if moves {
             block.refuse("position-unknown", written, &detail);
-        } else if cuts {
-            self.note_plunge(step, "position-unknown", detail);
         } else {
-            self.note_dive(step, "position-unknown", detail);
+            let says = Says::Refuses("position-unknown", detail);
+            self.note_fall(step, falling, says);
         }
     }
 
@@ -3715,50 +4190,58 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
     }
 
-    /// Keeps the first block that goes along Z at a point the run does not move, with the detail of
-    /// its refusal.
-    fn note_plunge(&mut self, step: &Step<'a>, reason: &'static str, detail: String) {
-        self.plunge.get_or_insert((step.line, reason, detail));
-    }
-
-    /// Keeps the first rapid move down at such a point.
-    fn note_dive(&mut self, step: &Step<'a>, reason: &'static str, detail: String) {
-        self.dive.get_or_insert((step.line, reason, detail));
-    }
-
-    /// Behind a rapid move down the first move of the plane says whether the tool went to a height or
-    /// to a cut that starts from the unmoved point. A cycle goes to its hole at rapid.
-    fn follow_dive(&mut self, step: &Step<'a>, roles: &[WordRole<'a>]) {
-        let plane = |(axis, _): &(String, usize)| PLANE.contains(&axis.as_str());
-        let away = step.kind == "machine" && step.moves.iter().any(plane);
-        if self.dive.is_none() || !(away || self.plane_move(step, roles)) {
+    /// Keeps a block that goes down at a point the run does not move. The first that cuts counts.
+    fn note_fall(&mut self, step: &Step<'a>, falling: Falling, says: Says) {
+        if self.falls.iter().any(|fall| fall.own) {
             return;
         }
-        let cycle = step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty());
-        if !away && !cycle && geom::cuts(step, &self.tracker) {
-            self.plunge = self.plunge.take().or_else(|| self.dive.take());
-        } else if !geom::may_not_run(step) {
-            self.dive = None;
-        }
+        let from = self.height_at(step);
+        self.falls.push(Fall {
+            line: step.line,
+            says,
+            own: falling == Falling::Cuts,
+            cuts: falling == Falling::Cuts,
+            stand: Stand::new(from.clone()),
+            from,
+            goes_on: None,
+        });
     }
 
     /// Beside a changed path that point would be wrong.
-    fn settle_plunge(&mut self) {
-        let Some((line, reason, detail)) = self.plunge.take() else {
-            return;
-        };
-        let at = self.blocks.iter().position(|block| block.line == line);
-        // Nothing is changed, and nothing goes on from the point: the run says that itself.
-        let changed = self.plunge_goes_on == Some(true)
-            || self.blocks.iter().any(|block| !block.edits.is_empty());
-        if let (Some(at), true) = (at, changed) {
-            self.refuse_at(at, reason, &detail);
+    fn settle_falls(&mut self) {
+        let mut falls = std::mem::take(&mut self.falls);
+        // A block that cuts itself says it better than a move to the height in front of it.
+        falls.sort_by_key(|fall| !fall.own);
+        for fall in falls {
+            if !(fall.cuts || (self.has_ways() && self.cuts_on_a_way(&fall))) {
+                continue;
+            }
+            match fall.says {
+                Says::Refuses(reason, detail) => {
+                    let at = self.blocks.iter().position(|block| block.line == fall.line);
+                    // Nothing is changed, and nothing goes on from the point: the run says that
+                    // itself.
+                    let changed = fall.goes_on == Some(true)
+                        || self.blocks.iter().any(|block| !block.edits.is_empty());
+                    if let (Some(at), true) = (at, changed) {
+                        self.refuse_at(at, reason, &detail);
+                    }
+                    return;
+                }
+                Says::Warns(cause) => {
+                    let later = |(line, _): &(i64, _)| *line > fall.line;
+                    if self.start_unwritten.as_ref().is_none_or(later) {
+                        self.start_unwritten = Some((fall.line, cause));
+                    }
+                }
+            }
         }
     }
 
-    /// Whether the moves behind a plunge at an unmoved point go on from that point.
+    /// Whether the moves behind a fall at an unmoved point go on from that point.
     fn follow_plunge(&mut self, step: &Step<'a>, roles: &[WordRole<'a>]) {
-        if self.plunge.is_none() || self.plunge_goes_on.is_some() || !self.plane_move(step, roles) {
+        let open = |fall: &Fall| fall.goes_on.is_none();
+        if !self.falls.iter().any(open) || !self.plane_move(step, roles) {
             return;
         }
         let writes = |axis: &&str| {
@@ -3767,10 +4250,13 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                     .iter()
                     .any(|role| role.role == "point" && role.axis.as_deref() == Some(*axis))
         };
-        if !PLANE.iter().all(writes) {
-            self.plunge_goes_on = Some(true);
-        } else if !geom::may_not_run(step) {
-            self.plunge_goes_on = Some(false);
+        let goes_on = if !PLANE.iter().all(writes) {
+            Some(true)
+        } else {
+            (!geom::may_not_run(step)).then_some(false)
+        };
+        for fall in self.falls.iter_mut().filter(|fall| fall.goes_on.is_none()) {
+            fall.goes_on = goes_on;
         }
     }
 
@@ -4650,6 +5136,14 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         out
     }
+}
+
+/// The block writes a motion code: whether it is a rapid one.
+fn motion_in(step: &Step, tracker: &PathTracker) -> Option<bool> {
+    let entries = step.entries.iter().map(|(entry, _, _)| *entry);
+    let mut motion = entries.filter(|entry| entry.get("group").as_str() == Some("motion"));
+    let sets = tracker.entries.of(motion.next()?).sets;
+    Some(sets.text("motion") == Some("rapid"))
 }
 
 /// A tracker position along `axis` as a coordinate in `units` (`PlaneRun.start`'s reading).

@@ -34,6 +34,8 @@ const READS: usize = 60_000;
 const STEPS: usize = 2_000_000;
 /// The blocks [`InForce::stands`] looks at in one run; behind that it answers `None`.
 const SEARCH: usize = 400_000;
+/// The blocks one [`InForce::back`] or [`InForce::ahead`] looks at.
+const WALK: usize = 20_000;
 /// A state that is longer by this than every one of the written order grows with each pass: the
 /// program is given up, or the walk would never come to an end.
 const GROWN: usize = 4_000;
@@ -522,6 +524,157 @@ impl<'a> InForce<'a> {
             }
         }
         Some(out)
+    }
+
+    /// Walks back from the block of `line` over every way the program comes to it, the written order
+    /// too. `visit` gets the line of each block, or `None` at the start of a program, with the
+    /// state it has been reached in, and gives the states to walk on in, none where the way is at its
+    /// end. A call whose program stands in the file is visited in front of that program. Answers
+    /// whether every way was walked.
+    pub fn back(
+        &self,
+        line: i64,
+        state: usize,
+        visit: &mut dyn FnMut(Option<i64>, usize) -> Vec<usize>,
+    ) -> bool {
+        let Some(node) = self.node_of(line) else {
+            return false;
+        };
+        let count = self.moves.len();
+        let mut seen: HashSet<(usize, bool, usize)> = HashSet::new();
+        // Blocks to visit; with `true` before the program they call.
+        let mut open: Vec<(usize, bool, usize)> = Vec::new();
+        let before = |node: usize, state: usize, open: &mut Vec<(usize, bool, usize)>| {
+            let mut some = false;
+            for way in self.ways.before(node) {
+                some = true;
+                if self.next.starts_again(way.node, node) {
+                    continue;
+                }
+                match way.kin {
+                    Kin::Through(body) => {
+                        let ends = self.ways.body(body).ends.iter();
+                        open.extend(ends.map(|end| (*end, false, state)));
+                    }
+                    kin => open.push((way.node, kin == Kin::Call, state)),
+                }
+            }
+            some && !(node < count && self.ways.is_entry(node))
+        };
+        if !before(node, state, &mut open) {
+            visit(None, state);
+        }
+        while let Some((at, calling, state)) = open.pop() {
+            if !seen.insert((at, calling, state)) {
+                continue;
+            }
+            if seen.len() > WALK || self.ways.is_unknown(at) {
+                return false;
+            }
+            if at >= count {
+                before(at, state, &mut open);
+                continue;
+            }
+            if !calling && !self.ways.bodies(at).is_empty() {
+                for body in self.ways.bodies(at) {
+                    let ends = self.ways.body(*body).ends.iter();
+                    open.extend(ends.map(|end| (*end, false, state)));
+                }
+                if !self.ways.passes(at) {
+                    continue;
+                }
+            }
+            for state in visit(Some(self.starts[at]), state) {
+                if !before(at, state, &mut open) {
+                    visit(None, state);
+                }
+            }
+        }
+        true
+    }
+
+    /// Walks on from the block of `line` over every way the program goes on, as
+    /// [`InForce::back`] walks back. A called program may come back to each of its callers.
+    pub fn ahead(
+        &self,
+        line: i64,
+        state: usize,
+        visit: &mut dyn FnMut(i64, usize) -> Vec<usize>,
+    ) -> bool {
+        let Some(node) = self.node_of(line) else {
+            return false;
+        };
+        let count = self.moves.len();
+        let below = |node: usize| {
+            let written = self.next.written.get(node + 1);
+            written.is_some_and(|written| *written).then_some(node + 1)
+        };
+        let steps = |node: usize| self.next.steps.get(&node).into_iter().flatten().copied();
+        let through = |node: usize| self.next.through.get(&node).into_iter().flatten().copied();
+        let on = |node: usize, state: usize, open: &mut Vec<(usize, usize)>| {
+            let bodies = self.ways.bodies(node).iter().copied();
+            let bodies = bodies.chain(through(node).map(|(body, _)| body));
+            open.extend(bodies.map(|body| (self.ways.body(body).start, state)));
+            if self.ways.passes(node) {
+                open.extend(steps(node).chain(below(node)).map(|to| (to, state)));
+            }
+            for start in self.next.ends.get(&node).into_iter().flatten() {
+                for caller in self.next.callers.get(start).into_iter().flatten() {
+                    let back = steps(*caller).chain(below(*caller));
+                    let back = back.chain(through(*caller).map(|(_, to)| to));
+                    // A place calls for the block that leads to it, and is an end of its own.
+                    let back = back.chain((*caller >= count).then_some(*caller));
+                    open.extend(back.map(|to| (to, state)));
+                }
+            }
+        };
+        let mut seen: HashSet<(usize, usize)> = HashSet::new();
+        let mut open: Vec<(usize, usize)> = Vec::new();
+        on(node, state, &mut open);
+        while let Some((at, state)) = open.pop() {
+            if !seen.insert((at, state)) {
+                continue;
+            }
+            if seen.len() > WALK {
+                return false;
+            }
+            if at >= count {
+                on(at, state, &mut open);
+                continue;
+            }
+            for state in visit(self.starts[at], state) {
+                on(at, state, &mut open);
+            }
+        }
+        true
+    }
+
+    fn node_of(&self, line: i64) -> Option<usize> {
+        let place = usize::try_from(line - self.first).ok()?;
+        self.blocks.get(place).map(|node| *node as usize)
+    }
+
+    /// Whether the block of `line` writes distances on every way (`Some(true)`), on none, or on some
+    /// (`None`).
+    pub fn writes_distances(&self, line: i64) -> Option<bool> {
+        self.is_by(self.node_of(line)?)
+    }
+
+    /// Whether the block of `line` writes X or Y: `Some(true)` where it always runs.
+    pub fn moves_plane(&self, line: i64) -> Option<bool> {
+        let moves = self.moves[self.node_of(line)?];
+        (moves.words & 3 != 0).then_some(!moves.optional)
+    }
+
+    /// Whether the block of `line` calls a program that this text does not have.
+    pub fn calls_away(&self, line: i64) -> bool {
+        self.node_of(line).is_some_and(|node| self.ways.open(node))
+    }
+
+    /// Whether the block of `line` changes the zero point.
+    pub fn sets_zero(&self, line: i64) -> bool {
+        self.node_of(line)
+            .is_some_and(|node| self.moves[node].shifts)
     }
 
     /// Nothing is in force at the block on any way that puts the tool elsewhere than its words say.
