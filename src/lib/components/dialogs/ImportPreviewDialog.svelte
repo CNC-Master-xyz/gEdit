@@ -50,6 +50,7 @@
 
   /** A refusal, in words: the entry (or "the whole file") and the reason. */
   export function refusalText(refusal: ConfigImportPreview['refusals'][number], t: Translate): string {
+    if (refusal.reason === 'more') return t(refusalKey(refusal.reason));
     const where = refusal.path === '' ? t('configuration.preview.wholeFile') : refusal.path;
     return `${where}: ${t(refusalKey(refusal.reason))}`;
   }

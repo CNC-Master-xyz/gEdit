@@ -50,6 +50,8 @@ export default {
     longLines: '{count} lines longer than {max} characters were not read for channels and wait codes.',
     /** T171: a pattern of the channel rules ran past its time budget in the background reader and was stopped. */
     patternStopped: 'The pattern “{pattern}” took longer than {seconds} seconds on this program and was stopped, so channels are off for it. Make the pattern simpler: avoid a repeat inside a repeat, such as (a+)+.',
+    /** 5f-09: the engine answered "no match" because it gave up; channels are off, as for a stopped pattern. */
+    patternGaveUp: 'The pattern “{pattern}” needs too many steps on line {line}, and the search gave up there, so channels are off for this program. Make the pattern simpler: avoid a repeat inside a repeat, such as (a+)+.',
   },
 
   /** The program map. */
@@ -86,7 +88,7 @@ export default {
     unassignedTooltip: 'This program is not tied to a channel yet. Click to choose one.',
     /** The resolution ran out of its time (`channels.problems.tooSlow`): said, never silent (M12 fix F4). */
     tooSlow: 'Channels: too slow to read',
-    /** T171: a pattern of the channel rules ran past its time budget and was stopped (`channels.problems.patternStopped`). */
+    /** T171: a pattern of the channel rules ran past its time budget and was stopped (`channels.problems.patternStopped`), or was given up on (`patternGaveUp`, 5f-09). */
     patternStopped: 'Channels: pattern stopped',
   },
 

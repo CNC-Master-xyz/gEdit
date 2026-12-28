@@ -596,6 +596,7 @@ Where a command cannot read a block safely it refuses or leaves it and says so.
 |---|---|
 | Expand Drilling Cycles writes out `G73` (with `Q`), `G81` and `G85`. The other cycles, `G83` among them, and a `G73` with `I`, `J`, `K` or `P`, are refused | The control's settings change how they move (setting 52 for `G83`), or gEdit has no description of them |
 | An arc with `L` that is not such a full circle (a partial arc, an arc with `R`, or a rise written as a position that changes) | How the runs go is not known: the arc is "not resolved" in Extents, Statistics and Time and the Backplot, and a change that needs its end is refused |
+| A straight move with an `L` other than 1 (`G91 G1 X10. L3`) | Whether the control repeats the block is not known, so gEdit takes the end of an incremental move as unknown. Extents and Statistics and Time name the block, the Backplot lists it under *Not drawn*, and a change that needs that end is refused. A move to an absolute position is read as before |
 | Pockets, circles, hole patterns and engraving (`G12`, `G13`, `G70`–`G72`, `G47`, `G150`) | gEdit does not work out their size. Extents counts X, Y and the depth as not resolved, the position after the block is unknown, and the Backplot leaves the block out and says so |
 | From `G51`, `G68`, `G101` or `G107` until it ends | Scaling, rotation, mirror or cylindrical interpolation is in force |
 | A tapping cycle or a thread | Scale Feed and Scale Spindle Speed leave its feed and speed |
@@ -613,8 +614,6 @@ them.
 
 - **`G91` under setting 29:** in `G91 X10.` / `X20.` the second block is read as a distance,
   although your control may read it as a position.
-- **`L` on a straight move** (`G91 G1 X10. L3`): the repeat is not read. gEdit counts one move,
-  so positions, Extents and Statistics and Time can be short.
 
 ## The Mazak EIA/ISO milling profile
 
@@ -812,7 +811,8 @@ not notice is under [Brother: check these by hand](#brother-check-these-by-hand)
 | Expand Drilling Cycles at a block that a jump, a call or a skipped block can reach, where the ways differ | Refused until the program writes the level again |
 | `G53` under `G91` (a distance) | Rotate and Mirror refuse |
 | A drilling cycle after `G12`, `G13`, `G133`, `G134`, `G173` or `G183` | gEdit does not know the depth where the tool stands then |
-| Hole patterns `G36` to `G39` | Translate moves them; Rotate and Mirror refuse. The position after them is unknown |
+| Hole patterns `G36` to `G39` | Translate moves them; Rotate and Mirror refuse. For the commands that change the program the position after them is unknown |
+| Hole patterns in the reports | Extents counts every hole with the depth of the stored cycle, and the Backplot draws `G36` to `G38`; it lists `G39`, because the order of its holes is not known. A pattern with a variable, under `G91` or under a rotation is "not resolved". Statistics and Time does not estimate a pattern |
 | Corner and slot measuring `G121`, `G122`, `G123`, `G129` | Translate, Rotate and Mirror refuse |
 | `G120` other than zero | Translate in X or Y and Rotate refuse |
 | `G102`, `G103`, `G202`, `G203` (arcs on another plane, until `G0` to `G3`) | Changes to them are refused, the position is unknown afterwards |
@@ -822,7 +822,7 @@ not notice is under [Brother: check these by hand](#brother-check-these-by-hand)
 | `G141`, `G142` | Mirror refuses the program |
 | The spindle speed `L` of a drill-and-tap cycle | Scale Spindle Speed changes only `S` |
 | A tapping cycle or a thread | Its pitch and speed are left |
-| Spirals and cones (`G2`, `G3` with `L` or `Q`) | Extents and Statistics and Time call them "not resolved" |
+| Spirals and cones (`G2`, `G3` with `L`, `Q` or the third centre letter, such as `K` under `G17`) | Extents and Statistics and Time call them "not resolved", and the Backplot lists them under *Not drawn* |
 
 ### Brother: check these by hand
 
@@ -836,10 +836,6 @@ them.
 
 **A report can be wrong or incomplete.**
 
-- **Extents** takes no notice of the depth and the later holes of hole patterns (`G36` to `G39`
-  after `K0`), and it counts axis words in an `M98` block although the control ignores them.
-- **A cone written with only the third centre letter** is read as a plain arc by Extents and
-  Statistics and Time.
 - **Check Program** warns after a tool change under `M142` that the spindle was not started,
   although the change does not stop the turning spindle.
 - **Alarms Check Program does not report:** some codes under scaling, mirroring or rotation
@@ -1306,8 +1302,10 @@ no block number, no tool, no upper case while you type.
   says so. When the number stands more than once, Renumber refuses and names the line,
   also when one of the two stands in the same part as the `#ABORT`: no manual says which one the
   control takes. Only when the number has its colon in the same part and stands without one in the
-  others is it clear, because the target needs the colon. A run on a selection is refused when the
-  number would stand twice after it. Remove Block Numbers keeps the target.
+  others is it clear, because the target needs the colon. The same goes for one other part that has
+  the number once with its colon and once without. A run on a selection is refused when the number
+  would stand twice after it, also when neither the `#ABORT` nor its target is selected. Remove Block
+  Numbers keeps the target.
 - When only a part is selected, the jumps in the whole program are looked at.
 
 Example. Before and after Renumber:
@@ -1854,8 +1852,10 @@ arithmetic changes the rest and lists the blocks it left. The text you see is in
   choice made last, so a machine left in `H0` reads it differently.
 - Extents calls the positions under a `G15 H=…` with a variable a coordinate frame of `G15`. They
   are positions in a system gEdit cannot name.
-- Statistics and Time does not time a move at feed per revolution (`G95`) on this dialect: the
-  unit of the spindle speed is not set.
+- Statistics and Time takes `S` as 1/min and times a move at feed per revolution (`G95`) with it.
+  It does not estimate such a move without an `S`, with an `S` from a variable, with a stored feed
+  (`F0` to `F9`), after `G196` (cutting speed) or after `G297` (`S` is an angle). After `G197` or
+  `G296` write a new `S`.
 
 ## Milling on Sinumerik
 

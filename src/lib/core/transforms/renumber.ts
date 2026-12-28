@@ -1952,9 +1952,16 @@ function runRenumber(lines: string[], ctx: TransformContext, oneRunFor: Numberin
   const writtenOf = (index: number): string | null => newTextOf.get(index) ?? null;
   const decisions = decideReferences(scan, programs, ctx.firstLine, lines.length, writtenOf, main);
   const base = Math.max(0, Math.trunc(ctx.firstLine) - scan.firstLine);
-  const inFileAfter = decisions.flatMap(({ index, line, word, outcome, text }) =>
-    word.inFile === true && index >= 0 && word.key !== null && !isTrouble(outcome) ? [{ row: line - scan.firstLine, word, key: outcome === 'rewritten' ? keyOfWritten(scan, text) : word.key }] : [],
-  );
+  // Every reference into the whole file, also one outside the selection: a number written here may
+  // be the one it names. One that is reported anyway names no one block before the run either; one
+  // whose block is `outside` the lines does, and keeps its number.
+  const decided = new Map(decisions.filter(({ word }) => word.inFile === true).map((decision) => [decision.word, decision]));
+  const inFileAfter = scan.found.flatMap(({ row, word }) => {
+    if (word.inFile !== true || word.key === null) return [];
+    const decision = decided.get(word);
+    if (decision !== undefined && isTrouble(decision.outcome) && decision.outcome !== 'outside') return [];
+    return [{ row, word, key: decision?.outcome === 'rewritten' ? keyOfWritten(scan, decision.text) : word.key }];
+  });
   const broken = fileReferenceBroken(scan, cp, inFileAfter.length === 0 ? [] : scan.keys.map((_key, row) => keyAfter(scan, row, base, lines.length, writtenOf, main)), inFileAfter);
   if (broken !== null) return settings.restartAtProgramStart ? runRenumber(lines, ctx, broken) : unsafe(broken);
   applyReferences(out, lines, decisions);

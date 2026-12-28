@@ -35,6 +35,7 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Ruler from '@lucide/svelte/icons/ruler';
   import { backplot } from '$lib/app/backplot';
+  import { compareController } from '$lib/app/compare';
   import { effectiveTheme } from '$lib/app/theme';
   import { buildModel, resolveStyle, VEC_WRITTEN, type BackplotStyle, type ViewMode } from '$lib/core/backplot';
   import { MOTION_COLORS } from '$lib/core/nc/motion';
@@ -43,7 +44,11 @@
   import { t } from '$lib/i18n';
   import {
     BackplotView,
+    contextOf,
     defaultMode,
+    followSize,
+    followWheel,
+    goToBlock,
     hasComputedVectors,
     hasContourMoves,
     hasRotaryMoves,
@@ -54,6 +59,7 @@
     readoutLabel,
     readoutRows,
     reasonLabel,
+    type GoToBlockDeps,
     type ViewOptions,
   } from './backplotView';
 
@@ -63,8 +69,9 @@
   const requested = backplot.viewRequest;
   const theme = effectiveTheme;
 
-  let host = $state<HTMLDivElement>();
-  let canvas = $state<HTMLCanvasElement>();
+  // Svelte sets them back to `null` when the plot goes away (a tab that is no NC program).
+  let host = $state<HTMLDivElement | null>();
+  let canvas = $state<HTMLCanvasElement | null>();
   /** Bumped when the view's caliper changed: the read-out reads it. */
   let viewTick = $state(0);
   let now = $state(Date.now());
@@ -72,10 +79,15 @@
   let frame = 0;
   let style: BackplotStyle | null = null;
 
+  const blocks: GoToBlockDeps = {
+    comparedDoc: () => get(compareController.content)?.docId ?? null,
+    goToComparedLine: (line) => compareController.goToLine(line),
+    reveal: (id, line) => editor.reveal(id, line),
+  };
+
   const view = new BackplotView({
     reveal: (line) => {
-      const id = untrack(() => $st.docId);
-      if (id !== null) editor.reveal(id, line);
+      goToBlock(blocks, untrack(() => $st.docId), line);
     },
     changed: () => {
       viewTick++;
@@ -227,31 +239,19 @@
   });
 
   // The canvas follows the size of its box.
-  $effect(() => {
-    const box = host;
-    if (box === undefined || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      const rect = box.getBoundingClientRect();
-      view.resize(Math.floor(rect.width), Math.floor(rect.height));
-    });
-    observer.observe(box);
-    return () => observer.disconnect();
-  });
+  $effect(() => followSize(host, (width, height) => view.resize(width, height)));
 
   // The wheel needs a listener that may cancel the page's scroll.
   $effect(() => {
-    const el = canvas;
-    if (el === undefined) return;
-    const onWheel = (event: WheelEvent): void => {
+    const stop = followWheel(canvas, (event) => {
       event.preventDefault();
       const [x, y] = local(event);
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
       view.wheel(x, y, event.deltaY * scale);
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
+    });
     // A canvas that comes back (after an empty state) has lost its picture.
-    invalidate();
-    return () => el.removeEventListener('wheel', onWheel);
+    if (stop !== undefined) invalidate();
+    return stop;
   });
 
   $effect(() => () => {
@@ -292,9 +292,8 @@
 
   function paint(): void {
     const el = canvas;
-    if (el === undefined || view.width <= 0 || view.height <= 0) return;
-    const ctx = el.getContext('2d');
-    if (ctx === null) return;
+    const ctx = contextOf(el);
+    if (el == null || ctx === null || view.width <= 0 || view.height <= 0) return;
     const dpr = typeof window !== 'undefined' && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
     const w = Math.max(1, Math.round(view.width * dpr));
     const h = Math.max(1, Math.round(view.height * dpr));
@@ -352,7 +351,7 @@
   }
 
   function goTo(line: number): void {
-    if (docId !== null) editor.reveal(docId, line);
+    goToBlock(blocks, docId, line);
   }
 </script>
 

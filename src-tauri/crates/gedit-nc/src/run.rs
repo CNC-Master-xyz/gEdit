@@ -589,6 +589,8 @@ pub struct Setup<'c, P> {
     pub params: P,
     pub codes: Rc<CodeEntries<'c>>,
     pub scope: Scope,
+    /// [`Setup::unclosed_data`], read once.
+    open: std::cell::OnceCell<data_entry::Open>,
 }
 
 impl<P> Setup<'_, P> {
@@ -605,28 +607,30 @@ impl<P> Setup<'_, P> {
 
     /// The data entries without their end code in the input and right below it
     /// ([`data_entry::unclosed`]).
-    pub fn unclosed_data(&self) -> data_entry::Open {
-        let scope = &self.scope;
-        let below = match scope.selection {
-            true => following_lines(self.context),
-            false => Some(Vec::new()),
-        };
-        let below = below.as_deref();
-        data_entry::unclosed(&self.cp, &scope.preceding, self.lines, below, scope.first)
+    pub fn unclosed_data(&self) -> &data_entry::Open {
+        self.open.get_or_init(|| {
+            let scope = &self.scope;
+            let below = match scope.selection {
+                true => following_lines(self.context),
+                false => Some(Vec::new()),
+            };
+            let below = below.as_deref();
+            data_entry::unclosed(&self.cp, &scope.preceding, self.lines, below, scope.first)
+        })
     }
 
     /// The answer of a command that changes a program, where a line of a data entry without its
     /// end code stands in the scope: nothing is changed ([`unclosed_envelope`]).
     pub fn unclosed_refusal(&self, note: &str) -> Option<Json> {
-        let open = self.unclosed_data().inside;
-        (!open.is_empty()).then(|| unclosed_envelope(&self.text(), &open, note))
+        let open = &self.unclosed_data().inside;
+        (!open.is_empty()).then(|| unclosed_envelope(&self.text(), open, note))
     }
 
-    /// The warning of a command that changed a `value` (`speed`, `feed`) in front of a data entry
-    /// without its end code ([`data_entry::Open::ahead`]): its line and its text.
-    pub fn unclosed_ahead(&self, value: &str) -> Option<(i64, String)> {
-        let open = self.unclosed_data().ahead?;
-        Some((open.line, open.ahead(value)))
+    /// The lines below a selection a command can rely on: `None` where they were not sent, and
+    /// where a data entry without its end code stands below in the same program. Behind it the
+    /// program may do anything, which is the state of lines that were not sent.
+    pub fn known_below(&self) -> Option<Vec<String>> {
+        following_lines(self.context).filter(|_| self.unclosed_data().ahead.is_none())
     }
 }
 
@@ -1150,6 +1154,7 @@ pub fn prepare<'c, P>(
         params,
         codes: entries_of(context),
         scope: scope_of(context),
+        open: std::cell::OnceCell::new(),
     })
 }
 
@@ -1370,6 +1375,48 @@ fn unclosed_envelope(text: &str, open: &[Unclosed], note: &str) -> Json {
         })
         .collect();
     script::envelope(text, Some(message.trim_end()), Some(&rows))
+}
+
+/// The answer `payload` of a command that may change a program, over `lines`, with the word on a
+/// data entry without its end code further down ([`data_entry::Open::ahead`]): a warning at its
+/// opening block when the command changed something, and when it left something because the lines
+/// below are not known ([`Setup::known_below`]).
+pub fn say_open_ahead(open: &data_entry::Open, lines: &[String], payload: Json) -> Json {
+    let Some(open) = &open.ahead else {
+        return payload;
+    };
+    let changed = payload.get("text").as_str() != Some(lines.join("\n").as_str());
+    let mut rows = payload.get("findings").items().to_vec();
+    // A contour of a turning cycle is refused too when its numbers may stand again further down.
+    let contours = [Some("roughing-cycle"), Some("lathe-cycle")];
+    let waits = |row: &Json| {
+        let said = row.get("message").as_str();
+        contours.contains(&row.get("reason").as_str())
+            || said
+                .is_some_and(|said| said.contains("lines below the selection were not available"))
+    };
+    if !changed && !rows.iter().any(waits) {
+        return payload;
+    }
+    let mut finding = Obj::new();
+    finding.insert("line", Json::Int(open.line));
+    finding.insert("severity", Json::from("warning"));
+    finding.insert("message", Json::Str(open.ahead(changed)));
+    finding.insert("reason", Json::from(data_entry::UNCLOSED));
+    // The app lists the first rows only: in front of a full list, or at its line.
+    let at = if rows.len() < PLANE_MAX_FINDINGS {
+        rows.partition_point(|row| {
+            row.get("line")
+                .as_int()
+                .is_none_or(|line| line <= open.line)
+        })
+    } else {
+        0
+    };
+    rows.insert(at, Json::Obj(finding));
+    let mut out = payload.as_obj().cloned().unwrap_or_default();
+    out.insert("findings", Json::Arr(rows));
+    Json::Obj(out)
 }
 
 // ===========================================================================
@@ -1870,6 +1917,8 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     plunge_goes_on: Option<bool>,
     /// The block above the selection that set or shifted the coordinate system, and its line.
     shift_above: Option<(String, i64)>,
+    /// [`Setup::known_below`].
+    known_below: Option<Vec<String>>,
 }
 
 impl<'a, P: PlaneParams> PlaneRun<'a, P> {
@@ -1963,6 +2012,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             one_zero: false,
             plunge_goes_on: None,
             shift_above: None,
+            known_below: None,
             unplaced_above: BTreeMap::new(),
         }
     }
@@ -1979,7 +2029,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let mut named_outside: Option<Numbers> = None;
         if self.lathe_z {
             let following = if self.selection {
-                following_lines(self.context)
+                self.known_below.take()
             } else {
                 Some(Vec::new())
             };
@@ -4882,6 +4932,7 @@ fn plane_run<P: PlaneParams>(
     if let Some(refused) = setup.unclosed_refusal(&plane_machine_note(context)) {
         return Ok(refused);
     }
+    // The jumps of every line that can be read count, those behind an open data entry cannot.
     let following = following_lines(context).filter(|_| scope.selection);
     let mut run = walked(setup, run_reasons, following.as_deref(), false)?;
     if run.zero_refused() && has_one_zero(setup, following.as_deref()) {
@@ -4899,7 +4950,8 @@ fn plane_run<P: PlaneParams>(
     } else {
         setup.text()
     };
-    Ok(script::envelope(&text, Some(&message), Some(&findings)))
+    let payload = script::envelope(&text, Some(&message), Some(&findings));
+    Ok(say_open_ahead(setup.unclosed_data(), setup.lines, payload))
 }
 /// The run behind its walk through the program.
 fn walked<'a, P: PlaneParams>(
@@ -4917,6 +4969,7 @@ fn walked<'a, P: PlaneParams>(
         run_reasons,
     );
     run.one_zero = one_zero;
+    run.known_below = setup.known_below();
     if scope.selection {
         let program = whole_program(context, scope, setup.lines, following);
         run.in_force = InForce::read(&setup.cp, &setup.codes, &program.lines, program.first);

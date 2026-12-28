@@ -2,7 +2,8 @@
 // fakes for the three things it drives, so no DOM and no webview are needed.
 
 import { get } from 'svelte/store';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ROLE_COLORS } from '$lib/core/grammar/roles';
 import { createTheme, type MediaQueryLike, type ResolvedTheme, type ThemeDeps } from './theme';
 
 class FakeMedia implements MediaQueryLike {
@@ -145,5 +146,38 @@ describe('createTheme', () => {
     expect(h.media.listeners.size).toBe(1);
     h.theme.dispose();
     expect(h.media.listeners.size).toBe(0);
+  });
+});
+
+describe('the document element', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('carries the program map colours of the theme it shows, from the role palette', async () => {
+    const attributes = new Map<string, string>();
+    const variables = new Map<string, string>();
+    vi.stubGlobal('document', {
+      documentElement: {
+        hasAttribute: (name: string) => attributes.has(name),
+        setAttribute: (name: string, value: string) => attributes.set(name, value),
+        style: { setProperty: (name: string, value: string) => variables.set(name, value) },
+      },
+    });
+    vi.stubGlobal('window', { matchMedia: () => new FakeMedia(false) });
+    vi.resetModules();
+
+    // Importing is enough for the first paint; `applyTheme` follows a later choice.
+    const real = await import('./theme');
+    const shows = (mode: ResolvedTheme): void => {
+      expect(attributes.get('data-theme')).toBe(mode);
+      expect(Object.fromEntries(variables)).toEqual({ '--nc-tool': ROLE_COLORS[mode].tool, '--nc-comment': ROLE_COLORS[mode].comment });
+    };
+    shows('light');
+    real.applyTheme('dark');
+    shows('dark');
+    real.applyTheme('light');
+    shows('light');
   });
 });

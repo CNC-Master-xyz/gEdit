@@ -69,11 +69,13 @@ export interface FolderOutcome {
   undecoded: number;
   /** Q4: files whose profile could not read the query, with the profile's message. */
   queryRefused: { file: string; message: string }[];
+  /** 5f-09: files on a line of which the engine gave up on the regular expression (their hits are not all listed). */
+  gaveUp: { file: string; line: number }[];
 }
 
 /** Whether the list can be incomplete: the user, a cap or a limit of the walk stopped the search. */
 export function isPartial(outcome: FolderOutcome): boolean {
-  return outcome.stoppedByUser || outcome.capped || outcome.slowFile !== null || (outcome.summary?.stoppedBy ?? null) !== null;
+  return outcome.stoppedByUser || outcome.capped || outcome.slowFile !== null || outcome.gaveUp.length > 0 || (outcome.summary?.stoppedBy ?? null) !== null;
 }
 
 const STOP_KEY: Record<Exclude<FolderStop, 'cancelled'>, string> = {
@@ -106,6 +108,11 @@ export function notesOf(outcome: FolderOutcome): Msg[] {
     notes.push({ key, ...(params === undefined ? {} : { params }) });
   }
 
+  if (outcome.gaveUp.length > 0) {
+    const first = outcome.gaveUp[0];
+    notes.push({ key: 'findInFolder.gaveUp', params: { count: outcome.gaveUp.length, file: first.file, line: first.line } });
+  }
+
   if (summary !== null) {
     const skipped = summary.skipped;
     const binary = skipped.binary + outcome.undecoded;
@@ -120,6 +127,7 @@ export function notesOf(outcome: FolderOutcome): Msg[] {
     }
     if (skipped.unreadable > 0) notes.push({ key: 'findInFolder.skipUnreadable', params: { count: skipped.unreadable } });
     if (skipped.links > 0) notes.push({ key: 'findInFolder.skipLinks', params: { count: skipped.links } });
+    if (skipped.online > 0) notes.push({ key: 'findInFolder.skipOnline', params: { count: skipped.online } });
     if (skipped.hidden > 0) notes.push({ key: 'findInFolder.skipHidden', params: { count: skipped.hidden } });
     if (skipped.tooDeep > 0) notes.push({ key: 'findInFolder.skipTooDeep', params: { count: skipped.tooDeep, levels: FOLDER_LIMITS.maxDepth } });
     if (skipped.bigFolders > 0) {

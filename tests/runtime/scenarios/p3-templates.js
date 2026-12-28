@@ -408,7 +408,18 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     let blocks = templateBlocks(h)
     h.check('the first group of the Insert panel is Favorites and holds both starred templates, in the order they were starred', blocks[0]?.key === 'favorites' && blocks[0].caption === ctx.t('templates.favorites') && blocks[0].items.map((b) => b.id).join() === 'threading,grooving', blocks[0] && { key: blocks[0].key, caption: blocks[0].caption, ids: blocks[0].items.map((b) => b.id) })
     h.check('their labels are the data\'s (Grooving, which is not a toolbar template, is listed in Favorites like the other)', blocks[0]?.items.map((b) => b.label).join('|') === [byId(lathe, 'threading').label, byId(lathe, 'grooving').label].join('|'), blocks[0]?.items.map((b) => b.label))
-    h.check('a starred template is not repeated in its own group: Threading is gone (its only template is starred), Turning keeps Roughing and finishing and no longer lists Grooving', !blocks.some((b) => b.key === 'Threading') && !!blocks.find((b) => b.key === 'Turning') && !blocks.find((b) => b.key === 'Turning')?.items.some((o) => o.id === 'grooving'), blocks.map((b) => `${b.key}: ${b.items.map((x) => x.id)}`))
+    // What is left of each group is read from the database: its templates without the two starred ones.
+    const groupsOfData = [...new Set(lathe.map((/** @type {any} */ t) => /** @type {string} */ (t.group)))]
+    const unstarred = groupsOfData.map((group) => ({ group, ids: lathe.filter((/** @type {any} */ t) => t.group === group && t.id !== 'threading' && t.id !== 'grooving').map((/** @type {any} */ t) => t.id).sort().join() }))
+    const shown = (/** @type {string} */ group) => (blocks.find((b) => b.key === group)?.items.map((i) => i.id) ?? []).sort().join()
+    h.check('a starred template is not repeated in its own group: Threading and Turning list their other templates, Roughing and finishing among them, without Threading and Grooving', unstarred.every(({ group, ids }) => shown(group) === ids) && !shown('Threading').split(',').includes('threading') && shown('Turning').split(',').includes('rough-finish') && !shown('Turning').split(',').includes('grooving'), blocks.map((b) => `${b.key}: ${b.items.map((x) => x.id)}`))
+    // A group of which every template is starred is not shown at all: the rest of Threading is starred for a moment.
+    const alsoThreading = lathe.filter((/** @type {any} */ t) => t.group === 'Threading' && t.id !== 'threading').map((/** @type {any} */ t) => /** @type {string} */ (t.id))
+    for (const template of alsoThreading) ctx.templates.setFavorite(dialect, template, true)
+    await h.waitFor(() => !templateBlocks(h).some((b) => b.key === 'Threading'), { timeout: 5000 })
+    h.check('a group whose templates are all starred is gone: Threading, with every one of them in Favorites', !templateBlocks(h).some((b) => b.key === 'Threading') && ['threading', ...alsoThreading].every((template) => templateBlocks(h)[0]?.items.some((i) => i.id === template)), templateBlocks(h).map((b) => `${b.key}: ${b.items.map((x) => x.id)}`))
+    for (const template of alsoThreading) ctx.templates.setFavorite(dialect, template, false)
+    await h.waitFor(() => templateBlocks(h).some((b) => b.key === 'Threading'), { timeout: 5000 })
     const file = await h.waitFor(async () => {
       const state = /** @type {any} */ (await h.config.read('state.json'))
       const kept = state?.ui?.lastParams?.['templates:favorites']?.[dialect]

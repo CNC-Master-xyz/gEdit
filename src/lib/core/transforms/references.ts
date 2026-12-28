@@ -630,8 +630,16 @@ export function fileReferenceBroken(
     }
   });
   const after = withTargetMarks({ ...scan, keys: written, segments }, cp);
+  const siteOf = (of: ProgramScan, segment: number | 'twice', key: BlockKey): NumberSite | undefined => (segment === 'twice' ? undefined : of.segments[segment].get(key));
   for (const { row, word, key } of named) {
-    if (word.key !== null && fileTargetOf(after, row, key) === fileTargetOf(scan, row, word.key)) continue;
+    if (word.key === null) continue;
+    const before = fileTargetOf(scan, row, word.key);
+    const now = fileTargetOf(after, row, key);
+    // The same part is not enough: the number may stand twice in it now, or on another block with a colon.
+    const [was, is] = [siteOf(scan, before, word.key), siteOf(after, now, key)];
+    // One that names no block yet may not find one by chance either.
+    const same = was === undefined ? is === undefined : was.count !== 1 || (is?.count === 1 && is.row === was.row);
+    if (now === before && same) continue;
     return { reason: 'numberTwiceAfter', line: scan.firstLine + row, text: scan.scanned[row].trim() };
   }
   return null;

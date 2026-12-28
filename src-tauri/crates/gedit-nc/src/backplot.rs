@@ -15,7 +15,8 @@
 //! or a feed move) is not known, an arc the tracker cannot compute, a move in machine
 //! coordinates (`G53`, `G28`, `M91`: out of scope), a cycle that is not a drilling cycle of a
 //! milling program or a single pass, one that [`cycles::holes_of`] refuses, a single pass
-//! whose end, start or taper is not known, and a subprogram call (calls are not
+//! whose end, start or taper is not known, a corner rounding or a chamfer ([`corner`]; the
+//! moves are drawn to the corner), and a subprogram call (calls are not
 //! followed in this version: the positions after one are not known until a block writes
 //! them).
 //!
@@ -29,6 +30,7 @@ use std::fmt::Write as _;
 use std::rc::Rc;
 
 use crate::code_entry::CodeEntries;
+use crate::corner;
 use crate::cycles::{self, Hole};
 use crate::data_entry;
 use crate::decimal::{Context, Decimal};
@@ -266,6 +268,8 @@ struct Walk<'a, 'o> {
     /// The last line that moved the tool or set its position.
     last_line: i64,
     tool: i64,
+    /// The program has moved a C axis.
+    c_axis: bool,
     contour_ahead: Option<(Decimal, Decimal)>,
     contour_end: Option<Decimal>,
     in_lap: bool,
@@ -324,6 +328,7 @@ impl<'a, 'o> Walk<'a, 'o> {
             called: None,
             last_line: 0,
             tool: -1,
+            c_axis: false,
             contour_ahead: None,
             contour_end: None,
             in_lap: false,
@@ -393,7 +398,20 @@ impl<'a, 'o> Walk<'a, 'o> {
 
     // -- one line -----------------------------------------------------------------
 
+    /// One line of the program. A hole pattern is drawn as its holes where their order is known;
+    /// any other is listed as a cycle without a description of its moves.
     fn line(&mut self, text: &str, number: i64) {
+        match self.walker.pattern(text, self.state) {
+            Some(pattern) if pattern.ordered => {
+                for line in &pattern.lines {
+                    self.block_line(line, number);
+                }
+            }
+            _ => self.block_line(text, number),
+        }
+    }
+
+    fn block_line(&mut self, text: &str, number: i64) {
         let walked = self.walker.line(text, number, self.state.take(), true);
         self.state = Some(walked.state);
         let (step, holes, refusals) = (walked.step, walked.holes, walked.refusals);
@@ -465,6 +483,7 @@ impl<'a, 'o> Walk<'a, 'o> {
         self.block(
             &step, number, &holes, &refusals, &start, &end, flags, &unwritten,
         );
+        self.corner(&step, number);
 
         // A call is not followed: where the called program leaves the tool is not known.
         if let Call::Lost(call) = self.walker.call(&step, number, false) {
@@ -943,6 +962,30 @@ impl<'a, 'o> Walk<'a, 'o> {
         self.draw_move(step, number, start, end, flags, unwritten, motion, unclear);
     }
 
+    /// Lists a rounding or a chamfer the block writes: its moves are drawn to the corner.
+    fn corner(&mut self, step: &Step<'a>, number: i64) {
+        let entries: Vec<&'a Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
+        let motion = self.walker.tracker.pass_motion(&entries);
+        let feeds = motion.is_some_and(|m| {
+            let sets = self.walker.tracker.entries.of(m).sets;
+            sets.text("motion") == Some("feed") && sets.get("path").is_null()
+        });
+        let block = corner::Block {
+            step,
+            motion,
+            straight_feed: feeds,
+            lathe: self.lathe,
+            runs_cycle: self.runs_cycle(step),
+            c_axis: self.c_axis,
+        };
+        match corner::left_out(&block) {
+            Some(detail) => self.not_drawn(number, "corner", detail),
+            None => {
+                self.c_axis = self.c_axis || step.reads.iter().any(|read| read.axis == "C");
+            }
+        }
+    }
+
     /// Whether the block writes a length of the single pass `pass` (its taper `R`).
     fn writes_pass_length(&self, step: &Step, pass: &Json) -> bool {
         let lengths = self.walker.tracker.pass_lengths_of(Some(pass));
@@ -1071,8 +1114,11 @@ impl<'a, 'o> Walk<'a, 'o> {
         // The programmed point: the end of the pass.
         self.point(step, number, &corners[1].1, unclear);
         let mut from = start.clone();
-        for (i, (kind, to)) in corners.into_iter().enumerate() {
-            let from_line = if i == 0 { self.last_line } else { number };
+        let mut from_line = self.last_line;
+        for (kind, to) in corners {
+            if to == from {
+                continue; // the pass has no way to go here (it starts at the diameter it cuts)
+            }
             self.emit(
                 number,
                 from_line,
@@ -1083,6 +1129,7 @@ impl<'a, 'o> Walk<'a, 'o> {
                 unwritten,
             );
             from = to;
+            from_line = number;
         }
         if thread {
             self.out.pass_runout = true;
@@ -1202,6 +1249,12 @@ impl<'a, 'o> Walk<'a, 'o> {
                 );
                 return;
             }
+        }
+        // The block writes the position the tool stands at: its point is all there is to draw.
+        if step.arc.is_none()
+            && (0..3).all(|i| start[i] == end[i] && (!moved[i] || end[i].is_some()))
+        {
+            return;
         }
         let from_line = self.last_line;
         let seg = match self.emit(number, from_line, kind, flags, start, end, unwritten) {
@@ -1370,7 +1423,11 @@ impl<'a, 'o> Walk<'a, 'o> {
                         to[i] = Some(self.to_report(value, &units));
                     }
                 }
+                if to == cur {
+                    continue; // a hole under the tool, or an R at the level it stands on
+                }
                 let from_line = if first { self.last_line } else { number };
+                first = false;
                 if self
                     .emit(
                         number,
@@ -1389,7 +1446,6 @@ impl<'a, 'o> Walk<'a, 'o> {
                         "where the cycle starts is not known".to_string(),
                     );
                 }
-                first = false;
                 cur = to;
             }
         }

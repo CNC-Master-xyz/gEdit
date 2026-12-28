@@ -288,18 +288,57 @@ const DB_ICONS = ['symbol-function', 'symbol-snippet', 'symbol-keyword']
 /** @typedef {{ label: string, text: string, icon: string, fromDb: boolean }} SuggestRow */
 
 /**
- * The rows of the suggest widget. `label` is the item's own label — Monaco draws it in
+ * One row of the suggest widget. `label` is the item's own label — Monaco draws it in
  * `.label-name` and glues the detail straight after it with no separator, so the whole
  * `textContent` reads `G80Cancel the canned cycle` and cannot be split on whitespace.
- * @returns {SuggestRow[]}
+ * @param {Element} row
+ * @returns {SuggestRow}
  */
+function suggestRow(row) {
+  const icon = [...(row.querySelector('.suggest-icon')?.classList ?? [])].find((c) => c.startsWith('codicon-symbol-')) ?? ''
+  const name = icon.replace('codicon-', '')
+  const text = plain(row.textContent).trim()
+  return { label: plain(row.querySelector('.label-name')?.textContent).trim() || text, text, icon: name, fromDb: DB_ICONS.includes(name) }
+}
+
+const drawnRows = () => [...document.querySelectorAll('.suggest-widget .monaco-list-row')]
+
+/** The rows Monaco has drawn just now: those in view, twelve at the most. */
 function suggestRows() {
-  return [...document.querySelectorAll('.suggest-widget .monaco-list-row')].map((row) => {
-    const icon = [...(row.querySelector('.suggest-icon')?.classList ?? [])].find((c) => c.startsWith('codicon-symbol-')) ?? ''
-    const name = icon.replace('codicon-', '')
-    const text = plain(row.textContent).trim()
-    return { label: plain(row.querySelector('.label-name')?.textContent).trim() || text, text, icon: name, fromDb: DB_ICONS.includes(name) }
-  })
+  return drawnRows().map(suggestRow)
+}
+
+/**
+ * Every row of the suggest widget that is open, in the order of the list. Monaco draws only the rows in view, so a
+ * longer list is paged through and put together by each row's place in it (`data-index`). Throws when the rows read
+ * are not as many as the list says it has, so a list that could not be read whole is never taken for a shorter one.
+ * @param {Harness} h
+ * @returns {Promise<SuggestRow[]>}
+ */
+export async function everySuggestRow(h) {
+  const ctx = context(h)
+  /** @type {Map<number, SuggestRow>} */
+  const byIndex = new Map()
+  let size = 0
+  const take = () => {
+    for (const row of drawnRows()) {
+      byIndex.set(Number(row.getAttribute('data-index')), suggestRow(row))
+      size = Number(row.getAttribute('aria-setsize'))
+    }
+  }
+  const focused = () => document.querySelector('.suggest-widget .monaco-list-row.focused')?.getAttribute('data-index') ?? ''
+  ctx.editor.triggerAction('selectFirstSuggestion')
+  await h.idle()
+  take()
+  // A page down from the last row stays on it, which ends the loop.
+  for (let last = null, pages = 0; byIndex.size < size && focused() !== last && pages < 100; pages++) {
+    last = focused()
+    ctx.editor.triggerAction('selectNextPageSuggestion')
+    await h.idle()
+    take()
+  }
+  if (byIndex.size !== size) throw new Error(`everySuggestRow: read ${byIndex.size} of the ${size} rows of the list`)
+  return [...byIndex].sort(([a], [b]) => a - b).map(([, row]) => row)
 }
 
 /** Whether the suggest widget is actually drawn (it stays in the DOM after being hidden). */
@@ -311,7 +350,7 @@ export function suggestShowing() {
 }
 
 /**
- * What an explicit Ctrl+Space offers at a position.
+ * What an explicit Ctrl+Space offers at a position: every row of the list, not only the ones in view.
  *
  * `db` separates the code database from Monaco's own word-based suggestions, which WP2.6
  * leaves on (`wordBasedSuggestions: 'currentDocument'`): inside a comment an explicit
@@ -331,12 +370,11 @@ export async function suggestAt(h, id, line, column) {
   await revealLine(h, id, line, column)
   ctx.editor.triggerAction('editor.action.triggerSuggest')
   await h.waitFor(() => JSON.stringify(suggestRows()) !== before, { timeout: 2500 })
-  const now = suggestRows()
-  const changed = JSON.stringify(now) !== before
+  const changed = JSON.stringify(suggestRows()) !== before
   const showing = changed && suggestShowing()
+  const rows = changed ? await everySuggestRow(h) : []
   ctx.editor.triggerAction('hideSuggestWidget')
   await h.idle()
-  const rows = changed ? now : []
   return { rows, db: rows.filter((row) => row.fromDb), showing }
 }
 

@@ -7,7 +7,7 @@ import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCompareService, type CompareController, type CompareDeps } from './compare';
 import { TOY_PROGRAM, toySet } from '$lib/core/channels/paneFixtures';
-import type { ChannelSet } from '$lib/core/channels/types';
+import type { ChannelProblem, ChannelSet } from '$lib/core/channels/types';
 import { createDocumentStore } from '$lib/stores/documents';
 import { createLayoutStore } from '$lib/stores/layout';
 import { profiles as appProfiles } from '$lib/stores/profiles';
@@ -55,6 +55,8 @@ interface World {
   a: DocId;
   b: DocId;
   savedSets: string[][];
+  /** What the background reader answers for a text of the program (5f-05): null, or the pattern it stopped. */
+  guard: { stopped: ChannelProblem | null; read: string[][] };
   memory: { value: unknown };
   revealed: string[];
   untitled: string[];
@@ -67,6 +69,7 @@ function world(): World {
   const texts = new Map<DocId, string>();
   const sets = new Map<DocId, ChannelSet>();
   const savedSets: string[][] = [];
+  const guard: World['guard'] = { stopped: null, read: [] };
   const memory = { value: undefined as unknown };
   const revealed: string[] = [];
   const untitled: string[] = [];
@@ -110,6 +113,10 @@ function world(): World {
     },
     pickFile: () => Promise.resolve(null),
     diff: () => ({ reveal: (side: string, line: number) => void revealed.push(`${side}:${line}`) }) as never,
+    channelGuard: (_id, lines) => {
+      guard.read.push([...lines]);
+      return Promise.resolve(guard.stopped);
+    },
     channelSet: (id, lines) => {
       if (lines === undefined) return sets.get(id) ?? toySet([]);
       savedSets.push([...lines]);
@@ -119,7 +126,7 @@ function world(): World {
     memory: { read: () => memory.value, write: (m) => void (memory.value = m) },
     focusEditorWhenBack: () => {},
   };
-  return { service: createCompareService(deps), messages, texts, sets, a, b, savedSets, memory, revealed, untitled };
+  return { service: createCompareService(deps), messages, texts, sets, a, b, savedSets, guard, memory, revealed, untitled };
 }
 
 let w: World;
@@ -183,6 +190,20 @@ describe('a comparison limited to a channel', () => {
     expect(await w.service.open(w.a, { kind: 'saved' }, { channel: '2' })).toBe(true);
     expect(w.savedSets).toEqual([BEFORE]);
     expect(get(w.service.sides)?.original).toEqual({ kind: 'text', text: ['$2', 'B1', '$2', 'B2'].join('\n'), languageId: 'fanuc-gcode' });
+  });
+
+  it('reads the saved version in the background reader first, and cuts nothing when a pattern is stopped there (5f-05)', async () => {
+    w.guard.stopped = { path: 'sectionStart', message: { key: 'channels.problems.patternStopped', params: { pattern: '(a+)+$', seconds: 2 } } };
+    expect(await w.service.open(w.a, { kind: 'saved' }, { channel: '2' })).toBe(false);
+    expect(w.guard.read).toEqual([BEFORE]);
+    expect(w.savedSets).toEqual([]); // the saved version was not read on the editor's thread
+    expect(w.messages.at(-1)).toContain('(a+)+$');
+    expect(get(w.service.content)).toBeNull();
+    // Without a channel, and against another document, there is no text of its own to read.
+    w.guard.read = [];
+    await w.service.open(w.a, { kind: 'saved' });
+    await w.service.open(w.a, { kind: 'document', docId: w.b }, { channel: '1' });
+    expect(w.guard.read).toEqual([]);
   });
 
   it('CODE-2: a document of one file per channel against its saved version, limited to its own channel, opens with the whole text', async () => {
