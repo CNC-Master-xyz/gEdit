@@ -349,8 +349,8 @@ describe('the milling cycles, position patterns and undercuts added with the con
 
 // Control help round, NC review of the templates (S1 to S5, S7).
 describe('the reviewed templates write safe blocks', () => {
-  type Field = { id: string; min?: number; required?: boolean; default?: unknown; help?: string };
-  const templates = (sinumerikJson as unknown as { templates: { id: string; body: string; params?: Field[] }[] }).templates;
+  type Field = { id: string; min?: number; required?: boolean; default?: unknown; help?: string; prefix?: string };
+  const templates = (sinumerikJson as unknown as { templates: { id: string; body: string; description?: string; params?: Field[] }[] }).templates;
   const template = (id: string) => {
     const found = templates.find((t) => t.id === id);
     if (!found) throw new Error(`no template ${id}`);
@@ -401,8 +401,14 @@ describe('the reviewed templates write safe blocks', () => {
       }
     }
     // G96 needs an F of its own block, because it may be what switches to feed per revolution.
-    expect(template('grooving').body).toMatch(/^\{\{N\}\}G96 S\{\{vc\}\} LIMS=\{\{lims\}\} F\{\{f\}\}\n\{\{N\}\}CYCLE93\(/);
-    expect(['vc', 'lims', 'f'].map((id) => [field('grooving', id)?.required, field('grooving', id)?.min])).toEqual([[true, 1], [true, 1], [true, 0.001]]);
+    expect(template('grooving').body).toMatch(/^\{\{N\}\}G96 S\{\{vc\}\} \{\{lims\}\} F\{\{f\}\}\n\{\{N\}\}CYCLE93\(/);
+    expect(['vc', 'f'].map((id) => [field('grooving', id)?.required, field('grooving', id)?.min])).toEqual([[true, 1], [true, 0.001]]);
+    // LIMS replaces the limit of the tool start and stays after the program end (840D sl NC programming,
+    // SW 4.94, p. 101), so the field starts empty and the word is written only when a limit is typed.
+    const lims = field('grooving', 'lims');
+    expect([lims?.required, lims?.default, lims?.prefix, lims?.min]).toEqual([undefined, undefined, 'LIMS=', 1]);
+    expect(lims?.help).toMatch(/^Empty: the limit set before stays\..*after the program end\. Not above what the chuck allows\.$/);
+    expect(template('part-off').description).toMatch(/G97 in front of the cycle .* stays in force for the moves after it/);
     for (const id of ['threading', 'thread-cutting']) expect(template(id).body, id).toMatch(/G97 S\{\{s\}\}/);
   });
 
