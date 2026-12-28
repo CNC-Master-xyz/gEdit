@@ -1778,12 +1778,14 @@ impl<'a> Writer<'a> {
     // -- the selection ------------------------------------------------------------------
 
     /// The cycle in force is one a block left as written stores (`K0`), and the control still
-    /// has it with every value: no line written out ended it or held one of its values. The
-    /// blocks below the selection then run the same cycle as before. (Fanuc 0i-F Plus
+    /// has it with every value: no line written out stands behind the line that started it, or
+    /// behind a line with a value the control holds. A value another cycle code left counts too
+    /// (`P` of `G82` under a stored `G85`), because a `G82` below may use it again. The blocks below the selection then run the same cycle as before. (Fanuc 0i-F Plus
     /// B-64694EN-2, p. 39-41: `K0` stores the data and drills no hole, and the data stays until
     /// `G80` or a code of group 01.)
     fn stored_cycle_stays(&self) -> bool {
         let (from, feed) = self.kept_from;
+        let from = cycles::held_lines(&self.tracker).fold(from, i64::min);
         self.cycle_kept.is_some()
             && !self
                 .lines

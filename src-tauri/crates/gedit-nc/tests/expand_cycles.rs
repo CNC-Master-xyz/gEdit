@@ -288,6 +288,45 @@ fn a_kept_k0_block_with_a_value_from_a_line_written_out_is_refused() {
     expand_to(&program, 5).refused(&["5 selection-inside"]);
 }
 
+#[test]
+fn a_value_only_a_line_written_out_stored_is_refused_even_when_the_stored_cycle_has_no_use_for_it()
+{
+    // `G85` does not read the `P200` of line 3, but the control still holds it for the `G82`
+    // below the selection. The same with the `Q` of a peck cycle.
+    for (first, below) in [
+        ("G82 X10. Y26. Z-28. R1. P200 F100.", "G82 X32. Y26. Z-16."),
+        ("G83 X10. Y26. Z-28. R1. Q5. F100.", "G73 X32. Y26. Z-16."),
+    ] {
+        let mut program = vec![
+            HEAD,
+            "G0 X0. Y0. Z10. S1000 M3",
+            first,
+            "G85 Z-22. R3. F100. K0",
+            below,
+            "G80",
+        ];
+        expand_to(&program, 4).refused(&["4 selection-inside"]);
+        // `G80` clears the values, and the block below has none to take either.
+        program.insert(3, "G80");
+        assert_eq!(expand_to(&program, 5).findings(), ["5 data-kept"]);
+    }
+}
+
+#[test]
+fn a_value_from_above_the_selection_that_a_written_hole_clears_is_refused() {
+    // The control holds `Q5.` until the `G0` written for line 4 ends the cycle.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G83 X1. Y1. Z-5. R2. Q5. F100.",
+        "G81 X10. Y26. Z-28. R1. F100.",
+        "G85 Z-22. R3. F100. K0",
+        "G83 X32. Y26. Z-16.",
+        "G80",
+    ];
+    expand(FANUC, &program, Some((4, 5))).refused(&["5 selection-inside"]);
+}
+
 // ---------------------------------------------------------------------------
 // A negative peck depth (5d-21)
 // ---------------------------------------------------------------------------

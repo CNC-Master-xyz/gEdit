@@ -909,6 +909,13 @@ pub fn last_read<'t>(tracker: &'t PathTracker) -> Option<&'t CycleRead> {
     memory_of(tracker)?.last.as_ref()
 }
 
+/// The lines the drilling data in force was written on: one for each word (`Z`, `R`, `Q`, `P`,
+/// `,D`) the control holds, also those the cycle that runs now does not use.
+pub fn held_lines<'t>(tracker: &'t PathTracker) -> impl Iterator<Item = i64> + 't {
+    let memory = memory_of(tracker).into_iter();
+    memory.flat_map(|memory| memory.words.iter().map(|(_, kept)| kept.1))
+}
+
 /// The one database entry a plain `motion` move (`rapid`, `feed`) is written with, or `None`
 /// (`no-code`). Where the database offers more than one, the one the program itself writes
 /// decides.

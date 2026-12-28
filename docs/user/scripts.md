@@ -1045,8 +1045,9 @@ Left empty, the values are read in the units of the program.
   below), a cycle whose mode would have to be restored below the selection, and a Klartext
   selection that does not reach `END PGM` (the blocks below would need new numbers).
   A selection may end while a `K0` block still holds its cycle, because that block stays as
-  written; it is refused when a line written out before or after it held one of the cycle's
-  values, or ended the cycle.
+  written; it is refused when a line that is written out ended the cycle or held a value the
+  control still has, also one the stored cycle does not use itself (a `P` of `G82` above a
+  stored `G85`): a block below the selection may count on it.
 
 **Turning programs** are refused whole: the drilling cycles are written out on milling
 programs only.
