@@ -1,6 +1,6 @@
 # Probe 5g-10, for 5f-10: which entries of a searched folder Find in Folder reads, on real Windows.
 $ErrorActionPreference = 'Stop'
-$base = Join-Path $env:RUNNER_TEMP 'reparse'
+$base = 'C:\gedit-probe-reparse'   # RUNNER_TEMP is on D:, which cannot compress
 $searched = Join-Path $base 'searched'; $outside = Join-Path $base 'outside'
 New-Item -ItemType Directory -Force $searched, "$searched\sub", $outside | Out-Null
 Set-Content "$searched\plain.nc" 'G0 (PLAIN)'

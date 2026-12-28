@@ -55,6 +55,13 @@ open() { gio launch "$desktop_file" "$@" >>"$log" 2>&1 & }
 echo "PROBE desktop file $desktop_file (id $desktop_id)"
 echo "PROBE session bus: ${DBUS_SESSION_BUS_ADDRESS:-none}"
 
+echo "--- xdg-open inside a desktop session (XDG_CURRENT_DESKTOP=GNOME: it hands the file to gio)"
+reset_app
+XDG_CURRENT_DESKTOP=GNOME xdg-open "$work/a.nc" >>"$log" 2>&1 & settle 14; show "G1 closed, GNOME xdg-open a.nc"
+XDG_CURRENT_DESKTOP=GNOME xdg-open "$work/c.tap" >>"$log" 2>&1 & settle; show "G2 open, GNOME xdg-open c.tap"
+XDG_CURRENT_DESKTOP=GNOME xdg-open "$odd" >>"$log" 2>&1 & settle; show "G3 open, GNOME xdg-open, the odd path"
+echo "PROBE without a desktop: xdg-mime says $(xdg-mime query filetype "$work/a.nc"), file says $(file --brief --mime-type "$work/a.nc"), default of text/plain=$(xdg-mime query default text/plain)"
+
 reset_app; open "$work/a.nc"; settle 12; show "L1 closed, gio launch of the .desktop file with a.nc"
 echo "PROBE command line: $(tr '\0' ' ' </proc/$(pgrep -x gedit-nc | head -1)/cmdline)"
 open "$work/b.nc"; settle; show "L2 open, gio launch b.nc"
