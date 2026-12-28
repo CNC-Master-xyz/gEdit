@@ -13,10 +13,10 @@ import type { ChannelBlock } from '$lib/core/machines/validate';
 import type { SiblingInfo } from '$lib/platform/commands';
 import type { DocId, DocMeta, FileMemo } from '$lib/app/types';
 
-const seen: { perChannel: Record<string, SyncHit[]>; jump: Record<string, number[]> | undefined; flow?: Record<string, ChannelFlow>; documents?: Record<string, string>; deadline?: number }[] = [];
+const seen: { perChannel: Record<string, SyncHit[]>; jump: Record<string, number[]> | undefined; flow?: Record<string, ChannelFlow>; documents?: Record<string, string>; ends?: unknown; deadline?: number }[] = [];
 vi.mock('$lib/core/channels/check', () => ({
-  checkSyncMarksReport: (perChannel: Record<string, SyncHit[]>, _p: unknown, o: { jumpLines?: Record<string, number[]>; flow?: Record<string, ChannelFlow>; documents?: Record<string, string>; deadline?: number } = {}) => {
-    seen.push({ perChannel, jump: o.jumpLines, flow: o.flow, documents: o.documents, deadline: o.deadline });
+  checkSyncMarksReport: (perChannel: Record<string, SyncHit[]>, _p: unknown, o: { jumpLines?: Record<string, number[]>; flow?: Record<string, ChannelFlow>; documents?: Record<string, string>; ends?: unknown; deadline?: number } = {}) => {
+    seen.push({ perChannel, jump: o.jumpLines, flow: o.flow, documents: o.documents, ends: o.ends, deadline: o.deadline });
     return { findings: [], truncated: false };
   },
   checkSyncMarks: (perChannel: Record<string, SyncHit[]>, _p: unknown, o: { jumpLines?: Record<string, number[]> } = {}) => {
@@ -559,6 +559,20 @@ describe('check', () => {
     w.svc.useFlow(null);
     w.svc.check(one);
     expect(seen[0].flow).toBeUndefined();
+  });
+
+  it('5c-11: hands how each channel file ends to the check, and nothing for sections of one file', () => {
+    w.machinesById.set('m1', machine('m1'));
+    w.blocks.set('m1', valid(multi));
+    const one = w.open('p_CH1.nc', ['O1', 'M901 P12', 'M99'], '/j/p_CH1.nc');
+    w.open('p_CH2.nc', ['O1', 'M901 P12', 'M30'], '/j/p_CH2.nc');
+    w.svc.check(one);
+    expect(seen[0].ends).toEqual({ '1': { line: 3, how: 'again', code: 'M99' }, '2': { line: 3, how: 'ends', code: 'M30' } });
+
+    seen.length = 0;
+    w.blocks.set('m1', valid(single));
+    w.svc.check(w.open('a.nc', PROGRAM));
+    expect(seen[0].ends).toEqual({});
   });
 
   it('answers nothing for a document without channels', () => {

@@ -520,9 +520,21 @@ describe('what the control refuses', () => {
     for (const code of [...codes, ...MEASURING]) expect(has(code), code).toContain('frame:mirror');
   });
 
-  it('under rotation, but not G17 to G19: "G17 G68" in one block is the regular form', () => {
+  it('under rotation, G17 to G19 too; "G17 G68" in one block is the regular form, and Check Program knows it', () => {
     for (const code of ['G28', 'G52', 'G92', 'G120', 'G131', 'G132', ...MEASURING]) expect(has(code), code).toContain('frame:frame');
-    for (const code of ['G17', 'G18', 'G19']) expect(has(code), code).not.toContain('frame:frame');
+    for (const code of ['G17', 'G18', 'G19']) expect(has(code), code).toEqual(['frame:frame']);
+  });
+
+  it('single words: a corner under scaling, a spiral also under a mirror, G10 on the work offset in use (5d-20)', () => {
+    const words = (code: string) => (entry(code).wordConflicts ?? []).map((row) => [row.words.join(' '), row.values?.join(' ') ?? '', row.conflicts.join(' ')]);
+    const corner = [',C ,R', '', 'frame:scaling'];
+    expect(words('G1')).toEqual([corner]);
+    for (const code of ['G2', 'G3']) expect(words(code), code).toEqual([corner, ['L Q', '', 'frame:scaling frame:mirror']]);
+    expect(words('G10')).toEqual([
+      ['L', '2 99', 'frame:scaling frame:mirror'],
+      ['L', '20 98', 'frame:scaling frame:mirror'],
+    ]);
+    expect(entry('G10').wordConflicts?.map((row) => row.offsetInUse)).toEqual([{ word: 'P', codes: ['G54', 'G55', 'G56', 'G57', 'G58', 'G59'] }, { word: 'P' }]);
   });
 
   it('in the high-accuracy modes; M96 only in mode B, and no mode while M96 is on', () => {

@@ -480,6 +480,7 @@
         "DRAW",
         "CLEAR"
       ],
+      "longAddresses": [],
       "maxLineLength": 158,
       "maxMCodes": 158,
       "names": "[A-Z]{2}[A-Z0-9]*",

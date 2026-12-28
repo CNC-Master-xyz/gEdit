@@ -192,17 +192,45 @@ describe('P4.20a (the other documents, §6.6 rules 11–13)', () => {
     expect(find(alone, subB('M99 P1'))).toEqual([[]]);
   });
 
-  it('a caller program held under the same name elsewhere cannot be told: callers', () => {
+  it('a program held under the same name elsewhere cannot be told: twice, with its name', () => {
     // A holds an O2000 of its own, so its call runs that one.
     const { source } = renumbered([...MAIN_A.slice(0, -1), 'O2000', 'N1 G00', 'N2 M99', '%']);
-    expect(rows(find(source, subB('M99 P3'))[0])).toEqual([[4, '3', 'callers', null, '1000']]);
+    expect(rows(find(source, subB('M99 P3'))[0])).toEqual([[4, '3', 'twice', null, '2000']]);
   });
 
-  it('a caller without a name is not in the run outcome: its return is not listed', () => {
+  it('a caller without a name is followed like any other, unless there are two (5c-21)', () => {
     const lines = ['%', 'N1 G00', 'N2 M98 P2000', 'N3 X1.', 'M30', 'O1100', 'N1 G00', 'N2 G01 X1.', '%'];
     const { source } = renumbered(lines);
     expect(source.callers.get(2000)).toEqual([null]);
-    expect(find(source, subB('M99 P3'))).toEqual([[]]);
+    expect(rows(find(source, subB('M99 P3', 'M99 P7'))[0])).toEqual([[4, '3', 'update', '30', '']]);
+    // The whole document has no name.
+    const alone = renumbered(['%', 'N1 G00', 'N2 M98 P2000', 'N3 X1.', 'N4 M30', '%']).source;
+    expect(alone.outcome.programs).toEqual([]);
+    expect(rows(find(alone, subB('M99 P3'))[0])).toEqual([[4, '3', 'update', '30', '']]);
+    // A second possible caller: listed, never an update.
+    expect(rows(find(alone, subB('M99 P3'), ['O5', 'M98 P2000', 'M30'])[0])).toEqual([[4, '3', 'callers', null, '']]);
+    // Two programs without a name in the document: which one calls is not known here.
+    const two = find({ ...alone, nameless: 2 }, subB('M99 P3'));
+    expect(rows(two[0])).toEqual([[4, '3', 'twice', null, '']]);
+  });
+
+  it('a program two open documents hold is said, where the run changed the block (5c-21)', () => {
+    const { source } = renumbered(MAIN_A, CALLED_REWRITES);
+    const call = ['%', 'O2000', 'N10 M98 P1000 Q3', 'N20 M98 P1000 Q7', '%'];
+    const copy = ['%', 'O1000', 'N1 G00', '%'];
+    expect(find(source, call, copy).map(rows)).toEqual([[[3, '3', 'twice', null, '1000']], []]);
+    // The caller of a return stands twice in the renumbered document, and only one of the two calls.
+    const twice = renumbered([...MAIN_A.slice(0, -1), 'O1000', 'N1 G00', 'N2 X1.', '%']).source;
+    expect(rows(find(twice, subB('M99 P3', 'M99 P7'))[0])).toEqual([[4, '3', 'twice', null, '1000']]);
+  });
+
+  it('says that the caller is known from an M198 only (5c-21)', () => {
+    const external = (call: string): (true | undefined)[] => find(renumbered(MAIN_A.map((line) => line.replace('M98 P2000', call))).source, subB('M99 P3'))[0].map((ref) => ref.external);
+    expect(external('M198 P2000')).toEqual([true]);
+    expect(external('M98 P2000')).toEqual([undefined]);
+    // The other call proves the caller as well.
+    const both = renumbered(MAIN_A.map((line) => line.replace('X10.', 'X10. M198 P2000'))).source;
+    expect(find(both, subB('M99 P3'))[0].map((ref) => [ref.kind, ref.external])).toEqual([['update', undefined]]);
   });
 
   it('lists a called reference into a program of the renumbered document that the other document does not hold itself', () => {
@@ -217,11 +245,11 @@ describe('P4.20a (the other documents, §6.6 rules 11–13)', () => {
     // B holds O1000 itself: its call runs B's own program.
     expect(find(source, ['%', 'O2000', 'N10 M98 P1000 Q3', 'O1000', 'N1 G00', '%'])).toEqual([[]]);
     // Another open document holds O1000 too: which one runs cannot be told.
-    expect(find(source, b, ['%', 'O1000', 'N1 G00', '%'])[0]).toEqual([]);
+    expect(rows(find(source, b, ['%', 'O1000', 'N1 G00', '%'])[0]).map((row) => row[2])).toEqual(['twice', 'twice', 'twice']);
     // A holds it twice.
     const twice = renumbered([...MAIN_A.slice(0, -1), 'O1000', 'N1 G00', 'N2 X1.', '%'], CALLED_REWRITES).source;
     expect(twice.held.get(1000)).toBe(2);
-    expect(find(twice, b)).toEqual([[]]);
+    expect(rows(find(twice, b)[0]).map((row) => row[2])).toEqual(['twice', 'twice', 'twice']);
     // A program this run cannot name, or one nobody renumbered.
     expect(find(source, ['%', 'O2000', 'N10 M98 P#1 Q3', 'N20 M98 P5000 Q3', '%'])).toEqual([[]]);
   });

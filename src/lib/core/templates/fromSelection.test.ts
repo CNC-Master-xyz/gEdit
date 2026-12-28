@@ -321,16 +321,71 @@ describe('P3b fix NC: block numbers that the selection points at (NC-02)', () =>
     expect(d.notes).toEqual(kept('Q10'));
   });
 
-  it('WX-NC-2: a peck depth and a dwell of a mill G73 are no block numbers, though N10 and N20 are selected', () => {
-    const d = draftOf('fanuc-gcode', 'fanuc', ['N10 G90 G54 G0 X0 Y0', 'N20 G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.', 'N30 G80']);
+  it('WX-NC-2 (5h-08): a peck depth and a dwell of a mill G73 are no block numbers, and nothing says they are', () => {
+    const d = draftOf('fanuc-gcode', 'fanuc', ['N5 G90 G54 G0 X0 Y0', 'N20 G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.', 'N30 G80']);
     expect(d.body.split('\n')).toEqual(['{{N}}G90 G54 G0 X0 Y0', '{{N}}G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.', '{{N}}G80']);
     expect(d.references).toBeUndefined();
-    expect(d.notes).toEqual(kept('Q10 P20'));
+    expect(d.notes).toBeUndefined();
+    // Ordinary words of the cycle: the peck and the dwell can be ticked like the depth.
+    expect(summary(d)).toEqual(expect.arrayContaining(['Q=10→q', 'P=20→p']));
+    expect(d.candidates.find((c) => c.address === 'Q')?.param).toMatchObject({ label: 'Peck depth', type: 'integer' });
     // The template inserted behind N500 keeps the peck and the dwell as written.
     const t = draftToTemplate(d, new Set(), META);
     expect(problemsOf(t)).toEqual([]);
     const r = renderTemplate(t, {}, { cp: cpOf('fanuc-gcode'), prevBlockNumber: 500, numbered: true, sys: SYS });
     expect(r.ok && r.text.split('\n')[1]).toBe('N520 G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.');
+  });
+
+  // 5h-08: a turning program opened with the Fanuc milling profile, the one that has the rule. N10 and N20 become `{{N}}`, so a P10 and
+  // Q20 kept without a word would point the inserted cycle at other blocks.
+  const CONTOUR = ['N10 G0 X40.', 'N20 G1 Z-40. X60.'];
+  it('5h-08: a lathe G73 P10 Q20 U0.5 W0.1 keeps the note, with its contour selected or not', () => {
+    const d = draftOf('fanuc-gcode', 'fanuc', ['G73 U10. W2. R3', 'G73 P10 Q20 U0.5 W0.1 F0.25', ...CONTOUR]);
+    expect(d.body.split('\n')).toEqual(['G73 U10. W2. R3', 'G73 P10 Q20 U0.5 W0.1 F0.25', '{{N}}G0 X40.', '{{N}}G1 Z-40. X60.']);
+    expect(d.notes).toEqual(kept('P10 Q20'));
+    expect(d.candidates.some((c) => c.address === 'P' || c.address === 'Q')).toBe(false);
+    for (const one of ['U0.5', 'W0.1']) expect(draftOf('fanuc-gcode', 'fanuc', [`G73 P10 Q20 ${one} F0.25`]).notes, one).toEqual(kept('P10 Q20'));
+  });
+
+  it('5h-08: a G73 whose P and Q both name a selected block keeps the note, a real peck cycle too', () => {
+    expect(draftOf('fanuc-gcode', 'fanuc', ['G73 P10 Q20 F0.25', ...CONTOUR]).notes).toEqual(kept('P10 Q20'));
+    const peck = 'G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.';
+    expect(draftOf('fanuc-gcode', 'fanuc', [...CONTOUR, peck]).notes).toEqual(kept('Q10 P20'));
+    // One of the two is not enough: these are the peck and the dwell.
+    expect(draftOf('fanuc-gcode', 'fanuc', [CONTOUR[0], peck]).notes).toBeUndefined();
+  });
+
+  // 5h-08: a `P` and `Q` beside a `G70` to `G76` get the note only where they name blocks. A mill
+  // has no `G70` to `G72` of its own, so there the profile's rule stays (gEdit cannot tell).
+  const BLOCK_CODES: [profile: string, codes: string, noted: string[]][] = [
+    ['fanuc-gcode', 'fanuc', ['G70', 'G71', 'G72']],
+    ['haas', 'haas', []],
+    ['mazak', 'mazak', []],
+    ['brother', 'brother', []],
+    ['fanuc-lathe', 'fanuc-lathe', ['G70', 'G71', 'G72', 'G73']],
+    ['fanuc-lathe', 'fanuc-lathe-b', ['G70', 'G71', 'G72', 'G73']],
+    ['mazak-t', 'mazak-t', ['G70', 'G71', 'G72', 'G73']],
+    ['okuma-osp', 'okuma', []],
+    ['okuma-osp-mill', 'okuma-mill', []],
+    ['sinumerik', 'sinumerik', []],
+    ['sinumerik-mill', 'sinumerik-mill', []],
+  ];
+  for (const [profile, codes, noted] of BLOCK_CODES) {
+    it(`5h-08: ${codes}: G70 to G76 with P and Q, the note for ${noted.join(' ') || 'none of them'}`, () => {
+      const got = ['G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76'].filter((code) => {
+        const d = draftOf(profile, codes, [`${code} P100 Q200`]);
+        if (d.notes === undefined) return false;
+        expect(d.notes, code).toEqual(kept('P100 Q200'));
+        return true;
+      });
+      expect(got).toEqual(noted);
+    });
+  }
+
+  it('5h-08: a P that names a block stays one beside a mill G73 (M99 P)', () => {
+    const d = draftOf('fanuc-gcode', 'fanuc', ['N10 G73 Z-20. R2. Q5. F100. M99 P10']);
+    expect(d.notes).toEqual(kept('P10'));
+    expect(d.candidates.some((c) => c.address === 'P')).toBe(false);
   });
 });
 
@@ -442,5 +497,82 @@ describe('v1.2.0 T160: Klartext labels in "from selection"', () => {
       expect(d.references, list).toBeUndefined();
       expect(d.notes, list).toEqual(labelsKept('LBL 7, CALL LBL 7'));
     }
+  });
+});
+
+// 5h-09: a partial contour of `CONTOUR DEF` may be a subprogram of the program (`P1 = LBL 1`; TNC 640
+// cycles manual 892905-18), so that label is named like one of cycle 14.1 and stays as written.
+describe('5h-09: the labels a CONTOUR DEF names', () => {
+  const labelsKept = (words: string) => [{ key: 'templates.fromSelection.labelsKept', params: { words } }];
+  const klartext = (lines: string[]) => draftOf('heidenhain-klartext', 'heidenhain', lines);
+  const SUBS = ['7 LBL 1', '8 L X+0 RL', '9 LBL 0', '10 LBL 2', '11 L X+5', '12 LBL 0', '13 LBL 3', '14 L X+9', '15 LBL 0', '16 CALL LBL 3'];
+  const SUBS_BODY = ['{{N}}LBL 1', '{{N}}L X+0 RL', '{{N}}LBL 0', '{{N}}LBL 2', '{{N}}L X+5', '{{N}}LBL 0', '{{N}}LBL {{lbl}}', '{{N}}L X+9', '{{N}}LBL 0', '{{N}}CALL LBL {{lbl}}'];
+
+  for (const statement of [
+    ['6 CONTOUR DEF P1 = LBL 1 I2 = LBL 2 DEPTH5'],
+    ['6 CONTOUR DEF P1=LBL1 I2=LBL2 DEPTH5'],
+    ['6 CONTOUR DEF P1=LBL 1 I2= LBL2'],
+    ['6 CONTOUR DEF P1 =LBL1 DEPTH5 I2 = LBL2'],
+    ['6 CONTOUR DEF ~', '  P1=LBL1 ~ ; OUTER', '  I2 = LBL2 DEPTH5'],
+  ]) {
+    it(`keeps the labels of "${statement.join(' ')}"`, () => {
+      const d = klartext([...statement, ...SUBS]);
+      expect(d.body.split('\n').slice(statement.length)).toEqual(SUBS_BODY);
+      expect(d.references?.map((p) => p.default)).toEqual(['3']);
+      expect(d.notes).toEqual(labelsKept('LBL 1, LBL 2'));
+    });
+  }
+
+  it('keeps a label named on a line of the statement when its first line is not selected', () => {
+    const d = klartext(['  I2=LBL1', ...SUBS]);
+    expect(d.body.split('\n')[1]).toBe('{{N}}LBL 1');
+    expect(d.notes).toEqual(labelsKept('LBL 1'));
+  });
+
+  it('says so when a contour list names a label outside the selection (CONTOUR DEF and cycle 14.1)', () => {
+    for (const line of ['6 CONTOUR DEF P1 = LBL 7 I2 = LBL 8 DEPTH5', '6 CONTOUR DEF P1=LBL7 I2=LBL8', '6 CYCL DEF 14.1 CONTOUR LABEL 7 /8']) {
+      const d = klartext([line]);
+      expect(d.body, line).toBe(line.replace('6 ', '{{N}}'));
+      expect(d.notes, line).toEqual(labelsKept('LBL 7, LBL 8'));
+    }
+  });
+
+  it('keeps every label where a CONTOUR DEF cannot be read', () => {
+    const cases: [string, string][] = [
+      ['6 CONTOUR DEF P1 = LBL QS1', 'LBL QS1, LBL 1'],
+      ['6 CONTOUR DEF P1=LBL QS1', 'LBL QS1, LBL 1'],
+      ['6 CONTOUR DEF P1 = LBL Q5', 'CONTOUR DEF, LBL Q5, LBL 1'],
+      ['6 CONTOUR DEF', 'CONTOUR DEF, LBL 1'],
+    ];
+    for (const [line, words] of cases) {
+      const d = klartext([line, '7 LBL 1', '8 L X+0 RL', '9 LBL 0']);
+      expect(d.body.split('\n')[1], line).toBe('{{N}}LBL 1');
+      expect(d.references, line).toBeUndefined();
+      expect(d.notes, line).toEqual(labelsKept(words));
+    }
+    // Carried on past the end of the selection: what follows may name any label.
+    const cut = klartext(['7 LBL 1', '8 L X+0 RL', '9 LBL 0', '10 CONTOUR DEF P1 = "A.H" ~']);
+    expect(cut.body.split('\n')[0]).toBe('{{N}}LBL 1');
+    expect(cut.notes).toEqual(labelsKept('CONTOUR DEF, LBL 1'));
+  });
+
+  it('a program, a string parameter and a label name name no label number; nor do SEL and DECLARE CONTOUR', () => {
+    for (const line of [
+      '6 CONTOUR DEF P1 = "LBL1.H" I2 = QS2 DEPTH5 I3 "ISLE.H"',
+      '6 CONTOUR DEF P1= "POCKET.H"',
+      '6 SEL CONTOUR "LBL1"',
+      '6 SEL CONTOUR QS5',
+      '6 DECLARE CONTOUR QC1 = "LBL1" DEPTH15',
+      '6 FN 16: F-PRINT "CONTOUR DEF"',
+      '6 * - CONTOUR DEF OUTER POCKET', // a structure block is a heading, not a statement
+    ]) {
+      const d = klartext([line, '7 LBL 1', '8 L X+0 RL', '9 LBL 0']);
+      expect(d.body.split('\n')[1], line).toBe('{{N}}LBL {{lbl}}');
+      expect(d.notes, line).toBeUndefined();
+    }
+    const named = klartext(['6 CONTOUR DEF P1 = LBL "OUTER" I2 = LBL 2', '7 LBL 1', '9 LBL 0', '10 LBL 2', '11 LBL 0']);
+    expect(named.body.split('\n')[1]).toBe('{{N}}LBL {{lbl}}');
+    expect(named.body.split('\n')[3]).toBe('{{N}}LBL 2');
+    expect(named.notes).toEqual(labelsKept('LBL "OUTER", LBL 2'));
   });
 });

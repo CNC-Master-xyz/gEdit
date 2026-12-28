@@ -14,5 +14,5 @@
       "stem": "PART1"
     }
   },
-  "expected": "N110 G97 S800 M3\nN120 G0 X24 Z5\nN130 G71 X18.16 Z-25 B60 D0.4 U0.1 H1.84 F1.5 M32"
+  "expected": "N110 G97 S800 M3\nN120 G95\nN130 G0 X24 Z5\nN140 G71 X18.16 Z-25 B60 D0.4 U0.1 H1.84 F1.5 M32"
 }

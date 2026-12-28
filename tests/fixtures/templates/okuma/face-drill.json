@@ -14,5 +14,5 @@
       "stem": "PART1"
     }
   },
-  "expected": "N110 G97 S1500 M3\nN120 G0 X0 Z5 M8\nN130 G74 X0 Z-12 D3 F0.12\nN140 G0 Z5"
+  "expected": "N110 G97 S1500 M3\nN120 G95\nN130 G0 X0 Z5 M8\nN140 G74 X0 Z-12 D3 F0.12\nN150 G0 Z5"
 }

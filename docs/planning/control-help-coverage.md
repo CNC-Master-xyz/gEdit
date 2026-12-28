@@ -5,7 +5,7 @@ functions have a **code entry** (the hover text, the inspector and Edit Cycle re
 have a **template** (a form that writes the lines). Written 2026-12-25, after the control help
 round that took the built-in templates from 50 to 111 and added 69 code entries. The Okuma
 machining-centre dialect ([step D7.1](more-dialects.md#d71-okuma-osp-machining-centre)) was added
-later, with a code database of 436 entries and 31 templates. The Haas and Mazak EIA/ISO milling
+later, with a code database of 613 entries and 31 templates. The Haas and Mazak EIA/ISO milling
 dialects ([step D7.2](more-dialects.md#d72-haas-milling-and-mazak-eiaiso)) followed, and then
 Brother ([step D7.3](more-dialects.md#d73-brother-and-hurco-nc)). Heidenhain DIN/ISO
 ([step D7.4](more-dialects.md#d74-heidenhain-diniso)) was added after it, in a first version, and Fagor CNC 8065/8070
@@ -35,10 +35,10 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (67) | 0 | 0 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 0 |
-| Okuma OSP lathe | 196 | 18 | 32 (23) | 8 | 16 |
-| Okuma OSP machining centre | 436 | 436 | 39 (26) | 0 | 31 |
+| Okuma OSP lathe | 211 | 33 | 32 (23) | 8 | 16 |
+| Okuma OSP machining centre | 613 | 613 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **1953** | | **50** | **257** |
+| **Together** | | **2145** | | **50** | **257** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -81,7 +81,7 @@ B-64484EN-2), 30i-A (B-63944GE-2), and the 16i/18i/21i manuals for cross-checks.
 Gaps, most useful first: templates for look-ahead on and off (`G5.1 Q1`), tool centre point
 control (`G43.4` … `G49`), a hole circle by polar command (`G16`), a macro call (`G65`) and a
 subprogram frame; code entries for `G27`, `G60`, `G37`, `G45`–`G48`; the peck form of `G74` (its
-`Q`), the level word `R` of `G5.1`.
+`Q`).
 
 ## Haas milling
 
@@ -231,11 +231,14 @@ Manuals read: OSP-P300 programming manual (LG33-019-R22, 2020), OSP-P200 lathe p
 | LAP on the face `G82`; LAP copy and thread `G86`, `G88` | yes | no |
 | Driven-tool drilling `G181`, deep hole `G183` | yes | yes (`G183` new) |
 | Driven-tool tapping `G184`, left-hand `G298` | yes (`G298` new) | `G184` (new) |
-| Driven-tool synchronized tapping `G178`, `G179` | yes (words new) | yes (new) |
+| Driven-tool synchronized tapping `G178`, `G179` | yes (words new, the deep-hole words `LD` and `LK` too) | yes (new) |
 | Driven-tool boring and reaming `G182`, `G189`; threads `G185`–`G188` | yes | no |
 | Keyways `G190`, `G191`; fine and back boring `G296`, `G297` | `G190`, `G191` without words | no |
 | Subprograms `CALL`, `RTS`; modal call `MODIN`, `MODOUT` | yes | call and frame (new) |
 | Waits, overrides, barriers and cycle options (M codes) | most (17 new) | not applicable |
+| The blank for the graphic, `DEF WORK` to `END` | yes (new) | no |
+| A tool changer: `M6`, `M228`, `M321`, `M323`, `M421`, `M423`, `G171`, `TLID`, `MT=`, `TL=`, `TD=` and others | yes | no |
+| Words beside a tool call: `BA=`, `BT=`, `TP=`, `OF=`, `OS=`, `TDS=` | yes (new) | not applicable |
 | Frame shift and rotation `G10`, `G11`, mirror `G62` | no | no |
 
 Gaps: LAP on the face as a template (the contour direction is only in the manual's figures), the
@@ -264,6 +267,8 @@ control.
 | Length, radius and 3D compensation `G53`–`G59`, `G40`–`G42`, `G43`/`G44` | yes | `G56`, `G53`, radius |
 | Moves, arcs, helix, dwell, fixed positions `G30` | yes | yes |
 | Subprograms `CALL`, `RTS`, `MODIN`, `MODOUT`, macro calls, jumps | yes | call, frame, `IF` |
+| Macros of the machine builder `G300` to `G335`, `G338` to `G399` | yes, without the words: each builder defines them | no |
+| Macros `G501` to `G580`, run once or after every move as the machine is set | yes, without the words: the manual only names them | no |
 | Five-axis, high-speed control, turning on the mill | names only | no |
 | M codes | 207 | not applicable |
 

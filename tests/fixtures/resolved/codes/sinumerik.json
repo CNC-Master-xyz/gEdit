@@ -7427,7 +7427,7 @@
           "id": "mid",
           "label": "Largest depth of cut (radius or diameter: verify)",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         },
@@ -7464,7 +7464,7 @@
           "id": "ff1",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -7474,7 +7474,7 @@
           "id": "ff2",
           "label": "Feed into undercuts (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "type": "number"
         },
         {
@@ -7483,7 +7483,7 @@
           "id": "ff3",
           "label": "Finishing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "type": "number"
         },
         {
@@ -7562,13 +7562,32 @@
       "review": "pending"
     },
     {
-      "body": "{{N}}G95 F{{f}}\n{{N}}CYCLE93({{spd}},{{spl}},{{widg}},{{diag}},0,{{ang1}},{{ang2}},{{rco1}},{{rco2}},{{rci1}},{{rci2}},{{fal1}},{{fal2}},{{idep}},{{dtb}},5,{{vrt}})",
-      "description": "Cuts a groove along Z on an outside diameter in several passes, with a chamfer or radius at the edges and at the bottom. It needs a grooving tool with both cutting edges stored in two D numbers in a row; call the first one before the cycle. CYCLE93 is the cycle of the older 840D controls. Current controls still run it; for a new program there use CYCLE930, which takes other arguments.",
+      "body": "{{N}}G96 S{{vc}} {{lims}} F{{f}}\n{{N}}CYCLE93({{spd}},{{spl}},{{widg}},{{diag}},0,{{ang1}},{{ang2}},{{rco1}},{{rco2}},{{rci1}},{{rci2}},{{fal1}},{{fal2}},{{idep}},{{dtb}},5,{{vrt}})",
+      "description": "Cuts a groove along Z on an outside diameter in several passes, with a chamfer or radius at the edges and the bottom. It needs a grooving tool with both cutting edges in two D numbers in a row; call the first one before the cycle. The spindle has to turn already. The template writes the cutting speed, the feed and, if entered, a speed limit; they stay in force after the groove. CYCLE93 comes from older 840D controls. Current ones still run it; in a new program use CYCLE930, with other arguments.",
       "group": "Turning",
       "id": "grooving",
       "label": "Grooving (CYCLE93)",
       "machineType": "lathe",
       "params": [
+        {
+          "default": 120,
+          "help": "The template sets the speed itself, so an S from the lines above does not count for the groove. It stays in force for the moves after it.",
+          "id": "vc",
+          "label": "Cutting speed (m/min)",
+          "max": 9999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "help": "Empty: the limit set before stays. If none was set before, enter one. A value here (LIMS=) replaces that limit and stays in force after the groove, even after the program end. Not above what the chuck allows.",
+          "id": "lims",
+          "label": "Highest spindle speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "prefix": "LIMS=",
+          "type": "integer"
+        },
         {
           "decimals": "as-entered",
           "default": "0.1",
@@ -7747,8 +7766,8 @@
       "review": "pending"
     },
     {
-      "body": "{{N}}G95\n{{N}}CYCLE92({{spd}},{{spl}},{{diag1}},{{diag2}},{{rc}},{{sdis}},{{sv1}},{{sv2}},{{sdac}},{{ff1}},{{ff2}},{{ss2}},0,0,,0,{{amode}})",
-      "description": "Parts the workpiece off and breaks its edge with a radius. From a diameter you choose, it goes on with a lower feed and a fixed lower speed. Speeds and feeds are arguments. The part catcher is not used, because it needs a cycle of the machine builder. Older 840D controls may not have CYCLE92.",
+      "body": "{{N}}G97\n{{N}}CYCLE92({{spd}},{{spl}},{{diag1}},{{diag2}},{{rc}},{{sdis}},{{sv1}},{{sv2}},{{sdac}},{{ff1}},{{ff2}},{{ss2}},0,0,,0,{{amode}})",
+      "description": "Parts the workpiece off and breaks its edge with a radius. From a diameter you choose, it goes on with a lower feed and a fixed lower speed. Speeds and feeds are arguments. The G97 in front of the cycle ends a constant cutting speed and stays in force for the moves after it: write G96 again where the next cut needs it. The part catcher is not used, because it needs a cycle of the machine builder. Older 840D controls may not have CYCLE92.",
       "group": "Turning",
       "id": "part-off",
       "label": "Parting off (CYCLE92)",
@@ -7877,7 +7896,7 @@
         {
           "decimals": "as-entered",
           "default": "0.1",
-          "help": "The G95 in front of the cycle makes the control read both feeds as mm/rev.",
+          "help": "The G97 in front of the cycle makes the control read both feeds as mm/rev and keeps the spindle at the speed it has. The cycle sets its own speed.",
           "id": "ff1",
           "label": "Feed (mm/rev)",
           "max": 99,
