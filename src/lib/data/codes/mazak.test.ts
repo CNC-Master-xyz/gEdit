@@ -73,9 +73,12 @@ describe('the Mazak code file', () => {
 
   // Two manuals say that a G code outside their list stops with an alarm (Matrix 2 p. 40,
   // SmoothG p. 42); there is no such sentence about M codes, so M29 and M198 stay.
-  it('removes the 15 Fanuc G codes that neither G list holds, and nothing else', () => {
+  it('removes the 15 Fanuc G codes that neither G list holds, the 13 of 5h-06 without a page, and nothing else', () => {
     const gone = ['G4.1', 'G5.1', 'G5.4', 'G8', 'G25', 'G26', 'G28.2', 'G30.2', 'G41.3', 'G41.6', 'G42.6', 'G53.2', 'G53.6', 'G69.1', 'G92.1'];
-    expect((mazakJson as { remove?: string[] }).remove).toEqual(gone);
+    // G2.2 and G3.2 stand in the G list, but no page says what they do; the others are in neither list.
+    const without = ['G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4', 'G72.2', 'G80.4', 'G80.5', 'G81.4', 'G81.5', 'G160', 'G161'];
+    expect((mazakJson as { remove?: string[] }).remove).toEqual([...gone, ...without]);
+    for (const code of without) expect([lookupCode(DBS.fanuc, code) === null, lookupCode(DBS.mazak, code)], code).toEqual([false, null]);
     for (const code of gone) {
       expect(lookupCode(DBS.fanuc, code), code).not.toBeNull();
       expect(lookupCode(DBS.mazak, code), code).toBeNull();

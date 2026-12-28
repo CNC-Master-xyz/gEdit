@@ -966,6 +966,8 @@ findings under the table say which and why, once per kind:
   radius shorter than half the chord, an Okuma arc by radius `L`).
 - A **code the database does not know** under the move letter, because it may hide a
   machine position or a frame.
+- A **move that may end somewhere else than at its words**: tool measuring (Fanuc `G37`, on the
+  lathe also `G36`), `G45` to `G48`, `G60`, `G27` and the stroke of `G81.1`.
 
 Klartext polar moves are worked out from the pole `CC`; with no pole, or no radius or angle
 to start from, they are not resolved. Blocks whose words are values and not positions
@@ -1316,6 +1318,7 @@ settle it. `G700` and `G710` set the units of the feed too, so they need no mach
 line, in the table and as a finding. The kinds: a cycle the control works out the passes of
 (the Fanuc lathe `G71` to `G73` and their contour blocks, a multi-pass thread cycle), a
 thread, a Klartext free contour (FK), a cycle called on a pattern, an Okuma LAP block,
+a move that may end somewhere else than at its words (Fanuc `G37`, `G45`),
 a feed per tooth, on Mazak series T a dwell under `G99` (it counts spindle turns) and a feed per
 revolution when it is not sure whose speed is in force, a subprogram call, a jump or a loop (each block counts once and is not
 followed; the same detector as the expansion's, so it also covers `CALL LBL`, `CALL PGM`,

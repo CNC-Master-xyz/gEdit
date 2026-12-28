@@ -475,8 +475,9 @@ needed: samples go by grammar and machine type, and `okuma-mill.nc` and `iso-mil
 - **Profiles** (`mergeProfile` in `src/lib/core/profiles/resolve.ts`): objects merge member
   by member, **lists are replaced whole**, `id`, `name` and `shortName` must be its own.
 - **Code files** (`src/lib/core/codes/resolve.ts`): an entry replaces the parent's entry of
-  the same code whole, `remove` drops parent codes, templates merge by `id`. A template
-  cannot be removed, only replaced: a Haas file keeps every Fanuc template it does not rewrite.
+  the same code whole, `remove` drops parent codes, templates merge by `id`, and
+  `removeTemplates` drops parent templates by `id` (5h-06): a Haas file keeps every Fanuc
+  template it neither rewrites nor lists there.
 - **`codes` is a plain name.** A child of `okuma-osp` may name a file that does not extend
   `okuma.json`. That file then needs an entry in every group the profile lists in
   `machineParams.modalGroups`.

@@ -17,7 +17,24 @@
     "G53.2",
     "G53.6",
     "G69.1",
-    "G92.1"
+    "G92.1",
+    "G2.2",
+    "G3.2",
+    "G2.3",
+    "G3.3",
+    "G2.4",
+    "G3.4",
+    "G72.2",
+    "G80.4",
+    "G80.5",
+    "G81.4",
+    "G81.5",
+    "G160",
+    "G161"
+  ],
+  "removeTemplates": [
+    "look-ahead",
+    "back-boring"
   ],
   "addresses": {
     "K": {
@@ -4960,10 +4977,10 @@
       "id": "tool-tip-rotary",
       "label": "Tool tip point control by rotary axes (G43.4)",
       "group": "Coordinates",
-      "description": "Keeps the tool tip on the programmed path while the rotary axes move. Put the five-axis moves in place of the comment. Not under feed per turn (G95). Give the positions of the rotary axes your machine has. It has to start under G0 or G1, and G49 stands alone in its block. Function by option; not on Fusion 640M.",
+      "description": "Keeps the tool tip on the programmed path while the rotary axes move. Put the five-axis moves in place of the comment. Not under feed per turn (G95). Give the positions of the rotary axes your machine has. It has to start under G0 or G1, and G49 stands alone in its block. G49 moves the tool by its length along the tool axis (not with parameter F114 bit 1 at 1), so the tool goes to a safe height first; after it the length no longer counts. Function by option; not on Fusion 640M.",
       "machineType": "mill",
       "review": "pending",
-      "body": "{{N}}G0 G90\n{{N}}G43.4 X{{x}} Y{{y}} Z{{z}} {{a}} {{b}} {{c}} {{h}}\n{{N}}(FIVE-AXIS MOVES)\n{{N}}G49",
+      "body": "{{N}}G0 G90\n{{N}}G43.4 X{{x}} Y{{y}} Z{{z}} {{a}} {{b}} {{c}} {{h}}\n{{N}}(FIVE-AXIS MOVES, THEN CLEAR OF THE PART)\n{{N}}G0 G90 Z{{off}}\n{{N}}G49",
       "params": [
         {
           "id": "x",
@@ -5025,6 +5042,17 @@
           "decimals": "min1"
         },
         {
+          "id": "off",
+          "label": "Safe height at the end (Z)",
+          "type": "number",
+          "help": "Higher than anything in the way by at least the length of the tool: G49 can move the tool towards the workpiece by its length.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "400",
+          "decimals": "min1"
+        },
+        {
           "id": "h",
           "label": "Length offset number (H)",
           "type": "integer",
@@ -5041,10 +5069,10 @@
       "id": "tool-tip-vector",
       "label": "Tool tip point control by tool direction (G43.5)",
       "group": "Coordinates",
-      "description": "Keeps the tool tip on the programmed path while the rotary axes move. Put the five-axis moves in place of the comment. Not under feed per turn (G95). I, J and K give the direction of the tool, and no rotary axis word may be written. The program has to be in the coordinates of the table (parameter F85 bit 2 at 0), or it stops with an alarm. It has to start under G0 or G1, and G49 stands alone in its block. Function by option; not on Fusion 640M.",
+      "description": "Keeps the tool tip on the path while the rotary axes move; put the five-axis moves in place of the comment. I, J and K give the direction of the tool; no rotary axis word may be written. Not under feed per turn (G95), not on Fusion 640M. An option. The program has to be in table coordinates (parameter F85 bit 2 at 0). G49 stands alone in its block and moves the tool by its length along the tool axis (not with parameter F114 bit 1 at 1), so the tool goes to a safe height first.",
       "machineType": "mill",
       "review": "pending",
-      "body": "{{N}}G0 G90\n{{N}}G43.5 X{{x}} Y{{y}} Z{{z}} I{{i}} J{{j}} K{{k}} {{h}}\n{{N}}(FIVE-AXIS MOVES)\n{{N}}G49",
+      "body": "{{N}}G0 G90\n{{N}}G43.5 X{{x}} Y{{y}} Z{{z}} I{{i}} J{{j}} K{{k}} {{h}}\n{{N}}(FIVE-AXIS MOVES, THEN CLEAR OF THE PART)\n{{N}}G0 G90 Z{{off}}\n{{N}}G49",
       "params": [
         {
           "id": "x",
@@ -5104,6 +5132,17 @@
           "min": -99999.999,
           "max": 99999.999,
           "default": "1",
+          "decimals": "min1"
+        },
+        {
+          "id": "off",
+          "label": "Safe height at the end (Z)",
+          "type": "number",
+          "help": "Higher than anything in the way by at least the length of the tool: G49 can move the tool towards the workpiece by its length.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "400",
           "decimals": "min1"
         },
         {

@@ -1040,7 +1040,7 @@ of your machine is the authority.
 |---|---|
 | Everything from the first `G109` on | gEdit does not know the zero point of each part. Work on a copy of one part without the `G109` line |
 | `G110` to `G111` | The axis words move an axis of the other side |
-| `G68.5` to `G69.5`, `G122` to `G123` or `G13.1`, `G12.1` to `G13.1`, `G7.1` with a value to `G7.1` with 0 | Tilted plane, polar positions, polar and cylindrical interpolation |
+| `G68.5` to `G69.5`, `G122` to `G123` or `G13.1`, `G12.1` to `G13.1`, `G7.1` (also without a value) to `G7.1` with 0 | Tilted plane, polar positions, polar and cylindrical interpolation |
 | `G122.1` to `G123.1`, `G12.1`, `G7.1` or `G69.5` | `X` is a radius there |
 | `M902` to `M901`, `M562` to `M563` | The second spindle, and both turrets on one cut |
 | `G43.4`, `G43.5`, `G5 P2`, `G7`, `G51.2`, `G114.3` until they end; `G1.1`, `G2.1`, `G3.1`, `G6.1`, `G6.2` | The manual does not say, or gEdit does not read, where these positions are |

@@ -1,0 +1,17 @@
+{
+  "about": "5h-06: the Klartext cycles and the PLANE functions need no block of their own word: a block that writes none of the words changes nothing (the rule for a code that stands alone in its block, such as the cylinder G7.1 of Fanuc, is not theirs).",
+  "input": "frame-no-words.h",
+  "states": [
+    { "line": 4, "about": "Every one of these blocks names its cycle and none of its words.", "after": { "frame": null } },
+    { "line": 5, "after": { "frame": null } },
+    { "line": 6, "after": { "frame": null } },
+    { "line": 7, "after": { "frame": null } },
+    { "line": 8, "after": { "frame": null } },
+    { "line": 9, "after": { "frame": null } },
+    { "line": 10, "after": { "frame": null } },
+    { "line": 11, "after": { "frame": null } },
+    { "line": 12, "about": "With the word the frame opens,", "after": { "frame": "CYCL DEF 10" } },
+    { "line": 13, "about": "a block without it changes nothing,", "after": { "frame": "CYCL DEF 10" } },
+    { "line": 14, "about": "and 0 closes it.", "after": { "frame": null } }
+  ]
+}
