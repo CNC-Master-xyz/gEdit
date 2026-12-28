@@ -181,7 +181,7 @@
       "frame": "close",
       "review": "pending",
       "label": "Circular move, clockwise",
-      "description": "Arc to the target in the working plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals: Extents lists a block with L or Q as not resolved, and a cone written with the third centre letter alone is not recognised, so check such a block yourself.",
+      "description": "Arc to the target in the working plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals and cones: Extents, Statistics and Time and the Backplot list a block with L, Q or a third centre letter as not resolved.",
       "params": [
         {
           "address": "R",
@@ -228,7 +228,7 @@
       "frame": "close",
       "review": "pending",
       "label": "Circular move, counter-clockwise",
-      "description": "Arc to the target in the working plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals: Extents lists a block with L or Q as not resolved, and a cone written with the third centre letter alone is not recognised, so check such a block yourself.",
+      "description": "Arc to the target in the working plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals and cones: Extents, Statistics and Time and the Backplot list a block with L, Q or a third centre letter as not resolved.",
       "params": [
         {
           "address": "R",

@@ -200,7 +200,7 @@ describe('moves', () => {
       expect(param(code, 'L'), code).toMatchObject({ unit: 'count', position: 'none' });
       // With `arcCount` a spiral written with L would be computed as a plain arc with full turns.
       for (const a of ['L', 'Q']) expect(param(code, a)?.arcCount, `${code} ${a}`).toBeUndefined();
-      expect(entry(code).description, code).toMatch(/L6 for 5\.25 turns.*L or Q as not resolved/);
+      expect(entry(code).description, code).toMatch(/L6 for 5\.25 turns.*L, Q or a third centre letter as not resolved/);
     }
   });
 
