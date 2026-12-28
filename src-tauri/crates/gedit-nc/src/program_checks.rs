@@ -5021,7 +5021,9 @@ fn continues_frame(run: &mut Run, block: &Block, entry: &Json, code: &str) -> bo
     let (value, number) = (number_of(parts.word), number_of(parts.number));
     let value = match value {
         Ok(None) => return false,
-        Ok(Some(value)) if !parts.values.iter().any(|v| v.as_str() == Some(&value)) => return false,
+        Ok(Some(value)) if !parts.values.iter().any(|v| v.as_str() == Some(&value)) => {
+            return false
+        }
         Ok(Some(value)) => Ok(value),
         Err(()) => Err(()),
     };
@@ -5039,9 +5041,7 @@ fn continues_frame(run: &mut Run, block: &Block, entry: &Json, code: &str) -> bo
     let number = number.unwrap_or_else(|| "0".to_string());
     let goes_on = match &above {
         Some(above) if !above.read => true,
-        Some(above) if above.value == value => {
-            number != "0" && !above.numbers.contains(&number)
-        }
+        Some(above) if above.value == value => number != "0" && !above.numbers.contains(&number),
         _ => number != "0" && number != "1",
     };
     match above.filter(|_| goes_on) {

@@ -1610,10 +1610,7 @@ fn a_frame_opened_again_is_followed_along_the_ways() {
     };
     assert_eq!(conflicts(MAZAK, &program("G4 P1")), ["5 stateConflicts"]);
     // Two sides can be written so, one of them for each value of `#1`.
-    assert_eq!(
-        conflicts(MAZAK, &program("IF [#1 EQ 1] GOTO 10")),
-        NONE
-    );
+    assert_eq!(conflicts(MAZAK, &program("IF [#1 EQ 1] GOTO 10")), NONE);
     assert_eq!(conflicts(MAZAK, &program("GOTO 10")), NONE);
     let another = [
         "O0001",
@@ -1749,11 +1746,7 @@ fn a_frame_closed_on_every_way_is_not_the_first_of_two() {
         }
     }
     // A main program that `M99` starts again.
-    let program = |off: &'static str| {
-        [
-            "O0001", "GOTO10", PLANE, "N10 G4 P1", PLANE, off, "M99",
-        ]
-    };
+    let program = |off: &'static str| ["O0001", "GOTO10", PLANE, "N10 G4 P1", PLANE, off, "M99"];
     assert_eq!(conflicts(MAZAK, &program("G69")), NONE);
     // No frame is the first of two for itself.
     assert_eq!(conflicts(MAZAK, &program("G0 X1.")), NONE);
@@ -1777,16 +1770,7 @@ fn a_rotation_closed_on_every_way_is_not_open_under_a_tilted_plane() {
         }
         // Where one is open, the finding names the one that a run brings there.
         for (skip, line) in [("IF[#1EQ1]GOTO10", 4), ("GOTO10", 2)] {
-            let program = [
-                "O0001",
-                turn,
-                skip,
-                turn,
-                "N10 G0 X1.",
-                PLANE,
-                "G69",
-                "M30",
-            ];
+            let program = ["O0001", turn, skip, turn, "N10 G0 X1.", PLANE, "G69", "M30"];
             let found = conflicts(dialect, &program);
             assert_eq!(found, ["6 stateConflicts"], "{dialect} {skip}");
             let answer = report(dialect, &program, None).dump();
@@ -1840,7 +1824,15 @@ fn a_frame_with_axes_is_closed_axis_by_axis_on_the_way() {
 fn a_modal_code_is_ended_by_another_of_its_group_on_the_way() {
     let program = |first: &'static str, second: &'static str, asks: &'static str| {
         [
-            "O0001", first, "M98 P0200", asks, "M30", "O0200", second, "G0 X1.", "M99",
+            "O0001",
+            first,
+            "M98 P0200",
+            asks,
+            "M30",
+            "O0200",
+            second,
+            "G0 X1.",
+            "M99",
         ]
     };
     for (first, second, asks) in [

@@ -2722,7 +2722,9 @@ impl<'a> ModalInterpreter<'a> {
             let here = of(&opened, code).map(|at| &opened[at].nonzero);
             let (opens, goes_on) = match hold {
                 Hold::Group => {
-                    let group = self.entry_at(code).and_then(|at| self.facts[at].group.clone());
+                    let group = self
+                        .entry_at(code)
+                        .and_then(|at| self.facts[at].group.clone());
                     let mut groups = groups.iter();
                     (
                         set.iter().any(|(_, value)| value.code == *code),

@@ -358,7 +358,9 @@ impl Trace {
         let opened = rests.opened.as_ref().filter(|opened| opened.own == name);
         let parts = opened.and_then(|_| self.parts.get(name));
         let parts = parts.into_iter().flatten();
-        parts.map(|part| (State::Closed(*part), Since::Start)).collect()
+        parts
+            .map(|part| (State::Closed(*part), Since::Start))
+            .collect()
     }
 
     /// All findings stay where the ways are not read, but one of a frame that is opened twice.
@@ -416,7 +418,13 @@ impl Trace {
             let index = usize::try_from(line - first).ok()?;
             program.node_of.get(index).copied()
         };
-        let named = |rests: &Rests| rests.opened.as_ref().map_or("", |o| o.by.as_str()).to_string();
+        let named = |rests: &Rests| {
+            rests
+                .opened
+                .as_ref()
+                .map_or("", |o| o.by.as_str())
+                .to_string()
+        };
         let mut facts: Vec<Fact> = Vec::new();
         for rests in self.gates.iter().filter_map(|gate| gate.rests.as_ref()) {
             facts.extend(self.facts(rests, rests.state, &named(rests), rests.since));

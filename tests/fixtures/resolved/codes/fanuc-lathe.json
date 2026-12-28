@@ -2062,6 +2062,7 @@
       "code": "G68.3",
       "conflicts": [
         "radiusComp",
+        "lengthComp",
         "cycle",
         "surfaceSpeed",
         "code:G68.1",
@@ -2072,7 +2073,7 @@
         "frame:polar",
         "frame:cylindrical"
       ],
-      "description": "Makes the coordinate system whose Z axis is the present direction of the tool the one the program is written in. X, Y and Z give its origin in absolute values (the present position when left out); R turns it about its Z axis. A tool length offset may stay on. On the lathe G69.1 ends it (G69 ends the mirror image of the second turret).",
+      "description": "Makes the coordinate system whose Z axis is the present direction of the tool the one the program is written in. X, Y and Z give its origin in absolute values (the present position when left out); R turns it about its Z axis. On the lathe G69.1 ends it (G69 ends the mirror image of the second turret).",
       "frame": "open",
       "group": "frame",
       "label": "Tilted working plane from the tool direction",

@@ -158,7 +158,6 @@
       "G68.3": {
         "conflicts": [
           "radiusComp",
-          "lengthComp",
           "cycle",
           "surfaceSpeed",
           "code:G68",
