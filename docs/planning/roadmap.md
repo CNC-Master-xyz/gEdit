@@ -273,6 +273,7 @@ The Backplot, from the open points of [its design note](backplot.md#open-points)
 - [ ] 5c-66 **Renumber, the end pattern of a section is matched outside a section too** (5d-53): with an end pattern that finds `M99`, a line `IF [#1 EQ 1] M99` in front of the first `$1` gets no number, and the results call it a section line.
 - [ ] 5c-67 **Check Wait Codes, a false *Shares its block*:** Fanuc `/2 /3 M901 P3`, with a blank between two skip marks, gets this warning.
 - [ ] 5c-68 **Check Program, a false *cut while the spindle is stopped* behind a subprogram call** (read in the code, not probed): Fanuc `M5` / `M98 P100` / `G1 X10. F100`, where `O100` starts the spindle. The spindle check has no rule for a call, so `M5` still counts at the cut. It makes no difference whether `O100` stands in the open file: its lines are read where they stand, and each program start sets the state back. The same holds for the first cut after a tool change (`M6` / `M98 P100` / cut), and by the same code for the calls of the other dialects. Fagor forgets the state behind a call since 5d-50.
+- [ ] 5c-69 **Okuma mill, `G43` in Check Program:** it ends only the 3D compensation of `G44`, but the check takes the radius compensation of `G41` for ended too, so `G41`, `G43`, `G15 H2` gives no warning (probed). The check has to follow the modal state instead of a rule of its own, once the rule of 5b-22 for two compensations is on `dev`.
 
 ### 5d The dialects added since v1.2.0
 
