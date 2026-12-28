@@ -908,8 +908,13 @@ describe('5d-38: a cycle whose values are Q parameters, defined or not', () => {
     expect(write(klartext, lines, 2, { Q365: '1' })).toEqual([lines[0], lines[1], lines[2], '   Q301=1 ;MOVE ~', expect.stringMatching(/^ {3}Q365=1 ;HOW THE TOOL MOVES/), lines[4]]);
     const offered = cycleEntries(klartext.db).map((e) => e.code);
     expect(offered).toEqual(expect.arrayContaining(['CYCL DEF 200', 'CYCL DEF 20', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 247']));
-    // The form writes numbers: a cycle that needs a text cannot be written new.
+    // The form writes numbers: a cycle that needs a text cannot be written new, defined or not.
     expect(offered).not.toContain('CYCL DEF 224');
+    expect(offered).not.toContain('CYCL DEF 225');
+    // One that is written already keeps its form, with the text read-only.
+    const engraving = ['0 BEGIN PGM P MM', '1 CYCL DEF 225 ENGRAVING ~', '   QS500="A1" ;TEXT ~', '   Q513=10 ;HEIGHT', '2 END PGM P MM'];
+    expect(formOf(klartext, engraving, 2).form.values).toMatchObject({ QS500: '"A1"', Q513: '10' });
+    expect(write(klartext, engraving, 2, { Q513: '12' })).toEqual([engraving[0], engraving[1], engraving[2], '   Q513=12 ;HEIGHT', engraving[4]]);
   });
 
   it('offers as cycles only entries that are cycles', () => {

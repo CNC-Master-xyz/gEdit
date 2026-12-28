@@ -186,9 +186,9 @@ function isCycle(entry: CodeEntry): boolean {
   return entry.sets?.cycle === 'start' || isDefinition(entry);
 }
 
-/** 5d-38: a pattern that needs a text (`QS501`) cannot be written new by a form that writes numbers. */
+/** 5d-38: a cycle that needs a text (`QS500`, `QS501`) cannot be written new by a form that writes numbers. */
 function needsText(entry: CodeEntry): boolean {
-  return entry.sets?.cycle !== 'define' && isDefinition(entry) && paramsOf(entry).some((param) => param.required === true && /^QS/i.test(param.address));
+  return paramsOf(entry).some((param) => param.required === true && /^QS/i.test(param.address));
 }
 
 /**

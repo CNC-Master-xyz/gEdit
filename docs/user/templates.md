@@ -363,8 +363,8 @@ form:
 
 **A new cycle.** If the cursor is on **no cycle**, Edit Cycle asks which cycle you want
 (*There is no cycle at the cursor. Choose a cycle to insert*; every cycle with parameters in
-the program's code database, except the Klartext cycle 224, which needs a text that the form
-does not write), opens the same form empty, and **Insert** writes a new block
+the program's code database, except the Klartext cycles 224 and 225, which need a text that
+the form does not write), opens the same form empty, and **Insert** writes a new block
 after the current one, with the next block number and the Klartext renumber as for a template
 ([Block numbers](#block-numbers)), in one undo step. The list follows the program's machine
 type where the code database marks a cycle with one: the Sinumerik turning cycles (`CYCLE92`,
