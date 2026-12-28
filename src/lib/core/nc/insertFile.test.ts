@@ -156,6 +156,92 @@ describe('the program end', () => {
   });
 });
 
+describe('a program end that a condition decides about (5f-15)', () => {
+  const SINU = cpOf('sinumerik');
+  const FAGOR = cpOf('fagor-8065');
+  const warning = (doc: readonly string[], cp: CompiledProfile, rest: Partial<InsertRequest> & { where: InsertRequest['where'] } = { where: 'end' }, lines: readonly string[] = ['G1 X9']) =>
+    ok(plan(doc, lines, rest, cp)).warnings;
+  const IF_RET = ['PROC PART', 'N10 IF R1==0', 'N20 RET', 'N30 ENDIF', 'N40 G1 X1'];
+
+  it('is no end behind the structure: IF … ENDIF of Sinumerik, Fagor and Fanuc', () => {
+    expect(warning(IF_RET, SINU)).toEqual([]);
+    expect(warning(IF_RET, cpOf('sinumerik-mill'))).toEqual([]);
+    expect(warning(['%L PART', 'N10 $IF P1==0', 'N20 #RET', '$ENDIF', 'N40 G1 X1'], FAGOR)).toEqual([]);
+    for (const id of ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'mazak-t', 'brother']) {
+      expect(warning(['O1', 'N10 IF[#1EQ0]THEN', 'N20 M30', 'N30 ENDIF', 'N40 G1 X1'], cpOf(id)), id).toEqual([]);
+    }
+  });
+
+  it('is none in a loop that may not run at all, and one in a loop that runs at least once', () => {
+    expect(warning(['PROC PART', 'WHILE R1>0', 'RET', 'ENDWHILE'], SINU)).toEqual([]);
+    expect(warning(['PROC PART', 'FOR R1=1 TO 3', 'RET', 'ENDFOR'], SINU)).toEqual([]);
+    expect(warning(['%L PART', '$WHILE P1>0', '#RET', '$ENDWHILE'], FAGOR)).toEqual([]);
+    expect(warning(['O1', 'WHILE[#1GT0]DO1', 'M30', 'END1'], FANUC)).toEqual([]);
+    expect(warning(['O1000', 'WHILE [V1 GT 0] DO 1', 'M30', 'END 1'], cpOf('okuma-osp'))).toEqual([]);
+    expect(warning(['PROC PART', 'LOOP', 'RET', 'ENDLOOP'], SINU)).toEqual([{ kind: 'afterProgramEnd', line: 3 }]);
+    expect(warning(['PROC PART', 'REPEAT', 'RET', 'UNTIL R1>3'], SINU)).toEqual([{ kind: 'afterProgramEnd', line: 3 }]);
+    expect(warning(['%L PART', '$DO', '#RET', '$ENDDO P1>0'], FAGOR)).toEqual([{ kind: 'afterProgramEnd', line: 3 }]);
+  });
+
+  it('still counts for the blocks right behind it, inside the same branch, but not in the ELSE', () => {
+    const doc = ['PROC PART', 'IF R1==0', 'RET', 'G0 X1', 'ELSE', 'G0 X2', 'ENDIF', 'M17'];
+    expect(warning(doc, SINU, { where: 'cursor', line: 4, column: 1 })).toEqual([{ kind: 'afterProgramEnd', line: 3 }]);
+    expect(warning(doc, SINU, { where: 'cursor', line: 6, column: 1 })).toEqual([]);
+    expect(warning(doc, SINU, { where: 'cursor', line: 7, column: 3 })).toEqual([]);
+    expect(warning(doc, SINU)).toEqual([{ kind: 'afterProgramEnd', line: 8 }]);
+  });
+
+  it('is an end when every branch ends the program', () => {
+    expect(warning(['PROC PART', 'IF R1==0', 'RET', 'ELSE', 'M17', 'ENDIF'], SINU)).toEqual([{ kind: 'afterProgramEnd', line: 5 }]);
+    expect(warning(['%L A', '$SWITCH P1', '$CASE 1', '#RET', '$BREAK', '$DEFAULT', '#RET', '$ENDSWITCH'], FAGOR)).toEqual([{ kind: 'afterProgramEnd', line: 7 }]);
+    expect(warning(['%L A', '$SWITCH P1', '$CASE 1', '#RET', '$BREAK', '$ENDSWITCH'], FAGOR)).toEqual([]);
+    expect(warning(['%L A', '$IF P1==1', '#RET', '$ELSEIF P1==2', '#RET', '$ENDIF'], FAGOR)).toEqual([]);
+  });
+
+  it('an IF with a jump and REPEAT with a label open nothing, so the end below them stays one', () => {
+    expect(warning(['PROC PART', 'IF R1==0 GOTOF ENDE', 'G1 X1', 'ENDE: RET'], SINU)).toEqual([{ kind: 'afterProgramEnd', line: 4 }]);
+    expect(warning(['PROC PART', 'A1: G1 X1', 'REPEAT A1 P=3', 'RET'], SINU)).toEqual([{ kind: 'afterProgramEnd', line: 4 }]);
+    expect(warning(['%L PART', '$IF P1==0 $GOTO N90', '#RET'], FAGOR)).toEqual([{ kind: 'afterProgramEnd', line: 3 }]);
+    expect(warning(['O1', 'IF[#1EQ0]GOTO90', 'M30'], FANUC)).toEqual([{ kind: 'afterProgramEnd', line: 3 }]);
+    expect(warning(['O1000', 'IF [V1 EQ 0] N90', 'M02'], cpOf('okuma-osp'))).toEqual([{ kind: 'afterProgramEnd', line: 3 }]);
+  });
+
+  it('Fanuc: an IF with one statement behind THEN takes the ELSE or ENDIF right below it', () => {
+    expect(warning(['O1', 'IF[#1EQ0]THEN #3=0', 'M30'], FANUC)).toEqual([{ kind: 'afterProgramEnd', line: 3 }]);
+    expect(warning(['O1', 'IF[#1EQ0]THEN', 'IF[#2EQ0]THEN #3=0', 'ENDIF', 'M30', 'ENDIF'], FANUC)).toEqual([]);
+    expect(warning(['O1', 'IF[#1EQ0]THEN #3=0', 'ELSE', 'M30', 'ENDIF'], FANUC)).toEqual([]);
+    expect(warning(['O1', 'IF[#1EQ0]THEN', 'M30', 'ELSE #3=0', 'G1 X1'], FANUC)).toEqual([]);
+  });
+
+  it('is said to be unsure where the structures do not match, or the block has a skip mark', () => {
+    expect(warning(['PROC PART', 'RET', 'ENDIF', 'G1 X1'], SINU)).toEqual([{ kind: 'afterPossibleEnd', line: 2 }]);
+    expect(warning(['PROC PART', 'IF R1==0', 'RET', 'ENDLOOP', 'ENDIF'], SINU)).toEqual([{ kind: 'afterPossibleEnd', line: 3 }]);
+    expect(warning(['PROC PART', 'G1 X1', '/RET', 'G1 X2'], SINU)).toEqual([{ kind: 'afterPossibleEnd', line: 3 }]);
+    expect(warning(['PROC PART', 'RET', '/M17'], SINU)).toEqual([{ kind: 'afterProgramEnd', line: 2 }]);
+  });
+
+  it('a structure word in a comment or a string is none', () => {
+    expect(warning(['PROC PART', 'RET', 'MSG("X") ; ENDIF'], SINU)).toEqual([{ kind: 'afterProgramEnd', line: 2 }]);
+    expect(warning(['PROC PART', '; IF R1==0', 'RET', '; ENDIF'], SINU)).toEqual([{ kind: 'afterProgramEnd', line: 3 }]);
+  });
+
+  it('a conditional end in the file does not cut the program, the end behind it does', () => {
+    const doc = ['PROC PART', 'G1 X1', 'G1 X2', 'M17'];
+    const at = { where: 'cursor', line: 3, column: 1 } as const;
+    expect(warning(doc, SINU, at, ['IF R1==0', 'RET', 'ENDIF'])).toEqual([]);
+    expect(warning(doc, SINU, at, ['IF R1==0', 'RET', 'ENDIF', 'M17'])).toEqual([{ kind: 'programFrame', end: true, line: 6, text: 'M17' }]);
+    expect(warning(doc, SINU, at, ['RET', 'ENDIF'])).toEqual([{ kind: 'possibleEnd', line: 3, text: 'RET' }]);
+  });
+
+  it('an end that goes into an IF cuts the rest of its branch only', () => {
+    const doc = ['PROC PART', 'IF R1==0', 'G1 X1', 'ENDIF', 'G1 X2', 'M17'];
+    expect(warning(doc, SINU, { where: 'cursor', line: 4, column: 1 }, ['RET'])).toEqual([]);
+    expect(warning(doc, SINU, { where: 'cursor', line: 3, column: 1 }, ['RET'])).toEqual([{ kind: 'programFrame', end: true, line: 3, text: 'RET' }]);
+    // A loop that runs at least once hands the end on to the blocks behind it.
+    expect(warning(['PROC PART', 'LOOP', 'G1 X1', 'ENDLOOP', 'G1 X2'], SINU, { where: 'cursor', line: 4, column: 1 }, ['RET'])).toEqual([{ kind: 'programFrame', end: true, line: 4, text: 'RET' }]);
+  });
+});
+
 describe('Klartext: one program, consecutive numbers', () => {
   const KT = ['0 BEGIN PGM A MM', '1 L X+0 Y+0 FMAX', '2 L X+10', '3 L X+20', '4 END PGM A MM'];
 

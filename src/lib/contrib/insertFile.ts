@@ -89,10 +89,14 @@ function warningText(warning: InsertWarning): string {
   switch (warning.kind) {
     case 'afterProgramEnd':
       return t('insertFile.afterProgramEnd', { line: warning.line });
+    case 'afterPossibleEnd':
+      return t('insertFile.afterPossibleEnd', { line: warning.line });
     case 'afterTapeEnd':
       return t('insertFile.afterTapeEnd', { line: warning.line });
     case 'programFrame':
       return t(warning.end ? 'insertFile.programFrameEnd' : 'insertFile.programFrameStart', { line: warning.line, text: quoted(warning.text) });
+    case 'possibleEnd':
+      return t('insertFile.possibleEnd', { line: warning.line, text: quoted(warning.text) });
   }
 }
 

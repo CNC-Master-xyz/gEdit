@@ -196,7 +196,7 @@ describe('the commands', () => {
   it('every message the feature uses exists', () => {
     for (const key of [
       'category', 'group', 'insert', 'append', 'done_one', 'done_other', 'atLine', 'atLines', 'renumbered_one', 'renumbered_other',
-      'nulDropped_one', 'nulDropped_other', 'afterProgramEnd', 'noDocument', 'notAvailable', 'notReadable', 'unknownSize', 'tooLarge',
+      'nulDropped_one', 'nulDropped_other', 'afterProgramEnd', 'afterPossibleEnd', 'possibleEnd', 'noDocument', 'notAvailable', 'notReadable', 'unknownSize', 'tooLarge',
       'binary', 'empty', 'secondProgramStart', 'tooManyBelow', 'overflow', 'changed',
       'tapeMarksLeftOut_one', 'tapeMarksLeftOut_other', 'afterTapeEnd', 'programFrameStart', 'programFrameEnd', 'onlyTapeMarks',
       'secondProgram', 'programEndInFile', 'continuesAbove', 'continuesBelow',
@@ -446,8 +446,22 @@ describe('the program end', () => {
     await append.run(context);
     expect(lines().slice(-3)).toEqual(['N40 M30', 'N100 G1 Z-1', '%']);
     expect(last().text).toBe(
-      'Inserted 1 line from cut.nc at line 6. Undo takes it back. The program ends at line 5. The inserted blocks come after it and do not run unless they are called.',
+      'Inserted 1 line from cut.nc at line 6. Undo takes it back. The program ends at line 5. The inserted blocks come after it and do not run unless they are called or jumped to.',
     );
+    expect(last().error).toBe(true);
+  });
+
+  it('says that gEdit cannot tell, for an end behind a skip mark, above the insert and in the file (5f-15)', async () => {
+    open(['O1000', 'N10 G1 X1', '/N20 M30', 'N30 G1 X2'].join('\n'));
+    file('N100 G1 Z-1\n');
+    await append.run(context);
+    expect(last().text).toContain('The program may end at line 3: gEdit cannot tell');
+    expect(last().error).toBe(true);
+    open(PROGRAM.join('\n'));
+    file('/M30\n');
+    fake.cursor = { line: 3, column: 1 };
+    await insert.run(context);
+    expect(last().text).toContain('Line 3 (“/M30”) may end the program in the middle: gEdit cannot tell');
     expect(last().error).toBe(true);
   });
 

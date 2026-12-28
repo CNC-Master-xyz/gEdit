@@ -404,7 +404,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [ ] 5f-12 **The Tailwind prefix** (T215): the style sheet imports Tailwind without one.
 - [ ] 5f-13 **`--nc-tool` and `--nc-comment` are written twice** (T216): in the style sheet and in `core/grammar/roles.ts`; a test holds them equal.
 - [ ] 5f-14 **A warning level for the status bar:** it knows an error and a plain message only.
-- [ ] 5f-15 **Insert File and a conditional `RET`:** an end inside `IF` … `ENDIF` counts as the end of the program above.
+- [x] 5f-15 **Insert File and a conditional `RET`:** an end inside `IF` … `ENDIF` counts as the end of the program above. *Done 2026-12-28:* An end inside `IF` … `ENDIF` or a loop counts only for the blocks behind it in the same branch (Sinumerik, Fagor, Fanuc and its children, the loops of Okuma), and where the structures do not match or the block has a skip mark the status bar says that gEdit cannot tell.
 - [ ] 5f-16 **Completion writes every required word of an entry,** also the words that belong to another block of the cycle.
 - [ ] 5f-17 **Machines, an extra axis can be named like a reserved Siemens word** (`AP`, `RP`, `TURN`, `POS`, `POSA`): the clash list does not have them (NC-6 of P4h).
 - [x] 5f-18 **`@lucide/svelte`:** the icons still come from `lucide-svelte`. The dependency may be downloaded and the imports moved (the owner's answer 5.0-12). *Done 2026-12-28:* Every icon comes from `@lucide/svelte` 1.96.0, `lucide-svelte` and the `asIcon()` cast are gone, and the licence list is written again.

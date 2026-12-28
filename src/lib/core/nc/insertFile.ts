@@ -9,7 +9,8 @@
 //   above or on the program's first lines (a leading `%`, the program-start line `O1000`, `%_N_…_MPF`,
 //   `$NAME.MIN%`, `BEGIN PGM`): the lines go below them, unless the file starts a program of its own, which
 //   then goes in front of the program-start line.
-// - What the status bar warns of (the insert goes ahead): below the program end, below the `%` that ends the
+// - What the status bar warns of (the insert goes ahead): below the program end (`programEnds.ts` tells which one
+//   counts, a `RET` inside `IF` … `ENDIF` does not), below the `%` that ends the
 //   tape, a program start or end of the file that lands where blocks of the program follow.
 // - What is refused: a block of the file that would join a block of the document (a last line with `~`, a
 //   first line with Okuma's `$`); with one program per file (Klartext) a program start or end in the file.
@@ -32,6 +33,7 @@ import {
   type NumberEdit,
 } from './blockNumbering';
 import { maskComments } from './mask';
+import { programEnds, runsOnce, structureReader, type ProgramEnd } from './programEnds';
 import { blockNumberOf } from './tokenizer';
 
 export interface InsertRequest {
@@ -77,13 +79,17 @@ export type InsertRefusal =
 export type InsertWarning =
   /** The nearest program end above the inserted lines, with no program start between. */
   | { kind: 'afterProgramEnd'; line: number }
+  /** The same, for an end that gEdit cannot tell to be one on every way (a skipped block, `IF` and `ENDIF` that do not match). */
+  | { kind: 'afterPossibleEnd'; line: number }
   /** The lone `%` that ends the tape, above the inserted lines: the control reads nothing behind it. */
   | { kind: 'afterTapeEnd'; line: number }
   /**
    * An inserted line starts (`end: false`) or ends (`end: true`) a program, and blocks of the program follow the
    * inserted lines. `text` is that line.
    */
-  | { kind: 'programFrame'; end: boolean; line: number; text: string };
+  | { kind: 'programFrame'; end: boolean; line: number; text: string }
+  /** An inserted line may end the program (see `afterPossibleEnd`), and blocks of the program follow the inserted lines. */
+  | { kind: 'possibleEnd'; line: number; text: string };
 
 export type InsertPlan =
   | {
@@ -141,17 +147,16 @@ function numberAbove(read: LineReader, beforeLine: number, cp: CompiledProfile):
 }
 
 /**
- * The program end the insertion point lies behind: walking up from the line above it, the first program
- * start means the insert is inside a program that has not ended; the first program end is the warning.
+ * The program end the insertion point lies behind: the nearest one above it with no program start between. An end
+ * that a condition decides about (`IF` … `RET` … `ENDIF`) is none (`programEnds`); a sure end goes before one that
+ * gEdit cannot tell.
  */
-function endedAbove(read: LineReader, beforeLine: number, cp: CompiledProfile): number | null {
+function endedAbove(read: LineReader, beforeLine: number, cp: CompiledProfile): ProgramEnd | null {
   if (cp.re.programEnd.length === 0) return null;
-  for (let line = beforeLine - 1; line >= 1; line--) {
-    const text = read(line);
-    if (isProgramStartLine(text, cp)) return null;
-    if (isProgramEndLine(text, cp)) return line;
-  }
-  return null;
+  let from = beforeLine;
+  while (from > 1 && !isProgramStartLine(read(from - 1), cp)) from--;
+  const ends = programEnds(read, from, beforeLine - 1, cp);
+  return ends.filter((end) => end.sure).at(-1) ?? ends.at(-1) ?? null;
 }
 
 /** `text` with the digits of `edit` replaced (the columns are 1-based UTF-16, as Monaco takes them). */
@@ -201,15 +206,19 @@ function programHead(read: LineReader, lineCount: number, cp: CompiledProfile): 
 /**
  * True when blocks of the program follow `beforeLine`: going down, a block comes before the next program
  * start (blank lines, comment lines and lone `%` lines are passed over). An inserted program start or end
- * then cuts the program.
+ * then cuts the program. `end`: a program end goes in, and it cuts only what runs behind it: inside an `IF` that is
+ * the rest of the branch, not the blocks from its `ELSE` or `ENDIF` on.
  */
-function blocksFollow(read: LineReader, lineCount: number, beforeLine: number, cp: CompiledProfile): boolean {
+function blocksFollow(read: LineReader, lineCount: number, beforeLine: number, end: boolean, cp: CompiledProfile): boolean {
+  const stepAt = structureReader(cp);
   for (let line = beforeLine; line <= lineCount; line++) {
     const text = read(line);
     if (text.trim() === '' || isLoneTapeMark(text, cp)) continue;
     if (isProgramHeadLine(text, cp)) return false;
     if (isBlankOrComment(text, cp)) continue;
-    return true;
+    const step = end ? stepAt(text) : null;
+    if (step === null || step.does === 'open') return true;
+    if (step.does === 'branch' || !runsOnce(step.kind)) return false;
   }
   return false;
 }
@@ -352,11 +361,16 @@ export function planInsert(request: InsertRequest, cp: CompiledProfile): InsertP
   } else if (!ownProgram) {
     // A program of the file's own after the end of the one above is what a file of several programs holds.
     const ended = endedAbove(read, beforeLine, cp);
-    if (ended !== null) warnings.push({ kind: 'afterProgramEnd', line: ended });
+    if (ended !== null) warnings.push({ kind: ended.sure ? 'afterProgramEnd' : 'afterPossibleEnd', line: ended.line });
   }
-  const frameAt = startAt >= 0 && (endAt < 0 || startAt < endAt) ? startAt : endAt;
-  if (frameAt >= 0 && blocksFollow(read, lineCount, beforeLine, cp)) {
-    warnings.push({ kind: 'programFrame', end: frameAt === endAt, line: beforeLine + frameAt, text: lines[frameAt] });
+  // The first end of the file that is one for the blocks behind the file: not `RET` inside a closed `IF`.
+  const ends = programEnds((line) => lines[line - 1] ?? '', 1, count, cp);
+  const fileEnd = ends.find((end) => end.sure) ?? ends.at(0);
+  const cutAt = fileEnd === undefined ? -1 : fileEnd.line - 1;
+  const frameAt = startAt >= 0 && (cutAt < 0 || startAt < cutAt) ? startAt : cutAt;
+  if (frameAt >= 0 && blocksFollow(read, lineCount, beforeLine, frameAt === cutAt, cp)) {
+    const at = { line: beforeLine + frameAt, text: lines[frameAt] };
+    warnings.push(frameAt === cutAt && fileEnd?.sure === false ? { kind: 'possibleEnd', ...at } : { kind: 'programFrame', end: frameAt === cutAt, ...at });
   }
   return { ok: true, beforeLine, lines: text, numberEdits, renumbered, tapeMarksLeftOut, warnings };
 }
