@@ -16,6 +16,7 @@ use std::rc::Rc;
 
 use crate::block;
 use crate::code_entry::{params_of, CodeEntries, Sets};
+use crate::control_names::{control_name, is_action_word, ControlName};
 use crate::data_entry::DataEntry;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom;
@@ -2084,18 +2085,31 @@ impl<'a> Run<'a> {
         if modal::program_start_of(&block.lines[0].text(), self.cp).is_some() {
             return false;
         }
+        // `WRITE(…)`, `GOTOS`: statements of the control, written like a call, and nothing else.
+        let tokens = block.lines.iter().flat_map(|line| &line.tokens);
+        let mut names = tokens
+            .filter(|token| matches!(token.kind, Kind::Call | Kind::Unknown))
+            .map(|token| strip(token.address.as_deref().unwrap_or(&token.text)))
+            .peekable();
+        let statement = names.peek().is_some()
+            && names.all(|name| {
+                let known = control_name(name, self.cp);
+                is_action_word(name, self.cp)
+                    || matches!(known, ControlName::Setting | ControlName::Action)
+            });
         block
             .entries
             .iter()
             .any(|(entry, _, _)| interp.entries.of(entry).calls_addressed())
-            || block.calls.iter().any(|(entry, _)| entry.is_none())
-            || block.lines.iter().any(|line| {
-                geom::text_calls(
-                    &lex::mask_comments(&line.text(), self.cp),
-                    &self.call_rules,
-                    interp,
-                )
-            })
+            || !statement && block.calls.iter().any(|(entry, _)| entry.is_none())
+            || !statement
+                && block.lines.iter().any(|line| {
+                    geom::text_calls(
+                        &lex::mask_comments(&line.text(), self.cp),
+                        &self.call_rules,
+                        interp,
+                    )
+                })
     }
 
     /// Whether the lines above the selection leave the tool axis at a level they wrote.
