@@ -314,6 +314,7 @@ describe('what the HTML shows', () => {
       'machine-position',
       'motion-unknown',
       'axis-unknown',
+      'corner',
       'vector',
     ]) {
       expect(reasonLabel(id), id).not.toBe(id);

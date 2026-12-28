@@ -51,6 +51,7 @@ mod brother_blocks;
 pub mod channels;
 pub mod code_entry;
 pub mod commands;
+pub mod corner;
 pub mod cycles;
 pub mod data_entry;
 pub mod decimal;

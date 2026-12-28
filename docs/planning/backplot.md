@@ -39,7 +39,7 @@ Defaults taken by the builder, open to the owner's review:
 - The Tauri command is `backplot_compute`. It returns one JSON text.
 - There is **no Python oracle**: nothing Python ever drew a backplot, so there is no result to compare with. The crate is the only implementation.
 - It is tested in the crate (`tests/backplot.rs`) with programs and expected segments, notes and not-drawn lists; in TypeScript, the camera, picking, the link with the editor, the caliper and the drawing are unit tests of `src/lib/core/backplot`.
-- Reasons for not drawing are the reasons the tracker gives for a position it does not know (`expression`, `frame`, `called-program`, `multi-pass`, `cycle`, `arc`, `repeat` and others), plus `machine-position`, `motion-unknown`, `start-unknown`, `axis-unknown` and `vector`.
+- Reasons for not drawing are the reasons the tracker gives for a position it does not know (`expression`, `frame`, `called-program`, `multi-pass`, `cycle`, `arc`, `repeat` and others), plus `machine-position`, `motion-unknown`, `start-unknown`, `axis-unknown`, `corner` (a rounding or a chamfer, module `corner.rs`: the moves are drawn to the corner) and `vector`.
 - The tool vector from angles is `v = Rz(-C) · Ry(-B) · Rx(-A) · t` (`tool_vector_from_angles`). It assumes a table-table machine with A about X, B about Y and C about Z. It is marked *verify* and drawn differently.
 
 ## The data contract, in brief

@@ -69,6 +69,10 @@ view you are in leaves out for that reason. Switching the view may show them.
 
 - **As programmed.** With cutter or nose radius compensation on, the programmed contour is
   drawn, not the path of the tool centre.
+- **Roundings and chamfers at a corner** are not drawn: the moves go to the corner, as if the word
+  were not there. This is so for Klartext `RND` and `CHF`, Fanuc `,R` and `,C`, Sinumerik `RND=`,
+  `RNDM=`, `CHF=` and `CHR=`, Okuma `G75` and `G76` on a lathe, and the letters a lathe writes for
+  them. Each such block is listed under *Not drawn*; for `RNDM=` it is the block that switches it on.
 - **Rapids** are dashed. The **Rapids** button hides them.
 - **Arcs and helices** are drawn as true arcs.
 - **Drilling cycles** of a milling program are drawn as the moves they make: the approach, the
@@ -218,6 +222,7 @@ in the plot or on a row goes to the line in the comparison.
 | A move whose start is not known | For example the first moves of a program, before every axis has been written. |
 | A move with one axis not known | An axis is known at only one end of the move, for example the first Z move after `G28`, or `G43 Z25.` at the start of a program. |
 | A move whose kind is not known | The program does not say whether it is a rapid or a feed move. |
+| A rounding or a chamfer at a corner | The size stands in the program, but the plot shows a sharp corner. On a Fanuc lathe a `C` in a `G1` along one axis counts as a chamfer until the program moves a C axis. |
 | A cycle gEdit cannot write out | Not a drilling cycle of a milling program, or one that Expand Drilling Cycles refuses too. |
 
 ---

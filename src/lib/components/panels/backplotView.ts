@@ -477,6 +477,8 @@ export function reasonLabel(reason: string): string {
       return t('backplot.reason.motionUnknown');
     case 'axis-unknown':
       return t('backplot.reason.axisUnknown');
+    case 'corner':
+      return t('backplot.reason.corner');
     case 'vector':
       return t('backplot.reason.vector');
     default:

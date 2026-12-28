@@ -140,6 +140,7 @@ export default {
     machinePosition: 'A move in machine coordinates',
     motionUnknown: 'Rapid or feed move is not known',
     axisUnknown: 'An axis is not known at one end of the move',
+    corner: 'A rounding or a chamfer at a corner',
     vector: 'A tool vector that cannot be used',
   },
 

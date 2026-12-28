@@ -15,7 +15,8 @@
 //! or a feed move) is not known, an arc the tracker cannot compute, a move in machine
 //! coordinates (`G53`, `G28`, `M91`: out of scope), a cycle that is not a drilling cycle of a
 //! milling program or a single pass, one that [`cycles::holes_of`] refuses, a single pass
-//! whose end, start or taper is not known, and a subprogram call (calls are not
+//! whose end, start or taper is not known, a corner rounding or a chamfer ([`corner`]; the
+//! moves are drawn to the corner), and a subprogram call (calls are not
 //! followed in this version: the positions after one are not known until a block writes
 //! them).
 //!
@@ -29,6 +30,7 @@ use std::fmt::Write as _;
 use std::rc::Rc;
 
 use crate::code_entry::CodeEntries;
+use crate::corner;
 use crate::cycles::{self, Hole};
 use crate::decimal::{Context, Decimal};
 use crate::json::Json;
@@ -265,6 +267,8 @@ struct Walk<'a, 'o> {
     /// The last line that moved the tool or set its position.
     last_line: i64,
     tool: i64,
+    /// The program has moved a C axis.
+    c_axis: bool,
     contour_ahead: Option<(Decimal, Decimal)>,
     contour_end: Option<Decimal>,
     in_lap: bool,
@@ -323,6 +327,7 @@ impl<'a, 'o> Walk<'a, 'o> {
             called: None,
             last_line: 0,
             tool: -1,
+            c_axis: false,
             contour_ahead: None,
             contour_end: None,
             in_lap: false,
@@ -477,6 +482,7 @@ impl<'a, 'o> Walk<'a, 'o> {
         self.block(
             &step, number, &holes, &refusals, &start, &end, flags, &unwritten,
         );
+        self.corner(&step, number);
 
         // A call is not followed: where the called program leaves the tool is not known.
         if let Call::Lost(call) = self.walker.call(&step, number, false) {
@@ -953,6 +959,30 @@ impl<'a, 'o> Walk<'a, 'o> {
             return;
         }
         self.draw_move(step, number, start, end, flags, unwritten, motion, unclear);
+    }
+
+    /// Lists a rounding or a chamfer the block writes: its moves are drawn to the corner.
+    fn corner(&mut self, step: &Step<'a>, number: i64) {
+        let entries: Vec<&'a Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
+        let motion = self.walker.tracker.pass_motion(&entries);
+        let feeds = motion.is_some_and(|m| {
+            let sets = self.walker.tracker.entries.of(m).sets;
+            sets.text("motion") == Some("feed") && sets.get("path").is_null()
+        });
+        let block = corner::Block {
+            step,
+            motion,
+            straight_feed: feeds,
+            lathe: self.lathe,
+            runs_cycle: self.runs_cycle(step),
+            c_axis: self.c_axis,
+        };
+        match corner::left_out(&block) {
+            Some(detail) => self.not_drawn(number, "corner", detail),
+            None => {
+                self.c_axis = self.c_axis || step.reads.iter().any(|read| read.axis == "C");
+            }
+        }
     }
 
     /// Whether the block writes a length of the single pass `pass` (its taper `R`).

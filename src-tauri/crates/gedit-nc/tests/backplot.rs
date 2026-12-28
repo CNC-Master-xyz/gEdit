@@ -409,6 +409,106 @@ fn a_block_that_stays_where_the_tool_stands_has_a_point_and_no_segment() {
     );
 }
 
+/// 5c-28: a rounding or a chamfer at a corner is not drawn, and every block that writes one says
+/// so; the moves are drawn to the corner.
+#[test]
+fn a_rounding_or_a_chamfer_at_a_corner_is_listed() {
+    // The lines listed with the reason `corner`, and the words of their blocks.
+    let corners = |profile: &str, text: &str| -> Vec<(i64, String)> {
+        let out = run(profile, text);
+        let rows: Vec<(i64, String)> = out
+            .get("notDrawn")
+            .items()
+            .iter()
+            .filter(|row| row.get("reason").as_str() == Some("corner"))
+            .map(|row| {
+                let detail = row.get("detail").as_str().expect("a detail");
+                let (word, says) = detail.split_once(": ").expect("the word");
+                assert!(
+                    says.ends_with("the moves are drawn to the corner"),
+                    "{detail}"
+                );
+                (row.get("line").as_int().expect("a line"), word.to_string())
+            })
+            .collect();
+        rows
+    };
+    let rows = |rows: &[(i64, &str)]| -> Vec<(i64, String)> {
+        rows.iter().map(|(l, w)| (*l, w.to_string())).collect()
+    };
+    let text = concat!(
+        "BEGIN PGM A MM\nTOOL CALL 1 Z S1000\nL X+0 Y+0 Z+5 R0 FMAX\n",
+        "L X+20 F100\nRND R5\nL Y+20\nRND5\nL X+0\nCHF 2\nL Y+0\nCHF2 F50\nL X+10\n",
+        "END PGM A MM\n",
+    );
+    assert_eq!(
+        corners("heidenhain-klartext", text),
+        rows(&[(5, "RND R5"), (7, "RND5"), (9, "CHF 2"), (11, "CHF2 F50")])
+    );
+    // The moves on both sides meet in the corner.
+    let out = run("heidenhain-klartext", text);
+    let found = segs(&out);
+    assert_eq!(found[0], s(4, 3, 1, 0, p(0.0, 0.0, 5.0), p(20.0, 0.0, 5.0)));
+    assert_eq!(
+        found[1],
+        s(6, 4, 1, 0, p(20.0, 0.0, 5.0), p(20.0, 20.0, 5.0))
+    );
+    // `,R` and `,C`; one of 0 is none, a variable may be one.
+    let comma = "G17 G90\nG0 X0. Y0. Z5.\nG1 X10. ,R2. F100.\nY10. ,C1.\nX20. ,R0\nM30\n";
+    for profile in [MILL, "haas", "brother", "mazak"] {
+        assert_eq!(
+            corners(profile, comma),
+            rows(&[(3, ",R2."), (4, ",C1.")]),
+            "{profile}"
+        );
+    }
+    assert_eq!(
+        corners(MILL, "G17 G90\nG0 X0. Y0. Z5.\nG1 X10. ,R#1 F100.\nM30\n"),
+        rows(&[(3, ",R#1")])
+    );
+    // Mazak: `,R1` of a tapping cycle asks for synchronous tapping.
+    let tap = "G17 G90\nG0 X0. Y0. Z5.\nG84 X20. Y0. Z-5. R2. F100. ,R1\nG80\nM30\n";
+    assert_eq!(corners("mazak", tap), rows(&[]));
+    // A lathe writes them with plain letters too, in a move along one axis.
+    let turning = concat!(
+        "G0 X50. Z5.\nG1 X40. K-1. F0.2\nZ-20. R3.\nX60. ,R1.\nZ-30. C2.\n",
+        "X70. Z-40.\nG0 C0.\nG1 Z-50. C30.\nM30\n",
+    );
+    assert_eq!(
+        corners(LATHE, turning),
+        rows(&[(2, "K-1."), (3, "R3."), (4, ",R1."), (5, "C2.")])
+    );
+    assert_eq!(
+        corners("mazak-t", turning),
+        rows(&[(2, "K-1."), (3, "R3."), (4, ",R1.")])
+    );
+    assert_eq!(
+        corners(
+            "okuma-osp",
+            "G0 X50 Z5\nG75 G1 X40 L-2 F0.2\nG76 G1 Z-20 L2\nG1 X60\nM2\n"
+        ),
+        rows(&[(2, "G75 L-2"), (3, "G76 L2")])
+    );
+    assert_eq!(
+        corners(
+            "okuma-osp-mill",
+            "G17 G90\nG0 X0 Y0 Z5\nCHFR G1 X10 R2 F100\nY10\nM2\n"
+        ),
+        rows(&[(3, "CHFR")])
+    );
+    // Sinumerik: RNDM holds, so only the block that switches it on has a row.
+    assert_eq!(
+        corners(
+            "sinumerik-mill/preset-calculator",
+            concat!(
+                "G17 G90 G710\nG0 X0 Y0 Z5\nG1 X10 RND=2 F100\nY10 CHF=1\nX20 CHR=R1\n",
+                "RNDM=2\nY20\nX30 RNDM=0\nX40 RND=0\nM30\n",
+            )
+        ),
+        rows(&[(3, "RND=2"), (4, "CHF=1"), (5, "CHR=R1"), (6, "RNDM=2")])
+    );
+}
+
 #[test]
 fn a_variable_is_not_drawn_and_says_why() {
     let out = run(
