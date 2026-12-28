@@ -58,7 +58,8 @@ const BY_HAND = [
   'G832', 'G840', 'G841', 'G842', 'G850', 'G851', 'G852', 'G860', 'G861', 'G862', 'G870', 'G871', 'G872', 'G880', 'G883', 'G892',
   'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
   // 5h-31: probing (640z p.631-892) and the camera (640z p.817-824).
-  'G400', 'G401', 'G402', 'G403', 'G404', 'G405', 'G1410', 'G1411', 'G1420',
+  'G400', 'G401', 'G402', 'G403', 'G404', 'G405', 'G408', 'G409', 'G410', 'G411', 'G412', 'G413', 'G414', 'G415', 'G416', 'G417', 'G418',
+  'G419', 'G1410', 'G1411', 'G1420',
 ];
 
 /** Words an older generation does not have, so the hover must not call them required. */
@@ -494,5 +495,23 @@ describe('5h-31: the probing cycles', () => {
     // p.615: these three may run with a datum shift and a rotation in force, the 4xx cycles may not.
     expect(entry('G1410').description).toContain('G28 and G72 have to be off');
     expect(entry('G400').description).toContain('G53, G54, G28, G72 and G73 have to be off');
+  });
+
+  it('datum: say which table takes it, and when it becomes active (640z p.672-724)', () => {
+    const DATUM = PROBING.filter((e) => /^G4(0[89]|1\d)$/.test(e.code));
+    expect(DATUM.map((e) => e.code)).toEqual(['G408', 'G409', 'G410', 'G411', 'G412', 'G413', 'G414', 'G415', 'G416', 'G417', 'G418', 'G419']);
+    for (const e of DATUM) {
+      expect(label(e.code, 'Q303'), e.code).toMatch(/0 datum table, 1 preset table, in machine coordinates/);
+      expect(param(e.code, 'Q305'), e.code).toMatchObject({ min: 0, max: 9999 });
+      expect(label(e.code, 'Q305'), e.code).toMatch(/copies the active preset into line 0 and makes that one active/);
+      expect(e.description, e.code).toContain('needs G247');
+      // p.672 lets a rotation (G73) stay on, the page of each cycle does not: the text leaves the question open.
+      expect(e.description, e.code).not.toContain('G73');
+    }
+    // p.719, 723: the slot and the ridge have no -1, and only the slot has the way between its two points.
+    expect([param('G408', 'Q303')?.min, param('G409', 'Q303')?.min, param('G410', 'Q303')?.min]).toEqual([0, 0, -1]);
+    expect([param('G408', 'Q301')?.max, param('G409', 'Q301')]).toEqual([1, undefined]);
+    // p.707, 714: one axis only, so no second new value.
+    for (const code of ['G417', 'G419']) expect([param(code, 'Q333') !== undefined, param(code, 'Q331'), param(code, 'Q381')], code).toEqual([true, undefined, undefined]);
   });
 });
