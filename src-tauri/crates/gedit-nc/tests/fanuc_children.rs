@@ -930,6 +930,18 @@ fn a_straight_move_with_a_repeat_count_ends_nowhere_known() {
     assert_eq!(time(&haas, &road).feed_length(), "5.00");
     let turned = haas.rotate(&road, 4);
     assert_eq!(turned.findings(), ["4 position-unknown"]);
+    // Mirror needs the X as well: `Y5.` alone would cut at the X that was not mirrored (5a-34).
+    for block in [
+        "G91 G1 X10. L3 F100.",
+        "G91 G1 X10. L0 F100.",
+        "G1 X10. L#1 F100.",
+        "G1 X10. L0 F100.",
+    ] {
+        let text = |value: &str| Json::Str(value.to_string());
+        let about = [("about", text("y-axis")), ("px", text("0")), ("py", text("0"))];
+        let mirrored = haas.run("mirror", &about, &program(block), Some((4, 5)));
+        mirrored.refused(&["4 position-unknown"]);
+    }
 
     let lines: Vec<String> = road.iter().map(|line| line.to_string()).collect();
     let plot = backplot::compute(&haas.context(&[], &road, None), &lines).expect("a backplot");
