@@ -736,15 +736,21 @@ modal call. A condition is not worked out: both ways count. The limits:
   `CALL PGM`, `CALL SELECTED PGM`, a Sinumerik `L100` or the name of a subprogram). Behind such a
   call nothing is said about the spindle, the cancelled tool offset, the modal cycle, the defined
   cycle and the speed clamp until the program sets them again, unless the call itself can be
-  skipped (`/M98 P100`). A word of the control (`WORKPIECE`, `GROUP_BEGIN`) is no such call, and
+  skipped (`/M98 P100`). On a Fagor a call that can be skipped counts like any other. A word of the control (`WORKPIECE`, `GROUP_BEGIN`) is no such call, and
   `SEL PGM` runs nothing yet. Radius and length compensation, frames, tool centre point control
   and a modal call (`MCALL`) are taken as the program left them.
 - A call that does not say which program it runs (`M98 P#1`) may run any program in the file. Such a
   program is checked as one that is started by itself too, so a finding in it stays.
-- Some branches are not followed: `$IF`, `$GOTO` and the loops of a Fagor, and `IF … THEN` over
-  several blocks with `ELSE` and `ENDIF`, `LGOTO` and `LBL[…]` of a Fanuc. A program with one of
-  these is checked as it is written, from top to bottom. The same holds for a program with so many
-  calls that following them would take too long.
+- Some branches and calls are not followed. A program with one of these is checked as it is written,
+  from top to bottom:
+  - Fagor: `$IF`, `$GOTO`, the loops, and a part called with `LL` or `#CALL`
+  - Fanuc: `IF … THEN` over several blocks with `ELSE` and `ENDIF`, `LGOTO` and `LBL[…]`
+  - Fanuc and Mazak: `M98 P2 Q#1` or `M98 P2 H#1`, where the program or the block it starts at is a
+    variable
+  - Okuma: `WHILE […] DO1` … `END1`
+  - Sinumerik: `GOTOS`, `EXECSTRING`, and `CALL BLOCK` with labels that are not in the file
+
+  The same holds for a program with so many calls that following them would take too long.
 - For a frame or a code in force it is only asked whether a run comes from a line that switches it
   on. Whether another way cancels it in between is not checked, so such a finding may stay without
   need.

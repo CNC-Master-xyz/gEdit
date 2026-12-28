@@ -567,6 +567,9 @@ impl Program {
         let mut optional: Vec<usize> = Vec::new();
         let mut jumps: HashSet<usize> = HashSet::new();
         let mut parts: Vec<usize> = Vec::new();
+        // The labels in the text, and the parts between two labels that a block calls.
+        let mut labels: HashSet<String> = HashSet::new();
+        let mut called_parts = Vec::new();
         let moves_only = MovesOnly::of(cp, axes);
         let mut state: Option<LineState> = None;
         let mut index = 0;
@@ -612,6 +615,14 @@ impl Program {
                 if signs.unread(&line, &masked) {
                     return None;
                 }
+                match signs.part_of(&line) {
+                    Some(part) => called_parts.push(part),
+                    None if signs.names => {
+                        let label = line.tokens.iter().filter(|t| t.kind == Kind::Label);
+                        labels.extend(label.map(name_of_label));
+                    }
+                    None => {}
+                }
                 if signs.may_repeat(&line, &masked) {
                     repeats.insert(node);
                 }
@@ -654,6 +665,16 @@ impl Program {
         // `SEL PGM` runs nothing yet. Where it names a program of this file, the ways lead through
         // that one here and not at the block that runs it.
         if selected.iter().any(|node| !ways.bodies(*node).is_empty()) {
+            return None;
+        }
+        // `CALL BLOCK START TO ENDE` with the labels in variables runs a part of this program, and
+        // nobody knows which (840D sl NC programming, SW 4.94, p. 531-532).
+        let alone = ways.programs().len() < 2;
+        let here = |label: &Option<String>| label.as_ref().is_some_and(|l| labels.contains(l));
+        let lost = |(part, elsewhere): &([Option<String>; 2], bool)| {
+            !part.iter().all(here) && !(*elsewhere && alone)
+        };
+        if called_parts.iter().any(lost) {
             return None;
         }
         inside.extend(selected);
@@ -706,8 +727,8 @@ struct Signs {
     percent: bool,
     /// `L5` runs a part of this program (Heidenhain DIN/ISO).
     labels: bool,
-    /// The branches, loops and jumps the ways do not read.
-    branch: Regex,
+    /// The branches, loops, jumps and calls the ways do not read.
+    branch: Vec<Regex>,
 }
 
 impl Signs {
@@ -715,11 +736,12 @@ impl Signs {
         let syntax = cp.profile.get("syntax");
         let names = syntax.get("calls").is_true();
         let words = syntax.get("keywords").items().iter();
-        let klartext = words.filter_map(Json::as_str).any(|word| word == "SEL PGM");
+        let has = |name: &str| words.clone().any(|word| word.as_str() == Some(name));
+        let klartext = has("SEL PGM");
         // Fagor leaves the positions unread too, and its `L NAME` runs another file.
         let fagor = syntax.get("statements").as_str().is_some();
         let percent = crate::run::positions_unread(&cp.profile);
-        let branch = if names {
+        let mut branch = vec![if names {
             // Back to the start of the program, and a text that is run as a block (840D sl NC
             // programming, SW 4.94, p. 1241-1275).
             r"(?<![A-Z_$])(?:GOTOS|EXECSTRING)(?![A-Z0-9_])"
@@ -732,7 +754,23 @@ impl Signs {
                 r"|\$(?:CONTINUE|ENDFOR|WHILE|ENDWHILE|DO|ENDDO)(?![A-Z0-9_])",
                 r"|#(?:RPT|ABORT|EXBLK)(?![A-Z0-9_])",
             )
-        };
+        }];
+        if fagor {
+            // A call of a part (`LL NAME`, `#CALL`): what it leaves in force is not read.
+            branch.push(r"(?<![A-Z0-9_.$#])LL(?![A-Z0-9_])|#[PM]?CALL(?![A-Z0-9_])");
+        }
+        if !names && !klartext && !percent && !has("WHILE") {
+            // Okuma: `WHILE [V1 LT 5] DO1` ... `END1` (OSP-P300, LG32-164-R30, p. 655-660).
+            branch.push(r"(?<![A-Z_])(?:WHILE(?![A-Z0-9_])|(?:DO|END)\s*\d)");
+        }
+        if !names && !klartext && !percent {
+            // Fanuc `M98 P2 Q#1`, Mazak `M98 P2 H#1`: one of the program and the block it starts at
+            // is not known (30i-B, B-64484EN, p. 332-333).
+            branch.push(concat!(
+                r"^(?=.*(?<![A-Z])M\s*0*98(?!\d))(?=.*(?<![A-Z])[QH]\s*[\d#\[])",
+                r".*(?<![A-Z])[PQH]\s*[#\[]",
+            ));
+        }
         let flags = Flags {
             ignore_case: true,
             ecma: false,
@@ -742,7 +780,10 @@ impl Signs {
             klartext,
             percent,
             labels: percent && !fagor,
-            branch: Regex::new(branch, flags).expect("the words of a branch"),
+            branch: branch
+                .into_iter()
+                .map(|words| Regex::new(words, flags).expect("the words of a branch"))
+                .collect(),
         }
     }
 
@@ -753,7 +794,33 @@ impl Signs {
             Kind::Word => t.value.is_none(),
             _ => true,
         });
-        may && self.branch.search(masked).is_some()
+        may && self
+            .branch
+            .iter()
+            .any(|branch| branch.search(masked).is_some())
+    }
+
+    /// The labels a `CALL BLOCK` names, and whether it names the program they stand in; `None` for
+    /// any other line.
+    fn part_of(&self, line: &BlockLine) -> Option<([Option<String>; 2], bool)> {
+        let named = |name: &str| {
+            let mut tokens = line.tokens.iter();
+            tokens.position(|t| {
+                t.address
+                    .as_deref()
+                    .is_some_and(|a| a.eq_ignore_ascii_case(name))
+            })
+        };
+        let at =
+            named("BLOCK").filter(|at| self.names && named("CALL").is_some_and(|c| c < *at))?;
+        let mut labels = line.tokens[at + 1..].iter();
+        let mut label = || {
+            labels
+                .find(|t| matches!(t.kind, Kind::Unknown | Kind::Label))
+                .map(name_of_label)
+        };
+        let program = line.tokens[..at].iter().any(|t| t.kind == Kind::String);
+        Some(([label(), label()], program))
     }
 
     /// Whether a call in the line may run several times: `M98 P2 L3`, `M98 P30100`, `SUB1 P3`,
@@ -770,7 +837,13 @@ impl Signs {
                 _ => false,
             }
         };
-        line.tokens.iter().any(word) || self.labels && masked.contains(&',')
+        // `L5,0` runs it once.
+        let more = |at: usize| {
+            let mut times = masked[at + 1..].iter().skip_while(|c| c.is_whitespace());
+            times.find(|c| **c != '0').is_some_and(char::is_ascii_digit)
+        };
+        let comma = masked.iter().position(|c| *c == ',');
+        line.tokens.iter().any(word) || self.labels && comma.is_some_and(more)
     }
 
     /// What the first line of a block runs; `None` where the ways say it, or where it is no call.
@@ -854,6 +927,11 @@ impl Signs {
         let known = line.written.iter().any(|(_, kind)| *kind == Kind::Call);
         !known && !crate::sinumerik_words::is_word(&name)
     }
+}
+
+fn name_of_label(token: &Token) -> String {
+    let text = lex::py_strip(&token.text).trim_end_matches(':');
+    lex::py_strip(text).to_uppercase()
 }
 
 /// Lines that only move the axes (`N20 G1 X10. Y-5. F100.`): most of a program, and nothing of them

@@ -788,6 +788,149 @@ fn a_program_with_a_branch_that_is_not_read_is_judged_as_written() {
     assert_eq!(spindle(MILL, &label), ["11 spindleOff"]);
 }
 
+/// Fagor: what a part leaves in force that `LL` or `#CALL` runs is not read, also where another call
+/// in the file is.
+#[test]
+fn a_called_part_of_a_fagor_is_judged_as_written() {
+    for call in ["LL BOHREN", "#CALL BOHREN", "#PCALL BOHREN"] {
+        let program = [
+            "%L BOHREN",
+            "G99 G81 Z5 I-10",
+            "X10 Y10",
+            "#RET",
+            "%TEIL",
+            "T1 M6",
+            "S1000 M3",
+            call,
+            "T2 M6",
+            "S1000 M3",
+            "G80",
+            "L KONTUR",
+            "M30",
+        ];
+        let found = found_in("fagor-8065", &["toolChangeInCycle"], &program, None);
+        assert!(
+            found.contains(&"9 toolChangeInCycle".to_string()),
+            "{call}: {found:?}"
+        );
+    }
+}
+
+/// `CALL BLOCK` without a program runs a part of this one (840D sl NC programming, SW 4.94,
+/// p. 531-532). With the labels in variables nobody knows which.
+#[test]
+fn a_called_part_with_its_labels_in_variables_is_judged_as_written() {
+    let program = |call: &'static str| {
+        [
+            "DEF STRING[20] STARTLABEL, ENDLABEL",
+            "G97 S1000 M3",
+            "G1 X1 F100",
+            "STARTLABEL=\"LABEL_1\" ENDLABEL=\"LABEL_2\"",
+            call,
+            "M30",
+            "LABEL_1: G0 X5",
+            "M5",
+            "G1 X20 F100",
+            "S1000 M3",
+            "LABEL_2: G0 X7",
+            "M30",
+        ]
+    };
+    for call in [
+        "CALL BLOCK STARTLABEL TO ENDLABEL",
+        "CALL BLOCK LABEL_1 TO LABEL_2",
+    ] {
+        assert_eq!(
+            spindle(SINUMERIK, &program(call)),
+            ["9 spindleOff"],
+            "{call}"
+        );
+    }
+    let behind = |call: &'static str| ["M5", call, "G1 X5 F100", "S1000 M3", "M30"];
+    let part = behind("CALL BLOCK STARTLABEL TO ENDLABEL");
+    assert_eq!(spindle(SINUMERIK, &part), ["3 spindleOff"]);
+    // The part of another program.
+    let other = behind("CALL \"KONTUR\" BLOCK LABEL_1 TO LABEL_2");
+    assert_eq!(spindle(SINUMERIK, &other), NONE);
+}
+
+/// `Q` (Mazak: `H`) starts the called program at a block (30i-B, B-64484EN, p. 332-333).
+#[test]
+fn a_call_with_half_a_target_is_judged_as_written() {
+    let program = |call: &'static str| {
+        [
+            "O1",
+            "S1000 M3",
+            "G3 X10. R5. F100.",
+            "#1=100",
+            call,
+            "M30",
+            "O2",
+            "G0 X1.",
+            "M99",
+            "N100 M5",
+            "G1 X20. F100.",
+            "S1000 M3",
+            "M99",
+        ]
+    };
+    for (dialect, call) in [
+        (MILL, "M98 P2 Q#1"),
+        (MILL, "M98 P#1 Q100"),
+        (MILL, "M98 P2 Q100"),
+        ("mazak", "M98 P2 H#1"),
+        ("mazak", "M98 P2 H100"),
+    ] {
+        assert_eq!(
+            spindle(dialect, &program(call)),
+            ["11 spindleOff"],
+            "{dialect} {call}"
+        );
+    }
+    // No run comes to the block without the `Q`.
+    assert_eq!(spindle(MILL, &program("M98 P2")), NONE);
+}
+
+/// `WHILE [..] DO1` ... `END1` of an Okuma (OSP-P300, LG32-164-R30, p. 655-660).
+#[test]
+fn an_okuma_loop_is_judged_as_written() {
+    for dialect in ["okuma-osp", "okuma-osp-mill"] {
+        let program = [
+            "S1000 M3",
+            "G1 X10 F0.2",
+            "M5",
+            "WHILE [V1 LT 5] DO1",
+            "GOTO N90",
+            "END1",
+            "G1 X20 F0.2",
+            "N90 M02",
+        ];
+        assert_eq!(spindle(dialect, &program), ["7 spindleOff"], "{dialect}");
+    }
+}
+
+/// `L3,0` runs the part once, `L3,1` twice.
+#[test]
+fn a_part_that_runs_once_is_not_entered_with_what_it_left() {
+    let program = |call: &'static str| {
+        [
+            "%T G71 *",
+            "T1 G17 S1000 *",
+            "M03 *",
+            call,
+            "M30 *",
+            "G98 L3 *",
+            "G01 X+13 F100 *",
+            "M05 *",
+            "G98 L0 *",
+            "N99999999 %T G71 *",
+        ]
+    };
+    let of = |call| spindle("heidenhain-iso", &program(call));
+    assert_eq!(of("L3,0 *"), NONE);
+    assert_eq!(of("L3 *"), NONE);
+}
+
 /// A program nothing else comes to runs when it is chosen.
 #[test]
 fn a_program_that_only_calls_itself_is_a_start_too() {
