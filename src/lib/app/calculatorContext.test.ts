@@ -69,7 +69,8 @@ describe('the state at the cursor', () => {
     expect(read(at(2, { text: 'G21 G90 G94 G97 S800 M3\nM19 S90' }))).toEqual({ speed: '800' });
   });
 
-  it('does not take a feed after a Sinumerik G70 on a metric machine (5b-15)', () => {
+  it('goes on refusing a feed where a Sinumerik G70 leaves F and the positions in different units', () => {
+    // As before 5b-15; the units the feed is read in are proven in `feedInch.test.ts`.
     const sinumerik = (text: string) => at(2, { profile: 'sinumerik-mill', text });
     expect(read(sinumerik('G90 G94 F500\nG71 X1'))).toEqual({ 'feed-per-min': '500' });
     expect(read(sinumerik('G90 G94 F500\nG70 X1'))).toEqual({});
