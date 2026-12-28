@@ -545,7 +545,7 @@ fn a_word_of_the_control_is_no_call() {
         "G64 ADIS=1",
         "TANGON(C,0)",
         "UPATH",
-        "CYCLE97(1)",
+        "CYCLE9999(1)",
         "MCALL CYCLE81(1,2,3)",
         "MACHINE_A=1",
         "EXTERN SUB1(REAL)",
@@ -885,16 +885,15 @@ fn a_modal_call_stays_in_force_behind_a_program_of_another_file() {
         "MCALL CYCLE81(10,0,2,-20)",
         "LOCHBILD",
         "WERKZEUG2",
-        "MCALL",
         "M30",
         "%_N_WERKZEUG2_SPF",
         "T2 M6",
         "M17",
     ];
-    assert_eq!(check(&below), ["11 toolChangeInCycle"]);
+    assert_eq!(check(&below), ["10 toolChangeInCycle"]);
     let mut here = below;
     here[6] = "T2 M6";
-    here[10] = "G0 Z100";
+    here[9] = "G0 Z100";
     assert_eq!(check(&here), ["7 toolChangeInCycle"]);
 }
 
@@ -903,10 +902,51 @@ fn a_modal_call_stays_in_force_behind_a_program_of_another_file() {
 fn a_finding_that_goes_takes_no_place_in_the_list() {
     let mut program = vec!["O0001", "T1 M6", "S1000 M3", "G1 X1. F100.", "GOTO 10"];
     for _ in 0..10_050 {
-        program.extend(["G41 D1", "G28 Z0.", "G40"]);
+        program.extend(["G41 D1", "G31 X10. F10", "G40"]);
     }
     let first = program.len() as i64;
-    program.extend(["N10 G41 D1", "G28 Z0.", "G40", "M30"]);
+    program.extend(["N10 G41 D1", "G31 X10. F10", "G40", "M30"]);
     let found = conflicts(MILL, &program);
     assert_eq!(found, [format!("{} stateConflicts", first + 2)]);
+}
+
+/// A definition the code data does not describe replaces the cycle before it where a run comes to
+/// it, and one nobody knows says nothing.
+#[test]
+fn a_cycle_without_data_replaces_the_one_before_it() {
+    let program = |jump: &'static str, definition: &'static str, call: &'static str| {
+        [
+            "0 BEGIN PGM A MM",
+            "1 TOOL CALL 1 Z S1000",
+            "2 M3",
+            "3 L X+1 F100",
+            "4 M5",
+            // It starts the spindle itself.
+            "5 CYCL DEF 207 RIGID TAPPING NEW ~ Q200=+2 ~ Q201=-20 ~ Q239=+1",
+            jump,
+            definition,
+            "8 LBL 1",
+            call,
+            "10 M30",
+            "11 END PGM A MM",
+        ]
+    };
+    let turning = "7 CYCL DEF 272 OCM ROUGHING ~ Q202=+1";
+    for jump in ["6 FN 9: IF +Q1 EQU +0 GOTO LBL 1", "6 L Z+100 FMAX"] {
+        let calls = |definition| spindle(KLARTEXT, &program(jump, definition, "9 CYCL CALL"));
+        assert_eq!(calls(turning), ["10 spindleOff"], "{jump}");
+        assert_eq!(calls("7 CYCL DEF 892 CHECK IMBALANCE"), NONE, "{jump}");
+        assert_eq!(calls("7 L Z+99 FMAX"), NONE, "{jump}");
+    }
+    // With no cycle before it, 272 defines one, and a jump over it does not.
+    let undefined = |jump: &'static str, definition: &'static str| {
+        let mut program = program(jump, definition, "9 CYCL CALL M3");
+        program[5] = "5 L Z+98 FMAX";
+        found_in(KLARTEXT, &["cycleUndefined"], &program, None)
+    };
+    assert_eq!(undefined("6 L Z+100 FMAX", turning), NONE);
+    assert_eq!(
+        undefined("6 L Z+100 FMAX", "7 L Z+99 FMAX"),
+        ["10 cycleUndefined"]
+    );
 }
