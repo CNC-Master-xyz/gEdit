@@ -391,13 +391,21 @@ fn the_arguments_behind_a_macro_call_for_every_block() {
             }
         }
         let out = answer("extents", profile, &lines).dump();
-        assert!(out.contains("300") && !out.contains("900"), "{profile}: {out}");
+        assert!(
+            out.contains("300") && !out.contains("900"),
+            "{profile}: {out}"
+        );
         // The moves of 100 mm at F100 and, behind `G67`, at F200: the block between them is none.
         let time = answer("time_estimate", profile, &lines);
         let time = time.get("message").as_str().unwrap();
         assert!(time.contains("feed 1:30.0"), "{profile}: {time}");
         // `G66` runs its macro behind the moves, so its blocks are blocks of the program.
-        let out = answer_with("scale_speed", profile, &program("G66 P9010 A1."), half.clone());
+        let out = answer_with(
+            "scale_speed",
+            profile,
+            &program("G66 P9010 A1."),
+            half.clone(),
+        );
         let text = out.get("text").as_str().unwrap();
         assert!(text.contains("X900. S300 F700."), "{profile}: {text}");
     }
@@ -407,15 +415,25 @@ fn the_arguments_behind_a_macro_call_for_every_block() {
 /// looks at its block.
 #[test]
 fn the_checks_leave_the_tool_word_of_a_macro_call() {
-    let lines: Vec<String> = ["T0101", "G97 S500 M3", "G65 P9010 T0100", "G1 X10. F.1", "M30"]
-        .map(str::to_string)
-        .to_vec();
-    let out = answer("program_checks", "fanuc-lathe", &lines).get("rows").dump();
+    let lines: Vec<String> = [
+        "T0101",
+        "G97 S500 M3",
+        "G65 P9010 T0100",
+        "G1 X10. F.1",
+        "M30",
+    ]
+    .map(str::to_string)
+    .to_vec();
+    let out = answer("program_checks", "fanuc-lathe", &lines)
+        .get("rows")
+        .dump();
     assert!(!out.contains("cancelled the tool offset"), "{out}");
     let plain: Vec<String> = ["T0101", "G97 S500 M3", "T0100", "G1 X10. F.1", "M30"]
         .map(str::to_string)
         .to_vec();
-    let out = answer("program_checks", "fanuc-lathe", &plain).get("rows").dump();
+    let out = answer("program_checks", "fanuc-lathe", &plain)
+        .get("rows")
+        .dump();
     assert!(out.contains("cancelled the tool offset"), "{out}");
 }
 

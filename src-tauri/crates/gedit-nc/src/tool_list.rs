@@ -538,11 +538,12 @@ impl Pending {
             .into_iter()
             .partition(|call| matches!(call, Waiting::Add(..)));
         others.extend(sure);
+        self.calls = others;
         let first = waiting.first().map(|call| match call {
             Waiting::Add(_, _, _, line, _) | Waiting::Skip(_, line) => *line,
         })?;
         let mut held = Row::new("", None, first);
-        self.calls = waiting;
+        let others = std::mem::replace(&mut self.calls, waiting);
         self.hand_to(Some(&mut held));
         self.calls = others;
         Some((doubt, held))
@@ -695,10 +696,12 @@ fn moves_or_unknown(line: &BlockLine, tracker: &FeedModeTracker, spec: &Spec) ->
         .iter()
         .any(|(_, kind)| matches!(kind, Kind::Keyword | Kind::Call));
     let mut unknown: Option<String> = None;
-    let first = line
-        .tokens
-        .iter()
-        .find(|token| !matches!(token.kind, Kind::Whitespace | Kind::BlockNumber | Kind::Label));
+    let first = line.tokens.iter().find(|token| {
+        !matches!(
+            token.kind,
+            Kind::Whitespace | Kind::BlockNumber | Kind::Label
+        )
+    });
     for (place, token) in line.tokens.iter().enumerate() {
         if line.owners.contains_key(&place) {
             continue;
@@ -1536,7 +1539,11 @@ fn build(
                 continue;
             }
             if mark.named.len() > 1 {
-                findings.push(Finding::new(number_line, "info", two_calls_text(mark, spec)));
+                findings.push(Finding::new(
+                    number_line,
+                    "info",
+                    two_calls_text(mark, spec),
+                ));
             }
             if let (Some(tool), Some(offset), false) = (&mark.tool, &mark.offset, assumed_split) {
                 if spec.tool_split_assumed && !mark.named.is_empty() {
@@ -1682,6 +1689,8 @@ fn build(
                 let changes_tool = mark.is_some_and(|mark| mark.is_tool);
                 match cuts(block_line, changes_tool, &tracker, cp, spec) {
                     Cuts::No => {}
+                    // Without a tool in use there is one tool only to give the values to.
+                    Cuts::May(_) if owner.is_none() => {}
                     Cuts::May(word) => pending.may_have_cut(
                         row_of(&mut rows, &mut others, owner),
                         number_of(block_line.index),
