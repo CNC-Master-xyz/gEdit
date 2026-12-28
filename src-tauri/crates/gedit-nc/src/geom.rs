@@ -3597,6 +3597,32 @@ fn left_out_by_an_angle(step: &Step, tracker: &mut PathTracker) -> Vec<&'static 
     axes
 }
 
+/// A Heidenhain probing cycle that ends at a place its data gives. Cycles 0 and 1 (`G55`) go back to
+/// the written position ([`path::GOES_BACK`]).
+pub fn probes(step: &Step, tracker: &PathTracker) -> bool {
+    let away =
+        |code: &String| tracker.interp.probes(code) && !path::GOES_BACK.contains(&code.as_str());
+    if step.unknown_codes.iter().any(away) {
+        return true;
+    }
+    // A profile of the user's own without the keyword, or a database without its entries.
+    let blank = |t: &&Token| matches!(t.kind, Kind::BlockNumber | Kind::Skip | Kind::Whitespace);
+    let mut words = step.tokens.iter().filter(|t| !blank(t));
+    let skip = match words.next() {
+        Some(t) if t.kind == Kind::Word && t.address.as_deref() == Some("TCH") => 1,
+        Some(t) if t.kind == Kind::Keyword && step.entries.is_empty() => {
+            let name = t.address.as_deref().unwrap_or(&t.text);
+            if lex::normalize_code(name) != "TCH PROBE" {
+                return false;
+            }
+            0
+        }
+        _ => return false,
+    };
+    let number = words.nth(skip).map_or("", |t| t.text.as_str());
+    !(number.starts_with("0.") || number.starts_with("1."))
+}
+
 /// The linear axes a block moves with words that gEdit does not turn into a position.
 fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
     let words = || {
@@ -3628,17 +3654,8 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
             }
         }
     }
-    // A Klartext probing cycle ends at a place its data gives. Cycles 0 and 1 go back to the written
-    // position (TNC 640, cycles, 892905-18, p. 736-737).
-    let mut probe = step.tokens.iter().filter(|t| t.kind == Kind::Word);
-    if probe
-        .next()
-        .is_some_and(|t| t.address.as_deref() == Some("TCH"))
-    {
-        let number = probe.nth(1).map_or("", |t| t.text.as_str());
-        if !(number.starts_with("0.") || number.starts_with("1.")) {
-            axes.extend(["X", "Y", "Z"]);
-        }
+    if probes(step, tracker) {
+        axes.extend(["X", "Y", "Z"]);
     }
     // `G45` to `G48`: the move is longer or shorter by an offset than it is written, on every axis
     // the block names (Mazak SmoothG programming, H749PB0026E, p. 182).

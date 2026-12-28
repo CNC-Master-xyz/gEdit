@@ -72,6 +72,10 @@ pub const ENDS_ELSEWHERE: &str = "ends:";
 /// In front of the key of an `unknown-code` event: the database describes the code, and gEdit does
 /// not read what it does to the positions (`effectUnread`).
 pub const EFFECT_UNREAD: &str = "unread:";
+
+/// The probing cycles that go back to the position they write (TNC 640, cycles, 892905-18, p.
+/// 736-737; `G55` is cycle 0 in DIN/ISO).
+pub const GOES_BACK: [&str; 3] = ["TCH PROBE 0", "TCH PROBE 1", "G55"];
 /// The words that count the turns of an arc or its repeats on the controls of the Fanuc
 /// family, where the arc code does not describe them (Fanuc spiral and conical
 /// interpolation: `L` revolutions, `Q` change of the radius per revolution).
@@ -2345,12 +2349,11 @@ impl<'a> PathTracker<'a> {
                             .push((entry, canonical(entry, &code), token.kind));
                         out.ids.push(i);
                         out.words.extend(interp.unread_code(tokens, i));
-                        // 5h-30: Okuma `G151` stands for `M110`, `G138` and `G149`.
-                        for name in self.entries.of(entry).acts_as {
-                            let name = name.as_str().unwrap_or("");
-                            if let Some(entry) = interp.entry(name) {
+                        // Okuma `G151` stands for `M110`, `G138` and `G149` (5h-30).
+                        for (name, _) in interp.others_of(&code, tokens) {
+                            if let Some(entry) = interp.entry(&name) {
                                 out.entries
-                                    .push((entry, canonical(entry, name), token.kind));
+                                    .push((entry, canonical(entry, &name), token.kind));
                                 out.ids.push(i);
                             }
                         }
@@ -2420,7 +2423,8 @@ impl<'a> PathTracker<'a> {
     /// Moves the path by one block; false when the block writes nothing that can.
     fn block(&mut self, step: &mut Step<'a>, tokens: &[Token], line: i64, record: bool) -> bool {
         let moved = self.block_moves(step, tokens, line, record);
-        if step.unknown_codes.iter().any(|c| self.interp.probes(c)) {
+        let away = |c: &String| self.interp.probes(c) && !GOES_BACK.contains(&c.as_str());
+        if step.unknown_codes.iter().any(away) {
             // A probing cycle moves the tool, and gEdit does not read where it leaves it.
             self.forget_path();
         }
@@ -2701,6 +2705,12 @@ impl<'a> PathTracker<'a> {
                 let read = self.unknown_read(axis, *place, tokens, &distance, "unknown-code");
                 step.reads.push(read);
                 self.pos.insert(axis, None);
+            }
+            if GOES_BACK.contains(&word.as_str()) && self.interp.is_unread(word) {
+                for read in self.plain_reads(tokens, &moves, &units, &entries, &distance) {
+                    let value = read.value.filter(|_| read.incremental != Some(true));
+                    self.pos.insert(&read.axis, value);
+                }
             }
             return true;
         }

@@ -62,6 +62,25 @@
         ["G171 AHP=4", [["G149", 2]]],
         ["G171 AHP=V4", [["G149", 2], ["G171", 4]]]
       ]
+    },
+    {
+      "name": "Fagor: the factor 1 closes the scaling as before, written behind the code or in brackets; not with a =",
+      "profile": "fagor-8065",
+      "lines": [
+        ["G72 S0.5", [["G72", 1]]],
+        ["G72 S1", []],
+        ["G72 S=1", [["G72", 3]]],
+        ["#SCALE [0.5]", [["G72", 3], ["#SCALE", 4]]],
+        ["#SCALE [1]", []]
+      ]
+    },
+    {
+      "name": "Sinumerik: the data set \"0\" ends the swivel plane",
+      "profile": "sinumerik",
+      "lines": [
+        ["CYCLE800(1,\"TABLE\",0,57,0,0,0,30,0,0,0,0,0,1)", [["CYCLE800", 1]]],
+        ["CYCLE800(1,\"0\",0,57,0,0,0,0,0,0,0,0,0,1)", []]
+      ]
     }
   ]
 }

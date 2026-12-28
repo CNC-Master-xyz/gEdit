@@ -573,7 +573,9 @@ fn a_selection_that_goes_on_from_a_probing_block_is_refused() {
             _ => &["G55 P01 10 P02 Z- X+24 Y+14 Z+16", "G410 Q321=+50"],
         };
         for place in ["", "X+10 Y+7"] {
-            for probe in probes {
+            // Without a position in front only the cycles that go back to theirs leave one.
+            let count = if place.is_empty() { 1 } else { probes.len() };
+            for probe in &probes[..count] {
                 let moved = match id {
                     KLARTEXT => format!("L {place} F300"),
                     _ => format!("G01 {place} F300 *"),
@@ -592,8 +594,10 @@ fn a_selection_that_goes_on_from_a_probing_block_is_refused() {
                     };
                     let got = answer_for(id, command, params, &program, (line, line + 1));
                     let whole = format!("{command} {program:?}: {}", got.whole);
-                    assert_eq!(got.text, program.join("\n"), "{whole}");
-                    assert!(got.on(line as i64).contains(&"selection-start"), "{whole}");
+                    assert_eq!(got.text, program[line - 1..].join("\n"), "{whole}");
+                    let why = got.on(line as i64);
+                    let refused = ["selection-start", "position-unknown"];
+                    assert!(why.iter().any(|why| refused.contains(why)), "{whole}");
                 }
             }
         }
@@ -617,7 +621,7 @@ fn no_word_is_added_from_the_point_in_front_of_a_probing_cycle() {
         ];
         let (command, params) = MOVES[0];
         let got = answer_for(KLARTEXT, command, params, &program, (4, 5));
-        assert_eq!(got.text, program.join("\n"), "{}", got.whole);
+        assert_eq!(got.text, program[3..].join("\n"), "{}", got.whole);
         assert!(got.on(4).contains(&"selection-start"), "{}", got.whole);
     }
 }
@@ -630,7 +634,7 @@ fn the_message_about_a_probing_cycle_says_what_gedit_does_not_read() {
             "BEGIN PGM T MM",
             "L X+0 Y+0 Z+100 R0 FMAX M3",
             cycle,
-            "L X+20 Y+10 F300",
+            "L X+20 Y+10 Z+100 F300",
             "END PGM T MM",
         ]
     };

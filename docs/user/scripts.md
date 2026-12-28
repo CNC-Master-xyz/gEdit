@@ -2276,9 +2276,9 @@ pocket cycles with an angle under rotate and mirror. A block that starts with a 
 gEdit does not know and that has no value (Klartext `FUNCTION …`, `DECLARE`, `SEL`) is refused
 as a code the database does not know. So is a Heidenhain probing cycle (`TCH PROBE`, except 441, which only
 sets how the probe moves): gEdit explains its words, but it does not read the positions it holds, the datum it sets or
-the rotation it measures, and it warns when you change a selection behind one. It does not know where such a cycle leaves the tool either:
-a selection that starts behind one with an arc, a distance or a move that leaves out an axis is refused. Start it
-with a move that writes X, Y and Z. An assignment to a system
+the rotation it measures, and it warns when you change a selection behind one. It does not know where such a cycle leaves the tool either
+(only the cycles 0 and 1 go back to the position they write): a selection that starts behind one with an arc, a
+distance or a move that leaves out an axis is refused. Start it with a move that writes X, Y and Z. An assignment to a system
 variable, or Klartext `FN 17`, is refused as a coordinate shift. A scaling factor of 1 (Klartext cycles 11
 and 26) ends the scaling, so it is no frame.
 Under the Z mirror, also not covered: a roughing cycle with its contour in the selection.

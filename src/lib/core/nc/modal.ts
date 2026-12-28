@@ -237,12 +237,13 @@ export function zeroCallCloses(entry: CodeEntry, argsText: string | undefined): 
 
 /**
  * 5h-29: the one word of the entry that the block writes, with `=` and with the text that closes
- * the frame (`frameCloses`), as the arguments `zeroCallCloses` reads by their place; or null.
+ * the frame (`frameCloses`), as the arguments `zeroCallCloses` reads by their place; or null. Only
+ * an address of several letters is written so; `G72 S1` is not.
  */
 function closingWord(entry: CodeEntry, tokens: readonly NcToken[]): string | null {
   const params = entry.params ?? [];
   if (closeArgsOf(entry).length === 0 || tokens.some((token) => token.kind === 'operator')) return null;
-  const words = tokens.filter((token) => token.kind === 'word' && isAssignment(token) && params.some((p) => p.address === token.address?.toUpperCase()));
+  const words = tokens.filter((token) => token.kind === 'word' && isAssignment(token) && (token.address ?? '').length > 1 && params.some((p) => p.address === token.address?.toUpperCase()));
   if (words.length !== 1) return null;
   const place = params.findIndex((p) => p.address === words[0].address?.toUpperCase());
   return ','.repeat(place) + (words[0].valueText ?? '');
@@ -512,6 +513,8 @@ export class ModalInterpreter {
   private readonly zeroPrefix: string;
   private blockSubs = new Map<string, string>();
   private readonly hasStandIns: boolean;
+  /** 5h-29: a code whose frame a word can close (Okuma `G171 AHP=4`) -> the code that ends its group (`G136`). */
+  private readonly ends = new Map<CodeEntry, string>();
 
   /** The **effective** compiled profile and database of the document (AD-31). */
   constructor(cp: CompiledProfile, db: CodeDb) {
@@ -546,7 +549,12 @@ export class ModalInterpreter {
     this.hasZeroCalls = codes.some((e) => zeroArgsOf(e).length > 0 || closeArgsOf(e).length > 0);
     this.hasZeroFrames = codes.some((e) => zeroWordsOf(e).length > 0);
     this.hasAxisFrames = codes.some((e) => e.frameByAxis === true);
-    this.hasStandIns = codes.some((e) => e.actsAs !== undefined);
+    for (const entry of codes) {
+      if (entry.group === undefined || closeArgsOf(entry).length === 0) continue;
+      const end = codes.find((e) => e.group === entry.group && e.modal === true && e.frame === 'close');
+      if (end !== undefined) this.ends.set(entry, end.code);
+    }
+    this.hasStandIns = this.ends.size > 0 || codes.some((e) => e.actsAs !== undefined);
     this.hasStartFrames = codes.some((e) => e.frameFromStart === true);
     this.hasRatesFor = codes.some((e) => e.ratesFor !== undefined);
     this.twinAxes = new Map();
@@ -939,6 +947,20 @@ export class ModalInterpreter {
   }
 
   /**
+   * The codes that a word of the block stands for beside its own entry, in the order they act: the
+   * ones of `actsAs` (5h-30, Okuma `G151`), and the code that ends the group where a word closes
+   * the frame (5h-29, `G171 AHP=4` ends the Y mode as `G136`).
+   */
+  private standsFor(code: string, tokens: readonly NcToken[]): string[] {
+    const entry = this.entryOf(code);
+    if (entry === null) return [];
+    const out = [...(entry.actsAs ?? [])];
+    const end = this.ends.get(entry);
+    if (end !== undefined && zeroCallCloses(entry, closingWord(entry, tokens) ?? undefined)) out.push(end);
+    return out;
+  }
+
+  /**
    * `_written_codes`: every code the block writes, in written order. A word whose address
    * cannot start a code of the database (`X10.`) is left out here already: it would be an
    * unknown code (rule 9), and every reader of this list ignores those. Behind a code that
@@ -953,8 +975,7 @@ export class ModalInterpreter {
         if (address !== '' && this.heads.has(address.charAt(0).toUpperCase()) && !isAssignment(token)) {
           const code = address + (token.valueText ?? '');
           out.push(code);
-          // 5h-30: Okuma `G151` stands for `M110`, `G138` and `G149`.
-          if (this.hasStandIns) out.push(...(this.entryOf(code)?.actsAs ?? []));
+          if (this.hasStandIns) out.push(...this.standsFor(code, tokens));
         }
       } else if (token.kind === 'call') {
         const name = token.address ?? '';
@@ -1172,15 +1193,7 @@ export class ModalInterpreter {
     }
     let frame = entry.frame === 'open' || entry.frame === 'close' ? entry.frame : null;
     if (entry.frameWithoutValues === 'close' && this.writtenBare(code)) frame = 'close';
-    else if (frame === 'open' && this.hasZeroCalls && zeroCallCloses(entry, this.callArgs.get(normalizeCode(code)))) {
-      frame = 'close';
-      // 5h-29: the group ends as its own code ends it (Okuma `G136`), with what that code sets.
-      const end = group === null ? undefined : this.db.codes.find((e) => e.group === group && e.modal === true && e.frame === 'close');
-      if (end !== undefined) {
-        this.applyCode(end.code, line);
-        return;
-      }
-    }
+    else if (frame === 'open' && this.hasZeroCalls && zeroCallCloses(entry, this.callArgs.get(normalizeCode(code)))) frame = 'close';
     const s = this.s;
     if (frame === 'open' && entry.frameByAxis === true) {
       // A second `G51.1` adds its axes to the ones already mirrored.
