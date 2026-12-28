@@ -2,7 +2,7 @@
 
 A calculator for machinists that knows the program: it reads values from the program and the state at the cursor, and writes its results back as NC words. It is a full page in a tab of its own and a small panel beside the editor.
 
-> **Status.** Proposed by the owner on 2026-12-26. **Step 1 is built and on `dev`** since 2026-12-27 (pull request #19), not released. Steps 2 and 3 are open. The user guide ([Calculator](../user/calculator.md)) describes what step 1 does; where this note and the guide differ, the guide is right. [Built in step 1](#built-in-step-1-decisions-and-differences-from-this-note) lists the differences. The [build plan](#build-plan-of-step-1) is kept as it was given to the builders.
+> **Status.** Proposed by the owner on 2026-12-26. **Step 1 is built and on `dev`** since 2026-12-27 (pull request #19), not released. Steps 2 and 3 are open; their [design notes](#design-notes-of-steps-2-and-3) are proposed and not read by the owner yet. The user guide ([Calculator](../user/calculator.md)) describes what step 1 does; where this note and the guide differ, the guide is right. [Built in step 1](#built-in-step-1-decisions-and-differences-from-this-note) lists the differences. The [build plan](#build-plan-of-step-1) is kept as it was given to the builders.
 
 ## Why a calculator of gEdit's own
 
@@ -211,6 +211,155 @@ The sizes are first guesses.
 | 1d | The materials page with the starter list, the three machine settings, the power and torque card | M |
 | 2 | The check of a block and the table per tool; the geometry cards; arcs and two blocks from the selection; the caliper link; Scale with This Factor | L |
 | 3 | The editor for a user's own cards; the first standard tables (ISO fits with the middle of tolerance, thread series) | M |
+
+## Design notes of steps 2 and 3
+
+<a id="note-5k-06"></a>
+
+### 5k-06 Calculator, step 2
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** Five parts, on the [calculator](../user/calculator.md) page and in its commands.
+
+- **More cards:** the ones marked step 2 in [the list of cards](#the-cards).
+- **Cutting data.** The card *Check of a block*: **Use State at Cursor** fills speed and feed, you type the diameter and the teeth, and it shows the cutting speed and the feed per tooth. The same as a table for the whole program, one row per tool.
+- **Arcs and two blocks.** Send Selection on an arc adds radius, angle and length. Two blocks (one below the other, or a cursor in each) give the distance, the angle and the difference in each axis.
+- **Caliper:** **To Tape** beside the reading of the [caliper](../user/backplot.md#the-caliper).
+- **Scale with This Factor** opens Scale feed rates or Scale spindle speeds with the percentage filled in.
+
+```text
+T5 M6 (D12 END MILL)
+S4775 M3
+G1 Z-5. F300.
+X80. F955.
+```
+
+| Tool | Diameter | Teeth | Cutting speed | Feed per tooth |
+|---|---|---|---|---|
+| T5 (D12 END MILL) | 12 | 4 | 180 m/min | 0.016 (line 3) to 0.05 (line 4) |
+
+**What the table takes.** A speed and a feed count only as a pair, in force at the same feed move. The lowest and the highest value each come from a real pair, with its line. The lowest `F` is never divided by the highest `S`. A click on a row lists its pairs.
+
+| In the program | What is shown |
+|---|---|
+| `S` in rev/min | Cutting speed, from `S` and the diameter |
+| `S` as a cutting speed (`G96`) | As written. The speed limit is not applied, and the row says so |
+| `F` per minute, `S` in rev/min | Feed per tooth: `F / (S × teeth)` |
+| `F` per minute under `G96` | No feed per tooth: the spindle speed changes with the diameter |
+| `F` per revolution | Feed per tooth: `F / teeth` |
+| Feed per tooth (`FZ`) | As written |
+
+It shows **nothing** for:
+
+- a missing diameter (no cutting speed) or missing teeth (only the feed per revolution);
+- `G93`, `G931`, a stored feed, a variable, or a number that needs a machine when none is chosen;
+- a Heidenhain inch feed per minute, and a Sinumerik feed after `G70` or `G71` that may be in the other unit. Otherwise inch gives ft/min and inch per tooth. After a change of unit inside the program, the pairs in the other unit are listed, not calculated;
+- taps and threads, the speed too, because some tapping cycles bring their own: *Tap in line 120, not in this table*;
+- a driven or numbered spindle, or an `S` that may belong to another spindle;
+- a block that a call, a jump or a skipped block reaches with another tool, speed or feed.
+
+Rapids, moves of rotary axes only, speed limits, spindle angles and macro arguments do not count. Of a drilling cycle only the drilling feed counts; a cycle gEdit cannot write out is listed. On a lathe under `G97` the cutting speed holds at the diameter you typed; gEdit does not take it from `X`.
+
+Each row counts what is missing: *3 moves without a value: the feed is a variable (line 88).* gEdit does not know which moves cut, so a feed in the air counts too.
+
+**What it refuses or leaves alone.** The table, arcs and two blocks refuse Heidenhain DIN/ISO and Fagor 8065 (positions not read) and a program that switches dialect. The other eleven dialects have them.
+
+- **Positions** come from the path tracker: *The position after line 40 is not known: X is a variable. Nothing was sent.* Another zero point, frame or rotary position between the two blocks is refused.
+- **On a lathe** the difference in X arrives as a diameter and as a radius, each marked. The **caliper** sends nothing from a plot that is out of date.
+- **The factor** is a number without a unit, 0.1 to 1000 %, rounded to the form's three decimals.
+
+**What it builds on and what it changes.**
+
+- **Cards** are files in `src/lib/data/cards`, no code. The format has no "if" (the smaller of two values is written with `abs`), and `atan` does not know the quadrant: the polar card is tested in all four and on the axes.
+- **`fill`** in `src/lib/app/calculatorCards.ts` leaves the old number in a field when the new block has none. So a card can mix the speed of one block with the feed of another. It has to empty the field.
+- **The table** is a new module in `gedit-nc` with a Tauri command like `backplot_compute`. The [Tool list](../user/scripts.md#tool-list) cannot give the numbers: they are as written, not as the machine reads them, and not paired. The right reading is `feed_of` and `rpm_here` in `time_estimate.rs`. It becomes a module that the coloured path (5k-01) uses too. `InForce` follows the other ways, but keeps no tool, speed or feed yet.
+- **Arcs and two blocks** are a small command on `PathWalker` (`Step.after`, `Step.arc`). `selectionRange()` gives only the first cursor and needs a sister for two.
+- **`TapeSource`** gets a kind for measured values, with unit and diameter mark, so that `write.ts` checks them.
+- **Speed:** 10 to 20 seconds for 300,000 lines. The table runs on a button; an edit marks it out of date.
+
+**Steps.**
+
+1. Cards for geometry and threads, with cases calculated by hand. S.
+2. Cards for cutting data and turning, the same way. S.
+3. Use State at Cursor empties what it cannot fill. S.
+4. Scale with This Factor. S.
+5. The card *Check of a block*. S.
+6. The shared reading of feed and speed, then the table. L.
+7. Arcs and two blocks, with the new tape source. M.
+8. The caliper link. S.
+
+**What it waits for.** Steps 1 to 4 can start now: they read nothing new from the program. Step 5 waits for the lane feeds (5b-14 to 5b-17, 5b-22), step 6 for feeds and cycles, step 7 for pos and cycles, step 8 for cycles and step 7.
+
+**Decisions for the owner.**
+
+1. **Are diameters and teeth kept after the program is closed?** Proposed: no. If kept, a newly posted program can have another tool under the same number, and the old diameter gives a wrong cutting speed without a word.
+2. **Does gEdit take the diameter from the tool comment (`D12 END MILL`)?** Proposed: no. The comment stands beside the field, and you type the number. Taking it saves typing, but the text is free, and a wrong number would look like a fact.
+
+**Recommendation.** Build it, in this order. The cards are useful at once. The table is the largest part, and worth building only with real pairs and with the missing moves counted.
+
+<a id="note-5k-07"></a>
+
+### 5k-07 Calculator step 3
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** Two things on the [calculator page](../user/calculator.md#the-cards).
+
+*Your own cards.* **New Card** and **Duplicate** write a card file and open it in the editor. You change it, save it, and the card list reads it again. A card of yours is marked **Yours** in the list.
+
+*Two standard tables.* **ISO fits:** choose a fit and type the nominal size. **Threads:** choose a series and a size, and read the pitch and the tap drill. Values go to the tape and are written like card results.
+
+```
+Fit H7, size 20    upper +0.021   lower 0.000   middle 20.0105
+Before:  G1 X20. F0.1
+After Replace with the middle:  G1 X20.0105 F0.1
+```
+
+The names and the folder of your card files, settled here:
+
+- One card in one file: `cards/<id>.json` in the [configuration folder](../user/README.md#where-things-are). The file name must be the card's `id`. The rules of code files apply: small letters, digits and hyphens here, at most 64 files of at most 1 MB.
+- **A card never replaces another.** The app keeps built-in, package and own cards apart by where they come from. A card of yours with the id of a built-in one shows beside it, marked **Yours**. So an update of gEdit that adds a card cannot hide or change yours.
+- **A package can carry cards,** in `packages/<name>/cards/`. They are marked with the package name. They are data and run no program.
+- Cards are part of Export and Import Configuration, as a group of their own.
+
+**What it refuses or leaves alone.** A card file with a fault is not shown. A line under the card list names the file and the fault. The reader is the one for built-in cards (`loadCard`), so an unknown member or a formula that does not parse is a fault.
+
+Two checks are new, for cards that are not built-in:
+
+- A field with `word` or `state` puts a value into or takes it from the program. It must have exactly the unit of that quantity (for example `feed-per-min`: mm/min and in/min). Otherwise the card is refused. Without this, a card could write metres per second into `S`.
+- A card has one formula per direction, and they can disagree. gEdit puts the result back into a second formula. If it does not come back, the card says "The formulas of this card do not agree", and the result cannot be inserted.
+
+This does not prove that a formula is right. Your card is your formula.
+
+The tables give no value outside their sizes, and no value between two rows. Fits are metric only and are not converted to inch. A middle value finer than the machine's step is not rounded for you; the usual refusal of [writing a result](../user/calculator.md#a-result-has-to-fit-the-word) applies.
+
+**What it builds on and what it changes.**
+
+- `core/calculator/cards.ts`: `loadCards` gets the origin of each file and the two new checks. The file format stays as it is.
+- `app/calculatorCards.ts`: `createCardSession` takes a fixed `CardSet` today; it must take one that can change.
+- New: `stores/cards.ts`. `app/userConfig.ts` loads card files and reloads them.
+- Rust: `userfiles.rs` (`Kind::Cards`), `paths.rs` (`cards_dir`), `packages.rs` (`files_in`, a card count), `configzip.rs` (`classify`, group and write order).
+- `core/config/configZip.ts` (`FIXED_GROUPS`), `PackagesPage.svelte`, the guide pages of the calculator and the configuration.
+- Tables are a new kind of data file (rows, no formulas), built-in only, in `src/lib/data/tables/`, with a small form. A card cannot look up a table, so the card format is not stretched for it.
+
+**Steps.**
+
+1. Own card files: folder, loading, the checks, the problem line, **New Card**, **Duplicate**, **Edit Card File**, **Delete**. M.
+2. Cards in packages and in export and import. S.
+3. ISO fits, holes and shafts, with upper, lower and middle. M.
+4. Threads: metric coarse and fine, UNC and UNF, with the tap drill. S.
+
+Tests: every fault is listed, a card never replaces another, and every table row is checked for order, gaps and, for fits, against the general tolerance formulas within their rounding.
+
+**What it waits for.** Can start now: the card format and steps 1a to 1d are on `dev`. Step 2 changes packages and the zip, so it should be agreed with the app lane.
+
+**Decisions for the owner.**
+
+1. Is editing the card file in gEdit enough, with no form editor? *Proposed: yes.* The other answer adds a form editor for fields and formulas, a further M.
+2. Which fits and threads, and who checks the numbers? *Proposed: the common hole fits (E, F, G, H, JS) and shaft fits (e to s) to 500 mm, the four thread series; every row marked verify until you have compared it with your table book.* The other answer, a shorter list of fits from your shop, is less to check.
+
+**Recommendation.** Build the smaller form: card files without a form editor, then the two tables. The people who write formulas can write a short file, and a form editor can follow if they ask.
 
 ## Tests
 
