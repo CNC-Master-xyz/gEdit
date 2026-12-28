@@ -20,6 +20,7 @@ import type { ModalState } from '$lib/core/nc/types';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { validateProfile } from '$lib/core/profiles/validate';
 import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
+import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
 import { profileOf } from '../../../../tests/unit/helpers/profiles';
 import { paramsOfBlock } from '$lib/core/codes/blocks';
 import { applyCycleForm, CYCLE_FORM_REFUSALS, CYCLE_FORM_WHOLE, cycleEntries, cycleFormAt, cycleFormFor, cycleFormReadings } from './cycleForm';
@@ -679,5 +680,90 @@ describe('P3b fix NC', () => {
     expect(hasKey('cycleForm.withoutPoint')).toBe(true);
     const pointed = formAt(view, ['%', 'O1000', 'N20 G98 G83 X1. Y1. Z-5. R2. Q4. F100.'], 3);
     expect(pointed.form.readings?.Q).toBeUndefined();
+  });
+});
+
+// 5c-04: a word whose address has two letters is written with `=` where the control reads it only
+// so (Okuma `FA=`, `FB=`, `DA=`). Written like a letter address, `FA100` is no FA word, and the
+// form refused the value.
+describe('a new word whose address is written with = (5c-04)', () => {
+  // A machine is chosen where an added length or dwell would else be refused for want of one.
+  const mill = viewOf('okuma-osp-mill', { numberInput: 'okuma-1mm' });
+  const lathe = viewOf('okuma-osp', { numberInput: 'okuma-1mm' });
+
+  function edit(view: InspectView, line: string, values: Record<string, string>): unknown {
+    const doc = docOf(view, ['G90 G0 X0 Y0 Z50.', line], 2);
+    const at = cycleFormAt(doc.input, view, doc.after);
+    if (!at?.ok) throw new Error(`${line}: no form`);
+    const out = applyCycleForm(at.form, { ...at.form.values, ...values }, doc.input, view, doc.after);
+    return out.ok ? out.lines : keyed(out.errors);
+  }
+
+  function insert(view: InspectView, code: string, values: Record<string, string>): unknown {
+    const doc = docOf(view, ['G90 G0 X0 Y0 Z50.'], 1);
+    const out = applyCycleForm(cycleFormFor(lookupCode(view.db, code)!, view), values, doc.input, view, doc.after);
+    return out.ok ? out.lines : keyed(out.errors);
+  }
+
+  it('adds FA to a G85 and a G89 block of the Okuma machining centre', () => {
+    for (const code of ['G85', 'G89']) {
+      expect(edit(mill, `N10 ${code} X10. Y10. Z-20. R2. F110. M54`, { FA: '300.' })).toEqual([`N10 ${code} X10. Y10. Z-20. R2. F110. FA=300. M54`]);
+    }
+    expect(edit(mill, 'G85 X10. Y10. Z-20. R2. F110.', { FA: '100' })).toEqual(['G85 X10. Y10. Z-20. R2. F110. FA=100']);
+  });
+
+  it('inserts a new G85 block with FA', () => {
+    expect(insert(mill, 'G85', { X: '10.', Y: '10.', Z: '-20.', R: '2.', F: '110.', FA: '300.' })).toEqual(['G85 X10. Y10. Z-20. R2. F110. FA=300.', 'G80']);
+  });
+
+  it('writes FA and FB of the pocket and round milling cycles, and DA of the lathe grooving cycles', () => {
+    for (const code of ['PMIL', 'PMILR']) {
+      expect(edit(mill, `${code} X0 Y0 Z-5. I50. J30. Q2. R2. D1 F200.`, { FA: '800.', FB: '50.' }), code).toEqual([`${code} X0 Y0 Z-5. I50. J30. Q2. R2. D1 F200. FA=800. FB=50.`]);
+    }
+    for (const code of ['RMILO', 'RMILI']) {
+      expect(edit(mill, `${code} X0 Y0 Z-5. I50. Q2. R2. D1 F200.`, { FA: '800.' }), code).toEqual([`${code} X0 Y0 Z-5. I50. Q2. R2. D1 F200. FA=800.`]);
+    }
+    for (const code of ['G73', 'G74']) {
+      expect(edit(lathe, `${code} X40. Z-30. I5. K4. D3. F0.1`, { DA: '0.5' }), code).toEqual([`${code} X40. Z-30. I5. K4. D3. F0.1 DA=0.5`]);
+      expect(insert(lathe, code, { X: '40.', Z: '-30.', DA: '0.5' }), code).toEqual([`${code} X40. Z-30. DA=0.5`]);
+    }
+  });
+
+  it('keeps the words apart in a block written without spaces', () => {
+    // `F9FA=300` would be one word `F9FA`, and `FA=300M54` one FA word with the value `300M54`.
+    expect(edit(mill, 'G85X10.Y10.Z-20.R2.F9M54', { FA: '300' })).toEqual(['G85X10.Y10.Z-20.R2.F9 FA=300 M54']);
+    expect(edit(mill, 'G85X10.Y10.Z-20.R2.F110', { FA: '300' })).toEqual(['G85X10.Y10.Z-20.R2.F110 FA=300']);
+    // A word behind a word written with `=`: `FA=300P1` would be one word, too.
+    expect(edit(mill, 'G85X10.Y10.Z-20.R2.F110 FA=300', { P: '1.' })).toEqual(['G85X10.Y10.Z-20.R2.F110 FA=300 P1.']);
+  });
+
+  it('does not join two words where a cleared word stood between them', () => {
+    expect(edit(mill, 'G85X10.Y10.Z-20.R2.F9 P1.FA=300', { P: '' })).toEqual(['G85X10.Y10.Z-20.R2.F9 FA=300']);
+    expect(edit(mill, 'G85X10.Y10.Z-20.R2.F9 FA=300 P1M54', { P: '' })).toEqual(['G85X10.Y10.Z-20.R2.F9 FA=300 M54']);
+  });
+
+  it('every multi-letter parameter of a shipped cycle written as words can be inserted and reads back', () => {
+    const tried: string[] = [];
+    for (const profile of BUILTIN_PROFILE_JSON.map((p) => (p as { id: string }).id)) {
+      const preset = profileOf(profile).machineParams?.numberInput?.presets[0]?.id;
+      const view = viewOf(profile, preset ? { numberInput: preset } : null);
+      for (const entry of cycleEntries(view.db, view.profile.machineType)) {
+        // Klartext writes `Qnnn=` lines and Sinumerik a call by position: neither composes a word.
+        if (entry.sets?.cycle === 'define' || entry.blocks === 2 || entry.code.startsWith('CYCLE')) continue;
+        for (const param of entry.params ?? []) {
+          if (param.address.length < 2) continue;
+          const form = cycleFormFor(entry, view);
+          if (!form.fields.some((f) => f.id === param.address)) continue;
+          const values: Record<string, string> = {};
+          for (const p of entry.params ?? []) if (p.required === true) values[p.address] = '1.';
+          values[param.address] = '1.';
+          const doc = docOf(view, [''], 1);
+          const out = applyCycleForm(form, values, doc.input, view, doc.after);
+          expect(out.ok ? '' : keyed(out.errors), `${profile} ${entry.code} ${param.address}`).toBe('');
+          tried.push(`${profile} ${entry.code} ${param.address}`);
+        }
+      }
+    }
+    expect(tried).toEqual(expect.arrayContaining(['okuma-osp-mill G85 FA', 'okuma-osp-mill PMIL FB', 'okuma-osp G73 DA']));
   });
 });
