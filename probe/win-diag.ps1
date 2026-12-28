@@ -14,6 +14,7 @@ Get-CimInstance Win32_Process -Filter "Name='gedit.exe' or Name='msedgewebview2.
 "PROBE curl localhost: $((curl.exe -s -m 5 http://localhost:9222/json/version) -join ' ')"
 foreach ($w in Get-GeditWindows) { "PROBE window '$($w.Title)' class=$($w.Class) $($w.Width)x$($w.Height)" }
 "PROBE page: $((Read-State) -join ' || ')"
-"PROBE uia: $(Read-Uia)"
+"PROBE uia: $((Read-UiaState) -join ' || ')"
+"PROBE $(Read-Session)"
 Stop-App
 exit 0

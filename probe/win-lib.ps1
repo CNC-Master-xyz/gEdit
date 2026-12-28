@@ -97,6 +97,9 @@ foreach ($ext in 'nc', 'tap', 'cnc', 'eia', 'ncc', 'ptp', 'min', 'ssb', 'mpf', '
 # --- helpers -------------------------------------------------------------------------------
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-allow-origins=*'
 Remove-Item Env:GEDIT_PYTHON -ErrorAction SilentlyContinue
+$policy = 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+New-Item -Path $policy -Force | Out-Null
+Set-ItemProperty -Path $policy -Name 'gedit.exe' -Value $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 
 function Get-Gedit { @(Get-Process gedit -ErrorAction SilentlyContinue) }
 function Get-GeditWindows {
@@ -105,15 +108,58 @@ function Get-GeditWindows {
   # The single-instance plugin's own message window has no size; it is not a window to a user.
   @([Win]::Windows($ids) | Where-Object { $_.Width -gt 0 -and $_.Height -gt 0 -and $_.Class -notlike '*-sic' })
 }
-function Read-State { @(node (Join-Path $PSScriptRoot 'cdp.mjs') state) }
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$script:devtools = $null
+function Read-UiaState {
+  $everything = [System.Windows.Automation.Condition]::TrueCondition
+  foreach ($w in Get-GeditWindows) {
+    try {
+      $el = [System.Windows.Automation.AutomationElement]::FromHandle($w.Handle)
+      $ready = '0'; $tabs = @(); $notes = @(); $machine = $null
+      foreach ($e in $el.FindAll([System.Windows.Automation.TreeScope]::Descendants, $everything)) {
+        $c = $e.Current
+        $type = $c.ControlType.ProgrammaticName -replace '^ControlType\.', ''
+        if ($type -eq 'TabItem') {
+          $ready = '1'
+          if ($c.Name -like '* Close') {
+            $mark = ''
+            try { if ($e.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) { $mark = '*' } } catch {}
+            $shown = if ($c.HelpText) { $c.HelpText } else { $c.Name -replace ' Close$', '' }
+            $tabs += "$mark$shown"
+          }
+        } elseif ($c.Name -match 'system asked|was skipped|were skipped|not opened|Python|^Opened ') {
+          $notes += $c.Name
+        }
+        if ($type -eq 'Button' -and ($c.HelpText -match 'achine' -or $c.Name -match '^Folder written')) {
+          $folderLine = (($c.HelpText -split "`n") | Where-Object { $_ -match 'folder' }) -join ' / '
+          $machine = @{ text = $c.Name; folderLine = $folderLine }
+        }
+      }
+      @{ ready = $ready; tabs = $tabs; machine = $machine; notes = @($notes | Select-Object -Unique -First 4) } | ConvertTo-Json -Compress -Depth 4
+    } catch { "uia failed: $($_.Exception.Message)" }
+  }
+}
+function Read-State {
+  if ($script:devtools -ne $false) {
+    $lines = @(node (Join-Path $PSScriptRoot 'cdp.mjs') state)
+    if (($lines -join '') -notmatch '^cdp:|no page target') { $script:devtools = $true; return $lines }
+    # Once the window is up and DevTools still does not answer, stop asking it.
+    if ($script:devtools -eq $null -and @(Get-GeditWindows).Count -gt 0) {
+      $script:misses++
+      if ($script:misses -ge 6) { $script:devtools = $false; 'PROBE DevTools port does not answer; reading the windows with UI Automation' | Write-Host }
+    }
+  }
+  @(Read-UiaState)
+}
+$script:misses = 0
 function Wait-Settled([int]$max = 60) {
   # Until the app is ready and two reads in a row agree (processes and tabs).
   $last = ''; $same = 0; $mute = 0
   for ($i = 0; $i -lt $max; $i++) {
     Start-Sleep -Milliseconds 1500
     $state = (Read-State) -join ' || '
-    if ($state -match '^cdp:|no page target') { $mute++ } else { $mute = 0 }
-    if ($mute -ge 8) { "PROBE (no DevTools answer: $state; processes=$(@(Get-Gedit).Count))"; return }
+    if (@(Get-Gedit).Count -eq 0) { $mute++ } else { $mute = 0 }
+    if ($mute -ge 8) { "PROBE (no gEdit process after $mute tries)"; return }
     $now = "$(@(Get-Gedit).Count) $state"
     if ($state -match '"ready":"1"' -and $now -eq $last) { $same++ } else { $same = 0 }
     if ($same -ge 2) { return }
@@ -129,7 +175,6 @@ function Show($label) {
   "PROBE [$label] processes=$($procs.Count) windows=$($wins.Count) {$desc}"
   foreach ($line in Read-State) { "PROBE [$label] page: $line" }
   "PROBE [$label] $(Read-Session)"
-  "PROBE [$label] $(Read-Uia)"
 }
 function Stop-App {
   Get-Gedit | Stop-Process -Force
@@ -160,19 +205,6 @@ function Read-Session {
     "session=[$($s.paths -join ' | ')] active=$($s.active)"
   } catch { 'session=none' }
 }
-function Read-Uia {
-  try {
-    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes -ErrorAction Stop
-    $isTab = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::TabItem)
-    $out = foreach ($w in Get-GeditWindows) {
-      $el = [System.Windows.Automation.AutomationElement]::FromHandle($w.Handle)
-      $tabs = $el.FindAll([System.Windows.Automation.TreeScope]::Descendants, $isTab)
-      'window-tabs=[' + (($tabs | ForEach-Object { $_.Current.Name }) -join ' | ') + ']'
-    }
-    $out -join ' '
-  } catch { "uia failed: $($_.Exception.Message)" }
-}
-
 $work = Join-Path $root 'work'
 $a = Join-Path $work 'a.nc'; $b = Join-Path $work 'b.nc'; $c = Join-Path $work 'c.tap'; $d = Join-Path $work 'd.mpf'
 $odd = Join-Path $root "M$([char]0x00FC)hle 1 (alt) & [neu] 100%\$([char]0x00D8) teil;2.nc"
