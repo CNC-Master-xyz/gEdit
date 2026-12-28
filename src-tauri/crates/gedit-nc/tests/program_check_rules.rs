@@ -1330,3 +1330,50 @@ fn the_external_call_is_a_call_in_a_profile_too() {
         );
     }
 }
+
+// -- radius compensation of a code file of the user (5c-69) -----------------------
+
+/// In a user's own code file `G41` and `G40` can stand without a `group`. `G40` ends such a
+/// compensation, and the next `G41` or `G42` takes the place of the one before.
+#[test]
+fn a_compensation_without_a_group_is_ended_as_well() {
+    let plane = "G68.2 X0 Y0 Z0 I0 J30. K0";
+    let without = |codes: &[&str]| {
+        let mut mill = Control::new("fanuc-gcode", "defaults");
+        let entries = mill.codes.items().iter().map(|entry| {
+            let code = entry.get("code").as_str().unwrap_or("");
+            let sets = entry.get("sets").get("radiusComp").as_str().is_some();
+            match sets && (codes.is_empty() || codes.contains(&code)) {
+                true => with(entry, "group", Json::Null),
+                false => entry.clone(),
+            }
+        });
+        mill.codes = Json::Arr(entries.collect());
+        mill
+    };
+    // No code has a group; only the one that switches on has none; only the one that ends it.
+    for codes in [&[][..], &["G41", "G42"], &["G40"]] {
+        let mill = without(codes);
+        let found = |body: [&'static str; 3]| {
+            let program = [&["O1", "G17 G90 G0 X0 Y0"][..], &body, &[plane, "M30"]].concat();
+            mill.found("stateConflicts", &program)
+        };
+        let silent: [Finding; 0] = [];
+        for body in [
+            ["G41 D1 X1.", "X2.", "G40 X0"],
+            ["G41 D1 X1.", "G42 D1 X2.", "G40 X0"],
+            ["G41 D1 X1.", "G41 D2 X2.", "G40 X0"],
+        ] {
+            assert_eq!(found(body), silent, "{codes:?} {body:?}");
+        }
+        for (body, by) in [
+            (["G41 D1 X1.", "X2.", "X3."], "G41, line 3"),
+            (["G41 D1 X1.", "G42 D1 X2.", "X3."], "G42, line 4"),
+            (["G41 D1 X1.", "G40 X0", "G42 D1 X2."], "G42, line 5"),
+        ] {
+            let rows = found(body);
+            assert_eq!(rows.len(), 1, "{codes:?} {body:?}");
+            assert!(rows[0].1.contains(by), "{codes:?} {body:?} {rows:?}");
+        }
+    }
+}

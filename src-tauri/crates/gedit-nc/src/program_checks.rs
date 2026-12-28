@@ -4884,18 +4884,26 @@ fn conflict_in_force(
 }
 
 /// The code `f` on line `at`, of the block at `line`, switches a radius compensation `on` or off.
-/// Which ones end there is the rule of the modal state.
+/// Which ones end there is the rule of the modal state. A code without a `group` (a user's own
+/// code file) has a place of its own behind the groups, which every such code ends.
 fn note_radius(run: &mut Run, line: i64, f: &Facts, at: i64, on: bool) {
-    let groups = run.interp.comp_groups().iter().enumerate();
+    let groups = run.interp.comp_groups();
     let group = f.group.as_deref();
-    let ended = groups.filter(|(_, other)| run.interp.ends_compensation(group, other));
-    let ended: Vec<usize> = ended.map(|(place, _)| place).collect();
+    let ends = |(_, other): &(usize, &String)| run.interp.ends_compensation(group, other);
+    let mut ended: Vec<usize> = groups
+        .iter()
+        .enumerate()
+        .filter(ends)
+        .map(|g| g.0)
+        .collect();
+    let own = groups.iter().position(|other| group == Some(other));
+    let place = own.unwrap_or(groups.len());
+    ended.push(groups.len());
     run.radius_comp.retain(|(place, ..)| !ended.contains(place));
     for place in &ended {
         run.trace.mark(State::Radius(*place), line, false);
     }
     if on {
-        let place = ended.first().copied().unwrap_or(0);
         run.radius_comp.push((place, f.code.clone(), at));
         run.trace
             .makes(State::Radius(place), line, Cause::new(at, &f.code));

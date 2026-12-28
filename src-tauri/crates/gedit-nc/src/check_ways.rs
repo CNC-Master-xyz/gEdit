@@ -38,6 +38,7 @@ pub enum State {
     Spindle,
     /// A radius compensation, by the place of its group in `ModalInterpreter::comp_groups`: `G43`
     /// of an Okuma machining centre ends `G44` and leaves `G41` on.
+    /// The place behind the last group is for codes without one.
     Radius(usize),
     Length,
     Tcp,
