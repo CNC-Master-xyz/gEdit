@@ -279,6 +279,10 @@ The Backplot, from the open points of [its design note](backplot.md#open-points)
 - [x] 5c-36 **Expand Drilling Cycles, `G85` and `G89` under `G98` with the R point above the initial level** (`G91` with a positive `R`): the written hole ended at the R point. *Done 2026-12-28:* refused by all commands that read the cycle, and the height behind it counts as unknown; no page shows the way from the R point down to the initial level (0i-F Plus B-64694EN-2, p. 40 and 59). `G81`, `G82`, `G73` and `G83` go from the bottom to the initial level and are written out as before.
 - [ ] 5c-37 **Sinumerik `TURN=1.5`,** which the control does not allow, counts 2.5 turns in Statistics and Time and 2 in the Backplot.
 - [x] 5c-38 **Backplot, the plot did not come back after a tab that is no NC program:** switch to such a tab and back, and the plot stayed empty, also for a program opened after that. Found by the runtime scenarios of 5g-05 on macOS. *Done 2026-12-28:* the panel reads the `null` Svelte leaves when the plot goes away; the scenario itself is put back by the lane ci.
+- [ ] 5c-39 **Lathes, `G97` without a new `S` after `G96`:** `G96 S200` / `G97` is timed with 200 as revolutions per minute (read in the code, not run). On the Okuma machining centre this is fixed with 5d-05.
+- [ ] 5c-40 **Mills under `G95` without a `G97`** (Fanuc, Haas, Mazak, Brother, Fagor): Statistics and Time does not estimate, because it does not know the unit of `S`, although the calculator reads the same `S` as revolutions per minute.
+- [ ] 5c-41 **Brother, the axis words of an `M98` block:** the commands that change text still take them as positions (`M98 P100 X99.`). The control ignores them, so the machine does the same as before; the text changes for nothing.
+- [ ] 5c-43 **Okuma machining centre, `G43` clears the radius compensation in the reading of the drilling cycles** (`cycles.rs`), although `G41` stays on (read in the code by the lane feeds, not run). To follow the modal state, once the pull request of that lane is on `dev`.
 
 ### 5d The dialects added since v1.2.0
 
