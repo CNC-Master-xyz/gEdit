@@ -52,7 +52,10 @@ fn assumed(
         ("machine", json(machine)),
         (
             "profile",
-            load("tests/fixtures/resolved/profiles/sinumerik-mill.json"),
+            // With the units the profile assumes, as the app sends it.
+            load("tests/fixtures/resolved/effective/sinumerik-mill/defaults.json")
+                .get("profile")
+                .clone(),
         ),
         (
             "codes",
