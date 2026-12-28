@@ -268,9 +268,9 @@ describe('what a code does to the modal state', () => {
   it('starts a cycle on every CYCLE entry and on G63, for its own block', () => {
     const starts = codesWith((e) => e.sets?.cycle === 'start');
     expect(starts).toEqual([
-      'CYCLE61', 'CYCLE62', 'CYCLE70', 'CYCLE71', 'CYCLE72', 'CYCLE76', 'CYCLE77', 'CYCLE78', 'CYCLE79',
+      'CYCLE60', 'CYCLE61', 'CYCLE62', 'CYCLE63', 'CYCLE64', 'CYCLE70', 'CYCLE71', 'CYCLE72', 'CYCLE76', 'CYCLE77', 'CYCLE78', 'CYCLE79',
       'CYCLE81', 'CYCLE82', 'CYCLE83', 'CYCLE84', 'CYCLE840', 'CYCLE85', 'CYCLE86',
-      'CYCLE87', 'CYCLE88', 'CYCLE89', 'CYCLE90', 'CYCLE92', 'CYCLE93', 'CYCLE930', 'CYCLE94', 'CYCLE940', 'CYCLE95',
+      'CYCLE87', 'CYCLE88', 'CYCLE89', 'CYCLE899', 'CYCLE90', 'CYCLE92', 'CYCLE93', 'CYCLE930', 'CYCLE94', 'CYCLE940', 'CYCLE95',
       'CYCLE951', 'CYCLE952', 'CYCLE96', 'CYCLE97', 'CYCLE98', 'CYCLE99', 'G63', 'LONGHOLE', 'POCKET3', 'POCKET4', 'SLOT1', 'SLOT2',
     ]);
     // G63 taps once: the move type in force before it applies again after its block.
@@ -303,6 +303,11 @@ describe('the milling cycles, position patterns and undercuts added with the con
     CYCLE801: '_SPCA _SPCO _STA _DIS1 _DIS2 _NUM1 _NUM2 _VARI _UMODE _ANG1 _ANG2 _HIDE _NSP _DMODE',
     CYCLE94: 'SPD SPL FORM _VARI',
     CYCLE96: 'DIATH SPL FORM _VARI',
+    // 5h-32: p. 1045-1048, 1050-1053, 1053-1054, 1118-1120 (_AMODE of CYCLE899 stands before _UMODE).
+    CYCLE60: '_TEXT _RTP _RFP _SDIS _DP _DPR _PA _PO _STA _CP1 _CP2 _WID _DF _FFD _FFP1 _VARI _CODEP _UMODE _GMODE _DMODE _AMODE',
+    CYCLE63: '_PRG _VARI _RP _Z0 _SC _Z1 _F _FZ _DXY _DZ _UXY _UZ _CDIR _XS _YS _ER _EP _EW _FS _ZFS _TR _DR _UMODE _GMODE _DMODE _AMODE',
+    CYCLE64: '_PRG _VARI _RP _Z0 _SC _Z1 _F _DXY _UXY _UZ _CDIR _TR _DR _UMODE _GMODE _DMODE _AMODE',
+    CYCLE899: '_RTP _RFP _SDIS _DP _LENG _WID _PA _PO _STA _MID _MIDA _FAL _FALD _FFP1 _CDIR _VARI _GMODE _DMODE _AMODE _UMODE _FS _ZFS',
   };
 
   it('names every argument in the order of the manual, each with a reviewed position', () => {
@@ -320,11 +325,40 @@ describe('the milling cycles, position patterns and undercuts added with the con
     expect(named((p) => p.unit === 'feed')).toEqual({
       LONGHOLE: 'FFD FFP1', CYCLE70: '_FFR', CYCLE71: '_FFP1', CYCLE76: '_FFP1 _FFD', CYCLE77: '_FFP1 _FFD', CYCLE78: '_FFD _FRDP _FFR _FFP2',
       CYCLE79: '_FFP1', CYCLE90: 'FFR', HOLES1: '', HOLES2: '', CYCLE801: '', CYCLE94: '', CYCLE96: '',
+      CYCLE60: '_FFD _FFP1', CYCLE63: '_F _FZ', CYCLE64: '_F', CYCLE899: '_FFP1',
     });
     expect(named((p) => p.position === 'other')).toEqual({
       LONGHOLE: '_CPA _CPO', CYCLE70: '_PA _PO', CYCLE71: '_PA _PO', CYCLE76: '_PA _PO', CYCLE77: '_PA _PO', CYCLE78: '', CYCLE79: '_PA _PO',
       CYCLE90: 'CPA CPO', HOLES1: 'SPCA SPCO', HOLES2: 'CPA CPO', CYCLE801: '_SPCA _SPCO', CYCLE94: 'SPD SPL', CYCLE96: 'DIATH SPL',
+      CYCLE60: '_PA _PO _CP1 _CP2', CYCLE63: '_PRG _XS _YS', CYCLE64: '_PRG', CYCLE899: '_PA _PO',
     });
+  });
+
+  // 5h-32. The digits as the manual prints them; a digit an older edition does not have says so.
+  it('5h-32: engraving, contour pocket, predrilling and open slot say what each digit means', () => {
+    const label = (code: string, address: string) => entry(code)?.params?.find((p) => p.address === address)?.label ?? '';
+    const says = (code: string, address: string, ...parts: (string | RegExp)[]) => {
+      for (const part of parts) expect(label(code, address), `${code} ${address}`).toMatch(part);
+    };
+    says('CYCLE60', '_VARI', /tens 0 on a straight line, 1 on an arc at the top, 2 on an arc at the bottom/, /thousands .* 0 left, 1 middle, 2 right/, /ten-thousands .* 0 bottom, 1 middle, 2 top/, /hundred-thousands .* 0 distance between characters, 1 whole width .* 2 opening angle/, /ten-millions mirror writing, 1 on, 2 off/);
+    says('CYCLE60', '_AMODE', /1 _DPR, 2 _DP/);
+    says('CYCLE60', '_CODEP', /1252/);
+    says('CYCLE63', '_VARI', /ones 1 roughing, 3 finishing the floor, 4 finishing the edge, 5 chamfering/, /tens .* 0 straight down, 1 on a helix, 2 back and forth/, /thousands .* 0 to the retraction plane, 1 to the reference point plus _SC/, /ten-thousands .* 0 the control chooses, 1 at _XS, _YS/);
+    says('CYCLE63', '_DMODE', /hundreds 1 pocket, 2 spigot, thousands 1 when milling the material a larger cutter left/);
+    says('CYCLE64', '_DMODE', /tens 1 predrilling, 2 centring/);
+    // The depth is measured with 1 on these three, and absolute with 0 (CYCLE60 has 1 and 2).
+    for (const code of ['CYCLE63', 'CYCLE64', 'CYCLE899']) says(code, '_AMODE', /ones whether .* measured \(1\) or absolute \(0\)/, /tens the unit of/);
+    says('CYCLE899', '_VARI', /ones 1 roughing, 2 finishing, 3 finishing the floor, 4 finishing the edge, 5 rough finishing .* 6 chamfering; thousands 1 trochoidal milling, 2 plunging/);
+    says('CYCLE899', '_GMODE', /0 in the middle, 1 at the left end .* 2 at the right end/);
+    says('CYCLE899', '_CDIR', /0 climb, 1 conventional, 4 climb and conventional by turns/);
+    // The program the control writes replaces one of the same name.
+    for (const code of ['CYCLE63', 'CYCLE64']) says(code, '_PRG', /overwritten, so it must not be the name of the main program/);
+    // The pages print no limits and no required argument, and none of these cycles has a page that
+    // says it ends at the point it is called from: no schema to expand one.
+    for (const code of ['CYCLE60', 'CYCLE63', 'CYCLE64', 'CYCLE899']) {
+      expect(entry(code)?.expand, code).toBeUndefined();
+      for (const p of entry(code)?.params ?? []) expect([p.min, p.max, p.required], `${code} ${p.address}`).toEqual([undefined, undefined, undefined]);
+    }
   });
 
   it('a position pattern is a call that leaves the modal drilling cycle in force, not a cycle of its own', () => {

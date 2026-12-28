@@ -568,7 +568,7 @@ scaled and is in force there. In what it calls, a tap or a thread that writes no
 at the new speed: check it by hand.* It also counts the other calls of this kind. A program that
 writes its own `S` and `F` is not affected. An interrupt program (`M96 P9010`) gets a warning of
 its own, because a signal can start it at any time. A Sinumerik cycle that gEdit does not know
-(`CYCLE899(…)`) is named as such, because it may tap. Scale Feed Rates and Address Arithmetic on `F`
+(`CYCLE977(…)`) is named as such, because it may tap. Scale Feed Rates and Address Arithmetic on `F`
 say the same for the feed.
 
 **Which spindle taps.** A tap runs at the speed of the master spindle. Where the program names
@@ -1432,8 +1432,8 @@ as the size is written and not 0:
 
 - **The sizes of a cycle:** the side lengths, diameters, corner radii and stock sizes of the
   Klartext cycles 208, 225, 232, 240, 251 to 258 and 262 to 267, the sizes of the Sinumerik
-  `CYCLE61`, `CYCLE70`, `CYCLE71`, `CYCLE72`, `CYCLE76` to `CYCLE79`, `CYCLE90`, `CYCLE93`,
-  `CYCLE801`, `HOLES1`, `HOLES2`, `LONGHOLE`, `POCKET3`, `POCKET4`, `SLOT1` and `SLOT2`, and the taper and chamfer
+  `CYCLE60`, `CYCLE61`, `CYCLE63`, `CYCLE70`, `CYCLE71`, `CYCLE72`, `CYCLE76` to `CYCLE79`, `CYCLE90`, `CYCLE93`,
+  `CYCLE801`, `CYCLE899`, `HOLES1`, `HOLES2`, `LONGHOLE`, `POCKET3`, `POCKET4`, `SLOT1` and `SLOT2`, and the taper and chamfer
   of the Okuma thread passes `G31` to `G33`. The cycle is left with every call of it. They
   would be right only for one factor on both axes of the plane, and gEdit does not decide
   that for you.
@@ -1545,14 +1545,14 @@ per refused block, with the block as written and the reason in plain words.
   and their depths, allowances, the relief `R` of `G74` and `G75`, the taper `R` of `G76`, and
   counts are left as written **and listed** as values of the cycle), a Fanuc `G65` that hands a
   chosen address a number, a Sinumerik or Klartext cycle the database has not reviewed, and
-  **a call it does not know that has a number among its arguments** (`CYCLE60(…)`, a
+  **a call it does not know that has a number among its arguments** (`CYCLE977(…)`, a
   subprogram `MYSUB(10)`), since its depth could be an absolute position nobody described.
   A call with no number (`MYSUB`, `CYCLE832()`) is not a cycle with positions and is not
   touched. **Every call of a program** (`M98`, `L100`, `CALL LBL`) gets a warning when the run
   changed something: the called program is changed only where its lines are part of the run.
   Positions under a call that runs after every move (`G66`, Okuma `MODIN`,
   Sinumerik `MCALL L100`) are left as written, and so is a drilling cycle with a probe move
-  `G31` inside it. The Sinumerik milling cycles `CYCLE61`, `POCKET3`, `POCKET4` and `SLOT1`, the turning cycle `CYCLE95` (its contour is
+  `G31` inside it. The Sinumerik milling cycles `CYCLE60`, `CYCLE61`, `CYCLE63`, `CYCLE64`, `CYCLE899`, `POCKET3`, `POCKET4` and `SLOT1`, the turning cycle `CYCLE95` (its contour is
   elsewhere) and the
   Klartext cycle 254 are known, but their points in the plane are positions of their own that a
   shift cannot judge, so such a call is refused with *has positions of its own*.
@@ -1654,7 +1654,8 @@ That is the editor's number format for the dialect, not something this command c
 
 #### Not covered yet
 
-The Sinumerik milling cycles `CYCLE61`, `POCKET3`, `POCKET4`, `SLOT1` and `SLOT2` and the
+The Sinumerik milling cycles `CYCLE60`, `CYCLE61`, `CYCLE63`, `CYCLE64`, `CYCLE899`, `POCKET3`,
+`POCKET4`, `SLOT1` and `SLOT2` and the
 Klartext cycle 254 are refused as a whole because their positions in the plane have no role in
 the database (a Z shift would otherwise move the depth and leave the positions). `CYCLE72` is
 refused for the same reason: the contour it mills is named by its first argument and lies in a

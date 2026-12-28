@@ -265,7 +265,7 @@ describe('the built-in templates load', () => {
     expect(mill).toEqual([
       'program-start', 'tool-change', 'drill', 'drill-dwell', 'peck-drill', 'ream', 'bore', 'bore-dwell', 'tapping', 'tapping-chuck', 'hole-row', 'hole-circle',
       'hole-grid', 'rectangular-pocket', 'circular-pocket', 'face-milling', 'slot', 'circular-slots', 'long-hole', 'rectangular-spigot', 'circular-spigot',
-      'polygon-spigot', 'path-milling', 'thread-milling', 'swivel-plane', 'offset-rotation', 'program-end',
+      'polygon-spigot', 'path-milling', 'engraving', 'contour-predrill', 'contour-pocket', 'open-slot', 'thread-milling', 'swivel-plane', 'offset-rotation', 'program-end',
     ]);
     expect(lathe).toEqual(['program-start', 'tool-start', 'stock-removal', 'grooving', 'part-off', 'groove', 'shoulder', 'contour-turning', 'threading', 'thread-cutting', 'tool-end', 'program-end']);
   });
@@ -623,6 +623,73 @@ describe('P3b fix NC: the content', () => {
     }
     expect(refused('polygon-spigot', 'num', '0')).toBe('templates.value.belowMin');
     expect(refused('hole-grid', 'num1', '0')).toBe('templates.value.belowMin');
+  });
+
+  // 5h-32: 840D sl NC programming SW 4.94 (2020) p. 1045-1048, 1050-1054, 1118-1120.
+  const POCKETS = ['contour-predrill', 'contour-pocket'];
+
+  it('5h-32: engraving, contour pocket, predrilling and open slot write every argument, each value in its place', () => {
+    const PLACES: Record<string, [string, number, Record<string, string>]> = {
+      engraving: ['CYCLE60', 21, { text: '_TEXT', rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', pa: '_PA', po: '_PO', sta: '_STA', wid: '_WID', df: '_DF', ffd: '_FFD', ffp1: '_FFP1' }],
+      'contour-predrill': ['CYCLE64', 17, { prg: '_PRG', rp: '_RP', z0: '_Z0', sc: '_SC', z1: '_Z1', f: '_F', dxy: '_DXY', uxy: '_UXY', uz: '_UZ', tr: '_TR', dr: '_DR' }],
+      'contour-pocket': ['CYCLE63', 26, { prg: '_PRG', rp: '_RP', z0: '_Z0', sc: '_SC', z1: '_Z1', f: '_F', fz: '_FZ', dxy: '_DXY', dz: '_DZ', uxy: '_UXY', uz: '_UZ', er: '_ER', ep: '_EP', ew: '_EW' }],
+      'open-slot': ['CYCLE899', 22, { rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', leng: '_LENG', wid: '_WID', pa: '_PA', po: '_PO', sta: '_STA', mid: '_MID', mida: '_MIDA', fal: '_FAL', fald: '_FALD', ffp1: '_FFP1' }],
+    };
+    for (const [id, [cycle, count, places]] of Object.entries(PLACES)) {
+      const args = argumentsOf(sinumerik(id, Object.fromEntries(Object.keys(places).map((field, i) => [field, String(31 + i)]))), cycle);
+      expect(Object.keys(args), id).toHaveLength(count);
+      expect(lookupCode(DBS.sinumerik, cycle)?.params, id).toHaveLength(count);
+      Object.entries(places).forEach(([field, address], i) => expect(args[address].replaceAll('"', ''), `${id} ${field}`).toBe(String(31 + i)));
+    }
+  });
+
+  it('5h-32: the digits the machine reads, choice by choice', () => {
+    const at = (id: string, values: Record<string, string>, cycle: string, ...addresses: string[]) => {
+      const args = argumentsOf(sinumerik(id, values), cycle);
+      return addresses.map((a) => args[a]);
+    };
+    // Straight line; both feeds follow G94 or G95; the depth is the absolute one.
+    expect(at('engraving', {}, 'CYCLE60', '_VARI', '_CODEP', '_GMODE', '_DMODE', '_AMODE', '_DPR', '_CP1', '_CP2')).toEqual(['0', '1252', '100', '10', '2', '', '', '']);
+    expect(at('engraving', { size: '100000', ref: '21000' }, 'CYCLE60', '_VARI')).toEqual(['121000']);
+    // Tens of _DMODE: 1 drills, 2 centres. Lifts to the retraction plane.
+    expect(at('contour-predrill', {}, 'CYCLE64', '_VARI', '_DMODE', '_AMODE')).toEqual(['0', '10', '0']);
+    expect(at('contour-predrill', { tech: '20', cdir: '1' }, 'CYCLE64', '_DMODE', '_CDIR')).toEqual(['20', '1']);
+    // Hundreds 1 of _DMODE: a pocket, no spigot, no rest material.
+    expect(at('contour-pocket', {}, 'CYCLE63', '_VARI', '_DMODE', '_AMODE', '_TR', '_XS', '_YS')).toEqual(['11', '100', '0', '""', '0', '0']);
+    for (const vari of ['21', '1', '13', '3', '14', '4']) expect(at('contour-pocket', { vari }, 'CYCLE63', '_VARI')).toEqual([vari]);
+    expect(at('open-slot', {}, 'CYCLE899', '_VARI', '_GMODE', '_DMODE', '_AMODE', '_UMODE')).toEqual(['1001', '100', '0', '0', '0']);
+    expect(at('open-slot', { vari: '2001', ref: '2100', cdir: '4' }, 'CYCLE899', '_VARI', '_GMODE', '_CDIR')).toEqual(['2001', '2100', '4']);
+  });
+
+  it('5h-32: predrilling names the same contours as the pocket, and an empty island writes no line', () => {
+    for (const id of POCKETS) {
+      expect(sinumerik(id).split('\n').map((l) => l.replace(/^N\d+ /, '')).slice(0, -1), id).toEqual(['CYCLE62("CONTOUR_1",0)']);
+      expect(sinumerik(id, { con: 'POCKET', island: 'BOSS' }).split('\n').map((l) => l.replace(/^N\d+ /, '')).slice(0, -1), id).toEqual(['CYCLE62("POCKET",0)', 'CYCLE62("BOSS",0)']);
+    }
+    // The values that place the holes are the same in both forms, so holes and pocket fit without a change.
+    const [holes, pocket] = POCKETS.map((id) => defaults(templateOf('sinumerik', id)));
+    for (const field of ['con', 'rp', 'z0', 'sc', 'z1', 'dxy', 'uxy', 'uz', 'cdir']) expect(holes[field], field).toBe(pocket[field]);
+    // Two programs the control writes: neither may replace the other, or the contour.
+    expect(new Set([holes.prg, pocket.prg, holes.con]).size).toBe(3);
+  });
+
+  it('5h-32: the texts say what the cycle needs around it, and the forms refuse what cannot run', () => {
+    const t = (id: string) => templateOf('sinumerik', id);
+    const help = (id: string, field: string) => t(id).params?.find((p) => p.id === field)?.help;
+    const refused = (id: string, field: string, value: string) => validateTemplateValues(t(id), { ...defaults(t(id)), [field]: value })[field]?.key;
+    // No page says where the tool stands in X and Y behind these cycles.
+    for (const id of ['engraving', ...POCKETS]) expect(t(id).description, id).toMatch(/After it write both X and Y, absolute, in the next move\.$/);
+    expect(t('open-slot').description).toMatch(/write MCALL before the cycle, a position pattern after it, and MCALL alone at the end\. For one slot write both X and Y, absolute, in the next move\.$/);
+    for (const id of POCKETS) {
+      expect(help(id, 'con'), id).toMatch(/The contour must be closed\./);
+      expect(help(id, 'prg'), id).toMatch(/overwrites a program that has the name already, so never write the name of a program you need, nor that of the main program or the contour\./);
+      for (const field of ['con', 'prg', 'island']) expect(refused(id, field, 'MY PART'), `${id} ${field}`).toBe('templates.value.charsetFileName');
+    }
+    expect(help('engraving', 'text')).toMatch(/No double quotes/);
+    expect(refused('engraving', 'text', 'A'.repeat(101))).toBe('templates.value.tooLong');
+    for (const [id, fields] of Object.entries({ engraving: ['sdis', 'wid', 'ffp1', 'ffd'], 'contour-predrill': ['sc', 'f', 'dxy'], 'contour-pocket': ['sc', 'dz', 'dxy', 'f', 'fz', 'er', 'ep', 'ew'], 'open-slot': ['sdis', 'leng', 'wid', 'mid', 'mida', 'ffp1'] })) {
+      for (const field of fields) expect(refused(id, field, '0'), `${id} ${field}`).toBe('templates.value.belowMin');
+    }
   });
 
   // 5h-06: the pages are in docs/planning/reviews/templates.md.

@@ -34,6 +34,7 @@ const NOT_A_FEED: Record<string, string> = {
   'sinumerik POCKET3 _DMODE': 'a count',
   'sinumerik POCKET4 _DMODE': 'a count',
   'sinumerik CYCLE72 _DMODE': 'a count',
+  'sinumerik CYCLE60 _DMODE': 'a count',
   // D7.2, the Haas and Mazak cycles: again the R point (on G77 the plane below the part) is where
   // the feed starts, a position.
   ...Object.fromEntries(
@@ -149,8 +150,8 @@ describe('the feed marker (T210)', () => {
       okuma: 14,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
       'okuma-mill': 27,
-      // 5h-06: with the feed of CYCLE940.
-      sinumerik: 46,
+      // 5h-06: with the feed of CYCLE940. 5h-32: with those of CYCLE60, CYCLE63, CYCLE64 and CYCLE899.
+      sinumerik: 52,
     });
   });
 

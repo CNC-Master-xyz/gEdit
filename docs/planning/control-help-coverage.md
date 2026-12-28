@@ -37,8 +37,8 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 233 | 55 | 34 (29) | 8 | 29 |
 | Okuma OSP machining centre | 617 | 617 | 39 (26) | 0 | 37 |
-| Sinumerik, turning and milling | 372 | 16 | 41 (40) | 11, and 1 program start for milling | 37, and 1 |
-| **Together** | | **2255** | | **50** | **355** |
+| Sinumerik, turning and milling | 376 | 20 | 45 (44) | 11, and 1 program start for milling | 41, and 1 |
+| **Together** | | **2259** | | **50** | **359** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -447,7 +447,7 @@ text, so the older signatures could not be compared with them.
 | Spigots and polygon `CYCLE76`, `77`, `79` | yes (new) | yes (new) |
 | Thread milling `CYCLE70`, `78`, older `CYCLE90` | yes (new) | `CYCLE70` (new) |
 | Path milling `CYCLE72`, contour call `CYCLE62` | yes (words of `CYCLE62` new) | yes (new) |
-| Contour pocket, engraving, open slot `CYCLE63`, `64`, `60`, `899` | no (roadmap 5h-32) | no |
+| Engraving `CYCLE60`, contour pocket `CYCLE63` with predrilling `CYCLE64`, open slot `CYCLE899` | yes (new) | yes (new) |
 | Swivel `CYCLE800`; frames `TRANS`, `ROT`, `AROT` | yes | yes (new) |
 | Stock removal `CYCLE95`, `951`, `952` | yes | yes (`951`, `952` new) |
 | Grooving `CYCLE93`, `CYCLE930` | yes | yes (new) |
@@ -463,9 +463,10 @@ Where an older 840D has another cycle for the job, the template description says
 Waiting for a manual: a template for `CYCLE78`, which drills and mills a thread with one tool. No
 page here says which digit of `_FFA` means which unit of feed.
 
-Waiting for a change in gEdit: `CYCLE60`, `CYCLE63`, `CYCLE64` and `CYCLE899`. Their words are
-read from the manuals, but not in the data. While they are unknown, Rotate and Translate refuse a selection that starts
-behind them; with an entry they would calculate from a wrong start (roadmap 5h-32).
+`CYCLE63` also mills what a larger cutter left in a pocket, and spigots: the entry explains the digits,
+the template writes the pocket only. The `CYCLE60` template writes text on a straight line; text on an arc
+and mirror writing are in the entry. No manual here says where the tool stands in X and Y behind these
+four cycles, so Rotate and Translate refuse a selection that starts behind one of them.
 
 The entry is enough: for `CYCLE98` and `CYCLE940`, because a chain of threads has too many arguments
 for a form that would be easier than the one of the control, and the manuals show the four sides of

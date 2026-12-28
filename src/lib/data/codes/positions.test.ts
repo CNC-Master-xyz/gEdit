@@ -235,6 +235,8 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     expect(withRole('sinumerik', 'tool-axis').filter((p) => !/ _?(RTP|RFP|DP)$/.test(p))).toEqual([
       'CYCLE83 FDEP', 'POCKET3 _ZFS', 'POCKET4 _ZFS', 'SLOT1 _ZFS', 'SLOT2 _ZFS', 'CYCLE72 _ZFS',
       'CYCLE76 _ZFS', 'CYCLE77 _ZFS', 'CYCLE79 _ZFS',
+      // 5h-32: the contour pocket cycles name their planes _RP, _Z0 and _Z1.
+      'CYCLE63 _RP', 'CYCLE63 _Z0', 'CYCLE63 _Z1', 'CYCLE63 _ZFS', 'CYCLE64 _RP', 'CYCLE64 _Z0', 'CYCLE64 _Z1', 'CYCLE899 _ZFS',
     ]);
     // The drilling axis, the plane and whether the depth is absolute can each be chosen by a
     // mode argument; anything but 0 there is a reading the role does not describe.
@@ -261,6 +263,12 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
       // cannot see, so the name counts as positions of its own and the call is refused and listed.
       SLOT2: ['_CPA', '_CPO'],
       CYCLE72: ['_KNAME'],
+      // 5h-32: engraving and the open slot have a point of their own. The points of CYCLE63 and CYCLE64
+      // stand in the contour that CYCLE62 names and in the program the control writes (_PRG).
+      CYCLE60: ['_PA', '_PO', '_CP1', '_CP2'],
+      CYCLE63: ['_PRG', '_XS', '_YS'],
+      CYCLE64: ['_PRG'],
+      CYCLE899: ['_PA', '_PO'],
       CYCLE93: ['SPD', 'SPL'],
       CYCLE97: ['SPL', 'FPL', 'DM1', 'DM2'],
     };
@@ -270,7 +278,7 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
       expect(Object.values(roles), `${code}: every parameter reviewed`).not.toContain(null);
     }
     // The plane, the depth reading and the dimensioning are mode arguments, as on the drilling cycles.
-    for (const code of ['POCKET3', 'POCKET4', 'SLOT1', 'SLOT2', 'CYCLE72']) {
+    for (const code of ['POCKET3', 'POCKET4', 'SLOT1', 'SLOT2', 'CYCLE72', 'CYCLE60', 'CYCLE63', 'CYCLE64', 'CYCLE899']) {
       const roles = rolesOf('sinumerik', code);
       expect([roles._GMODE, roles._DMODE, roles._AMODE], code).toEqual(['mode', 'mode', 'mode']);
     }

@@ -362,7 +362,7 @@ type where the code database marks a cycle with one: the Sinumerik turning cycle
 `CYCLE93`, `CYCLE94`, `CYCLE95`, `CYCLE96`, `CYCLE97`, `CYCLE98`, `CYCLE99`, `CYCLE930`,
 `CYCLE940`, `CYCLE951`, `CYCLE952`) are marked as lathe cycles and are not offered in a milling
 program. The Sinumerik milling cycles (`CYCLE61`, `POCKET3`, `POCKET4`, `SLOT1`, `SLOT2`,
-`CYCLE72` and the others, the hole patterns included) carry no mark and stay on the list of the
+`CYCLE72` and the others, engraving, contour pocket, open slot and the hole patterns included) carry no mark and stay on the list of the
 Sinumerik turning profile, because a lathe with driven tools runs them (the six named were
 marked as milling cycles for a while in v1.2.0 and taken back). A cycle
 without a mark is offered to every program.
@@ -665,7 +665,7 @@ control has templates for them.
 | **Okuma lathe** | **Program start**, **Tool start**, Face drilling (G74), Tapping with the turning spindle (G77, G78), Synchronized tapping with the turning spindle (G107, G108), Threading (G71), Threading on the face (G72), Thread pass by pass (G33, G31), Face thread pass by pass (G32), LAP roughing and finishing (G85 or G86, G87), LAP roughing and finishing on the face (G82, G85, G87), Grooving (G73), Driven-tool drilling (G181), Driven-tool deep-hole drilling (G183), Driven-tool tapping (G184), Driven-tool synchronized tapping (G178, G179), the same four from the side of the part, Driven-tool reaming or boring (G189, G182) on the face and from the side, Driven-tool keyway on the side and on the face (G190), Driven-tool thread along Z (G185), Tool end, **Program end**, Subprogram call (CALL), Subprogram frame (O, RTS) |
 | **Okuma machining centre** | **Program start**, **Tool change**, Work coordinate system (G15), **Retract in machine coordinates (G16 H0)**, Move to a fixed machine position (G30), Local shift and rotation (G11, G10), Tool length compensation (G56), Tool length compensation off (G53), Cutter radius compensation (G41, G42, G40), Arc with centre and with radius (G2, G3), Helix (G2, G3), Dwell (G4), **Drilling (G81)**, Peck drilling with chip break (G73), Deep-hole drilling (G83), Deep-hole drilling with short and full retracts (G83 I J), Tapping (G84), Tapping, left-hand (G74), Fine boring (G76), Boring, feed out (G85, G89), Boring, spindle stop and rapid out (G86), Back boring (G87), Return level for M53 (G71), Bolt circle (BHC), Hole grid (GRDX), Double hole grid (DGRDX, DGRDY), Hole line (LAA), Face a rectangle (FMILR, FMILF), Rectangular pocket (PMIL, PMILR), Mill around a rectangle (RMILO, RMILI), Tool end, **Program end**, Subprogram call (CALL), Subprogram at several places (MODIN, MODOUT), Subprogram frame (O, RTS), Conditional jump (IF) |
 | **Sinumerik turning** | **Program start**, **Tool start**, Stock removal (CYCLE95), Grooving (CYCLE93), Parting off (CYCLE92), Groove outside (CYCLE930), Shoulder outside (CYCLE951), Turning along a contour (CYCLE952), Thread turning (CYCLE99), Thread turning, older controls (CYCLE97), Tool end, **Program end** |
-| **Sinumerik milling** | **Program start**, **Tool change**, **Drilling (CYCLE81)**, Drilling with dwell (CYCLE82), Deep-hole drilling (CYCLE83), Reaming (CYCLE85), Boring with an oriented stop (CYCLE86), Boring, feed in and out (CYCLE89), Rigid tapping (CYCLE84), Tapping with a compensating chuck (CYCLE840), Row of holes (HOLES1), Bolt circle (HOLES2), Grid of holes (CYCLE801), Rectangular pocket (POCKET3), Circular pocket (POCKET4), Face milling (CYCLE61), Slot (SLOT1), Slots on a circle (SLOT2), Slot as wide as the cutter (LONGHOLE), Rectangular spigot (CYCLE76), Circular spigot (CYCLE77), Spigot with flats (CYCLE79), Milling along a contour (CYCLE72), Thread milling (CYCLE70), Swivel the working plane (CYCLE800), Offset and rotation (TRANS, AROT), **Program end** |
+| **Sinumerik milling** | **Program start**, **Tool change**, **Drilling (CYCLE81)**, Drilling with dwell (CYCLE82), Deep-hole drilling (CYCLE83), Reaming (CYCLE85), Boring with an oriented stop (CYCLE86), Boring, feed in and out (CYCLE89), Rigid tapping (CYCLE84), Tapping with a compensating chuck (CYCLE840), Row of holes (HOLES1), Bolt circle (HOLES2), Grid of holes (CYCLE801), Rectangular pocket (POCKET3), Circular pocket (POCKET4), Face milling (CYCLE61), Slot (SLOT1), Slots on a circle (SLOT2), Slot as wide as the cutter (LONGHOLE), Rectangular spigot (CYCLE76), Circular spigot (CYCLE77), Spigot with flats (CYCLE79), Milling along a contour (CYCLE72), Engraving (CYCLE60), Holes for a contour pocket (CYCLE64), Contour pocket (CYCLE63), Open slot (CYCLE899), Thread milling (CYCLE70), Swivel the working plane (CYCLE800), Offset and rotation (TRANS, AROT), **Program end** |
 
 The Sinumerik **Program start** is a template of its own for turning (`G18`) and for milling
 (`G17`); **Program end** is one template for both. A sample job is behind every default; read
@@ -722,9 +722,14 @@ Things to know before you use one of these:
 - The Sinumerik *Swivel the working plane* writes three calls. The machining goes between the
   first and the second. The second turns the rotary axes back to zero (move the tool clear
   first) and `CYCLE800()` then clears the swivel; on its own it would leave the axes tilted.
-- The Sinumerik *Milling along a contour* and *Turning along a contour* need the contour in a
-  subprogram of its own; `CYCLE62` names it. For *Turning along a contour* the control writes a program
-  with the name in the form: it overwrites a program that has this name already.
+- The Sinumerik *Milling along a contour*, *Turning along a contour*, *Contour pocket* and *Holes for a
+  contour pocket* need the contour in a subprogram of its own; `CYCLE62` names it. For the last three the
+  control writes a program with the name in the form: it overwrites a program that has this name already.
+- The Sinumerik *Holes for a contour pocket* goes in front of *Contour pocket*. The control works out
+  where the holes are from the contour, the milling cutter, its step, the allowances and the milling
+  direction: write the same values in both forms, and name the milling cutter, not the drill.
+- After the Sinumerik *Engraving*, *Contour pocket*, *Holes for a contour pocket* and *Open slot* write
+  both X and Y in the next move: the manuals do not say where the tool stands then.
 - The Sinumerik *Slot*, *Slots on a circle* and *Slot as wide as the cutter* are for controls with the
   current input forms. Older 840D controls stop with an alarm or read the same calls in another way.
   For several slots with *Slot* or *Slot as wide as the cutter*, leave the reference point at 0 and 0,

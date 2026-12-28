@@ -1762,10 +1762,10 @@ and keeps it. `GOTOF:20` and `GOTOB:20`, written without a blank, are followed l
 **Recognised, but not explained yet.** These are read and coloured correctly, and the code
 help either leaves them out or marks them as not verified:
 
-- cycles: `CYCLE60`, `CYCLE63`, `CYCLE64` and `CYCLE899` are coloured and listed in the program map as
-  calls, with no code help at all (the other cycles gEdit knows, among them `CYCLE93`,
-  `CYCLE97`, `CYCLE800`, `CYCLE832`, `CYCLE61`, `CYCLE70`, `CYCLE72`, `CYCLE76`–`CYCLE79`,
-  `POCKET3`, `POCKET4`, `SLOT1`, `SLOT2`, `LONGHOLE`, `HOLES1` and `HOLES2`, are explained,
+- cycles: the measuring cycles such as `CYCLE977` and a few others such as `CYCLE73` and `CYCLE830` are
+  coloured and listed in the program map as calls, with no code help at all (the other cycles gEdit knows,
+  among them `CYCLE93`, `CYCLE97`, `CYCLE800`, `CYCLE832`, `CYCLE60`–`CYCLE64`, `CYCLE70`, `CYCLE72`,
+  `CYCLE76`–`CYCLE79`, `CYCLE899`, `POCKET3`, `POCKET4`, `SLOT1`, `SLOT2`, `LONGHOLE`, `HOLES1` and `HOLES2`, are explained,
   with their arguments);
 - `G942` and `G952`, which the manual only lists;
 - `M19`: where an orientation stops is set up on the machine;
@@ -1934,7 +1934,8 @@ language on both kinds of machine. It changes what is different about a milling 
 high-speed milling: `CYCLE800` (swivel), `CYCLE832` (high-speed settings), `TRAORI` and
 `TRAFOOF`, `TRANSMIT`, `TRACYL`, `G75` (a fixed-point approach), the `ORI…` orientation words
 and the `DYN…` dynamic words, `TRANS`, `ROT`, `SCALE` and `MIRROR` and their additive forms.
-The milling cycles `CYCLE61`, `CYCLE72`, `POCKET3`, `POCKET4`, `SLOT1` and `SLOT2`, `CUT3DCC`,
+The milling cycles `CYCLE60`, `CYCLE61`, `CYCLE63`, `CYCLE64`, `CYCLE72`, `CYCLE899`, `POCKET3`,
+`POCKET4`, `SLOT1` and `SLOT2`, `CUT3DCC`,
 `COMPSURF`, `G601`–`G603`, `G643`–`G645`, the tolerance words `CTOL=` and `OTOL=` and the
 rounding distances `ADIS=` and `ADISPOS=` are described too
 ([below](#codes-added-from-the-control-manuals)), as are the hole patterns `HOLES1`,
@@ -2058,7 +2059,9 @@ hover, so read them with your manual at hand and tell the project where one is w
   which are lengths, not feeds: Scale Feed leaves them alone. Older versions of the `SLOT2`
   cycle read the milling direction and four finishing arguments differently, and older versions of
   `CYCLE72` retract to a different height; the labels say both. `CYCLE62` names
-  `CYCLE72` as a cycle it can give a contour to.
+  `CYCLE72` as a cycle it can give a contour to. Engraving `CYCLE60`, the contour pocket `CYCLE63`
+  with its predrilling `CYCLE64`, and the open slot `CYCLE899` have their arguments in call order, with
+  the meaning of each digit of the mode arguments.
 - **Heidenhain Klartext.** Cycles 251, 252, 253, 254, 256 and 257 (milling), the contour cycles
   14 and 21 to 25, the cutting speed `VC`, the points `P1X` to `P3Z`, and labels for the feed of
   the `PLANE` functions and of cycle 19 (*Feed for the tilting move*). Cycle 20 and the pattern
@@ -2088,7 +2091,7 @@ the dialects give them:
 | **Heidenhain Klartext** | Cycles 200 to 209, 240, 241, 251 to 253, 256 to 258, 262 to 265 and 267 hold `Q203`, the surface, which a Z shift moves; **202** (boring), **208** (bore milling) and **262** (thread milling) are described. The pole `CC` is shifted with an `X` or `Y` shift. `PLANE` needs `MOVE`, `TURN` or `STAY`, and `TOOL CALL` and `M91`/`M92` are refused while `M128` is on. A modal call (`M89`) runs on polar moves (`LP`, `CP`, `CTP`) as well as on `L` moves. The tool axis comes from `TOOL CALL`, which decides the plane. Address arithmetic leaves the absolute points of an FK contour as written and warns. `END PGM` is the closing record and takes no skip mark. Cycle 19 and `PLANE SPATIAL` with all angles zero end the tilted plane for the scripts (a zero tilt turns no axis) |
 | **Okuma OSP lathe** | A limit of eight M codes in a block; `G96` and `G97` need `S`; `M110` stands alone; `G140`, `G141`, `G15` and `G16` are refused under constant surface speed or nose-radius compensation, and `G17`, `G18` and `G119` under radius compensation; the LAP shape between `G81` and `G80` is not a cut. No cycle is shifted by address arithmetic |
 | **Okuma OSP machining centre** | Two `T` words with a tool change are accepted and there is no limit on the number of `M` codes; the travel check compares the positions under `G15 H0` and in a `G16 H0` block, which are machine coordinates, and not those of another `G16 Hn`; no cycle is written out. What is refused is listed [above](#what-the-commands-do-not-do-on-this-dialect) |
-| **Sinumerik 840D** | `CYCLE81` to `CYCLE89` and `CYCLE840` carry `RTP`, `RFP`, `DP` (and `FDEP` of `CYCLE83`) for a Z shift, with the trailing mode arguments described; `CYCLE61`, `POCKET3`, `POCKET4` and `SLOT1` are described but refused by address arithmetic, because their points in the plane are positions of their own; `G290` and `G291` switch the control between its own language and ISO mode; `G75` is refused under radius compensation. The profile assumes absolute positions (`G90`) at the start of a program until a machine says otherwise (see [Machines](machines.md#the-power-on-distance-mode)) |
+| **Sinumerik 840D** | `CYCLE81` to `CYCLE89` and `CYCLE840` carry `RTP`, `RFP`, `DP` (and `FDEP` of `CYCLE83`) for a Z shift, with the trailing mode arguments described; `CYCLE60`, `CYCLE61`, `CYCLE63`, `CYCLE64`, `CYCLE899`, `POCKET3`, `POCKET4` and `SLOT1` are described but refused by address arithmetic, because their points in the plane are positions of their own; `G290` and `G291` switch the control between its own language and ISO mode; `G75` is refused under radius compensation. The profile assumes absolute positions (`G90`) at the start of a program until a machine says otherwise (see [Machines](machines.md#the-power-on-distance-mode)) |
 
 Where the data is missing the scripts say so, once, and do not flag every line: a code the
 database lacks under the move letter makes a block "not reviewed" for the arithmetic and

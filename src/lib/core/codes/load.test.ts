@@ -1000,7 +1000,8 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       // v1.2.0 T144: the turning cycles of the newer manual, marked with their machine type.
       'CYCLE99', 'CYCLE92', 'CYCLE930', 'CYCLE940', 'CYCLE951', 'CYCLE952', 'CYCLE98', 'CYCLE94', 'CYCLE96',
       // The command-fault round: M19 with the angle under S (older Siemens manuals).
-      'CYCLE62', 'CYCLE800', 'M19', 'SPOS', 'CTOL', 'OTOL', 'OFFN', 'ADIS', 'ADISPOS',
+      // 5h-32: engraving, contour pocket with its predrilling, open slot (between CYCLE62 and CYCLE800).
+      'CYCLE62', 'CYCLE60', 'CYCLE63', 'CYCLE64', 'CYCLE899', 'CYCLE800', 'M19', 'SPOS', 'CTOL', 'OTOL', 'OFFN', 'ADIS', 'ADISPOS',
       // v1.2 NC fix round (FZ-7): the corner words, a length each; (NCF-C) their feeds.
       'CHF', 'CHR', 'RND', 'RNDM', 'CR', 'FRC', 'FRCM', 'WAITM', 'WAITMC', 'WAITE', 'SETM', 'CLEARM', 'INIT', 'START', 'TRANS', 'ATRANS',
       // v1.2.0 manual-check fix round (D6-1): the frames by solid angles, along the tool and on the workpiece.
@@ -1383,6 +1384,7 @@ describe('P4a fix B1: the members the geometry fixes read (plan §7 #311-#318)',
       ['CYCLE76', '_DP>_DPR _DPR>_DP'],
       ['CYCLE77', '_DP>_DPR _DPR>_DP'],
       ['CYCLE90', 'DP>DPR DPR>DP'],
+      ['CYCLE60', '_DP>_DPR _DPR>_DP'],
     ]);
     // Every Sinumerik code with a relative depth has its twin marked, and every marked entry is
     // on the owner's review page.
@@ -1447,7 +1449,7 @@ describe('P4b follow-ups (v1.2.0)', () => {
     expect(typed('lathe')).toEqual(['CYCLE93', 'CYCLE95', 'CYCLE97', 'CYCLE99', 'CYCLE92', 'CYCLE930', 'CYCLE940', 'CYCLE951', 'CYCLE952', 'CYCLE98', 'CYCLE94', 'CYCLE96']);
     expect(typed('mill')).toEqual([]);
     // The milling and drilling cycles, the contour call both technologies use, and every other entry are unmarked.
-    for (const code of ['CYCLE61', 'POCKET3', 'POCKET4', 'SLOT1', 'SLOT2', 'CYCLE72', 'LONGHOLE', 'CYCLE70', 'CYCLE71', 'CYCLE76', 'CYCLE77', 'CYCLE78', 'CYCLE79', 'CYCLE90', 'HOLES1', 'HOLES2', 'CYCLE801', 'CYCLE81', 'CYCLE82', 'CYCLE83', 'CYCLE84', 'CYCLE840', 'CYCLE85', 'CYCLE86', 'CYCLE87', 'CYCLE88', 'CYCLE89', 'CYCLE62', 'CYCLE800']) {
+    for (const code of ['CYCLE61', 'POCKET3', 'POCKET4', 'SLOT1', 'SLOT2', 'CYCLE72', 'LONGHOLE', 'CYCLE70', 'CYCLE71', 'CYCLE76', 'CYCLE77', 'CYCLE78', 'CYCLE79', 'CYCLE90', 'HOLES1', 'HOLES2', 'CYCLE801', 'CYCLE81', 'CYCLE82', 'CYCLE83', 'CYCLE84', 'CYCLE840', 'CYCLE85', 'CYCLE86', 'CYCLE87', 'CYCLE88', 'CYCLE89', 'CYCLE62', 'CYCLE60', 'CYCLE63', 'CYCLE64', 'CYCLE899', 'CYCLE800']) {
       expect(lookupCode(sinumerik.db, code)?.machineType, code).toBeUndefined();
     }
     // Every marked entry is on the owner's review page, and no other database marks one.
