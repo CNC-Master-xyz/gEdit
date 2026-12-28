@@ -153,6 +153,21 @@ If a start pattern has no `(?<channel>…)` in it, the first start is the first 
 your list, the second is the second, and so on. That works only if the program starts the
 channels once each, in order.
 
+### Section lines without a block number
+
+On some controls a block number in front of the line that starts a section hides it: `$2` starts
+a group, `N70 $2` does not. For such a machine tick **Section lines take no block number** under
+Advanced (it is off by default). Then:
+
+- **Renumber** writes no number on a line that matches the start or the end pattern, and Results
+  says why. The numbering goes on behind it. A number that is already there stays as written,
+  because a jump may name it.
+- **Enter** with the automatic number goes on behind such a line with the next number.
+- **Templates** write no `{{N}}` on such a line.
+
+*Remove Block Numbers* is not changed. A dialect that numbers its blocks one by one (Klartext)
+numbers every line, whatever the tick says.
+
 ### Aliases
 
 One channel usually has **more than one name**. A turret is "Turret A" in your reports, `a`

@@ -113,7 +113,9 @@ so that is what the command writes, and the continuation lines of a `~` block ge
 **Which option wins on a line.** A line is looked at in this order, and the first reason
 that applies decides: it continues the block above, it is data between `G10 L52` and `G11`
 ([below](#lines-where-n-is-a-parameter-number-g10-l52--g11)), it is empty, it is a program marker,
-it is among the first or last lines to skip, it is above the start line, it starts with a
+it is among the first or last lines to skip, it is above the start line, it starts or ends a
+channel section on a machine whose [section lines take no block
+number](channels.md#section-lines-without-a-block-number), it starts with a
 skipped prefix, it contains a skipped text, it has a name instead of a number, it has no
 number and only numbered blocks are renumbered, numbering has stopped at the maximum,
 **Number every Nth block** passes over it. A line an option leaves alone keeps its number,
