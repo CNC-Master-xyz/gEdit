@@ -451,6 +451,9 @@ fn the_return_position_of_the_turret_ends_the_y_mode() {
             "{before}: {:?}",
             extents.findings()
         );
+        // Every reader of the block's codes sees the `G136` that the word stands for.
+        let answer = extents.payload.dump();
+        assert!(answer.contains("G136 (line 4)"), "{before}: {answer}");
     }
 }
 
