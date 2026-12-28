@@ -3561,10 +3561,12 @@ fn runs_elsewhere(step: &Step) -> Option<String> {
 /// drilling cycle ends; a pocket, a pattern of holes or a cycle nobody describes may end elsewhere
 /// ([`code_entry::CodeEntry::leaves_point`]). Answers the axes it forgets.
 fn forget_beside(step: &Step, tracker: &mut PathTracker) -> Vec<&'static str> {
-    let code = |of: &str| step.entries.iter().any(|(_, code, _)| code == of);
+    if step.points {
+        return Vec::new();
+    }
     let pole = |t: &Token| t.address.as_deref() == Some("FPOL");
-    if code("PATTERN DEF") || step.tokens.iter().any(pole) || patterns(step, tracker) {
-        // Klartext: the `X` and `Y` are holes or a pole, and the tracker takes them for a move.
+    if step.tokens.iter().any(pole) {
+        // Klartext: the `X` and `Y` are a pole, and the tracker takes them for a move.
         tracker.put_back(&["X", "Y"], &step.before);
         return Vec::new();
     }
@@ -3724,16 +3726,6 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
         axes.extend(["X", "Y"]);
     }
     axes
-}
-
-/// A line of a Klartext pattern definition over several lines: `POS2 (X+10 Y+20 Z+0)`, `POS2(X+10`.
-fn patterns(step: &Step, tracker: &PathTracker) -> bool {
-    let shapes = ["POS", "ROW", "PAT", "FRAME", "CIRC", "PITCHCIRC"];
-    let words = step.tokens.iter().filter(|t| !LEAD_KINDS.contains(&t.kind));
-    let head: String = words.take(2).map(|t| t.text.to_uppercase()).collect();
-    let shape = head.split_once('(').map_or("", |(name, _)| name);
-    shapes.contains(&shape.trim_end_matches(|c: char| c.is_ascii_digit()))
-        && tracker.interp.code_entry("PATTERN DEF").is_some()
 }
 
 /// [`PathTracker::forget_all`], except that a rotary axis stays where the program wrote it: an
@@ -4574,16 +4566,6 @@ fn moves_along(op: &Op, axis: Option<&str>) -> bool {
 // What the straight walk does not see, unknown keywords, system data
 // ---------------------------------------------------------------------------
 
-/// The token kinds that stand in front of a block's first word without being one.
-const LEAD_KINDS: [Kind; 6] = [
-    Kind::Whitespace,
-    Kind::BlockNumber,
-    Kind::Skip,
-    Kind::Comment,
-    Kind::Continuation,
-    Kind::Label,
-];
-
 /// The code of a block that sets or shifts the coordinate system or writes an offset, with its
 /// values.
 fn shift_set(block: &Block, roles: &[WordRole]) -> Option<String> {
@@ -4753,7 +4735,7 @@ pub fn unknown_code(step: &Step, tracker: &PathTracker) -> Option<String> {
 pub fn may_be_keyword(tokens: &[Token]) -> bool {
     let first = tokens
         .iter()
-        .find(|token| !LEAD_KINDS.contains(&token.kind));
+        .find(|token| !lex::LEAD_KINDS.contains(&token.kind));
     first.is_some_and(|first| {
         first.kind == Kind::Word && first.value_text.as_deref().unwrap_or("").is_empty()
     }) || unread::unread_head(tokens).is_some()
@@ -4763,7 +4745,7 @@ pub fn may_be_keyword(tokens: &[Token]) -> bool {
 fn unknown_head(block: &Block) -> Option<String> {
     let data = block.data;
     for (i, token) in block.tokens.iter().enumerate() {
-        if LEAD_KINDS.contains(&token.kind) {
+        if lex::LEAD_KINDS.contains(&token.kind) {
             continue;
         }
         if token.kind != Kind::Word || block.codes.contains_key(&i) || block.consumed.contains(&i) {
