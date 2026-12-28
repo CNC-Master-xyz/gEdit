@@ -13,7 +13,7 @@ use crate::json::Json;
 use crate::lex::{self, Kind, NumericLiteral, Token};
 use crate::machine;
 use crate::modal;
-use crate::path::{self, PathTracker, Step};
+use crate::path::{self, PathTracker, Step, FLOWS};
 
 /// What a block does to the height of the tool.
 #[derive(Clone, Debug, PartialEq)]
@@ -43,10 +43,25 @@ pub enum Across {
     Away,
 }
 
+/// Whether a height above the block still says something below it: the same tool, the same table and
+/// the same zero.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Rig {
+    /// Every word of the block is known to leave them as they are.
+    Same,
+    /// A tool, a length offset, a rotary axis, a zero point or the units: only a height the block
+    /// itself writes counts.
+    New,
+    /// Anything else.
+    Unknown,
+}
+
 /// What the rule about the height keeps of a block.
 #[derive(Clone, Debug)]
 pub struct Trace {
+    /// [`Lift::Open`] with [`Rig::Unknown`].
     pub lift: Lift,
+    pub rig: Rig,
     /// The block may not run, or may leave the height as it is.
     pub optional: bool,
     pub across: Across,
@@ -251,17 +266,282 @@ pub fn only_stores(step: &Step, tracker: &PathTracker) -> bool {
         .and_then(|token| token.value.as_ref());
     count.is_some_and(|count| lex::decimal_of(count).is_zero())
 }
+/// The drilling cycles with an R point that work at the X and Y of their block.
+const DRILLING: [&str; 13] = [
+    "G73", "G74", "G76", "G81", "G82", "G83", "G84", "G84.2", "G84.3", "G85", "G86", "G88", "G89",
+];
+/// The arcs the tracker follows.
+const ARCS: [&str; 6] = ["G2", "G3", "C", "CR", "CT", "CIP"];
+/// The straight moves, and the pole of Klartext.
+const LINES: [&str; 8] = ["G0", "G1", "L", "CC", "LP", "CP", "RND", "CHF"];
+/// Moves in the coordinates of the machine and returns to a reference point.
+const MACHINE: [&str; 11] = [
+    "G28", "G28.2", "G30", "G30.1", "G30.2", "G53", "G74", "G153", "SUPA", "M91", "M92",
+];
+/// Words between the parts of a jump, a loop or a calculation.
+const BETWEEN: [&str; 23] = [
+    "IF", "THEN", "WHILE", "DO", "END", "TO", "EQ", "NE", "GT", "LT", "GE", "LE", "AND", "OR",
+    "XOR", "EOR", "NOT", "MOD", "DEF", "INT", "REAL", "BOOL", "REP",
+];
 
-/// The heights behind the block may be those of another tool or another length offset.
-pub fn changes_tool(step: &Step, tracker: &PathTracker) -> bool {
+/// The ends of a program.
+const ENDS: [&str; 5] = ["M2", "M17", "M30", "M99", "RET"];
+
+/// What the block does to the tool, the table and the zero. A block counts as [`Rig::Same`] only
+/// when each of its codes and words is known here; a new code is [`Rig::Unknown`]. `followed`: the
+/// caller goes through the programs of the text the way they run, so a call and an end of a program
+/// change nothing themselves.
+pub fn rig_of(step: &Step, tracker: &PathTracker, followed: bool) -> Rig {
+    let mut tokens = step.tokens.iter().filter(|token| !is_silent(token));
+    let Some(first) = tokens.next() else {
+        return Rig::Same;
+    };
+    // `* - DRILL`: a heading of Klartext.
+    if first.text == "*" && step.entries.is_empty() {
+        return Rig::Same;
+    }
+    // Under `G66` and `MCALL L100` every move runs a program.
+    let modal = || {
+        let mut groups = tracker.interp.groups().iter();
+        let calls = |code: &str| {
+            let read = tracker.interp.code_entry(code);
+            read.is_some_and(|read| read.modal_data())
+        };
+        tracker.interp.modal_program().is_some()
+            || groups.any(|(group, value)| *group == "macro" && calls(&value.code))
+    };
+    if !step.unknown_codes.is_empty() || (!step.moves.is_empty() && modal()) {
+        return Rig::Unknown;
+    }
+    if let Some(number) = function_number(step) {
+        // Assignments, sums, roots and jumps. `FN 17` and more write data of the control.
+        return if number <= 12 {
+            Rig::Same
+        } else {
+            Rig::Unknown
+        };
+    }
+    let cycle = step.cycle.as_deref().filter(|cycle| !cycle.is_empty());
+    let cycle = match cycle {
+        Some(cycle) if DRILLING.contains(&cycle) && tracker.interp.plane() == "XY" => {
+            tracker.interp.entry(cycle)
+        }
+        Some(_) => return Rig::Unknown,
+        None => None,
+    };
+    let codes = step.entries.iter().map(|(entry, _, _)| *entry);
+    let rig = codes
+        .map(|entry| rig_of_code(entry, step, tracker, followed))
+        .max()
+        .unwrap_or(Rig::Same);
+    let words = (0..step.tokens.len()).filter(|at| !step.code_ids.contains(at));
+    let words = words.map(|at| rig_of_token(at, step, cycle, followed));
+    let rig = words.fold(rig, Rig::max);
+    // `G28` alone: no manual says which axes go.
+    if step.kind == "machine"
+        && !step
+            .tokens
+            .iter()
+            .any(|token| machine_axis(token).is_some())
+    {
+        return Rig::Unknown;
+    }
+    rig
+}
+
+fn is_silent(token: &Token) -> bool {
+    matches!(
+        token.kind,
+        Kind::Whitespace
+            | Kind::Comment
+            | Kind::BlockNumber
+            | Kind::Skip
+            | Kind::Continuation
+            | Kind::Label
+    )
+}
+
+/// The number of a Klartext function (`FN 0: Q1 = +5`).
+fn function_number(step: &Step) -> Option<u32> {
+    let mut entries = step.entries.iter();
+    entries.find(|(entry, _, _)| entry.get("group").as_str() == Some("parameter"))?;
+    let place = step
+        .tokens
+        .iter()
+        .position(|token| token.kind == Kind::Keyword && token.address.as_deref() == Some("FN"))?;
+    let number = step.tokens[place + 1..]
+        .iter()
+        .find(|token| token.kind == Kind::Word && token.address.is_none());
+    Some(
+        number
+            .and_then(|token| token.text.trim().parse().ok())
+            .unwrap_or(u32::MAX),
+    )
+}
+
+fn writes(step: &Step, code: &str) -> bool {
+    let mut entries = step.entries.iter();
+    entries.any(|(entry, _, _)| code_of(entry) == code)
+}
+
+/// The code alone changes the tool.
+fn triggers(code: &str, tracker: &PathTracker) -> bool {
     let trigger = tracker.cp.patterns.tool_trigger.as_ref();
+    let code: Vec<char> = code.chars().collect();
+    trigger.is_some_and(|trigger| trigger.is_match(&code))
+}
+
+/// The program goes on elsewhere and comes back, or it ends. `REPEAT` runs blocks that stand
+/// elsewhere.
+fn leaves(entry: &Json, tracker: &PathTracker) -> bool {
+    tracker.entries.of(entry).calls()
+        || entry.get("flow").as_str() == Some("repeat")
+        || ENDS.contains(&code_of(entry))
+}
+
+/// Below the block another program may stand, or this one after another has run.
+pub fn parts_programs(step: &Step, tracker: &PathTracker) -> bool {
+    let mut entries = step.entries.iter();
+    entries.any(|(entry, _, _)| leaves(entry, tracker))
+        || step
+            .tokens
+            .iter()
+            .any(|token| token.kind == Kind::ProgramMarker)
+}
+
+fn rig_of_code(entry: &Json, step: &Step, tracker: &PathTracker, followed: bool) -> Rig {
+    let read = tracker.entries.of(entry);
+    let code = code_of(entry);
+    let leaves = leaves(entry, tracker);
+    if leaves || read.may_stop_short {
+        return if leaves && followed {
+            Rig::Same
+        } else {
+            Rig::Unknown
+        };
+    }
+    let flow = entry.get("flow").as_str();
+    if flow.is_some_and(|flow| FLOWS.contains(&flow)) {
+        return Rig::Same;
+    }
+    let known = match entry.get("group").as_str().unwrap_or("") {
+        "tool" if only_names_a_tool(step, tracker) => return Rig::New,
+        "units" | "lengthComp" | "offset" => return Rig::New,
+        "motion" if ARCS.contains(&code) || LINES.contains(&code) => true,
+        // Brother: the tool change is a move of its own.
+        "motion" if triggers(code, tracker) => return Rig::New,
+        // `M140 MB MAX` of Klartext goes along the tool, which can be tilted.
+        _ if ["M140", "MB", "MAX"].contains(&code) && writes(step, "M140") => return Rig::New,
+        "distance" | "feedmode" | "spindlemode" | "coolant" | "exactstop" | "pathmode"
+        | "cyclereturn" => true,
+        "spindle" => code != "M70",
+        "compensation" => {
+            read.sets.text("compSide").is_some() || read.sets.text("radiusComp") == Some("off")
+        }
+        "plane" => read.sets.text("plane") == Some("XY"),
+        "cycle" => DRILLING.contains(&code) || code == "G80",
+        _ => {
+            (step.kind == "machine" && MACHINE.contains(&code))
+                || BETWEEN.contains(&code)
+                || ["G4", "G9", "M0", "M1", "STOP", "MSG"].contains(&code)
+        }
+    };
+    if known {
+        Rig::Same
+    } else {
+        Rig::Unknown
+    }
+}
+
+/// The same for a token that is no code. `cycle` is the drilling cycle that runs in the block.
+fn rig_of_token(at: usize, step: &Step, cycle: Option<&Json>, followed: bool) -> Rig {
+    let token = &step.tokens[at];
+    match token.kind {
+        Kind::Variable => return rig_of_variable(&step.tokens[at..]),
+        Kind::Expression | Kind::Operator | Kind::String => return Rig::Same,
+        Kind::Word => {}
+        Kind::ProgramMarker if followed => return Rig::Same,
+        _ if is_silent(token) => return Rig::Same,
+        _ => return Rig::Unknown,
+    }
+    let Some(address) = token.address.as_deref().map(str::to_uppercase) else {
+        return Rig::Same;
+    };
     let mut entries = step.entries.iter().map(|(entry, _, _)| *entry);
-    ["H", "D"].iter().any(|word| step.word(word).is_some())
-        || entries.any(|entry| {
-            let code: Vec<char> = code_of(entry).chars().collect();
-            entry.get("group").as_str() == Some("tool")
-                || trigger.is_some_and(|trigger| trigger.is_match(&code))
-        })
+    let is_param = |entry: &Json| {
+        let mut params = geom::params(entry).into_iter();
+        params.any(|param| param.get("address").as_str() == Some(&*address))
+    };
+    let known = match &*address {
+        // `,R2.` and `,C2.`: a corner.
+        _ if token.text.starts_with(',') => true,
+        _ if step.kind == "machine" && machine_axis(token).is_some() => {
+            // A return in X or Y leaves Z where it is.
+            return if ['X', 'Y', 'Z'].map(Some).contains(&machine_axis(token)) {
+                Rig::Same
+            } else {
+                Rig::New
+            };
+        }
+        "X" | "Y" | "Z" | "F" | "S" | "N" => token.index.is_none(),
+        "RND" | "RNDM" | "CHF" | "CHR" | "FRC" | "FRCM" => true,
+        // `POSA` lets the program go on before the tool is there.
+        "POS" | "FA" => token
+            .index
+            .as_deref()
+            .is_some_and(|axis| axis.trim() == "Z"),
+        "A" | "B" | "C" | "T" | "H" => return Rig::New,
+        "D" if entries.any(is_param) => true,
+        "D" => return Rig::New,
+        "RP" | "AP" | "PR" | "PA" if step.polar.is_some() => true,
+        "I" | "J" | "K" | "R" | "CR" | "DR" | "TURN" | "I1" | "J1" | "K1"
+            if step.arc.is_some() || entries.any(|entry| ARCS.contains(&code_of(entry))) =>
+        {
+            true
+        }
+        // The number of an Okuma variable: `V1=5`.
+        name if name.starts_with('V') && is_number(&name[1..]) => true,
+        _ => {
+            cycle.is_some_and(is_param) || step.entries.iter().any(|(entry, _, _)| is_param(entry))
+        }
+    };
+    if known {
+        Rig::Same
+    } else {
+        Rig::Unknown
+    }
+}
+
+/// A variable that is only read, or a value for one of the free variables of a program. Values for
+/// the variables of the control can move a zero point or a tool offset.
+fn rig_of_variable(tokens: &[Token]) -> Rig {
+    let name = tokens[0].text.trim().to_uppercase();
+    let rest = tokens[1..].iter().filter(|token| !is_silent(token));
+    let mut rest = rest.skip_while(|token| token.kind == Kind::Expression);
+    let assigns = |token: Option<&Token>| {
+        token.is_some_and(|token| token.kind == Kind::Operator && token.text == "=")
+    };
+    if !assigns(rest.next()) || assigns(rest.next()) {
+        return Rig::Same;
+    }
+    let free = match name.strip_prefix('#') {
+        // From `#1000` on they belong to the control.
+        Some(number) => number.parse::<u32>().is_ok_and(|number| number < 1000),
+        None => {
+            let names = ["QL", "QR", "QS", "Q", "R", "VC", "V"];
+            let number = names.iter().find_map(|kind| name.strip_prefix(kind));
+            name == "R" || number.is_some_and(is_number)
+        }
+    };
+    if free {
+        Rig::Same
+    } else {
+        Rig::Unknown
+    }
+}
+
+fn is_number(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// What a drilling cycle does to the height. One of the Fanuc kind goes back to the level it
@@ -344,10 +624,8 @@ pub fn takes_z_away(step: &Step, tracker: &PathTracker) -> Option<bool> {
         let mut tokens = step.tokens.iter().filter(|t| t.kind != Kind::Comment);
         tokens.any(|t| names.contains(&&*t.text.trim().to_uppercase()))
     };
-    let trigger = tracker.cp.patterns.tool_trigger.as_ref();
     let found = step.entries.iter().filter_map(|(entry, _, _)| {
         let code = code_of(entry);
-        let chars: Vec<char> = code.chars().collect();
         if entry.get("group").as_str() == Some("tool") {
             return Some(false);
         }
@@ -367,24 +645,25 @@ pub fn takes_z_away(step: &Step, tracker: &PathTracker) -> Option<bool> {
             // `MB+50` is a distance from the height above.
             return Some(word(&["MAX"]));
         }
-        let change = trigger.is_some_and(|trigger| trigger.is_match(&chars));
-        change.then_some(true)
+        triggers(code, tracker).then_some(true)
     });
     found.max()
+}
+
+/// The axis a word of a block in machine coordinates names (`Z0.`, `Z1=0`).
+fn machine_axis(token: &Token) -> Option<char> {
+    let mut chars = token.text.trim().chars().map(|c| c.to_ascii_uppercase());
+    let first = chars.next().filter(|c| "XYZABCUVW".contains(*c))?;
+    let next = chars.next().unwrap_or('=');
+    (!next.is_alphabetic()).then_some(first)
 }
 
 /// Whether a block in machine coordinates that leaves Z as the program has it takes Z away: it
 /// names a machine axis (`Z1=0`), or it is a return that names no axis at all. `G75 X1=0` does
 /// not move Z, and neither does a lone `G53`.
 fn machine_z(step: &Step, entry: &Json) -> Option<bool> {
-    let axis = |token: &Token| {
-        let mut chars = token.text.trim().chars().map(|c| c.to_ascii_uppercase());
-        let first = chars.next().filter(|c| "XYZABCUVW".contains(*c))?;
-        let next = chars.next().unwrap_or('=');
-        (!next.is_alphabetic()).then_some(first)
-    };
     let words = step.tokens.iter().filter(|t| t.kind != Kind::Comment);
-    let named: BTreeSet<char> = words.filter_map(axis).collect();
+    let named: BTreeSet<char> = words.filter_map(machine_axis).collect();
     if !named.is_empty() {
         return named.contains(&'Z').then_some(true);
     }

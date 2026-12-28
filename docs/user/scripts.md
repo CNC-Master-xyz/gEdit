@@ -1956,6 +1956,14 @@ height is not known, and the move counts as one down. Behind a Fanuc drilling cy
 `R` point (`G99`) or at the height in front of the cycle (`G98`). A feed move down is allowed where the same
 tool has already been as low at the same point and the next move in X or Y is at rapid.
 
+A height written above counts only while tool, table and zero point stay the same. gEdit goes by it behind
+moves in X, Y and Z, feed, speed, coolant, `G90`/`G91`, `G40` to `G42`, `G80`, a drilling cycle of the Fanuc
+kind, a return in X, Y or Z (`G28 Z0.`), a dwell, a stop (`M0`, `M1`), jumps, comments and values for the variables of the program
+(`#1=5`, `R1=5`, `Q1=5`). Behind anything else, such as an axis A, B, C, U, V or W, a `T`, an `H` or a `D` that is
+not in the block of `G41` or `G42`, `G43`, `G54`, `G20`, `G10`, `#5223=`, `M60` or a code gEdit does not know,
+the height is not known until a block writes Z again, and where the tool had been before no longer counts.
+A `G28` or `G30` that names no axis is no way up.
+
 **Behind a new zero point** (`G54` to `G59`, `G54.1 P2`, `G154 P3`, `G52`, Okuma `G15 H2`, Sinumerik `G505`,
 Klartext `CYCL DEF 247`) the last X and Y still count from the old one. Rotate needs both words of a move,
 so `G54 G0 X5. Y5.` / `G55` / `G0 X20.` is refused (`position-unknown`), in a selection and in the whole

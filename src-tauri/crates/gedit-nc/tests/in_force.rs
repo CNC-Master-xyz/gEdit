@@ -4035,7 +4035,7 @@ fn a_way_the_text_shows_to_be_free_is_changed() {
     both_leave(MILL, &[&[start][..], &change].concat(), (2, 5), 4, UNTURNED);
 }
 
-/// `Z-31` without a point is 31 mm on one machine and 0.031 mm on another: whether it is above
+/// A guard: this held before the rule about the heights, too. `Z-31` without a point is 31 mm on one machine and 0.031 mm on another: whether it is above
 /// `Z-3.5` nobody can say until a machine is chosen.
 #[test]
 fn a_height_that_depends_on_the_machine_is_no_way_up() {
@@ -4043,5 +4043,316 @@ fn a_height_that_depends_on_the_machine_is_no_way_up() {
     for (above, below) in [("G1 Z-3.5 F100.", "G1 Z-31"), ("G1 Z-31 F100.", "G1 Z-3.5")] {
         let lines = [start, above, below, "G0 X40. Y9.", "M30"];
         both_leave(MILL, &lines, (3, 4), 3, UNTURNED);
+    }
+}
+
+/// Nothing is changed, or a finding says where the tool cuts at the point as written.
+fn not_silent(entry: &str, lines: &[&str], selection: (usize, usize)) {
+    for name in ["mirror", "rotate"] {
+        let answer = run(entry, name, lines, Some(selection));
+        let mut findings = answer.findings.iter();
+        let said = findings.any(|(_, reason, _)| {
+            ["selection-start", "start-unwritten"].contains(&reason.as_str())
+        });
+        assert!(said, "{entry} {name} {lines:?}: {:?}", answer.findings);
+    }
+}
+
+/// The start of a milling program in the words of the control, and its cut and its way up.
+fn begins(entry: &str) -> (&'static [&'static str], &'static str, &'static str) {
+    match entry {
+        KLARTEXT => (
+            &["TOOL CALL 1 Z S3000", "L X+30 Y+7 Z+50 R0 FMAX"],
+            "L Z-5 F100",
+            "L Z+50 FMAX",
+        ),
+        SINUMERIK => (&["G17 G90 G54 G0 X30 Y7 Z50"], "G1 Z-5 F100", "G0 Z50"),
+        OKUMA => (
+            &["G17 G90 G15 H1 G0 X31. Y7. Z50.", "X30."],
+            "G1 Z-5. F100.",
+            "G0 Z50.",
+        ),
+        _ => (
+            &["G17 G90 G54 G0 X30. Y7. Z50."],
+            "G1 Z-5. F100.",
+            "G0 Z50.",
+        ),
+    }
+}
+
+/// `[G1 Z0. F100.` / `G0 X60. Y9.]` behind a cut at the same point and `between`.
+fn cuts_again<'a>(entry: &str, between: &[&'a str]) -> (Vec<&'a str>, (usize, usize)) {
+    let (start, cut, up) = begins(entry);
+    let again: &[&str] = match entry {
+        KLARTEXT => &["L Z+0 F100", "L X+60 Y+9 FMAX", "M30"],
+        SINUMERIK => &["G1 Z0 F100", "G0 X60 Y9", "M30"],
+        _ => &["G1 Z0. F100.", "G0 X60. Y9.", "M30"],
+    };
+    let mut lines = [start, &[cut, up]].concat();
+    lines.extend(between);
+    let first = lines.len() + 1;
+    lines.extend(again);
+    (lines, (first, first + 1))
+}
+
+/// A height the tool has been at says nothing any more when the table has turned since (5a-43).
+#[test]
+fn a_height_from_another_table_position_says_nothing() {
+    for entry in [MILL, HAAS, MAZAK, BROTHER, OKUMA, SINUMERIK, KLARTEXT] {
+        let turns: &[[&str; 2]] = match entry {
+            KLARTEXT => &[
+                ["L B+90 R0 FMAX", "L B+0 FMAX"],
+                ["L A+90 R0 FMAX", "L A+0 FMAX"],
+            ],
+            SINUMERIK => &[
+                ["G0 B90", "G0 B0"],
+                ["G0 A90", "G0 A0"],
+                ["G0 B90", "G53 G0 B0"],
+            ],
+            OKUMA => &[["G0 B90.", "G0 B0."], ["G0 A90.", "G0 A0."]],
+            _ => &[
+                ["G0 B90.", "G0 B0."],
+                ["A90.", "A0."],
+                ["G0 B90.", "G53 G0 B0."],
+                ["G0 B90.", "G28 B0."],
+            ],
+        };
+        for [turn, back] in turns {
+            let (lines, (first, last)) = cuts_again(entry, &[back]);
+            let lines = [&[*turn][..], &lines].concat();
+            not_silent(entry, &lines, (first + 1, last + 1));
+        }
+        let (lines, at) = cuts_again(entry, &[]);
+        both_change(entry, &lines, at);
+    }
+    // The table turns in the selection, and behind a drilling cycle.
+    let start = "G17 G90 G54 G0 X30. Y7. Z50.";
+    let cut = "G1 Z-5. F100.";
+    let (again, next) = ("G1 Z2. F500.", "G0 X60. Y9.");
+    let turned = [start, cut, "G0 Z50.", "G0 B0.", again, next, "M30"];
+    not_silent(MILL, &turned, (3, 6));
+    let same = [start, cut, "G0 Z50.", "M8", again, next, "M30"];
+    both_change(MILL, &same, (3, 6));
+    let cycle = "G98 G81 X30. Y7. Z-15. R2. F100.";
+    let drilled = [start, cycle, "G80", "G0 B0.", again, next, "M30"];
+    not_silent(MILL, &drilled, (5, 6));
+    let start = "G17 G90 G54 G0 X30. Y7. Z50. B90.";
+    let turned = [start, cut, "G0 Z50.", "G1 Z0. B0. F100.", next, "M30"];
+    not_silent(MILL, &turned, (4, 5));
+}
+
+/// The same behind every block gEdit does not know to leave the tool, the table and the zero as they
+/// are: an axis that moves beside X, Y and Z, a cycle with a centre of its own, a value for the
+/// control, another program (5a-43).
+#[test]
+fn a_height_counts_only_behind_blocks_that_are_known_to_do_no_harm() {
+    let blocks: &[(&str, &[&str])] = &[
+        (
+            MILL,
+            &[
+                "G10 L10 P1 R50.",
+                "#5223=-20.",
+                "#2001=50.",
+                "IF[#1EQ1]THEN #5223=-20.",
+                "G54.4 P1",
+                "G54.2 P1",
+                "G49",
+                "G43 H2 Z50.",
+                "W-20.",
+                "M123",
+                "G20",
+                "M30\nO2",
+                "G66 P9100\nG0 Z50.\nG67",
+            ],
+        ),
+        (
+            HAAS,
+            &[
+                "G70 I20. J0. L6",
+                "G71 X50. Y50. I20. J5. K30. L6",
+                "G47 P0 X80. Y80. I0. J5. R2. Z-1. F100. (A)",
+                "U5.",
+            ],
+        ),
+        (BROTHER, &["G36 X50. Y50. I20. J0. K6", "G22 I5. J5."]),
+        (
+            OKUMA,
+            &["VZOFZ[1]=50.", "VTOFH[1]=50.", "M60", "G30 P1", "W-20."],
+        ),
+        (
+            SINUMERIK,
+            &[
+                "POS[X]=80",
+                "POSA[X]=80",
+                "POCKET4(50,0,1,-5,20,80,80,2,0.2,0.2,100,50,0,21,1,1)",
+                "LONGHOLE(50,0,1,-5,,4,30,80,80,20,45,90,100,100,2)",
+                "$P_UIFR[1,Z,TR]=20",
+                "$TC_DP3[1,1]=50",
+                "TOFFL=5",
+            ],
+        ),
+        (
+            KLARTEXT,
+            &[
+                "CYCL DEF 12.0 PGM CALL\nCYCL DEF 12.1 PGM X.H\nL M99",
+                "PLANE RESET STAY",
+            ],
+        ),
+    ];
+    for (entry, between) in blocks {
+        for between in *between {
+            let (lines, at) = cuts_again(entry, &between.split('\n').collect::<Vec<_>>());
+            not_silent(entry, &lines, at);
+        }
+    }
+    let known: &[(&str, &[&str])] = &[
+        (
+            MILL,
+            &[
+                "(FINISH)",
+                "S3000 M3",
+                "M9",
+                "M1",
+                "G4 X1.",
+                "G4 P500",
+                "G94",
+                "G40 G80 G90",
+                "G91 G28 Z0.\nG90",
+                "G53 G0 Z0.",
+                "#1=5",
+                "G61\nG64",
+                "/M8",
+            ],
+        ),
+        (
+            SINUMERIK,
+            &["MSG(\"FINISH\")", "R1=5", "S1000 M3", "G4 F1", "G64", "G40"],
+        ),
+        (
+            KLARTEXT,
+            &["; FINISH", "* - FINISH", "Q1 = 5", "M8", "L R0 F500"],
+        ),
+        (OKUMA, &["(FINISH)", "V1=5", "M08", "G04 F1.", "G40 G80"]),
+    ];
+    for (entry, between) in known {
+        for between in *between {
+            let (lines, at) = cuts_again(entry, &between.split('\n').collect::<Vec<_>>());
+            both_change(entry, &lines, at);
+        }
+    }
+    // The same point in several depths, and a contour with radius compensation in between.
+    let depths = [
+        "G17 G90 G54 G0 X30. Y7. Z50.",
+        "G1 Z-5. F100.",
+        "G41 D1 X40.",
+        "Y20.",
+        "G40 X30. Y7.",
+        "G0 Z50.",
+        "G1 Z-5. F1000.",
+        "Z20.",
+        "G0 X60. Y9.",
+        "M30",
+    ];
+    both_change(MILL, &depths, (8, 9));
+    // A return in X and Y leaves the tool at its height.
+    let away = [
+        "G17 G90 G54 G0 X30. Y7. Z50.",
+        "G1 Z-5. F100.",
+        "G91 G28 X0. Y0.",
+        "G90 G0 X30. Y7.",
+        "G1 Z-3. F100.",
+        "G0 X60. Y9.",
+        "M30",
+    ];
+    both_change(MILL, &away, (5, 6));
+}
+
+/// A rapid move down is taken back only by a way up in the same setup (5a-43).
+#[test]
+fn a_way_back_up_counts_only_with_the_same_tool_table_and_zero() {
+    let said = "the tool goes down at rapid where";
+    let start = "G17 G90 G54 G0 X30. Y7. Z50.";
+    let back = |between: &'static str| {
+        let cut = "G1 X60. Y9. F100.";
+        [start, "G0 Z-5.", between, "G0 Z50.", cut, "M30"]
+    };
+    for between in ["G0 B0.", "G43 H2", "T2 M6", "M123", "G55", "W-20."] {
+        both_leave(MILL, &back(between), (2, 5), 2, said);
+    }
+    for between in ["M8", "S2000 M3", "(UP)", "G4 X1."] {
+        both_change(MILL, &back(between), (2, 5));
+    }
+    let offset = [start, "G0 Z-5.", "G43 H2 Z50.", "G1 X60. Y9. F100.", "M30"];
+    both_leave(MILL, &offset, (2, 4), 2, said);
+    let sinumerik = [
+        "G17 G90 G54 G0 X30 Y7 Z50",
+        "G0 Z-5",
+        "POS[X]=80",
+        "G0 Z50",
+        "G1 X60 Y9 F100",
+        "M30",
+    ];
+    both_leave(SINUMERIK, &sinumerik, (2, 5), 2, said);
+    // On the ways of a jump, too.
+    let jump = |between: &'static str| {
+        let head = [start, "G0 Z-5.", "IF[#1EQ1]GOTO5", "M9", between, "G0 Z50."];
+        [&head[..], &["G1 X60. Y9. F100.", "M30"]].concat()
+    };
+    both_leave(MILL, &jump("N5 G0 B0."), (2, 7), 2, said);
+    both_change(MILL, &jump("N5 M8"), (2, 7));
+}
+
+/// A loop whose first block with X and Y takes over the `G0` in front of it goes there at rapid in the
+/// first pass, and the later passes start at a point the run turns (5a-43).
+#[test]
+fn a_block_goes_at_the_motion_of_the_way_from_the_fall() {
+    let looped = |first: &'static str| {
+        let start = "G17 G90 G54 G0 X30. Y7. Z50.";
+        let head = [start, first, "#1=0", "WHILE[#1LT3]DO1", "X10. Y20."];
+        let rest = ["G1 Z-3. F100.", "Z2.", "#1=#1+1", "END1", "G0 Z50.", "M30"];
+        [&head[..], &rest].concat()
+    };
+    for entry in [MILL, HAAS, MAZAK] {
+        both_change(entry, &looped("G0 Z2."), (2, 10));
+        // The block says itself that it cuts.
+        let mut cuts = looped("G0 Z2.");
+        cuts[4] = "G1 X10. Y20. F100.";
+        both_leave(
+            entry,
+            &cuts,
+            (2, 10),
+            2,
+            "the tool goes down at rapid where",
+        );
+    }
+}
+
+/// `-1` inch is below `-5` mm (5a-43).
+#[test]
+fn a_height_in_other_units_does_not_count() {
+    let lines = [
+        "G17 G21 G90 G54 G0 X30. Y7. Z50.",
+        "G1 Z-5. F100.",
+        "G0 Z50.",
+        "G20",
+        "G1 Z-1. F10.",
+        "G0 X2. Y1.",
+        "M30",
+    ];
+    for entry in [MILL, HAAS, MAZAK] {
+        not_silent(entry, &lines, (5, 6));
+    }
+}
+
+/// No manual says which axes a `G28` or `G30` without an axis word moves (5a-43).
+#[test]
+fn a_return_without_an_axis_is_no_way_up() {
+    let start = "G17 G90 G54 G0 X30. Y7. Z50.";
+    let back = |home: &'static str| [start, "G0 Z-5.", home, "G90 G1 X60. Y9. F100.", "M30"];
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        for home in ["G28", "G30", "G30 P2", "G91 G28"] {
+            not_silent(entry, &back(home), (2, 4));
+        }
+        both_change(entry, &back("G91 G28 Z0."), (2, 4));
     }
 }

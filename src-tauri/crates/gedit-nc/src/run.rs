@@ -22,14 +22,14 @@
 
 use std::borrow::Borrow;
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::channels;
 use crate::code_entry::{self, CodeEntries};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom::{self, Op, Refusal, WordRole, Wrote};
-use crate::height::{self, Across, Drill, Lift, Trace, ZWord};
+use crate::height::{self, Across, Drill, Lift, Rig, Trace, ZWord};
 use crate::in_force::{self, InForce};
 use crate::json::{float_repr, py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -1729,43 +1729,74 @@ enum Says {
 }
 
 /// The lowest the tool can stand.
-#[derive(Clone, Debug, PartialEq)]
-enum Stand {
+#[derive(Clone, Debug)]
+enum Place {
     At(Decimal),
     /// At a reference point.
     Home,
     Unknown,
 }
 
+#[derive(Clone, Debug)]
+struct Stand {
+    place: Place,
+    /// Since the fall there was another tool, table position or zero: the heights do not compare.
+    changed: bool,
+}
+
 impl Stand {
-    /// Behind a block that does this to the height, and may leave it as it is.
-    fn behind(&self, lift: &Lift, optional: bool) -> Stand {
-        let to = match (lift, self) {
-            (Lift::Keeps, _) => return self.clone(),
-            (Lift::To(to), _) => Stand::At(to.clone()),
-            (Lift::By(by), Stand::At(here)) => Stand::At(here.add(by, D28)),
-            (Lift::Home, _) => Stand::Home,
-            _ => Stand::Unknown,
-        };
-        if !optional {
-            return to;
+    fn new(at: Option<Decimal>) -> Stand {
+        Stand {
+            place: at.map_or(Place::Unknown, Place::At),
+            changed: false,
         }
-        match (to, self) {
-            (Stand::At(to), Stand::At(here)) if to >= *here => Stand::At(here.clone()),
-            (Stand::At(to), Stand::At(_) | Stand::Home) => Stand::At(to),
-            (Stand::Home, here) => here.clone(),
-            _ => Stand::Unknown,
+    }
+
+    /// Behind this block.
+    fn behind(&self, trace: &Trace) -> Stand {
+        let same = trace.rig == Rig::Same;
+        let to = match (&trace.lift, &self.place) {
+            (Lift::To(to), _) => Place::At(to.clone()),
+            (Lift::Home, _) | (Lift::Keeps, Place::Home) => Place::Home,
+            (Lift::Keeps, here) if same => here.clone(),
+            (Lift::By(by), Place::At(here)) if same => Place::At(here.add(by, D28)),
+            _ => Place::Unknown,
+        };
+        let place = match (to, &self.place) {
+            (to, _) if !trace.optional => to,
+            (Place::At(to), Place::At(here)) if to >= *here => Place::At(here.clone()),
+            (Place::At(to), Place::At(_) | Place::Home) => Place::At(to),
+            (Place::Home, here) => here.clone(),
+            _ => Place::Unknown,
+        };
+        Stand {
+            place,
+            changed: self.changed || !same,
         }
     }
 
     /// Not lower than the tool stood in front of the fall.
     fn is_back(&self, from: &Option<Decimal>) -> bool {
-        match self {
-            Stand::At(here) => from.as_ref().is_some_and(|from| here >= from),
-            Stand::Home => true,
-            Stand::Unknown => false,
+        match &self.place {
+            Place::At(here) => !self.changed && from.as_ref().is_some_and(|from| here >= from),
+            Place::Home => true,
+            Place::Unknown => false,
         }
     }
+
+    /// For a map: equal heights give equal keys.
+    fn key(&self) -> (u8, String, bool) {
+        let (place, at) = match &self.place {
+            Place::At(at) => (0, height_key(at)),
+            Place::Home => (1, String::new()),
+            Place::Unknown => (2, String::new()),
+        };
+        (place, at, self.changed)
+    }
+}
+
+fn height_key(height: &Decimal) -> String {
+    height.normalize(D28).to_plain()
 }
 
 /// How a block takes the tool down at the point of the plane where it stands.
@@ -3247,8 +3278,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 && geom::at_rapid(step, &self.tracker)
                 && (motion_in(step, &self.tracker).is_some() || !self.comes_at_feed(step.line)));
         // Where the tool has been lower at this point there is nothing left to cut.
+        let same = self.floor.is_some() && self.same_rig(step);
         let open = |word: &ZWord| {
-            let to = word.to.as_ref().filter(|_| !self.zero_here);
+            let to = word.to.as_ref().filter(|_| !self.zero_here && same);
             to.zip(self.floor.as_ref())
                 .is_some_and(|(to, floor)| to >= floor)
         };
@@ -3283,7 +3315,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
     /// The highest the tool can stand in front of the block, on every way on which it still stands at
     /// a point the run does not move. `None` where the text does not say.
     fn height_at(&self, step: &Step<'a>) -> Option<Decimal> {
-        if self.zero_here {
+        if self.zero_here || !self.same_rig(step) {
             return None;
         }
         let plane = PLANE.iter().any(|axis| self.elsewhere.contains(*axis));
@@ -3295,11 +3327,16 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         self.height.clone().filter(|_| !met)
     }
 
+    fn same_rig(&self, step: &Step<'a>) -> bool {
+        height::rig_of(step, &self.tracker, false) == Rig::Same
+    }
+
     fn height_on_ways(&self, line: i64) -> Option<Decimal> {
         // Whether a block has written the height the way began with, that height or what the
         // distances behind it add up to, and whether a block outside the selection has moved the
         // plane since.
         let mut states = vec![(false, Decimal::zero(), false)];
+        let mut places = HashMap::new();
         let mut highest: Option<Decimal> = None;
         let mut known = true;
         let walked = self.in_force.back(line, 0, &mut |line, at| {
@@ -3316,8 +3353,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
             let mut on = Vec::new();
             let mut put = |state: (bool, Decimal, bool)| {
-                let place = states.iter().position(|known| *known == state);
-                on.push(place.unwrap_or_else(|| {
+                let place = places.entry((state.0, height_key(&state.1), state.2));
+                on.push(*place.or_insert_with(|| {
                     states.push(state);
                     states.len() - 1
                 }));
@@ -3337,11 +3374,12 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 }
             };
             let trace = self.trace_of(line);
+            let same = trace.rig == Rig::Same;
             let to = match trace.lift {
-                Lift::Keeps => (false, sum.clone(), unmoved),
                 Lift::To(to) => (true, to.add(&sum, D28), unmoved),
-                Lift::By(by) => (false, by.add(&sum, D28), unmoved),
-                Lift::Home | Lift::Open => {
+                Lift::Keeps if same => (false, sum.clone(), unmoved),
+                Lift::By(by) if same => (false, by.add(&sum, D28), unmoved),
+                _ => {
                     known = false;
                     return Vec::new();
                 }
@@ -3424,11 +3462,15 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         } else {
             !self.one_zero && self.in_force.sets_zero(step.line)
         };
-        if (zero && !matches!(lift, Lift::To(_))) || self.in_force.calls_away(step.line) {
+        let away = self.in_force.calls_away(step.line);
+        let rig = height::rig_of(step, tracker, self.has_ways() && !away);
+        let unknown = rig == Rig::Unknown || away;
+        if unknown || (zero && !matches!(lift, Lift::To(_))) {
             lift = Lift::Open;
         }
         Trace {
             lift,
+            rig,
             optional: maybe || geom::may_not_run(step),
             across,
             rapid: motion_in(step, tracker),
@@ -3460,7 +3502,11 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if self.met.contains(&step.line) {
             (self.height, self.floor) = (None, None);
         }
-        let here = self.height.take();
+        // The next line of the text is not the next block there.
+        let parts = self.has_ways() && height::parts_programs(step, &self.tracker);
+        let same = trace.rig == Rig::Same && !parts;
+        let here = self.height.take().filter(|_| same);
+        self.floor = self.floor.take().filter(|_| same);
         // A program that starts here has not written Z.
         let here = here.filter(|_| !(trace.lift == Lift::Keeps && step.unwritten.contains("Z")));
         let higher = |here: &Option<Decimal>, to: Decimal| match here {
@@ -3483,20 +3529,20 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let polar = step.polar.is_some() || step.arc.is_some();
         let plane = |read: &path::WordRead| PLANE.contains(&&*read.axis);
         let nowhere = step.kind == "machine" && step.reads.is_empty();
-        if polar || nowhere || step.reads.iter().any(plane) {
+        // `G4 X1.` is a dwell.
+        let data = |entry: &Json| modal::axis_words_of(entry) == Some("data");
+        let waits = step.entries.iter().any(|(entry, _, _)| data(entry));
+        if polar || nowhere || (step.reads.iter().any(plane) && !waits) {
             // At its hole a drilling cycle has the tool at the R point.
             let drills = step.cycle.is_some() && !height::only_stores(step, &self.tracker);
-            let r = self.drill.r.clone().filter(|_| drills);
+            let r = self.drill.r.clone();
+            let r = r.filter(|_| drills && trace.rig != Rig::Unknown);
             let floor = r.or_else(|| self.height.clone());
             self.floor = floor.filter(|_| !geom::may_not_run(step));
         } else if let (Lift::To(to), false) = (&trace.lift, trace.optional) {
             if self.floor.as_ref().is_some_and(|floor| to < floor) {
                 self.floor = Some(to.clone());
             }
-        }
-        // Another tool can be wider.
-        if self.floor.is_some() && height::changes_tool(step, &self.tracker) {
-            self.floor = None;
         }
         if self.has_ways() {
             self.traces.push(trace);
@@ -3517,7 +3563,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 }
             }
             if !fall.cuts {
-                fall.stand = fall.stand.behind(&trace.lift, trace.optional);
+                fall.stand = fall.stand.behind(trace);
             }
             self.falls.push(fall);
         }
@@ -3526,31 +3572,33 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
     /// The same over every way that goes on from the fall in the selection.
     fn cuts_on_a_way(&self, fall: &Fall) -> bool {
         let own = self.trace_of(fall.line);
-        let mut stands = vec![fall.stand.behind(&own.lift, own.optional)];
+        // The height, and whether the motion in force is a rapid one: on this way.
+        let rapid = own.rapid.unwrap_or_else(|| !self.comes_at_feed(fall.line));
+        let mut states = vec![(fall.stand.behind(&own), rapid)];
+        let mut places = HashMap::from([((states[0].0.key(), rapid), 0)]);
         let mut cuts = false;
         let walked = self.in_force.ahead(fall.line, 0, &mut |line, at| {
             if cuts || (!self.is_selected(line) && self.in_force.moves_plane(line) == Some(true)) {
                 return Vec::new();
             }
             let trace = self.trace_of(line);
-            let here = stands[at].clone();
-            match trace.across {
-                Across::No => {}
-                Across::Feed => cuts |= !here.is_back(&fall.from),
-                Across::Rapid(true) => {
-                    cuts |= !here.is_back(&fall.from) && self.comes_at_feed(line);
-                }
-                Across::Rapid(false) | Across::Away => {}
-            }
+            let (here, rapid) = states[at].clone();
+            let rapid = trace.rapid.unwrap_or(rapid);
+            let feeds = match trace.across {
+                Across::Feed => true,
+                Across::Rapid(true) => !rapid,
+                Across::No | Across::Rapid(false) | Across::Away => false,
+            };
+            cuts |= feeds && !here.is_back(&fall.from);
             if trace.across != Across::No && !trace.optional {
                 return Vec::new();
             }
-            let to = here.behind(&trace.lift, trace.optional);
-            let place = stands.iter().position(|stand| *stand == to);
-            vec![place.unwrap_or_else(|| {
-                stands.push(to);
-                stands.len() - 1
-            })]
+            let to = here.behind(&trace);
+            let place = places.entry((to.key(), rapid)).or_insert_with(|| {
+                states.push((to, rapid));
+                states.len() - 1
+            });
+            vec![*place]
         });
         cuts || !walked
     }
@@ -3804,7 +3852,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             says,
             own: falling == Falling::Cuts,
             cuts: falling == Falling::Cuts,
-            stand: from.clone().map_or(Stand::Unknown, Stand::At),
+            stand: Stand::new(from.clone()),
             from,
             goes_on: None,
         });
