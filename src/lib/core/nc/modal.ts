@@ -160,6 +160,14 @@ function zeroWordsOf(entry: CodeEntry): string[] {
   return words.filter((word) => typeof word === 'string' && word !== '').map((word) => word.toUpperCase());
 }
 
+/**
+ * A code with `frameZeroWords` that opens its frame without any of them: it stands in a block of
+ * its own (`alone`), and nothing says that the bare code ends the frame (`frameWithoutValues`).
+ */
+function opensWithoutZeroWords(entry: CodeEntry): boolean {
+  return entry.alone === true && entry.frame === 'open' && entry.frameWithoutValues !== 'close';
+}
+
 /** `_identity_of` (P4a fix B1, NC-15): the value at which the `frameZeroWords` read as no frame; 0 without `frameIdentity`. */
 function identityOf(entry: CodeEntry): number {
   const value = entry.frameIdentity;
@@ -401,6 +409,8 @@ export class ModalInterpreter {
   private readonly hasRatesFor: boolean;
   /** The letters that write a position: the axes without the incremental ones (`U`, `W`). */
   private readonly positionLetters: Set<string>;
+  /** `addresses.incremental`: the axis an incremental address moves (`H` moves `C`). */
+  private readonly twinAxes: Map<string, string>;
   private readonly hasEmptyCloses: boolean;
   /** Rule 11b: the database has a `'call-modal-next'` word at all (only then is a block searched for one). */
   private readonly hasModalNext: boolean;
@@ -475,6 +485,8 @@ export class ModalInterpreter {
     this.hasAxisFrames = codes.some((e) => e.frameByAxis === true);
     this.hasStartFrames = codes.some((e) => e.frameFromStart === true);
     this.hasRatesFor = codes.some((e) => e.ratesFor !== undefined);
+    this.twinAxes = new Map();
+    for (const [letter, axis] of Object.entries(record(addresses.incremental))) if (typeof axis === 'string') this.twinAxes.set(letter.toUpperCase(), axis.toUpperCase());
     const twins = new Set(Object.keys(record(addresses.incremental)).map((letter) => letter.toUpperCase()));
     this.positionLetters = new Set([...this.axes].filter((letter) => !twins.has(letter)));
     const prefix = record(profile.syntax).incrementalPrefix;
@@ -1021,6 +1033,14 @@ export class ModalInterpreter {
     if (written.size === 0) {
       const empty = emptyClosesOf(entry);
       if (empty !== null && this.blockSubs.get(normalizeCode(code)) === empty) s.frames = s.frames.filter((f) => f.group !== group);
+      // `G7.1 H20.` and `G7.1` alone open the cylinder: the code stands in a block of its own, so no other block gives its words.
+      if (opensWithoutZeroWords(entry)) {
+        const nonzero = new Set(s.frames.find((f) => f.code === code)?.nonzero ?? []);
+        // `G7.1 X20.`: opened for an axis that `G7.1 C0` does not end.
+        if (words.some((word) => this.axes.has(word))) for (const axis of this.movedAxes()) nonzero.add(axis);
+        s.frames = s.frames.filter((f) => f.code !== code);
+        s.frames.push({ code, line, group, nonzero: [...nonzero] });
+      }
       return;
     }
     if ([...written.values()].every(([value, incremental]) => incremental && isZero(value))) return;
@@ -1040,6 +1060,16 @@ export class ModalInterpreter {
     } else {
       s.frames = s.frames.filter((f) => f.group !== group);
     }
+  }
+
+  /** The axes the block names, an incremental address as the axis it moves (`H` as `C`). */
+  private movedAxes(): string[] {
+    const out: string[] = [];
+    for (const word of this.blockWords.keys()) {
+      const axis = this.twinAxes.get(word) ?? (this.axes.has(word) ? word : undefined);
+      if (axis !== undefined) out.push(axis);
+    }
+    return out;
   }
 
   /** Rule 14 (P10): tool centre point control, which is no frame. */

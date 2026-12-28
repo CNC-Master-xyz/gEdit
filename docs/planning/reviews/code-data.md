@@ -377,6 +377,7 @@ File `fanuc.json` (roadmap 5h-06). The new codes were unknown before, so every c
 | [ ] | `G74`, `G84` | Peck depth `Q` and distance back `,D` | B-64694EN-2 p.81-88 | `Q` was missing on `G74`, `,D` on both. Parameter 5200 bit 5 says how far the tap goes back. |
 | [ ] | `G81`, `G87` | Drilling; back boring | B-64694EN p.637-641; B-64694EN-2 p.62-63; B-63614EN p.183-184 | `G81` with `T` and `L` can switch a gear box on. In `G87`, `Z` lies above `R`: the text of both manuals says so, the example of B-64694EN-2 p.63 does not. |
 | [ ] | `G12.1`, `G43.5` | Polar interpolation; tool centre point by vector | B-64484EN-2 p.24-28; B-64694EN-2 p.27-29; B-64484EN p.783-784 | That the 0i-F Plus milling control has no `G12.1`, and that a machine with a turning table takes the direction only behind the block with `G43.5`. |
+| [ ] | `G7.1` | Cylindrical interpolation | B-64694EN p.89-94; B-64484EN p.104 | That it stands alone in its block, and that the word of the rotary axis with 0 ends it: behind it the commands work again. 0 of another rotary axis ends nothing. |
 | [ ] | `G49` | Length offset and tool centre point control off | B-64484EN p.790-791, p.800, p.825 | That behind `G43.4` the tool moves by its length in the block with `G49`, and that `Z` beside it is the height of the spindle nose. |
 | [ ] | `G0`, `G1`, `G33` | They end the curves and grinding cycles of their group | B-64694EN-2 p.27-29; B-64484EN-2 p.24-28 | Nothing else changed in these entries. |
 
@@ -388,7 +389,7 @@ Files `fanuc-lathe.json` and `fanuc-lathe-b.json` (roadmap 5h-06). `G36`, `G37`,
 |---|---|---|---|---|
 | [ ] | `G36` | Tool measuring in X, or circular thread cutting | B-64694EN p.109-112; B-64694EN-1 p.233-237 | Which of the two meanings your control has (parameter 3405 bit 3). gEdit leaves such a block alone in both. |
 | [ ] | `G37`, `G37.1`, `G37.2` | Tool measuring in Z, in X, in Z | B-64694EN-1 p.233-237; B-64694EN p.111 | That the offset number stands in an earlier `T`, and that the new value works from the next `T` on. |
-| [ ] | `G7.1` | Cylindrical interpolation | B-64694EN p.89-93; B-64484EN p.112-114 | That `G7.1 C0` ends it: behind it the commands work again, inside they refuse. |
+| [ ] | `G7.1` | Cylindrical interpolation | B-64694EN p.89-94; B-64484EN p.112-114 | That it stands alone in its block, and that `G7.1 C0` ends it: behind it the commands work again, inside they refuse. A block without the word of the axis counts as a start. |
 | [ ] | `G12.1` | Polar interpolation on | B-64694EN p.81-88; B-64484EN p.91-98 | That C is 0 at the code, and whether X is a radius or a diameter between the codes (parameter 5450). |
 | [ ] | `G83` to `G85`, `G87` to `G89`, `G83.5`, `G83.6`, `G87.5`, `G87.6` | Hole position `C`, clamp code `M`, distance back `,D`, peck `Q` of the two taps | B-64694EN-1 p.93-104, p.116-117; B-64484EN-1 p.92-95, p.110-111 | The clamp code of your machine, and that `,D` is there (0i-F Plus only). Address Arithmetic now changes the positions of a block with these words in system A; before, it left the block with a note. **Open question:** the text says the clamp code stays until `G80`, the examples write it in every hole. |
 | [ ] | `G85`, `G89` | Way out at twice the feed | B-64694EN-1 p.102-103 | At the same feed on a machine set to the Series 15 format. |

@@ -799,12 +799,19 @@
       "aliases": [
         "G107"
       ],
+      "alone": true,
       "axisWords": "data",
       "code": "G7.1",
-      "description": "Wraps the path of a rotary axis around a cylinder, so that a contour on the unrolled surface can be written as a flat one. The rotary axis word carries the cylinder radius to start the mode and 0 to end it, each in a block of its own. The positions in between are on the unrolled surface, not in the coordinates of the rest of the program.",
+      "description": "Wraps the path of a rotary axis around a cylinder, so that a contour on the unrolled surface can be written as a flat one. The word of the rotary axis (A, B or C) carries the radius of the cylinder and starts the mode; the same word with 0 ends it, each in a block of its own. The positions in between are on the unrolled surface, not in the coordinates of the rest of the program.",
       "frame": "open",
+      "frameZeroWords": [
+        "A",
+        "B",
+        "C"
+      ],
       "group": "cylindrical",
-      "label": "Cylindrical interpolation"
+      "label": "Cylindrical interpolation",
+      "review": "pending"
     },
     {
       "alone": true,

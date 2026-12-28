@@ -424,7 +424,12 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(codesWith('fanuc-lathe', (e) => e.axisWords === 'data')).toEqual(['G4', 'G7.1', 'G12.1', 'G50', 'G50.3', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G71', 'G72', 'G73']);
     // 5h-06: G7.1 and G12.1 keep the mill's reading; only the lathe's G7.1 says that C0 ends it.
     expect(codesWith('fanuc-lathe', (e) => e.frame !== undefined)).toEqual(['G7.1', 'G12.1', 'G68', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69', 'G69.1']);
-    expect(codesWith('fanuc-lathe', (e) => e.frameZeroWords !== undefined)).toEqual(['G7.1']);
+    for (const dialect of ['fanuc', 'fanuc-lathe', 'fanuc-lathe-b']) {
+      // B-64694EN p.89-94: the word of the rotary axis with 0 ends the cylinder, in a block of its own.
+      expect(codesWith(dialect, (e) => e.frameZeroWords !== undefined), dialect).toEqual(['G7.1']);
+      expect(loadedEntry(dialect, 'G7.1').frameZeroWords, dialect).toEqual(['A', 'B', 'C']);
+      expect(loadedEntry(dialect, 'G7.1').alone, dialect).toBe(true);
+    }
     expect(codesWith('fanuc-lathe-b', (e) => e.axisWords === 'data')).toEqual(['G50', 'G92', 'G92.1']);
     // System A's G92 is the threading cycle: its X and Z are positions.
     expect(loadedEntry('fanuc-lathe', 'G92').axisWords).toBeUndefined();
@@ -550,11 +555,11 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     ]);
     // D7.2, Mazak: G5 P0 ends the high-speed mode, G7 ends with a 1 behind every axis it names (its
     // identity) and G92.5 with R0 or no direction at all.
-    expect(codesWith('mazak', (e) => e.frameZeroWords !== undefined)).toEqual(['G5', 'G7', 'G92.5']);
+    expect(codesWith('mazak', (e) => e.frameZeroWords !== undefined)).toEqual(['G5', 'G7', 'G7.1', 'G92.5']);
     expect(loadedEntry('mazak', 'G7').frameIdentity).toBe('1');
     // D7.7, series T: G5 P0 as there, G7 with all 0 and G7.1 with C0 end the mode they open.
     expect(codesWith('mazak-t', (e) => e.frameZeroWords !== undefined)).toEqual(['G5', 'G7', 'G7.1']);
-    for (const dialect of DIALECTS.filter((d) => !['heidenhain', 'okuma-mill', 'mazak', 'mazak-t', 'fanuc-lathe', 'fanuc-lathe-b'].includes(d))) {
+    for (const dialect of DIALECTS.filter((d) => !['heidenhain', 'okuma-mill', 'mazak', 'mazak-t', 'fanuc', 'fanuc-lathe', 'fanuc-lathe-b'].includes(d))) {
       expect(codesWith(dialect, (e) => e.frameZeroWords !== undefined), dialect).toEqual([]);
     }
   });

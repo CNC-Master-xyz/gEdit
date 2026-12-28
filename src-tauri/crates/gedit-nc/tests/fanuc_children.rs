@@ -1616,3 +1616,54 @@ fn the_cylinder_of_a_fanuc_lathe_ends_with_c0() {
     let all = open.run("translate", &shift, &program, None);
     all.refused(&["2 frame", "3 frame", "4 frame", "5 frame"]);
 }
+
+/// `G7.1` stands in a block of its own (B-64694EN p.94; Mazak H740PB6043G p.92-93, H740PB0031E
+/// p.96), so a block that leaves the word of the rotary axis out opens the cylinder too. Until its
+/// end no command reads a position of it as one of the program.
+#[test]
+fn a_cylinder_opens_without_the_word_of_its_axis() {
+    let shift = [
+        ("dx", Json::Int(0)),
+        ("dy", Json::Int(0)),
+        ("dz", Json::Int(1)),
+    ];
+    let add = [
+        ("operation", Json::from("add")),
+        ("operand", Json::Int(1)),
+        ("addresses", texts(&["X", "Z", "C", "A"])),
+    ];
+    for (dialect, end) in [
+        (FANUC, "G7.1 A0"),
+        (MAZAK, "G7.1 C0"),
+        ("fanuc-lathe", "G7.1 C0"),
+        ("mazak-t", "G7.1 C0"),
+    ] {
+        let machine = Dialect::new(dialect);
+        for start in ["G7.1", "G7.1 H20."] {
+            let program = ["G0 X54. Z-20.", start, "G1 Z-30. F200.", end, "G0 Z60."];
+            for (command, params) in [("translate", &shift[..]), ("address_arithmetic", &add[..])] {
+                let answer = machine.run(command, params, &program, None);
+                let lines: Vec<&str> = answer.text().split('\n').collect();
+                let named = format!("{dialect} {command} {start}: {}", answer.payload.dump());
+                assert_eq!(lines[1..4], program[1..4], "{named}");
+                assert_eq!(lines[4], "G0 Z61.", "{named}");
+                assert!(
+                    answer.findings().contains(&"3 frame".to_string()),
+                    "{named}"
+                );
+            }
+            let extents = machine.run("extents", &[], &program, None);
+            assert!(
+                extents.ranges().contains(&"Z -20 60 1".to_string()),
+                "{dialect} {start}: {:?}",
+                extents.ranges()
+            );
+            let time = machine.run("time_estimate", &[], &program, None);
+            assert!(
+                time.findings().contains(&"3 position-unknown".to_string()),
+                "{dialect} {start}: {:?}",
+                time.findings()
+            );
+        }
+    }
+}

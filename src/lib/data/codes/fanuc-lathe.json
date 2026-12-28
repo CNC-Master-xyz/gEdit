@@ -260,7 +260,8 @@
       "group": "cylindrical",
       "axisWords": "data",
       "frame": "open",
-      "frameZeroWords": ["C"],
+      "frameZeroWords": ["A", "B", "C"],
+      "alone": true,
       "review": "pending",
       "label": "Cylindrical interpolation",
       "description": "Wraps the path of the C axis around a cylinder, so that a contour on the unrolled surface can be written as a flat one. The C word of the code carries the radius of the cylinder and starts the mode; C0 ends it, each in a block of its own. In between, arcs need R, and rapid moves, G50 and drilling cycles are not allowed. The positions are on the unrolled surface, so gEdit leaves them alone."
