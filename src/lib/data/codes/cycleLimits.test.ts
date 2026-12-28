@@ -19,9 +19,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { paramsOfBlock } from '$lib/core/codes/blocks';
-import type { InspectInput, InspectView } from '$lib/core/codes/inspect';
+import { checkValue, inspectBlock, type InspectInput, type InspectView } from '$lib/core/codes/inspect';
 import { lookupCode } from '$lib/core/codes/lookup';
 import { ModalIndex } from '$lib/core/nc/modal';
+import { rewriteWord } from '$lib/core/nc/rewriteWord';
 import { applyCycleForm, cycleFormAt } from '$lib/core/templates/cycleForm';
 import { preset, viewOf } from '../../../../tests/unit/helpers/inspectView';
 
@@ -155,6 +156,61 @@ describe('Edit Cycle refuses the 0 and takes what the machine takes', () => {
     for (const units of ['G21', 'G20']) {
       expect(edited(on(id), [units, 'G99', 'G74 R0.5', 'G74 Z-40. Q5000 F0.1'], { Q: '1' }), units).toBe('G74 Z-40. Q1 F0.1');
       expect(edited(on(id), [units, 'G76 P020060 Q100 R0.1', 'G76 X18. Z-40. P1000 Q300 F15000'], { F: '1' }), units).toBe('G76 X18. Z-40. P1000 Q300 F1');
+    }
+  });
+
+  it('5h-21: the message names the smallest value the machine takes, as it is written', () => {
+    /** The lowest value the message for `values` names. */
+    const lowest = (v: InspectView, lines: string[], values: Record<string, string>): unknown => {
+      const index = new ModalIndex(v.cp, v.db);
+      index.reset(lines.length, (n) => lines[n - 1] ?? '');
+      while (!index.buildSome(1000)) {
+        // until the whole text is read
+      }
+      const input: InspectInput = { line: lines.length, lineCount: lines.length, getLine: (n) => lines[n - 1] ?? '' };
+      const at = cycleFormAt(input, v, index.stateAfter(lines.length));
+      if (!at?.ok) throw new Error(`no form: ${at?.reason.key}`);
+      const edit = applyCycleForm(at.form, values, input, v, index.stateAfter(lines.length));
+      return edit.ok ? null : Object.values(edit.errors).map((e) => e.params?.min);
+    };
+    const mill = (id: string): InspectView => viewOf('fanuc-gcode', { params: { numberInput: preset('fanuc-gcode', id) } });
+    const peck = (q: string): string[] => ['G21', 'G94 G90', `G83 X1. Z-20. R2. Q${q} F100.`];
+    // Without a point one step is written 1, on every increment system.
+    for (const id of ['is-b', 'is-c']) {
+      expect(lowest(on(id), ['G21', 'G99', 'G74 R0.5', 'G74 Z-40. Q5000 F0.1'], { Q: '0' }), id).toEqual(['1']);
+      expect(lowest(mill(id), peck('5000'), { Q: '0' }), id).toEqual(['1']);
+    }
+    // With a point it is the length of the step, in the units of the program.
+    expect(lowest(mill('is-b'), peck('5.'), { Q: '0.' })).toEqual(['0.001']);
+    expect(lowest(mill('is-c'), peck('5.'), { Q: '0.' })).toEqual(['0.0001']);
+    expect(lowest(mill('is-b'), ['G20', 'G94 G90', 'G83 X1. Z-1. R0.1 Q0.2 F4.'], { Q: '0.' })).toEqual(['0.0001']);
+    // The step is asked for whatever is typed: `0.0` for `Q5000` names 1 as well.
+    expect(lowest(mill('is-b'), peck('5000'), { Q: '0.0' })).toEqual(['1']);
+    // A feed written with a point has no step, and a machine that reads every number as written has none.
+    expect(lowest(mill('is-b'), ['G21', 'G95 G90', 'G81 X1. Z-1. R1. F0.1'], { F: '0' })).toEqual(['0.000001']);
+    expect(lowest(mill('calculator'), peck('5.'), { Q: '0.' })).toEqual(['0.000001']);
+  });
+
+  it('5h-21: the number the inspector names can be written into the word', () => {
+    const cases: [InspectView, string[], string, string][] = [
+      [viewOf('fanuc-gcode'), ['G21', 'G94 G90', 'G81 X1. Z-1. R1. F100'], 'F', '1'],
+      [viewOf('fanuc-gcode', { params: { numberInput: preset('fanuc-gcode', 'is-b') } }), ['G21', 'G94 G90', 'G83 X1. Z-20. R2. Q5000 F100.'], 'Q', '0.001'],
+      [viewOf('okuma-osp', { params: { numberInput: preset('okuma-osp', 'okuma-1um') } }), ['G71 X40. Z-20. D1000 H2000 F1.'], 'D', '0.001'],
+      [viewOf('okuma-osp', { params: { numberInput: preset('okuma-osp', 'okuma-10um') } }), ['G71 X40. Z-20. D1000 H2000 F1.'], 'D', '0.01'],
+    ];
+    for (const [v, lines, address, lowest] of cases) {
+      const index = new ModalIndex(v.cp, v.db);
+      index.reset(lines.length, (n) => lines[n - 1] ?? '');
+      while (!index.buildSome(1000)) {
+        // until the whole text is read
+      }
+      const input: InspectInput = { line: lines.length, lineCount: lines.length, getLine: (n) => lines[n - 1] ?? '' };
+      const word = inspectBlock(input, v, index.stateAfter(lines.length), index.stateAfter(lines.length - 1))?.words.find((w) => w.address === address);
+      if (!word?.how) throw new Error(`no ${address}`);
+      const last = lines[lines.length - 1] ?? '';
+      expect(checkValue(word, '0', v), last).toEqual({ key: 'inspector.why.min', params: { min: lowest } });
+      expect(checkValue(word, lowest, v), last).toBeNull();
+      expect(rewriteWord(last, word.token, lowest, word.how).ok, last).toBe(true);
     }
   });
 
