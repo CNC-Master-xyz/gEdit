@@ -14,6 +14,7 @@ use crate::block::{
 };
 use crate::code_entry::{params_of, CodeEntries};
 use crate::decimal::{Context, Decimal};
+use crate::in_force::InForce;
 use crate::json::{py_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
@@ -2082,6 +2083,8 @@ fn walk(
     let letters = code_letters(codes.json());
     // The feeds this run changed.
     let mut changed = outside::Changed::new();
+    // The blocks around a selection that write a feed with a code gEdit does not know.
+    let mut unknown_around: Vec<(String, i64)> = Vec::new();
 
     // T090: a block is read to its end before a word of it is decided.
     let mut reader = BlockReader::new(cp, None);
@@ -2195,6 +2198,10 @@ fn walk(
                     continue;
                 }
                 if !selected {
+                    let lead = flags.pitch_feed || flags.pitch_feed_ambiguous;
+                    if let Some(code) = unknown.as_ref().filter(|_| !lead) {
+                        unknown_around.push((code.clone(), number));
+                    }
                     continue;
                 }
                 counts.total += 1;
@@ -2267,6 +2274,25 @@ fn walk(
         done: "scaled",
     };
     outside::report(&taps.outside, &changed, named, &mut findings);
+    if !unknown_around.is_empty() && !changed.is_empty() {
+        // The whole program gets a finding at the block of the code (R10).
+        let mut lines: Vec<i64> = changed.values().map(|(_, line)| *line).collect();
+        lines.sort_unstable();
+        let around: Vec<_> = unknown_around.iter().collect();
+        let in_force = InForce::read(cp, codes, &program.lines, program.first);
+        if let Some((code, line)) = in_force.leads_from(&around, &lines) {
+            findings.add_kept(
+                lines[0],
+                "warning",
+                format!(
+                    "The block on line {line}, which is not selected, writes an F with {code}, a \
+                     code gEdit does not know. If {code} is a cycle of the machine builder that is \
+                     still in force here, an F can be the lead of a thread and not a feed rate: \
+                     check the feeds this run scaled."
+                ),
+            );
+        }
+    }
     if counts.whole > 0 {
         let decimals = match params.decimals {
             Decimals::Count(count) => count,

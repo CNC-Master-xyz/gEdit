@@ -311,7 +311,9 @@ reading is a tap rather than a thread (their speed is left too, below).
 scaled**, when that code is written under the letter the dialect writes its moves with
 (`G` on the ISO dialects; Klartext has none). A builder's own cycle may take that word as
 something other than a feed rate, and scaling it changed a real program's radial tapping
-lead before this rule existed.
+lead before this rule existed. With a selection below such a block the feeds of the selection are
+scaled, and one warning names the code and its line: if the code is still in force there, an `F` can
+be a lead.
 
 **The words of a `G65`/`G66` macro call and a `G10` offset block are arguments or data, not
 feeds.** They are reported and left, whatever letter they are written under.

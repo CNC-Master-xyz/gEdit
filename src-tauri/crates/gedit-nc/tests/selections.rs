@@ -139,6 +139,7 @@ fn same_as_whole(
             || handed_over(message)
             || message.starts_with("The speeds this run scaled ")
             || message.contains("calls a cycle that this program does not define")
+            || message.contains(", which is not selected, writes an F with ")
     };
     // A thread at a speed of another line: said when that line was changed.
     let counts = |message: &str| scaled_on(message).is_none_or(inside);
@@ -5834,4 +5835,53 @@ fn a_changed_value_at_the_call_of_an_unknown_cycle_is_said() {
     );
     let drill = iso(&["N10 T1 G17 S1000 *", "N20 G200 Q200=2 *", "N30 G79 *"]);
     assert_eq!(handed(&drill), []);
+}
+
+/// A block above the selection writes an `F` with a code gEdit does not know: the whole program gets
+/// a finding there, so the selection says it too (5b-09).
+#[test]
+fn a_selection_below_an_unknown_code_with_a_feed_says_so() {
+    let above = |program: &[&str], part: (usize, usize)| -> Vec<(i64, String)> {
+        let program = lines_of(program);
+        let dialect = dialect("fanuc-gcode/defaults");
+        let answer = run(FEED, &dialect, &half(), &program, Some(part));
+        let (lines, _, found) = answer.unwrap();
+        assert_ne!(lines, program[part.0 - 1..part.1], "{program:?}");
+        let said = |said: &str| said.contains("G777");
+        found.into_iter().filter(|(_, text)| said(text)).collect()
+    };
+    let program = [
+        "O1",
+        "S500 M3",
+        "G777 X1. F200.",
+        "X2. F150.",
+        "G0 X0.",
+        "G1 X1. F100.",
+        "M30",
+    ];
+    let found = above(&program, (4, 6));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, 4);
+    let said = "The block on line 3, which is not selected, writes an F with G777";
+    assert!(found[0].1.contains(said), "{found:?}");
+    assert_eq!(above(&program, (6, 6)).len(), 1);
+    // The whole program has its own finding, and so has a selection with the block of the code.
+    for part in [(1, 7), (3, 4)] {
+        let found = above(&program, part);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].0, 3, "{found:?}");
+        assert!(found[0].1.contains("F200. is not scaled"), "{found:?}");
+    }
+    // Silent: a code without an `F`, one the data knows, one in another program, one below.
+    for (program, part) in [
+        (&["O1", "G777", "G1 X1. F100.", "M30"][..], (3, 3)),
+        (&["O1", "G1 X1. F200.", "G1 X1. F100.", "M30"], (3, 3)),
+        (
+            &["O1", "G777 X1. F200.", "M30", "O2", "G1 X1. F100.", "M30"],
+            (5, 5),
+        ),
+        (&["O1", "G1 X1. F100.", "G777 X1. F200.", "M30"], (2, 2)),
+    ] {
+        assert_eq!(above(program, part), [], "{program:?}");
+    }
 }
