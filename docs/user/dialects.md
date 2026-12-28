@@ -1380,8 +1380,10 @@ Check these by hand.
   has no plain `S` in force. After `#MASTER S2` only the words of that spindle count, and no speed is
   shown until the next one. Which spindle is the main one at the start is a setting of the machine that
   gEdit does not know.
-- **The spindle check** follows `M3.S1` and `M5.S1` for each spindle by its name. It says nothing where
-  another spindle may still turn, nor after a stored text.
+- **The spindle check** follows each spindle by its name. `M3` starts the spindle whose `S` stands in the
+  block (`S1=1500 M3`), else the main one. `M5` and a tool change count for the spindle that turns, also
+  when `M3.S1` started it. With two spindles that turn, a plain `M5` or a tool change stops one of them, and
+  gEdit does not know which: it says nothing while one of them may still turn, nor after a stored text.
 
 ## The Okuma OSP lathe profile
 

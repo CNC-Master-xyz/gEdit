@@ -1550,6 +1550,8 @@ pub struct ModalInterpreter<'a> {
     /// as the main one.
     speed_spindle: String,
     main_named: Option<String>,
+    /// The line whose code named it.
+    main_named_line: i64,
     diameter: Option<Setting>,
 
     block: BlockFlags,
@@ -1779,6 +1781,7 @@ impl<'a> ModalInterpreter<'a> {
             feed_units: None,
             speed_spindle: String::new(),
             main_named: None,
+            main_named_line: 0,
             diameter: None,
             block: BlockFlags::default(),
             block_ambiguous: None,
@@ -2440,7 +2443,7 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     /// The number of the spindle a speed word names (`S2=900`, `S[2]=900`), or `None`.
-    fn numbered_speed(&self, token: &Token) -> Option<String> {
+    pub fn numbered_speed(&self, token: &Token) -> Option<String> {
         if !is_assignment(token) || is_suffixed(token) {
             return None;
         }
@@ -3303,7 +3306,7 @@ impl<'a> ModalInterpreter<'a> {
     /// here on the speed in force is that of the spindle named, unknown until the program writes
     /// it. A name that cannot be read leaves it unknown too. The answer holds the names, which
     /// are no speeds.
-    fn name_main_spindle<'t>(&mut self, tokens: &'t [Token]) -> Vec<&'t Token> {
+    fn name_main_spindle<'t>(&mut self, tokens: &'t [Token], line: i64) -> Vec<&'t Token> {
         let mut found = Vec::new();
         for (i, token) in tokens.iter().enumerate() {
             let names = token.kind == Kind::Keyword
@@ -3328,6 +3331,7 @@ impl<'a> ModalInterpreter<'a> {
                 self.speed = None;
             }
             self.main_named = Some(main);
+            self.main_named_line = line;
         }
         found
     }
@@ -3335,7 +3339,7 @@ impl<'a> ModalInterpreter<'a> {
     /// The address words of the block: the feed, the speed and the clamp.
     fn apply_words(&mut self, tokens: &[Token], line: i64) {
         let names = if self.names_spindle {
-            self.name_main_spindle(tokens)
+            self.name_main_spindle(tokens, line)
         } else {
             Vec::new()
         };
@@ -3881,6 +3885,13 @@ impl<'a> ModalInterpreter<'a> {
     /// `rpm`, `surface` or unknown.
     pub fn speed_unit(&self) -> &str {
         &self.speed_unit
+    }
+
+    /// The main spindle the program named last (Fagor `#MASTER S2`: `2`, `S`: empty, `?` for a name
+    /// that is not read), and the line of it.
+    pub fn named_main(&self) -> Option<(&str, i64)> {
+        let main = self.main_named.as_deref()?;
+        Some((main, self.main_named_line))
     }
 
     /// `absolute`, `incremental` or unknown.
