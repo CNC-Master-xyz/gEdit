@@ -510,7 +510,11 @@ mod tests {
             assert_eq!(at(from, to, true), [], "lines {from} to {to}");
         }
         for (from, to) in [(1, 5), (5, 5), (6, 6), (7, 11)] {
-            assert_eq!(at(from, to, true), [five.clone()], "lines {from} to {to}");
+            assert_eq!(
+                at(from, to, true),
+                std::slice::from_ref(&five),
+                "lines {from} to {to}"
+            );
         }
         // The lines below were not sent: only what the next program ends is known to be open.
         assert_eq!(at(6, 7, false), []);
