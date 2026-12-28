@@ -79,14 +79,16 @@ scenario('m2-settings', { timeout: 300, files: { [`${CONFIG}/settings.json`]: BR
   // P4g (the prelude, an intentional change, plan §6.9 rule 44) adds three more behind them, none
   // a settings page either: Keyboard, Packages and Configuration (keys, script packages and the
   // configuration zip act on their own files).
-  // Settings layout step 3 (an intentional change, docs/planning/settings-ui.md) lists the ten
+  // Settings layout step 3 (an intentional change, docs/planning/settings-ui.md) lists the
   // pages in four groups, which moves Scripts beside Packages: General (Appearance, Editor,
   // Assistance, Files), Machines and dialects (Machines, Profiles), Extensions (Scripts,
   // Packages), gEdit (Keyboard, Configuration).
+  // Calculator step 1 (an intentional change) adds an eleventh page, **Materials**, behind
+  // Profiles.
   h.check(
-    'the ten pages are there in the order of their four groups',
+    'the eleven pages are there in the order of their four groups',
     JSON.stringify(categories) ===
-      JSON.stringify(['appearance', 'editor', 'assistance', 'files', 'machines', 'profiles', 'scripts', 'packages', 'keyboard', 'configuration']),
+      JSON.stringify(['appearance', 'editor', 'assistance', 'files', 'machines', 'profiles', 'materials', 'scripts', 'packages', 'keyboard', 'configuration']),
     categories,
   )
   h.check(
