@@ -70,6 +70,7 @@ fn every_golden_line_tokenizes_the_way_typescript_does() {
             let previous = entry.get("prev").as_obj().map(|prev| LineState {
                 continuation: prev.get("continuation").is_some_and(Json::is_true),
                 comment: prev.get("comment").is_some_and(Json::is_true),
+                in_brackets: prev.get("inBrackets").is_some_and(Json::is_true),
             });
             let (tokens, state) = lex::tokenize_line(line, &cp, previous);
             let at = format!("{} line {} {:?}: {:?}", id, number + 1, line, tokens);
@@ -110,10 +111,11 @@ fn every_golden_line_tokenizes_the_way_typescript_does() {
             }
             let wanted = entry.get("state");
             assert_eq!(
-                (state.continuation, state.comment),
+                (state.continuation, state.comment, state.in_brackets),
                 (
                     wanted.get("continuation").is_true(),
-                    wanted.get("comment").is_true()
+                    wanted.get("comment").is_true(),
+                    wanted.get("inBrackets").is_true()
                 ),
                 "{}",
                 at
