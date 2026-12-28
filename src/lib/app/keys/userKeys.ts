@@ -60,6 +60,12 @@ export interface UserKeyService {
   reset(id: string): Promise<boolean>;
   /** Every user key gone: the file holds no bindings. */
   resetAll(): Promise<boolean>;
+  /**
+   * The user's entry of `from`, both platforms, given to `to` (a command that takes the other's
+   * place, such as the copy of a script). Nothing happens when `from` has no entry or `to` already
+   * has one. Resolves false (with a status message) when the file could not be saved.
+   */
+  move(from: string, to: string): Promise<boolean>;
   /** The keys in force on both platforms for `bindings` (the saved ones when omitted), over the declared keys. */
   analyse(bindings?: UserBindings): Record<KeyPlatform, MergedKeys>;
   /** The platform this window runs on. */
@@ -192,6 +198,21 @@ export function createUserKeys(deps: UserKeysDeps): UserKeyService {
           return kept;
         }),
       ),
+    move: (from, to) =>
+      queued(async () => {
+        const current = get(store).bindings;
+        const entry = bindingOf(current, from);
+        if (entry === undefined || bindingOf(current, to) !== undefined) return true;
+        // Text of the entry that the reader could not take goes along, as it does on any other save.
+        if (Object.prototype.hasOwnProperty.call(dropped, from)) {
+          read = { ...read, [to]: read[from] };
+          dropped = { ...dropped, [to]: dropped[from] };
+        }
+        return commit((bindings) => {
+          const { [from]: moved, ...rest } = bindings;
+          return { ...rest, [to]: moved };
+        });
+      }),
   };
 }
 

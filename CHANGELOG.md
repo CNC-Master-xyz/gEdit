@@ -50,6 +50,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
+- **Copy to My Scripts:** a key you gave the original script now runs your copy. Before, the key did nothing after the copy.
 - **Import Configuration, more than 50 refused entries:** the last row of the list now says *and more*. Before, it looked like a refusal of the whole file.
 - **Find in Folder on Windows searches cloud folders:** OneDrive files that are stored on the computer, and files a server keeps deduplicated or compressed, are searched now; before, they were counted as links and skipped. Files that are online only are left out and counted, so a search downloads nothing. Not yet tried on a real Windows machine.
 - **A regular expression that needs too many steps** no longer looks like *nothing found* (macOS and Linux): **Find All** and **Find in Folder** say that the search is not complete and name the line, **Replace All** changes nothing, and a channel pattern turns channels off with a message.
