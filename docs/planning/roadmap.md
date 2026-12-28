@@ -341,7 +341,7 @@ Dialect `heidenhain-iso` ([D7.4](more-dialects.md#d74-heidenhain-diniso)), a fir
 - [ ] 5d-36 **A tool call while `M128` is on** is not reported by Check Program.
 - [ ] 5d-37 **The `S500` of a block gEdit does not know** is still the speed in force for the inspector and the time estimate (DIN/ISO `OPEN FILE S500.H`), and in Klartext (`OPEN FILE S500`) for the tool list too.
 - [ ] 5d-38 **Edit Cycle** has no form for `G220`, `G221`, `G224`, `G120`, `G270`, `G247`, `G418`, `G800`; a comment line between two value lines hides the values below it (Klartext too).
-- [ ] 5d-39 **Search by word:** `L4` does not find the call `L4,3`; `%NAME` and `P02 -10` cannot be searched as words.
+- [x] 5d-39 **Search by word:** `L4` does not find the call `L4,3`; `%NAME` and `P02 -10` cannot be searched as words. *Done 2026-12-28:* on Heidenhain DIN/ISO a search by word finds `L4,3` under `L4`, a program name with its `%` (a replace changes the program's own lines only) and a value such as `P02 -10`.
 - [ ] 5d-40 **Detection:** a line `%MPF100 G71` in a Sinumerik piece opens it as DIN/ISO; a short Fanuc piece without `O…` gets no warning under this dialect.
 - [ ] 5d-41 **Decimals:** half of `S3000,5` is written `S1500,` (Klartext too).
 - [x] 5d-42 **Polar moves** (`G10` to `G16`) get no motion colour. *Done 2026-12-28:* a block that writes the angle or the radius of a polar move has the colour of that move, also without the `G` code in front.

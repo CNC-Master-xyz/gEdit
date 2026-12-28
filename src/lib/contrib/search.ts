@@ -30,7 +30,7 @@ import { transforms } from '$lib/app/transforms';
 import type { FieldSpec } from '$lib/core/forms/types';
 import { initialValues } from '$lib/core/forms/values';
 import { scopableChannels, scopeOf } from '$lib/core/channels/scope';
-import { findInLines, parseQuery, SEARCH_MAX_HITS, wholeAddressRegex } from '$lib/core/search';
+import { findInLines, parseQuery, programNameRegex, SEARCH_MAX_HITS, wholeAddressRegex } from '$lib/core/search';
 import type { LineRange, SearchHit } from '$lib/core/search';
 import { findInLinesGuarded, guardQuery } from '$lib/core/search/guard';
 import { appGuardRunner } from '$lib/core/regexGuard/app';
@@ -276,8 +276,8 @@ async function wholeAddressInFind(context: CommandContext): Promise<void> {
     const parsed = parseQuery(text, cp, { wholeAddress: true, regex: false, caseSensitive: false, inComments: false });
     if ('error' in parsed) {
       say(parsed.error, true);
-    } else if (parsed.kind === 'word' && (parsed.op === undefined || parsed.op === '=')) {
-      const searchString = wholeAddressRegex(parsed.address, parsed.value ?? '');
+    } else if (parsed.kind === 'name' || (parsed.kind === 'word' && (parsed.op === undefined || parsed.op === '='))) {
+      const searchString = parsed.kind === 'name' ? programNameRegex(parsed.name) : wholeAddressRegex(parsed.address, parsed.value ?? '', parsed.spaced);
       // First: with the widget's search empty, Monaco seeds it from the word at the cursor
       // and that overrides the argument below.
       editor.presetFind(searchString);

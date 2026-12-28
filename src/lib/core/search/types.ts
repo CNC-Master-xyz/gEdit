@@ -11,7 +11,11 @@
 //    address is read with the profile (an assignment identifier such as Okuma `SB` or
 //    Sinumerik `S1` is one address). On the program-number address (Fanuc `O`, `:`) a word
 //    query also finds the calls that name that program: the parameters the code database
-//    marks with `CodeParam.programNumber` (`M98 P`, `G65 P`, `G66 P`; §7.16 #136).
+//    marks with `CodeParam.programNumber` (`M98 P`, `G65 P`, `G66 P`; §7.16 #136). A label call
+//    written as label and count (`L4,3`) is found by its label (`L4`), and a long address takes
+//    its value across a blank (`P02 -10`).
+//  - **A program name** (`%NAME`, where the profile reads it as a name and as a call): the
+//    program's own lines and the calls that name it. A replace changes the own lines only.
 //  - **Text** — literal or a regular expression (the editor's JS flavour) on the line as
 //    written; with `inComments` false, a hit that overlaps a comment is not a hit
 //    (`maskComments` from `core/nc/mask.ts` blanks comments and keeps strings).
@@ -22,7 +26,8 @@ import type { CodeDb } from '$lib/core/codes/types';
 export type WordOp = '=' | '!=' | '<' | '<=' | '>' | '>=';
 
 export type SearchQuery =
-  | { kind: 'word'; address: string; op?: WordOp; value?: string /* decimal text; absent = any value */ }
+  | { kind: 'word'; address: string; op?: WordOp; value?: string /* decimal text; absent = any value */; spaced?: boolean /* typed `P02 -10`: a blank may stand before the value */ }
+  | { kind: 'name'; name: string /* a program name, without its `%` */ }
   | { kind: 'text'; text: string; regex: boolean; caseSensitive: boolean; inComments: boolean };
 
 export interface SearchHit {
