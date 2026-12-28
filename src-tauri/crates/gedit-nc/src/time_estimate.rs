@@ -704,6 +704,10 @@ struct Walk<'a, 'p> {
     /// The axes whose position is not known after such a contour, until a block writes them.
     lost: BTreeSet<String>,
     findings: Vec<Finding>,
+    /// No machine is chosen.
+    no_machine: bool,
+    /// The first feed read in units that are assumed.
+    assumed_feed: Option<run::AssumedFeed>,
     /// The first line each missing form value was needed on.
     missing: OrdMap<i64>,
     rapid_read_straight: Option<i64>,
@@ -787,6 +791,8 @@ impl<'a, 'p> Walk<'a, 'p> {
             contour_end: None,
             lost: BTreeSet::new(),
             findings: Vec::new(),
+            no_machine: machine::machine_params(context).get("id").is_null(),
+            assumed_feed: None,
             missing: OrdMap::new(),
             rapid_read_straight: None,
             dwell_increment: None,
@@ -2056,6 +2062,17 @@ impl<'a, 'p> Walk<'a, 'p> {
         if value <= zero() {
             return skip("feed-unknown", format!("{}, a feed of 0", shown));
         }
+        if self.no_machine && self.assumed_feed.is_none() {
+            if let Some((code, code_line)) = self.tracker.interp.positions_only() {
+                self.assumed_feed = Some(run::AssumedFeed {
+                    code: code.to_string(),
+                    code_line,
+                    feed: shown.clone(),
+                    units: units.clone(),
+                    per_rev: unit == "per-rev",
+                });
+            }
+        }
         let value = self.to_report(&value, &units);
         if unit == "per-minute" {
             return Ok(Feed::Rate(value));
@@ -3235,6 +3252,15 @@ fn estimate(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
         }
     }
     findings.extend(missing_findings(&walks));
+    if let Some(assumed) = walks.iter().find_map(|walk| walk.assumed_feed.as_ref()) {
+        findings.push(Finding {
+            // The code can stand above the selection.
+            line: assumed.code_line.max(scope.first),
+            severity: "info",
+            message: assumed.text("the times of the feed moves are different"),
+            reason: "feed-units-assumed",
+        });
+    }
     findings.sort_by_key(|f| (f.line, if f.severity == "warning" { 0 } else { 1 }));
     let findings = Findings::cut(findings, MAX_FINDINGS);
     let inch = walks.iter().any(|w| w.report_units == "inch")
