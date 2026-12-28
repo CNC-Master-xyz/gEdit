@@ -692,6 +692,117 @@ describe('P3b fix NC: the content', () => {
     }
   });
 
+  it('5h-06: the Fanuc hole circle shifts to the centre, gives radius and angle in the first hole and takes the shift back', () => {
+    const t = templateOf('fanuc', 'hole-circle');
+    const lines = rendered(t, 'fanuc-gcode', { ...defaults(t), a3: '', a4: '', a5: '', a6: '' }).split('\n');
+    expect(lines).toEqual([
+      'N110 G52 X50. Y40.', 'N120 G17 G90 G16', 'N130 G98 G81 X30. Y0. Z-18. R2. F150.', 'N140 Y60.', 'N150 G15 G80', 'N160 G52 X0. Y0.',
+    ]);
+    // Twelve angles, no radius of 0 (every hole in the centre).
+    expect((t.params ?? []).filter((p) => /^a\d+$/.test(p.id))).toHaveLength(12);
+    expect(validateTemplateValues(t, { ...defaults(t), rad: '0' }).rad?.key).toBe('templates.value.belowMin');
+    expect(validateTemplateValues(t, { ...defaults(t), a1: '' }).a1?.key).toBe('templates.value.required');
+  });
+
+  it('5h-06: look-ahead stands alone in its blocks and writes a level only when asked', () => {
+    const t = templateOf('fanuc', 'look-ahead');
+    expect(rendered(t, 'fanuc-gcode').split('\n')).toEqual(['N110 G5.1 Q1', 'N120 (FINISHING PASSES, CUTTER COMPENSATION ON AND OFF INSIDE)', 'N130 G5.1 Q0']);
+    expect(rendered(t, 'fanuc-gcode', { ...defaults(t), level: '10' }).split('\n')[0]).toBe('N110 G5.1 Q1 R10');
+    expect(validateTemplateValues(t, { ...defaults(t), level: '0' }).level?.key).toBe('templates.value.belowMin');
+    expect(validateTemplateValues(t, { ...defaults(t), level: '11' }).level?.key).toBe('templates.value.aboveMax');
+  });
+
+  it('5h-06: tool centre point control starts and ends with the rotary axes at 0, and the reference return follows G49', () => {
+    const t = templateOf('fanuc', 'tool-tip-rotary');
+    expect(rendered(t, 'fanuc-gcode', { ...defaults(t), rot: 'B0. C0.', h: '7' }).split('\n')).toEqual([
+      'N110 G0 G90 G54 B0. C0.', 'N120 X0. Y0.', 'N130 G43.4 Z100. H07', 'N140 (5-AXIS MOVES, THEN RETRACT CLEAR OF THE PART)',
+      'N150 G0 G90 Z100.', 'N160 B0. C0.', 'N170 G49', 'N180 G91 G28 Z0.', 'N190 G90',
+    ]);
+    expect(validateTemplateValues(t, { ...defaults(t), h: '0' }).h?.key).toBe('templates.value.belowMin');
+  });
+
+  it('5h-06: back boring always goes back to the start level and cannot go down on centre', () => {
+    const t = templateOf('fanuc', 'back-boring');
+    expect(rendered(t, 'fanuc-gcode')).toBe('N110 G90 G98 G87 X25. Y15. Z-22. R-34. Q3. F60.\nN120 G80');
+    expect(rendered(t, 'fanuc-gcode', { ...defaults(t), x: '', y: '', p: '500' }).split('\n')[0]).toBe('N110 G90 G98 G87 Z-22. R-34. Q3. P500 F60.');
+    for (const id of ['q', 'f']) expect(validateTemplateValues(t, { ...defaults(t), [id]: '0' })[id]?.key, id).toBe('templates.value.belowMin');
+    // The bore ends above the R level: the sample values say it right.
+    expect(Number(defaults(t).z)).toBeGreaterThan(Number(defaults(t).r));
+  });
+
+  it('5h-06: the tool offset is written in a block of its own after G90, and the mirror and the cylinder end what they start', () => {
+    const offset = templateOf('fanuc', 'tool-offset');
+    expect(rendered(offset, 'fanuc-gcode')).toBe('N110 G90\nN120 G10 L10 P1 R120.5');
+    expect(rendered(offset, 'fanuc-gcode', { ...defaults(offset), kind: 'L13', p: '12', value: '-0.02' }).split('\n')[1]).toBe('N120 G10 L13 P12 R-0.02');
+    expect(validateTemplateValues(offset, { ...defaults(offset), p: '0' }).p?.key).toBe('templates.value.belowMin');
+
+    const mirror = templateOf('fanuc', 'mirror');
+    expect(rendered(mirror, 'fanuc-gcode', { ...defaults(mirror), axis: 'Y', pos: '40' }).split('\n')).toEqual([
+      'N110 G90', 'N120 G51.1 Y40.', 'N130 (CONTOUR TO MIRROR)', 'N140 G50.1 Y0.',
+    ]);
+
+    const cylinder = templateOf('fanuc', 'cylindrical');
+    expect(rendered(cylinder, 'fanuc-gcode', { ...defaults(cylinder), rot: 'C', lin: 'Z', plane: 'G18', radius: '28.5' }).split('\n')).toEqual([
+      'N110 G91 G1 G18 Z0. C0. F200.', 'N120 G90', 'N130 G7.1 C28.5', 'N140 (CONTOUR WITH G1, G2 AND G3, THEN CLEAR OF THE PART)', 'N150 G7.1 C0', 'N160 G17',
+    ]);
+    expect(validateTemplateValues(cylinder, { ...defaults(cylinder), radius: '0' }).radius?.key).toBe('templates.value.belowMin');
+  });
+
+  it('5h-06: a macro call writes only the values given, with a decimal point and I, J, K in order; the subprogram frame has no tape mark', () => {
+    const call = templateOf('fanuc', 'macro-call');
+    expect(rendered(call, 'fanuc-gcode')).toBe('N110 G65 P9010');
+    expect(rendered(call, 'fanuc-gcode', { ...defaults(call), count: '2', a: '30', i: '1', j: '2', k: '3', z: '-5', f: '100' })).toBe('N110 G65 P9010 L2 A30. I1. J2. K3. Z-5. F100.');
+    // No value travels in a letter the control does not hand over (G, L, N, O, P).
+    expect((call.params ?? []).filter((p) => p.type === 'number').map((p) => p.prefix).join('')).toBe('ABCDHIJKXYZRF');
+
+    const frame = templateOf('fanuc', 'subprogram');
+    expect(rendered(frame, 'fanuc-gcode', { ...defaults(frame), prog: '45', title: 'POCKET' }).split('\n')).toEqual(['O0045 (POCKET)', 'N110 (MOVES OF THE SUBPROGRAM)', 'N120 M99']);
+  });
+
+  it('5h-06: the tapping templates take an optional peck depth, never 0', () => {
+    for (const [id, code] of [['tapping', 'G84'], ['tapping-left', 'G74']]) {
+      const t = templateOf('fanuc', id);
+      const cycle = (q: string) => rendered(t, 'fanuc-gcode', { ...defaults(t), q }).split('\n')[1];
+      expect(cycle('')).toMatch(new RegExp(` G98 ${code} X\\S+ Y\\S+ Z\\S+ R\\S+ F\\S+$`));
+      expect(cycle('4')).toMatch(new RegExp(` G98 ${code} .* R\\S+ Q4\\. F\\S+$`));
+      expect(validateTemplateValues(t, { ...defaults(t), q: '0' }).q?.key).toBe('templates.value.belowMin');
+      expect(DBS.fanuc.codes.find((e) => e.code === code)?.params?.map((p) => p.address)).toEqual(expect.arrayContaining(['Q', ',D']));
+    }
+  });
+
+  it('5h-06: a control that takes its set from Fanuc shows only the Fanuc templates it is known to understand', () => {
+    const NEW = ['look-ahead', 'hole-circle', 'tool-tip-rotary', 'back-boring', 'tool-offset', 'mirror', 'cylindrical', 'subprogram', 'macro-call'];
+    const inherited = (db: string) => {
+      const own = new Set(ownTemplates(db).map((t) => t.id));
+      return NEW.filter((id) => !own.has(id) && templatesForMachine(DBS[db].templates, 'mill').some((t) => t.id === id));
+    };
+    expect(inherited('haas')).toEqual(['subprogram']);
+    expect(inherited('mazak')).toEqual(['tool-offset', 'mirror', 'cylindrical', 'subprogram', 'macro-call']);
+    // Brother has a mirror of its own, under the id `tilted-plane` (see brother.test.ts).
+    expect(inherited('brother')).toEqual(['subprogram', 'macro-call']);
+    // Every code an inherited template writes is in the child's set.
+    for (const db of ['haas', 'mazak', 'brother']) {
+      const id = db;
+      for (const template of inherited(db)) {
+        const text = rendered(templateOf(db, template), id);
+        for (const word of text.match(/\b[GM]\d+(?:\.\d+)?\b/g) ?? []) expect(lookupCode(DBS[db], word), `${db}/${template} ${word}`).not.toBeNull();
+      }
+    }
+    // The lathes read the same file and see no milling template.
+    for (const db of ['fanuc-lathe', 'fanuc-lathe-b', 'mazak-t']) {
+      expect(templatesForMachine(DBS[db].templates, 'lathe').filter((t) => t.machineType !== 'lathe'), db).toEqual([]);
+    }
+  });
+
+  it('5h-06: no set shows two templates of the same name', () => {
+    for (const [db, { templates }] of Object.entries(DBS)) {
+      for (const kind of ['mill', 'lathe'] as const) {
+        const labels = templatesForMachine(templates, kind).map((t) => t.label);
+        expect(labels.filter((label, i) => labels.indexOf(label) !== i), `${db} (${kind})`).toEqual([]);
+      }
+    }
+  });
+
   it('control help R17: every rigid tapping template says that G80 clears the speed', () => {
     for (const db of ['fanuc', 'fanuc-lathe', 'fanuc-lathe-b']) {
       const tapping = ownTemplates(db).filter((t) => t.body.includes('M29'));

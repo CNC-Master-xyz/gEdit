@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-475 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+517 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -13,7 +13,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 
 | Dialect | File | Entries |
 |---|---|---|
-| Fanuc mill | `fanuc.json` | 60 |
+| Fanuc mill | `fanuc.json` | 102 |
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 25 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
 | Heidenhain Klartext | `heidenhain.json` | 75 |
@@ -26,9 +26,9 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2536** |
+| **Total** | | **2578** |
 
-The 257 templates have their own page: [templates.md](templates.md).
+The 266 templates have their own page: [templates.md](templates.md).
 
 ## Added in the v1.2.0 NC fix round
 
@@ -351,6 +351,51 @@ Files `fanuc.json` and `mazak.json`. As on the lathe above, the hover text and E
 | [ ] | `G71.1`, `G72.1`, `G73`, `G83` (Mazak) | Chamfer milling and peck drilling | H740PB6043G p.233-235, p.243; H749PB0026E p.256-258, p.266 | `Q` must be above 0 (alarms 809 and 861). |
 | [ ] | `G6.1`, `G71.1` to `G89` (Mazak) | Every feed `F` | H749PB0026E p.128, p.132, p.527; H740PB0031E p.111-112, p.323, p.327 | The feed must be above 0: below the smallest feed the control gives alarm 816. The second feed `E` of `G79` and `G85` may be 0 (the first feed then holds), and the measuring feed of `G37` too (0 is 1 mm per minute). On series T `G1.1` and `G6.1` changed with it. |
 
+### Fanuc mill: added on 2026-12-28 (31), with the entries that changed
+
+File `fanuc.json` (roadmap 5h-06). The new codes were unknown before, so every command refused or reported a block with one of them; each was run through the commands before and after, and none of them became quieter. Haas, Mazak and Brother keep their own meaning of a code or do not list it. Entries of the grinding, gear and curve functions name options that most machines do not have. The last rows are changes of entries that were there; the total of this file also counts the ten entries that got their mark with the limits of the cycle words above.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G27` | Check of the reference point | B-64694EN p.141-145 | That the words are a position in the program's coordinates, reached at rapid, and that length and radius compensation, scaling and mirror are off before it. |
+| [ ] | `G37` | Measure the tool length | B-64694EN-2 p.120-122 | One axis, absolute; the length offset is already on; the tool may stop short, and the stored offset changes. |
+| [ ] | `G45`, `G46`, `G47`, `G48` | One move longer or shorter by the offset | B-64694EN-2 p.123-127 | That the tool does not end at the written position, and that every axis of the block is changed. **Open question:** whether the control refuses them under `G41`/`G42`; no page says it, so gEdit does not either. |
+| [ ] | `G60` | Positioning from one side | B-64694EN p.71-73 | Parameter 5431 bit 0: for one block, or in force until another move code. The text says to write `G0` or `G1` again behind it. |
+| [ ] | `G2.1`, `G3.1` | Arc with a rotary axis | B-64484EN-2 p.32-36 | The option, and that `F` is the feed along the longer axis. |
+| [ ] | `G2.2`, `G3.2` | Involute curve | B-64484EN p.160-162, p.166-167 | The option, and that `I`, `J`, `K` point to the centre of the base circle. |
+| [ ] | `G2.3`, `G3.3` | Groove of constant helix angle on a cone | B-64484EN p.115-118 | `I` and `J` are angles, `F` the feed at the start and `Q` at the end; Scale Feed Rates leaves both. |
+| [ ] | `G2.4`, `G3.4` | Arc in space through two points | B-64484EN p.157-160 | Two blocks make one arc, and the first holds a point on the way. |
+| [ ] | `G40.1`, `G41.1`, `G42.1` | Tool square to the path | B-64694EN p.381-385 | Which side is which: left when the workpiece lies to the right of the tool. |
+| [ ] | `G72.1`, `G72.2` | Copy a subprogram turned or shifted | B-64694EN p.281-285 | `X`, `Y` are a centre and `I`, `J` a shift, no moves; `P` has to be there. |
+| [ ] | `G75`, `G77`, `G78`, `G79` | Grinding cycles | B-64694EN-2 p.100-111 | On grinding machines with the option only. They stay in force until `G0` to `G3` or `G33`. |
+| [ ] | `G80.4`, `G81.4` | Electronic gear box | B-64694EN p.637-641 | `T` is the number of teeth, no tool. |
+| [ ] | `G80.5`, `G81.5` | Electronic gear box for two axes | B-64694EN p.653-657 | The words name the axes that are coupled; they are no positions. |
+| [ ] | `G81.1` | Continuous stroke | B-64694EN p.671-675 | The axis goes on moving until `G80`; `F` belongs to the stroke. |
+| [ ] | `G160`, `G161` | Infeed on a signal | B-64694EN-2 p.97-100 | On grinding machines with the option only. |
+| [ ] | `G2`, `G3` | Spiral words `L` and `Q` | B-64484EN p.84-89 | Read for the 30i-B only: `L` turns, `Q` change of the radius per turn, and for a cone the third centre letter as the height of a turn. Translate, Rotate and Mirror now take such an arc; before, they refused it or left the words with a note. |
+| [ ] | `G10` | Tool offset words `R` and `Q` | B-64694EN-2 p.197-199; B-64484EN-2 p.262-264 | That a value is added under `G91` and replaces under `G90`. |
+| [ ] | `G51` | Scaling | B-64694EN p.372-379; B-64700EN p.325 | `P`, `I`, `J` and `K` are whole numbers without a decimal point, and parameter 5400 says whether 1000 or 100000 is full size. |
+| [ ] | `G74`, `G84` | Peck depth `Q` and distance back `,D` | B-64694EN-2 p.81-88 | `Q` was missing on `G74`, `,D` on both. Parameter 5200 bit 5 says how far the tap goes back. |
+| [ ] | `G81`, `G87` | Drilling; back boring | B-64694EN p.637-641; B-64694EN-2 p.62-63; B-63614EN p.183-184 | `G81` with `T` and `L` can switch a gear box on. In `G87`, `Z` lies above `R`: the text of both manuals says so, the example of B-64694EN-2 p.63 does not. |
+| [ ] | `G12.1`, `G43.5` | Polar interpolation; tool centre point by vector | B-64484EN-2 p.24-28; B-64694EN-2 p.27-29; B-64484EN p.783-784 | That the 0i-F Plus milling control has no `G12.1`, and that a machine with a turning table takes the direction only behind the block with `G43.5`. |
+| [ ] | `G0` to `G3`, `G33` | They end the curves and grinding cycles of their group | B-64694EN-2 p.27-29; B-64484EN-2 p.24-28 | Nothing else changed in these entries. |
+
+### Fanuc lathe: added on 2026-12-28 (6), with the entries that changed
+
+Files `fanuc-lathe.json` and `fanuc-lathe-b.json` (roadmap 5h-06). `G36`, `G37`, `G37.1` and `G37.2` were unknown before, so Translate, Mirror and Address Arithmetic refused a block with one of them; they still do, with a reason. `G7.1` and `G12.1` replace the entry of the mill. The other rows are changes of entries that were there. The milling codes `G2.1`, `G3.1`, `G45` to `G48`, `G160` and `G161` are removed on the lathe: neither list of lathe codes holds them (B-64694EN-1 p.27-30, B-64484EN p.68-71). `G27`, `G60` and `G81.1` are on the lists but stay unknown here, because with the entry of the mill Mirror for the counter spindle would leave their positions without a note.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G36` | Tool measuring in X, or circular thread cutting | B-64694EN p.109-112; B-64694EN-1 p.233-237 | Which of the two meanings your control has (parameter 3405 bit 3). gEdit leaves such a block alone in both. |
+| [ ] | `G37`, `G37.1`, `G37.2` | Tool measuring in Z, in X, in Z | B-64694EN-1 p.233-237; B-64694EN p.111 | That the offset number stands in an earlier `T`, and that the new value works from the next `T` on. |
+| [ ] | `G7.1` | Cylindrical interpolation | B-64694EN p.89-93; B-64484EN p.112-114 | That `G7.1 C0` ends it: behind it the commands work again, inside they refuse. |
+| [ ] | `G12.1` | Polar interpolation on | B-64694EN p.81-88; B-64484EN p.91-98 | That C is 0 at the code, and whether X is a radius or a diameter between the codes (parameter 5450). |
+| [ ] | `G83` to `G85`, `G87` to `G89`, `G83.5`, `G83.6`, `G87.5`, `G87.6` | Hole position `C`, clamp code `M`, distance back `,D`, peck `Q` of the two taps | B-64694EN-1 p.93-104, p.116-117; B-64484EN-1 p.92-95, p.110-111 | The clamp code of your machine, and that `,D` is there (0i-F Plus only). Address Arithmetic now changes the positions of a block with these words in system A; before, it left the block with a note. **Open question:** the text says the clamp code stays until `G80`, the examples write it in every hole. |
+| [ ] | `G85`, `G89` | Way out at twice the feed | B-64694EN-1 p.102-103 | At the same feed on a machine set to the Series 15 format. |
+| [ ] | `G32` (system A), `G33` (system B) | Start angle `Q` | B-64694EN-1 p.31-36; B-64484EN-1 p.30-35 | Counted in 0.001°, no decimal point, in every pass again. |
+| [ ] | `G2`, `G3` | Spiral words `L` and `Q`, taken over from the mill | B-64484EN p.84-89 (the manual for both kinds, with the form for the ZX plane); options overview of the 30i-A, p.5 (an option on the turning path too) | That your lathe has the option. The descriptions of the 16i to 21i-B name it for the milling series only (B-63522GE-02 p.90). |
+| [ ] | `H` (address, system A) | C axis, as a step | B-64694EN-1 p.26 | That `H` is a step of the C axis in degrees. |
+
 ### Okuma: added on 2026-12-28 (17)
 
 File `okuma.json`: the words of the deep synchronized tapping (roadmap 5h-02), the commands that draw the blank for the graphic (5h-07) and the words beside a tool call (5d-11). A row with "(word)" is an address, not a code.
@@ -472,7 +517,7 @@ A fourth entry of the same day is the pattern cycle 224, which runs a tap define
 
 ## Fanuc mill
 
-File `fanuc.json`, 50 entries (1 in [the section above](#changed-with-the-fixes-of-the-built-in-reports), 24 below, 14 in [the control help section](#added-in-the-control-help-round), 1 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 10 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
+File `fanuc.json`, 102 entries (1 in [the section above](#changed-with-the-fixes-of-the-built-in-reports), 24 below, 14 in [the control help section](#added-in-the-control-help-round), 1 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 10 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits), and the others in the sections of 2026-12-28 above).
 
 ### Fanuc mill: Motion, reference positions and coordinate system (9)
 
@@ -794,6 +839,7 @@ whole group is read; write the codes that are wrong beside it.
 | [ ] | M codes | 69 | syntax note §6 | Label and description. |
 | [ ] | Address texts | 11 | syntax note §2 | The meaning of each letter; `E` is new. |
 | [ ] | Removed Fanuc codes: `G7.1`, `G12.1`, `G13.1` | 3 | syntax note §4, §5.2 | That your control writes these functions as `G107`, `G112`, `G113`. |
+| [ ] | Removed Fanuc codes, 2026-12-28 (roadmap 5h-06) | 26 | syntax note §4, §5.2 | That your control does not have them, or not with the Fanuc meaning: `G2.1` to `G2.4`, `G3.1` to `G3.4`, `G27`, `G40.1`, `G41.1`, `G42.1`, `G45`, `G46`, `G48`, `G72.1`, `G72.2`, `G75`, `G78`, `G79`, `G80.4`, `G80.5`, `G81.1`, `G81.4`, `G81.5`, `G160`. Neither readable source names them. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-haas) | That none refuses or moves a block your programs need. |
 
 ## Mazak EIA/ISO milling: added with D7.2
@@ -809,6 +855,7 @@ differ between control generations; where they do, the description says so.
 | [ ] | M codes | 25 | syntax note §6 | Label and description. |
 | [ ] | Address texts | 11 | syntax note §2, §3 | The meaning of each letter; `E` is new. |
 | [ ] | Removed Fanuc codes (15) | 15 | syntax note §5.3 | That your control answers each with an alarm: `G4.1`, `G5.1`, `G5.4`, `G8`, `G25`, `G26`, `G28.2`, `G30.2`, `G41.3`, `G41.6`, `G42.6`, `G53.2`, `G53.6`, `G69.1`, `G92.1`. |
+| [ ] | Removed Fanuc codes, 2026-12-28 (roadmap 5h-06) | 13 | syntax note §3 to §5 | `G2.2`, `G3.2` (in the G list, but no page describes them), `G2.3`, `G3.3`, `G2.4`, `G3.4`, `G72.2`, `G80.4`, `G80.5`, `G81.4`, `G81.5`, `G160`, `G161`. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-mazak) | That none refuses or moves a block your programs need. |
 
 ## Brother milling: added with D7.3
@@ -824,6 +871,7 @@ from the CNC-C00 manuals of 2012 to 2014. Registered on the branch of step D7.3,
 | [ ] | M codes | 163 | syntax note §8 | Label and description. Which ones your machine has: the builder's and the optional ones differ. |
 | [ ] | Address texts | 18 | syntax note §2 | The meaning of each letter; `E` is new. |
 | [ ] | Removed Fanuc codes (52) | 52 | syntax note §3, §4 | That your control answers each with an alarm, among them `G20`, `G21`, `G43.4`, `G68.2`, `M29`. `M7` is removed because it does not switch coolant here, although the control accepts it. |
+| [ ] | Removed Fanuc codes, 2026-12-28 (roadmap 5h-06) | 27 | syntax note §3, §4 | That your control does not have them: `G2.1` to `G2.4`, `G3.1` to `G3.4`, `G27`, `G40.1`, `G41.1`, `G42.1`, `G45` to `G48`, `G72.1`, `G72.2`, `G75`, `G79`, `G80.4`, `G80.5`, `G81.1`, `G81.4`, `G81.5`, `G160`, `G161`. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-brother) | That none refuses or moves a block your programs need. |
 | [ ] | Entries marked not verified | 2 | syntax note §11 | `G376` (the letter of the start angle cannot be read) and `M497` (the manuals contradict each other). |
 

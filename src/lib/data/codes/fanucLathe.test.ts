@@ -77,7 +77,24 @@ const FEED_MARKED: Record<string, string[]> = {
   'fanuc-lathe-b': ['G6.2', 'G71', 'G72', 'G73', 'G74', 'G75', 'G77', 'G79', 'G83', 'G83.5', 'G83.6', 'G85', 'G87', 'G87.5', 'G87.6', 'G89', 'G90', 'G94'],
 };
 
+/** 5h-06: the units of the words the mill set got on 2026-12-28, by code and address. */
+const MILL_5H06: Record<string, Unit> = {
+  'G2 L': 'count', 'G2 Q': 'length', 'G3 L': 'count', 'G3 Q': 'length',
+  'G2.3 Q': 'feed', 'G3.3 Q': 'feed',
+  'G10 Q': 'count',
+  'G72.1 L': 'count', 'G72.1 R': 'angle', 'G72.2 L': 'count', 'G72.2 I': 'length', 'G72.2 J': 'length', 'G72.2 K': 'length',
+  'G74 Q': 'length', 'G74 ,D': 'length', 'G84 ,D': 'length',
+  'G75 R': 'feed', 'G77 R': 'feed', 'G79 R': 'feed',
+  'G81.4 T': 'count', 'G81.4 R': 'count', 'G81.4 L': 'count', 'G81.4 P': 'angle',
+  'G81.5 T': 'count', 'G81.5 P': 'count', 'G81.5 L': 'count',
+  'G161 R': 'length',
+};
+/** The codes the lathe files write themselves; every other code they take over from the mill. */
+const OWN_LATHE_CODES = new Set(['fanuc-lathe', 'fanuc-lathe-b'].flatMap((db) => (BUILTIN_CODE_DB_JSON as Record<string, { codes: { code: string }[] }>)[db].codes.map((e) => e.code)));
+
 function tableUnit(dialect: string, code: string, address: string, block?: number): Unit | undefined {
+  const mill5h06 = MILL_5H06[`${code} ${address}`];
+  if (mill5h06 !== undefined && (dialect === MILL || !OWN_LATHE_CODES.has(code))) return mill5h06;
   // Rows without a dialect in §8.2 hold wherever the code is defined.
   if (code === 'G4') return address === 'P' ? 'count' : address === 'X' || address === 'U' ? 'dwell' : undefined;
   if (code === 'M98') return address === 'P' || address === 'L' ? 'count' : undefined;
@@ -400,7 +417,7 @@ describe('the lathe database of G-code system A (§8.2)', () => {
       for (const code of ['G2', 'G3']) {
         // Wave Y (FZ-8): followed by the corner words ,C and ,R, which are no radius of the arc.
         expect(entry(dialect, code)?.params?.[0], `${dialect} ${code}`).toEqual(expect.objectContaining({ address: 'R', lengthAlong: 'plane' }));
-        expect(entry(dialect, code)?.params?.slice(1).map((p) => p.address), `${dialect} ${code}`).toEqual([',C', ',R']);
+        expect(entry(dialect, code)?.params?.slice(1).map((p) => p.address), `${dialect} ${code}`).toEqual(['L', 'Q', ',C', ',R']);
         expect((entry(dialect, code) as (CodeEntry & { review?: string }) | undefined)?.review, `${dialect} ${code}`).toBe('pending');
       }
     }
@@ -755,7 +772,8 @@ describe('B1 fix NC: the lathe frames, turret mirror and two-block words', () =>
 
   it('marks exactly the counts that are real numbers with decimals (NC-06)', () => {
     const real = new Set<string>();
-    for (const code of ['G43.5', 'G51', 'G68', 'G68.2', 'G68.4', 'G41.6', 'G42.6']) for (const a of ['I', 'J', 'K']) real.add(`${code} ${a}`);
+    // 5h-06: not G51, whose factors take no decimal point (B-64694EN p. 372-379).
+    for (const code of ['G43.5', 'G68', 'G68.2', 'G68.4', 'G41.6', 'G42.6']) for (const a of ['I', 'J', 'K']) real.add(`${code} ${a}`);
     real.add('G6.2 K');
     real.add('G6.2 R');
     for (const dialect of FANUC_DIALECTS) {

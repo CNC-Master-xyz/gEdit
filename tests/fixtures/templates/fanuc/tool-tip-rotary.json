@@ -1,0 +1,20 @@
+{
+  "$format": 1,
+  "codes": "fanuc",
+  "profile": "fanuc-gcode",
+  "template": "tool-tip-rotary",
+  "values": {
+    "h": "3"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G0 G90 G54 A0. C0.\nN120 X0. Y0.\nN130 G43.4 Z100. H03\nN140 (5-AXIS MOVES, THEN RETRACT CLEAR OF THE PART)\nN150 G0 G90 Z100.\nN160 A0. C0.\nN170 G49\nN180 G91 G28 Z0.\nN190 G90"
+}

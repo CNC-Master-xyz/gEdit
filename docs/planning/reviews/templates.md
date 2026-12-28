@@ -1,6 +1,6 @@
 # Review: the built-in templates
 
-257 templates, in twelve sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
+266 templates, in twelve sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
 
 How to work through it:
 
@@ -15,7 +15,7 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 
 | Set | Templates |
 |---|---|
-| Fanuc mill | 20 |
+| Fanuc mill | 29 |
 | Fanuc lathe (system A) | 15 |
 | Fanuc lathe, system B | 6 |
 | Heidenhain Klartext | 29 |
@@ -27,11 +27,11 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Mazak EIA/ISO milling | 38 |
 | Brother milling | 29 |
 | Mazak EIA/ISO, series T | 13 |
-| **Total** | **257** |
+| **Total** | **266** |
 
 ## Fanuc mill
 
-Set `fanuc.json`, 20 templates.
+Set `fanuc.json`, 29 templates.
 
 | Done | Template | What it inserts | Source named in the plan | What to check |
 |---|---|---|---|---|
@@ -41,11 +41,11 @@ Set `fanuc.json`, 20 templates.
 | [ ] | `drill-dwell`: Drilling with dwell (G82) | Like G81, with a dwell at the hole bottom for a clean flat bottom or a counterbore. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed 2026-12-28 (5h-19):** the feed must be above 0 (B-64694EN p.1607, p.1608). |
 | [ ] | `peck-drill`: Peck drilling (G83) | Drills in pecks and pulls out to the R level after each one, so the chips leave the hole. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed 2026-12-28 (5h-19):** the peck and the feed must be above 0 (B-64694EN p.1607, p.1608). |
 | [ ] | `chip-break-drill`: Chip-breaking drilling (G73) | Drills in pecks and backs off a short way between them to break the chip. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed 2026-12-28 (5h-19):** the peck and the feed must be above 0 (B-64694EN p.1607, p.1608). |
-| [ ] | `tapping`: Rigid tapping (G84) | Switches rigid tapping on with M29 and the speed, then taps. | the plan names it: `M29` is a machine setting and the feed is the formula pitch x speed under `G94` | Whether `M29` is the rigid tapping code on your machine, and whether pitch x speed under `G94` is the feed it wants. **Changed in the control help round:** the description says `S` is cleared after `G80`. **Changed 2026-12-28 (5h-19):** the pitch must be above 0 (B-64694EN p.1607, p.1608). |
+| [ ] | `tapping`: Rigid tapping (G84) | Switches rigid tapping on with M29 and the speed, then taps. | the plan names it: `M29` is a machine setting and the feed is the formula pitch x speed under `G94` | Whether `M29` is the rigid tapping code on your machine, and whether pitch x speed under `G94` is the feed it wants. **Changed in the control help round:** the description says `S` is cleared after `G80`. **Changed 2026-12-28 (5h-19):** the pitch must be above 0 (B-64694EN p.1607, p.1608). **Changed 2026-12-28 (5h-06):** an optional peck depth `Q` (B-64694EN-2 p.81-88); whether the tap goes back a little or to the R level is parameter 5200 bit 5. |
 | [ ] | `boring`: Boring (G85) | Feeds to the hole bottom and feeds back out, which leaves a cleaner wall than a rapid retract. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed 2026-12-28 (5h-19):** the feed must be above 0 (B-64694EN p.1607, p.1608). |
 | [ ] | `tool-end`: Tool end | Coolant and spindle off, Z to the reference point (G91 G28 Z0.), back to absolute positions, and an optional stop before the next tool. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The retract and the cancel codes against your control; sample positions. |
 | [ ] | `program-end`: Program end | Coolant and spindle off, Z and then X and Y to the reference point, end of program and the closing tape mark. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The closing codes (spindle, coolant, `M30`/`M2`/`M02`, the closing mark) in the order your post writes them. |
-| [ ] | `tapping-left`: Rigid tapping, left-hand (G74) | M29 with the speed, then a left-hand tap with `G74`; `F` is pitch times speed; `G80`. | B-64694EN-2 p.76-81; B-64484EN-2 p.106-109 | The M code for rigid tapping (parameter 5210) and that `G94` is in force. **Changed 2026-12-28 (5h-19):** the pitch must be above 0 (B-64694EN p.1607, p.1608). |
+| [ ] | `tapping-left`: Rigid tapping, left-hand (G74) | M29 with the speed, then a left-hand tap with `G74`; `F` is pitch times speed; `G80`. | B-64694EN-2 p.76-81; B-64484EN-2 p.106-109 | The M code for rigid tapping (parameter 5210) and that `G94` is in force. **Changed 2026-12-28 (5h-19):** the pitch must be above 0 (B-64694EN p.1607, p.1608). **Changed 2026-12-28 (5h-06):** an optional peck depth `Q` (B-64694EN-2 p.81-88); whether the tap goes back a little or to the R level is parameter 5200 bit 5. |
 | [ ] | `fine-boring`: Fine boring (G76) | `G76` with the shift `Q` and dwell `P`, then `G80`. | B-64694EN-2 p.46-47; B-64484EN-2 p.63 | Which way the tip moves off the wall (parameter 5148) and how it stands at the oriented stop. **Changed 2026-12-28 (5h-19):** the feed must be above 0 (B-64694EN p.1607, p.1608). |
 | [ ] | `boring-spindle-stop`: Boring with spindle stop (G86) | `G86` to depth, spindle stopped, out at rapid, then `G80`. | B-64694EN-2 p.60-61; B-63944GE-2 p.94-95 | With close holes: that the spindle is back at speed before the next one. **Changed 2026-12-28 (5h-19):** the feed must be above 0 (B-64694EN p.1607, p.1608). |
 | [ ] | `boring-dwell`: Boring with dwell (G89) | `G89` with a dwell at the bottom and a feed out, then `G80`. | B-64694EN-2 p.66-67; B-63944GE-2 p.101 | The unit of `P` (1 ms on IS-B). **Changed 2026-12-28 (5h-19):** the feed must be above 0 (B-64694EN p.1607, p.1608). |
@@ -55,6 +55,15 @@ Set `fanuc.json`, 20 templates.
 | [ ] | `rotation`: Rotate a contour (G68, G69) | `G90 G17`, `G68` with centre and angle, a comment line for the contour, `G69`. | B-64604EN-2 p.238-239; B-64694EN-2 p.199-204 | Parameter 5400#0: whether `R` is always absolute or follows `G90`/`G91`. |
 | [ ] | `tilted-plane`: Tilted working plane (G68.2, G53.1) | `G68.2` with the angles, `G53.1`, a comment line for the machining, `G69`. | B-64694EN p.299-308, p.331-337, p.361-363 | That the option is there, which rotary axes turn and which way, and that the length offset is off again before `G69`. |
 | [ ] | `subprogram-call`: Subprogram call (M98) | `M98 P` with the program number; a repeat count is written in front of it. | B-64694EN p.275-277; B-64694EN-2 p.206; B-64484EN p.329-331; B-64484EN-2 p.298 | That the control reads the count in front of the four digits, and that it is not set to 8-digit program numbers. |
+| [ ] | `look-ahead`: Look-ahead on and off (G5.1 Q1, Q0) | `G5.1 Q1` with an optional level `R`, a comment line for the finishing passes, `G5.1 Q0`. | B-64694EN p.597-598, p.601-602, p.611-613; B-64484EN p.635-636, p.649-650 | That the function is there and what the levels do. Cutter compensation, cycles, rotation, scaling, mirror and the polar command have to be off at both lines. |
+| [ ] | `hole-circle`: Holes on a circle (G16) | `G52` to the centre, `G17 G90 G16`, `G81` with radius and first angle, up to 11 more angles, `G15 G80`, `G52` with zeros. | B-64694EN-2 p.31-36; B-64484EN-2 p.52-55 | That the circle lies round the centre given and the angles count counter-clockwise from the X axis; that no other `G52` shift was in force. |
+| [ ] | `tool-tip-rotary`: Tool centre point control (G43.4, G49) | Rotary axes to 0, the start in X and Y, `G43.4` at a clear height, a comment line for the 5-axis moves, back to the clear height, rotary axes to 0, `G49`, Z to the reference point. | B-64484EN p.778-798, p.821-837; B-64694EN-2 p.27-29 | On the machine with a clear table first: **what `G49` does alone** (no page says whether the axes move by the length; the reference return stands right behind it), and that both rotary axes may turn to 0 at the clear height. |
+| [ ] | `back-boring`: Back boring (G87) | `G90 G98 G87` with `Z` above `R`, shift `Q`, optional dwell `P`, then `G80`. | B-64694EN-2 p.37, p.40, p.62-63; B-63614EN p.183-184 | **Crash risk:** the direction of the shift (parameter 5148), the oriented stop, and that `R` is below the workpiece and `Z` above `R`. The example of B-64694EN-2 p.63 shows `Z` below `R`, the text of both manuals the other way round. |
+| [ ] | `tool-offset`: Set a tool offset (G10 L10 to L13) | `G90`, then `G10 L10`, `L11`, `L12` or `L13` with the number `P` and the value `R`. | B-64694EN-2 p.197-199; B-64484EN-2 p.262-264 | Which offset memory the control has: with one number for length and radius only `L10` and `L11` are right. |
+| [ ] | `mirror`: Mirror a contour (G51.1, G50.1) | `G90`, `G51.1` with an axis and the mirror line, a comment line for the contour, `G50.1`. | B-64694EN p.379-380 | That the control turns arcs and compensation round by itself, so that the contour is written as for the part that is not mirrored. |
+| [ ] | `cylindrical`: Contour on a cylinder (G7.1) | A move of 0 with `G1`, the plane and both axes, `G90`, `G7.1` with the radius, a comment line for the contour, `G7.1` with 0, `G17`. | B-64694EN p.89-93; B-64484EN p.112-114 | Which plane the machine needs (parameter 1022), and whether the rotary words count in degrees or as a length (parameter 3454 bit 2). |
+| [ ] | `subprogram`: Subprogram frame (O, M99) | `O` with the number and a name, a comment line for the moves, `M99`. | B-64694EN p.274-278 | That the control takes the subprogram behind the main program or in a file of its own. |
+| [ ] | `macro-call`: Macro call with values (G65) | `G65 P` with an optional count `L` and optional values in `A` to `F`. | B-64694EN p.475-480 | That each letter arrives in the variable the form names, with its decimal point. |
 
 ## Fanuc lathe (system A)
 

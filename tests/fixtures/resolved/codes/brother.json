@@ -604,6 +604,55 @@
       }
     },
     {
+      "code": "G37",
+      "conflicts": [
+        "radiusComp",
+        "frame:mirror"
+      ],
+      "description": "Positions on a straight line from X and Y on, at the angle J to the X axis. The drilling cycle in force drills the holes: store it before with K0. X and Y left out mean the present position. It applies to this block only, needs G17, and cutter compensation, arc mode and mirroring have to be off.",
+      "group": "cycle",
+      "label": "Holes on a line at an angle",
+      "params": [
+        {
+          "address": "X",
+          "label": "First hole X"
+        },
+        {
+          "address": "Y",
+          "label": "First hole Y"
+        },
+        {
+          "address": "I",
+          "label": "Distance between two holes",
+          "lengthAlong": "plane",
+          "min": 0,
+          "position": "none",
+          "required": true,
+          "unit": "length"
+        },
+        {
+          "address": "J",
+          "inPlane": "angle",
+          "label": "Angle of the line to the X axis",
+          "position": "none",
+          "required": true,
+          "unit": "angle"
+        },
+        {
+          "address": "K",
+          "label": "Number of holes, the first one included; 1 when left out",
+          "max": 999,
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
       "code": "G40",
       "description": "Turns radius compensation off. Do it during a retract move, not in an arc.",
       "group": "compensation",
@@ -905,6 +954,21 @@
       "label": "Work offset 6",
       "modal": true,
       "review": "pending"
+    },
+    {
+      "code": "G60",
+      "conflicts": [
+        "radiusComp",
+        "frame:scaling",
+        "frame:mirror"
+      ],
+      "description": "Positions at rapid and always arrives from the same direction. It applies to this block only. Cutter compensation, scaling and mirroring have to be off.",
+      "group": "motion",
+      "label": "Position from one direction",
+      "review": "pending",
+      "sets": {
+        "motion": "rapid"
+      }
     },
     {
       "code": "G54.1",
@@ -1298,6 +1362,200 @@
         "cycle": "start",
         "spindle": "on"
       }
+    },
+    {
+      "code": "G77",
+      "conflicts": [
+        "radiusComp"
+      ],
+      "description": "Cuts a right-hand thread with spindle and Z locked together. The pitch stands in I, or J gives the threads per unit of length; there is no F. The cycle starts the spindle itself and locks it to Z; no M code is needed before it. Q taps in steps, W and V in steps that get smaller. L is the spindle speed on the way back and stays in force for the next holes; Scale Spindle Speed changes only S. Every following block with a position works another hole, until G80, G0 to G3 or a tool change.",
+      "group": "cycle",
+      "label": "Synchronized tapping, right-hand",
+      "modal": true,
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "R",
+          "label": "R level: where the feed starts (G99 returns here)",
+          "position": "tool-axis",
+          "required": true
+        },
+        {
+          "address": "I",
+          "label": "Thread pitch; counts when J is written too",
+          "min": 0,
+          "position": "none",
+          "unit": "length"
+        },
+        {
+          "address": "J",
+          "decimals": true,
+          "label": "Threads per unit of length, instead of I",
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "Q",
+          "label": "Step depth, the sign is ignored",
+          "min": 0,
+          "position": "none",
+          "unit": "length"
+        },
+        {
+          "address": "W",
+          "label": "First step, with V instead of Q: the steps get smaller",
+          "min": 0,
+          "position": "none",
+          "unit": "length"
+        },
+        {
+          "address": "V",
+          "label": "Smallest step, with W",
+          "min": 0,
+          "position": "none",
+          "unit": "length"
+        },
+        {
+          "address": "S",
+          "label": "Spindle speed",
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "L",
+          "label": "Spindle speed on the way back (not a repeat count); as S when left out or smaller",
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "K",
+          "expandRole": "repeat",
+          "label": "Repeat count, only for this block; 0 stores the cycle without drilling",
+          "max": 9999,
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        }
+      ],
+      "pitchFeed": true,
+      "review": "pending",
+      "sets": {
+        "cycle": "start",
+        "spindle": "on"
+      },
+      "tapping": true
+    },
+    {
+      "code": "G78",
+      "conflicts": [
+        "radiusComp"
+      ],
+      "description": "Cuts a left-hand thread with spindle and Z locked together. The pitch stands in I, or J gives the threads per unit of length; there is no F. The cycle starts the spindle itself and locks it to Z; no M code is needed before it. Q taps in steps, W and V in steps that get smaller. L is the spindle speed on the way back and stays in force for the next holes; Scale Spindle Speed changes only S. Every following block with a position works another hole, until G80, G0 to G3 or a tool change.",
+      "group": "cycle",
+      "label": "Synchronized tapping, left-hand",
+      "modal": true,
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "R",
+          "label": "R level: where the feed starts (G99 returns here)",
+          "position": "tool-axis",
+          "required": true
+        },
+        {
+          "address": "I",
+          "label": "Thread pitch; counts when J is written too",
+          "min": 0,
+          "position": "none",
+          "unit": "length"
+        },
+        {
+          "address": "J",
+          "decimals": true,
+          "label": "Threads per unit of length, instead of I",
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "Q",
+          "label": "Step depth, the sign is ignored",
+          "min": 0,
+          "position": "none",
+          "unit": "length"
+        },
+        {
+          "address": "W",
+          "label": "First step, with V instead of Q: the steps get smaller",
+          "min": 0,
+          "position": "none",
+          "unit": "length"
+        },
+        {
+          "address": "V",
+          "label": "Smallest step, with W",
+          "min": 0,
+          "position": "none",
+          "unit": "length"
+        },
+        {
+          "address": "S",
+          "label": "Spindle speed",
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "L",
+          "label": "Spindle speed on the way back (not a repeat count); as S when left out or smaller",
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "K",
+          "expandRole": "repeat",
+          "label": "Repeat count, only for this block; 0 stores the cycle without drilling",
+          "max": 9999,
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        }
+      ],
+      "pitchFeed": true,
+      "review": "pending",
+      "sets": {
+        "cycle": "start",
+        "spindle": "on"
+      },
+      "tapping": true
     },
     {
       "code": "G80",
@@ -2989,21 +3247,6 @@
       }
     },
     {
-      "code": "G60",
-      "conflicts": [
-        "radiusComp",
-        "frame:scaling",
-        "frame:mirror"
-      ],
-      "description": "Positions at rapid and always arrives from the same direction. It applies to this block only. Cutter compensation, scaling and mirroring have to be off.",
-      "group": "motion",
-      "label": "Position from one direction",
-      "review": "pending",
-      "sets": {
-        "motion": "rapid"
-      }
-    },
-    {
       "code": "G141",
       "description": "Offsets the path of a turning tool by its nose radius, to the left of the direction of travel. D names the offset. For CNC-C00 machines with the turning function. G40 ends it. gEdit does not mirror a program with it.",
       "group": "compensation",
@@ -3761,200 +4004,6 @@
       }
     },
     {
-      "code": "G77",
-      "conflicts": [
-        "radiusComp"
-      ],
-      "description": "Cuts a right-hand thread with spindle and Z locked together. The pitch stands in I, or J gives the threads per unit of length; there is no F. The cycle starts the spindle itself and locks it to Z; no M code is needed before it. Q taps in steps, W and V in steps that get smaller. L is the spindle speed on the way back and stays in force for the next holes; Scale Spindle Speed changes only S. Every following block with a position works another hole, until G80, G0 to G3 or a tool change.",
-      "group": "cycle",
-      "label": "Synchronized tapping, right-hand",
-      "modal": true,
-      "params": [
-        {
-          "address": "X",
-          "label": "Hole position X"
-        },
-        {
-          "address": "Y",
-          "label": "Hole position Y"
-        },
-        {
-          "address": "Z",
-          "label": "Hole bottom",
-          "required": true
-        },
-        {
-          "address": "R",
-          "label": "R level: where the feed starts (G99 returns here)",
-          "position": "tool-axis",
-          "required": true
-        },
-        {
-          "address": "I",
-          "label": "Thread pitch; counts when J is written too",
-          "min": 0,
-          "position": "none",
-          "unit": "length"
-        },
-        {
-          "address": "J",
-          "decimals": true,
-          "label": "Threads per unit of length, instead of I",
-          "min": 0,
-          "position": "none",
-          "unit": "count"
-        },
-        {
-          "address": "Q",
-          "label": "Step depth, the sign is ignored",
-          "min": 0,
-          "position": "none",
-          "unit": "length"
-        },
-        {
-          "address": "W",
-          "label": "First step, with V instead of Q: the steps get smaller",
-          "min": 0,
-          "position": "none",
-          "unit": "length"
-        },
-        {
-          "address": "V",
-          "label": "Smallest step, with W",
-          "min": 0,
-          "position": "none",
-          "unit": "length"
-        },
-        {
-          "address": "S",
-          "label": "Spindle speed",
-          "min": 0,
-          "position": "none",
-          "unit": "count"
-        },
-        {
-          "address": "L",
-          "label": "Spindle speed on the way back (not a repeat count); as S when left out or smaller",
-          "min": 0,
-          "position": "none",
-          "unit": "count"
-        },
-        {
-          "address": "K",
-          "expandRole": "repeat",
-          "label": "Repeat count, only for this block; 0 stores the cycle without drilling",
-          "max": 9999,
-          "min": 0,
-          "position": "none",
-          "unit": "count"
-        }
-      ],
-      "pitchFeed": true,
-      "review": "pending",
-      "sets": {
-        "cycle": "start",
-        "spindle": "on"
-      },
-      "tapping": true
-    },
-    {
-      "code": "G78",
-      "conflicts": [
-        "radiusComp"
-      ],
-      "description": "Cuts a left-hand thread with spindle and Z locked together. The pitch stands in I, or J gives the threads per unit of length; there is no F. The cycle starts the spindle itself and locks it to Z; no M code is needed before it. Q taps in steps, W and V in steps that get smaller. L is the spindle speed on the way back and stays in force for the next holes; Scale Spindle Speed changes only S. Every following block with a position works another hole, until G80, G0 to G3 or a tool change.",
-      "group": "cycle",
-      "label": "Synchronized tapping, left-hand",
-      "modal": true,
-      "params": [
-        {
-          "address": "X",
-          "label": "Hole position X"
-        },
-        {
-          "address": "Y",
-          "label": "Hole position Y"
-        },
-        {
-          "address": "Z",
-          "label": "Hole bottom",
-          "required": true
-        },
-        {
-          "address": "R",
-          "label": "R level: where the feed starts (G99 returns here)",
-          "position": "tool-axis",
-          "required": true
-        },
-        {
-          "address": "I",
-          "label": "Thread pitch; counts when J is written too",
-          "min": 0,
-          "position": "none",
-          "unit": "length"
-        },
-        {
-          "address": "J",
-          "decimals": true,
-          "label": "Threads per unit of length, instead of I",
-          "min": 0,
-          "position": "none",
-          "unit": "count"
-        },
-        {
-          "address": "Q",
-          "label": "Step depth, the sign is ignored",
-          "min": 0,
-          "position": "none",
-          "unit": "length"
-        },
-        {
-          "address": "W",
-          "label": "First step, with V instead of Q: the steps get smaller",
-          "min": 0,
-          "position": "none",
-          "unit": "length"
-        },
-        {
-          "address": "V",
-          "label": "Smallest step, with W",
-          "min": 0,
-          "position": "none",
-          "unit": "length"
-        },
-        {
-          "address": "S",
-          "label": "Spindle speed",
-          "min": 0,
-          "position": "none",
-          "unit": "count"
-        },
-        {
-          "address": "L",
-          "label": "Spindle speed on the way back (not a repeat count); as S when left out or smaller",
-          "min": 0,
-          "position": "none",
-          "unit": "count"
-        },
-        {
-          "address": "K",
-          "expandRole": "repeat",
-          "label": "Repeat count, only for this block; 0 stores the cycle without drilling",
-          "max": 9999,
-          "min": 0,
-          "position": "none",
-          "unit": "count"
-        }
-      ],
-      "pitchFeed": true,
-      "review": "pending",
-      "sets": {
-        "cycle": "start",
-        "spindle": "on"
-      },
-      "tapping": true
-    },
-    {
       "code": "G277",
       "conflicts": [
         "radiusComp"
@@ -4552,55 +4601,6 @@
           "min": 0,
           "position": "none",
           "required": true,
-          "unit": "count"
-        }
-      ],
-      "review": "pending",
-      "sets": {
-        "cycle": "start"
-      }
-    },
-    {
-      "code": "G37",
-      "conflicts": [
-        "radiusComp",
-        "frame:mirror"
-      ],
-      "description": "Positions on a straight line from X and Y on, at the angle J to the X axis. The drilling cycle in force drills the holes: store it before with K0. X and Y left out mean the present position. It applies to this block only, needs G17, and cutter compensation, arc mode and mirroring have to be off.",
-      "group": "cycle",
-      "label": "Holes on a line at an angle",
-      "params": [
-        {
-          "address": "X",
-          "label": "First hole X"
-        },
-        {
-          "address": "Y",
-          "label": "First hole Y"
-        },
-        {
-          "address": "I",
-          "label": "Distance between two holes",
-          "lengthAlong": "plane",
-          "min": 0,
-          "position": "none",
-          "required": true,
-          "unit": "length"
-        },
-        {
-          "address": "J",
-          "inPlane": "angle",
-          "label": "Angle of the line to the X axis",
-          "position": "none",
-          "required": true,
-          "unit": "angle"
-        },
-        {
-          "address": "K",
-          "label": "Number of holes, the first one included; 1 when left out",
-          "max": 999,
-          "min": 0,
-          "position": "none",
           "unit": "count"
         }
       ],
@@ -8035,6 +8035,129 @@
       "review": "pending"
     },
     {
+      "body": "{{N}}{{ret}} G81 Z{{z}} R{{r}} F{{f}} K0\n{{N}}G36 X{{x}} Y{{y}} I{{i}} J{{j}} K{{k}} P{{p}}\n{{N}}G80",
+      "description": "Drills holes on a circle, counter-clockwise from the first one. K0 stores the drilling cycle, the next block drills the holes. Any other drilling cycle can stand in place of G81. Absolute positions (G90) have to be in force. The spindle has to be running before the cycle.",
+      "group": "Patterns",
+      "id": "hole-circle",
+      "label": "Holes on a circle (G36)",
+      "machineType": "mill",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "id": "ret",
+          "label": "Return after each hole",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "min1",
+          "default": "-12",
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "2",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "180",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 99999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "40",
+          "id": "x",
+          "label": "Centre X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "35",
+          "id": "y",
+          "label": "Centre Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "27.5",
+          "help": "The radius, not the diameter.",
+          "id": "i",
+          "label": "Radius of the circle",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "15",
+          "help": "0 to 360 degrees.",
+          "id": "j",
+          "label": "Angle of the first hole (degrees)",
+          "max": 360,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 6,
+          "help": "Written without a decimal point.",
+          "id": "k",
+          "label": "Number of holes",
+          "max": 999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "min1",
+          "default": "6",
+          "help": "The same as the number of holes for a full circle, more for a part of it.",
+          "id": "p",
+          "label": "Divisions of the full circle",
+          "max": 999.999,
+          "min": 1,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
       "body": "{{N}}G90 G10 L2 {{p}} X{{x}} Y{{y}} Z{{z}}",
       "description": "Writes the values into the work offset table and replaces what stands there. G90 stands in the block, because under G91 the control adds the values to the old offset. It stays in force.",
       "group": "Coordinates",
@@ -8311,6 +8434,182 @@
           "min": 1,
           "prefix": "L",
           "type": "integer"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "O{{prog}} {{title}}\n{{N}}(MOVES OF THE SUBPROGRAM)\n{{N}}M99",
+      "description": "The first and the last line of a subprogram; put its moves in place of the comment. It goes behind the end of the main program or into a file of its own, and M98 calls it. M99 goes back to the block behind the call. Leave the plane, G90 and cutter compensation as you found them.",
+      "group": "Subprograms",
+      "id": "subprogram",
+      "label": "Subprogram frame (O, M99)",
+      "machineType": "mill",
+      "params": [
+        {
+          "default": 2010,
+          "digits": 4,
+          "help": "The number after O, written with four digits. The call has to name the same number.",
+          "id": "prog",
+          "label": "Subprogram number",
+          "max": 9999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "comment": true,
+          "default": "SUBPROGRAM",
+          "help": "Written as a comment behind the number.",
+          "id": "title",
+          "label": "Name",
+          "type": "text"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G65 P{{prog}} {{count}} {{a}} {{b}} {{c}} {{d}} {{h}} {{i}} {{j}} {{k}} {{x}} {{y}} {{z}} {{r}} {{f}}",
+      "description": "Calls a macro program once and hands values over to it. Each letter fills a variable of the macro: A is #1, B #2, C #3, D #7, H #11, I #4, J #5, K #6, X #24, Y #25, Z #26, R #18, F #9. A letter you leave empty leaves its variable empty, which is not the same as 0. The control reads none of them as a move or a feed. The macro may move the axes and change G codes, so give an absolute position after it.",
+      "group": "Subprograms",
+      "id": "macro-call",
+      "label": "Macro call with values (G65)",
+      "machineType": "mill",
+      "params": [
+        {
+          "default": 9010,
+          "id": "prog",
+          "label": "Program number of the macro",
+          "max": 99999999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "help": "Leave empty to run it once.",
+          "id": "count",
+          "label": "How many times (L)",
+          "max": 9999,
+          "min": 1,
+          "prefix": "L",
+          "type": "integer"
+        },
+        {
+          "decimals": "min1",
+          "id": "a",
+          "label": "A (#1)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "A",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "b",
+          "label": "B (#2)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "B",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "c",
+          "label": "C (#3)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "C",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "d",
+          "label": "D (#7)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "D",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "h",
+          "label": "H (#11)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "H",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "i",
+          "label": "I (#4)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "I",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "j",
+          "label": "J (#5)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "J",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "k",
+          "label": "K (#6)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "K",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "x",
+          "label": "X (#24)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "y",
+          "label": "Y (#25)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "z",
+          "label": "Z (#26)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Z",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "r",
+          "label": "R (#18)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "R",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "id": "f",
+          "label": "F (#9)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "F",
+          "type": "number"
         }
       ],
       "review": "pending"
@@ -8837,129 +9136,6 @@
           "min": 1,
           "required": true,
           "type": "integer"
-        }
-      ],
-      "review": "pending"
-    },
-    {
-      "body": "{{N}}{{ret}} G81 Z{{z}} R{{r}} F{{f}} K0\n{{N}}G36 X{{x}} Y{{y}} I{{i}} J{{j}} K{{k}} P{{p}}\n{{N}}G80",
-      "description": "Drills holes on a circle, counter-clockwise from the first one. K0 stores the drilling cycle, the next block drills the holes. Any other drilling cycle can stand in place of G81. Absolute positions (G90) have to be in force. The spindle has to be running before the cycle.",
-      "group": "Patterns",
-      "id": "hole-circle",
-      "label": "Holes on a circle (G36)",
-      "machineType": "mill",
-      "params": [
-        {
-          "choices": [
-            {
-              "label": "Back to the start level (G98)",
-              "value": "G98"
-            },
-            {
-              "label": "Back to the R level (G99)",
-              "value": "G99"
-            }
-          ],
-          "default": "G98",
-          "help": "G98 clears clamps between the holes, G99 is faster.",
-          "id": "ret",
-          "label": "Return after each hole",
-          "required": true,
-          "type": "choice"
-        },
-        {
-          "decimals": "min1",
-          "default": "-12",
-          "id": "z",
-          "label": "Hole bottom (Z)",
-          "max": 99999.999,
-          "min": -99999.999,
-          "required": true,
-          "type": "number"
-        },
-        {
-          "decimals": "min1",
-          "default": "2",
-          "help": "Where the feed starts; the tool comes down to it at rapid.",
-          "id": "r",
-          "label": "R level (Z, absolute)",
-          "max": 99999.999,
-          "min": -99999.999,
-          "required": true,
-          "type": "number"
-        },
-        {
-          "decimals": "min1",
-          "default": "180",
-          "id": "f",
-          "label": "Feed (mm/min)",
-          "max": 99999,
-          "min": 0,
-          "required": true,
-          "type": "number"
-        },
-        {
-          "decimals": "min1",
-          "default": "40",
-          "id": "x",
-          "label": "Centre X",
-          "max": 99999.999,
-          "min": -99999.999,
-          "required": true,
-          "type": "number"
-        },
-        {
-          "decimals": "min1",
-          "default": "35",
-          "id": "y",
-          "label": "Centre Y",
-          "max": 99999.999,
-          "min": -99999.999,
-          "required": true,
-          "type": "number"
-        },
-        {
-          "decimals": "min1",
-          "default": "27.5",
-          "help": "The radius, not the diameter.",
-          "id": "i",
-          "label": "Radius of the circle",
-          "max": 99999.999,
-          "min": 0.001,
-          "required": true,
-          "type": "number"
-        },
-        {
-          "decimals": "min1",
-          "default": "15",
-          "help": "0 to 360 degrees.",
-          "id": "j",
-          "label": "Angle of the first hole (degrees)",
-          "max": 360,
-          "min": 0,
-          "required": true,
-          "type": "number"
-        },
-        {
-          "default": 6,
-          "help": "Written without a decimal point.",
-          "id": "k",
-          "label": "Number of holes",
-          "max": 999,
-          "min": 1,
-          "required": true,
-          "type": "integer"
-        },
-        {
-          "decimals": "min1",
-          "default": "6",
-          "help": "The same as the number of holes for a full circle, more for a part of it.",
-          "id": "p",
-          "label": "Divisions of the full circle",
-          "max": 999.999,
-          "min": 1,
-          "required": true,
-          "type": "number"
         }
       ],
       "review": "pending"

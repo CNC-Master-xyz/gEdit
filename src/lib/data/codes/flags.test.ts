@@ -188,6 +188,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
       'G68.2',
       'G68.3',
       'G68.4',
+      'G80.5', // 5h-06: the axis whose gear box ends, written with 0
       'G92',
       'G92.1', // B1: the axes to preset, each written with 0
     ]);
@@ -195,15 +196,26 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
 
   it('Fanuc mill: every code that opens a frame has a code that closes it', () => {
     expect(codesWith('fanuc', (e) => e.frame === 'open')).toEqual([
-      'G7.1', 'G12.1', 'G16', 'G51', 'G51.1', 'G68', 'G68.2', 'G68.3', 'G68.4',
+      'G2.1', 'G3.1', 'G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4',
+      'G7.1', 'G12.1', 'G16', 'G41.1', 'G42.1', 'G51', 'G51.1', 'G68', 'G68.2', 'G68.3', 'G68.4',
+      'G75', 'G77', 'G78', 'G79', 'G81.4', 'G81.5', 'G161',
     ]);
+    // 5h-06: the curves and grinding cycles belong to the motion group, so a motion code ends them; the
+    // tool square to the path ends with G40.1, the gear boxes with G80.4 and G80.5, the infeed with
+    // G160. gEdit cannot read the positions under any of them.
+    for (const e of OWN.fanuc.codes.filter((c) => c.frame === 'open')) {
+      if (e.code === 'G7.1') continue;
+      expect(OWN.fanuc.codes.some((c) => c.frame === 'close' && c.group === e.group), e.code).toBe(true);
+    }
     // G69 ends the rotations and tilts, G69.1 is the lathe spelling; G50 and G50.1 end the
     // scaling and the mirror; G13.1 ends the polar interpolation and G15 the polar coordinate
     // command of G16 (M10 review, NC-5). G7.1 ends itself (a zero radius), which is why it is
     // only ever `open`.
     // The mirror is the one frame that opens and closes axis by axis.
     expect(codesWith('fanuc', (e) => e.frameByAxis === true)).toEqual(['G51.1']);
-    expect(codesWith('fanuc', (e) => e.frame === 'close')).toEqual(['G13.1', 'G15', 'G50', 'G50.1', 'G69', 'G69.1']);
+    expect(codesWith('fanuc', (e) => e.frame === 'close')).toEqual([
+      'G0', 'G1', 'G2', 'G3', 'G13.1', 'G15', 'G33', 'G40.1', 'G50', 'G50.1', 'G69', 'G69.1', 'G80.4', 'G80.5', 'G160',
+    ]);
   });
 
   it('tool centre point control is no frame: the positions under it are tool tip positions of the program', () => {
@@ -236,7 +248,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
   });
 
   it('Fanuc mill: the macro calls stay the whole-block data they were, G66.1 joins them', () => {
-    expect(codesWith('fanuc', (e) => e.wordsAreData === true)).toEqual(['G10', 'G22', 'G26', 'G65', 'G66', 'G66.1']);
+    expect(codesWith('fanuc', (e) => e.wordsAreData === true)).toEqual(['G10', 'G22', 'G26', 'G65', 'G66', 'G66.1', 'G72.1', 'G72.2', 'G81.4', 'G81.5', 'G161']);
     // G67 ends the modal call; its block has no arguments.
     expect(loadedEntry('fanuc', 'G67').wordsAreData).toBeUndefined();
   });
@@ -246,8 +258,12 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // work offset and the tool length by touching a probe, Mazak G31.1 to G31.3 are the skip moves
     // with several signals and G37 measures the tool length; none is sure to reach the written point.
     const OWN_SKIPS: Record<string, string[]> = {
-      haas: ['G31', 'G36', 'G37'],
-      mazak: ['G31', 'G31.1', 'G31.2', 'G31.3', 'G37'],
+      // 5h-06: G37 stops where the sensor answers, the stroke of G81.1 goes on by itself. G27, G60 and
+      // G45 to G48 carry the mark too: they reach another place than the one written, or go there by
+      // another way, so no hole of a cycle may be written out from it.
+      fanuc: ['G27', 'G31', 'G37', 'G45', 'G46', 'G47', 'G48', 'G60', 'G81.1'],
+      haas: ['G31', 'G37', 'G36'],
+      mazak: ['G31', 'G37', 'G31.1', 'G31.2', 'G31.3'],
       'mazak-t': ['G31', 'G31.1', 'G31.2', 'G31.3'],
       // D7.3, Brother: G31 skips on a signal, G131 and G132 are measuring moves and G121 to G129 are
       // the measuring cycles: each ends where the probe or the signal ends it.

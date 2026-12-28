@@ -84,8 +84,12 @@ describe('the Haas file', () => {
     for (const code of codes) expect(entry(code).code).toBe(code);
   });
 
-  it('removes only the three Fanuc codes whose aliases are other codes here', () => {
-    expect(haasJson.remove).toEqual(['G7.1', 'G12.1', 'G13.1']);
+  it('removes the three Fanuc codes whose aliases are other codes here, and the codes of 5h-06 that no readable source names', () => {
+    expect(haasJson.remove).toEqual([
+      'G7.1', 'G12.1', 'G13.1',
+      'G27', 'G45', 'G46', 'G48', 'G2.1', 'G3.1', 'G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4', 'G40.1', 'G41.1', 'G42.1', 'G72.1', 'G72.2', 'G75',
+      'G78', 'G79', 'G80.4', 'G80.5', 'G81.1', 'G81.4', 'G81.5', 'G160',
+    ]);
     for (const code of haasJson.remove) expect(lookupCode(DBS.haas, code), code).toBeNull();
     // Absence from the readable pages is no proof, so these stay known.
     for (const code of ['M7', 'M29', 'M198', 'G54.1', 'G95']) expect(lookupCode(DBS.haas, code), code).not.toBeNull();
@@ -191,7 +195,8 @@ describe('moves', () => {
     for (const code of ['G2', 'G3']) {
       const { params, sets, group, modal } = lookupCode(DBS.fanuc, code)!;
       expect(entry(code), code).toMatchObject({ sets, group, modal });
-      expect(entry(code).params?.filter((p) => p.address !== 'L'), code).toEqual(params);
+      // 5h-06: the spiral words L and Q of a Fanuc 30i-B are no words of this control.
+      expect(entry(code).params?.filter((p) => p.address !== 'L'), code).toEqual(params?.filter((p) => p.address !== 'L' && p.address !== 'Q'));
       // Not a length and not the arc radius (`declared_radius` in path.rs): L6 would read as 0.006 mm.
       expect(param(code, 'L'), code).toMatchObject({ min: 1, unit: 'count', position: 'none', arcCount: 'repeat' });
       expect(param(code, 'L')?.lengthAlong, code).toBeUndefined();

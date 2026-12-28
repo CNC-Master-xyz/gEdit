@@ -1,0 +1,20 @@
+{
+  "$format": 1,
+  "codes": "fanuc",
+  "profile": "fanuc-gcode",
+  "template": "look-ahead",
+  "values": {
+    "level": "5"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G5.1 Q1 R5\nN120 (FINISHING PASSES, CUTTER COMPENSATION ON AND OFF INSIDE)\nN130 G5.1 Q0"
+}

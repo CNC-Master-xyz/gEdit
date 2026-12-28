@@ -162,7 +162,8 @@ describe('built-in code databases', () => {
   // The words of a macro call and of a data-setting block are no feeds.
   it('marks the macro calls and the data-setting block as blocks whose words are data', () => {
     // M9 (WP9.2): the modal call that runs after every block, G66.1, is one of them.
-    expect(fanuc.db.codes.filter((e) => e.wordsAreData).map((e) => e.code)).toEqual(['G10', 'G22', 'G26', 'G65', 'G66', 'G66.1']);
+    // 5h-06: the figure copy hands its words to a subprogram, the gear box couples axes with them.
+    expect(fanuc.db.codes.filter((e) => e.wordsAreData).map((e) => e.code)).toEqual(['G10', 'G22', 'G26', 'G65', 'G66', 'G66.1', 'G72.1', 'G72.2', 'G81.4', 'G81.5', 'G161']);
     // G67 ends the modal call; its block has no arguments.
     expect(fanuc.db.codes.find((e) => e.code === 'G67')?.wordsAreData).toBeUndefined();
     expect(heidenhain.db.codes.some((e) => e.wordsAreData)).toBe(false);
@@ -927,12 +928,16 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
         .filter((e) => e.review === 'pending')
         .map((e) => e.code);
     expect(marked('fanuc')).toEqual([
-      'G2', 'G3', 'G4', 'G4.1', 'G5', 'G5.1', 'G5.4', 'G6.2', 'G8', 'G10', 'G11', 'G22', 'G23', 'G25', 'G26', 'G28.2', 'G29', 'G30.1', 'G30.2', 'G31', 'G32', 'G33', 'G34', 'G41', 'G42', 'G41.2', 'G41.3', 'G41.4', 'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G43.1', 'G43.4', 'G43.5', 'G52', 'G53.1', 'G53.2',
       // The manual-check round (D6-2, D6-3, 2026-10-25): G53.6, and tilt and TCP together.
       // Wave Y (T107): the macro calls G65 and G66 need P.
       // The command-fault round (2026-12-25): G54 lists P, the number of an additional offset.
-      'G53.6', 'G54', 'G54.4', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4',
-      'G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89', 'G92.1', 'G98', 'G99', 'M96', 'M97',
+      // 5h-06 (2026-12-28): the reference check, tool measuring, moves with the offset, and the curve, grinding, gear and copy functions; G51.
+      'G2', 'G3', 'G2.1', 'G3.1', 'G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4', 'G4', 'G4.1', 'G5', 'G5.1', 'G5.4', 'G6.2', 'G8', 'G10', 'G11',
+      'G22', 'G23', 'G25', 'G26', 'G27', 'G28.2', 'G29', 'G30.1', 'G30.2', 'G31', 'G32', 'G33', 'G34', 'G37', 'G41', 'G42', 'G41.2', 'G41.3', 'G41.4',
+      'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G40.1', 'G41.1', 'G42.1', 'G43.1', 'G43.4', 'G43.5', 'G45', 'G46', 'G47', 'G48', 'G51',
+      'G52', 'G53.1', 'G53.2', 'G53.6', 'G54', 'G60', 'G54.4', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4', 'G72.1', 'G72.2', 'G73', 'G74', 'G75', 'G76',
+      'G77', 'G78', 'G79', 'G80.4', 'G80.5', 'G81', 'G81.1', 'G81.4', 'G81.5', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88',
+      'G89', 'G92.1', 'G98', 'G99', 'G160', 'G161', 'M96', 'M97',
       // P4a fix B1 (§7 #312): the flow codes.
       'GOTO', 'DO', 'END',
     ]);
