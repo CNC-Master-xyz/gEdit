@@ -233,7 +233,7 @@ Same forms in SG 541-560. The shipped `G53.1` has no `P`.
 | `G10 L10 P_ R_` | Tool length, geometry; `G10 P_ R_` without `L` also works | 198-206 |
 | `G10 L11` / `L12` / `L13` `P_ R_` | Length wear / radius geometry / radius wear | 198-206 |
 | `G10 L21 P_ X Y …` | Dynamic offset of `G54.2` | 435 |
-| `G10 L50` … `N_ P_ R_` … `G11` | Parameters | 198-206 |
+| `G10 L50` … `N_ P_ R_` … `G11` | Parameters. The only `L` that opens an entry of several blocks (SmoothG, H749PB0026E, 225-231; Matrix, H740PB0031E, 177-182 and 246-252; Fusion 640M Pro, H736PB0010G, 203-209); no block number may stand between (SmoothG 227) | 198-206 |
 
 `G90` replaces a value, `G91` adds to it. F640 also has `L14`–`L17` for its third offset type (F640 202).
 
