@@ -353,6 +353,11 @@ describe('the colours of the page model are the editor grammar’s (Monarch simu
       applies: (line) => /\bCALL\b.*\b(?:A|LK)1=\d/.test(line),
     },
     {
+      dialects: ['okuma-osp'],
+      reason: 'the word behind a name that runs on (X=DIA1Z=5F300) is a word to the grammar, part of the value to the tokenizer (5d-67)',
+      applies: (line, _grammar, mine) => mine === '' && /=[A-Z]{2,}\d+[A-Z]=\d+[A-Z]\d/.test(line),
+    },
+    {
       dialects: ['sinumerik', 'sinumerik-mill'],
       reason: 'L<n> is the call of a subprogram by number to the grammar (rule 10), an L word to the tokenizer',
       applies: (line, grammar) => grammar === 'keyword' && /\bL\d+/.test(line),
