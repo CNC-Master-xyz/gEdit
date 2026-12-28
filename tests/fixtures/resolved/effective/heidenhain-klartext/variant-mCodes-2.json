@@ -1,0 +1,332 @@
+{
+  "codes": "heidenhain",
+  "machine": {
+    "choice": "document",
+    "id": "review",
+    "name": "review",
+    "params": {
+      "diameter": null,
+      "modalInitial": {},
+      "numberInput": null,
+      "units": "mm",
+      "variants": {
+        "mCodes": "2"
+      }
+    },
+    "source": {
+      "diameter": "profile",
+      "modalInitial": {
+        "feedmode": "profile"
+      },
+      "numberInput": "profile",
+      "units": "profile",
+      "variants": {
+        "mCodes": "machine"
+      }
+    }
+  },
+  "profile": {
+    "addresses": {
+      "angular": [
+        "A",
+        "B",
+        "C"
+      ],
+      "arcDirectionWords": {
+        "DR+": "ccw",
+        "DR-": "cw"
+      },
+      "axes": [
+        "X",
+        "Y",
+        "Z",
+        "A",
+        "B",
+        "C",
+        "U",
+        "V",
+        "W"
+      ],
+      "feed": "F",
+      "feedUnitWords": {
+        "FU": "per-rev",
+        "FZ": "per-tooth"
+      },
+      "rapid": "FMAX",
+      "spindle": "S"
+    },
+    "codes": "heidenhain",
+    "compare": {
+      "cycleNames": [
+        "^\\s*(?:/\\s*)?\\d+\\s+(?:/\\s*)?CYCL\\s+DEF\\s+\\d+(?:\\.0+)?\\s+(?<name>(?![+\\-.\\d#\"(]|[A-Z]{1,2}[+\\-]?\\d|[A-Z](?![^\\s~;=]))[^\\s~;=]+(?:\\s+(?![+\\-.\\d#\"(]|[A-Z]{1,2}[+\\-]?\\d|[A-Z](?![^\\s~;=]))[^\\s~;=]+)*)\\s*(?:[~;]|$)",
+        "^\\s*(?:/\\s*)?\\d+\\s+(?:/\\s*)?CYCL\\s+DEF\\s+\\d+\\.\\d*[1-9]\\d*\\s+(?<name>(?![+\\-.#\"(]|[A-Z](?![^\\s~;=\\d]))[^\\s~;=\\d]+(?:\\s+(?![+\\-.#\"(]|[A-Z](?![^\\s~;=\\d]))[^\\s~;=\\d]+)*)(?=\\s+[+\\-]?\\.?\\d)"
+      ],
+      "ignoreBlockNumbers": true,
+      "ignoreCase": false,
+      "ignoreComments": true,
+      "ignoreCycleNames": false,
+      "ignoreNumberFormat": true,
+      "ignoreWhitespace": true
+    },
+    "detect": {
+      "content": [
+        {
+          "pattern": "^\\s*\\d+\\s+BEGIN\\s+PGM\\s+\\S+\\s+(?:MM|INCH)(?![A-Z0-9_])",
+          "weight": 5000
+        },
+        {
+          "pattern": "^\\s*(\\d+\\s+)?BEGIN\\s+PGM\\b",
+          "weight": 5
+        },
+        {
+          "pattern": "^\\s*(\\d+\\s+)?TOOL\\s+CALL\\b",
+          "weight": 5
+        },
+        {
+          "pattern": "^\\s*\\d+\\s+(?:(?:L|LN|LP|CC|C|CR|CT|CP|RND|CHF|APPR|DEP|LBL|CYCL|FN|PLANE|FUNCTION|TOOL|BLK|END)(?![A-Z0-9_])|[*;]|[MQ]\\d)",
+          "weight": 2
+        },
+        {
+          "pattern": "\\bFMAX\\b",
+          "weight": 1
+        }
+      ],
+      "extensions": {
+        "h": 10
+      }
+    },
+    "editing": {
+      "forceUppercase": true,
+      "preventLineJoin": true
+    },
+    "files": {
+      "defaultExtension": "h",
+      "encoding": "keep",
+      "extensions": [
+        "h"
+      ],
+      "filterName": "Heidenhain Klartext",
+      "lineEnding": "keep",
+      "newFileLineEnding": "crlf"
+    },
+    "grammar": "klartext",
+    "id": "heidenhain-klartext",
+    "machineParams": {
+      "variants": [
+        {
+          "choices": [
+            {
+              "label": "Four: TNC 640 and TNC 620 with newer software, TNC 128 (default, verify)",
+              "value": "4"
+            },
+            {
+              "label": "Two: iTNC 530, TNC 426 and 430, TNC 320, older TNC 620 and TNC 640",
+              "overlay": {
+                "syntax": {
+                  "maxMCodes": 2
+                }
+              },
+              "value": "2"
+            }
+          ],
+          "default": "4",
+          "id": "mCodes",
+          "label": "M functions in one block"
+        }
+      ]
+    },
+    "machineType": "mill",
+    "modal": {
+      "initial": {
+        "feedmode": "M137"
+      },
+      "sources": {
+        "feedmode": "profile",
+        "units": "profile"
+      },
+      "units": "mm"
+    },
+    "name": "Heidenhain Klartext",
+    "numberFormat": {
+      "decimals": "keep",
+      "keepPoint": true,
+      "plusSign": "signed",
+      "trailingZeros": "keep"
+    },
+    "numbering": {
+      "mode": "consecutive",
+      "start": 0,
+      "step": 1
+    },
+    "outline": [
+      {
+        "kind": "section",
+        "pattern": "^\\s*(?:/\\s*)?\\d+\\s+(?:/\\s*)?\\*\\s*-?\\s*(?<text>.*)$"
+      },
+      {
+        "kind": "comment",
+        "pattern": "^\\s*(?:/\\s*)?\\d+\\s*(?:/\\s*)?;\\s*(?<text>.*)$"
+      },
+      {
+        "kind": "program",
+        "pattern": "^\\s*\\d+\\s+(?<text>BEGIN\\s+PGM\\s+(?<name>\\S+)(?:\\s+(?:MM|INCH))?)"
+      },
+      {
+        "kind": "label",
+        "pattern": "^\\s*\\d+\\s+(?:/\\s*)?(?<text>LBL\\s+(?<name>(?!0(?![\\d.]))\\S+))"
+      },
+      {
+        "kind": "subprogram-call",
+        "pattern": "\\b(?<text>(?:CALL\\s+(?:LBL|PGM)|SEL\\s+PGM)\\s+\\S+(?:\\s+REP\\s+\\S+)?)"
+      },
+      {
+        "kind": "stop",
+        "pattern": "\\b(STOP|M0?[01])\\b"
+      },
+      {
+        "kind": "end",
+        "pattern": "\\bEND\\s+PGM\\b|\\bM(?:30|2)\\b"
+      }
+    ],
+    "program": {
+      "end": [
+        "\\bEND\\s+PGM\\b"
+      ],
+      "endRecord": true,
+      "start": [
+        "\\bBEGIN\\s+PGM\\s+(?<name>\\S+)"
+      ]
+    },
+    "shortName": "Heidenhain",
+    "syntax": {
+      "blockNumber": {
+        "mandatory": true,
+        "mode": "leading-integer"
+      },
+      "blockSkip": {
+        "chars": "/",
+        "position": "either"
+      },
+      "colonWords": [
+        "VCONST",
+        "VC",
+        "HSC-MODE"
+      ],
+      "comments": [
+        {
+          "end": null,
+          "start": ";"
+        }
+      ],
+      "continuation": "~\\s*$",
+      "continuationMark": "~",
+      "decimalPointSignificant": false,
+      "decimalSeparator": ".",
+      "decimalSeparatorAlt": ",",
+      "freeText": [
+        "CYCL\\s+DEF\\s+\\d+(?:\\.0+)?\\s+(?<text>(?![A-Z]{1,2}[+\\-]?\\d)[^\\s;~+\\-.\\d#\"(](?:[^;~]*?[^\\s;~])?)(?=\\s*(?:[;~]|$)|\\s+Q\\d+\\s*=)",
+        "CYCL\\s+DEF\\s+9\\.1\\s+(?<text>[A-Z][A-Z.\\-]*)(?=\\s*[+-]?\\d)",
+        "(?:BEGIN|END)\\s+PGM\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s+(?:MM|INCH)\\s*(?:;|$))",
+        "(?:BEGIN|END)\\s+PGM\\s+(?<text>[^\\s;]+)(?=\\s*$)",
+        "CYCL\\s+DEF\\s+12\\.1\\s+PGM\\s+(?<text>[^\\s;~]+)",
+        "FN\\s*16\\s*:\\s*(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))",
+        "CALL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
+        "SEL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
+        "SEL\\s+(?:CYCLE|TABLE|PATTERN|CORR-TABLE)\\s+(?<text>[^\\s;~\"]+)",
+        "FUNCTION\\s+FILE\\s+(?:COPY|MOVE|DELETE)\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))"
+      ],
+      "incrementalPrefix": "I",
+      "keywords": [
+        "BEGIN PGM",
+        "END PGM",
+        "BLK FORM",
+        "TOOL CALL",
+        "TOOL DEF",
+        "CYCL DEF",
+        "PATTERN DEF",
+        "CYCL CALL PAT",
+        "CYCL CALL POS",
+        "CYCL CALL",
+        "CALL LBL",
+        "CALL PGM",
+        "SEL PGM",
+        "LBL",
+        "REP",
+        "APPR LT",
+        "APPR LN",
+        "APPR CT",
+        "APPR LCT",
+        "DEP LT",
+        "DEP LN",
+        "DEP CT",
+        "DEP LCT",
+        "APPR PLT",
+        "APPR PLN",
+        "APPR PCT",
+        "APPR PLCT",
+        "DEP PLCT",
+        "RND",
+        "CHF",
+        "CTP",
+        "CT",
+        "CP",
+        "CC",
+        "CR",
+        "LP",
+        "LN",
+        "L",
+        "C",
+        "FMAX",
+        "FAUTO",
+        "FN",
+        "STOP",
+        "PLANE SPATIAL",
+        "PLANE RESET",
+        "PLANE PROJECTED",
+        "PLANE EULER",
+        "PLANE VECTOR",
+        "PLANE POINTS",
+        "PLANE RELATIV",
+        "PLANE AXIAL",
+        "MOVE",
+        "TURN",
+        "STAY",
+        "TABLE ROT",
+        "COORD ROT",
+        "SEQ+",
+        "SEQ-",
+        "MB",
+        "MAX",
+        "FUNCTION TCPM",
+        "FUNCTION RESET TCPM",
+        "F TCP",
+        "F CONT",
+        "AXIS POS",
+        "AXIS SPAT",
+        "PATHCTRL AXIS",
+        "PATHCTRL VECTOR",
+        "REFPNT TIP-TIP",
+        "REFPNT TIP-CENTER",
+        "REFPNT CENTER-CENTER",
+        "TRANS DATUM",
+        "MM",
+        "INCH"
+      ],
+      "maxMCodes": 2,
+      "sectionHeading": "^\\s*(?:/\\s*)?\\d+\\s+(?:/\\s*)?\\*",
+      "strings": true,
+      "symbolAddresses": [
+        "#"
+      ],
+      "tapeMarker": false,
+      "variables": "Q[LRS]?\\d+",
+      "wordSeparatorRequired": true
+    },
+    "toolCall": {
+      "tool": "TOOL\\s+CALL\\s+(?<tool>\\d+(?:\\.\\d(?!\\d))?|\"[^\"]+\"|QS\\d+)\\s*(?:(?<axis>[XYZ])(?![A-Z0-9_]))?",
+      "toolFrom": "same-line",
+      "trigger": "\\bTOOL\\s+CALL\\s+(\\d|\"|QS\\d)"
+    },
+    "version": 1
+  }
+}

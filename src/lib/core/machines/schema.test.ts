@@ -172,7 +172,7 @@ const CASES: Case[] = [
   { name: 'notes that are a number', rule: 'schema', patch: (f) => void (rec(f, 'mill-plain').notes = 5) },
   // validateMachine
   { name: 'a profile that is not loaded', rule: 'profile-exists', patch: (f) => void (rec(f, 'mill-plain').profile = 'my-mill') },
-  { name: 'a profile without machine parameters', rule: 'machine-offers', patch: (f) => void (rec(f, 'mill-plain').profile = 'heidenhain-klartext') },
+  { name: 'a profile without machine parameters', rule: 'machine-offers', patch: (f) => void (rec(f, 'mill-plain').profile = 'fagor-8065') },
   { name: 'a reading that does not exist', rule: 'schema', patch: (f) => void (ni(f).mode = 'inches') },
   { name: 'no metric increment', rule: 'schema', patch: (f) => void delete ni(f).incrementMm },
   { name: 'a metric increment of zero', rule: 'schema', patch: (f) => void (ni(f).incrementMm = '0.000') },

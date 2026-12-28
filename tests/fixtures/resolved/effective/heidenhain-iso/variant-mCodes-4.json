@@ -1,15 +1,17 @@
 {
   "codes": "heidenhain-iso",
   "machine": {
-    "choice": "none",
-    "id": null,
-    "name": null,
+    "choice": "document",
+    "id": "review",
+    "name": "review",
     "params": {
       "diameter": null,
       "modalInitial": {},
       "numberInput": null,
       "units": "mm",
-      "variants": {}
+      "variants": {
+        "mCodes": "4"
+      }
     },
     "source": {
       "diameter": "profile",
@@ -18,7 +20,9 @@
       },
       "numberInput": "profile",
       "units": "profile",
-      "variants": {}
+      "variants": {
+        "mCodes": "machine"
+      }
     }
   },
   "profile": {
@@ -133,6 +137,30 @@
     },
     "grammar": "heidenhain-iso",
     "id": "heidenhain-iso",
+    "machineParams": {
+      "variants": [
+        {
+          "choices": [
+            {
+              "label": "Four: TNC 640 and TNC 620 with newer software, TNC 128 (default, verify)",
+              "value": "4"
+            },
+            {
+              "label": "Two: iTNC 530, TNC 426 and 430, TNC 320, older TNC 620 and TNC 640",
+              "overlay": {
+                "syntax": {
+                  "maxMCodes": 2
+                }
+              },
+              "value": "2"
+            }
+          ],
+          "default": "4",
+          "id": "mCodes",
+          "label": "M functions in one block"
+        }
+      ]
+    },
     "machineType": "mill",
     "modal": {
       "initial": {

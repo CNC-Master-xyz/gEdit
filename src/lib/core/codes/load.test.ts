@@ -324,6 +324,20 @@ describe('loadCodeDb', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[1].mayStopShort']);
   });
 
+  it('copies ownSpindle and actsAtDefinition (5c-03, 5d-45)', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G86', label: 'Thread', group: 'cycle', ownSpindle: 'starts', sets: { cycle: 'define' } },
+        { code: 'G36', label: 'Angle', ownSpindle: 'orients', actsAtDefinition: true },
+        { code: 'G37', label: 'Contour', ownSpindle: true, actsAtDefinition: 'yes' },
+      ],
+    });
+    expect(db.codes.map((e) => [e.ownSpindle ?? null, e.actsAtDefinition ?? null])).toEqual([['starts', null], ['orients', true], [null, null]]);
+    expect(problems.map((p) => p.path).sort()).toEqual(['codes[2].actsAtDefinition', 'codes[2].ownSpindle']);
+  });
+
   it('copies keepsCycle, returnLevel, frameUnread and machineValue', () => {
     const { db, problems } = load({
       dialect: 'x',

@@ -223,8 +223,8 @@ describe('testReport: the settings the program points at', () => {
   });
 
   it('has no variant rows for a profile that declares none', () => {
-    // Since D3-4c the Fanuc mill declares one (T on the M6 line); Klartext declares none.
-    const report = run('heidenhain-klartext', ['0 BEGIN PGM T MM', '1 TOOL CALL 1 Z S1000', '2 END PGM T MM']);
+    // Since D3-4c the Fanuc mill declares one (T on the M6 line), since 5d-44 Klartext; Fagor declares none.
+    const report = run('fagor-8065', ['%T', 'N10 T1 D1 M6', 'N20 M30']);
     expect(rowsOf(report, 'variant')).toHaveLength(0);
     expect(rowsOf(report, 'variantResult')).toHaveLength(0);
   });
@@ -315,7 +315,7 @@ describe('testReport: vetoes and bounds', () => {
   });
 
   it('answers an empty program with no rows', () => {
-    const report = run('heidenhain-klartext', []);
+    const report = run('fagor-8065', []);
     expect(report.rows).toEqual([]);
     expect(report.linesRead).toBe(0);
   });

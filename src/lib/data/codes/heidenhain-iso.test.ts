@@ -303,7 +303,8 @@ describe('the keywords of the profile', () => {
   });
 
   it('says how many M codes a block may have on the two generations', () => {
-    // 640 224: four. 530e 296-297: two. The profile, and so Check Program, counts to four.
+    // 640 224: four. 530e 296-297: two. The profile, and so Check Program, counts to four; the
+    // machine setting "M functions in one block" makes it two.
     expect(profileJson.syntax.maxMCodes).toBe(4);
     expect(db.addresses.M.description).toMatch(/TNC 640 takes up to four .* the iTNC 530 only two/);
   });

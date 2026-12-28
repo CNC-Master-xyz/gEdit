@@ -817,6 +817,8 @@ struct TcpSigns {
     jump: Regex,
     /// A label (not label 0): `LBL 3`, `G98 L3`. A `CALL LBL` or a `GOTO LBL` is none.
     label: Regex,
+    /// `SEL CYCLE`: a program is the cycle that the next call runs.
+    selects_cycle: Regex,
     /// What runs a program or a cycle this run does not read, or another mode of the machine.
     other: Regex,
 }
@@ -833,6 +835,7 @@ impl TcpSigns {
         Some(TcpSigns {
             jump: regex(r"(?<![A-Z_])(?:GOTO(?![A-Z_])|D(?:0?9|1[0-2])(?!\d))")?,
             label: regex(r"^\s*(?:\d+\s+)?(?:/\s*)?LBL(?![A-Z_])(?!\s*0(?![\d.]))|(?<![A-Z_])G98\s*L(?!\s*0(?![\d.]))")?,
+            selects_cycle: regex(r"SEL\s+CYCLE")?,
             other: regex(r"CYCL\s+DEF\s+12(?!\d)|(?<![A-Z_])G39(?!\d)|SEL\s+CYCLE|CALL\s+SELECTED|FUNCTION\s+MODE")?,
         })
     }
@@ -2031,8 +2034,12 @@ struct Facts {
     thread: bool,
     units: Option<&'static str>,
     mcall_keyword: bool,
+    /// Defines a cycle that a call runs (or may run). A cycle that acts where it is defined
+    /// (`CYCL DEF 14`, `G37`) is none.
     defines: bool,
     calls: bool,
+    /// Stops the spindle at an angle (`M19`, `CYCL DEF 13`).
+    orients: bool,
     tap_call: bool,
     tap_cycle: bool,
     /// Anything at all for the block checks besides the motion and the cycle.
@@ -2114,7 +2121,8 @@ impl Facts {
             // The word that makes the call behind it modal (`MCALL CYCLE81(…)`).
             mcall_keyword: cycle == Some("call-modal-next"),
             calls,
-            defines: group == Some("cycle") && !calls,
+            defines: group == Some("cycle") && !calls && !read.acts_at_definition,
+            orients: read.own_spindle == Some("orients"),
             tap_call: tap_calls.contains(&upper_code),
             tap_cycle: tap_cycles.contains(&upper_code),
             busy: false,
@@ -2135,6 +2143,7 @@ impl Facts {
             || facts.mcall_keyword
             || facts.calls
             || facts.defines
+            || facts.orients
             || facts.tap_call
             || facts.tap_cycle;
         facts
@@ -2354,7 +2363,17 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
 
     // -- the spindle ---------------------------------------------------------
     if run.has_spindle && run.has_motion {
-        spindle_cut_checks(run, block, &busy, cut, tool_change, emit);
+        // The cycle a call runs is the one defined last. Where the control starts the spindle for
+        // it (`ownSpindle`), its run is no cut with a spindle that stands; a feed move of the
+        // same block still is.
+        let starts_spindle = runs_cycle
+            && run.interp.defined_cycle().is_some_and(|cycle| {
+                run.interp
+                    .entry(&cycle.code)
+                    .is_some_and(|entry| run.interp.entries.of(entry).own_spindle == Some("starts"))
+            });
+        let needs_spindle = cut && (feed_move || !starts_spindle);
+        spindle_cut_checks(run, block, &busy, needs_spindle, tool_change, emit);
     }
 
     // -- tool change inside a cycle -----------------------------------------
@@ -2611,6 +2630,21 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                     );
                 }
             } else if f.defines {
+                run.defined_seen = true;
+                run.defined_known = true;
+            }
+        }
+        // `G300`: a cycle of the machine builder, or one gEdit does not know. Whether it is one to
+        // call is not known either. (Klartext has the entry `CYCL DEF` for these; it counts as a
+        // cycle that is defined.)
+        let unknown = |w: &Written| w.entry.is_none() && head_of(&w.code) == "G";
+        if block.written.iter().any(unknown) {
+            run.defined_known = false;
+        }
+        // `SEL CYCLE` names a program that the next cycle call runs (TNC 640 cycles p. 66).
+        if let Some(signs) = &run.tcp_signs {
+            let selects = |line: &BlockLine| signs.selects_cycle.search(&line.masked).is_some();
+            if block.lines.iter().any(selects) {
                 run.defined_seen = true;
                 run.defined_known = true;
             }
@@ -3817,6 +3851,12 @@ fn spindle_cut_checks(
     };
     let here = !block.written.iter().any(|w| other_side(&w));
     for w in busy.iter().filter(|_| here) {
+        if facts(w).orients {
+            // The spindle is held at an angle: a feed move into a groove is wanted (the examples
+            // of cycle 18, TNC 426 p. 283, iTNC 530 DIN/ISO p. 359). Nothing is said until the
+            // next M3, M4, M5 or tool call.
+            run.spindle_known = false;
+        }
         if let Some((key, on)) = facts(w).spindle {
             spindle_event(
                 run,
