@@ -21,7 +21,7 @@ vi.mock('$lib/stores/documents', () => ({ docs: { getActiveId: () => 'c1', get: 
 vi.mock('$lib/stores/machines', () => ({ machines: {} }));
 vi.mock('$lib/stores/results', () => ({ results: {} }));
 
-const { default: contribution, mergeBack, splitRecords } = await import('./channels');
+const { default: contribution, mergeBack, mergeBackGuarded, splitRecords } = await import('./channels');
 
 const C1 = ['%', 'O1000', '$1', 'A1', 'A2', '$1', 'A3'];
 const C2 = ['%', 'O1000', '$2', 'B1', '$2', 'B2'];
@@ -182,5 +182,31 @@ describe('Merge Channels Back', () => {
     mergeBack(w.deps, 'toy');
     expect(model.getValue().split('\n')).toEqual(merged);
     expect(w.said.map((s) => s.msg.key)).toEqual(['channels.merge.done', 'channels.merge.done']);
+  });
+});
+
+describe('merge back behind the background reader (5f-05)', () => {
+  const problem = { path: 'sectionStart', message: { key: 'channels.problems.patternStopped', params: { pattern: '(a+)+$', seconds: 2 } } };
+
+  it('reads the lines of the program and of its channel documents first, and merges nothing when a pattern is stopped', async () => {
+    const w = world();
+    w.texts.set('c1', [...w.texts.get('c1')!, 'typed']);
+    const read: string[][] = [];
+    // The pattern is stopped in the last document read, a channel document.
+    await mergeBackGuarded({ ...w.deps, guardLines: async (_id, lines) => (read.push([...lines]), read.length === 3 ? problem : null) }, 'c1');
+    expect(read).toEqual([TOY_PROGRAM, w.texts.get('c1'), C2]);
+    expect(w.writes).toEqual([]);
+    expect(w.said).toEqual([{ msg: problem.message, error: true }]);
+  });
+
+  it('merges as mergeBack does when the patterns came through', async () => {
+    const plain = world();
+    plain.texts.get('c1')![3] = 'A1 X';
+    mergeBack(plain.deps, 'c1');
+    const guarded = world();
+    guarded.texts.get('c1')![3] = 'A1 X';
+    await mergeBackGuarded({ ...guarded.deps, guardLines: async () => null }, 'c1');
+    expect(guarded.writes).toEqual(plain.writes);
+    expect(guarded.writes).toHaveLength(1);
   });
 });

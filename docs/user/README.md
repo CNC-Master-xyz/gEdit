@@ -164,8 +164,8 @@ the channels of a program lined up at their waits, use the channel view: **Chann
 the first 50 open, with a message. You can also drag files onto the window from Finder or
 Explorer; folders are ignored with a message.
 
-Double-click on an NC file opens it in the running gEdit on Windows and macOS; on Linux use
-**Open** or drop the files on the window ([Folders and files from the
+Double-click on an NC file opens it in the running gEdit (on Linux with the `.deb` or `.rpm`
+package; see [Folders and files from the
 system](folders.md#opening-files-from-the-system)).
 
 A file that is already open is brought forward instead of being opened twice, and the status

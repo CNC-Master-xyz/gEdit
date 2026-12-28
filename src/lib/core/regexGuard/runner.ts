@@ -72,6 +72,14 @@ export function createWorkerRunner(o: { spawn(): WorkerLike; timers?: GuardTimer
       const mine = ++seq;
       let probe: string | null = null;
       let timer: unknown = null;
+      let extended = false;
+      const startBudget = (): void => {
+        timer = timers.set(() => {
+          // The budget is up: stop the worker (and with it the match that will not end).
+          stop();
+          finish({ status: 'timeout', budgetMs, probe });
+        }, budgetMs);
+      };
       const finish = (outcome: GuardOutcome): void => {
         if (timer !== null) timers.clear(timer);
         timer = null;
@@ -86,7 +94,14 @@ export function createWorkerRunner(o: { spawn(): WorkerLike; timers?: GuardTimer
         const reply = event.data as GuardReply;
         if (reply === null || typeof reply !== 'object' || reply.seq !== mine) return;
         if ('started' in reply) probe = reply.started;
-        else if ('result' in reply) finish({ status: 'done', result: reply.result });
+        else if ('again' in reply) {
+          // 5f-09: a slow miss is asked again, which takes as long again; that gets a budget of
+          // its own, once per job, or the line the engine gave up on would read as only slow.
+          if (extended || timer === null) return;
+          extended = true;
+          timers.clear(timer);
+          startBudget();
+        } else if ('result' in reply) finish({ status: 'done', result: reply.result });
         else {
           stop();
           finish({ status: 'failed', message: reply.error });
@@ -96,11 +111,7 @@ export function createWorkerRunner(o: { spawn(): WorkerLike; timers?: GuardTimer
         stop();
         finish({ status: 'failed', message: event.message ?? 'worker error' });
       };
-      timer = timers.set(() => {
-        // The budget is up: stop the worker (and with it the match that will not end).
-        stop();
-        finish({ status: 'timeout', budgetMs, probe });
-      }, budgetMs);
+      startBudget();
       try {
         w.postMessage({ seq: mine, job });
       } catch (err) {

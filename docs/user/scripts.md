@@ -2762,8 +2762,8 @@ A problem says where it is, for example *package shop-a: lathe.json*.
 **A package script cannot be edited in place.** Its commands in the Scripts tab are listed
 under the package's name. **Edit Script** asks whether to copy it to your scripts folder and edit the copy, and
 **Copy to My Scripts** in the palette makes the same copy. The copy goes
-to your own folder, shadows the original, and is yours to change. To change the package itself,
-edit the files in its folder.
+to your own folder, shadows the original, and is yours to change. A keyboard shortcut you gave the
+original runs the copy from then on. To change the package itself, edit the files in its folder.
 
 **Trust.** A package is as trusted as a script you wrote: its scripts run with your rights (see
 [Security](#security)). Switching a package on is your decision, and nothing runs just because a
