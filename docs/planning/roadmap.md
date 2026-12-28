@@ -530,6 +530,7 @@ Code entries and templates. Everything written here comes from the manuals knowl
 - [ ] 5h-25 **Mazak `G10 L12` and `L13`, radius or diameter:** H740PB0031E says radius on p. 175 and diameter on p. 244, H749PB0026E p. 224 says radius. The hover text and the template say radius; a machine has to answer it. Found with 5h-06.
 - [ ] 5h-26 **Check Program, the offset number of the Fanuc `G37`:** the control wants the `H` in a block before (without `G43` too) and gives an alarm when it stands in the block of `G37` itself (B-64694EN-2 p. 120-121). gEdit reports neither. It needs a rule for "this word may not stand here" and one for "this word has to be in force before". Found with the third reading of 5h-06.
 - [ ] 5h-27 **Extents and Time, an unknown code without axis words** (such as `G72.9 P1000 L3`, or a copy with only `I` and `K`): both say nothing, although the code may move the axes. Found with the third reading of 5h-06.
+- [ ] 5h-28 **Check Program, `G7.1 H20.` on a Fanuc lathe with the default settings:** the finding calls `H20.` a foreign word, because `H` is the step of the C axis only with the machine setting "U, W, V and H are incremental X, Z, Y and C". The finding could name that setting. Found with the third reading of 5h-06.
 
 ### 5i Backlog features
 

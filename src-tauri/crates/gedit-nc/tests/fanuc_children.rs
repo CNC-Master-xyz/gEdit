@@ -1125,10 +1125,14 @@ fn the_reference_check_under_an_offset_is_not_called_refused() {
     }
 }
 
-/// B-64694EN p.94: `H` is the step of `C`, so it is a word of the cylinder and no foreign one.
+/// With `H` set as the step of `C` (machine setting "U, W, V and H move incrementally") it is a word
+/// of the cylinder and no foreign one. Without the setting gEdit does not know what `H` is there.
 #[test]
 fn the_step_of_an_axis_is_no_stranger_beside_a_code_that_takes_the_axis() {
-    let lathe = Dialect::new("fanuc-lathe");
+    let mut lathe = Dialect::new("fanuc-lathe");
+    let steps = object(&[("U", "X"), ("W", "Z"), ("H", "C")].map(|(w, a)| (w, Json::from(a))));
+    let addresses = object(&[("incremental", steps)]);
+    lathe.profile = merged(&lathe.profile, &object(&[("addresses", addresses)]));
     let alone = |block: &str| {
         let program = ["G0 X54. Z5.", block, "M2"];
         lathe
