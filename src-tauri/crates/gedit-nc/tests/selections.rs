@@ -4843,6 +4843,24 @@ fn the_speed_of_a_spindle_that_has_stopped_is_scaled() {
     ]);
 }
 
+/// The command halves the values and says nothing of a program in another file.
+fn hands_nothing_over(entry: &'static str, taps: &[(&'static [&'static str], Changed)]) {
+    for (program, changed) in taps {
+        let tap = Tap {
+            entry,
+            command: SPEED,
+            program,
+            changed,
+            says: &[],
+        };
+        let found = handed(&tap);
+        assert!(found.is_empty(), "{}: {found:?}", program.join(" | "));
+        hold(&[tap]);
+    }
+}
+
+type Changed = &'static [(usize, &'static str)];
+
 /// A run that leaves many values lists the first ones only. What it says about a value it has changed
 /// is in the list all the same (5b-01, 5b-02, 5b-05).
 #[test]
@@ -4918,6 +4936,96 @@ fn a_full_list_keeps_what_is_said_of_a_changed_value() {
         &["S700 M3", "G32 Z-9. F1.5", "M30"],
         &["which was scaled on line 601"],
     );
+}
+
+/// `G67` ends the call at every move and `M97` the interrupt program: a value written below them is
+/// not in force in that program (5b-01).
+#[test]
+fn a_value_below_the_end_of_a_later_call_is_not_handed_over() {
+    const MILL: &str = "fanuc-gcode/defaults";
+    let half: &[(usize, &str)] = &[(5, "S250 M3")];
+    hands_nothing_over(
+        MILL,
+        &[
+            (
+                &["O1", "G66 P9010", "X1.", "G67", "S500 M3", "G1 X2.", "M30"],
+                half,
+            ),
+            (
+                &["O1", "M96 P9010", "X1.", "M97", "S500 M3", "G1 X2.", "M30"],
+                half,
+            ),
+            (
+                &[
+                    "G66 P9010",
+                    "G66 P9011",
+                    "X1.",
+                    "G67",
+                    "G67",
+                    "S500 M3",
+                    "G1 X2.",
+                ],
+                &[(6, "S250 M3")],
+            ),
+        ],
+    );
+    let said = |program, changed, says| Tap {
+        entry: MILL,
+        command: SPEED,
+        program,
+        changed,
+        says,
+    };
+    hold(&[
+        // The call is still on: the value is named.
+        said(
+            &[
+                "O1",
+                "G66 P9010",
+                "X1.",
+                "X3.",
+                "S500 M3",
+                "G1 X2.",
+                "G67",
+                "M30",
+            ],
+            half,
+            &[(2, "S500 (line 5) was scaled")],
+        ),
+        said(
+            &[
+                "O1",
+                "M96 P9010",
+                "X1.",
+                "X3.",
+                "S500 M3",
+                "G1 X2.",
+                "M97",
+                "M30",
+            ],
+            half,
+            &[(2, "a speed that can be in force then was scaled")],
+        ),
+        // One of two calls has ended, and the end may not run.
+        said(
+            &[
+                "G66 P9010",
+                "G66 P9011",
+                "X1.",
+                "G67",
+                "S500 M3",
+                "G1 X2.",
+                "G67",
+            ],
+            half,
+            &[(1, "S500 (line 5) was scaled")],
+        ),
+        said(
+            &["O1", "G66 P9010", "X1.", "/G67", "S500 M3", "G1 X2.", "M30"],
+            half,
+            &[(2, "S500 (line 5) was scaled")],
+        ),
+    ]);
 }
 
 /// Sinumerik `G70` switches the positions to inch, and `F` stays in the basic system of the control

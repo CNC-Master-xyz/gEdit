@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::run::{quote, Findings};
 use crate::tap_words::{Place, Word};
-use crate::ways::{self, Ways};
+use crate::ways::{self, AfterMoves, Ways};
 
 /// How a program of another file comes to run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,7 +40,27 @@ pub struct Outside {
     /// The line of every block, as the operator counts them.
     pub lines: Vec<i64>,
     pub exits: Vec<Exit>,
+    /// The blocks that begin or end a call at every move, or end an interrupt program.
+    pub standing: HashMap<usize, Standing>,
 }
+
+/// What a block does to the calls that run later than in their own block.
+#[derive(Clone, Copy, Debug)]
+pub struct Standing {
+    /// `G66`, `G67`, `MCALL`.
+    pub call: Option<AfterMoves>,
+    /// `M97`.
+    pub ends_interrupt: bool,
+    /// The block may not run.
+    pub optional: bool,
+}
+
+/// The bits of [`Outside::below`] for the number of calls that are on, none in the lowest one. The
+/// calls and the interrupts themselves have the bits above.
+const DEPTHS: u64 = 0b1_1111;
+const NO_CALL: u64 = 1;
+const FIRST_EXIT: usize = 5;
+const LAST_EXIT: usize = 62;
 
 /// The first of the blocks of one kind where a changed value is in force.
 #[derive(Debug)]
@@ -105,20 +125,15 @@ impl Outside {
             bits
         };
         let before = self.ways.forward(0, &through);
-        // From here on the program may run at any time, so a value written below counts as well.
-        let last = nodes.iter().rev().find(|node| {
-            let mut words = self.words[**node].iter();
-            words.any(|word| changed.contains(&word.place))
-        });
-        let below = |exit: &Exit| {
-            matches!(exit.leaves, Leaves::CallAfterMoves | Leaves::Interrupt)
-                && last.is_some_and(|last| **last > exit.node)
-        };
-        let hands = |exit: &&Exit| {
-            through(exit.node, before[exit.node]) & !ways::REACHED != 0 || below(exit)
-        };
+        let below = self.below(&nodes, changed);
+        let hands = |exit: &Exit| through(exit.node, before[exit.node]) & !ways::REACHED != 0;
         let mut out: Vec<Found> = Vec::new();
-        for exit in self.exits.iter().filter(hands) {
+        for exit in &self.exits {
+            // A value written below the block counts as well while the call is on.
+            let written = below.get(&exit.node).filter(|_| !hands(exit));
+            if written.is_none() && !hands(exit) {
+                continue;
+            }
             let known = out.iter_mut().find(|found| {
                 let kind = |leaves: Leaves| match leaves {
                     Leaves::Call | Leaves::CallAfterMoves => 0,
@@ -133,9 +148,76 @@ impl Outside {
                     leaves: exit.leaves,
                     text: exit.text.clone(),
                     line: self.lines[exit.node],
-                    values: self.values_at(exit, &nodes, changed),
+                    values: match written {
+                        Some(place) => vec![*place],
+                        None => self.values_at(exit, &nodes, changed),
+                    },
                     more: 0,
                 }),
+            }
+        }
+        out
+    }
+
+    /// For each block that has a program run later (`G66 P9010`, `M96 P9010`): the first changed value
+    /// that is written while it still can. `G67` and `M97` end it.
+    fn below(&self, nodes: &[&usize], changed: &HashSet<Place>) -> HashMap<usize, Place> {
+        let later =
+            |exit: &&Exit| matches!(exit.leaves, Leaves::CallAfterMoves | Leaves::Interrupt);
+        let exits: Vec<&Exit> = self.exits.iter().filter(later).collect();
+        if exits.is_empty() {
+            return HashMap::new();
+        }
+        let bit = |at: usize| 1u64 << (at + FIRST_EXIT).min(LAST_EXIT);
+        let mut own: HashMap<usize, u64> = HashMap::new();
+        let (mut calls, mut interrupts) = (0u64, 0u64);
+        for (at, exit) in exits.iter().enumerate() {
+            *own.entry(exit.node).or_default() |= bit(at);
+            match exit.leaves {
+                Leaves::Interrupt => interrupts |= bit(at),
+                _ => calls |= bit(at),
+            }
+        }
+        // A bit that both kinds share ends with neither.
+        let (calls, interrupts) = (calls & !interrupts, interrupts & !calls);
+        let through = |node: usize, before: u64| {
+            let mut bits = before;
+            if let Some(standing) = self.standing.get(&node) {
+                let depth = bits & DEPTHS;
+                let after = match standing.call {
+                    None => depth,
+                    Some(AfterMoves::On(true)) => {
+                        bits &= !calls;
+                        NO_CALL << 1
+                    }
+                    Some(AfterMoves::On(false)) => (depth << 1 | depth & !(DEPTHS >> 1)) & DEPTHS,
+                    Some(AfterMoves::Off) => depth >> 1 | depth & NO_CALL,
+                };
+                if after == NO_CALL {
+                    bits &= !calls;
+                }
+                if standing.ends_interrupt {
+                    bits &= !interrupts;
+                }
+                bits = bits & !DEPTHS | after;
+                if standing.optional {
+                    bits |= before;
+                }
+            }
+            bits | own.get(&node).copied().unwrap_or(0)
+        };
+        let before = self.ways.forward(NO_CALL, &through);
+        let mut out = HashMap::new();
+        for node in nodes {
+            let words = self.words[*node].iter().map(|word| word.place);
+            let Some(place) = words.clone().find(|place| changed.contains(place)) else {
+                continue;
+            };
+            let on = through(**node, before[**node]);
+            for (at, exit) in exits.iter().enumerate() {
+                if on & bit(at) != 0 {
+                    out.entry(exit.node).or_insert(place);
+                }
             }
         }
         out

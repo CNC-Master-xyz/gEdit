@@ -22,13 +22,13 @@ use crate::code_entry::{params_of, CodeEntries};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
-use crate::outside::{Exit, Leaves, Outside};
+use crate::outside::{Exit, Leaves, Outside, Standing};
 use crate::re::{Flags, Regex};
 use crate::run::{self, Program};
 use crate::spindles;
 use crate::tap_search::{self, Effect, Pass, Search, Slot, Tap, Wanted, SLOTS};
 use crate::thread_words::{self, Unsettled};
-use crate::ways::{self, Ways, WaysReader};
+use crate::ways::{self, AfterMoves, Ways, WaysReader};
 
 /// Klartext words that are a feed and name its unit.
 pub const FEED_UNIT_ADDRESSES: [&str; 2] = ["FU", "FZ"];
@@ -474,6 +474,7 @@ pub fn find<'a>(
     let mut exits: Vec<Exit> = Vec::new();
     // The blocks that call one at every move from there on.
     let mut later: HashSet<usize> = HashSet::new();
+    let mut standing: HashMap<usize, Standing> = HashMap::new();
     // The line of every block.
     let mut lines: Vec<usize> = Vec::new();
     // The code of the definition under a keyword (`CYCL DEF 207`) that is the last one written.
@@ -643,8 +644,18 @@ pub fn find<'a>(
         let ends = ways.add(&block, codes, moves || position || names && own.is_empty());
 
         let away = ways.away();
-        if ways.repeats_call() {
+        let call = ways.call_at_moves();
+        if matches!(call, Some(AfterMoves::On(_))) {
             later.insert(node);
+        }
+        let ends_interrupt = ways.ends_interrupt(&block, codes);
+        if call.is_some() || ends_interrupt {
+            let change = Standing {
+                call,
+                ends_interrupt,
+                optional: optional.is_some(),
+            };
+            standing.insert(node, change);
         }
         if leaves.is_some() || away.is_some() {
             let written = block.iter().find(|line| {
@@ -1177,6 +1188,7 @@ pub fn find<'a>(
         ways,
         words,
         exits,
+        standing,
     };
     out
 }
@@ -1782,8 +1794,10 @@ fn may_leave(lines: &[&str], calls: &[&Regex], cp: &CompiledProfile) -> bool {
     lines.iter().any(|line| {
         // The outline of a DIN/ISO program lists no Klartext call, that of Klartext no selected one.
         let calls_klartext = || {
-            let line = line.to_uppercase();
-            line.contains("CALL PGM ") || line.contains("CALL SELECTED PGM")
+            let upper = line.to_uppercase();
+            let words: Vec<&str> = upper.split_whitespace().collect();
+            let call = |words: &[&str]| words == ["CALL", "PGM"] || words == ["CALL", "SELECTED"];
+            words.windows(2).any(call)
         };
         let text: Vec<char> = line.chars().collect();
         let masked = lex::mask_chars(&text, cp).to_uppercase();

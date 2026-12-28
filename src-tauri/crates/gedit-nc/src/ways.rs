@@ -357,7 +357,7 @@ enum Nest {
 
 /// A call that runs after every move that follows, until a block ends it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AfterMoves {
+pub enum AfterMoves {
     /// Whether a new call takes the place of the one before (`MCALL`) or runs besides it.
     On(bool),
     Off,
@@ -575,15 +575,18 @@ pub fn selects_a_file(text: &[char]) -> bool {
 /// `CALL SELECTED PGM`, which runs the program a `SEL PGM` above has chosen.
 fn klartext_call(block: &[char]) -> Option<Option<String>> {
     let line: String = block.iter().collect();
-    let line = lex::py_strip(line.split(['*', ';']).next()?);
-    let starts = |words: &str| upper(line).starts_with(words);
-    if starts("CALL SELECTED PGM") {
-        return Some(None);
+    let line = line.split(['*', ';']).next()?;
+    // `CALL  PGM  B.H`: more than one blank between the words.
+    let mut words = line.split_whitespace();
+    if !words.next()?.eq_ignore_ascii_case("CALL") {
+        return None;
     }
-    let path = line
-        .get("CALL PGM ".len()..)
-        .filter(|_| starts("CALL PGM "))?;
-    Some(Some(lex::py_strip(path).to_string()))
+    let second = words.next()?;
+    if second.eq_ignore_ascii_case("SELECTED") {
+        return words.next()?.eq_ignore_ascii_case("PGM").then_some(None);
+    }
+    let path: Vec<&str> = words.collect();
+    (second.eq_ignore_ascii_case("PGM") && !path.is_empty()).then(|| Some(path.join(" ")))
 }
 
 /// The trigger of a rule of `numbering.calls` or `numbering.references`.
@@ -691,10 +694,22 @@ impl<'c> WaysReader<'c> {
         self.site()?.away
     }
 
-    /// Whether the block added last calls its program at every move from there on.
-    pub fn repeats_call(&self) -> bool {
-        let on = |site: &Site| matches!(site.after_moves, Some(AfterMoves::On(_)));
-        self.site().is_some_and(on)
+    /// What the block added last does to the calls that run at every move from there on.
+    pub fn call_at_moves(&self) -> Option<AfterMoves> {
+        self.site()?.after_moves
+    }
+
+    /// Whether the block ends the interrupt program (`M97`): a modal code of the group of `M96` that
+    /// names none, where the control has such programs.
+    pub fn ends_interrupt(&self, block: &[BlockLine], codes: &CodeEntries) -> bool {
+        let interrupts = self.away.iter().any(|(_, _, how)| *how == Away::Interrupt);
+        let mut written = block.iter().flat_map(|line| &line.written);
+        let mut ends = || {
+            written.any(|(entry, _)| {
+                codes.of(entry).modal && entry.get("group").as_str() == Some("program")
+            })
+        };
+        interrupts && self.away() != Some(Away::Interrupt) && ends()
     }
 
     /// What the block added last does, `None` where that is nothing.
