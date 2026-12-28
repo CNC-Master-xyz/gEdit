@@ -344,6 +344,42 @@ describe('a regular expression that runs away (T227)', () => {
   });
 });
 
+describe('a regular expression the engine gives up on (5f-09)', () => {
+  const reader = (gaveUp: number) => ({
+    run: () => Promise.resolve({ status: 'done' as const, result: { probes: [{ id: 'query', status: 'ok' as const, matchedLines: 0, gaveUp }] } }),
+    dispose() {},
+  });
+  const REGEX = { ...FORM, wholeAddress: false, regex: true };
+
+  it('Find All never reports "no hits" as if it were complete', async () => {
+    fake.runner = reader(2);
+    fake.answers.push({ ...REGEX, query: 'T\\d+' });
+    await run('search.findAll');
+    const report = fake.reports[0] as ReportData;
+    expect(report.title).toBe('T\\d+: not searched completely');
+    expect(report.message).toContain('gave up on line 3');
+    expect(fake.said.at(-1)?.text).toBe('Find All is not complete: the search gave up on a line.');
+  });
+
+  it('says "at least" for the hits it did find, and names the document', async () => {
+    fake.runner = reader(0);
+    fake.answers.push({ ...REGEX, query: 'G\\d+', scope: 'open' });
+    await run('search.findAll');
+    const report = fake.reports[0] as ReportData;
+    expect(report.title).toMatch(/^At least \d+ hits for /);
+    expect(report.message).toContain('gave up on line 1 of part.nc');
+  });
+
+  it('Replace All does not run the replace', async () => {
+    fake.runner = reader(0);
+    fake.answers.push({ ...REGEX, query: 'G\\d+', replacement: 'G0' });
+    await run('search.replace');
+    expect(fake.ran).toEqual([]);
+    expect(fake.said.at(-1)).toMatchObject({ error: true });
+    expect(fake.said.at(-1)?.text).toContain('Nothing was changed');
+  });
+});
+
 describe('Find All limited to a channel (P4.31)', () => {
   // Channel 1 at 3-4 and 7, channel 2 at 5-6; G1 in every channel.
   const PROGRAM = ['%', 'O1000', '$1', 'G1 X1', '$2', 'G1 X2', '$1', 'G1 X3'];
