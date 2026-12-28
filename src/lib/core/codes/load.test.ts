@@ -324,6 +324,13 @@ describe('loadCodeDb', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[1].mayStopShort']);
   });
 
+  it('copies builderDatum (5c-03)', () => {
+    const codes = [{ code: 'M92', label: 'Point', axisWords: 'machine', builderDatum: true }, { code: 'M91', label: 'Datum', builderDatum: 1 }];
+    const { db, problems } = load({ dialect: 'x', version: 1, codes });
+    expect(db.codes.map((e) => e.builderDatum ?? null)).toEqual([true, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].builderDatum']);
+  });
+
   it('copies ownSpindle and actsAtDefinition (5c-03, 5d-45)', () => {
     const { db, problems } = load({
       dialect: 'x',

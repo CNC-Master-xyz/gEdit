@@ -168,6 +168,9 @@ pub struct CodeEntry<'c> {
     pub own_spindle: Option<&'c str>,
     /// `actsAtDefinition`: the cycle works where it is defined and is never called.
     pub acts_at_definition: bool,
+    /// `builderDatum`: the positions of the block count from a point the machine builder sets,
+    /// and not from the machine datum (Heidenhain `M92`).
+    pub builder_datum: bool,
     /// `tappingElsewhere`: the code taps on other controls of the family.
     pub tapping_elsewhere: bool,
     /// `pitchFeed`, `tapping` or `pitchFeedAmbiguous` by their truth value: the cycle
@@ -222,6 +225,7 @@ impl<'c> CodeEntry<'c> {
             tapping_truthy: false,
             own_spindle: None,
             acts_at_definition: false,
+            builder_datum: false,
             tapping_elsewhere: false,
             threads_truthy: false,
             expand: None,
@@ -273,6 +277,7 @@ impl<'c> CodeEntry<'c> {
                 }
                 "ownSpindle" => read.own_spindle = one_of(value, &["starts", "orients"]),
                 "actsAtDefinition" => read.acts_at_definition = value.is_true(),
+                "builderDatum" => read.builder_datum = value.is_true(),
                 "tappingElsewhere" => read.tapping_elsewhere = value.is_true(),
                 "expand" => read.expand = expand_of(json),
                 _ => {}

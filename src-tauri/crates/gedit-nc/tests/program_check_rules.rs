@@ -593,7 +593,43 @@ fn after_a_spindle_orientation_nothing_is_said_of_a_standing_spindle() {
         standing(&klartext, &[&turned[..], &["M19", cut]].concat()),
         none
     );
-    assert_eq!(standing(&klartext, &[&turned[..], &[cut]].concat()), none);
+    // The cycle only stores the angle; M19 or M20 turns the spindle (TNC 640 cycles p. 369).
+    assert_eq!(
+        standing(&klartext, &[&turned[..], &[cut]].concat()).len(),
+        1
+    );
+    assert_eq!(
+        standing(&iso, &["T1 G17 S500", "G36 S0", "G01 X+10 F100"]).len(),
+        1
+    );
+    assert_eq!(
+        standing(&iso, &["T1 G17 S500", "G36 S0", "M20", "G01 X+10 F100"]),
+        none
+    );
+    // The examples of cycle 18: TNC 426 p. 283-284, iTNC 530 DIN/ISO p. 359-360.
+    let thread = [
+        "M19",
+        "L Z-20 R0 F1000",
+        "CYCL DEF 18.0 CUT",
+        "CYCL DEF 18.1 DEPTH +30",
+    ];
+    assert_eq!(
+        standing(
+            &klartext,
+            &[&turned[..], &thread, &["CYCL CALL", "L X+1 F1000"]].concat()
+        ),
+        none
+    );
+    let thread = [
+        "T1 G17 S500",
+        "G36 S0",
+        "M19",
+        "G01 Z-20 F1000",
+        "G86 P01 +30 P02 -1.75",
+        "G79",
+        "G01 X+1 F1000",
+    ];
+    assert_eq!(standing(&iso, &thread), none);
     assert_eq!(
         standing(&iso, &["T1 G17 S500", "G36 S0", "M19", "G01 X+10 F100"]),
         none
@@ -619,6 +655,165 @@ fn after_a_spindle_orientation_nothing_is_said_of_a_standing_spindle() {
         .len(),
         1
     );
+}
+
+#[test]
+fn a_call_runs_the_cycle_defined_last_also_one_the_data_does_not_know() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let iso = Control::new(DIN_ISO, "defaults");
+    let none: [String; 0] = [];
+    // A tap with its M3, and the next tool with none.
+    let after_a_tap = |cycle: &[&str], call: &str| {
+        let head = [
+            "CYCL DEF 207 TAP",
+            "L X+1 R0 FMAX M99",
+            "TOOL CALL 6 Z S5000",
+        ];
+        standing(&klartext, &[&head, cycle, &[call]].concat())
+    };
+    let call = "L X+50 R0 FMAX M99";
+    for cycle in [
+        "272 OCM",
+        "1.0 PECK",
+        "27.0 CYLINDER",
+        "215 CIRCLE",
+        "230 LINES",
+        "292 TURN",
+        "880 HOBBING",
+    ] {
+        assert_eq!(
+            after_a_tap(&[&format!("CYCL DEF {cycle}")], call),
+            ["5 warning"],
+            "{cycle}"
+        );
+    }
+    // A cycle that works from its definition leaves the tap, which needs no M3.
+    for cycle in ["270 CONTOUR", "400 PROBE", "1410 EDGE"] {
+        let body = [
+            "TOOL CALL 6 Z S5000",
+            "CYCL DEF 207 TAP",
+            &format!("CYCL DEF {cycle}"),
+            call,
+        ];
+        assert_eq!(standing(&klartext, &body), none, "{cycle}");
+    }
+    let iso_after_a_tap = |cycle: &str| {
+        standing(
+            &iso,
+            &[
+                "G207 Q201=-20",
+                "X+0 Y+0 M99",
+                "T6 G17 S5000",
+                cycle,
+                "G00 X+50 M99",
+            ],
+        )
+    };
+    for cycle in ["G880 Q1=2", "G810 Q1=2", "G272 Q1=2"] {
+        assert_eq!(iso_after_a_tap(cycle), ["5 warning"], "{cycle}");
+    }
+    // A program as the cycle, or a cycle of the machine builder: the spindle may start there.
+    let program = ["CYCL DEF 200 DRILL", "TOOL CALL 6 Z S5000"];
+    for cycle in [
+        "CYCL DEF 12.0 PGM CALL",
+        "SEL CYCLE \"X.H\"",
+        "CYCL DEF 380 OWN",
+    ] {
+        for call in [call, "CYCL CALL"] {
+            let body = [&program[..], &[cycle, call, "L X+60 F500"]].concat();
+            assert_eq!(standing(&klartext, &body), none, "{cycle}");
+        }
+    }
+    for cycle in ["G39 P01 \"X.H\"", "G300 Q1=2"] {
+        let body = [
+            "G200 Q201=-20",
+            "T6 G17 S5000",
+            cycle,
+            "G00 X+50 M99",
+            "G01 X+60 F500",
+        ];
+        assert_eq!(standing(&iso, &body), none, "{cycle}");
+    }
+}
+
+#[test]
+fn turning_by_interpolation_needs_no_m3() {
+    // TNC 640 cycles p. 374-376, and the example on p. 429-431.
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let iso = Control::new(DIN_ISO, "defaults");
+    let head = ["TOOL CALL 10 Z S100", "CYCL DEF 291 COUPLING", "CYCL CALL"];
+    let cut = "L Z+0.2 F2000";
+    let none: [String; 0] = [];
+    assert_eq!(standing(&klartext, &[&head[..], &[cut]].concat()), none);
+    let body = ["T10 G17 S100", "G291 Q560=+1", "G79", "G01 Z+0.2 F2000"];
+    assert_eq!(standing(&iso, &body), none);
+    // The definition alone turns nothing, and the next tool needs its spindle start.
+    assert_eq!(
+        standing(&klartext, &[&head[..2], &[cut]].concat()),
+        ["3 warning"]
+    );
+    let next = ["TOOL CALL 11 Z S100", cut];
+    assert_eq!(
+        standing(&klartext, &[&head[..], &next].concat()),
+        ["5 warning"]
+    );
+}
+
+#[test]
+fn positions_from_the_point_of_the_machine_builder_have_no_travel() {
+    let limits = r#"{"units": "mm", "travel": {"X": {"min": -500, "max": 500}}}"#;
+    for (dialect, m91, m92) in [
+        (KLARTEXT, "L X+800 R0 FMAX M91", "L X+800 R0 FMAX M92"),
+        (DIN_ISO, "G00 X+800 M91", "G00 X+800 M92"),
+    ] {
+        let mut control = Control::new(dialect, "defaults");
+        control.machine = with(&control.machine, "limits", json(limits));
+        assert_eq!(
+            control.in_body("travelLimit", &[m91]),
+            ["1 error"],
+            "{dialect}"
+        );
+        assert_eq!(control.in_body("travelLimit", &[m92]), NONE, "{dialect}");
+    }
+}
+
+#[test]
+fn the_last_block_of_a_din_iso_program_may_have_any_number() {
+    let iso = Control::new(DIN_ISO, "defaults");
+    let found = |program: &[&str]| iso.found("programFrame", program);
+    let none: [Finding; 0] = [];
+    for last in [
+        "N1240 %PART1 G71 *",
+        "%PART1 G71 *",
+        "N99999999 %PART1 G71 *",
+    ] {
+        assert_eq!(
+            found(&["%PART1 G71 *", "N10 G00 X+0 *", "N1230 M30 *", last]),
+            none,
+            "{last}"
+        );
+        assert_eq!(
+            found(&["%PART1 G71 *", "N10 G00 X+0 *", last]),
+            none,
+            "{last}"
+        );
+        // Another program behind it.
+        let two = [
+            "%PART1 G71 *",
+            "N10 G00 X+0 *",
+            last,
+            "%B G71 *",
+            "N10 G00 X+0 *",
+            "N20 %B G71 *",
+        ];
+        assert_eq!(found(&two), none, "{last}");
+    }
+    let other = found(&["%PART1 G71 *", "N10 G00 X+0 *", "N1240 %PART2 G71 *"]);
+    assert_eq!(other.len(), 1, "{other:?}");
+    assert!(other[0].1.contains("names the program PART2"), "{other:?}");
+    // A call of a program names no unit.
+    let call = found(&["%PART1 G71 *", "N10 %PART1 *", "N20 M30 *"]);
+    assert_eq!(call.len(), 1, "{call:?}");
 }
 
 // -- a cycle call and the cycle it calls (5d-45) ------------------------------------

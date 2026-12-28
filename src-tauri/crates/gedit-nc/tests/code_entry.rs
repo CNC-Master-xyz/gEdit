@@ -245,7 +245,7 @@ type Flag = fn(&CodeEntry) -> bool;
 
 #[test]
 fn every_flag_counts_only_when_true() {
-    let flags: [(&str, Flag); 9] = [
+    let flags: [(&str, Flag); 10] = [
         ("modal", |read| read.modal),
         ("wordsAreData", |read| read.words_are_data),
         ("mayStopShort", |read| read.may_stop_short),
@@ -255,6 +255,7 @@ fn every_flag_counts_only_when_true() {
         ("tapping", |read| read.tapping),
         ("tappingElsewhere", |read| read.tapping_elsewhere),
         ("actsAtDefinition", |read| read.acts_at_definition),
+        ("builderDatum", |read| read.builder_datum),
     ];
     for (member, flag) in flags {
         assert!(flag(&CodeEntry::read(&with(member, "true"))), "{}", member);
@@ -651,7 +652,7 @@ fn translate_latches_a_modal_macro_call_and_asks_nothing_in_force() {
 // -- the rule: commands read the code data here ---------------------------------------
 
 /// The data marks of an entry. Read in `src/code_entry.rs` only.
-const MARKS: [&str; 20] = [
+const MARKS: [&str; 21] = [
     "sets",
     "call",
     "programNumber",
@@ -670,6 +671,7 @@ const MARKS: [&str; 20] = [
     "tappingElsewhere",
     "ownSpindle",
     "actsAtDefinition",
+    "builderDatum",
     "expand",
     "arcCount",
 ];
