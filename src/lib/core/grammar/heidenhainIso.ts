@@ -39,10 +39,15 @@ import {
   operatorClass,
   orderedKeywords,
   plainTextRule,
+  UNREAD_STATE,
+  unknownStartPattern,
+  unreadBlockRules,
   variablePattern,
   wholeLine,
   wordCodes,
   type GrammarRule,
+  type GrammarStep,
+  type MonarchGrammar,
 } from './shared';
 
 /** The letters of a function code; `D01` is the Q parameter function Klartext writes as `FN 1`. */
@@ -78,9 +83,11 @@ function programNamePattern(p: Profile): string | null {
   return source.replace(/^%\(\?:(?:\(\?<=(?:\\.|[^()\\])*\)\|?)+\)/, '%');
 }
 
-/** Builds the rules of a `heidenhain-iso` grammar, in the order Monarch tries them. */
-export function heidenhainIsoRules(p: Profile, db: CodeDb): GrammarRule[] {
+/** Builds a `heidenhain-iso` grammar: the rules of `root` in the order Monarch tries them, and the state of a block that is not read. */
+export function heidenhainIsoGrammar(p: Profile, db: CodeDb): MonarchGrammar['tokenizer'] {
   const rules: GrammarRule[] = [];
+  /** The rules that paint a word of the tokenizer as a keyword, and what takes their place in a block that is not read. */
+  const words = new Map<GrammarRule, GrammarRule>();
   const marks = [p.syntax?.decimalSeparator ?? '.', p.syntax?.decimalSeparatorAlt].filter(
     (mark): mark is '.' | ',' => typeof mark === 'string' && mark.length === 1,
   );
@@ -112,7 +119,7 @@ export function heidenhainIsoRules(p: Profile, db: CodeDb): GrammarRule[] {
   // 5 what stands at the start of the block and nowhere else. Every way to write the skip mark and
   // the block number is a rule of its own: two runs of blanks with only an optional part between
   // them would share one long run in every possible way (G8 M8).
-  type Part = readonly [source: string, role: Role | ''];
+  type Part = readonly [source: string, role: GrammarStep];
   const blank: Part = ['\\s*', ''];
   const prefix = namesPattern([p.syntax?.blockNumber?.prefix ?? 'N']) ?? 'N';
   const number: Part = [`${prefix}\\s*\\d+`, 'blockNumber'];
@@ -146,6 +153,11 @@ export function heidenhainIsoRules(p: Profile, db: CodeDb): GrammarRule[] {
     [blank, number],
   ];
   for (const head of [...heads, []]) blockStart([...head, blank, call], `(?=\\s*(?:${ends}))`);
+  // 5d-31: a block that begins with letters gEdit does not know (`ABC S500`), in front of the rules
+  // of the head alone, which would leave nothing to know the start of the block by.
+  const longNames = longAddressNames(p);
+  const unknownStart = unknownStartPattern(p, value, [variables, longNames.length === 0 ? null : `(?:${longNames.join('|')})(?:\\s*${value}|(?![A-Za-z_]))`]);
+  if (unknownStart !== null) for (const head of [...heads, []]) blockStart([...head, blank, [unknownStart, { token: '', next: UNREAD_STATE }]]);
   for (const head of heads) blockStart(head);
 
   // 6 the text the control keeps and does not execute: the dialog name behind a cycle number, a
@@ -168,8 +180,8 @@ export function heidenhainIsoRules(p: Profile, db: CodeDb): GrammarRule[] {
 
   // 9 the long addresses. One that ends in a digit takes no unsigned number directly behind it
   // (`DR20` is `DR` with 20), one that ends in a letter is not the start of a longer word.
-  const long = longAddressNames(p);
-  const words = new Set(wordCodes(db, HEIDENHAIN_ISO_CODE_LETTERS));
+  const long = longNames;
+  const codeWords = new Set(wordCodes(db, HEIDENHAIN_ISO_CODE_LETTERS));
   const pushLong = (names: readonly string[], role: Role): void => {
     const numbered = names.filter((name) => /\d$/.test(name));
     const lettered = names.filter((name) => !/\d$/.test(name));
@@ -179,9 +191,14 @@ export function heidenhainIsoRules(p: Profile, db: CodeDb): GrammarRule[] {
   };
   const pattern = alternation(long);
   if (pattern !== null) {
-    rules.push([`${pattern}[+-](?!${unsigned}${variables === null ? '' : `|${variables}`})`, 'keyword']); // DR+ and DR-, the direction of an arc
-    const codes = long.filter((name) => words.has(name));
-    if (codes.length > 0) rules.push([`${alternation(codes)}(?!\\s*${value})(?![A-Za-z_+-])`, 'keyword']); // MB MAX
+    const pushWord = (source: string): void => {
+      const rule: GrammarRule = [source, 'keyword'];
+      rules.push(rule);
+      words.set(rule, [source, '']);
+    };
+    pushWord(`${pattern}[+-](?!${unsigned}${variables === null ? '' : `|${variables}`})`); // DR+ and DR-, the direction of an arc
+    const codes = long.filter((name) => codeWords.has(name));
+    if (codes.length > 0) pushWord(`${alternation(codes)}(?!\\s*${value})(?![A-Za-z_+-])`); // MB MAX
     // Longest first over all roles, so a role never takes the head of a longer name.
     for (let i = 0; i < long.length; ) {
       const role = longAddressRole(long[i], p);
@@ -223,5 +240,5 @@ export function heidenhainIsoRules(p: Profile, db: CodeDb): GrammarRule[] {
   if (operators !== null) rules.push([operators, 'operator']);
   rules.push(['\\s+', '']);
 
-  return rules;
+  return unknownStart === null ? { root: rules } : { root: rules, [UNREAD_STATE]: unreadBlockRules(rules, words) };
 }

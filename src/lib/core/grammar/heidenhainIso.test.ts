@@ -3,7 +3,7 @@
 // asks for. `differential.test.ts` holds the same grammar to the tokenizer, line by line.
 
 import { describe, expect, it } from 'vitest';
-import { HEIDENHAIN_ISO_CODE_LETTERS, heidenhainIsoRules, longAddressNames, longAddressRole } from './heidenhainIso';
+import { HEIDENHAIN_ISO_CODE_LETTERS, heidenhainIsoGrammar, longAddressNames, longAddressRole } from './heidenhainIso';
 import { allRules, emittedRoles, monarchRun, monarchTokens } from './monarchSim';
 import { ROLES } from './roles';
 import { orderedKeywords, type GrammarRule } from './shared';
@@ -27,7 +27,7 @@ const plain = (line: string): string[] =>
 
 describe('the rules', () => {
   it('are the ones generateGrammar builds, and not the iso ones', () => {
-    expect(grammar.tokenizer.root).toEqual(heidenhainIsoRules(profile, db));
+    expect(grammar.tokenizer).toEqual(heidenhainIsoGrammar(profile, db));
     const iso = generateGrammar({ ...profile, grammar: 'iso' }, db) as unknown as typeof grammar;
     expect(grammar.tokenizer.root).not.toEqual(iso.tokenizer.root);
   });
@@ -42,7 +42,7 @@ describe('the rules', () => {
   });
 
   it('are stable', () => {
-    expect(heidenhainIsoRules(profile, db)).toMatchSnapshot();
+    expect(heidenhainIsoGrammar(profile, db)).toMatchSnapshot();
   });
 
   it('emit known roles only, never one for an error', () => {

@@ -36,6 +36,7 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine::{self, Reading};
 use crate::modal::{self, ModalInterpreter};
 use crate::re::Regex;
+use crate::unread;
 
 // ---------------------------------------------------------------------------
 // The geometry vocabulary
@@ -1712,6 +1713,8 @@ pub struct PathTracker<'a> {
     pub entries: Rc<CodeEntries<'a>>,
     /// A turning profile whose database has no code that sets a working plane.
     pub turning_plane: bool,
+    /// `syntax.blockStartWords`, as [`unread::leaves_words`] reads it.
+    leaves_words: bool,
     pub interp: ModalInterpreter<'a>,
     /// `machine_params(context)`.
     pub machine: Json,
@@ -1843,6 +1846,7 @@ impl<'a> PathTracker<'a> {
             cp,
             codes,
             turning_plane,
+            leaves_words: unread::leaves_words(profile),
             interp: ModalInterpreter::with_entries(Some(cp), Rc::clone(&entries)),
             entries,
             readings: Readings::new(machine.clone(), profile),
@@ -2266,6 +2270,9 @@ impl<'a> PathTracker<'a> {
         step.moves = moves.clone();
         step.words = words.clone();
         self.read_levels(&written, tokens);
+        if self.leaves_words && self.unread_block(step, tokens) {
+            return true;
+        }
 
         if moves.is_empty()
             && written.calls.is_empty()
@@ -3207,6 +3214,37 @@ impl<'a> PathTracker<'a> {
             "absolute" => Some(false),
             _ => None,
         }
+    }
+
+    /// A block that begins with letters gEdit does not know (`syntax.blockStartWords`, 5d-31):
+    /// its words are not read, so where an axis named in it stands is not known behind it. True
+    /// when it names one.
+    fn unread_block(&mut self, step: &mut Step<'a>, tokens: &[Token]) -> bool {
+        let Some(head) = unread::unread_head(tokens) else {
+            return false;
+        };
+        let head = lex::py_strip(&head.text).to_string();
+        let mut named: Vec<String> = Vec::new();
+        for address in tokens.iter().filter_map(unread::left_address) {
+            let address = upper(address);
+            let axis = self.axes.axis_of(&address).or_else(|| {
+                // `IX+5`: the letter of an incremental word stays in front of its axis.
+                let prefix = self.profile.get("syntax").get("incrementalPrefix").as_str()?;
+                self.axes.axis_of(address.strip_prefix(prefix)?)
+            });
+            named.extend(axis.map(str::to_string));
+        }
+        step.unknown_codes = vec![head.clone()];
+        if named.is_empty() {
+            return false;
+        }
+        step.kind = "unknown-code";
+        self.miss(step, &named, "unknown-code", &head, &head, None);
+        for axis in &named {
+            self.pos.insert(axis, None);
+        }
+        self.last_polar = None;
+        true
     }
 
     fn unknown_read(

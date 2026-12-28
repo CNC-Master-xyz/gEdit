@@ -705,6 +705,19 @@
           "x-gedit-kind": "text-list",
           "x-gedit-advanced": true
         },
+        "blockStartWords": {
+          "title": "Words a block may begin with",
+          "description": "Words of two letters or more that a block may begin with besides the keywords, for example FL or TRANS. When the list is there, a block that begins with other letters is not read: an S500 behind them may be part of a name, so no command takes it for a speed. Without the list gEdit reads the words of every block.",
+          "type": "array",
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2,32}$"
+          },
+          "x-gedit-kind": "text-list",
+          "x-gedit-advanced": true
+        },
         "blockEnd": {
           "title": "End of block",
           "description": "The character that may close a block, for example \"*\" on Heidenhain DIN/ISO. At the end of a line it is then no part of the value before it.",

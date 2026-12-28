@@ -77,6 +77,10 @@
   {"line":"N480 G39 P01 50S500.I *","tokens":["blockNumber:N480","word:G39|G|39","word:P01|P01|","text:50S500.I","operator:*"]},
   {"line":"N485 G200 GEW.-BOHREN Q200=2 *","tokens":["blockNumber:N485","word:G200|G|200","text:GEW.-BOHREN","variable:Q200","operator:=","word:2||2","operator:*"]},
   {"line":"N490 SEL CORR-TABLE TCS TNC:\\T5\\S500.TCO *","tokens":["blockNumber:N490","keyword:SEL CORR-TABLE","keyword:TCS","text:TNC:\\T5\\S500.TCO","operator:*"]},
+  {"line":"N491 ABC S500 F200 Q5 *","tokens":["blockNumber:N491","unknown:ABC","unknown:S500","unknown:F200","variable:Q5","operator:*"]},
+  {"line":"N492 XYS500T5*","tokens":["blockNumber:N492","unknown:XYS","word:500||500","unknown:T5","operator:*"]},
+  {"line":"/N493 AB T5 G17 MB40 \"S500\" *","tokens":["skip:/","blockNumber:N493","unknown:AB","unknown:T5","unknown:G17","unknown:MB40","string:\"S500\"","operator:*"]},
+  {"line":"N494 FQ10 SQ5 IX+2 *","tokens":["blockNumber:N494","word:FQ10|F|Q10","word:SQ5|S|Q5","word:IX+2|X|+2|+I","operator:*"]},
   {"line":"N495 G01 X+1 S500 T5 *","tokens":["blockNumber:N495","word:G01|G|01","word:X+1|X|+1","word:S500|S|500","word:T5|T|5","operator:*"]}
  ]
 }

@@ -47,6 +47,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
+- **Heidenhain, a block gEdit does not know:** in a block that begins with an unknown word (`OPEN FILE S500` in Klartext, `ABC S500` in DIN/ISO) the `S500` was taken for a spindle speed, and an `F`, `T` or axis word in the same way. Such a block is now left as written, without colour and help, and the commands that would have changed or listed it name it in Results. Translate, Rotate and Mirror refuse a program with an axis word in such a block, because gEdit does not know where the tool stands behind it.
 - **The message "positions not read":** it ends with the name of the dialect now ("gEdit does not yet read the positions of programs for Fagor CNC 8065/8070, milling"), so a name with a comma in it, a shipped one or your own, no longer breaks the sentence. The same for the spindle speeds.
 - **Motion colours:** a Mazak spiral (`G2.1`, `G3.1`) and the Brother arcs `G102`, `G103`, `G202` and `G203` have the colour of an arc, not of a straight move; the polar moves of Heidenhain DIN/ISO (`G10` to `G16`) have a colour; and `G31`, `G28` or `G53` behind a thread pass `G32` or `G92` is no longer shown as a thread.
 - **Tabs:** Enter on the close button of a tab closes the tab. It activated the tab before.

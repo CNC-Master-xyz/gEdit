@@ -257,6 +257,10 @@ struct LexSpec {
     string_escape: Option<char>,
     /// D7.7 `syntax.blockNumber.targetMark`.
     target_mark: Option<char>,
+    /// 5d-31 `syntax.blockStartWords` and the first word of every keyword, upper case unless case
+    /// sensitive: the words a block may begin with. A block that begins with other letters is not
+    /// read. `None` when the profile has no such list.
+    block_start_words: Option<HashSet<String>>,
 }
 
 /// A name of more than one character a word may start with.
@@ -819,6 +823,18 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
             None
         },
         target_mark: single_char(block_number.get("targetMark")),
+        block_start_words: match syntax.get("blockStartWords") {
+            Json::Arr(words) => Some(
+                words
+                    .iter()
+                    .chain(syntax.get("keywords").items())
+                    .filter_map(Json::as_str)
+                    .filter_map(|word| word.split_whitespace().next())
+                    .map(|word| fold(word.to_string(), case_sensitive))
+                    .collect(),
+            ),
+            _ => None,
+        },
         packed,
         case_sensitive,
         strings,
@@ -1026,6 +1042,48 @@ fn letters_end_at(line: &[char], p: usize, limit: usize) -> usize {
         i += 1;
     }
     i
+}
+
+/// End of the letters at `p`, where a block begins, that make it a block gEdit does not read
+/// (`syntax.blockStartWords`, 5d-31), or `p` when they do not: two letters or more, no known
+/// word, and no address with its value (`FQ10` is `F` with Q10, `IX+5` an incremental X). Asked
+/// where no keyword, no long address and no other rule of the profile has read the letters.
+fn unknown_start_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> usize {
+    let Some(known) = &spec.block_start_words else {
+        return p;
+    };
+    let end = letters_end_at(line, p, limit);
+    if end - p < 2 {
+        return p;
+    }
+    let named = end < line.len() && line[end] == '_';
+    if !named && known.contains(&fold(text_of(line, p, end), spec.case_sensitive)) {
+        return p;
+    }
+    if read_value(line, p + 1, limit, spec, false).is_some() {
+        return p;
+    }
+    let incremental = end - p == 2 && Some(to_upper(line[p])) == spec.incremental;
+    if incremental && read_value(line, end, limit, spec, false).is_some() {
+        return p;
+    }
+    end
+}
+
+/// The words in `tokens`, in a block that is not read, are no words of it: `S500` there may be a
+/// name. Each keeps its place and its text; values without an address, variables, strings,
+/// keywords and the text of `syntax.freeText` stay what they are.
+fn unread_words(tokens: &mut [Token]) {
+    for token in tokens {
+        if token.kind == Kind::Word && token.address.is_some() {
+            token.kind = Kind::Unknown;
+            token.address = None;
+            token.value_text = None;
+            token.value = None;
+            token.incremental = false;
+            token.index = None;
+        }
+    }
 }
 
 struct LongNameRead<'s> {
@@ -2196,6 +2254,13 @@ pub fn tokenize_chars(
     // `DEF INT COUNTER` (M12.5 `syntax.declareAfter`): set by the keyword that opens the block.
     let mut declaring = false;
 
+    // 5d-31 `syntax.blockStartWords`: true until the first word of the block is read, and the
+    // place behind the letters that make the block one gEdit does not read.
+    let mut at_start = spec.block_start_words.is_some()
+        && !prev_state.is_some_and(|state| state.continuation)
+        && tokens.iter().all(|token| is_block_head(token.kind));
+    let mut unread_from: Option<usize> = None;
+
     // One scan per chunk and per identifier run, not one per character (see `_nc_lex.py`).
     let mut cached_chunk_end: Option<usize> = None;
     let mut run: Option<(usize, usize)> = None;
@@ -2249,6 +2314,8 @@ pub fn tokenize_chars(
         }
         let head = at_head;
         at_head = false;
+        let starts = at_start;
+        at_start = false;
 
         if let Some(marker) = comment_at(line, p, spec) {
             let end = comment_end_at(line, p, limit, marker, spec).max(p + 1);
@@ -2562,6 +2629,19 @@ pub fn tokenize_chars(
         }
 
         if spec.packed {
+            if starts {
+                let mut end = unknown_start_end_at(line, p, limit, spec);
+                if end > p {
+                    // Free text in front stays one token (`SPATIAL SPAX`, `syntax.plainTextRun`).
+                    if spec.plain_text_run > 0 {
+                        end = end.max(plain_text_end_at(line, p, limit, spec));
+                    }
+                    push_unknown(&mut tokens, line, p, end);
+                    unread_from = Some(tokens.len());
+                    p = end;
+                    continue;
+                }
+            }
             // M12.5 `syntax.plainTextRun`: free text outside a comment is one unknown token.
             if spec.plain_text_run > 0 && is_letter(code) {
                 let end = plain_text_end_at(line, p, limit, spec);
@@ -2647,6 +2727,9 @@ pub fn tokenize_chars(
             if letters == chunk_end {
                 let at = push(&mut tokens, Kind::Word, line, p, chunk_end);
                 describe_word(&mut tokens[at], text_of(line, p, chunk_end), spec, None);
+                if starts && unknown_start_end_at(line, p, chunk_end, spec) > p {
+                    unread_from = Some(tokens.len());
+                }
                 p = chunk_end;
                 continue;
             }
@@ -2691,11 +2774,17 @@ pub fn tokenize_chars(
             if let Some((value, split)) = found {
                 let at = push(&mut tokens, Kind::Word, line, p, chunk_end);
                 describe_word(&mut tokens[at], text_of(line, p, split), spec, Some(value));
+                if starts && unknown_start_end_at(line, p, chunk_end, spec) > p {
+                    unread_from = Some(tokens.len());
+                }
                 p = chunk_end;
                 continue;
             }
             // Not a word at all: a program name, a path. One token, on to the next chunk.
             push_unknown(&mut tokens, line, p, chunk_end);
+            if starts && unknown_start_end_at(line, p, chunk_end, spec) > p {
+                unread_from = Some(tokens.len());
+            }
             p = chunk_end;
             continue;
         }
@@ -2734,6 +2823,9 @@ pub fn tokenize_chars(
 
         push_unknown(&mut tokens, line, p, p + 1);
         p += 1;
+    }
+    if let Some(from) = unread_from {
+        unread_words(&mut tokens[from..]);
     }
 
     if let Some(start) = continuation_start {

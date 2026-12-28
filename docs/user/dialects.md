@@ -1130,9 +1130,9 @@ case, and no blank goes into it. Compare takes `T1.TAB` and `T01.TAB` for two na
 
 gEdit does not know every kind of block. In a block with words it does not read, one of them may
 be a name; Scale Spindle Speeds, Insert Spaces and Convert Case then leave the whole block as
-written and list it in Results. In such a block the Tool List may still show an `S` that belongs
-to a name as a speed. **One gap is left:** in a kind of block gEdit does not know, a name such as `S500`
-is taken for a speed when everything else in the block also reads as words (`ABC S500`).
+written and list it in Results, and the Tool List leaves its `S` and `F` out and says so. A block
+that begins with letters gEdit does not know (`ABC S500`) is such a block as a whole: nothing behind
+these letters is a speed, a feed, a tool or a position, in the commands, the hover and the colours.
 
 gEdit has **no machine configuration** for this dialect: nothing about the reading of numbers
 needs to be set, as a number without a decimal point is whole millimetres (or degrees).
@@ -1905,6 +1905,11 @@ label, a variable, a message. gEdit reads these as what they are, not as unknown
 - `PLANE POINTS P1X+0 P1Y+0 … P3Z+27.5` and the auxiliary points of an FK contour
   (`FC … P1X+70 P1Y+60`) are words with a value, not unknown text. Double-clicking
   `241,781` selects the whole number, decimal comma included.
+- **A block that begins with a word gEdit does not know** (`OPEN FILE S500`) is not read: an `S500`
+  or `F200` in it may be the name of a file. It has no colour and no help, Scale Spindle Speeds and
+  Scale Feed Rates leave it and list it, and the Tool List leaves it out and says so.
+  With an axis word in it (`DEF1 X+10`) gEdit does not know where the axis stands behind it, so
+  Translate, Rotate and Mirror refuse the program and name the block.
 - A `%` in a comment (`; INPUT 50...150 %`) is a percent sign. Klartext has no tape marker,
   so the program check *Tape marker* does not report it.
 - An empty `CYCL DEF 19.1`, the one that names no angle, **ends the tilt**, like `19.1` with

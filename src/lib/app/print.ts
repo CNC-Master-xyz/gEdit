@@ -244,6 +244,8 @@ interface RoleContext {
   grammar: string;
   /** The two Heidenhain languages and Fagor: an axis or the tool may stand without a value, and a parameter behind an address has its colour. */
   bareLetters: boolean;
+  /** `syntax.blockStartWords` and the first word of every keyword: a block that begins with other letters is not read, and its words have no colour. */
+  startWords: ReadonlySet<string> | null;
   heading: RegExp | undefined;
 }
 
@@ -280,6 +282,9 @@ function roleContext(cp: CompiledProfile, codes?: CodeDb): RoleContext {
     colonWords: new Set((Array.isArray(cp.profile.syntax?.colonWords) ? cp.profile.syntax.colonWords : []).map((name) => name.toUpperCase())),
     grammar: cp.profile.grammar ?? 'iso',
     bareLetters: cp.profile.grammar === 'klartext' || heidenhainIso || fagor,
+    startWords: Array.isArray(cp.profile.syntax?.blockStartWords)
+      ? new Set([...cp.profile.syntax.blockStartWords, ...(cp.profile.syntax.keywords ?? [])].map((word) => word.trim().split(/\s+/)[0].toUpperCase()))
+      : null,
     heading: cp.re.sectionHeading,
   };
 }
@@ -405,6 +410,17 @@ function fill(roles: (Role | null)[], start: number, end: number, role: Role | n
   for (let i = start; i < end; i++) roles[i] = role;
 }
 
+/** What may stand in front of the first word of a block. */
+const BLOCK_HEAD: ReadonlySet<NcToken['kind']> = new Set<NcToken['kind']>(['whitespace', 'skip', 'blockNumber']);
+
+/** True for a block that begins with letters gEdit does not know (`syntax.blockStartWords`): `OPEN FILE 3`, `XYS500`. */
+function isUnreadBlock(tokens: readonly NcToken[], ctx: RoleContext): boolean {
+  if (ctx.startWords === null) return false;
+  const head = tokens.find((token) => !BLOCK_HEAD.has(token.kind));
+  if (head?.kind === 'unknown') return /^[A-Za-z]{2}/.test(head.text);
+  return head?.kind === 'word' && head.incremental !== true && (head.address ?? '').length > 1 && !ctx.startWords.has((head.address ?? '').toUpperCase());
+}
+
 /** The role of every UTF-16 unit of `line`, from the tokens the tokenizer read (null: no role, black). */
 function rolesOfLine(line: string, tokens: readonly NcToken[], ctx: RoleContext): (Role | null)[] {
   const roles: (Role | null)[] = new Array<Role | null>(line.length).fill(null);
@@ -413,8 +429,10 @@ function rolesOfLine(line: string, tokens: readonly NcToken[], ctx: RoleContext)
     fill(roles, 0, line.length, 'section');
     return roles;
   }
+  const unread = isUnreadBlock(tokens, ctx);
   for (const token of tokens) {
     const { start, end, text } = token;
+    if (unread && token.kind === 'word' && token.address === undefined) continue;
     switch (token.kind) {
       case 'blockNumber':
       case 'skip':
@@ -501,6 +519,7 @@ function paintLabels(tokens: readonly NcToken[], roles: (Role | null)[]): void {
 
 /** A one- or two-letter address and its number that the tokenizer does not know as a word (Sinumerik `CR15`). */
 function paintShortName(text: string, start: number, roles: (Role | null)[], ctx: RoleContext): void {
+  if (ctx.startWords !== null) return;
   const hit = /^([A-Za-z]{1,2})\d+(?:[.,]\d*)?$/.exec(text);
   if (hit !== null && ctx.addresses?.has(hit[1].toUpperCase()) === true) fill(roles, start, start + text.length, 'number');
 }

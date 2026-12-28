@@ -333,7 +333,7 @@ Dialect `heidenhain-iso` ([D7.4](more-dialects.md#d74-heidenhain-diniso)), a fir
 
 - [ ] 5d-29 **Labels are not checked:** `L4,0` with no `G98 L4`, `G98 L4` set twice, a call of `L0`.
 - [ ] 5d-30 **Jumps by `D09` to `D12`** are not followed or checked: `D09 P01 +Q1 P02 +0 P03 9` with no `G98 L9`.
-- [ ] 5d-31 **Names without quotes** are kept as one text. In a kind of block gEdit does not know, a name between words that all read as words (`ABC S500`) is still taken for a speed.
+- [x] 5d-31 **Names without quotes** are kept as one text. In a kind of block gEdit does not know, a name between words that all read as words (`ABC S500`) is still taken for a speed. *Done 2026-12-28:* a block that begins with letters gEdit does not know (DIN/ISO and Klartext; the known first words are `syntax.blockStartWords` and the keywords) is left as written as a whole: nothing in it is a speed, a feed, a tool or a position, and the scale commands, Tool List, Address Arithmetic, Translate, Rotate, Mirror, Extents and Insert Spaces name it or refuse it.
 - [ ] 5d-32 **Klartext: a program without `END PGM`** is not reported when it has an `M30`.
 - [ ] 5d-33 **Words that are split:** `FUNCTION COUNT INC` (read as `I`, `N`, `C`), `RESET`, `ANGLE`, `REPEAT`, `TARGET`; the hover calls the distance `D5` of a free contour a square root.
 - [ ] 5d-34 **Turning mode:** `FUNCTION MODE TURN`, `FUNCTION MODE MILL` and `FUNCTION TURNDATA` are not read; a cutting speed (`VC:100`), `SMAX` and the speeds in cycles (`Q427`) are neither scaled nor listed.

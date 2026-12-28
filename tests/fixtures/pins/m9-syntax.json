@@ -705,7 +705,26 @@
         ],
         "tapeMarker": false,
         "variables": "Q[LRS]?\\d+",
-        "wordSeparatorRequired": true
+        "wordSeparatorRequired": true,
+        "blockStartWords": [
+          "FL",
+          "FLT",
+          "FC",
+          "FCT",
+          "FPOL",
+          "FSELECT",
+          "SPL",
+          "TCH",
+          "DECLARE",
+          "SQL",
+          "CONTOUR",
+          "POLARKIN",
+          "TABDATA",
+          "RESET",
+          "RL",
+          "RR",
+          "DR"
+        ]
       },
       "callRules": [
         "\\b(?<text>(?:CALL\\s+(?:LBL|PGM)|SEL\\s+PGM)\\s+\\S+(?:\\s+REP\\s+\\S+)?)"
@@ -987,6 +1006,10 @@
           "G\\s*:\\s*(?<text>(?!QS\\d+\\s*(?:[:;*]|$))[^\\s;*\":](?:[^;*\"]*?[^\\s;*\":])?)(?=\\s*:?\\s*(?:[;*\"]|$))",
           "DECLARE\\s+CONTOUR\\s+QC\\d+\\s*=\\s*(?<text>(?!QS\\d+\\s*(?:[;*]|$))[^\\s;*\"](?:[^;*\"]*?[^\\s;*\"])?)(?=\\s*(?:[;*\"]|$))",
           "FUNCTION\\s+FILE\\s+(?:COPY|MOVE|DELETE)\\s+(?<text>[^\\s;*](?:[^;*]*?[^\\s;*])?)(?=\\s*(?:[;*]|$))"
+        ],
+        "blockStartWords": [
+          "TOOL",
+          "CALL"
         ]
       },
       "callRules": [

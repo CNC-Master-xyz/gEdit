@@ -1394,6 +1394,7 @@ fn walk(
     fragment: bool,
 ) -> Result<(String, Counts, Findings), String> {
     params.use_codes(codes);
+    let leaves_words = unread::leaves_words(&cp.profile);
     let input = &program.input;
     let base_line = program.number(input.start);
     let primed = fragment && input.start > 0;
@@ -1559,13 +1560,18 @@ fn walk(
                 .unread_axes
                 .as_ref()
                 .is_some_and(|axes| unread::has_unread_text(tokens, axes));
+            // 5d-31: the block begins with letters gEdit does not know.
+            for word in unread::left_words(tokens, &params.spindle_address, leaves_words) {
+                counts.unread += 1;
+                findings.add(number, "warning", unread::left_text(word));
+            }
             for word in speed_words(tokens, params) {
                 // A dialect that is read in part: an `S` in text gEdit does not read, in a formula
                 // or behind the code of a cycle may be a piece of a name. It is left and said; a
                 // lone `S` with no value is a letter of that text and nothing to say.
                 if params.unread_axes.is_some() {
                     let reason = if unread_text {
-                        Some("gEdit does not read every word of this block, so it may be part of a name")
+                        Some(unread::MAYBE_A_NAME)
                     } else if unread::is_behind_operator(tokens, word.value) {
                         Some("it stands in a formula")
                     } else if code_with(&line.entries, |entry| {

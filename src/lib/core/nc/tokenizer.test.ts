@@ -1461,7 +1461,10 @@ describe('text the control keeps and shows (`freeText`, `text` tokens)', () => {
   });
 
   it('finds the text where its group is followed by more of the pattern, not only at its end', () => {
-    const middle = without(klartext, (syntax) => (syntax.freeText = ['FOO\\s+(?<text>[A-Z]+)\\s+BAR']));
+    const middle = without(klartext, (syntax) => {
+      syntax.freeText = ['FOO\\s+(?<text>[A-Z]+)\\s+BAR'];
+      delete syntax.blockStartWords; // `FOO` begins no block of the dialect
+    });
     expect(pairsOf('5 FOO ABC BAR', middle)).toEqual(['blockNumber:5', 'word:FOO', 'text:ABC', 'word:BAR']);
   });
 

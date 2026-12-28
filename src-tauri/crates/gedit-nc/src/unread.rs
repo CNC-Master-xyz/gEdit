@@ -70,6 +70,71 @@ pub fn has_unread_text(tokens: &[Token], axes: &HashSet<String>) -> bool {
     })
 }
 
+/// The words under `address` with a number that the tokenizer left unread because the block begins
+/// with letters no rule of the dialect knows (`syntax.blockStartWords`, 5d-31): the `S500` of
+/// `ABC S500` and of `OPEN FILE S500`, as they are written. `leaves` is [`leaves_words`]: without
+/// the member no word is left that way, and there is none to say.
+pub fn left_words<'a>(
+    tokens: &'a [Token],
+    address: &'a str,
+    leaves: bool,
+) -> impl Iterator<Item = &'a str> {
+    tokens
+        .iter()
+        .filter(move |token| leaves && !address.is_empty() && token.kind == Kind::Unknown)
+        .map(|token| token.text.as_str())
+        .filter(move |text| {
+            text.get(..address.len())
+                .filter(|start| start.eq_ignore_ascii_case(address))
+                .is_some_and(|_| {
+                    let value = text[address.len()..].trim_start();
+                    value.contains(|c: char| c.is_ascii_digit())
+                        && value.chars().all(|c| c.is_ascii_digit() || "+-.,".contains(c))
+                })
+        })
+}
+
+/// Does the profile leave the words of such a block (`syntax.blockStartWords`)?
+pub fn leaves_words(profile: &Json) -> bool {
+    matches!(profile.get("syntax").get("blockStartWords"), Json::Arr(_))
+}
+
+/// The letters and the number of a token left unread that would be a word in any other block:
+/// `X` of `X+10`, `S` of `S500`, `X` of `XQ5`.
+pub fn left_address(token: &Token) -> Option<&str> {
+    let value = token.text.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+    let letters = &token.text[..token.text.len() - value.len()];
+    let has_value = value.starts_with(|c: char| c.is_ascii_digit() || "+-.,".contains(c));
+    (token.kind == Kind::Unknown && !letters.is_empty() && has_value).then_some(letters)
+}
+
+/// The letters gEdit does not know at the start of a block whose words are not read for them
+/// (`syntax.blockStartWords`, 5d-31): the `DEF1` of `DEF1 X+10`, where the `X+10` is no position.
+/// Asked of a profile that has the member only ([`leaves_words`]).
+pub fn unread_head(tokens: &[Token]) -> Option<&Token> {
+    let mut body = tokens.iter().filter(|token| {
+        !matches!(
+            token.kind,
+            Kind::Whitespace | Kind::BlockNumber | Kind::Skip | Kind::Comment
+        )
+    });
+    let head = body.next().filter(|head| {
+        matches!(head.kind, Kind::Word | Kind::Unknown)
+            && head.text.chars().take_while(|c| c.is_alphabetic()).count() >= 2
+    })?;
+    body.any(|token| left_address(token).is_some())
+        .then_some(head)
+}
+
+/// Why a command leaves a word of a block that holds text gEdit does not read.
+pub const MAYBE_A_NAME: &str =
+    "gEdit does not read every word of this block, so it may be part of a name";
+
+/// What a command says of a word of [`left_words`].
+pub fn left_text(word: &str) -> String {
+    format!("{word} is left as written: {MAYBE_A_NAME}.")
+}
+
 /// True when the word at `at` stands behind an operator, in a formula (`Q1 = S500`): no word of
 /// a block stands there.
 pub fn is_behind_operator(tokens: &[Token], at: usize) -> bool {

@@ -105,6 +105,10 @@
 //                                  word, as its `index`
 //   syntax.stringEscape            the sign that makes a quote mark part of its string
 //                                  (`"SET \"T1\""`); a bracket in a string is text then
+//   syntax.blockStartWords         the words a block may begin with besides the keywords. Where the
+//                                  profile lists them, a block that begins with other letters
+//                                  (Heidenhain `ABC S500`, `OPEN FILE S500`) is not read (5d-31):
+//                                  the words behind are `unknown` tokens without an address
 //   syntax.blockNumber.targetMark  the mark behind a block number that is a jump target (`N90:`):
 //                                  part of the `blockNumber`, as its `mark`
 //
@@ -390,6 +394,11 @@ interface LexSpec {
   stringEscape: number;
   /** D7.7 `syntax.blockNumber.targetMark`, or `NO_CHAR`. */
   targetMark: number;
+  /**
+   * 5d-31 `syntax.blockStartWords` and the first word of every keyword, upper case unless case
+   * sensitive; null when the profile has no such list.
+   */
+  blockStartWords: ReadonlySet<string> | null;
 }
 
 /** One entry of `LexSpec.longNames`. */
@@ -674,6 +683,14 @@ function buildSpec(cp: CompiledProfile): LexSpec {
     codeSuffix: suffix !== null && typeof suffixAddress === 'string' && suffixAddress.length === 1 ? { code: toUpper(suffixAddress.charCodeAt(0)), pattern: suffix } : null,
     stringEscape: syntax.strings === true && typeof syntax.stringEscape === 'string' && syntax.stringEscape.length === 1 ? syntax.stringEscape.charCodeAt(0) : NO_CHAR,
     targetMark: typeof targetMark === 'string' && targetMark.length === 1 ? targetMark.charCodeAt(0) : NO_CHAR,
+    blockStartWords: Array.isArray(syntax.blockStartWords)
+      ? new Set(
+          [...syntax.blockStartWords, ...(Array.isArray(syntax.keywords) ? syntax.keywords : [])]
+            .filter((word): word is string => typeof word === 'string')
+            .map((word) => word.trim().split(/\s/)[0])
+            .map((word) => (caseSensitive ? word : word.toUpperCase())),
+        )
+      : null,
   };
 }
 
@@ -846,6 +863,35 @@ function lettersEndAt(line: string, p: number, limit: number): number {
   let i = p;
   while (i < limit && isLetter(line.charCodeAt(i))) i++;
   return i;
+}
+
+/**
+ * End of the letters at `p`, where a block begins, that make it a block gEdit does not read
+ * (`syntax.blockStartWords`, 5d-31), or `p` when they do not: two letters or more, no known word,
+ * and no address with its value (`FQ10` is `F` with Q10, `IX+5` an incremental X). Asked where no
+ * keyword, no long address and no other rule of the profile has read the letters.
+ */
+function unknownStartEndAt(line: string, p: number, limit: number, spec: LexSpec): number {
+  if (spec.blockStartWords === null) return p;
+  const end = lettersEndAt(line, p, limit);
+  if (end - p < 2) return p;
+  const word = line.slice(p, end);
+  if (line.charCodeAt(end) !== UNDERSCORE && spec.blockStartWords.has(spec.caseSensitive ? word : word.toUpperCase())) return p;
+  if (readValue(line, p + 1, limit, spec, false) !== null) return p;
+  const incremental = end - p === 2 && toUpper(line.charCodeAt(p)) === spec.incremental;
+  return incremental && readValue(line, end, limit, spec, false) !== null ? p : end;
+}
+
+/**
+ * The words behind `from`, in a block that is not read, are no words of it: `S500` there may be a
+ * name. Each keeps its place and its text; values without an address, variables, strings,
+ * keywords and the text of `syntax.freeText` stay what they are.
+ */
+function unreadWords(tokens: NcToken[], from: number): void {
+  for (let i = from; i < tokens.length; i++) {
+    const { kind, start, end, text, address } = tokens[i];
+    if (kind === 'word' && address !== undefined) tokens[i] = { kind: 'unknown', start, end, text };
+  }
 }
 
 /**
@@ -1630,6 +1676,11 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
   // `DEF INT COUNTER` (M12.5 `syntax.declareAfter`): set by the keyword that opens the block.
   let declaring = false;
 
+  // 5d-31 `syntax.blockStartWords`: true until the first word of the block is read, and the place
+  // behind the letters that make the block one gEdit does not read.
+  let atStart = spec.blockStartWords !== null && prev?.continuation !== true && tokens.every((token) => BLOCK_HEAD_KINDS.has(token.kind));
+  let unreadFrom = -1;
+
   // Every rule below is bounded by `limit`, so `p` reaches the text's start exactly.
   while (p < limit || (text !== null && p === text.start)) {
     if (text !== null && p === text.start) {
@@ -1646,6 +1697,8 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     }
     const head = atHead;
     atHead = false;
+    const starts = atStart;
+    atStart = false;
 
     const marker = spec.comments.length > 0 ? commentAt(line, p, spec) : null;
     if (marker) {
@@ -1937,6 +1990,17 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     }
 
     if (spec.packed) {
+      if (starts) {
+        let end = unknownStartEndAt(line, p, limit, spec);
+        if (end > p) {
+          // Free text in front stays one token (`SPATIAL SPAX`, `syntax.plainTextRun`).
+          if (spec.plainTextRun > 0) end = Math.max(end, plainTextEndAt(line, p, limit, spec));
+          pushUnknown(tokens, line, p, end);
+          unreadFrom = tokens.length;
+          p = end;
+          continue;
+        }
+      }
       // M12.5 `syntax.plainTextRun`: free text outside a comment is one unknown token.
       if (spec.plainTextRun > 0 && isLetter(code)) {
         const end = plainTextEndAt(line, p, limit, spec);
@@ -1994,6 +2058,7 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
       if (letters === chunkEnd) {
         const token = push(tokens, 'word', line, p, chunkEnd);
         describeWord(token, line.slice(p, chunkEnd), spec, null);
+        if (starts && unknownStartEndAt(line, p, chunkEnd, spec) > p) unreadFrom = tokens.length;
         p = chunkEnd;
         continue;
       }
@@ -2034,11 +2099,13 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
       if (found) {
         const token = push(tokens, 'word', line, p, chunkEnd);
         describeWord(token, line.slice(p, split), spec, found);
+        if (starts && unknownStartEndAt(line, p, chunkEnd, spec) > p) unreadFrom = tokens.length;
         p = chunkEnd;
         continue;
       }
       // Not a word at all: a program name, a path. One token, and on to the next chunk.
       pushUnknown(tokens, line, p, chunkEnd);
+      if (starts && unknownStartEndAt(line, p, chunkEnd, spec) > p) unreadFrom = tokens.length;
       p = chunkEnd;
       continue;
     }
@@ -2077,6 +2144,7 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     pushUnknown(tokens, line, p, p + 1);
     p += 1;
   }
+  if (unreadFrom >= 0) unreadWords(tokens, unreadFrom);
 
   if (continuationStart >= 0) {
     let end = line.length;

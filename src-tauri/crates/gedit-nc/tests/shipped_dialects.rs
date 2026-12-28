@@ -1301,6 +1301,86 @@ fn klartext_speeds_doubled(program: &[&str]) -> Vec<String> {
     .collect()
 }
 
+/// 5d-31: `OPEN FILE` (TNC 640 technical manual 34059x-11 p. 56) takes the name of a file. In a
+/// block that begins with a word gEdit does not know, `S500` and `F200` may be such a name: the
+/// commands leave them, and say so.
+#[test]
+fn a_klartext_block_that_begins_with_an_unknown_word_is_left_as_written() {
+    let program = [
+        "0 BEGIN PGM P MM",
+        "1 TOOL CALL 5 Z S1000",
+        "2 L X+10 R0 F100 M3",
+        "3 OPEN FILE S500 F200",
+        "4 ABC S600 F300",
+        "5 FL X+10 D5 F400",
+        "6 END PGM P MM",
+    ];
+    let half = [("percent", Json::Int(50))];
+    let said = |answer: &Answer| answer.payload.get("findings").dump();
+    let speeds = run("scale_speed", KLARTEXT, &half, &program, None);
+    let mut wanted = program;
+    wanted[1] = "1 TOOL CALL 5 Z S500";
+    assert_eq!(speeds.text(), wanted.join("\n"));
+    for word in ["S500 is left as written", "S600 is left as written"] {
+        assert!(said(&speeds).contains(word), "{}", said(&speeds));
+    }
+    let feeds = run("scale_feed", KLARTEXT, &half, &program, None);
+    let mut wanted = program;
+    wanted[2] = "2 L X+10 R0 F50 M3";
+    wanted[5] = "5 FL X+10 D5 F200";
+    assert_eq!(feeds.text(), wanted.join("\n"));
+    for word in ["F200 is left as written", "F300 is left as written"] {
+        assert!(said(&feeds).contains(word), "{}", said(&feeds));
+    }
+    let list = run("tool_list", KLARTEXT, &[], &program, None);
+    let row = &list.payload.get("rows").items()[0];
+    assert_eq!(row.get("speed").as_str(), Some("1000"));
+    assert_eq!(row.get("feed").as_str(), Some("100-400"));
+    assert!(said(&list).contains("S500 stands in a block"));
+}
+
+/// 5d-31: the position commands do not move past such a block either. `DEF1 X+10` may move the axis
+/// or change how the positions behind it are read, so it is refused by its name; the extents leave
+/// its position out and say so.
+#[test]
+fn a_position_behind_an_unknown_klartext_word_is_refused_and_named() {
+    let program = [
+        "0 BEGIN PGM P MM",
+        "1 TOOL CALL 5 Z S1000",
+        "2 L X+0 Y+0 R0 FMAX M3",
+        "3 DEF1 X+90 F200",
+        "4 L Y+5",
+        "5 END PGM P MM",
+    ];
+    let number = |value: i64| Json::Int(value);
+    for (command, params) in [
+        ("translate", vec![("dx", number(1))]),
+        ("rotate", vec![("angle", number(90))]),
+        ("mirror", vec![("axis", Json::from("X"))]),
+        (
+            "address_arithmetic",
+            vec![
+                ("operation", Json::from("add")),
+                ("operand", number(1)),
+                ("addresses", Json::Arr(vec![Json::from("X")])),
+            ],
+        ),
+    ] {
+        let answer = run(command, KLARTEXT, &params, &program, None);
+        // Address Arithmetic adds to the axis of each block by itself.
+        let moved = command == "address_arithmetic";
+        let mut wanted = program;
+        wanted[2] = if moved { "2 L X+1 Y+0 R0 FMAX M3" } else { wanted[2] };
+        assert_eq!(answer.text(), wanted.join("\n"), "{command}");
+        let said = answer.payload.get("findings").dump();
+        assert!(said.contains("DEF1"), "{command}: {said}");
+    }
+    let extents = run("extents", KLARTEXT, &[], &program, None);
+    let said = extents.payload.dump();
+    assert!(said.contains("DEF1: a code the code database does not know"), "{said}");
+    assert!(!said.contains("\"90\""), "{said}");
+}
+
 /// A called program part may run the defined cycle, also when another cycle is defined between
 /// the call and the part in the text. `S300` is in force at the definition only, where nothing is
 /// cut, so it is an ordinary speed.

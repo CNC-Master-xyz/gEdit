@@ -13,10 +13,11 @@
 // marking errors is the linter's job, not the grammar's, and the generator never emits the
 // `invalid` role at all. Anything the grammar does not recognise is left uncoloured.
 //
-// A grammar is one state, `root`, and stateless line by line, with one exception: the names a
+// A grammar is one state, `root`, and stateless line by line, with two exceptions: the names a
 // Sinumerik `DEF` block declares depend on what stood before them on the line, so that grammar
-// has three more states (`sinumerik.ts`, `declareStates`), each of which ends at the first
-// character of the next line. `syntax.freeText`, `colonWords`, `callTargets`, `labelAfter`
+// has three more states (`sinumerik.ts`, `declareStates`), and in the Heidenhain grammars a block
+// that begins with letters gEdit does not know has a state without word colours (`UNREAD_STATE`,
+// 5d-31). Each of them ends at the first character of the next line. `syntax.freeText`, `colonWords`, `callTargets`, `labelAfter`
 // and `plainTextRun` (M12.5) are rules of `root`, built so that the grammar paints what the
 // tokenizer reads; `differential.test.ts` holds the two together.
 //
@@ -26,13 +27,13 @@
 
 import type { CodeDb } from '$lib/core/codes/types';
 import type { Profile } from '$lib/core/profiles/types';
-import { heidenhainIsoRules } from './heidenhainIso';
+import { heidenhainIsoGrammar } from './heidenhainIso';
 import { fagorRules, fagorStates } from './fagor';
 import { isoRules } from './iso';
-import { klartextRules } from './klartext';
+import { klartextGrammar } from './klartext';
 import { okumaRules } from './okuma';
 import { sinumerikRules, sinumerikStates } from './sinumerik';
-import type { GrammarRule, MonarchGrammar } from './shared';
+import type { MonarchGrammar } from './shared';
 
 export {
   ROLES,
@@ -47,26 +48,26 @@ export { generateThemes, profileOverrides, type GeneratedTheme, type ThemeRule }
 export type { GrammarAction, GrammarEntry, GrammarRule, GrammarStep, MonarchGrammar } from './shared';
 
 /**
- * The rule builder one profile asks for (P8).
+ * The states one profile asks for (P8): `root`, and those of the constructs that need one.
  *
  * An unknown `grammar` falls back to `iso`, the word-address shape every ISO-style dialect
  * shares, rather than leaving a profile with no highlighting at all — which is also why a
  * user profile may name a grammar this version does not have yet.
  */
-function rulesFor(p: Profile, db: CodeDb): GrammarRule[] {
+function statesFor(p: Profile, db: CodeDb): MonarchGrammar['tokenizer'] {
   switch (p?.grammar) {
     case 'fagor':
-      return fagorRules(p);
+      return { root: fagorRules(p), ...fagorStates(p) };
     case 'heidenhain-iso':
-      return heidenhainIsoRules(p, db);
+      return heidenhainIsoGrammar(p, db);
     case 'klartext':
-      return klartextRules(p, db);
+      return klartextGrammar(p, db);
     case 'okuma':
-      return okumaRules(p, db);
+      return { root: okumaRules(p, db) };
     case 'sinumerik':
-      return sinumerikRules(p, db);
+      return { root: sinumerikRules(p, db), ...sinumerikStates(p, db) };
     default:
-      return isoRules(p, db);
+      return { root: isoRules(p, db) };
   }
 }
 
@@ -76,11 +77,10 @@ function rulesFor(p: Profile, db: CodeDb): GrammarRule[] {
  * stays unit-testable in node.
  */
 export function generateGrammar(p: Profile, db: CodeDb): Record<string, unknown> {
-  const rules = rulesFor(p, db);
   const grammar: MonarchGrammar = {
     defaultToken: '',
     ignoreCase: p?.syntax?.caseSensitive !== true,
-    tokenizer: { root: rules, ...(p?.grammar === 'sinumerik' ? sinumerikStates(p, db) : p?.grammar === 'fagor' ? fagorStates(p) : {}) },
+    tokenizer: statesFor(p, db),
   };
   return grammar as unknown as Record<string, unknown>;
 }
