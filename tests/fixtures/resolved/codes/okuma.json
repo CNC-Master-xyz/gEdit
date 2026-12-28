@@ -3188,8 +3188,10 @@
     },
     {
       "code": "END",
+      "description": "In a schedule program it is the last block. Below DEF WORK it closes the description of the blank, and the program goes on behind it.",
       "group": "program",
-      "label": "End of a schedule program"
+      "label": "End of a schedule program, or of the blank for the graphic",
+      "review": "pending"
     },
     {
       "code": "PSELECT",
@@ -3209,9 +3211,77 @@
       "review": "pending"
     },
     {
+      "code": "DEF WORK",
+      "description": "Starts the description of the blank, seen from the side, for the animated graphic of the control. The PAINT lines below it draw the blank, END closes the description and DRAW shows it. [M] or [S] behind it: the blank in the main or in the sub spindle; without it, the main spindle. It moves nothing. On a multitasking machine that works with TD the control refuses it.",
+      "label": "Start of the blank for the graphic",
+      "review": "pending"
+    },
+    {
+      "code": "DEF WORKF",
+      "description": "Like DEF WORK, for the view from the front; only on multitasking machines. END closes it. It moves nothing.",
+      "label": "Start of the blank for the graphic, seen from the front",
+      "review": "pending"
+    },
+    {
+      "code": "PAINT",
+      "description": "In the description of the blank (DEF WORK to END): the number of corners (0 is a circle or a sector, 3 a triangle, 4 a rectangle) and then their places as [Z,X]. Behind it can stand a fill pattern from 0 to 7: 0 is empty, for a bore; left out, it is 4, filled. PF is the short form. It moves nothing: the numbers are sizes of the picture, not positions of the tool.",
+      "label": "Drawn piece of the blank, by its corners",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "code": "PAINTI",
+      "description": "Like PAINT, with a reference point [Z,X] in front; the corners count from it. Behind it can stand a fill pattern from 0 to 7: 0 is empty, for a bore; left out, it is 4, filled. PI is the short form. It moves nothing: the numbers are sizes of the picture, not positions of the tool.",
+      "label": "Drawn piece of the blank, by corners from a reference point",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "aliases": [
+        "PS LL",
+        "PS LC",
+        "PS LU",
+        "PS CU",
+        "PS RU",
+        "PS RC",
+        "PS RL"
+      ],
+      "code": "PAINTS",
+      "description": "In the description of the blank (DEF WORK to END): the point of the rectangle that is given (LL lower left, LC left in the middle, LU upper left, CU top in the middle, RU upper right, RC right in the middle, RL lower right), its place [Z,X] and the size [along Z, along X]. Behind it can stand a fill pattern from 0 to 7: 0 is empty, for a bore; left out, it is 4, filled. PS is the short form. It moves nothing: the numbers are sizes of the picture, not positions of the tool.",
+      "label": "Rectangle of the blank",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "aliases": [
+        "PP LC",
+        "PP CU",
+        "PP RC"
+      ],
+      "code": "PAINTP",
+      "description": "In the description of the blank (DEF WORK to END): the point that is given (LC, CU or RC), its place [Z,X], the size [along Z, along X] and an angle code for a triangle (0 is 30 degrees, 1 is 60, 2 is 120; left out, it is 0). Behind it can stand a fill pattern from 0 to 7: 0 is empty, for a bore; left out, it is 4, filled. PP is the short form. It moves nothing: the numbers are sizes of the picture, not positions of the tool.",
+      "label": "Rectangle or triangle of the blank, with an angle code",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "aliases": [
+        "PT SS",
+        "PT LS",
+        "PT SD",
+        "PT LF"
+      ],
+      "code": "PAINTT",
+      "description": "In the description of the blank (DEF WORK to END): the shape of the sides (LF straight, SS and LS curved outwards, SD curved inwards), the point that is given (LC, CU or RC), its place [Z,X], the lengths [a,b] of the two parallel sides and [height, radius of the curved side]. Behind it can stand a fill pattern from 0 to 7: 0 is empty, for a bore; left out, it is 4, filled. PT is the short form. It moves nothing: the numbers are sizes of the picture, not positions of the tool.",
+      "label": "Tapered or rounded piece of the blank",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
       "code": "DRAW",
-      "description": "A command of the control's drawing function, written by posts that describe the blank for the animation; it moves nothing. gEdit reads it as a command and does not explain it further.",
-      "label": "Drawing command"
+      "description": "Draws the blank that stands between DEF WORK and END on the screen of the control, for the animated graphic. It moves nothing.",
+      "label": "Show the blank in the graphic",
+      "review": "pending"
     },
     {
       "code": "CLEAR",

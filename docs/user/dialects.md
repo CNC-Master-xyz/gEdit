@@ -1941,6 +1941,9 @@ label, a variable, a message. gEdit reads these as what they are, not as unknown
   blocks do not raise *the label is defined twice*. `DRAW` and `CLEAR` are commands.
 - On the lathe, `LD5` and `LK1` in a `G178` or `G179` block are the depth of one cut and the
   back-off of the tap. A local variable with such a name needs its equals sign (`LD=5`).
+- On the lathe, the lines between `DEF WORK` and `END` draw the blank for the graphic of the
+  control. `PAINTS`, `PS LC` and the other drawing words are read as commands, and the numbers behind
+  them are data: no command moves or scales them.
 
 **Fanuc.** Words of free text outside parentheses, such as a message a post writes in the
 program (`M797 SPINDLE ONE DONE`), are read as **one** unknown piece after the code, not as

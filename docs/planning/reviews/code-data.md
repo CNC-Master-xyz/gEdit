@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-419 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 533 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+428 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 533 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -17,7 +17,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 25 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
 | Heidenhain Klartext | `heidenhain.json` | 75 |
-| Okuma | `okuma.json` | 62 |
+| Okuma | `okuma.json` | 71 |
 | Sinumerik (turning and milling) | `sinumerik.json` | 192 |
 | Okuma machining centre | `okuma-mill.json` | 533 |
 | Haas milling | `haas.json` | 148 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2400** |
+| **Total** | | **2409** |
 
 The 257 templates have their own page: [templates.md](templates.md).
 
@@ -330,7 +330,7 @@ Files `fanuc-lathe.json` and `fanuc-lathe-b.json`. The hover text and Edit Cycle
 | [ ] | `G90`, `G92`, `G94` (system A); `G77`, `G78`, `G79` | Single passes | B-64694EN p.1607; B-63604EN-01 p.77-78 | The feed or lead must be above 0. |
 | [ ] | `G83` to `G85`, `G87` to `G89`, `G83.5`, `G83.6`, `G87.5`, `G87.6` | Drilling, tapping and boring | B-64694EN p.1607; B-64694EN-1 p.96-100; B-64610EN p.281-282 | The feed must be above 0. `K0` only stores the cycle, or drills once where bit 4 of parameter 5105 is 1. A peck `Q` left out: one go. **Open question:** no page says what `Q0` does, so it is still taken. |
 
-### Okuma: added on 2026-12-28 (2)
+### Okuma: added on 2026-12-28 (11)
 
 File `okuma.json`: the words of the deep synchronized tapping (roadmap 5h-02), the commands that draw the blank for the graphic (5h-07) and the words beside a tool call (5d-11). A row with "(word)" is an address, not a code.
 
@@ -338,6 +338,15 @@ File `okuma.json`: the words of the deep synchronized tapping (roadmap 5h-02), t
 |---|---|---|---|---|
 | [ ] | `LD` (word) | Depth of one cut in deep tapping | LG33-019-R22 p.237-238, p.19 | With `G178` or `G179`: 0 or left out takes `L` as the depth of one cut. That it is written `LD5`, without an equals sign. |
 | [ ] | `LK` (word) | Back-off in deep tapping | LG33-019-R22 p.237-238, p.19 | How far the tap backs off after each cut of `LD`. |
+| [ ] | `DEF WORK` | Start of the blank for the graphic | LG32-110-R5 p.103; LG32-113-R5 p.259; LG32-163-R10 p.433 | `[M]` and `[S]`: which spindle the blank is in. That a machine that works with TD gives an alarm (only the table on p.433 says so). |
+| [ ] | `DEF WORKF` | Start of the blank for the graphic, seen from the front | LG32-110-R5 p.105; LG32-113-R5 p.259 | **Open question:** a machine with two spindles is printed with `DEF WORKP` for the front in one place and for the side in another, so that word has no entry. |
+| [ ] | `PAINT` | Drawn piece of the blank, by its corners | LG32-110-R5 p.92-106; LG32-164-R8 p.131-148 | The number of corners (0, 3 or 4) and their places. The short form `PF` has no help text: it can be a variable. |
+| [ ] | `PAINTI` | Drawn piece of the blank, by corners from a reference point | LG32-110-R5 p.92-106; LG32-164-R8 p.131-148 | As `PAINT`, counted from a reference point. The short form `PI` has no help text. |
+| [ ] | `PAINTS`, `PS` | Rectangle of the blank | LG32-110-R5 p.92-106; LG32-164-R8 p.131-148; LG37-005-R4 p.257 | The corner words and the fill pattern. **Open question:** the manual gives `CL` the same meaning as `LC`, which cannot be right, so `PS CL` has no help text. |
+| [ ] | `PAINTP`, `PP` | Rectangle or triangle of the blank, with an angle code | LG32-164-R8 p.138-140 | The angle codes 0, 1 and 2. |
+| [ ] | `PAINTT`, `PT` | Tapered or rounded piece of the blank | LG32-164-R8 p.140, p.146 | The shapes `SS`, `LS`, `SD` and `LF`. |
+| [ ] | `DRAW` | Show the blank in the graphic | LG32-164-R8 p.142; LG32-163-R10 p.433 | The entry was there without a mark; the text is new. |
+| [ ] | `END` | End of a schedule program, or of the blank for the graphic | LG32-164-R8 p.142; LG37-005-R4 p.257 | The entry was there without a mark; the second meaning is new. |
 
 ### Sinumerik: added in the control help round (16)
 
@@ -558,7 +567,7 @@ File `heidenhain.json`, 75 entries (4 in [the section above](#older-klartext-tap
 
 ## Okuma
 
-File `okuma.json`, 62 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 2 [added on 2026-12-28](#okuma-added-on-2026-12-28-2)).
+File `okuma.json`, 71 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 11 [added on 2026-12-28](#okuma-added-on-2026-12-28-11)).
 
 ### Okuma: G codes (15)
 

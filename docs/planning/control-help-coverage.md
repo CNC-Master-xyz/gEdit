@@ -236,6 +236,7 @@ Manuals read: OSP-P300 programming manual (LG33-019-R22, 2020), OSP-P200 lathe p
 | Keyways `G190`, `G191`; fine and back boring `G296`, `G297` | `G190`, `G191` without words | no |
 | Subprograms `CALL`, `RTS`; modal call `MODIN`, `MODOUT` | yes | call and frame (new) |
 | Waits, overrides, barriers and cycle options (M codes) | most (17 new) | not applicable |
+| The blank for the graphic, `DEF WORK` to `END` | yes (new) | no |
 | Frame shift and rotation `G10`, `G11`, mirror `G62` | no | no |
 
 Gaps: LAP on the face as a template (the contour direction is only in the manual's figures), the

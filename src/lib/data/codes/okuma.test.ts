@@ -28,6 +28,7 @@ import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { validateProfile } from '$lib/core/profiles/validate';
+import { noMachine } from '$lib/core/machines/effective';
 import { numberClassOf } from '$lib/core/machines/numbers';
 import { t } from '$lib/i18n';
 import { loadCodeDb, type CodeDbProblem } from '$lib/core/codes/load';
@@ -37,6 +38,7 @@ import { resolveCodeDbFiles } from '$lib/core/codes/resolve';
 import type { CodeDb, CodeEntry, CodeParam } from '$lib/core/codes/types';
 import type { FeedUnit, Profile } from '$lib/core/profiles/types';
 import { ModalInterpreter } from '$lib/core/nc/modal';
+import { renumber } from '$lib/core/transforms/renumber';
 import { maskComments } from '$lib/core/nc/mask';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState } from '$lib/core/nc/types';
@@ -676,9 +678,12 @@ describe('B1: the lathe codes added from the manuals', () => {
       // G183 has the meaning of its L; G190 cuts on the side too, and G298 is new.
       // 5h-03: the cycles whose D, F, H, L and DA no longer take 0, or whose labels say what 0 does.
       // The lathe with a tool changer: G171, the M codes from M228 and TLID are new; G21, G24 and M6 say more.
+      // 5h-07: the blank for the graphic; DRAW and END have a new text.
+      'DEF WORK', 'DEF WORKF', 'DRAW', 'END',
       'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G34', 'G35', 'G41', 'G42', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76', 'G77', 'G78', 'G84', 'G85', 'G86', 'G87', 'G88', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G171', 'G178', 'G179', 'G181', 'G182', 'G183', 'G184', 'G189', 'G190', 'G224', 'G298', 'G313', 'G314', 'GOTO', 'IF',
       'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', ...range(160, 165, 'M'),
-      'M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'TLID',
+      'M228', 'M321', 'M323', 'M421', 'M423', 'M652',
+      'PAINT', 'PAINTI', 'PAINTP', 'PAINTS', 'PAINTT', 'TLID',
     ]);
     for (const e of ENTRIES.filter((row) => reviewOf(row) !== undefined)) expect(reviewOf(e), e.code).toBe('pending');
   });
@@ -1049,5 +1054,53 @@ describe('5h-03: a cycle word takes 0 only where 0 means something', () => {
       expect(label(code, 'L'), code).toMatch(/0 or left out: only at the end/);
       expect(label(code, 'LD'), code).toMatch(/0 or left out: L is the cut; without L too, in one go/);
     }
+  });
+});
+
+describe('5h-07: the blank for the graphic (DEF WORK to END)', () => {
+  const c = ctx('okuma-osp');
+  const tokens = (line: string) => tokenizeLine(line, c.cp).tokens.filter((token) => token.kind !== 'whitespace');
+  const help = (line: string, at: string) => hoverAt(line, line.indexOf(at), c.cp, c.db, t)?.markdown ?? '';
+
+  it('explains the words of the description, the short forms too', () => {
+    expect(help('DEF WORK', 'WORK')).toMatch(/END closes the description and DRAW shows it/);
+    expect(help('DEF WORKF [M]', 'DEF')).toMatch(/view from the front/);
+    expect(help('PAINTS LC,[0,0],[70,96],4', 'PAINTS')).toMatch(/Rectangle of the blank/);
+    for (const corner of ['LL', 'LC', 'LU', 'CU', 'RU', 'RC', 'RL']) {
+      expect(help(`PS ${corner},[0,0],[70,96],4`, 'PS'), corner).toMatch(/Rectangle of the blank/);
+    }
+    expect(help('PT LF,LC,[0,0],[120,120],[50,0]', 'PT')).toMatch(/Tapered or rounded piece/);
+    expect(help('PP LC,[0,0],[10,10],1', 'PP')).toMatch(/angle code/);
+    expect(help('END', 'END')).toMatch(/closes the description of the blank/);
+    expect(help('DRAW', 'DRAW')).toMatch(/It moves nothing/);
+  });
+
+  it('moves nothing, and every word of a drawing line is data', () => {
+    for (const code of ['PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT']) expect(entry(code).wordsAreData, code).toBe(true);
+    for (const code of ['DEF WORK', 'DEF WORKF', 'PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT', 'DRAW', 'END']) {
+      expect(entry(code).review, code).toBe('pending');
+      expect(entry(code).sets, code).toBeUndefined();
+      expect(entry(code).params, code).toBeUndefined();
+    }
+    // No address on the line has a value, so no command takes `LC` or `LL` for a radius.
+    for (const line of ['DEF WORK [M]', 'PS LC,[-100,0],[300,200],4', 'PAINTS LL,[0,0],[70,96],0', 'PT SD,LC,[70,0],[100,80],[10,10]']) {
+      expect(tokens(line).filter((token) => token.address !== undefined && token.kind === 'word' && token.valueText !== undefined), line).toEqual([]);
+    }
+  });
+
+  it('is not renumbered: only the block numbers in front change', () => {
+    const program = ['N1 DEF WORK', 'N2 PS LC,[0,0],[70,96],4', 'N3 PT LF,LC,[0,0],[120,120],[50,0]', 'N4 PF 3,[0,0],[10,5],[7,8]', 'N5 END', 'N6 G0 X60'];
+    const { lines } = renumber.run(program, {
+      cp: c.cp, codes: c.db, options: { start: 10, step: 10 }, firstLine: 1, document: program, machine: noMachine(c.cp.profile),
+    });
+    expect(lines).toEqual(program.map((line, i) => line.replace(/^N\d+/, `N${(i + 1) * 10}`)));
+  });
+
+  it('leaves a local variable with such a name a variable', () => {
+    for (const name of ['PS', 'PP', 'PT', 'PF', 'PI', 'LC', 'LL', 'RC', 'CU', 'SS', 'DEF', 'WORK']) {
+      expect(tokens(`${name}=5`)[0], name).toMatchObject({ kind: 'word', address: name, valueText: '5' });
+    }
+    expect(tokens('X=LC')[0]).toMatchObject({ kind: 'word', address: 'X' });
+    expect(tokens('CL=2')[0]).toMatchObject({ kind: 'word', address: 'CL' });
   });
 });
