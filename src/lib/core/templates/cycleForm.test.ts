@@ -758,7 +758,7 @@ describe('a new word whose address is written with = (5c-04)', () => {
     }
     for (const code of ['G73', 'G74']) {
       expect(edit(lathe, `${code} X40. Z-30. I5. K4. D3. F0.1`, { DA: '0.5' }), code).toEqual([`${code} X40. Z-30. I5. K4. D3. F0.1 DA=0.5`]);
-      expect(insert(lathe, code, { X: '40.', Z: '-30.', DA: '0.5' }), code).toEqual([`${code} X40. Z-30. DA=0.5`]);
+      expect(insert(lathe, code, { X: '40.', Z: '-30.', D: '3.', DA: '0.5' }), code).toEqual([`${code} X40. Z-30. D3. DA=0.5`]);
     }
   });
 
