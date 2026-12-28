@@ -11,9 +11,8 @@
 // Close Split (`contrib/splitView.ts`) closes the view. No key: the usual split keys need AltGr on
 // the owner's Swiss German keyboard (Phase 4 plan §5 P4e decision 13).
 
-import Columns3 from 'lucide-svelte/icons/columns-3';
+import Columns3 from '@lucide/svelte/icons/columns-3';
 import ChannelViewBar from '$lib/components/editor/ChannelViewBar.svelte';
-import { asIcon } from '$lib/app/icons';
 import { dialogs } from '$lib/app/dialogs';
 import { files } from '$lib/app/fileOps';
 import { status } from '$lib/app/status';
@@ -77,7 +76,7 @@ export default {
       id: 'channels.sideBySide',
       title: 'channelPanes.sideBySide',
       category: 'channelPanes.category',
-      icon: asIcon(Columns3),
+      icon: Columns3,
       global: true,
       enabled: offered,
       run: () => sideBySide(),

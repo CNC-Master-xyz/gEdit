@@ -19,13 +19,12 @@
 // `TransformService` takes its scope from the selection, so the selection is collapsed
 // to a caret first, and the question says so when there was one.
 
-import CaseSensitive from 'lucide-svelte/icons/case-sensitive';
-import FoldHorizontal from 'lucide-svelte/icons/fold-horizontal';
-import ListMinus from 'lucide-svelte/icons/list-minus';
-import MessageSquareOff from 'lucide-svelte/icons/message-square-off';
-import UnfoldHorizontal from 'lucide-svelte/icons/unfold-horizontal';
+import CaseSensitive from '@lucide/svelte/icons/case-sensitive';
+import FoldHorizontal from '@lucide/svelte/icons/fold-horizontal';
+import ListMinus from '@lucide/svelte/icons/list-minus';
+import MessageSquareOff from '@lucide/svelte/icons/message-square-off';
+import UnfoldHorizontal from '@lucide/svelte/icons/unfold-horizontal';
 import { dialogs } from '$lib/app/dialogs';
-import { asIcon } from '$lib/app/icons';
 import { commands } from '$lib/app/registry/commands';
 import { transforms } from '$lib/app/transforms';
 import { transformScope } from '$lib/core/transforms/scope';
@@ -88,7 +87,7 @@ export default {
       id: 'nc.insertSpaces',
       title: 'ncCleanup.insertSpaces.title',
       category: 'ncCleanup.category',
-      icon: asIcon(UnfoldHorizontal),
+      icon: UnfoldHorizontal,
       enabled: hasDocument,
       run: (context) => run(insertSpaces, context),
     },
@@ -96,7 +95,7 @@ export default {
       id: 'nc.removeSpaces',
       title: 'ncCleanup.removeSpaces.title',
       category: 'ncCleanup.category',
-      icon: asIcon(FoldHorizontal),
+      icon: FoldHorizontal,
       enabled: hasDocument,
       run: (context) => run(removeSpaces, context),
     },
@@ -104,7 +103,7 @@ export default {
       id: 'nc.removeEmptyLines',
       title: 'ncCleanup.removeEmptyLines.title',
       category: 'ncCleanup.category',
-      icon: asIcon(ListMinus),
+      icon: ListMinus,
       enabled: hasDocument,
       run: (context) => run(removeEmptyLines, context),
     },
@@ -112,7 +111,7 @@ export default {
       id: 'nc.removeComments',
       title: 'ncCleanup.removeComments.title',
       category: 'ncCleanup.category',
-      icon: asIcon(MessageSquareOff),
+      icon: MessageSquareOff,
       enabled: hasDocument,
       run: (context) => run(removeComments, context),
     },
@@ -120,7 +119,7 @@ export default {
       id: 'nc.convertCase',
       title: 'ncCleanup.convertCase.title',
       category: 'ncCleanup.category',
-      icon: asIcon(CaseSensitive),
+      icon: CaseSensitive,
       enabled: hasDocument,
       run: (context) => run(convertCase, context),
     },

@@ -19,21 +19,21 @@
 //
 // Future additions to the Backplot go to this tab: add a command here and a ribbon entry.
 
-import ArrowUpRight from 'lucide-svelte/icons/arrow-up-right';
-import Box from 'lucide-svelte/icons/box';
-import CircleDot from 'lucide-svelte/icons/circle-dot';
-import Cuboid from 'lucide-svelte/icons/cuboid';
-import Maximize from 'lucide-svelte/icons/maximize';
-import MoveUpRight from 'lucide-svelte/icons/move-up-right';
-import PanelRight from 'lucide-svelte/icons/panel-right';
-import PanelTop from 'lucide-svelte/icons/panel-top';
-import RectangleHorizontal from 'lucide-svelte/icons/rectangle-horizontal';
-import RefreshCw from 'lucide-svelte/icons/refresh-cw';
-import Ruler from 'lucide-svelte/icons/ruler';
-import Spline from 'lucide-svelte/icons/spline';
+import type { Component } from 'svelte';
+import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+import Box from '@lucide/svelte/icons/box';
+import CircleDot from '@lucide/svelte/icons/circle-dot';
+import Cuboid from '@lucide/svelte/icons/cuboid';
+import Maximize from '@lucide/svelte/icons/maximize';
+import MoveUpRight from '@lucide/svelte/icons/move-up-right';
+import PanelRight from '@lucide/svelte/icons/panel-right';
+import PanelTop from '@lucide/svelte/icons/panel-top';
+import RectangleHorizontal from '@lucide/svelte/icons/rectangle-horizontal';
+import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+import Ruler from '@lucide/svelte/icons/ruler';
+import Spline from '@lucide/svelte/icons/spline';
 import { derived, get } from 'svelte/store';
 import { backplot } from '$lib/app/backplot';
-import { asIcon } from '$lib/app/icons';
 import { notifyContextChanged } from '$lib/app/registry/commands';
 import { panels } from '$lib/app/registry/panels';
 import BackplotPanel from '$lib/components/panels/BackplotPanel.svelte';
@@ -96,11 +96,11 @@ function flip(key: 'rapids' | 'points' | 'vectors' | 'caliper'): void {
 }
 
 /** A command of the Backplot tab: category Backplot, no key, enabled by `enabled`. */
-function command(id: string, title: string, icon: Parameters<typeof asIcon>[0], enabled: () => boolean, run: () => void): CommandDef {
-  return { id, title, category: 'backplot.category', icon: asIcon(icon), enabled, run };
+function command(id: string, title: string, icon: Component, enabled: () => boolean, run: () => void): CommandDef {
+  return { id, title, category: 'backplot.category', icon: icon, enabled, run };
 }
 
-const view = (id: string, title: string, icon: Parameters<typeof asIcon>[0], which: StandardView): CommandDef =>
+const view = (id: string, title: string, icon: Component, which: StandardView): CommandDef =>
   command(id, title, icon, on3d, () => backplot.requestView(which));
 
 /** What decides which of the tab's buttons are enabled, so a change of it re-reads them. */
@@ -123,7 +123,7 @@ export default {
       id: 'view.toggleBackplot',
       title: 'backplot.toggle',
       category: 'view.category',
-      icon: asIcon(Spline),
+      icon: Spline,
       global: true,
       run: () => toggleBackplot(),
     },
@@ -131,7 +131,7 @@ export default {
       id: 'backplot.refresh',
       title: 'backplot.command.refresh',
       category: 'backplot.category',
-      icon: asIcon(RefreshCw),
+      icon: RefreshCw,
       enabled: (c) =>
         c.activeDocId !== null && isNcDocumentPath(docs.get(c.activeDocId)?.path) && get(backplot.state).status !== 'computing',
       run: () => updatePlot(),

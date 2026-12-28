@@ -86,11 +86,11 @@ tests/runtime/suite.sh tests/runtime/suites/m0.txt   # run a suite and print the
 
 ## On a hosted runner
 
-`harness.yml` runs `sync.sh` and then `suite.sh tests/runtime/suites/{m{0..12},rp,m13,p3a,p3b,b1,p4a,p4b,p4c,p4d,p4e,p4f,p4g,p4h}.txt` on `macos-15`
-(150 minute limit since P4a; it was 45: `p4-perf` runs five scripts on 300,000 lines, about 100 minutes for the job, see the comment in `harness.yml`; its P4e sections D to F add about ten minutes of key presses and three programs opened), always uploads `$GEDIT_RH_DIR/out`, the app logs and the sync logs, and
+`harness.yml` runs `sync.sh`, `clippy.sh`, `rust-tests.sh` and then `suite.sh tests/runtime/suites/{m{0..12},rp,m13,p3a,p3b,b1,p4a,p4b,p4c,p4d,p4e,p4f,p4g,p4h}.txt` on `macos-15`
+(limit 120 minutes; the whole suite took 58 on 2026-12-11, run 48685667519, 190 passed; see the comment in `harness.yml`), always uploads `$GEDIT_RH_DIR/out`, the app logs and the sync logs, and
 caches the build directory. A run started by hand can be limited to some scenarios or suites (the
 `scenarios` input: space-separated names, scenario names and/or suite names such as `p4e`, letters, digits, `.`, `_`, `-` only;
-empty runs the whole list as a push to `main` does), for the answer on one change without the whole 100 minutes:
+empty runs the whole list as a push to `main` does), for the answer on one change without the whole hour:
 
 ```sh
 gh workflow run harness.yml --ref <branch> -f scenarios="p4-compare"
@@ -165,7 +165,7 @@ The Phase 4 criteria that the running app proves (`suites/p4a.txt`, plan `docs/p
 | X19 to X22 Translate, Rotate and Mirror from the Tools tab's Built-in Commands on the goldens of `tests/fixtures/scripts/{translate,rotate,mirror}`: the form, the golden's text, message and findings, one undo; a refused run that changes nothing and lists every refused block in Results | `p4-geometry` |
 | X34 (geometry) the three scripts on a 300,000-line program, and rotate and mirror at 30 degrees on an arc-heavy one, within the 900 s of their timeout (a target of 450 s on the development Mac), the result compared line by line, one undo; never retried | `p4-perf` |
 
-The Phase 4 criteria of P4c "Typing help and bookmarks" that the running app proves (`suites/p4c.txt`, plan `docs/planning/phase-4-implementation.md` §2.2 and §6.5; none of them has been run on a runner yet). The programs are `tests/fixtures/p4c/harness/` (its README lists the lines the checks rely on, `tests/unit/p4cHarnessFixtures.test.ts` holds the expected texts to what the core says for them). No scenario opens a system dialog: `h.app.ctx.print.setPrintFunction` is a stub and the save and open dialogs are the harness's queued answers.
+The Phase 4 criteria of P4c "Typing help and bookmarks" that the running app proves (`suites/p4c.txt`, plan `docs/planning/phase-4-implementation.md` §2.2 and §6.5). The programs are `tests/fixtures/p4c/harness/` (its README lists the lines the checks rely on, `tests/unit/p4cHarnessFixtures.test.ts` holds the expected texts to what the core says for them). No scenario opens a system dialog: `h.app.ctx.print.setPrintFunction` is a stub and the save and open dialogs are the harness's queued answers.
 
 | Criterion | Scenario |
 |---|---|
@@ -174,7 +174,7 @@ The Phase 4 criteria of P4c "Typing help and bookmarks" that the running app pro
 | X27 (bookmarks) named bookmarks across a restart: a tab nobody has shown is listed from its waiting memo, a click shows it and jumps, a delete changes the memo | `p4-comfort-names-1`, `p4-comfort-names-2` |
 | X27 (ranges, files, print) Select and Delete Block Range (the form's refusals, the remembered kind, a block with continuation lines whole, one undo), Insert File and Append File (placement, at line 1 below the leading `%` and the program start, Append before the closing `%` or `END PGM`, selected lines, the program-end and tape-end warnings, the file's `%` lines left out, a program start where blocks follow, Klartext renumbering as one undo, the refusals), Print (Mod+P, the view's pages, rows, colours and numbers, a selection, the 20,000-line limit, the view removed at `afterprint`, at the next print and with the document) and Export as HTML (the stubbed save dialog, escaping, one section per page) | `p4-comfort` (E, F, G, H) |
 
-The scenarios of P4f "Folders, files from the system and channel files" (`suites/p4f.txt`, plan `docs/planning/phase-4-implementation.md` §5 P4f and §6.8; none of them has been run on a runner yet): `gh workflow run harness.yml --ref <branch> -f scenarios="p4f"` runs the suite.
+The scenarios of P4f "Folders, files from the system and channel files" (`suites/p4f.txt`, plan `docs/planning/phase-4-implementation.md` §5 P4f and §6.8): `gh workflow run harness.yml --ref <branch> -f scenarios="p4f"` runs the suite.
 
 | Rule | Scenario |
 |---|---|
@@ -185,7 +185,7 @@ The scenarios of P4f "Folders, files from the system and channel files" (`suites
 | the check follows jumps (inside IF, over an IF block, a counted REPEAT, a forward GOTO, into a subprogram) | `p4f-flow` |
 | the Siemens job list and the path-1 file name | `p4f-joblist`, `p4f-siblings` |
 
-The scenarios of P4g "Settings, keys and packages" (`suites/p4g.txt`, plan `docs/planning/phase-4-implementation.md` §5 P4g and §6.9; none of them has been run on a runner yet): `gh workflow run harness.yml --ref <branch> -f scenarios="p4g"` runs the suite. A second message set does not ship (owner answer Q4-18), so the switch to another language and the fall back from a broken set are held by the unit tests only.
+The scenarios of P4g "Settings, keys and packages" (`suites/p4g.txt`, plan `docs/planning/phase-4-implementation.md` §5 P4g and §6.9): `gh workflow run harness.yml --ref <branch> -f scenarios="p4g"` runs the suite. A second message set does not ship (owner answer Q4-18), so the switch to another language and the fall back from a broken set are held by the unit tests only.
 
 | Rule | Scenario |
 |---|---|
@@ -196,7 +196,7 @@ The scenarios of P4g "Settings, keys and packages" (`suites/p4g.txt`, plan `docs
 | settings search: focus, finding, at most 20, Enter, Escape, the arrow down, a click, a page by its heading | `p4g-settings` |
 | language: a tag with no message set behind it, a value that is no tag | `p4g-language`, `p4g-language-bad` |
 
-The scenarios of P4h "Profiles and machines" (`suites/p4h.txt`, plan `docs/planning/phase-4-implementation.md` §5 P4h and §6.10; none of them has been run on a runner yet): `gh workflow run harness.yml --ref <branch> -f scenarios="p4h"` runs the suite.
+The scenarios of P4h "Profiles and machines" (`suites/p4h.txt`, plan `docs/planning/phase-4-implementation.md` §5 P4h and §6.10): `gh workflow run harness.yml --ref <branch> -f scenarios="p4h"` runs the suite.
 
 | Rule | Scenario |
 |---|---|
@@ -207,7 +207,7 @@ The scenarios of P4h "Profiles and machines" (`suites/p4h.txt`, plan `docs/plann
 | the machine form's table Numbers (presets, inch step, Custom) | `p4-machines-numbers` |
 | Siemens extra axes and builder codes, and Translate's row for a linear extra axis | `p4-machines-axes` |
 
-The Phase 4 criteria of P4e "Side by side" that the running app proves (`suites/p4e.txt`, plan `docs/planning/phase-4-implementation.md` §2.2 and §5 P4e; the three `p4-perf` rows at the end stay in `suites/p4a.txt`, with the rest of that scenario, and have not been run on a runner yet):
+The Phase 4 criteria of P4e "Side by side" that the running app proves (`suites/p4e.txt`, plan `docs/planning/phase-4-implementation.md` §2.2 and §5 P4e; the three `p4-perf` rows at the end stay in `suites/p4a.txt`, with the rest of that scenario):
 
 | Criterion | Scenario |
 |---|---|
@@ -236,7 +236,7 @@ The Phase 4 criteria of P4d "Renumber, all of it" that the running app proves (`
 | P4.19 the references across programs: `M99 P` into the one program that calls this one (also through a packed `M98 P21010`, a program name, a macro call and the local call `M98 Q`), the questions asked for two callers, no caller and a program in the file twice with their reasons as rows, the kept row of `M98 P Q`, Continue and Cancel | `p4-renumber` (section D), `m6-lathe-renumber` (part B) |
 | P4.20 references in other open documents: the list after a renumber (a row per reference with its own document and line, another dialect's document left out, a click on a row), Update References in Other Documents (one question, one undo step per document, the reference that is never rewritten left), all or nothing (a changed document, a locked one, Cancel, a closed one) and the enabled state of the command and its ribbon button | `p4-renumber-others` |
 
-The v1.2.0 harness batch (BL-harness) closed gaps on the paths that can lose work, all in `suites/m1.txt` and the scenarios they belong to; none of them has been run on a runner yet:
+The v1.2.0 harness batch (BL-harness) closed gaps on the paths that can lose work, all in `suites/m1.txt` and the scenarios they belong to:
 
 | What | Where |
 |---|---|
@@ -488,10 +488,12 @@ defaults:
   off (an occluded page stops drawing) and shows it.
 - `harness.rs` is compiled only inside the patched copy, so `cargo fmt` and `clippy` in
   `src-tauri/` never see it. Run `rustfmt --edition 2021 tests/runtime/harness/harness.rs`
-  after editing it; CI checks the formatting.
+  after editing it; CI checks the formatting. After a sync, `tests/runtime/clippy.sh` lints
+  it and `tests/runtime/rust-tests.sh` runs its unit tests (the scratch-path guard among
+  them); the Harness workflow does both before the suite.
 - The Node side is in `harness/`: `core.mjs` (paths, the run lock, finding scenarios,
   bundling the page script, running one scenario and judging it), `run.mjs`, `suite.mjs`,
-  `sync.mjs` and `patch.mjs` (what `sync.sh` changes in `tauri.conf.json`). The three `.sh` files only start them.
+  `sync.mjs` and `patch.mjs` (what `sync.sh` changes in `tauri.conf.json`). `clippy.mjs` and `rust-tests.mjs` check `harness.rs`. The `.sh` files only start them.
 - `lib/` is the page side: `index.js` is what a scenario file imports (`scenario()`), the
   recorder installs at document start, `api.js` builds `h`, `keys.js` turns key specs into
   native events, and `runner.js` runs the scenario and reports.

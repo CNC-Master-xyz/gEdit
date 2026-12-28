@@ -24,14 +24,13 @@
 //
 // Channel names are the machine's own text and stay untranslated (README rule 3).
 
-import ArrowLeftRight from 'lucide-svelte/icons/arrow-left-right';
-import Columns2 from 'lucide-svelte/icons/columns-2';
-import Hourglass from 'lucide-svelte/icons/hourglass';
-import Merge from 'lucide-svelte/icons/merge';
-import Save from 'lucide-svelte/icons/save';
-import Split from 'lucide-svelte/icons/split';
+import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+import Columns2 from '@lucide/svelte/icons/columns-2';
+import Hourglass from '@lucide/svelte/icons/hourglass';
+import Merge from '@lucide/svelte/icons/merge';
+import Save from '@lucide/svelte/icons/save';
+import Split from '@lucide/svelte/icons/split';
 import ChannelStatus from '$lib/components/status/ChannelStatus.svelte';
-import { asIcon } from '$lib/app/icons';
 import { dialogs } from '$lib/app/dialogs';
 import { files } from '$lib/app/fileOps';
 import { modals } from '$lib/app/modals';
@@ -847,7 +846,7 @@ export default {
       id: 'channels.nextSyncPoint',
       title: 'channels.nextSyncPoint',
       category: 'channels.category',
-      icon: asIcon(Hourglass),
+      icon: Hourglass,
       keys: 'Alt+F7',
       global: true,
       enabled: hasDocument,
@@ -857,7 +856,7 @@ export default {
       id: 'channels.prevSyncPoint',
       title: 'channels.prevSyncPoint',
       category: 'channels.category',
-      icon: asIcon(Hourglass),
+      icon: Hourglass,
       keys: 'Shift+Alt+F7',
       global: true,
       enabled: hasDocument,
@@ -867,7 +866,7 @@ export default {
       id: 'channels.gotoPartner',
       title: 'channels.gotoPartner',
       category: 'channels.category',
-      icon: asIcon(ArrowLeftRight),
+      icon: ArrowLeftRight,
       keys: 'Mod+Alt+P',
       global: true,
       enabled: hasDocument,
@@ -893,7 +892,7 @@ export default {
       id: 'channels.checkSync',
       title: 'channels.checkSync',
       category: 'channels.category',
-      icon: asIcon(Hourglass),
+      icon: Hourglass,
       global: true,
       enabled: hasDocument,
       run: () => checkSync(),
@@ -902,7 +901,7 @@ export default {
       id: 'channels.splitToDocuments',
       title: 'channels.splitToDocuments',
       category: 'channels.category',
-      icon: asIcon(Split),
+      icon: Split,
       global: true,
       enabled: (c) => c.activeDocId !== null && channels.forDoc(c.activeDocId).layout === 'single-file',
       run: () => splitToDocuments(),
@@ -911,7 +910,7 @@ export default {
       id: 'channels.mergeBack',
       title: 'channels.mergeBack',
       category: 'channels.category',
-      icon: asIcon(Merge),
+      icon: Merge,
       global: true,
       enabled: (c) => c.activeDocId !== null && splitRecords.forDoc(c.activeDocId).length > 0,
       run: () => {
@@ -934,7 +933,7 @@ export default {
       id: 'channels.saveChannelFiles',
       title: 'channelScope.saveFiles',
       category: 'channels.category',
-      icon: asIcon(Save),
+      icon: Save,
       global: true,
       enabled: (c) => c.activeDocId !== null && splitRecords.forDoc(c.activeDocId).length > 0,
       run: () => {
@@ -955,7 +954,7 @@ export default {
       id: 'channels.testOnDocument',
       title: 'channels.testOnDocument',
       category: 'channels.category',
-      icon: asIcon(Columns2),
+      icon: Columns2,
       global: true,
       enabled: hasDocument,
       run: () => testOnDocument(),

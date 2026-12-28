@@ -20,10 +20,9 @@
 // A form that does not parse is asked again with what was typed, so a slip in a regex
 // costs one correction and not the whole form.
 
-import Replace from 'lucide-svelte/icons/replace';
-import ScanSearch from 'lucide-svelte/icons/scan-search';
-import Search from 'lucide-svelte/icons/search';
-import { asIcon } from '$lib/app/icons';
+import Replace from '@lucide/svelte/icons/replace';
+import ScanSearch from '@lucide/svelte/icons/scan-search';
+import Search from '@lucide/svelte/icons/search';
 import { modals } from '$lib/app/modals';
 import { status } from '$lib/app/status';
 import { transforms } from '$lib/app/transforms';
@@ -302,7 +301,7 @@ export default {
       id: 'search.findAll',
       title: 'search.findAll',
       category: 'search.category',
-      icon: asIcon(Search),
+      icon: Search,
       keys: 'Mod+Shift+F',
       global: true,
       enabled: hasDocument,
@@ -312,7 +311,7 @@ export default {
       id: 'search.replace',
       title: 'search.replace',
       category: 'search.category',
-      icon: asIcon(Replace),
+      icon: Replace,
       enabled: hasDocument,
       run: replaceAll,
     },
@@ -320,7 +319,7 @@ export default {
       id: 'search.wholeAddressInFind',
       title: 'search.wholeAddressInFind',
       category: 'search.category',
-      icon: asIcon(ScanSearch),
+      icon: ScanSearch,
       enabled: hasDocument,
       run: wholeAddressInFind,
     },

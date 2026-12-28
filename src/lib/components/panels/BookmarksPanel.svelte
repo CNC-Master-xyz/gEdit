@@ -179,8 +179,8 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import Pencil from 'lucide-svelte/icons/pencil';
-  import X from 'lucide-svelte/icons/x';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import X from '@lucide/svelte/icons/x';
   import { dialogs } from '$lib/app/dialogs';
   import { commands } from '$lib/app/registry/commands';
   import { status } from '$lib/app/status';

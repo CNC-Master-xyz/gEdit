@@ -19,9 +19,8 @@
 // `available()` answers with the reason, which the status bar shows. A disabled button
 // with no explanation would leave the user guessing why.
 
-import ListOrdered from 'lucide-svelte/icons/list-ordered';
-import ListX from 'lucide-svelte/icons/list-x';
-import { asIcon } from '$lib/app/icons';
+import ListOrdered from '@lucide/svelte/icons/list-ordered';
+import ListX from '@lucide/svelte/icons/list-x';
 import { transforms } from '$lib/app/transforms';
 import { removeBlockNumbers } from '$lib/core/transforms/removeBlockNumbers';
 import { renumber } from '$lib/core/transforms/renumber';
@@ -40,7 +39,7 @@ export default {
       id: 'nc.renumber',
       title: 'ncNumbering.renumber.title',
       category: 'ncNumbering.category',
-      icon: asIcon(ListOrdered),
+      icon: ListOrdered,
       global: true,
       enabled: hasDocument,
       // P4d (plan §6.6 rule 11): the references from the other open documents are listed
@@ -54,7 +53,7 @@ export default {
       id: 'nc.removeBlockNumbers',
       title: 'ncNumbering.removeBlockNumbers.title',
       category: 'ncNumbering.category',
-      icon: asIcon(ListX),
+      icon: ListX,
       global: true,
       enabled: hasDocument,
       run: () => transforms.run(removeBlockNumbers),
