@@ -475,7 +475,8 @@ hold everything it needs, and a `label` is required. gEdit lists every change of
 sets pitchFeed to false ("fanuc-lathe" has true); scale feed will scale its F like a feed*. An
 entry for a code the database does not have is a new code and needs its `label`. A set of
 your own can also list codes of its parent that its control does not have in a `remove` list,
-the way the built-in lathe set does for the mill's drilling cycles.
+the way the built-in lathe set does for the mill's drilling cycles, and templates of its parent
+by their id in a `removeTemplates` list.
 
 #### Cycles written in two blocks
 

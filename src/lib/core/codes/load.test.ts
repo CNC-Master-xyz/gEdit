@@ -1532,4 +1532,10 @@ describe('P4.39b: the loader agrees with schemas/codes.schema.json', () => {
     expect(load({ dialect: 'x', version: 1, codes: [], remove: ['G81', 5, ' '] }).problems.map((p) => p.path)).toEqual(['remove[1]', 'remove[2]']);
     expect(load({ dialect: 'x', version: 1, codes: [], remove: ['G81', 'G82'] }).problems).toEqual([]);
   });
+
+  it('5h-06: reports a removeTemplates list it cannot read; a good one says nothing', () => {
+    expect(load({ dialect: 'x', version: 1, codes: [], removeTemplates: 'drill' }).problems.map((p) => p.path)).toEqual(['removeTemplates']);
+    expect(load({ dialect: 'x', version: 1, codes: [], removeTemplates: ['drill', 5] }).problems.map((p) => p.path)).toEqual(['removeTemplates[1]']);
+    expect(load({ dialect: 'x', version: 1, codes: [], removeTemplates: ['drill'] }).problems).toEqual([]);
+  });
 });

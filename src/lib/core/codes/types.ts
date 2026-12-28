@@ -1012,7 +1012,7 @@ export interface CodeEntry {
  * the files themselves are read as untyped JSON).
  *
  * A file may name a parent dialect with `extends` and list parent codes it does not have in
- * `remove`. The child's entries **replace** the parent's by normalized code — the whole entry,
+ * `remove`, and parent templates in `removeTemplates` by id. The child's entries **replace** the parent's by normalized code — the whole entry,
  * not a field merge, because a reviewer has to be able to read one entry and know what it says.
  * Addresses override by letter, and aliases are re-checked after the merge.
  */

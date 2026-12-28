@@ -41,6 +41,17 @@
         "pattern": "\\S"
       }
     },
+    "removeTemplates": {
+      "title": "Templates to remove",
+      "description": "Templates of the extended database this one does not have, by their id, for example [\"cylindrical\"].",
+      "type": "array",
+      "items": {
+        "title": "Template id",
+        "description": "The id of one template to remove.",
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
     "addresses": {
       "title": "Addresses",
       "description": "What each address means, by its letter, for example { \"X\": { \"label\": \"X axis\" } }.",

@@ -116,6 +116,8 @@ const CASES: Case[] = [
   { name: 'a new database that extends nothing', rule: 'code-db-exists', patch: (f) => void delete f.extends },
   { name: 'remove written as text', rule: 'schema', patch: (f) => void (f.remove = 'G89') },
   { name: 'remove with a number', rule: 'schema', patch: (f) => void (f.remove = [89]) },
+  { name: 'removeTemplates written as text', rule: 'schema', patch: (f) => void (f.removeTemplates = 'drill') },
+  { name: 'removeTemplates with a number', rule: 'schema', patch: (f) => void (f.removeTemplates = [5]) },
   { name: 'codes as an object', rule: 'schema', patch: (f) => void (f.codes = {}) },
   { name: 'addresses as a list', rule: 'schema', patch: (f) => void (f.addresses = []) },
   { name: 'an address without a name', rule: 'schema', patch: (f) => void ((f.addresses as Json)[' '] = { label: 'Blank' }) },
@@ -513,7 +515,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
       'uppercase', 'comment', 'maxLength', 'charset', 'unit', 'remember', 'formula', 'hidden',
     ];
     const paths = [
-      ...['$schema', 'dialect', 'version', 'extends', 'remove', 'addresses', 'codes', 'templates'],
+      ...['$schema', 'dialect', 'version', 'extends', 'remove', 'removeTemplates', 'addresses', 'codes', 'templates'],
       'addresses.X.label',
       'addresses.X.description',
       ...ENTRY.map((m) => `codes.[].${m}`),
