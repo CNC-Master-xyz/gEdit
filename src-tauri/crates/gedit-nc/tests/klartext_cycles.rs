@@ -139,9 +139,17 @@ fn probes() -> Vec<(&'static str, Json)> {
 
 const CYLINDER: &str = "Q1=-10 Q3=+0 Q6=2 Q10=3 Q11=100 Q12=350 Q16=25 Q17=0";
 
-/// The cycles that run at the next call, with the words the control writes; the ones without words
-/// are only named by their entry.
-const CALLED: [(&str, &str); 15] = [
+/// The cycles that run at the next call, with the words the control writes.
+const CALLED: [(&str, &str); 18] = [
+    // iTNC 530 cycle manual 670388-12, p. 264, 267-268.
+    (
+        "CYCL DEF 230",
+        "Q225=-20 Q226=+4 Q227=+1 Q218=90 Q219=60 Q240=12 Q206=200 Q207=700 Q209=300 Q200=3",
+    ),
+    (
+        "CYCL DEF 231",
+        "Q225=+2 Q226=+3 Q227=-4 Q228=+80 Q229=+6 Q230=-1 Q231=+8 Q232=+70 Q233=+9 Q234=+75 Q235=+72 Q236=+11 Q240=30 Q207=700",
+    ),
     ("CYCL DEF 27", CYLINDER),
     (
         "CYCL DEF 28",
@@ -172,15 +180,34 @@ const CALLED: [(&str, &str); 15] = [
         "CYCL DEF 276",
         "Q1=-20 Q3=+0 Q7=+50 Q10=-5 Q11=150 Q12=500 Q15=+1 Q18=0 Q446=0.01 Q447=10 Q448=2",
     ),
-    ("CYCL DEF 286", "Q215=0 Q200=2 Q260=+100"),
-    ("CYCL DEF 287", "Q240=0 Q200=2 Q260=+100"),
+    (
+        "CYCL DEF 286",
+        "Q215=0 Q200=2 Q260=+100 Q545=0 Q546=0 Q547=0 Q550=1 Q533=0 Q530=2 Q253=750 Q553=10 Q554=0 Q548=0 Q463=1 Q488=0.3 Q478=0.3 Q483=0.4 Q505=0.2 Q549=0",
+    ),
+    (
+        "CYCL DEF 287",
+        "Q240=0 Q584=+1 Q585=+999 Q200=2 Q260=+100 Q545=0 Q546=0 Q547=0 Q550=1 Q533=0 Q530=2 Q253=750 Q586=1 Q587=0.1 Q588=0.2 Q589=0.05 Q580=0.2",
+    ),
     (
         "CYCL DEF 292",
         "Q560=1 Q336=0 Q546=3 Q529=0 Q221=0 Q441=0.5 Q449=2000 Q491=+15 Q357=2 Q445=+50",
     ),
-    ("CYCL DEF 810", "Q215=0 Q460=2 Q499=0"),
-    ("CYCL DEF 862", "Q215=0 Q460=2 Q493=+50 Q494=-10"),
-    ("CYCL DEF 880", "Q215=0 Q260=+100 Q553=10"),
+    (
+        "CYCL DEF 810",
+        "Q215=0 Q460=2 Q499=0 Q463=1 Q478=0.3 Q483=0.4 Q484=+0.2 Q505=0.2 Q487=1 Q488=+0 Q479=0 Q480=+0 Q482=+0 Q506=0",
+    ),
+    (
+        "CYCL DEF 831",
+        "Q471=0 Q460=2 Q491=+75 Q472=+2 Q473=+0 Q492=+0 Q494=-20 Q474=+0 Q463=1 Q467=+30 Q468=0 Q470=+0 Q475=1 Q476=1",
+    ),
+    (
+        "CYCL DEF 862",
+        "Q215=0 Q460=2 Q491=+75 Q492=+0 Q493=+50 Q494=-20 Q495=+5 Q501=1 Q502=0.5 Q500=1.5 Q496=+5 Q503=1 Q504=0.5 Q478=0.3 Q483=0.4 Q484=+0.2 Q505=0.2 Q463=1 Q510=0.8 Q511=100 Q462=0 Q211=3",
+    ),
+    (
+        "CYCL DEF 880",
+        "Q215=0 Q540=0 Q541=20 Q542=0 Q543=0.1 Q544=+0 Q545=+0 Q546=3 Q547=+0 Q550=1 Q533=0 Q530=2 Q253=750 Q260=+100 Q553=10 Q551=+0 Q552=-10 Q463=1 Q460=2 Q488=+0 Q478=0.3 Q483=0.4 Q505=0.2",
+    ),
 ];
 const OCM_DATA: (&str, &str) = (
     "CYCL DEF 271",
@@ -329,6 +356,83 @@ fn the_levels_of_the_ocm_data_move_with_z() {
             "{line} is not in\n{}",
             answer.text
         );
+    }
+}
+
+/// p. 547-567: 830 to 832 cut a thread, so a speed scaled for them is said on their block (5h-33).
+/// Before, Scale Spindle Speeds passed them without a word.
+#[test]
+fn a_speed_scaled_for_a_turned_thread_is_said() {
+    let klartext = Klartext::new();
+    let half = object(&[("percent", Json::Int(50))]);
+    for code in ["CYCL DEF 830", "CYCL DEF 831", "CYCL DEF 832"] {
+        let (program, next) = program((code, "Q471=0 Q460=2 Q472=+2"), &CALLS);
+        let answer = klartext.run("scale_speed", &half, &program, None);
+        assert!(blocks(&answer, next).contains(&FIRST), "{code}");
+    }
+}
+
+/// Cycle 30 of the iTNC 530 (670388-12 p. 261-262): X, Y and Z of its sub-blocks are the area to be
+/// milled. The transformations leave the program, and since the cycle has an entry they name the
+/// call too (5h-33).
+#[test]
+fn cycle_30_is_left_with_its_call() {
+    let new = Klartext::new();
+    let old = Klartext::new().without("CYCL DEF 30");
+    let program: Vec<String> = [
+        "BEGIN PGM T MM",
+        "TOOL CALL 5 Z S3000 F500",
+        "L Z+100 R0 FMAX M3",
+        "L X+0 Y+0 R0 FMAX",
+        "CYCL DEF 30.0 3-D DATA",
+        "CYCL DEF 30.1 PGM DIGIT.: SHAPE.H",
+        "CYCL DEF 30.2 X+0 Y+0 Z-15",
+        "CYCL DEF 30.3 X+80 Y+60 Z+0",
+        "CYCL DEF 30.4 ABST 3",
+        "CYCL DEF 30.5 ZUSTLG -4 F120",
+        "CYCL DEF 30.6 F400 M8",
+        "CYCL CALL",
+        "L Z+100 R0 FMAX",
+        "M30",
+        "END PGM T MM",
+    ]
+    .iter()
+    .map(|line| line.to_string())
+    .collect();
+    let call = 12;
+    for from in [None, Some(5), Some(call), Some(call + 1)] {
+        for (command, params) in probes() {
+            let was = old.run(command, &params, &program, from).spoken;
+            let is = new.run(command, &params, &program, from).spoken;
+            let quiet: Vec<&usize> = was.iter().filter(|line| !is.contains(line)).collect();
+            assert!(quiet.is_empty(), "{command} from {from:?}: {quiet:?}");
+        }
+    }
+    let translate = object(&[("dx", Json::Int(5))]);
+    let answer = new.run("translate", &translate, &program, None);
+    assert_eq!(answer.text, program.join("\n"));
+    for line in 5..=call {
+        assert!(answer.spoken.contains(&line), "{line}");
+    }
+}
+
+/// p. 377, 412, 418: the centre of cycle 291 and the clearance height of the gear cycles are absolute
+/// positions, but not ones the tool goes to as the program writes them (5h-31).
+#[test]
+fn address_arithmetic_leaves_the_gear_cycles_and_the_coupling() {
+    let klartext = Klartext::new();
+    let coupling = ("CYCL DEF 291", "Q560=1 Q336=0 Q216=50 Q217=50 Q561=1");
+    let gears = CALLED
+        .iter()
+        .filter(|c| c.0 == "CYCL DEF 286" || c.0 == "CYCL DEF 287");
+    for cycle in gears.chain([&coupling]) {
+        let (program, next) = program(*cycle, &CALLS);
+        for axis in ["X", "Y", "Z"] {
+            let answer = klartext.run("address_arithmetic", &add(axis, 5), &program, None);
+            let text: Vec<&str> = answer.text.split('\n').collect();
+            assert_eq!(text[FIRST - 1..next - 1], program[FIRST - 1..next - 1]);
+            assert!(blocks(&answer, next).contains(&FIRST), "{} {axis}", cycle.0);
+        }
     }
 }
 

@@ -43,8 +43,17 @@ const codesWith = (predicate: (e: CodeEntry) => boolean): string[] => db.codes.f
 const sorted = (codes: string[]): string[] => [...codes].sort();
 const RAW = raw.codes as unknown as Record<string, unknown>[];
 
-/** Same number in both formats (640z: every heading prints "Zyklus n, DIN/ISO: Gn"). */
-const SAME = [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 220, 221, 224, 225, 232, 233, 240, 241, 247, 251, 252, 253, 254, 256, 257, 258, 262, 263, 264, 265, 267];
+/**
+ * Same number in both formats (640z: every heading prints "Zyklus n, DIN/ISO: Gn"). 230 and 231 are
+ * the older face milling of the iTNC 530 (670388-12 p. 263-268).
+ */
+const SAME = [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 220, 221, 224, 225, 230, 231, 232, 233, 240, 241, 247, 251, 252, 253, 254, 256, 257, 258, 262, 263, 264, 265, 267,
+  // 5h-31: the contour, gear and interpolation turning cycles (640z 298-324, 376-388, 406-420).
+  271, 272, 273, 274, 275, 276, 285, 286, 287, 291, 292,
+  // 5h-33: the turning cycles, which the Klartext file has from here (640z 440-571).
+  810, 811, 812, 813, 814, 815, 820, 821, 822, 823, 824, 830, 831, 832, 840, 841, 842, 850, 851, 852, 860, 861, 862, 870, 871, 872, 880, 883];
+/** The turning cycles: one software version is not all of them, so this file calls no word required. */
+const isTurning = (code: string): boolean => /^G8[1-8]\d$/.test(code);
 /** SL cycles with a new number: 20 is G120 (640z 273, 276, 277, 283, 284, 289; 426 217-222). */
 const MOVED: Record<number, string> = { 20: 'G120', 21: 'G121', 22: 'G122', 23: 'G123', 24: 'G124', 25: 'G125' };
 const DERIVED: [string, string][] = [...SAME.map((n): [string, string] => [`G${n}`, `CYCL DEF ${n}`]), ...Object.entries(MOVED).map(([n, g]): [string, string] => [g, `CYCL DEF ${n}`])];
@@ -52,10 +61,9 @@ const DERIVED: [string, string][] = [...SAME.map((n): [string, string] => [`G${n
 /** The cycles whose words were written by hand from a manual page. */
 const BY_HAND = [
   'G55', 'G56', 'G57', 'G58', 'G59', 'G60', 'G74', 'G75', 'G76', 'G77', 'G78', 'G83', 'G84', 'G85', 'G86', 'G39', 'G37', 'G62',
-  'G127', 'G128', 'G129', 'G139', 'G210', 'G211', 'G212', 'G213', 'G214', 'G215', 'G230', 'G231', 'G270',
-  // 5h-06: turning (640z p.440-571), dressing and grinding (640z p.585-603), G238 and G239 (640z p.422-425).
-  'G238', 'G239', 'G800', 'G810', 'G811', 'G812', 'G813', 'G814', 'G815', 'G820', 'G821', 'G822', 'G823', 'G824', 'G830', 'G831',
-  'G832', 'G840', 'G841', 'G842', 'G850', 'G851', 'G852', 'G860', 'G861', 'G862', 'G870', 'G871', 'G872', 'G880', 'G883', 'G892',
+  'G127', 'G128', 'G129', 'G139', 'G210', 'G211', 'G212', 'G213', 'G214', 'G215', 'G270',
+  // 5h-06: setting up the turning (640z p.446-466), dressing and grinding (640z p.585-603), G238 and G239 (640z p.422-425).
+  'G238', 'G239', 'G800', 'G892',
   'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
 ];
 
@@ -203,22 +211,41 @@ describe('cycles taken over from the Klartext file', () => {
     expect(words(own)).toEqual(words(src));
     expect(words(own).length).toBeGreaterThan(0);
     const freed = (src.params ?? []).filter((p) => p.required && !param(code, p.address)?.required).map((p) => p.address);
-    expect(sorted(freed)).toEqual(NOT_REQUIRED[code] ?? []);
+    if (isTurning(code)) expect((own.params ?? []).filter((p) => p.required)).toEqual([]);
+    else expect(sorted(freed)).toEqual(NOT_REQUIRED[code] ?? []);
     const added = (own.params ?? []).filter((p) => p.required && !src.params?.find((s) => s.address === p.address)?.required);
     expect(added).toEqual([]);
   });
 
   it('takes every Klartext cycle from 200 up, and the ones written by hand are these', () => {
     const numbers = klartext.codes.flatMap((e) => /^CYCL DEF (\d+)$/.exec(e.code)?.[1] ?? []).map(Number);
-    // 5h-06: the words of 271 to 276 and 285 are described in the Klartext file only so far; the
-    // turning and gear milling cycles have none there either, so there is nothing to take over.
-    const NOT_TAKEN = [271, 272, 273, 274, 275, 276, 285];
     const described = numbers.filter((n) => n >= 200 && (n === 247 || (source(`CYCL DEF ${n}`).params?.length ?? 0) > 0));
-    expect(described.filter((n) => !NOT_TAKEN.includes(n)).sort((a, b) => a - b)).toEqual(SAME);
-    for (const n of NOT_TAKEN) expect(entry(`G${n}`).description, `G${n}`).toMatch(/gEdit has no help for its words yet/);
+    expect(described.sort((a, b) => a - b)).toEqual(SAME);
     const derived = new Set(DERIVED.map(([g]) => g));
     const others = codesWith((e) => e.group === 'cycle' && /^G\d/.test(e.code) && !derived.has(e.code) && (e.params?.length ?? 0) > 0);
     expect(sorted(others)).toEqual(sorted(BY_HAND));
+  });
+
+  it('says of the contour, gear and interpolation cycles what the Klartext file says (5h-31)', () => {
+    for (const n of [271, 272, 273, 274, 275, 276, 285, 286, 287, 291, 292]) {
+      expect(entry(`G${n}`).label, `G${n}`).toBe(source(`CYCL DEF ${n}`).label);
+      expect(entry(`G${n}`).description, `G${n}`).not.toMatch(/no help for its words/);
+    }
+    // 640z 298-313: the contour of this format comes from G37 or %:CNT:.
+    for (const n of [272, 273, 274, 292]) expect(entry(`G${n}`).description, `G${n}`).toContain('G37 or %:CNT:');
+    // 640z 377, 386: what the first word chooses.
+    expect(param('G291', 'Q560')?.label).toMatch(/0 off, 1 on/);
+    expect(param('G292', 'Q560')?.label).toMatch(/0 mills .*1 turns/);
+    expect(['min', 'max'].map((key) => param('G292', 'Q546')?.[key as 'min' | 'max'])).toEqual([3, 4]);
+  });
+
+  it('G271 and G285 act at their definition, as their own pages say (640z 315, 406)', () => {
+    // The table on p.897 marks G271, and G270 too, as called; the page of each cycle says otherwise.
+    for (const code of ['G270', 'G271', 'G285']) {
+      expect(entry(code).actsAtDefinition, code).toBe(true);
+      expect(entry(code).description, code).toMatch(/acts from its definition on and is never called/);
+    }
+    for (const n of [271, 285]) expect(source(`CYCL DEF ${n}`).actsAtDefinition, `${n}`).toBe(true);
   });
 
   it('has no entry that stands for the axis scaling of cycle 26, which this format does not have', () => {

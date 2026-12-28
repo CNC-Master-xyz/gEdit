@@ -32,8 +32,8 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
 | Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
-| Heidenhain Klartext | 207 | 53 | 92 (49) | 10 | 47 |
-| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (106) | 0 | 7 |
+| Heidenhain Klartext | 210 | 56 | 95 (83) | 10 | 47 |
+| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (117) | 0 | 7 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 233 | 55 | 34 (29) | 8 | 29 |
 | Okuma OSP machining centre | 617 | 617 | 39 (26) | 0 | 37 |
@@ -235,9 +235,9 @@ cycle 256, `Q376` of cycle 257, and cycle 233 itself on an iTNC 530, where cycle
 | Tapping | 206, 207, 209 | all | 206, 207, 209 (new) |
 | Thread milling | 262–265, 267 | all (263–267 new) | 262 (new) |
 | Pockets, slots, studs | 251–254, 256–258 | all | 251–254, 256, 257 (254, 256, 257 new) |
-| Face milling | 232, 233; 230, 231 on the iTNC 530 | 232, 233 | both (232 new) |
+| Face milling | 232, 233; 230, 231 on the iTNC 530 | all (230, 231 new) | both (232 new) |
 | Point patterns | 220, 221, 224, `PATTERN DEF` with `CYCL CALL PAT` | all | 220, 221, a row, rows and columns, a full circle, single points (the last four new) |
-| Contour cycles | 14, 20–25, 270–276; 30 on the iTNC 530 | all but 270 and 30 (271–276 new) | contour pocket with 14, 20, 22, 23, 24, and its contour (new) |
+| Contour cycles | 14, 20–25, 270–276; 30 on the iTNC 530 | all but 270 (30, 271–276 new) | contour pocket with 14, 20, 22, 23, 24, and its contour (new) |
 | Contour moves | `APPR`, `DEP`, `RND`, `CHF`, `CR` | all | one contour with all of them (new) |
 | Cylinder surface | 27, 28, 29, 39 | all (new) | none |
 | Coordinates | 7, 8, 10, 11, 19, 26, 247, `TRANS DATUM` | all | datum shift and its reset (new) |
@@ -245,8 +245,8 @@ cycle 256, `Q376` of cycle 257, and cycle 233 itself on an iTNC 530, where cycle
 | Tool tip control | `M128`, `FUNCTION TCPM` | all | both, on and off (new) |
 | Special cycles | 9, 12, 13, 18, 32, 225, 238, 239 | all but 238 and 239 | 9, 32 on and off, 225 (new) |
 | Program parts | `LBL`, `CALL LBL`, `REP` | yes | subprogram, call, repeat (new) |
-| Turning by interpolation | 291, 292 | both by name only (292 new) | none |
-| Turning, gear cutting | 8xx, 285–287 | 28 turning cycles and 285–287 (new), all but 285 by name only | none |
+| Turning by interpolation | 291, 292 | both (292 new) | none |
+| Turning, gear cutting | 8xx, 285–287 | 28 turning cycles and 285–287 (new) | none |
 | Probing | `TCH PROBE` 0 to 9, 30 to 33, 4xx and newer | none | none |
 
 Gaps, and why the entry is enough or missing. **No entry, because gEdit would become less careful:**
@@ -264,14 +264,13 @@ cycles with a dozen each, and are a step of their own (roadmap 5h-34).
 **An entry without a template:** the cylinder surface cycles (the builder prepares the machine, and
 the contour lies on the unrolled surface; no position of them is reviewed, so the transformations
 refuse them), 271 to 276 (options, for a contour of your own), the turning and gear cycles (options
-of mill-turn machines, a dozen parameters each; the DIN/ISO file has the words of the turning cycles
-already, roadmap 5h-33), turning by interpolation with 291 and 292 (an option; 292 reads a contour
+of mill-turn machines, a dozen parameters each), turning by interpolation with 291 and 292 (an option; 292 reads a contour
 of its own with X as the radius), 13 (`M19` or `M20`, by machine), 18 (207 does it better), 204,
 224, 258 and 263 to 267 (rare or special tools).
 
-**Not entered yet** (roadmap 5h-33): cycles 30, 230 and 231 of the iTNC 530. The manual has them
-(670388-12 p. 261-268); newer controls and CAM systems use cycle 232 instead, and unknown to gEdit
-they are refused. No gap of this control waits for a manual.
+**Of the iTNC 530, not of the TNC 640** (670388-12 p. 261-268): cycles 30, 230 and 231 have an entry and no
+template, because newer controls use cycle 232 instead. Cycle 30 has no form: it is written in
+numbered sub-blocks. The transformations refuse all three. No gap of this control waits for a manual.
 
 ## Heidenhain DIN/ISO
 
@@ -279,8 +278,8 @@ Sources: the German DIN/ISO programming manuals of the TNC 426/430, iTNC 530, TN
 TNC 640, with the TNC 640 cycle and probing manuals ([the syntax
 note](syntax/syntax-heidenhain-iso.md)). The dialect ships in a **first version**: gEdit reads
 the program and not its positions. 423 entries and 106 addresses in a code file of its own, and 7
-templates. 36 cycles are derived from the Klartext entries and checked against a page each;
-61 entries (mostly probing) have a name and one sentence only; 10 are
+templates. 47 cycles are derived from the Klartext entries and checked against a page each;
+50 entries (mostly probing) have a name and one sentence only; 10 are
 marked not verified. Everything is review pending; nothing was tried on a control or on a real
 program.
 
@@ -297,11 +296,12 @@ Gaps:
 
 - waiting for a manual or a real program: how a newer control writes a cycle definition over several
   lines in a file (so Edit Cycle only changes written values); anything for the TNC7;
-- open reading work, the manuals are there (roadmap 5h-31): the words of the contour cycles `G271` to `G276`, of the
-  probing cycles `G400` to `G485` and `G1410` to `G1420`, of the gears `G285` to `G287`, of `G291` and
-  `G292`, and of the camera cycles `G600` and `G601` (TNC 640 cycles p.817-824);
+- open reading work, the manuals are there (roadmap 5h-31): the words of the probing cycles `G400` to
+  `G485` and `G1410` to `G1420` and of the camera cycles `G600` and `G601` (TNC 640 cycles p.817-824);
 - a question the manual leaves open: whether `G238` needs a call (p.423 says yes, the table on p.897
-  no), and the same for `G270` and `G271` (p.897 against the pages of the cycles).
+  no). For `G270` and `G271` the table marks a call too, but their own pages (p.289, p.315) say that
+  they act from their definition, and the scheme on p.314 shows no call behind `G271`; gEdit goes by
+  the pages, in both languages. The same table also swaps the pages of 291 and 292.
 
 ## Fagor CNC 8065/8070 milling
 

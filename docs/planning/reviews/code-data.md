@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-645 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 617 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+648 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 617 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -16,7 +16,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc mill | `fanuc.json` | 104 |
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 41 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
-| Heidenhain Klartext | `heidenhain.json` | 136 |
+| Heidenhain Klartext | `heidenhain.json` | 139 |
 | Okuma | `okuma.json` | 141 (118 codes and 23 address words) |
 | Sinumerik (turning and milling) | `sinumerik.json` | 208 |
 | Okuma machining centre | `okuma-mill.json` | 617 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2667** |
+| **Total** | | **2670** |
 
 The 337 templates have their own page: [templates.md](templates.md).
 
@@ -655,7 +655,7 @@ File `fanuc-lathe-b.json`, 15 entries (1 in [the section of the cycle words](#fa
 
 ## Heidenhain Klartext
 
-File `heidenhain.json`, 136 entries (46 in [the 5h-06 section](#heidenhain-klartext-added-with-roadmap-5h-06-46), 15 [that had no row](#heidenhain-klartext-marked-entries-that-had-no-row-15), 4 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
+File `heidenhain.json`, 139 entries (49 in [the 5h-06 section](#heidenhain-klartext-added-with-roadmap-5h-06-and-5h-33-49), 15 [that had no row](#heidenhain-klartext-marked-entries-that-had-no-row-15), 4 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
 
 ### Heidenhain Klartext: Program, stock and radius compensation (5)
 
@@ -729,13 +729,13 @@ File `heidenhain.json`, 136 entries (46 in [the 5h-06 section](#heidenhain-klart
 | [ ] | `CYCL DEF 20` | Contour data (SL) | page for this entry not recorded | The names of `Q1` to `Q9`. |
 | [ ] | `CYCL DEF 220`, `CYCL DEF 221` | Point patterns on a circle and on lines | page for this entry not recorded | That they run the cycle defined last at every point by themselves, and the words that replace those of that cycle. |
 | [ ] | `CYCL DEF 233` | Face milling | page for this entry not recorded | The parameters; an iTNC 530 does not know the cycle. |
-| [ ] | `CYCL DEF 291` | Turning by interpolation, coupling | page for this entry not recorded | That it acts at its definition. |
+| [ ] | `CYCL DEF 291`, words added 2026-12-28 (5h-31) | Turning by interpolation, coupling | 892905-18 p.374-381 | The five words, that `Q216` and `Q217` are absolute, and that it runs at the call (p.376). Also `G291`. |
 | [ ] | `M103` | Slower feed when plunging | TNC 128 Klartext 819494-15 (2018) p.158-159 | That the `F` behind it is a percentage of the feed, for downward moves only. |
 | [ ] | `SEQ+`, `SEQ-`, `SYM+`, `SYM-` | Which of the two solutions of a tilted plane | v1.2.0 manual check, finding D6-8 ([phase-4-implementation.md](../phase-4-implementation.md)) | Which position of the rotary axes your machine takes. |
 
-### Heidenhain Klartext: added with roadmap 5h-06 (46)
+### Heidenhain Klartext: added with roadmap 5h-06 and 5h-33 (49)
 
-42 entries are new and 4 (`CYCL DEF 209`, `CYCL DEF 32`, `CYCL CALL PAT`, `FUNCTION TCPM`) are marked for the first time. The new cycles were unknown before. Each was run through the commands before and after, over the whole program and over selections that begin at the cycle and behind it: no answer became quieter, but for one that is now worked out: Address Arithmetic adds to the two levels of cycle 271 where it left the unknown cycle and said so (its row). `892905-18` is the cycle manual of the TNC 640 (2019), `892903-18` its Klartext manual, `670388-12` the cycle manual of the iTNC 530 (2011).
+45 entries are new (the last three, 30, 230 and 231, with 5h-33) and 4 (`CYCL DEF 209`, `CYCL DEF 32`, `CYCL CALL PAT`, `FUNCTION TCPM`) are marked for the first time. The new cycles were unknown before. Each was run through the commands before and after, over the whole program and over selections that begin at the cycle and behind it: no answer became quieter, but for one that is now worked out: Address Arithmetic adds to the two levels of cycle 271 where it left the unknown cycle and said so (its row). `892905-18` is the cycle manual of the TNC 640 (2019), `892903-18` its Klartext manual, `670388-12` the cycle manual of the iTNC 530 (2011).
 
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
@@ -750,9 +750,11 @@ File `heidenhain.json`, 136 entries (46 in [the 5h-06 section](#heidenhain-klart
 | [ ] | `CYCL DEF 275` | Contour slot, trochoidal | 892905-18 p.294-299 | The parameters and `Q366`; `Q369`, `Q439` only in newer software. |
 | [ ] | `CYCL DEF 276` | Contour train 3-D | 892905-18 p.300-304 | The parameters, and that the contour also moves Z. |
 | [ ] | `CYCL DEF 285` | Define a gear | 892905-18 p.406-408 | That `Q551` and `Q552` are absolute positions of their own; no command moves them. |
-| [ ] | `CYCL DEF 286`, `CYCL DEF 287` | Gear hobbing; gear skiving | 892905-18 p.409-421 | Two entries, name only: that they run at the call, and that the rotary axes stay tilted after a helical gear (p.411, 417). |
-| [ ] | `CYCL DEF 292` | Turning by interpolation, contour finishing | 892905-18 p.382-387, p.897 | Name only: that it runs at the call, with the centre where the tool stands. |
-| [ ] | `CYCL DEF 810` to `815`, `820` to `824`, `830` to `832`, `840` to `842`, `850` to `852`, `860` to `862`, `870` to `872`, `880`, `883` | The turning cycles that need a call | 892905-18 p.446-568, p.894-899 | 28 entries, name only: the names, and that they run at the call. |
+| [ ] | `CYCL DEF 286`, `CYCL DEF 287` | Gear hobbing; gear skiving | 892905-18 p.409-421 | Two entries with their words (5h-31): that they run at the call, that the rotary axes stay tilted after a helical gear (p.411, 417), that `Q260` is absolute, and that the cutting feeds always count per turn. Also `G286`, `G287`. |
+| [ ] | `CYCL DEF 292` | Turning by interpolation, contour finishing | 892905-18 p.382-387, p.897 | The ten words (5h-31), and that it runs at the call, with the centre where the tool stands. The example on p.386 writes `Q491=0`, the range on p.387 begins at 0.9999. Also `G292`. |
+| [ ] | `CYCL DEF 810` to `815`, `820` to `824`, `830` to `832`, `840` to `842`, `850` to `852`, `860` to `862`, `870` to `872`, `880`, `883` | The turning cycles that need a call | 892905-18 p.440-571, p.894-899 | 28 entries with the words of `G810` to `G883` (5h-33). That they run at the call; that the start and the end of the contour are absolute, with X as a diameter; that 830 to 832 follow the pitch `Q472`, so a scaled speed is said. The words of 810, 812, 815, 830 to 832, 840, 842, 860, 862, 880 and 883 were read again for Klartext; the others rest on the reading for DIN/ISO. |
+| [ ] | `CYCL DEF 30` | Run 3-D data | 670388-12 p.261-262, p.53 | The sub-blocks 30.1 to 30.6, and that it runs at the call. X, Y and Z of 30.2 and 30.3 are the area, not a move; Time still counts them as moves (roadmap 5h-33). |
+| [ ] | `CYCL DEF 230`, `CYCL DEF 231` | Multipass milling of a flat face; ruled surface | 670388-12 p.263-268, p.53 | Two entries with the words of `G230` and `G231`. That the start points and the corner points are absolute, and that the cycles position themselves from where the tool stands. |
 | [ ] | `CYCL DEF 209` | Rigid tapping with chip breaking | 892905-18 p.141-144; 670388-12 p.116-118 | **Corrected:** `Q256` is a factor of the pitch, not a distance; 0 in `Q257`; the range of `Q403`. Also `G209` of Heidenhain DIN/ISO. |
 | [ ] | `CYCL DEF 32` | Tolerance | 892905-18 p.370-373 | **Corrected:** `T` is in the unit of the program; it acts at once; what 0 means on a TNC 640. |
 | [ ] | `CYCL CALL PAT` | Cycle call at a pattern | 892905-18 p.81-82 | The `F` of the block is the feed between the points. |
@@ -1001,7 +1003,8 @@ real program.
 
 | Done | Entries | Count | Source | What to check |
 |---|---|---|---|---|
-| [ ] | G codes | 217 | syntax note §4, §5 | Label, description, group and words. 61 of them have a name and one sentence only. |
+| [ ] | G codes | 217 | syntax note §4, §5 | Label, description, group and words. 50 of them have a name and one sentence only. |
+| [ ] | `G271` to `G276`, `G285` to `G287`, `G291`, `G292`, words added 2026-12-28 (5h-31) | 11 (of the above) | 892905-18 p.294-304, p.315-324, p.374-388, p.406-421 | The words, the same as in the Klartext cycles with these numbers. That `G271` and `G285` act at their definition (p.315, 406): the table on p.897 marks `G271` as called. |
 | [ ] | Turning cycles `G810` to `G872`, `G880`, `G883`, changed 2026-12-28 (5h-06) | 28 (of the above) | TNC 640 cycles 892905-18 p.440-571, table p.898 | Every word with its text. That they wait for `G79` or `M99`. That `Q472` of `G830` to `G832` is the pitch, so Scale Feed leaves it. No word is marked as required. |
 | [ ] | `G800`, `G801`, `G892`, `G1000` to `G1033`, `G239`, `G600`, `G601`, changed 2026-12-28 (5h-06) | 14 (of the above) | 892905-18 p.446-455, p.464-466, p.585-603, p.424-425, tables p.897-901 | The words, and that each runs where it is written, without a call. Not marked so: `G892`, of which only the table on p.898 says it. **Open question:** `G238`: p.423 says that it needs a call, p.897 that it does not. |
 | [ ] | `G124`, `G209`, `G257`, changed 2026-12-28 (5h-06) | 3 (of the above) | 892905-18 p.141-144, p.202-205, p.288; 670388-12 p.116-118, p.168-171 | As the Klartext cycles 24, 209 and 257: the tool `Q438` that cleared before; `Q256` is a factor of the pitch and not a distance; `Q376` is not required. |
