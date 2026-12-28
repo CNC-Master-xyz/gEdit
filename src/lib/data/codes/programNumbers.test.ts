@@ -60,10 +60,13 @@ const BROTHER = [
   ['M98', 'P', 'plain'],
 ];
 
+const FANUC_LATHE = FANUC.filter(([code]) => code !== 'G72.1' && code !== 'G72.2');
+
 const EXPECTED: Record<string, string[][]> = {
   fanuc: FANUC,
-  'fanuc-lathe': FANUC,
-  'fanuc-lathe-b': FANUC,
+  // 5h-06: the figure copy is in the lists of the milling controls only.
+  'fanuc-lathe': FANUC_LATHE,
+  'fanuc-lathe-b': FANUC_LATHE,
   haas: HAAS,
   brother: BROTHER,
   heidenhain: [],

@@ -304,7 +304,15 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
       'mazak-t G1 A', 'mazak-t G2.1 P', 'mazak-t G3.1 P', 'mazak-t G6.2 P',
       'mazak-t G234.1 J', 'mazak-t G234.1 K', 'mazak-t G235 J', 'mazak-t G235 K',
       'mazak-t G236 J', 'mazak-t G236 P', 'mazak-t G236 K', 'mazak-t G237.1 P', 'mazak-t G237.1 K',
+      // 5h-06: the taper and the helix angle of the Fanuc groove on a cone.
+      'fanuc G2.3 I', 'fanuc G2.3 J', 'fanuc G3.3 I', 'fanuc G3.3 J',
     ];
+    // 5h-06: the step of that curve and the infeeds of the Fanuc grinding cycles are lengths under
+    // centre letters. The unit says that they name no centre (`namesCentre` in nc/motion.ts); the
+    // role refuses the block all the same.
+    const LENGTHS = ['G2.3 K', 'G3.3 K', ...['G75', 'G77', 'G78', 'G79'].flatMap((code) => ['I', 'J', 'K'].map((word) => `${code} ${word}`))].map(
+      (name) => `fanuc ${name}`,
+    );
     const met: string[] = [];
     for (const dialect of DIALECTS) {
       for (const entry of OWN[dialect].codes) {
@@ -314,10 +322,13 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
           if (REFUSING.includes(name)) {
             expect([p.position, p.unit === 'count' || p.unit === 'angle'], name).toEqual(['other', true]);
             met.push(name);
+          } else if (LENGTHS.includes(name)) {
+            expect([p.position, p.unit], name).toEqual(['other', 'length']);
+            met.push(name);
           } else expect(p.unit, name).toBeUndefined();
         }
       }
     }
-    expect(met.sort()).toEqual([...REFUSING].sort());
+    expect(met.sort()).toEqual([...REFUSING, ...LENGTHS].sort());
   });
 });
