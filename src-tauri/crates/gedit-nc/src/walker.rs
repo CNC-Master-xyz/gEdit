@@ -316,8 +316,9 @@ impl<'a> PathWalker<'a> {
 
     // -- subprogram calls -------------------------------------------------------
 
-    /// The programs of the scope: a line that starts one to the line that ends it, which
-    /// must write nothing else, with no other program start between.
+    /// The programs of the scope: from the words behind the name on the line that starts one
+    /// (`O500 G91`) to the line that ends it, which must write nothing else, with no other
+    /// program start between. One that `M2` or `M30` ends does not come back to its caller.
     pub fn read_programs(&mut self, lines: &[String], first: i64) {
         let starts: Vec<Regex> = self.cp.patterns.program_start.clone();
         let ends: Vec<Regex> = self
@@ -330,11 +331,16 @@ impl<'a> PathWalker<'a> {
             .collect();
         let mut open_name: Option<String> = None;
         let mut open_at = 0i64;
+        let is_end = |masked: &[char]| {
+            ends.iter()
+                .any(|regex: &Regex| regex.search(masked).is_some())
+        };
         for (index, text) in lines.iter().enumerate() {
             let number = first + index as i64;
             self.document.insert(number, text.clone());
             let masked: Vec<char> = lex::mask_comments(text, self.cp).chars().collect();
             let mut name: Option<String> = None;
+            let mut behind = 0;
             for regex in &starts {
                 let found = match regex.search(&masked) {
                     Some(found) => found,
@@ -342,6 +348,7 @@ impl<'a> PathWalker<'a> {
                 };
                 let whole: String = masked[found.start()..found.end()].iter().collect();
                 if found.start() == 0 && !lex::py_strip(&whole).is_empty() {
+                    behind = found.end();
                     let written = regex
                         .group_index("name")
                         .and_then(|group| found.group(group))
@@ -354,19 +361,28 @@ impl<'a> PathWalker<'a> {
             }
             if let Some(name) = name {
                 open_name = Some(name.clone());
-                open_at = number;
+                open_at = number + 1;
+                let rest: String = masked[behind..].iter().collect();
+                if !lex::py_strip(&rest).is_empty() {
+                    // The words behind the name are the first block of the program.
+                    open_at = number;
+                    let blank = " ".repeat(behind);
+                    let words: String = text.chars().skip(behind).collect();
+                    self.document.insert(number, blank + &words);
+                }
+                let read = (!is_end(&masked[behind..])).then_some((open_at, -1));
                 // Written twice: which one runs is not certain.
                 self.programs
                     .entry(name)
                     .and_modify(|found| *found = None)
-                    .or_insert(Some((number + 1, -1)));
+                    .or_insert(read);
                 continue;
             }
             if let Some(open) = &open_name {
-                if ends.iter().any(|regex| regex.search(&masked).is_some()) {
-                    if self.programs.get(open) == Some(&Some((open_at + 1, -1))) {
+                if is_end(&masked) {
+                    if self.programs.get(open) == Some(&Some((open_at, -1))) {
                         let (tokens, _) = lex::tokenize_line(text, self.cp, None);
-                        let words = tokens
+                        let words: Vec<String> = tokens
                             .iter()
                             .filter(|t| {
                                 !matches!(
@@ -374,11 +390,13 @@ impl<'a> PathWalker<'a> {
                                     Kind::Whitespace | Kind::Comment | Kind::BlockNumber
                                 )
                             })
-                            .count();
+                            .map(|t| lex::normalize_code(&t.text))
+                            .collect();
+                        let returns = |word: &String| word != "M2" && word != "M30";
                         self.programs.insert(
                             open.clone(),
-                            if words == 1 {
-                                Some((open_at + 1, number - 1))
+                            if words.len() == 1 && words.iter().all(returns) {
+                                Some((open_at, number - 1))
                             } else {
                                 None
                             },
@@ -499,6 +517,9 @@ impl<'a> PathWalker<'a> {
         let body = (*self
             .programs
             .get(&geom::number_of(Some(&digits)).unwrap_or_default())?)?;
+        if self.jumps_out(body) {
+            return None; // it can come back from another line than its first end
+        }
         for line in body.0..=body.1 {
             let text = self.document.get(&line).cloned().unwrap_or_default();
             let masked: Vec<char> = lex::mask_comments(&text, self.cp).chars().collect();
@@ -528,6 +549,47 @@ impl<'a> PathWalker<'a> {
             }
         }
         Some(body)
+    }
+
+    /// A jump in the program of `body` goes to a block behind its first end (`IF[#1EQ0]GOTO9`
+    /// over the `M99`), or to one the text does not say.
+    fn jumps_out(&self, body: (i64, i64)) -> bool {
+        let mut blocks: BTreeSet<String> = BTreeSet::new();
+        let mut targets: BTreeSet<Option<String>> = BTreeSet::new();
+        for line in body.0..=body.1 + 1 {
+            let text = self.document.get(&line).map_or("", String::as_str);
+            let (tokens, _) = lex::tokenize_line(text, self.cp, None);
+            for token in &tokens {
+                if token.kind == Kind::BlockNumber {
+                    blocks.extend(geom::number_of(token.value_text.as_deref()));
+                    continue;
+                }
+                let address = token.address.as_deref().unwrap_or("");
+                let value = token.value_text.as_deref();
+                let interp = &self.tracker.interp;
+                // `GOTO9`, and a code that names the block in its first word (Haas `M96 P9`).
+                let (entry, target) = match token.kind {
+                    Kind::Keyword => (interp.entry(address), value),
+                    Kind::Word => {
+                        let entry = interp.entry(&format!("{}{}", address, value.unwrap_or("")));
+                        let named = entry.map(|entry| entry.get("params").items());
+                        let named = named.and_then(|params| params.first());
+                        let word = named.and_then(|param| {
+                            let named = param.get("address").as_str()?;
+                            tokens.iter().find(|t| t.address.as_deref() == Some(named))
+                        });
+                        (entry, word.and_then(|word| word.value_text.as_deref()))
+                    }
+                    _ => continue,
+                };
+                if entry.is_some_and(|entry| entry.get("flow").as_str() == Some("jump")) {
+                    targets.insert(geom::number_of(target));
+                }
+            }
+        }
+        targets
+            .iter()
+            .any(|target| target.as_ref().is_none_or(|name| !blocks.contains(name)))
     }
 }
 

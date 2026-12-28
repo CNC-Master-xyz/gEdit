@@ -763,6 +763,9 @@ fn the_axis_words_of_a_call_move_nothing() {
     let answer = brother.run("extents", "{}", &program);
     assert_eq!(ranges(&answer), ["X 0 10 0", "Y 0 0 0", "Z 50 50 0"]);
     assert_eq!(answer.findings(), ["3 call"]);
+    // The row quotes the block as it is written.
+    let row = answer.messages();
+    assert!(row.contains("M98 P100 X99. Y88. Z-77."), "{row}");
     // 10 mm from X0, not 89 mm from X99.
     let answer = brother.run("time_estimate", TIME, &program);
     let message = answer.payload.get("message").as_str().unwrap_or("");
@@ -792,4 +795,26 @@ fn the_axis_words_of_a_call_move_nothing() {
     let program = ["G90 G17 G54", "G0 X0. Y0. Z50.", "X98. (M98)"];
     let answer = brother.run("extents", "{}", &program);
     assert_eq!(ranges(&answer)[0], "X 0 98 0");
+}
+
+/// Without a `G17` in the program the plane is not known, and so is nothing a pattern leaves.
+#[test]
+fn a_hole_pattern_without_a_plane_code_is_listed() {
+    let brother = Brother::new();
+    for pattern in [
+        "G36 X10. Y10. I50. J0. K6 P6.",
+        "G39 X10. Y10. I5. J5. K3 P2 Q0.",
+    ] {
+        for store in ["G81 Z-10. R2. F100. K0", "G81 X5. Y5. Z-10. R2. F100."] {
+            let program = ["G90 G98 G0 X0. Y0. Z10.", store, pattern, "G80", "G91 X5."];
+            let answer = brother.run("extents", "{}", &program);
+            let found = answer.findings();
+            assert!(found.contains(&"3 cycle".to_string()), "{found:?}");
+            // Nor is the place the next increment starts from.
+            assert!(
+                found.contains(&"5 incremental-start".to_string()),
+                "{found:?}"
+            );
+        }
+    }
 }

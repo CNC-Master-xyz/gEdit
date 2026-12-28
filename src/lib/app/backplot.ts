@@ -11,8 +11,9 @@
 //   - **When.** On show, on a document switch and on a profile, machine or revision change,
 //     at once (a revision change waits `DEBOUNCE_MS` so that a burst is one run). An edit of the
 //     active document waits `DEBOUNCE_MS` after the last keystroke, for a document of up to
-//     `AUTO_LINE_LIMIT` lines; a longer one becomes `stale` and only `refresh()` computes it
-//     again (the old plot stays on show until then).
+//     `AUTO_LINE_LIMIT` lines whose last plot has no more points than that (a line of a
+//     subprogram counts each time it is called); a longer one becomes `stale` and only
+//     `refresh()` computes it again (the old plot stays on show until then).
 //   - **One run at a time.** Rust needs 30 to 65 µs a line (9 to 20 s for 300,000 lines), so
 //     two runs never overlap: a request made while one is on its way only notes that a newer
 //     one is wanted, and that one starts when the running one returns (whose result is
@@ -275,7 +276,7 @@ export function createBackplotService(deps: BackplotDeps): BackplotService {
       publish();
       return;
     }
-    if (!force && edit && deps.editor.getLineCount(docId) > AUTO_LINE_LIMIT) {
+    if (!force && edit && isLong(docId)) {
       markStale(docId);
       return;
     }
@@ -293,6 +294,12 @@ export function createBackplotService(deps: BackplotDeps): BackplotService {
     const since = status !== 'computing' ? null : entry?.status === 'computing' ? (entry.since ?? deps.now()) : deps.now();
     remember(docId, entry === undefined ? { status, data: null, error: null, version: null, key: '', since } : { ...entry, status, since });
     if (docId === deps.docs.getActiveId()) publish();
+  }
+
+  /** Whether a run takes too long to start one at every pause in the typing. */
+  function isLong(docId: DocId): boolean {
+    const points = entries.get(docId)?.data?.pt.line.length ?? 0;
+    return Math.max(deps.editor.getLineCount(docId), points) > AUTO_LINE_LIMIT;
   }
 
   function markStale(docId: DocId): void {
@@ -374,7 +381,7 @@ export function createBackplotService(deps: BackplotDeps): BackplotService {
   function onContent(docId: DocId): void {
     if (docId !== deps.docs.getActiveId()) return;
     cancelTimer();
-    if (deps.editor.getLineCount(docId) > AUTO_LINE_LIMIT) {
+    if (isLong(docId)) {
       markStale(docId);
       return;
     }
