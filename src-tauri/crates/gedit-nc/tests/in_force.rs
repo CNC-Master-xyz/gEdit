@@ -2770,7 +2770,8 @@ fn a_macro_call_switched_on_with_every_pass_comes_back() {
 }
 
 /// Every mix of modes behind nine skip marks is another state: the walk stops at its limit,
-/// nothing changes and the message says why.
+/// nothing changes and the message says why. How many blocks it reads until then is counted in
+/// `in_force.rs`: seconds would say how fast the machine is.
 #[test]
 fn a_program_beyond_the_limit_of_the_walk_is_left_as_written() {
     let mut program = vec![
@@ -2816,10 +2817,7 @@ fn a_program_beyond_the_limit_of_the_walk_is_left_as_written() {
         ("rotate", "jump"),
         ("add", "frame"),
     ] {
-        let start = std::time::Instant::now();
         let answer = run(MILL, name, &program, Some((4, 4)));
-        let took = start.elapsed();
-        assert!(took.as_secs() < 30, "{name}: {took:?}");
         assert!(answer.changed.is_empty(), "{name}: {:?}", answer.changed);
         assert_eq!(
             answer.findings[0].1, reason,
