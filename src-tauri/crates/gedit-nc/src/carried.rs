@@ -224,6 +224,10 @@ impl<'w> Carried<'w> {
             }
         }
         let effects = known;
+        // A program that is only called by itself, or from a block no run comes to, still runs when
+        // it is chosen: then a run begins there too.
+        let mut starts = ways.programs().iter();
+        let mut called: HashSet<usize> = HashSet::new();
         let mut part_of: HashMap<usize, usize> = HashMap::new();
         let mut open: Vec<(usize, usize)> = Vec::new();
         for entry in ways.entries().iter().rev() {
@@ -245,7 +249,17 @@ impl<'w> Carried<'w> {
         };
         let mut steps = 0;
         let most = LEAST + PASSES * ways.end();
-        while let Some((part, mut node)) = open.pop() {
+        loop {
+            let Some((part, mut node)) = open.pop() else {
+                let reached =
+                    |start: &usize| called.contains(start) || parts[0].before.get(*start).is_some();
+                let Some(start) = starts.find(|start| !reached(start)) else {
+                    break;
+                };
+                parts[0].before.join(*start, (first, 0));
+                open.push((0, *start));
+                continue;
+            };
             let Some(mut before) = parts[part].before.get(node) else {
                 continue;
             };
@@ -276,8 +290,9 @@ impl<'w> Carried<'w> {
             let elsewhere = self.elsewhere.get(&node).unwrap_or(&none);
             let calls = ways.bodies(node).iter().map(|body| (*body, None));
             for (body, target) in calls.chain(elsewhere.iter().map(|(b, t)| (*b, Some(*t)))) {
-                let called = *part_of.entry(body).or_insert_with(|| {
+                let part_called = *part_of.entry(body).or_insert_with(|| {
                     let start = ways.body(body).start;
+                    called.insert(start);
                     parts.push(Part {
                         body: Some(body),
                         before: Before::Few(HashMap::from([(start, (0, !0))])),
@@ -286,8 +301,8 @@ impl<'w> Carried<'w> {
                     open.push((parts.len() - 1, start));
                     parts.len() - 1
                 });
-                parts[called].callers.insert((part, node));
-                let Some(back) = parts[called].back else {
+                parts[part_called].callers.insert((part, node));
+                let Some(back) = parts[part_called].back else {
                     continue;
                 };
                 match target {

@@ -74,6 +74,7 @@ pub mod run;
 pub mod scale_feed;
 pub mod scale_speed;
 pub mod script;
+mod sinumerik_words;
 mod spindles;
 mod tap_search;
 mod tap_words;

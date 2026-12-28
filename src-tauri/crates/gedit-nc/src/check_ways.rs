@@ -3,17 +3,21 @@
 //! The checks read the program from top to bottom. A finding that rests on something further up (the
 //! `M5` in front of a cut, the `G41` in front of a `G28`) also says what it rests on ([`Gate`]).
 //! Here the program is read along its jumps, loops and calls ([`Ways`]), and a finding stays only
-//! where what it rests on reaches it. Where another cause of the same state does, it names that one. Behind a call of a program that is not in the text the spindle,
-//! the tool offset, the cycle and the speed limit are not known ([`State::lost`]).
+//! where what it rests on reaches it. Where another cause of the same state does, it names that one.
+//! Behind a call of a program that is not in the text the spindle, the tool offset, the cycle and
+//! the speed limit are not known ([`State::lost`]).
+//!
+//! A finding goes only where it is sure that no run brings its state to the block. A program with
+//! branches the ways do not read ([`Signs::unread`]) is judged as it is written.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::block::{self, BlockLine};
 use crate::carried::{Carried, Effect};
 use crate::code_entry::CodeEntries;
 use crate::json::Json;
-use crate::lex::{self, CompiledProfile, Kind, LineState};
+use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::FeedModeTracker;
 use crate::re::{Flags, Regex};
 use crate::tap_words;
@@ -23,8 +27,8 @@ use crate::ways::{self, Ways, WaysReader};
 /// The most later blocks kept for a finding that is reported once.
 const LATER: usize = 10_000;
 
-/// The most states that are followed. The findings beyond them are only asked whether a run comes to
-/// their block.
+/// The most states that are followed. A finding that rests on one beyond them stays as it is, where a
+/// run comes to its block.
 const STATES: usize = 1024;
 
 /// What a finding can rest on.
@@ -48,7 +52,7 @@ pub enum State {
     /// No cycle is defined yet.
     Defined,
     /// A code or a frame in force. What closes it depends on what else is open, so it is only asked
-    /// whether a run comes from its line.
+    /// whether a run comes from a line that opens it ([`Trace::opens`]).
     Place,
 }
 
@@ -97,6 +101,10 @@ impl Cause {
     }
 }
 
+/// The code or the frame a finding of [`State::Place`] is about, as `conflicts` names it
+/// (`code:G68`, `frame:tilted-plane`).
+pub type Opened = String;
+
 /// How a finding names the cause.
 pub type Says = Rc<dyn Fn(&Cause) -> String>;
 
@@ -113,6 +121,7 @@ pub struct Rests {
     /// How the finding names a cause, and how it names this one.
     says: Option<Says>,
     pub said: String,
+    opened: Option<Opened>,
 }
 
 impl Rests {
@@ -123,14 +132,19 @@ impl Rests {
             since: Since::Start,
             says: None,
             said: String::new(),
+            opened: None,
         }
     }
 
-    /// On the state made at a line the finding does not name.
-    pub fn on_line(state: State, line: i64) -> Rests {
+    /// On a code or a frame in force.
+    pub fn on_open(
+        opened: &str,
+        cause: &Cause,
+        says: impl Fn(&Cause) -> String + 'static,
+    ) -> Rests {
         Rests {
-            since: Since::Line(line),
-            ..Rests::on_start(state)
+            opened: Some(opened.to_string()),
+            ..Rests::on(State::Place, cause, says)
         }
     }
 
@@ -140,6 +154,7 @@ impl Rests {
             says: Some(Rc::new(says)),
             since: cause.since(),
             state,
+            opened: None,
         }
     }
 
@@ -161,10 +176,17 @@ pub struct Gate {
     /// For a finding that is reported once: what stands behind the text of the block, and the later
     /// blocks it is true for as well.
     pub tail: String,
-    pub later: Vec<i64>,
+    pub later: Vec<Later>,
     /// The state from the start of the program is a cause too (the spindle, in a program that starts
     /// it somewhere).
     pub from_start: bool,
+}
+
+/// A later block a finding is true for as well.
+pub struct Later {
+    pub line: i64,
+    /// What the finding names there; `None` for the text of the block.
+    pub names: Option<String>,
 }
 
 /// What becomes of a finding.
@@ -189,6 +211,13 @@ pub struct Trace {
     marks: BTreeMap<State, Vec<(i64, bool)>>,
     /// The codes that made each state.
     causes: BTreeMap<State, Vec<Cause>>,
+    /// The codes that open each frame, and the codes in force that a finding can be about.
+    opened: HashMap<Opened, Vec<Cause>>,
+    /// The blocks whose cycle runs after every move (`MCALL`). A program of another file runs with
+    /// it and leaves it in force (840D sl NC programming, SW 4.94, p. 528).
+    modal_calls: HashSet<i64>,
+    /// The blocks with a tapping move whose end leaves the speed at zero.
+    taps: Vec<i64>,
 }
 
 impl Trace {
@@ -207,6 +236,20 @@ impl Trace {
         self.causes.entry(state).or_default().push(cause);
     }
 
+    /// The block at `line` opens a frame or a code.
+    pub fn opens(&mut self, opened: Opened, cause: Cause) {
+        self.opened.entry(opened).or_default().push(cause);
+    }
+
+    /// The cycle that is made at `line` runs after every move.
+    pub fn is_modal_call(&mut self, line: i64) {
+        self.modal_calls.insert(line);
+    }
+
+    pub fn taps(&mut self, line: i64) {
+        self.taps.push(line);
+    }
+
     pub fn gate(&mut self, line: i64, rests: Option<Rests>, tail: String) -> usize {
         self.gates.push(Gate {
             line,
@@ -220,11 +263,20 @@ impl Trace {
     }
 
     /// The finding is true for the block at `line` too.
-    pub fn later(&mut self, gate: usize, line: i64) {
+    pub fn later(&mut self, gate: usize, line: i64, names: Option<String>) {
         let later = &mut self.gates[gate].later;
         if later.len() < LATER {
-            later.push(line);
+            later.push(Later { line, names });
         }
+    }
+
+    /// The codes a finding can rest on instead of the noted one.
+    fn causes(&self, rests: &Rests) -> &[Cause] {
+        let causes = match &rests.opened {
+            Some(opened) => self.opened.get(opened),
+            None => self.causes.get(&rests.state),
+        };
+        causes.map_or(&[], Vec::as_slice)
     }
 
     /// What becomes of every finding, or `None` where they all stay: the program runs in the order
@@ -237,7 +289,7 @@ impl Trace {
         lines: &[&str],
         first: i64,
     ) -> Option<Vec<Verdict>> {
-        let program = Program::read(cp, codes, axes, lines);
+        let program = Program::read(cp, codes, axes, lines)?;
         let carried = Carried::new(&program.ways);
         if carried.plain() && program.calls.is_empty() && !program.goes_away {
             return None;
@@ -261,48 +313,84 @@ impl Trace {
         };
 
         // Where the noted cause does not reach the block, another one may.
-        let failed = self.gates.iter().filter_map(|gate| {
-            let rests = gate.rests.as_ref()?;
-            let other = rests.says.is_some() && !holds(gate.line, Some(rests));
-            other.then_some(rests.state)
-        });
-        let failed: BTreeSet<State> = failed.collect();
-        let causes = |state: State| self.causes.get(&state).into_iter().flatten();
+        let start = Cause::new(0, "");
         let mut others: Vec<Fact> = Vec::new();
-        for state in &failed {
-            others.push((*state, Since::Start));
-            others.extend(causes(*state).map(|cause| (*state, cause.since())));
+        let mut asked: HashSet<(State, Option<&Opened>)> = HashSet::new();
+        for gate in &self.gates {
+            let Some(rests) = gate.rests.as_ref().filter(|rests| rests.says.is_some()) else {
+                continue;
+            };
+            if !holds(gate.line, Some(rests)) && asked.insert((rests.state, rests.opened.as_ref()))
+            {
+                others.push((rests.state, Since::Start));
+                let causes = self.causes(rests).iter();
+                others.extend(causes.map(|cause| (rests.state, cause.since())));
+            }
         }
         let others = self.follow(others, &program, &carried, &node)?;
-        // The nearest one above the block, else the last one below it.
-        let start = Cause::new(0, "");
-        let other = |line: i64, gate: &Gate| {
-            let rests = gate.rests.as_ref()?;
-            let says = rests.says.as_ref()?;
-            let at = node(line)?;
-            let reaches = |cause: &&Cause| {
-                let fact = (rests.state, cause.since());
-                others.facts.binary_search(&fact).is_ok() && others.holds(at, fact, false)
+        let taps = self.taps.iter().filter_map(|line| node(*line));
+        let tapping = taps.into_iter().any(|at| noted.comes(at));
+        let other = |line: i64, gate: &Gate| -> Other {
+            let (Some(rests), Some(at)) = (gate.rests.as_ref(), node(line)) else {
+                return Other::None;
             };
-            let start = gate.from_start.then_some(&start);
-            let found = causes(rests.state).chain(start).filter(reaches);
-            let found = found.max_by_key(|cause| (cause.line < line, cause.line))?;
-            Some((found.clone(), says(found)))
+            let Some(says) = rests.says.as_ref().filter(|_| noted.comes(at)) else {
+                return Other::None;
+            };
+            let causes = self.causes(rests).iter();
+            let causes = causes.chain(gate.from_start.then_some(&start));
+            let fact = |cause: &Cause| (rests.state, cause.since());
+            let causes = causes.filter(|cause| cause.since() != rests.since);
+            let mut found: Vec<&Cause> = Vec::new();
+            for cause in causes {
+                if !others.follows(fact(cause)) {
+                    return Other::Unread;
+                }
+                if others.holds(at, fact(cause), false) {
+                    found.push(cause);
+                }
+            }
+            if rests.state == State::Place {
+                // Which of two frames is open is not read.
+                return match found[..] {
+                    [] => Other::None,
+                    [one] => Other::Cause(one.clone(), says(one)),
+                    _ => Other::Unread,
+                };
+            }
+            // The nearest one above the block, else the last one below it.
+            let nearest = found
+                .iter()
+                .max_by_key(|cause| (cause.line < line, cause.line));
+            nearest.map_or(Other::None, |cause| {
+                Other::Cause((*cause).clone(), says(cause))
+            })
         };
         let verdict = |gate: &Gate| {
             let rests = gate.rests.as_ref();
             if holds(gate.line, rests) {
                 return Verdict::Stays;
             }
-            let lines_of = std::iter::once(&gate.line).chain(&gate.later);
-            for line in lines_of {
-                let own = holds(*line, rests);
-                let cause = if own { None } else { other(*line, gate) };
-                if own || cause.is_some() {
-                    let moved = *line != gate.line;
-                    let block = moved.then(|| (*line, program.text(node(*line), lines)));
-                    return Verdict::Changes { block, cause };
-                }
+            // Which move leaves the tapping is another one on every way.
+            if rests.is_some_and(|rests| rests.state == State::ZeroSpeed) && tapping {
+                return Verdict::Stays;
+            }
+            let blocks = gate.later.iter();
+            let blocks = blocks.map(|later| (later.line, Some(later)));
+            for (line, later) in std::iter::once((gate.line, None)).chain(blocks) {
+                let cause = match holds(line, rests) {
+                    true => None,
+                    false => match other(line, gate) {
+                        Other::None => continue,
+                        Other::Unread => return Verdict::Stays,
+                        Other::Cause(cause, said) => Some((cause, said)),
+                    },
+                };
+                let block = later.map(|later| {
+                    let text = || program.text(node(line), lines);
+                    (line, later.names.clone().unwrap_or_else(text))
+                });
+                return Verdict::Changes { block, cause };
             }
             Verdict::Drops
         };
@@ -339,11 +427,16 @@ impl Trace {
     ) -> Option<Vec<Option<u64>>> {
         let mut effects: HashMap<usize, Effect> = HashMap::new();
         let (mut first, mut lost) = (0, 0);
+        let modal_call = |fact: &Fact| match fact {
+            (State::Cycle, Since::Line(line)) => self.modal_calls.contains(line),
+            _ => false,
+        };
         let mut of: BTreeMap<State, u64> = BTreeMap::new();
-        for (place, (state, since)) in facts.iter().enumerate() {
+        for (place, fact) in facts.iter().enumerate() {
+            let (state, since) = fact;
             let bit = 1 << place;
             *of.entry(*state).or_default() |= bit;
-            if state.lost() {
+            if state.lost() && !modal_call(fact) {
                 lost |= bit;
             }
             match since {
@@ -372,6 +465,15 @@ impl Trace {
     }
 }
 
+/// What a finding can rest on where the noted cause does not reach the block.
+enum Other {
+    None,
+    /// A cause and how the finding names it.
+    Cause(Cause, String),
+    /// There may be one, and which one is not read.
+    Unread,
+}
+
 /// Where some facts hold.
 struct Followed {
     /// In order, at most [`STATES`].
@@ -384,6 +486,10 @@ impl Followed {
     /// Whether a run comes to the block.
     fn comes(&self, at: usize) -> bool {
         self.before[0][at].is_some()
+    }
+
+    fn follows(&self, fact: Fact) -> bool {
+        self.facts.binary_search(&fact).is_ok()
     }
 
     /// Whether a run comes to the block with the fact, or with it made there (`own`). A fact that
@@ -411,19 +517,26 @@ struct Program {
 }
 
 impl Program {
+    /// `None` for a program with a branch the ways do not read.
     fn read(
         cp: &CompiledProfile,
         codes: &Rc<CodeEntries>,
         axes: &HashSet<String>,
         lines: &[&str],
-    ) -> Program {
+    ) -> Option<Program> {
         let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
         block::power_on_state(&mut tracker, cp);
         let mut reader = WaysReader::new(cp);
         let files = calls_of_files(cp);
+        let signs = Signs::of(cp);
         let part_start = tap_words::part_start_of(&cp.profile);
         let mut node_of: Vec<usize> = Vec::with_capacity(lines.len());
         let mut calls: Vec<usize> = Vec::new();
+        // The blocks whose call goes to another file unless the program is in this one, and the
+        // blocks with a call or a selection that runs no program of another file.
+        let mut named: Vec<usize> = Vec::new();
+        let mut inside: HashSet<usize> = HashSet::new();
+        let mut selected: Vec<usize> = Vec::new();
         let mut optional: Vec<usize> = Vec::new();
         let mut jumps: HashSet<usize> = HashSet::new();
         let mut parts: Vec<usize> = Vec::new();
@@ -467,9 +580,21 @@ impl Program {
                         t.kind == Kind::Word
                             && axes.contains(&t.address.as_deref().unwrap_or("").to_uppercase())
                     });
+                let chars: Vec<char> = text.chars().collect();
+                let masked: Vec<char> = lex::mask_chars(&chars, cp).chars().collect();
+                if signs.unread(&line, &masked) {
+                    return None;
+                }
+                if block.is_empty() {
+                    match signs.call_of(&line, &masked) {
+                        Some(Runs::Another) => calls.push(node),
+                        Some(Runs::Named) => named.push(node),
+                        Some(Runs::Selects) => selected.push(node),
+                        Some(Runs::Here) => drop(inside.insert(node)),
+                        None => {}
+                    }
+                }
                 if !files.is_empty() || part_start.is_some() {
-                    let text: Vec<char> = text.chars().collect();
-                    let masked: Vec<char> = lex::mask_chars(&text, cp).chars().collect();
                     if files.iter().any(|rule| rule.search(&masked).is_some()) {
                         calls.push(node);
                     }
@@ -496,16 +621,27 @@ impl Program {
         }
         let mut ways = reader.finish(false);
         ways.add_parts(&parts);
+        // `SEL PGM` runs nothing yet. Where it names a program of this file, the ways lead through
+        // that one here and not at the block that runs it.
+        if selected.iter().any(|node| !ways.bodies(*node).is_empty()) {
+            return None;
+        }
+        inside.extend(selected);
         let open = (0..ways.end()).filter(|node| ways.open(*node));
         let (away, unread): (Vec<usize>, Vec<usize>) = open.partition(|node| jumps.contains(node));
-        calls.extend(unread);
-        Program {
+        if signs.names {
+            let elsewhere = |node: &usize| ways.open(*node) || ways.bodies(*node).is_empty();
+            calls.extend(named.into_iter().filter(elsewhere));
+        } else {
+            calls.extend(unread.into_iter().filter(|node| !inside.contains(node)));
+        }
+        Some(Program {
             ways,
             node_of,
             calls,
             optional,
             goes_away: !away.is_empty(),
-        }
+        })
     }
 
     /// The text of a block, its lines joined.
@@ -514,6 +650,145 @@ impl Program {
         let of_block = of_block.filter(|(at, _)| Some(**at) == node);
         let parts: Vec<&str> = of_block.map(|(_, line)| lex::py_strip(line)).collect();
         parts.join(" ")
+    }
+}
+
+/// What a block runs, as far as its own words say.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Runs {
+    /// A program that is not in the text.
+    Another,
+    /// The program of a name or a number, which may be in the text.
+    Named,
+    /// A part of this text only.
+    Here,
+    /// Nothing yet: it says which program a later block runs.
+    Selects,
+}
+
+/// The words that say what a block runs and where it goes, beyond what the ways read of them.
+struct Signs {
+    /// A name runs a program (`syntax.calls`, Sinumerik).
+    names: bool,
+    klartext: bool,
+    iso: bool,
+    /// The branches, loops and jumps the ways do not read.
+    branch: Regex,
+}
+
+impl Signs {
+    fn of(cp: &CompiledProfile) -> Signs {
+        let syntax = cp.profile.get("syntax");
+        let names = syntax.get("calls").is_true();
+        let words = syntax.get("keywords").items().iter();
+        let klartext = words.filter_map(Json::as_str).any(|word| word == "SEL PGM");
+        // Fagor leaves the positions unread too, and its `L NAME` runs another file.
+        let fagor = syntax.get("statements").as_str().is_some();
+        let branch = if names {
+            // Back to the start of the program, and a text that is run as a block (840D sl NC
+            // programming, SW 4.94, p. 1241-1275).
+            r"(?<![A-Z0-9_$])(?:GOTOS|EXECSTRING)(?![A-Z0-9_])"
+        } else {
+            // Fanuc: a branch over several blocks and the jump to a label (0i-F Plus, B-64694EN,
+            // p. 461-462), also in the short form of two letters. Fagor 8065: all jumps, branches
+            // and repeats. The TNC7 has the same words.
+            r"(?:\$(?:GOTO|IF|ELSE|ELSEIF|ENDIF|SWITCH|CASE|BREAK|DEFAULT|ENDSWITCH|FOR|CONTINUE|ENDFOR|WHILE|ENDWHILE|DO|ENDDO)|#(?:RPT|ABORT|EXBLK))(?![A-Z0-9_])|(?<![A-Z0-9_])(?:(?:ELSE(?:\s*IF)?|END\s*(?:IF|FOR|WHILE)|SWITCH|LGOTO)(?![A-Z0-9_])|LBL\s*\[|GO\s*[\d#\[]|WH\s*\[)|(?<![A-Z])TH(?:EN)?\s*;?\s*$"
+        };
+        let flags = Flags {
+            ignore_case: true,
+            ecma: false,
+        };
+        Signs {
+            names,
+            klartext,
+            iso: crate::run::positions_unread(&cp.profile) && !fagor,
+            branch: Regex::new(branch, flags).expect("the words of a branch"),
+        }
+    }
+
+    /// Whether the line has a branch the ways do not read.
+    fn unread(&self, line: &BlockLine, masked: &[char]) -> bool {
+        let may = line.tokens.iter().any(|t| match t.kind {
+            Kind::Whitespace | Kind::BlockNumber | Kind::Comment | Kind::Skip => false,
+            Kind::Word => t.value.is_none(),
+            _ => true,
+        });
+        may && self.branch.search(masked).is_some()
+    }
+
+    /// What the first line of a block runs; `None` where the ways say it, or where it is no call.
+    fn call_of(&self, line: &BlockLine, masked: &[char]) -> Option<Runs> {
+        let blank = |t: &&Token| {
+            let blank = matches!(
+                t.kind,
+                Kind::Whitespace | Kind::BlockNumber | Kind::Skip | Kind::Comment
+            );
+            !blank
+        };
+        let mut words = line.tokens.iter().filter(blank).peekable();
+        let first = *words.peek()?;
+        let address = |t: &Token| t.address.as_deref().unwrap_or("").to_uppercase();
+        if self.klartext {
+            // TNC 640 Klartext, NC-SW 34059x-10, p. 255.
+            return match address(first).as_str() {
+                "CALL LBL" => Some(Runs::Here),
+                "SEL PGM" => Some(Runs::Selects),
+                _ => {
+                    let text: String = masked.iter().collect();
+                    let text = text.trim_start();
+                    let text = text.trim_start_matches(|c: char| c.is_ascii_digit());
+                    let mut words = text.split_whitespace();
+                    let two = (words.next(), words.next());
+                    (two == (Some("CALL"), Some("SELECTED"))).then_some(Runs::Another)
+                }
+            };
+        }
+        if self.iso {
+            let text: String = masked.iter().collect();
+            return if first.kind == Kind::Word && address(first) == "L" {
+                Some(Runs::Here)
+            } else {
+                text.contains("%:PGM:").then_some(Runs::Selects)
+            };
+        }
+        if !self.names {
+            return None;
+        }
+        while words.next_if(|t| t.kind == Kind::Label).is_some() {}
+        let first = words.next()?;
+        let next = words.next();
+        let name = match first.kind {
+            Kind::Keyword => {
+                return match address(first).as_str() {
+                    "CALL" | "PCALL" | "EXTCALL" | "ISOCALL" => next.map(|_| Runs::Named),
+                    "MCALL" => next
+                        .filter(|t| self.is_program(line, t))
+                        .map(|_| Runs::Named),
+                    _ => None,
+                }
+            }
+            Kind::Word if address(first) == "L" => {
+                let number = first.value_text.as_deref().unwrap_or("");
+                let number = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+                return (number && !first.text.contains('=')).then_some(Runs::Named);
+            }
+            Kind::Call | Kind::Unknown => first,
+            _ => return None,
+        };
+        // `TAPSUB P3` runs it three times.
+        let whole = next.is_none_or(|t| address(t) == "P") && words.next().is_none();
+        (whole && self.is_program(line, name)).then_some(Runs::Named)
+    }
+
+    /// Whether the name is one of a program: no word of the control and none the code database has.
+    fn is_program(&self, line: &BlockLine, token: &Token) -> bool {
+        let name = match token.kind {
+            Kind::Call => token.address.as_deref().unwrap_or("").to_uppercase(),
+            Kind::Unknown | Kind::String => token.text.to_uppercase(),
+            _ => return false,
+        };
+        let known = line.written.iter().any(|(_, kind)| *kind == Kind::Call);
+        !known && !crate::sinumerik_words::is_word(&name)
     }
 }
 

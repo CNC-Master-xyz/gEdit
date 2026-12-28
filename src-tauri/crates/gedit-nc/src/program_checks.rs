@@ -125,6 +125,15 @@ const LOWER_CASE: usize = 32;
 const CHARACTERS: usize = 33;
 const STOPS: usize = 34;
 
+/// The place of a severity in the counts, and the most findings of it.
+fn budget_of(severity: &str) -> (usize, usize) {
+    match severity {
+        "info" => (0, MAX_ROWS),
+        "warning" => (1, 2 * MAX_ROWS),
+        _ => (2, 2 * MAX_ROWS),
+    }
+}
+
 /// What a condition of `CodeEntry.conflicts` reads like in a finding.
 fn condition_text(name: &str) -> &str {
     match name {
@@ -817,6 +826,9 @@ struct Run<'a> {
     zero_speed: Option<(String, i64)>,
     clamp_reported: bool,
     css_thread_reported: bool,
+    /// The findings of these two checks, which later blocks are true for as well.
+    clamp_gate: Option<usize>,
+    css_thread_gate: Option<usize>,
     defined_seen: bool,
     defined_known: bool,
     /// What the cycle defined last does with the spindle at its call (a TNC); `None` before one.
@@ -837,6 +849,9 @@ struct Run<'a> {
     // -- the ways of the program --
     /// What the findings rest on that need a run to come to them.
     trace: Trace,
+    /// The codes and the groups of frames that `conflicts` of the code database names, as `code:G68`
+    /// and `frame:mirror`.
+    places: HashSet<String>,
     /// The finding for the spindle stop in force, and the one for the cancelled offset.
     stop_gate: Option<usize>,
     /// The first finding of the program being read, among those of `trace`.
@@ -1186,6 +1201,8 @@ impl<'a> Run<'a> {
             zero_speed: None,
             clamp_reported: false,
             css_thread_reported: false,
+            clamp_gate: None,
+            css_thread_gate: None,
             defined_seen: false,
             defined_known: false,
             called_cycle: None,
@@ -1194,6 +1211,7 @@ impl<'a> Run<'a> {
             iso_reported: false,
             never_rows: Vec::new(),
             trace: Trace::default(),
+            places: HashSet::new(),
             stop_gate: None,
             program_gates: 0,
             cancel_gate: None,
@@ -1404,6 +1422,23 @@ impl<'a> Run<'a> {
                     Some("call" | "call-modal")
                 )
             });
+        let mut places: HashSet<String> = HashSet::new();
+        for entry in codes {
+            let read = entries.of(entry);
+            let rows = read.word_conflicts();
+            let own = entry.get("conflicts").items().iter();
+            let own = own.filter_map(Json::as_str);
+            let words = rows.iter().flat_map(|row| &row.conflicts);
+            for name in own.chain(words.map(String::as_str)) {
+                if let Some(raw) = name.strip_prefix("code:") {
+                    let code = upper(&code_of(self.interp.entry(raw), raw));
+                    places.insert(format!("code:{code}"));
+                } else if name.starts_with("frame:") {
+                    places.insert(name.to_string());
+                }
+            }
+        }
+        self.places = places;
         self.spindle_heads = codes
             .iter()
             .filter(|e| {
@@ -1551,6 +1586,8 @@ impl<'a> Run<'a> {
         self.zero_speed = None;
         self.clamp_reported = false;
         self.css_thread_reported = false;
+        self.clamp_gate = None;
+        self.css_thread_gate = None;
         self.defined_seen = false;
         self.defined_known = known;
         self.called_cycle = None;
@@ -1647,21 +1684,21 @@ impl<'a> Run<'a> {
 
     // -- output ---------------------------------------------------------------
 
-    /// Adds a finding and answers whether it is in the rows.
-    fn add(&mut self, check: usize, line: i64, severity: &'static str, message: String) -> bool {
+    /// Adds a finding.
+    fn add(&mut self, check: usize, line: i64, severity: &'static str, message: String) {
         if !self.enabled[check] || line < self.first {
-            return false;
+            return;
         }
-        let (slot, budget) = match severity {
-            "info" => (0, MAX_ROWS),
-            "warning" => (1, 2 * MAX_ROWS),
-            _ => (2, 2 * MAX_ROWS),
-        };
+        let (slot, budget) = budget_of(severity);
         if self.kept[slot] >= budget {
             self.dropped += 1;
-            return false;
+            return;
         }
         self.kept[slot] += 1;
+        self.push(check, line, severity, message);
+    }
+
+    fn push(&mut self, check: usize, line: i64, severity: &'static str, message: String) {
         self.rows.push((
             line,
             check,
@@ -1672,7 +1709,19 @@ impl<'a> Run<'a> {
                 message,
             },
         ));
-        true
+    }
+
+    /// Leaves out the findings above the budget, the later ones first. The findings that may go
+    /// again ([`Run::add_gated`]) are counted here, once it is known which of them stay.
+    fn keep_budget(&mut self) {
+        let mut kept = [0; 3];
+        let before = self.rows.len();
+        self.rows.retain(|(_, _, row)| {
+            let (slot, budget) = budget_of(row.severity);
+            kept[slot] += 1;
+            kept[slot] <= budget
+        });
+        self.dropped += before - self.rows.len();
     }
 
     /// A finding that stays only where a run comes to it with what it rests on
@@ -1685,9 +1734,25 @@ impl<'a> Run<'a> {
         message: String,
         gate: usize,
     ) {
-        if self.add(check, line, severity, message) {
+        if self.enabled[check] && line >= self.first {
+            self.push(check, line, severity, message);
             self.trace.gates[gate].row = Some(self.rows.len() - 1);
         }
+    }
+
+    /// A warning that is reported once, for the block at `line`: what the block has `written`, and
+    /// the `tail` behind it. Answers its gate, for the later blocks it is true for.
+    fn add_once(
+        &mut self,
+        check: usize,
+        line: i64,
+        written: String,
+        tail: &str,
+        rests: Option<Rests>,
+    ) -> usize {
+        let gate = self.trace.gate(line, rests, tail.to_string());
+        self.add_gated(check, line, "warning", written + tail, gate);
+        gate
     }
 
     /// [`Run::add_gated`] for a finding of the block at `line` that is reported wherever it is true.
@@ -2528,6 +2593,9 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                 }
             }
         }
+        if f.exit_zero {
+            run.trace.taps(line);
+        }
         if f.cycle.as_deref() == Some("start") {
             starts_cycle = true;
         } else if f.calls && run.interp.defined_cycle().is_some() {
@@ -2766,7 +2834,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     if run.cancel_rule {
         if cut && run.cancel_reported && run.cancelled.is_some() && emit {
             if let Some(gate) = run.cancel_gate {
-                run.trace.later(gate, line);
+                run.trace.later(gate, line, None);
             }
         }
         if cut && !run.cancel_reported && emit {
@@ -2864,51 +2932,39 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     }
     let surface = busy.iter().find(|w| facts(w).surface);
     if let Some(code) = surface {
-        if run.has_clamp
-            && run.from_start
-            && !run.clamp_reported
-            && run.interp.speed_limit().is_none()
-        {
-            if emit {
-                run.add_resting(
-                    CSS_CLAMP,
-                    line,
-                    "warning",
-                    format!(
-                        "{}: constant surface speed with no spindle speed clamp before it; the spindle speeds up as the diameter shrinks",
-                        shown(&tokens[code.token].text)
-                    ),
-                    Some(Rests::on_start(State::Limit)),
-                );
+        if run.has_clamp && run.from_start && run.interp.speed_limit().is_none() {
+            let written = shown(&tokens[code.token].text);
+            if let Some(gate) = run.clamp_gate.filter(|_| emit) {
+                run.trace.later(gate, line, Some(written));
+            } else if !run.clamp_reported && emit {
+                let tail = ": constant surface speed with no spindle speed clamp before it; the spindle speeds up as the diameter shrinks";
+                let rests = Some(Rests::on_start(State::Limit));
+                run.clamp_gate = Some(run.add_once(CSS_CLAMP, line, written, tail, rests));
             }
             run.clamp_reported = true;
         }
     }
     if !busy.is_empty()
         && run.interp.speed_unit() == "surface"
-        && !run.css_thread_reported
         && busy.iter().any(|w| facts(w).thread)
     {
-        if emit {
+        if let Some(gate) = run.css_thread_gate.filter(|_| emit) {
+            run.trace.later(gate, line, None);
+        } else if !run.css_thread_reported && emit {
             let since = run.surface_from;
-            run.add_resting(
-                THREAD_UNDER_CSS,
-                line,
-                "warning",
-                format!(
-                    "{}: a thread cut under constant surface speed; the speed changes with the diameter and the lead may not follow",
-                    shown(&block.text())
-                ),
-                since.map(|at| {
-                    let cause = Cause::new(at, "");
-                    Rests::on(State::SpeedUnit, &cause, |_| String::new())
-                }),
-            );
+            let tail = ": a thread cut under constant surface speed; the speed changes with the diameter and the lead may not follow";
+            let rests = since.map(|at| {
+                let cause = Cause::new(at, "");
+                Rests::on(State::SpeedUnit, &cause, |_| String::new())
+            });
+            let written = shown(&block.text());
+            run.css_thread_gate = Some(run.add_once(THREAD_UNDER_CSS, line, written, tail, rests));
         }
         run.css_thread_reported = true;
     }
     if run.css_thread_reported && run.interp.speed_unit() != "surface" {
         run.css_thread_reported = false;
+        run.css_thread_gate = None;
     }
 
     // -- radius and length compensation, as the block leaves them ------------
@@ -2936,9 +2992,13 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             }
         }
     }
+    note_opened(run, block);
     let cycle = run.interp.active_cycle_at();
     match cycle.map(|cycle| Cause::new(cycle.line, &cycle.code)) {
         Some(cause) if cause.line >= line && cause.line < last => {
+            if mcall_opened {
+                run.trace.is_modal_call(line);
+            }
             run.trace.makes(State::Cycle, line, cause);
         }
         Some(_) => {}
@@ -4427,7 +4487,10 @@ fn spindle_cut_checks(
 ) {
     let running_before = !run.running.is_empty();
     let known_before = run.spindle_known;
-    let mut changes = tool_change && !run.lathe;
+    // Whether the block starts a spindle, or whether nobody can tell behind it. Else a stop from
+    // above it holds on: a tool change on a Brother leaves the turning spindle as it is.
+    let mut ends = false;
+    let mut stops = tool_change && !run.lathe;
     // A tool change on a machining centre takes the tool out of the spindle: the spindle
     // stops. A turret indexes while the spindle turns, so on a lathe it changes nothing.
     if tool_change && !run.lathe {
@@ -4449,10 +4512,11 @@ fn spindle_cut_checks(
             // of cycle 18, TNC 426 p. 283, iTNC 530 DIN/ISO p. 359). Nothing is said until the
             // next M3, M4, M5 or tool call.
             run.spindle_known = false;
-            changes = true;
+            ends = true;
         }
         if let Some((key, on)) = facts(w).spindle {
-            changes = true;
+            ends = ends || on;
+            stops = true;
             spindle_event(
                 run,
                 key.to_string(),
@@ -4470,7 +4534,7 @@ fn spindle_cut_checks(
         _ => false,
     }) {
         run.spindle_known = false;
-        changes = true;
+        ends = true;
     }
     if !run.spindle_heads.is_empty() {
         for w in &block.written {
@@ -4480,7 +4544,7 @@ fn spindle_cut_checks(
             {
                 // An M code the database does not know may start or stop a spindle.
                 run.spindle_known = false;
-                changes = true;
+                ends = true;
             }
         }
         // `M1=3`, `M2=4`: a spindle named by its number (an assignment of an `M` head).
@@ -4505,7 +4569,7 @@ fn spindle_cut_checks(
                 Some(found) => found,
                 None => {
                     run.spindle_known = false;
-                    changes = true;
+                    ends = true;
                     continue;
                 }
             };
@@ -4523,17 +4587,15 @@ fn spindle_cut_checks(
                 format!("n{}", number)
             };
             spindle_event(run, key, on, block.token_lines[i], &t.text);
-            changes = true;
+            ends = ends || on;
+            stops = true;
         }
     }
-    if changes {
-        let stands = run.spindle_known && run.running.is_empty();
-        if stands {
-            let cause = stop_cause(&run.stop);
-            run.trace.makes(State::Spindle, block.line, cause);
-        } else {
-            run.trace.mark(State::Spindle, block.line, false);
-        }
+    if ends {
+        run.trace.mark(State::Spindle, block.line, false);
+    } else if stops && run.spindle_known && run.running.is_empty() {
+        let cause = stop_cause(&run.stop);
+        run.trace.makes(State::Spindle, block.line, cause);
     }
     if !cut || !emit || run.in_part {
         return;
@@ -4546,7 +4608,7 @@ fn spindle_cut_checks(
     }
     if run.stop_reported {
         if let Some(gate) = run.stop_gate {
-            run.trace.later(gate, block.line);
+            run.trace.later(gate, block.line, None);
         }
         return;
     }
@@ -4672,6 +4734,37 @@ fn conflict_in_force(
     None
 }
 
+/// The codes and the frames of the block that a condition `code:` or `frame:` of `conflicts` names.
+fn note_opened(run: &mut Run, block: &Block) {
+    if run.places.is_empty() {
+        return;
+    }
+    let mut frames = false;
+    for w in &block.written {
+        let Some(entry) = w.entry else {
+            continue;
+        };
+        let key = format!("code:{}", upper(&code_of(Some(entry), &w.code)));
+        if run.places.contains(&key) {
+            let code = code_of(Some(entry), &w.code);
+            run.trace.opens(key, Cause::new(w.line, &code));
+        }
+        let group = entry.get("group").as_str().unwrap_or("");
+        frames = frames || run.places.contains(&format!("frame:{group}"));
+    }
+    if !frames {
+        return;
+    }
+    for frame in run.interp.open_frames() {
+        let entry = run.interp.entry(&frame.code);
+        let group = entry.and_then(|entry| entry.get("group").as_str());
+        let key = format!("frame:{}", group.unwrap_or(""));
+        if frame.line >= block.line && run.places.contains(&key) {
+            run.trace.opens(key, Cause::new(frame.line, &frame.code));
+        }
+    }
+}
+
 /// The work offset the block selects, for `offsetInUse`. A program that is called may select
 /// another.
 fn note_offset(run: &mut Run, block: &Block) {
@@ -4774,9 +4867,14 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<Condition> {
     let on =
         |text: String, rests: Rests| -> Option<Condition> { Some((true, Some(text), Some(rests))) };
     let named = check_ways::code_and_line;
-    let place = |text: String, line: i64| -> Option<Condition> {
-        let rests = (line > 0).then(|| Rests::on_line(State::Place, line));
-        Some((true, Some(text), rests))
+    let opened = |key: &str, code: &str, line: i64, says: fn(&Cause) -> String| {
+        let cause = Cause::new(line, code);
+        let rests = (line > 0).then(|| Rests::on_open(key, &cause, says));
+        Some((true, Some(says(&cause)), rests))
+    };
+    let in_force = |cause: &Cause| match cause.line {
+        0 => format!("{} is in force", cause.name),
+        line => format!("{} (line {line}) is in force", cause.name),
     };
     match name {
         "tcp" => match interp.tcp() {
@@ -4836,20 +4934,19 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<Condition> {
         _ => {
             if let Some(raw) = name.strip_prefix("code:") {
                 let wanted = upper(&code_of(interp.entry(raw), raw));
+                let key = format!("code:{wanted}");
                 for frame in interp.open_frames().iter().rev() {
                     if frame.code == own && frame.line == at {
                         continue;
                     }
                     if upper(&code_of(interp.entry(&frame.code), &frame.code)) == wanted {
-                        let text = format!("{} (line {}) is in force", frame.code, frame.line);
-                        return place(text, frame.line);
+                        return opened(&key, &frame.code, frame.line, in_force);
                     }
                 }
                 for (_, value) in interp.groups() {
                     let code = &value.code;
                     if *code != own && upper(&code_of(interp.entry(code), code)) == wanted {
-                        let since = if value.line > 0 { format!(" (line {})", value.line) } else { String::new() };
-                        return place(format!("{}{} is in force", code, since), value.line);
+                        return opened(&key, code, value.line.max(0), in_force);
                     }
                 }
                 return NOT;
@@ -4864,8 +4961,10 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<Condition> {
                         continue;
                     }
                     if interp.entry(&frame.code).is_some_and(|e| e.get("group").as_str() == Some(group)) {
-                        let text = format!("the frame of {} (line {}) is open", frame.code, frame.line);
-                        return place(text, frame.line);
+                        let open = |cause: &Cause| {
+                            format!("the frame of {} (line {}) is open", cause.name, cause.line)
+                        };
+                        return opened(name, &frame.code, frame.line, open);
                     }
                 }
                 return NOT;
@@ -6945,6 +7044,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     walk(&mut run, lines);
     let above = std::mem::take(&mut run.above);
     run.follow_ways(&above, lines);
+    run.keep_budget();
 
     let mut found = std::mem::take(&mut run.rows);
     // The rows were added in order, so a stable sort keeps a line's findings of one check
