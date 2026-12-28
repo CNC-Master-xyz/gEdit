@@ -79,6 +79,18 @@
 // (`order-not-checked`, the loop's end is a backward jump), and the meeting walk (D2-4 a) is not
 // judged in a channel with a loop.
 //
+// 5c-11: with `o.ends`, a channel whose program starts again (`M99`) while one it waits for has ended
+// (`M02`, `M30`) is the warning `repeats-alone`, once per pair: from the second pass on nothing
+// answers its waits. Every channel repeating, or every one ending, changes no pair and is silent.
+//
+// 5c-12: two waits that meet and stand on lines with a different block skip (`/` on one side only, or
+// `/2` against `/3`) are the warning `skipped-on-one-side`, once per meeting (one row for three
+// channels too). A skipped block is ignored whole (Fanuc 30i-B operator's manual, p. 327; OSP-P300
+// lathe LG33-019-R22, p. 26; 840D sl basic functions, p. 1863), so the wait in it does not exist for
+// that channel. The pairs are the ones judged as ever; none is made for a number the two carry a
+// different number of times, for a mark in a loop or on an opaque line, for one a `SETM` answers,
+// and for the stops and ends.
+//
 // Two ids are the same when their text is the same or, when both are digits after the same
 // letters, when the values are (`M0101` = `M101`, `0101` = `101`). Findings quote the ids as
 // written. A pair is only compared when both channels are keys of `perChannel`: a channel the
@@ -86,6 +98,7 @@
 
 import { asksSamePartners, markNumberNotKnown, markPrefixOf, NUMBER_LITERAL, partnerNameNotKnown } from './marks';
 import { executedSequence, type FlowSequence } from './flow';
+import type { ProgramEnd } from './programEnd';
 import { budgetClock } from './resolve';
 import {
   CHANNEL_CAPS,
@@ -115,6 +128,11 @@ export interface CheckSyncOptions extends ChannelBudget {
    * channel without one is read by `jumpLines`, as before.
    */
   flow?: Readonly<Record<string, ChannelFlow>>;
+  /**
+   * 5c-11: per channel, how its program ends (`programEnd`). Where one starts again with `M99` and a
+   * channel it waits for ends with `M02` or `M30`, the check says so (`repeats-alone`).
+   */
+  ends?: Readonly<Record<string, ProgramEnd | null>>;
   /** Per channel, the `Located.document` its findings carry (F58); absent = no `document`. */
   documents?: Readonly<Record<string, string>>;
 }
@@ -189,6 +207,8 @@ const KIND_ORDER: readonly SyncFindingKind[] = [
   'meets-other-rule',
   'shares-block',
   'mark-out-of-range',
+  'repeats-alone',
+  'skipped-on-one-side',
 ];
 
 /** `M0101` → `M\u0000101`, `P-010` → `P-\u000010` (the Okuma negative `P`, D2-1); anything
@@ -366,6 +386,8 @@ export function checkSyncMarksReport(
     for (const hit of hits) entry.hits.add(hit);
     if (entry.hits.size > 0) variables.set(at, entry);
   };
+  /** 5c-12: per rule, the pairs of marks that meet and do not carry the same block skip. */
+  const meetings = new Map<string, [Item, Item][]>();
   /** NC-01: marks already reported as `partners-differ`. */
   const differs = new Set<Item>();
 
@@ -502,6 +524,9 @@ export function checkSyncMarksReport(
       const rule = rules.get(ruleId)!;
       if (rule.semantics === 'ordered') {
         for (const channel of present) checkOrdered(rule, channel, perCh.get(channel) ?? []);
+        for (let i = 0; i < present.length; i++) {
+          for (let j = i + 1; j < present.length; j++) meetInOrder(rule, present[i], present[j], perCh);
+        }
         continue;
       }
       for (let i = 0; i < present.length; i++) {
@@ -555,6 +580,8 @@ export function checkSyncMarksReport(
         }
       }
     }
+    for (const [ruleId, pairs] of meetings) checkSkips(rules.get(ruleId)!, pairs);
+    checkEnds(byRule);
   } catch (e) {
     if (!(e instanceof Deadline)) throw e;
     truncated = true;
@@ -576,6 +603,111 @@ export function checkSyncMarksReport(
   return { findings, truncated };
 
   // --- the per-semantics steps (closures over `add`, `display`, `jumps`, `tick`) ---------
+
+  /** 5c-12: `xs[k]` and `ys[k]` meet. Nothing is noted where the two lists differ in length. */
+  function meet(rule: RuleInfo, xs: readonly Item[], ys: readonly Item[]): void {
+    if (xs.length !== ys.length || rule.id === STOPS_AND_ENDS_RULE) return;
+    const unsure = (it: Item): boolean => looped(it) || jumps.get(it.channel)?.includes(it.pos) === true;
+    for (let k = 0; k < xs.length; k++) {
+      const [x, y] = [xs[k], ys[k]];
+      if ((x.hit.skip === undefined && y.hit.skip === undefined) || differs.has(x) || unsure(x) || unsure(y)) continue;
+      (meetings.get(rule.id) ?? meetings.set(rule.id, []).get(rule.id)!).push([x, y]);
+    }
+  }
+
+  /** 5c-12: the marks of an `ordered` rule that carry the same number on both sides start together. */
+  function meetInOrder(rule: RuleInfo, a: string, b: string, perCh: Map<string, Item[]>): void {
+    const byKey = (from: string, to: string): Map<string, Item[]> => {
+      const out = new Map<string, Item[]>();
+      for (const it of perCh.get(from) ?? []) if ((it.names & bit(to)) !== 0) (out.get(it.key) ?? out.set(it.key, []).get(it.key)!).push(it);
+      return out;
+    };
+    const other = byKey(b, a);
+    for (const [key, items] of byKey(a, b)) meet(rule, items, other.get(key) ?? []);
+  }
+
+  /** 5c-12: one row per meeting: the marks that meet, over all channels, and which of them have a `/`. */
+  function checkSkips(rule: RuleInfo, pairs: readonly [Item, Item][]): void {
+    const groups = new Map<Item, Set<Item>>();
+    for (const [x, y] of pairs) {
+      tick();
+      const joined = new Set([...(groups.get(x) ?? [x]), ...(groups.get(y) ?? [y])]);
+      for (const it of joined) groups.set(it, joined);
+    }
+    const levels = (it: Item): string => (it.hit.skip ?? []).map((level) => (level === '/' ? '/' : `/${level}`)).join(' ');
+    const seen = new Set<string>();
+    for (const group of new Set(groups.values())) {
+      const items = [...group].sort((x, y) => rank.get(x.channel)! - rank.get(y.channel)! || x.pos - y.pos);
+      const first = items.find((it) => it.hit.skip !== undefined)!;
+      const without = items.filter((it) => it.hit.skip === undefined);
+      const others = without.length > 0 ? without : items.filter((it) => levels(it) !== levels(first));
+      if (others.length === 0) continue;
+      const at = [first, ...others].map((it) => `${it.channel}:${it.hit.line}`).join(' ');
+      if (seen.has(at)) continue; // the next pass of a counted loop
+      seen.add(at);
+      const two = without.length === 0;
+      const kind = two ? 'Levels' : rule.semantics === 'ordered' ? 'Order' : rule.semantics === 'count' ? 'Count' : rule.samePartners ? 'Alarm' : 'Wait';
+      add({
+        kind: 'skipped-on-one-side',
+        mark: first.hit.mark,
+        ruleId: rule.id,
+        channel: first.channel,
+        other: others[0].channel,
+        line: first.hit.line,
+        otherLine: others[0].hit.line,
+        severity: 'warning',
+        message: {
+          key: `channels.findings.skipped${kind}`,
+          params: {
+            mark: first.hit.mark !== '' ? markText(first.hit, rules) : rule.shown,
+            channel: display(first.channel),
+            line: first.hit.line,
+            others: others.map((it) => display(it.channel)).join(', '),
+            otherLines: others.map((it) => it.hit.line).join(', '),
+            ...(two ? { level: levels(first), otherLevel: [...new Set(others.map(levels))].join(', ') } : {}),
+          },
+        },
+      });
+    }
+  }
+
+  /**
+   * 5c-11: a channel that starts again with `M99` (Fanuc 30i-B operator's manual, p. 331) against one
+   * that ends. Only for two channels that wait for each other: without a wait nothing hangs. The
+   * `ordered` numbers and the stops and ends say nothing here.
+   */
+  function checkEnds(byRule: ReadonlyMap<string, Map<string, Item[]>>): void {
+    const firstWait = (channel: string, other: string): Item | undefined => {
+      const waits = [...byRule].flatMap(([id, perCh]) =>
+        id === STOPS_AND_ENDS_RULE || rules.get(id)!.semantics === 'ordered' ? [] : (perCh.get(channel) ?? []).filter((it) => (it.names & bit(other)) !== 0),
+      );
+      return waits.reduce<Item | undefined>((a, b) => (a === undefined || b.pos < a.pos ? b : a), undefined);
+    };
+    for (const channel of present) {
+      const again = o.ends?.[channel];
+      if (!again || again.how === 'ends') continue;
+      for (const other of present) {
+        const end = o.ends?.[other];
+        if (!end || end.how !== 'ends') continue;
+        const wait = firstWait(channel, other);
+        if (wait === undefined || firstWait(other, channel) === undefined) continue;
+        add({
+          kind: 'repeats-alone',
+          mark: wait.hit.mark,
+          ruleId: wait.hit.ruleId,
+          channel,
+          other,
+          line: again.line,
+          otherLine: end.line,
+          severity: 'warning',
+          message: {
+            key: again.how === 'again' ? 'channels.findings.repeatsAlone' : 'channels.findings.repeatsAloneSkip',
+            params: { channel: display(channel), code: again.code, line: again.line, other: display(other), otherCode: end.code, otherLine: end.line, mark: markText(wait.hit, rules) },
+          },
+        });
+      }
+    }
+  }
 
   /** D7.6: the ids of the marks of `items` that name a word whose channel is not known and do not
    *  name the channel of `other` otherwise: they may or may not wait for it. */
@@ -797,6 +929,7 @@ export function checkSyncMarksReport(
   }
 
   function checkCount(rule: RuleInfo, a: string, b: string, la: Item[], lb: Item[]): void {
+    meet(rule, la, lb);
     if (la.length === lb.length) return;
     const [more, fewer, chMore, chFewer] = la.length > lb.length ? [la, lb, a, b] : [lb, la, b, a];
     const first = more[fewer.length];
@@ -927,6 +1060,7 @@ export function checkSyncMarksReport(
       const n = Math.min(pa.length, pb.length);
       for (let k = 0; k < n; k++) partnerOfA[pa[k]] = pb[k];
       if (rule.samePartners) for (let k = 0; k < n; k++) comparePartners(rule, a, b, la[pa[k]], lb[pb[k]]);
+      meet(rule, pa.map((i) => la[i]), pb.map((i) => lb[i]));
       // The marks already reported on their own stand in for the missing ones of the shorter side.
       const wrongFewer = (pa.length < pb.length ? missA?.get(key) : missB?.get(key)) ?? NO_ITEMS;
       const absorbed = Math.min(Math.abs(pa.length - pb.length), wrongFewer.length);

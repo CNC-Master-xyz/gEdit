@@ -580,6 +580,22 @@ export interface CodeSets {
 }
 
 /** One G/M code, address keyword or cycle. */
+/** Phase 5 (5d-20). One row of `CodeEntry.wordConflicts`. */
+export interface WordConflict {
+  /** The addresses it is about, upper case; one of them in the block is enough. */
+  words: string[];
+  /** Only with one of these whole numbers behind the word (`G10 L2`). Absent: with any value. */
+  values?: string[];
+  /** The states, as in `CodeEntry.conflicts`. */
+  conflicts: string[];
+  /**
+   * Only when the block writes the work offset in use. `word` names it: with `codes` its number
+   * counts them from 1 (`P2` is `G55`); without, it is the number written with the offset code
+   * (`G54.1 P2`).
+   */
+  offsetInUse?: { word: string; codes?: string[] };
+}
+
 export interface CodeEntry {
   /** Canonical form, without zero padding: `G1`, `M8`, `G54.1`, `CYCL DEF 200`, `L`. */
   code: string;
@@ -843,6 +859,12 @@ export interface CodeEntry {
    * by `program_checks.py` (`stateConflicts`).
    */
   conflicts?: string[];
+  /**
+   * Phase 5 (5d-20). The states in which the control refuses single words of this code and not
+   * the code itself (Brother: a corner `,C` under scaling, `G10` with `L2` under a mirror). Read
+   * by the program checks only (the Rust crate's `code_entry.rs`).
+   */
+  wordConflicts?: WordConflict[];
   /**
    * D7.6. On the code that switches to the ISO dialect (`sets.language: 'iso'`): the codes that
    * only the ISO dialect has, each group with the words of which its block writes one. Such a block
