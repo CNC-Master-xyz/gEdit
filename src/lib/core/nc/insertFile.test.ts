@@ -340,6 +340,8 @@ describe('an end inserted into a structure, and structures with a skip mark (5f-
     // The end goes with every mark of its structure: it never counts behind it.
     expect(below(['O1', `/1${IF}`, '/1/3M30', '/1ENDIF'], FANUC)).toEqual([]);
     expect(below(['O1', `/3/1${IF}`, '/1 /3M30', '/1/3ENDIF'], FANUC)).toEqual([]);
+    // The mark of the opening block alone: with it on, the `M30` stands in no `IF` any more.
+    expect(below(['O1', `/${IF}`, 'M30', 'ENDIF'], FANUC)).toEqual(maybe(3));
   });
 
   it('reads a bare skip mark as the plain level of the profile (5f-25)', () => {

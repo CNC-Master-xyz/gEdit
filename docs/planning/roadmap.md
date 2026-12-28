@@ -64,7 +64,7 @@ Phase 5 is done when all of this holds:
 | [5c](#5c-cycles-reports-checks-and-the-backplot) | Expand Drilling Cycles, Extents, Statistics and Time, Check Program, Renumber, the Fanuc data lines and the Backplot | 26 | L |
 | [5d](#5d-the-dialects-added-since-v120) | What is left in each dialect added since v1.2.0 | 56 | L |
 | [5e](#5e-speed) | Timings and the slow paths | 10 | M |
-| [5f](#5f-app-settings-and-code-leftovers) | The app window, the settings dialog and code leftovers | 25 | M |
+| [5f](#5f-app-settings-and-code-leftovers) | The app window, the settings dialog and code leftovers | 26 | M |
 | [5g](#5g-tests-ci-and-checks-in-the-app-window) | Tests, CI, the runtime suite and the checks nobody has made in a real window | 11 | M |
 | [5h](#5h-control-help) | Code entries and templates: the known faults and the gaps per control | 10 | L |
 | [5i](#5i-backlog-features) | The eleven backlog features | 11 | L, several times |
@@ -85,7 +85,7 @@ The owner asked on 2026-12-28 for the phase to be done as fast as possible, with
 | cycles | Expand Drilling Cycles, Extents, Statistics and Time, Edit Cycle, the Backplot | 5c-01, 5c-02, 5c-04, 5c-14 to 5c-18, 5c-22 to 5c-26; 5d-03, 5d-04, 5d-05, 5d-07, 5d-13, 5d-17, 5d-18, 5d-19, 5d-21, 5d-27, 5d-28 |
 | checks | Check Program, Check Wait Codes, Renumber, the Fanuc data lines, the program map | 5c-03, 5c-05 to 5c-12, 5c-19 to 5c-21; 5d-06, 5d-20, 5d-29, 5d-30, 5d-32, 5d-36, 5d-44, 5d-45, 5d-48, 5d-50, 5d-53 |
 | dialects | How a program is read, coloured, searched and recognised | 5d-09, 5d-16, 5d-22, 5d-24, 5d-31, 5d-33, 5d-38, 5d-39, 5d-40, 5d-42, 5d-43, 5d-46, 5d-49, 5d-52, 5d-54, 5d-55, 5d-56 |
-| app | The app window, the settings dialog and code leftovers | 5f-01 to 5f-25 |
+| app | The app window, the settings dialog and code leftovers | 5f-01 to 5f-26 |
 | help | Code entries and templates | 5h-01 to 5h-10; 5d-01, 5d-11 |
 | ci | Tests, CI and the runtime suite on GitHub | 5g-01 to 5g-05; of 5g-10 and 5g-11 what a hosted runner can answer |
 | design | The design notes of the features, for the owner to read | one note for each of 5i-01 to 5i-11 and 5k-01 to 5k-07 |
@@ -448,6 +448,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [x] 5f-23 **Run Last after Copy to My Scripts** may still run the script that the copy shadows (found by the lane app, 2026-12-28, not yet verified). *Done 2026-12-28:* The shadowed script did not run; Run Last refused it as not offered for the dialect. It now runs the script that took its place, with the same values, and runs nothing when more than one did.
 - [x] 5f-24 **Insert File calls a program end sure when only the `ELSE` has a skip mark** (found by the lane app, 2026-12-28). *Done 2026-12-28:* When the `ELSE` can be skipped without its `IF` and `ENDIF`, Insert File and Append File say that the program may end there instead of calling the end sure.
 - [x] 5f-25 **Insert File, two skip levels inside one `IF`** (found by the judge of 5f-24, 2026-12-28): `/IF …` / `/M30` / `/2ELSE` and the insert behind them gives no warning, although with only level 2 on the insert stands behind the end; an `ELSE` with two marks (`/1/3ELSE`) between `/1IF` and `/1ENDIF` is still called a sure end, because only the first mark of a block is read; and `/` beside `/1` counts as two levels. *Done 2026-12-28:* Insert File and Append File read every skip mark of a block and of its structure as a level, with the bare `/` as the plain level of the control, so all three programs get the right answer; a skipped `ELSE` can still give "may end" behind the `ENDIF` where the program never ends there.
+- [ ] 5f-26 **Insert File, skip marks that cross two structures** (found by the judge of 5f-25, 2026-12-28): where an `IF` or a loop and its closing block carry different skip marks, or a marked `IF` has an unmarked `ELSE`, gEdit can still miss the warning or call an end sure that one setting of the switches avoids (`IF …` / `/1/3IF …` / `/ENDIF` / `/1M30` / `/ENDIF` gives no warning). Such a program matches its `IF` and `ENDIF` only with some settings of the switches.
 
 ### 5g Tests, CI and checks in the app window
 
