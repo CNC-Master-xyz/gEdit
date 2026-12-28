@@ -6305,7 +6305,7 @@
         },
         {
           "address": "Q466",
-          "label": "Run-over in the direction of the pitch, where the feed axes slow down; the manual counts it inside the thread contour",
+          "label": "Run-over in the direction of the pitch, where the axes slow down; the manual counts it inside the thread contour",
           "required": true,
           "min": 0,
           "position": "none"

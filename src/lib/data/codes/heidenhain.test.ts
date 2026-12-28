@@ -536,6 +536,6 @@ describe('5h-06: the cycles added from the manuals', () => {
     // With one the blocks behind lose the warning about an unknown code, and no mark says "the datum
     // or the rotation comes from a measurement". The answers are held in the crate, undescribed_cycles.rs.
     expect(RAW.filter((e) => /^TCH\b/.test(e.code)).map((e) => e.code)).toEqual([]);
-    expect(entry('TCH PROBE')).toBeUndefined();
+    expect(entry('TCH PROBE')).toBeNull();
   });
 });
