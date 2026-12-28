@@ -1,0 +1,67 @@
+{
+  "about": "The coordinate frames that are open behind each line, for both twins of the interpreter (src/lib/core/nc/modal.ts, src-tauri/crates/gedit-nc/src/modal.rs): each code stands there once, with the line that opened it last. A row is [the line, the open frames as code and line]. Written by hand.",
+  "cases": [
+    {
+      "name": "G151 twice: each code once, with the line that wrote it last",
+      "profile": "okuma-osp",
+      "lines": [
+        ["G151", [["G151", 1], ["G138", 1], ["G149", 1]]],
+        ["G1 X30 Z-5", [["G151", 1], ["G138", 1], ["G149", 1]]],
+        ["G151", [["G151", 3], ["G138", 3], ["G149", 3]]],
+        ["G150", []]
+      ]
+    },
+    {
+      "name": "The codes of G151 written before it",
+      "profile": "okuma-osp",
+      "lines": [
+        ["G138", [["G138", 1]]],
+        ["G149", [["G138", 1], ["G149", 2]]],
+        ["G151", [["G151", 3], ["G138", 3], ["G149", 3]]],
+        ["G148", [["G151", 3], ["G138", 3]]],
+        ["G136", []]
+      ]
+    },
+    {
+      "name": "The codes of G151 written behind it",
+      "profile": "okuma-osp",
+      "lines": [
+        ["G151", [["G151", 1], ["G138", 1], ["G149", 1]]],
+        ["G149", [["G151", 1], ["G138", 1], ["G149", 2]]],
+        ["G138", [["G151", 1], ["G149", 2], ["G138", 3]]],
+        ["G136", [["G149", 2]]],
+        ["G148", []]
+      ]
+    },
+    {
+      "name": "G150 with a word: the manual writes G148 alone, so the B-axis mode does not end",
+      "profile": "okuma-osp",
+      "lines": [
+        ["G151", [["G151", 1], ["G138", 1], ["G149", 1]]],
+        ["G150 X50", [["G149", 1], ["G148", 2]]]
+      ]
+    },
+    {
+      "name": "G171 again with another word",
+      "profile": "okuma-osp",
+      "lines": [
+        ["G171 ATP=1", [["G171", 1]]],
+        ["G171 AHP=2", [["G171", 2]]],
+        ["G171 AHP=4", []],
+        ["G171 AHP=4", []],
+        ["G171 AHP=5", [["G171", 5]]],
+        ["G171 AHP=2", [["G171", 6]]]
+      ]
+    },
+    {
+      "name": "G171 AHP=4 ends the Y mode of G138 and leaves the B-axis mode",
+      "profile": "okuma-osp",
+      "lines": [
+        ["G138", [["G138", 1]]],
+        ["G149", [["G138", 1], ["G149", 2]]],
+        ["G171 AHP=4", [["G149", 2]]],
+        ["G171 AHP=V4", [["G149", 2], ["G171", 4]]]
+      ]
+    }
+  ]
+}

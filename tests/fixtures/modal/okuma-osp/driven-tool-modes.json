@@ -1,0 +1,19 @@
+{
+  "about": "5h-29, 5h-30: the macros of an Okuma lathe that switch the Y mode, the B-axis mode and the C axis: G171 with its words, G151 and G150.",
+  "input": "driven-tool-modes.MIN",
+  "states": [
+    { "line": 5, "about": "The macro leaves the Y mode on (LG32-163-R10 p. 123): X is a radius up to G136.", "after": { "frame": "G171" } },
+    { "line": 6, "about": "AHP=4 leaves it off, as G136 does.", "after": { "frame": null, "diameter": "on", "groups": { "diametermode": "G136" }} },
+    { "line": 7, "after": { "frame": "G138", "diameter": "off" } },
+    { "line": 8, "about": "Off also when G138 had switched it on.", "after": { "frame": null, "diameter": "on", "groups": { "diametermode": "G136" }} },
+    { "line": 9, "about": "Two words of the macro in one block: which one counts is not said.", "after": { "frame": "G171" } },
+    { "line": 10, "after": { "frame": null } },
+    { "line": 11, "about": "A variable can be any position.", "after": { "frame": "G171" } },
+    { "line": 12, "about": "A calculation is no written 4.", "after": { "frame": "G171" } },
+    { "line": 13, "about": "No word at all.", "after": { "frame": "G171" } },
+    { "line": 14, "after": { "frame": null, "diameter": "on" } },
+    { "line": 17, "about": "G151 stands for M110, G138 and G149 (p. 376): X is a radius and the B axis may turn the tool.", "after": { "frame": "G149", "diameter": "off", "groups": { "diametermode": "G138" }} },
+    { "line": 18, "after": { "frame": "G149", "diameter": "off" } },
+    { "line": 20, "about": "G150 stands for G148, G136 and M109: no frame is left and X is a diameter.", "after": { "frame": null, "diameter": "on", "groups": { "diametermode": "G136" }} }
+  ]
+}

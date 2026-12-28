@@ -1588,11 +1588,12 @@ help either leaves them out or marks them as not verified:
   code help has no entry for them (`G161`–`G171` are explained);
 - codes that move or turn the coordinate system: the local system `G11`/`G10`, the repeated blocks
   `COPY`/`COPYE`, the slant `G127`/`G126`, the 3D conversion `G303`/`G302`, the B-axis mode
-  `G149`/`G148`, the tool offset turned with the B axis `G158`, `G159`/`G160`, the tool centre point
+  `G149`/`G148`, the macros `G151`/`G150` that switch C axis, Y mode and B-axis mode together, the tool offset turned with the B axis `G158`, `G159`/`G160`, the tool centre point
   control `G255`/`G254` and the mirrored X `G105`. The commands leave the positions up to the end of
   each alone. After `G303` or `G302` and after `G105` that is the end of the program: `G302` takes off
   one step of up to three, and the manual does not describe the end of `G105`. After `G171` it
-  is the next `G136`, because the code can leave the Y mode on, where `X` is a radius;
+  is the next `G136`, because the code can leave the Y mode on, where `X` is a radius; after `G171 AHP=4`
+  the Y mode is off and the positions are read again;
 - schedule programs (`.SDF`, `PSELECT`).
 
 M-codes the database does not describe are machine functions set up by the builder; they are

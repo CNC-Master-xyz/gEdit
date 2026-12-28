@@ -2330,6 +2330,15 @@ impl<'a> PathTracker<'a> {
                         out.entries
                             .push((entry, canonical(entry, &code), token.kind));
                         out.ids.push(i);
+                        // 5h-30: Okuma `G151` stands for `M110`, `G138` and `G149`.
+                        for name in self.entries.of(entry).acts_as {
+                            let name = name.as_str().unwrap_or("");
+                            if let Some(entry) = interp.entry(name) {
+                                out.entries
+                                    .push((entry, canonical(entry, name), token.kind));
+                                out.ids.push(i);
+                            }
+                        }
                     } else if self.code_heads.contains(&address)
                         // A tool change that counts as a move (Brother `M6`) makes no `M` code one.
                         && address != "M"

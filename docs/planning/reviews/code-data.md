@@ -17,7 +17,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 41 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
 | Heidenhain Klartext | `heidenhain.json` | 139 |
-| Okuma | `okuma.json` | 141 (118 codes and 23 address words) |
+| Okuma | `okuma.json` | 143 (120 codes and 23 address words) |
 | Sinumerik (turning and milling) | `sinumerik.json` | 208 |
 | Okuma machining centre | `okuma-mill.json` | 617 |
 | Haas milling | `haas.json` | 149 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2717** |
+| **Total** | | **2719** |
 
 The 337 templates have their own page: [templates.md](templates.md).
 
@@ -420,7 +420,7 @@ File `okuma.json`: the words of the deep synchronized tapping (roadmap 5h-02), t
 | [ ] | `OS` (word) | Edge of a grooving tool | LG32-163-R10 p.30, p.34, p.36-37, p.432; LG33-019-R22 p.200, p.203 | 1 is the offset as set, 2 adds the width of the insert. |
 | [ ] | `TDS` (word) | Posture for the offset of the tool in use | LG32-163-R10 p.28, p.45 | 0 to 20; 0 cancels the offset. |
 
-### Okuma: added or marked with the gaps of the control help (33)
+### Okuma: added or marked with the gaps of the control help (34)
 
 File `okuma.json` (roadmap 5h-06). The new codes were unknown before. Each was run through the commands before and after: the frame codes make them refuse the positions up to the end of the frame, where some of them changed the positions with one line about the unknown code. Left out, because an entry would make a command pass what it reports today, and no mark says what the code does: `G62` (it only checks which mirror system the program is written for), `G22`, `G28`, `G29`, `G69`, `G70` (taper turning: only the figures show where the taper sits), `G79` (gear hobbing: a macro that also switches the hobbing mode on and off, which no mark says; its pages do not say whether its feed is per minute or per revolution, LG32-164-R30 p.262-267), `G304`, `G305`, `G310`, `G322`, `G460`, `G461`, `G475`, `G476`, and `G467` to `G469` and `G275` to `G287`, which only the list of 2014 names, and the machine macros `G172` to `G176` and `G205` to `G214`, which the manual only names (LG33-019-R22 p.523): a macro can leave a mode on, as `G171` does.
 
@@ -431,6 +431,7 @@ File `okuma.json` (roadmap 5h-06). The new codes were unknown before. Each was r
 | [ ] | `G127`, `G126` | Slant machining on, off | LG32-163-R10 p.208-213; LG33-019-R22 p.522; LG37-005-R4 p.309-310 | `B` turns the coordinates and moves no axis. |
 | [ ] | `G303`, `G302` | 3D coordinate conversion on, one step back | LG32-164-R30 p.418-424; LG33-019-R22 p.524 | `G302` takes off the last of up to three steps, so gEdit leaves every position alone from the first of the two to the end of the program. |
 | [ ] | `G149`, `G148` | B-axis mode on, off | LG32-163-R10 p.376-377; LG32-164-R8 p.494 | `B` has to stand at 0 degrees before `G148`. The positions between the two are left alone. |
+| [ ] | `G151`, `G150` | From turning to milling and back: C axis, Y mode and B axis together | LG32-163-R10 p.376 | Added 2026-12-28 (5h-30). `G151` acts as `M110`, `G138` and `G149`, `G150` as `G148`, `G136` and `M109`; the clamp of the B axis (`M625`, `M404`) is only named in the text. The positions between the two are left alone. |
 | [ ] | `G158`, `G159`, `G160` | The tool offset turned with the B axis: on, on without the turret centre, off | LG32-163-R10 p.377-381; LG33-019-R22 p.521 | `G160` is the state after power-on. **Check the text of `G159`:** the page is short and the figure was not read. |
 | [ ] | `G255`, `G254` | Tool centre point control on, off | LG32-164-R8 p.489-494 | Both blocks name all axes under `G90`, on the workpiece that turns with the C axis; the block of `G254` is left alone and named. |
 | [ ] | `G105` | Mirrored X, named only | LG33-019-R22 p.521 | The positions behind it are left alone to the end of the program: nothing says what else may stand in the block of its end code `G104`, so that one has no entry. |
@@ -443,7 +444,7 @@ File `okuma.json` (roadmap 5h-06). The new codes were unknown before. Each was r
 | [ ] | `M211`, `M212`, `M213`, `M214` | How the keyway cycle cuts | LG33-019-R22 p.232; LG33-013-R4 p.168 | Without them: one way, depth `D` each time. |
 | [ ] | `X` (word) | X axis, a diameter | LG61-094-R2 p.34-43 | A radius in the Y mode and under `G137`. |
 
-Changed entries that were on this page: `G171` (it can leave the Y mode on, so the positions behind it are left alone up to `G136`; LG32-163-R10 p.123-124), the words `X` and `R` of the driven-tool holes, `D` and `L` of `G183` on the side (LG33-019-R22 p.249, p.254-257, p.283-284), the way out of `G182` and `G189` (p.220, p.229), the words of `G190` (p.215-218, p.230-233; LG32-113-R5 p.284 for its `E`), the end point of `G86` (p.368), `G97` before `G31` to `G33` (p.168) `Q` of all driven-tool cycles (0 or none is 1, up to 9999: LG33-019-R22 p.248, LG37-005-R4 p.293) and `M136` with `G107`.
+Changed entries that were on this page: `G171` (it can leave the Y mode on, so the positions behind it are left alone up to `G136`, but not after `AHP=4`; LG32-163-R10 p.123-124), the words `X` and `R` of the driven-tool holes, `D` and `L` of `G183` on the side (LG33-019-R22 p.249, p.254-257, p.283-284), the way out of `G182` and `G189` (p.220, p.229), the words of `G190` (p.215-218, p.230-233; LG32-113-R5 p.284 for its `E`), the end point of `G86` (p.368), `G97` before `G31` to `G33` (p.168) `Q` of all driven-tool cycles (0 or none is 1, up to 9999: LG33-019-R22 p.248, LG37-005-R4 p.293) and `M136` with `G107`.
 
 ### Okuma: marked entries that had no row (31)
 
@@ -456,7 +457,7 @@ File `okuma.json`: these entries carried the mark, and this page did not list th
 | [ ] | `G19` | Compensation plane YZ, for driven-tool milling on the side | LG33-019-R22 p.520; LG32-163-R10 p.222 | As `G17`. |
 | [ ] | `G24` | Move to the tool-change home position, axes one by one | LG33-019-R22 p.520; 6226-E (LE61-621-R1) p.43, p.54, p.58 | That it moves at rapid with no straight line, and `HP=` 1 to 6. |
 | [ ] | `G25` | Move to the joint position, axes one by one | LG33-019-R22 p.520 | As `G24`, without `HP=`. The page is a list; it does not say more than the name. |
-| [ ] | `G171` | Turret to the tool change or return position | 6226-E (LE61-621-R1) p.46, p.55; LG32-163-R10 p.432; LG33-019-R22 p.522 | A macro of the machine builder: what `ATP=` and `AHP=` do on your machine. **Changed 2026-12-28 (5h-06):** the Y mode it leaves on. |
+| [ ] | `G171` | Turret to the tool change or return position | 6226-E (LE61-621-R1) p.46, p.55; LG32-163-R10 p.432; LG33-019-R22 p.522 | A macro of the machine builder: what `ATP=` and `AHP=` do on your machine. **Changed 2026-12-28 (5h-06, 5h-29):** the Y mode it leaves on, and that it is off after `AHP=4` (LG32-163-R10 p.123-124). |
 | [ ] | `G224` | End the macro after every move | LG32-164-R30 p.161; LG32-110-R5 p.118 | That it ends `G161` to `G170`, as `MODOUT` ends `MODIN`. |
 | [ ] | `G314` | Turret D | Not recorded; the G code list (LG33-019-R22 p.520-524) has `G313` for turret C and no `G314` | **Open question:** only a machine with four turrets has it. Read the label if you have one. |
 | [ ] | `M6` | Tool change | 6226-E (LE61-621-R1) p.43 | A lathe with a tool changer; a turret needs no `M6`. |
@@ -762,7 +763,7 @@ File `heidenhain.json`, 139 entries (49 in [the 5h-06 section](#heidenhain-klart
 
 ## Okuma
 
-File `okuma.json`, 141 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 17 [added on 2026-12-28](#okuma-added-on-2026-12-28-17), 31 [that had no row](#okuma-marked-entries-that-had-no-row-31), 33 [with the gaps of the control help](#okuma-added-or-marked-with-the-gaps-of-the-control-help-33)).
+File `okuma.json`, 143 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 17 [added on 2026-12-28](#okuma-added-on-2026-12-28-17), 31 [that had no row](#okuma-marked-entries-that-had-no-row-31), 34 [with the gaps of the control help](#okuma-added-or-marked-with-the-gaps-of-the-control-help-34)).
 
 ### Okuma: G codes (15)
 

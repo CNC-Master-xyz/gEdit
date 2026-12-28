@@ -56,6 +56,7 @@
   "modal/okuma-osp-mill/bracket.json": "effective/okuma-osp-mill/k-5235c854.json",
   "modal/okuma-osp-mill/spindle-position.json": "effective/okuma-osp-mill/k-5235c854.json",
   "modal/okuma-osp-mill/two-compensations.json": "effective/okuma-osp-mill/k-5235c854.json",
+  "modal/okuma-osp/driven-tool-modes.json": "effective/okuma-osp/k-4621c003.json",
   "modal/okuma-osp/flange.json": "effective/okuma-osp/k-4621c003.json",
   "modal/okuma-osp/live-tool.json": "effective/okuma-osp/k-4621c003.json",
   "modal/okuma-osp/machine-per-minute.json": "effective/okuma-osp/k-005a69df.json",

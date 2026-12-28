@@ -166,6 +166,8 @@ const CASES: Case[] = [
       delete entry(f, 'G901').frameEmptyCloses;
     },
   },
+  { name: 'the codes it stands for as text', rule: 'schema', patch: (f) => void (entry(f, 'M302').actsAs = 'M300') },
+  { name: 'no codes it stands for', rule: 'schema', patch: (f) => void (entry(f, 'M302').actsAs = []) },
   { name: 'a flow "goto"', rule: 'schema', patch: (f) => void (entry(f, 'M300').flow = 'goto') },
   { name: 'ISO marks as text', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'G901'), { sets: { language: 'iso' }, isoMarks: 'G43' }) },
   { name: 'an ISO mark without words', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'G901'), { sets: { language: 'iso' }, isoMarks: [{ codes: ['G43'] }] }) },
@@ -505,7 +507,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
       'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'argumentsBehind', 'axisWords', 'mayStopShort', 'ownSpindle', 'actsAtDefinition', 'builderDatum', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'frameEndsGroups', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
       'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'wordConflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed', 'namesMainSpindle',
       'shift', 'shiftZeroIsNone', 'frameIdentity', 'flow', 'blank', 'positionsRotary', 'expand', 'dwell', 'orient', 'machineType', 'replace',
-      'usedBy',
+      'usedBy', 'actsAs',
     ];
     const PARAM = [
       'address', 'label', 'required', 'min', 'max', 'unit', 'decimals', 'position', 'axis', 'programNumber', 'block', 'inPlane', 'arcCount',

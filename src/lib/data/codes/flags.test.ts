@@ -454,10 +454,10 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(codesWith('okuma', (e) => e.frameWithoutValues === 'close')).toEqual(['G148', 'G160']);
     expect(codesWith('okuma', (e) => e.shift === true)).toEqual(['G10', 'G50', 'G126', 'G254']);
     expect(codesWith('okuma', (e) => e.frame === 'open').sort()).toEqual([
-      'COPY', 'G105', 'G11', 'G127', 'G137', 'G138', 'G148', 'G149', 'G158', 'G159', 'G160', 'G171', 'G255', 'G297', 'G302', 'G303',
+      'COPY', 'G105', 'G11', 'G127', 'G137', 'G138', 'G148', 'G149', 'G151', 'G158', 'G159', 'G160', 'G171', 'G255', 'G297', 'G302', 'G303',
     ]);
     expect(codesWith('okuma', (e) => e.frame === 'close').sort()).toEqual([
-      'COPYE', 'G10', 'G126', 'G136', 'G180', 'G254',
+      'COPYE', 'G10', 'G126', 'G136', 'G150', 'G180', 'G254',
     ]);
     expect(codesWith('okuma', (e) => e.frameUnread === true).sort()).toEqual(['G105', 'G127', 'G148', 'G149', 'G158', 'G159', 'G160', 'G255', 'G297', 'G302', 'G303']);
     // No end: G302 takes off one step of up to three, and the manual only names G104.
@@ -465,11 +465,15 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(codesWith('okuma', (e) => e.frame === 'open' && !closed.has(e.group)).sort()).toEqual(['G105', 'G302', 'G303']);
     expect(codesWith('okuma', (e) => e.wordsAreData === true).sort()).toEqual(
       [
-        'COPY', 'COPYE', 'G10', 'G11', 'G105', 'G126', 'G127', 'G148', 'G149', 'G158', 'G159', 'G160', 'G254', 'G255',
+        'COPY', 'COPYE', 'G10', 'G11', 'G105', 'G126', 'G127', 'G148', 'G149', 'G150', 'G151', 'G158', 'G159', 'G160', 'G254', 'G255',
         'G302', 'G303',
         ...Array.from({ length: 11 }, (_, i) => `G${161 + i}`),
       ].sort(),
     );
+    // 5h-29, 5h-30: the word that ends the Y mode, and the two macros that switch three modes at once.
+    expect(codesWith('okuma', (e) => (e.params ?? []).some((p) => p.frameCloses !== undefined))).toEqual(['G171']);
+    expect(DIALECTS.filter((d) => codesWith(d, (e) => e.actsAs !== undefined).length > 0)).toEqual(['okuma']);
+    expect(codesWith('okuma', (e) => e.actsAs !== undefined)).toEqual(['G150', 'G151']);
     expect(lookupCode(LOADED.okuma, 'CALRG')).not.toBeNull();
   });
 

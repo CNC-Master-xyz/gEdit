@@ -176,6 +176,12 @@ export interface CodeParam {
   /**
    * D6-5. On a call code that opens a frame: this argument, written as exactly this text, closes
    * the frames of the code's group whatever else the call writes (`CYCLE800` `_TC` `"0"`).
+   *
+   * 5h-29. Also a word written with `=` behind a code that is no call (Okuma `G171 AHP=4`): it
+   * closes when it is the only word of the entry in the block and nothing is calculated there.
+   * Another value, a variable, a second word of the entry or none keeps the frame open.
+   * Where the group has a modal code that closes it, that code is in force from there on with
+   * what it sets (Okuma `G136`: X is a diameter again).
    */
   frameCloses?: string;
   /**
@@ -776,6 +782,15 @@ export interface CodeEntry {
    * only: they are not compared with the travel of the machine. Only `true`.
    */
   builderDatum?: boolean;
+  /**
+   * 5h-30. The code switches several modes at once: both modal interpreters and the path tracker
+   * apply the codes named here behind it, in this order, as if they were written in the block
+   * (Okuma `G151`: `M110`, `G138`, `G149`). Only codes of the same file; their own `actsAs` is not
+   * followed. The frames then carry the names of those codes and the line of this one, each code
+   * once, as always. Not to be mixed up with `frameParts`, where several blocks of one code give
+   * one frame.
+   */
+  actsAs?: string[];
   /**
    * On a modal code of the group `motion`, which ends the drilling cycle in force: `'always'`
    * when it does not on this control (Okuma `G60`), `'start-block'` when it does not in the

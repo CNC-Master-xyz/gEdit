@@ -1196,6 +1196,26 @@
       "description": "Lets G0 and G1 blocks turn the B axis with a B word, together with X, Y, Z and C. Turn the B axis to station 1 (T1) first, and release it (M625) before the first B word. G148 ends it. gEdit cannot place a position while the B axis can turn the tool, so it leaves the positions alone up to G148. For lathes with a B axis."
     },
     {
+      "code": "G150",
+      "group": "diametermode",
+      "wordsAreData": true,
+      "frame": "close",
+      "actsAs": ["G148", "G136", "M109"],
+      "review": "pending",
+      "label": "Back to turning: B axis, Y mode and C axis off",
+      "description": "A macro that ends G151 in one block: it clamps the B axis (M404), ends the B-axis mode (G148) and the Y mode (G136), and switches the C axis off (M109). X is a diameter again. G148 is part of it, so the B axis has to stand at 0 degrees before it. For lathes with a B axis."
+    },
+    {
+      "code": "G151",
+      "group": "diametermode",
+      "wordsAreData": true,
+      "frame": "open",
+      "actsAs": ["M110", "G138", "G149"],
+      "review": "pending",
+      "label": "From turning to milling: C axis, Y mode and B axis on",
+      "description": "A macro that switches from turning to milling and drilling with driven tools in one block: the C axis on (M110), the Y mode on (G138), the B-axis mode on (G149), and the B axis released (M625). From here X is a radius. gEdit cannot place a position while the B axis can turn the tool, so it leaves the positions alone up to G150. For lathes with a B axis."
+    },
+    {
       "code": "G158",
       "group": "toolFrame",
       "wordsAreData": true,
@@ -1347,10 +1367,10 @@
       "frame": "open",
       "review": "pending",
       "label": "Turret to the tool change or return position",
-      "description": "A macro of the machine builder on lathes with a tool changer. ATP=1 turns the turret and moves to the tool change position; AHP=4 moves to the return position. ATP= switches the Y mode on and leaves it on, and so do AHP=1 and AHP=2: from there X is a radius until G136. After AHP=4 the Y mode is off. gEdit does not tell the two apart, so it leaves the positions alone from here to the next G136. The turret has to stand at the upper limit of X before it. Where these places are, and what else the macro does, depends on the machine.",
+      "description": "A macro of the machine builder on lathes with a tool changer. ATP=1 turns the turret and moves to the tool change position; AHP=4 moves to the return position. The macro switches the Y mode on. After ATP=, AHP=1 and AHP=2 it stays on: X is a radius until G136, and gEdit leaves the positions up to there alone. After AHP=4 the Y mode is off and X is a diameter again, also when the Y mode was on before. For any other value, and for a variable, gEdit takes the Y mode for on. The turret has to stand at the upper limit of X before it. Where these places are, and what else the macro does, depends on the machine.",
       "params": [
         { "address": "ATP", "label": "Number of the tool change position; 1 in the examples of the manual", "min": 1, "max": 12, "unit": "count" },
-        { "address": "AHP", "label": "Number of the position to return to; 4 in the examples of the manual", "min": 1, "max": 5, "unit": "count" }
+        { "address": "AHP", "label": "Number of the position to return to; 4 in the examples of the manual", "min": 1, "max": 5, "unit": "count", "frameCloses": "4" }
       ]
     },
     {

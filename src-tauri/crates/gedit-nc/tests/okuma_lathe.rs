@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 
 use gedit_nc::commands;
 use gedit_nc::json::{Json, Obj};
+use gedit_nc::lex;
+use gedit_nc::modal::ModalInterpreter;
 
 const OKUMA_LATHE: &str = "okuma-osp";
 
@@ -331,7 +333,13 @@ fn positions_under_a_moved_coordinate_system_are_refused() {
         ("COPY Z-10 Q3", "COPYE Z-10"),
         ("G127 B30", "G126"),
         ("G171 ATP=1", "G136"),
-        ("G171 AHP=4", "G136"),
+        ("G171 AHP=1", "G136"),
+        // 5h-29: only a written 4 as the one word of the macro ends the Y mode.
+        ("G171 AHP=V1", "G136"),
+        ("G171 AHP=4+1", "G136"),
+        ("G171 ATP=1 AHP=4", "G136"),
+        ("G171", "G136"),
+        ("G151", "G150"),
     ] {
         let program = between(open, close);
         let answer = translate((0, 0, 1), &program, None);
@@ -347,6 +355,97 @@ fn positions_under_a_moved_coordinate_system_are_refused() {
             extents.findings().contains(&"4 frame".to_string()),
             "{open}"
         );
+    }
+}
+
+/// 5h-29: after `G171 AHP=4` the Y mode is off, also when it was on before (LG32-163-R10 p. 123).
+/// Before, the positions behind it were refused up to the next `G136`.
+#[test]
+fn the_return_position_of_the_turret_ends_the_y_mode() {
+    for before in ["M1", "G138", "G171 ATP=1"] {
+        let program = [
+            "G90 G95 G97 S500 M3",
+            "G0 X60 Z5",
+            before,
+            "G171 AHP=4",
+            "G0 X50 Z8",
+            "G1 Z-5 F0.2",
+            "M2",
+        ];
+        translate((10, 0, 1), &program, Some((5, 7))).wrote(&["G0 X60 Z9", "G1 Z-4 F0.2", "M2"]);
+        let extents = run("extents", &[], &program, None);
+        assert!(
+            !extents.findings().contains(&"5 frame".to_string()),
+            "{before}: {:?}",
+            extents.findings()
+        );
+    }
+}
+
+/// 5h-30: `G151` stands for `M110`, `G138`, `G149` and `M625` (LG32-163-R10 p. 376). Only `G150`, or
+/// the ends of both its modes, make the positions plain again.
+#[test]
+fn the_macro_to_milling_opens_both_modes_and_its_partner_ends_them() {
+    let program = |ends: [&'static str; 2]| {
+        [
+            "G90 G95 G97 S500 M3",
+            "G151",
+            "G1 X50 Z-5 F0.2",
+            ends[0],
+            ends[1],
+            "G0 X70 Z8",
+            "G1 Z-3 F0.2",
+        ]
+    };
+    for ends in [["G150", "M1"], ["G136", "G148"], ["G148", "G136"]] {
+        translate((10, 0, 1), &program(ends), Some((6, 7))).wrote(&["G0 X80 Z9", "G1 Z-2 F0.2"]);
+    }
+    for ends in [
+        ["G148", "M1"],
+        ["G136", "M1"],
+        ["M109", "M1"],
+        ["G171 AHP=4", "M1"],
+    ] {
+        let program = program(ends);
+        let answer = translate((10, 0, 1), &program, Some((6, 7)));
+        answer.wrote(&program[5..]);
+        assert_eq!(answer.findings(), ["6 frame", "7 frame"], "{ends:?}");
+    }
+}
+
+/// The open frames behind each line, as `src/lib/core/nc/modal.test.ts` reads them from the same
+/// list: a code stands there once, with the line that opened it last.
+#[test]
+fn a_code_stands_once_among_the_open_frames() {
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures");
+    let shared = load(&fixtures.join("open-frames/cases.json"));
+    assert!(shared.get("cases").items().len() >= 6);
+    for case in shared.get("cases").items() {
+        let profile = case.get("profile").as_str().expect("a profile");
+        let effective = load(&fixtures.join(format!("resolved/effective/{profile}/defaults.json")));
+        let codes = effective.get("codes").as_str().expect("codes");
+        let codes = load(&fixtures.join(format!("resolved/codes/{codes}.json")));
+        let cp = lex::compile_profile(effective.get("profile")).expect("the profile compiles");
+        let mut interp = ModalInterpreter::new(Some(&cp), codes.get("codes").items());
+        for (at, row) in case.get("lines").items().iter().enumerate() {
+            let line = row.items()[0].as_str().expect("a line");
+            let (tokens, _) = lex::tokenize_line(line, &cp, None);
+            interp.update(
+                &tokens,
+                at as i64 + 1,
+                &lex::mask_comments_in(line, &cp, false),
+                None,
+            );
+            let open = interp.open_frames().iter().map(|frame| {
+                Json::Arr(vec![Json::from(frame.code.as_str()), Json::Int(frame.line)])
+            });
+            assert_eq!(
+                Json::Arr(open.collect()).dump(),
+                row.items()[1].dump(),
+                "{}: {line}",
+                case.get("name").dump()
+            );
+        }
     }
 }
 

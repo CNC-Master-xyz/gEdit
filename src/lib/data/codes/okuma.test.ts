@@ -701,11 +701,12 @@ describe('B1: the lathe codes added from the manuals', () => {
       // The lathe with a tool changer: G171, the M codes from M228 and TLID are new; G21, G24 and M6 say more.
       // 5h-07: the blank for the graphic; DRAW and END have a new text.
       // 5h-06: the frame codes, the words of the driven-tool cycles, G296 and G297.
+      // 5h-30: G150 and G151.
       'COPY', 'COPYE',
       'DEF WORK', 'DEF WORKF', 'DRAW', 'END',
       'G2', 'G3', 'G10', 'G11', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', ...range(31, 35), 'G41', 'G42',
       ...range(71, 78), 'G82', ...range(84, 88), 'G93', 'G102', 'G103', 'G105', 'G107', 'G108', 'G119', 'G126', 'G127',
-      'G132', 'G133', 'G136', 'G148', 'G149', 'G158', 'G159', 'G160', 'G171', 'G178', 'G179', ...range(180, 191),
+      'G132', 'G133', 'G136', ...range(148, 151), 'G158', 'G159', 'G160', 'G171', 'G178', 'G179', ...range(180, 191),
       'G224', 'G254', 'G255', 'G296', 'G297', 'G298', 'G302', 'G303', 'G313', 'G314',
       'GOTO', 'IF', 'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', ...range(160, 165, 'M'),
       ...range(211, 214, 'M'), 'M228', 'M321', 'M323', 'M421', 'M423', 'M652',
@@ -916,17 +917,32 @@ describe('the words of a lathe with a tool changer (okuma-p300s-additions.md)', 
     expect(entry('G171').description).toMatch(/depends on the machine/);
   });
 
-  it('leaves the positions alone after G171, because the Y mode can stay on (5h-06)', () => {
+  it('leaves the positions alone after G171 while the Y mode stays on, and reads them after AHP=4 (5h-06, 5h-29)', () => {
     // LG32-163-R10 p. 123-124: after ATP= and after AHP=1 or 2 the Y mode is on and X is a radius until
-    // G136; after AHP=4 it is off. No mark tells the words apart, so the safe reading counts for all.
+    // G136; after AHP=4 it is off, whatever was on before.
+    expect(entry('G171').params?.map((p) => p.frameCloses ?? null)).toEqual([null, '4']);
     expect(entry('G171')).toMatchObject({ group: 'diametermode', frame: 'open' });
     expect(entry('G171').modal).toBeUndefined();
     expect(entry('G171').sets).toBeUndefined();
     expect(entry('G136')).toMatchObject({ group: 'diametermode', frame: 'close' });
-    expect(entry('G171').description).toMatch(/ATP= switches the Y mode on and leaves it on, and so do AHP=1 and AHP=2: from there X is a radius until G136/);
-    expect(entry('G171').description).toMatch(/After AHP=4 the Y mode is off/);
+    expect(entry('G171').description).toMatch(/After ATP=, AHP=1 and AHP=2 it stays on: X is a radius until G136/);
+    expect(entry('G171').description).toMatch(/After AHP=4 the Y mode is off and X is a diameter again, also when the Y mode was on before/);
     expect(entry('G136').description).toMatch(/the Y mode that G171 leaves on/);
     expect(db.addresses.X.description).toMatch(/in the Y mode .* it is a radius, until G136/);
+  });
+
+  it('G151 and G150 stand for the codes they switch, and each of those is in the file (5h-30)', () => {
+    // LG32-163-R10 p. 376: G151 is M110, G138, G149 and M625; G150 is M404, G148, G136 and M109.
+    expect(entry('G151')).toMatchObject({ actsAs: ['M110', 'G138', 'G149'], frame: 'open', group: 'diametermode', wordsAreData: true });
+    expect(entry('G150')).toMatchObject({ actsAs: ['G148', 'G136', 'M109'], frame: 'close', group: 'diametermode', wordsAreData: true });
+    for (const code of ['G150', 'G151']) {
+      for (const name of entry(code).actsAs ?? []) expect(entry(name).actsAs, name).toBeUndefined();
+    }
+    // The clamp and the release of the B axis have no entry: they change no position, and the text names them.
+    for (const [code, name] of [['G150', 'M404'], ['G151', 'M625']]) {
+      expect(lookupCode(db, name), name).toBeNull();
+      expect(entry(code).description, code).toContain(name);
+    }
   });
 
   it('knows the HP of G24, up to 6, and leaves G21 at 5', () => {

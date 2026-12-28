@@ -437,6 +437,22 @@ describe('frames, tool centre point and the plane (rules 13-15)', () => {
     }
   });
 
+  it('rule 13 (5h-29, 5h-30): each code stands once among the open frames, with the line that opened it last', () => {
+    // Written by hand; the crate reads the same list (tests/okuma_lathe.rs).
+    const shared = JSON.parse(readFileSync(resolve(process.cwd(), 'tests/fixtures/open-frames/cases.json'), 'utf8')) as {
+      cases: { name: string; profile: string; lines: [string, [string, number][]][] }[];
+    };
+    for (const { name, profile, lines } of shared.cases) {
+      const c = ctx(profile);
+      const interp = new ModalInterpreter(c.cp, c.db);
+      lines.forEach(([line, frames], i) => {
+        interp.update(tokenizeLine(line, c.cp).tokens, i + 1, maskComments(line, c.cp));
+        const open = (interp.snapshot() as { inner: { frames: { code: string; line: number }[] } }).inner.frames;
+        expect(open.map((f) => [f.code, f.line]), `${name}: ${line}`).toEqual(frames);
+      });
+    }
+  });
+
   it('rule 13: a Siemens frame code written without values closes its group', () => {
     const s = walk(ctx('sinumerik-mill'), ['CYCLE800(1,"TC1",200000,57,0,0,0,0,30,0,0,0,0,-1,100,1)', 'CYCLE800()']);
     expect(s[0].frame?.code).toBe('CYCLE800');

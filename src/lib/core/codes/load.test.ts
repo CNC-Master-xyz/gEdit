@@ -979,7 +979,7 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
     // 5h-03 (2026-12-28): the cycles whose words no longer take 0, or whose labels say what 0 does.
     // 5h-07 (2026-12-28): the blank for the graphic, with the new texts of DRAW and END.
     // 5h-06 (2026-12-28): the frame codes, the words of the driven-tool cycles.
-    expect(marked('okuma')).toEqual(['G2', 'G3', 'G10', 'G11', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G34', 'G35', 'G41', 'G42', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76', 'G77', 'G78', 'G82', 'G84', 'G85', 'G86', 'G87', 'G88', 'G93', 'G102', 'G103', 'G105', 'G107', 'G108', 'G119', 'G126', 'G127', 'G132', 'G133', 'G136', 'G148', 'G149', 'G158', 'G159', 'G160', 'G171', 'G178', 'G179', 'G180', 'G181', 'G182', 'G183', 'G184', 'G185', 'G186', 'G187', 'G188', 'G189', 'G190', 'G191', 'G224', 'G254', 'G255', 'G296', 'G297', 'G298', 'G302', 'G303', 'G313', 'G314', 'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', 'M160', 'M161', 'M162', 'M163', 'M164', 'M165', 'M211', 'M212', 'M213', 'M214', 'M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'COPY', 'COPYE', 'GOTO', 'IF', 'END', 'TLID', 'DEF WORK', 'DEF WORKF', 'PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT', 'DRAW']);
+    expect(marked('okuma')).toEqual(['G2', 'G3', 'G10', 'G11', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G34', 'G35', 'G41', 'G42', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76', 'G77', 'G78', 'G82', 'G84', 'G85', 'G86', 'G87', 'G88', 'G93', 'G102', 'G103', 'G105', 'G107', 'G108', 'G119', 'G126', 'G127', 'G132', 'G133', 'G136', 'G148', 'G149', 'G150', 'G151', 'G158', 'G159', 'G160', 'G171', 'G178', 'G179', 'G180', 'G181', 'G182', 'G183', 'G184', 'G185', 'G186', 'G187', 'G188', 'G189', 'G190', 'G191', 'G224', 'G254', 'G255', 'G296', 'G297', 'G298', 'G302', 'G303', 'G313', 'G314', 'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', 'M160', 'M161', 'M162', 'M163', 'M164', 'M165', 'M211', 'M212', 'M213', 'M214', 'M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'COPY', 'COPYE', 'GOTO', 'IF', 'END', 'TLID', 'DEF WORK', 'DEF WORKF', 'PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT', 'DRAW']);
     // The Sinumerik and Klartext codes (package A7-S); SLOT2, CYCLE72, ADIS and ADISPOS were
     // added from the manuals afterwards (owner decision 2026-10-12) and carry the same mark,
     // as does CYCLE62, whose description now names CYCLE72 next to the turning cycles.
@@ -1245,6 +1245,20 @@ describe('P4a fix B1: the members the geometry fixes read (plan §7 #311-#318)',
       'codes[3].params[0].frameZero',
       'codes[3].params[0].frameCloses',
     ]);
+  });
+
+  it('5h-30: actsAs is a list of codes, and one that is none is reported and left out', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G151', label: 'To milling', actsAs: ['M110', 'G138'] },
+        { code: 'G150', label: 'To turning', actsAs: 'M109' },
+        { code: 'G152', label: 'Other', actsAs: ['M110', 5] },
+      ],
+    });
+    expect(db.codes.map((e) => e.actsAs ?? null)).toEqual([['M110', 'G138'], null, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].actsAs', 'codes[2].actsAs']);
   });
 
   it('CODE-13: keeps shiftZeroIsNone only on a shift or a data code of the offset group', () => {

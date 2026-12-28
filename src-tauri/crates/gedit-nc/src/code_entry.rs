@@ -153,6 +153,9 @@ pub struct CodeEntry<'c> {
     /// `frameUnread`: the frame the code opens is no rotation, mirror or scaling, but words
     /// or moves gEdit cannot read as positions of the program.
     pub frame_unread: bool,
+    /// `actsAs`: the codes this one stands for, which act behind it as if they were written in
+    /// the block (Okuma `G151`: `M110`, `G138`, `G149`).
+    pub acts_as: &'c [Json],
     /// `machineValue` of a parameter: the address and the value at which the code selects the
     /// coordinate system of the machine (Okuma `G15 H0`, `G16 H0`).
     pub machine_value: Option<(&'c str, &'c str)>,
@@ -278,6 +281,7 @@ impl<'c> CodeEntry<'c> {
             keeps_cycle: None,
             return_level: false,
             frame_unread: false,
+            acts_as: &[],
             machine_value: None,
             f_not_feed: false,
             pitch_feed: false,
@@ -324,6 +328,7 @@ impl<'c> CodeEntry<'c> {
                 "keepsCycle" => read.keeps_cycle = one_of(value, &["always", "start-block"]),
                 "returnLevel" => read.return_level = value.is_true(),
                 "frameUnread" => read.frame_unread = value.is_true(),
+                "actsAs" => read.acts_as = value.items(),
                 "fNotFeed" => read.f_not_feed = value.is_true(),
                 "pitchFeed" => {
                     read.pitch_feed = value.is_true();

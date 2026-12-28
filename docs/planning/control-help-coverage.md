@@ -361,6 +361,7 @@ Manuals read: OSP-P300 programming manual (LG33-019-R22, 2020), OSP-P200 lathe p
 | A tool changer: `M6`, `M228`, `M321`, `M323`, `M421`, `M423`, `G171`, `TLID`, `MT=`, `TL=`, `TD=` and others | yes | no |
 | Words beside a tool call: `BA=`, `BT=`, `TP=`, `OF=`, `OS=`, `TDS=` | yes (new) | not applicable |
 | Local shift and rotation `G11`/`G10`, repeated blocks `COPY`/`COPYE`, slant `G127`/`G126`, 3D conversion `G303`/`G302` | yes (new) | no: options, and a wrong copy moves everything behind it |
+| C axis, Y mode and B-axis mode in one block, `G151`/`G150` | yes (new) | no: as the B-axis mode |
 | B-axis mode `G149`/`G148`, tool offset turned with the B axis `G158`, `G159`/`G160`, tool centre point `G255`/`G254` | yes (new) | no: gEdit cannot place a position while the B axis turns the tool |
 | Mirrored X `G105` | by name (new) | no |
 | Machine macros `G172`–`G176`, `G205`–`G214` | no: named only, and a macro can leave a mode on | no |
@@ -370,8 +371,7 @@ and no mark says what they do: `G62` (it mirrors nothing; it compares the progra
 of the machine), the torque codes `G22`, `G28` and `G29`, single block ignored `G304`/`G305`, the
 constant surface speed of turret C `G310`, the W axis on turret C `G322`, the control of the cutting
 point `G460`/`G461` and the count of the time left `G475`/`G476`. The same holds for `G104`, the end of the
-mirrored X, so behind `G105` the positions are left alone to the end of the program, and for `G150`
-and `G151`, which switch the C axis, the Y mode and the B-axis mode together (LG32-163-R10 p.376). Taper turning `G69`, `G70` waits for a look at the figures
+mirrored X, so behind `G105` the positions are left alone to the end of the program. Taper turning `G69`, `G70` waits for a look at the figures
 (LG33-019-R22 p.288-293; roadmap 5h-40): only they show where the taper sits. Gear hobbing is
 described in two forms, and gEdit knows neither: `M556 O… RC= RJ= CF= HA= MN= F` with `M555` (LG32-164-R8
 p.288-292), and the cycle `G79`, a macro that switches the same mode on and off around one cut
@@ -379,9 +379,7 @@ p.288-292), and the cycle `G79`, a macro that switches the same mode on and off 
 without a line; those pages do not say whether the feed is per minute or per revolution. `G467`–`G469` and `G275`–`G287` are waiting for a
 manual: only the list of 2014 names them (LG33-019-R6 p.438, p.442). `G444`/`G445` and
 `G452`/`G453` stand in the list of 2020 (LG33-019-R22 p.524); `G445` has its words in LG32-164-R8
-p.659 and works only under `G255`, which is refused already. After `G171
-AHP=4` the positions are left alone although the Y mode is off: gEdit has no mark for a code whose
-word decides.
+p.659 and works only under `G255`, which is refused already.
 
 ## Okuma OSP machining centre
 

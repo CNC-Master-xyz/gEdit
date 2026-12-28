@@ -262,6 +262,18 @@
           "description": "true when the axis word of the code is the level drilling cycles return to under a code that sets \"cycleReturn\" to \"level\" (Okuma G71). The level is absolute in every distance mode, the code moves nothing, and the commands change the level together with the cycles that use it.",
           "type": "boolean"
         },
+        "actsAs": {
+          "title": "Codes it stands for",
+          "description": "The code switches several modes at once: the codes of this file named here take effect behind it, in this order, as if they were written in the block (Okuma G151: M110, G138 and G149).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "title": "Code",
+            "description": "A code of the same file.",
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
         "frameUnread": {
           "title": "Frame that cannot be read",
           "description": "With \"frame\": \"open\": the code is no rotation, mirror or scaling, but gEdit cannot read the positions under it (a hole pattern). The commands leave them as written and say so in those words.",
@@ -1170,7 +1182,7 @@
         },
         "frameCloses": {
           "title": "Value that closes the frames",
-          "description": "On a call that opens a frame: written exactly as this text, the word closes the frames of the code's group, for example \"\\\"0\\\"\".",
+          "description": "On a code that opens a frame: this argument of a call, written exactly as this text, closes the frames of the code's group, for example \"\\\"0\\\"\". A word written with = behind the code (Okuma G171 AHP=4) does so when it is the only word of the entry in the block.",
           "type": "string",
           "minLength": 1
         },

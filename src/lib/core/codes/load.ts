@@ -644,6 +644,12 @@ function readEntry(
   if (ownSpindle !== undefined) entry.ownSpindle = ownSpindle;
   if (flag(raw.actsAtDefinition, `${path}.actsAtDefinition`, report)) entry.actsAtDefinition = true;
   if (flag(raw.builderDatum, `${path}.builderDatum`, report)) entry.builderDatum = true;
+  if (raw.actsAs !== undefined) {
+    const codes = Array.isArray(raw.actsAs) ? raw.actsAs : [];
+    const names = codes.filter((name): name is string => typeof name === 'string' && name.trim() !== '');
+    if (names.length === 0 || names.length !== codes.length) report({ path: `${path}.actsAs`, message: 'has to be a list of codes' });
+    else entry.actsAs = names;
+  }
   const keeps = oneOf(raw.keepsCycle, KEEPS_CYCLE, `${path}.keepsCycle`, report);
   if (keeps !== undefined) entry.keepsCycle = keeps;
   if (flag(raw.returnLevel, `${path}.returnLevel`, report)) entry.returnLevel = true;

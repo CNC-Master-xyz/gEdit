@@ -315,6 +315,29 @@ fn close_args_of(entry: &Json) -> Vec<(usize, &str)> {
         .collect()
 }
 
+/// 5h-29: the one word of the entry that the block writes, with `=` and with the text that closes
+/// the frame (`frameCloses`, Okuma `G171 AHP=4`), as the arguments [`zero_call_closes`] reads by
+/// their place.
+fn closing_word(entry: &Json, tokens: &[Token]) -> Option<String> {
+    if close_args_of(entry).is_empty() || tokens.iter().any(|t| t.kind == Kind::Operator) {
+        return None;
+    }
+    let params = entry.get("params").items();
+    let place_of = |token: &Token| {
+        let address = token.address.as_deref().map(upper);
+        let is = |param: &Json| param.get("address").as_str() == address.as_deref();
+        params.iter().position(is)
+    };
+    let words = tokens.iter().filter(|t| is_assignment(t));
+    let mut words = words.filter_map(|word| Some((place_of(word)?, word)));
+    let (place, word) = words.next()?;
+    let value = word.value_text.as_deref().unwrap_or("");
+    words
+        .next()
+        .is_none()
+        .then(|| format!("{}{}", ",".repeat(place), value))
+}
+
 /// The arguments of a call as written, stripped: commas inside quotes or brackets do not
 /// split.
 fn split_call_args(text: &str) -> Vec<String> {
@@ -2484,8 +2507,18 @@ impl<'a> ModalInterpreter<'a> {
         self.entry_at(&format!("{}{}", address, value))
     }
 
+    /// 5h-30: the codes the entry at `place` stands for (`actsAs`, Okuma `G151`).
+    fn stands_for(&self, place: usize) -> impl Iterator<Item = (String, usize)> + '_ {
+        let names = self.entries[place].acts_as.iter();
+        names.filter_map(|name| {
+            let name = name.as_str()?;
+            Some((name.to_string(), self.entry_at(name)?))
+        })
+    }
+
     /// The codes of the line the database knows, with the places of their entries, in
-    /// written order, and whether the line ends in a continuation marker.
+    /// written order, and whether the line ends in a continuation marker. Behind a code that
+    /// stands for others (`actsAs`) follow those.
     fn block_codes(&self, tokens: &[Token]) -> (Vec<(String, usize)>, bool) {
         let mut out = Vec::new();
         let mut continued = false;
@@ -2502,6 +2535,7 @@ impl<'a> ModalInterpreter<'a> {
                     let value = token.value_text.as_deref().unwrap_or("");
                     if let Some(place) = self.word_entry(address, value) {
                         out.push((format!("{}{}", address, value), place));
+                        out.extend(self.stands_for(place));
                     }
                 }
                 Kind::Call => {
@@ -2808,7 +2842,8 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     /// D6-5 for a code that is no call: the argument that can close its frame stands behind it,
-    /// in brackets (Fagor `#SCALE [1]`) or in the word of its parameter (`G72 S1`).
+    /// in brackets (Fagor `#SCALE [1]`), in the word of its parameter (`G72 S1`), or in a word
+    /// written with `=` (5h-29, Okuma `G171 AHP=4`: [`closing_word`]).
     fn read_factors(&mut self, tokens: &[Token]) {
         for (i, token) in tokens.iter().enumerate() {
             let code = match token.kind {
@@ -2820,11 +2855,17 @@ impl<'a> ModalInterpreter<'a> {
                 ),
                 _ => continue,
             };
-            let param = match self.entry_at(&code) {
-                Some(place) => self.codes[place].get("params").items().first(),
-                None => None,
+            let Some(place) = self.entry_at(&code) else {
+                continue;
             };
-            let Some(param) = param else { continue };
+            if !is_assignment(token) {
+                if let Some(word) = closing_word(&self.codes[place], tokens) {
+                    self.call_args.insert(lex::normalize_code(&code), word);
+                }
+            }
+            let Some(param) = self.codes[place].get("params").items().first() else {
+                continue;
+            };
             if param.get("frameZero").is_null() && param.get("frameCloses").is_null() {
                 continue;
             }
@@ -2906,6 +2947,20 @@ impl<'a> ModalInterpreter<'a> {
         {
             // D6-5: the swivel to the home position, or `_TC "0"`: no tilt from here on.
             frame = Some("close");
+            // 5h-29: the group ends as its own code ends it (Okuma `G136`), with what that sets.
+            let ends = |e: &&Json| {
+                group.is_some()
+                    && e.get("group").as_str() == group
+                    && e.get("modal").is_true()
+                    && frame_of(e) == Some("close")
+            };
+            let end = self.codes.iter().find(ends);
+            if let Some(end) = end.and_then(|end| end.get("code").as_str()) {
+                if let Some(place) = self.entry_at(end) {
+                    self.apply_code(end, line, place);
+                    return;
+                }
+            }
         }
         match frame {
             Some("open") if entry.get("frameByAxis").is_true() => {
@@ -4411,6 +4466,8 @@ impl<'a> FeedModeTracker<'a> {
             };
             if let Some(place) = place {
                 out.push((place, token.kind));
+                let others = self.interp.stands_for(place);
+                out.extend(others.map(|(_, place)| (place, token.kind)));
             }
         }
         out
