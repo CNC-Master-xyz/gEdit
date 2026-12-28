@@ -520,6 +520,9 @@ describe('5h-31: the probing cycles', () => {
     // p.634, 638, 643: the plane has a third point and so one choice more for the datum, and no offset of the table.
     expect([param('G1410', 'Q1120')?.max, param('G1411', 'Q1120')?.max, param('G1420', 'Q1120')?.max]).toEqual([3, 3, 4]);
     expect([param('G1410', 'Q1121')?.max, param('G1411', 'Q1121')?.max, param('G1420', 'Q1121')?.max]).toEqual([2, 2, 1]);
+    // p.645: the 4xx cycles do not work in a tilted plane, the 14xx do. p.661-662: when 403 leaves Q305 alone.
+    for (const code of ['G400', 'G401', 'G402', 'G403', 'G404', 'G405']) expect(entry(code).description, code).toContain('does not work in a tilted plane');
+    expect(entry('G403').description).toContain('With Q312 at 4 to 6 the offset goes into the active line of the preset table, whatever Q305 says');
     // p.615: these three may run with a datum shift and a rotation in force, the 4xx cycles may not.
     expect(entry('G1410').description).toContain('G28 and G72 have to be off');
     expect(entry('G400').description).toContain('G53, G54, G28, G72 and G73 have to be off');
@@ -533,6 +536,9 @@ describe('5h-31: the probing cycles', () => {
       expect(param(e.code, 'Q305'), e.code).toMatchObject({ min: 0, max: 9999 });
       expect(label(e.code, 'Q305'), e.code).toMatch(/copies the active preset into line 0 and makes that one active/);
       expect(e.description, e.code).toContain('needs G247');
+      // p.725: 0 sets the datum with Q303 at 0 too; TNC 620 (1096886-12 p.332): with any value of Q303.
+      expect(label(e.code, 'Q305'), e.code).toContain('0 sets the datum at once, whatever Q303 says');
+      expect(e.description, e.code).toContain('With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table.');
       // p.672 lets a rotation (G73) stay on, the page of each cycle does not: the text leaves the question open.
       expect(e.description, e.code).not.toContain('G73');
     }
@@ -555,8 +561,10 @@ describe('5h-31: the probing cycles', () => {
     expect(withTool.map((e) => e.code)).toEqual(['G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430']);
     for (const e of withTool) {
       expect(param(e.code, 'Q330'), e.code).toMatchObject({ min: 0, max: 32767.9, decimals: true });
-      expect(e.description, e.code).toMatch(e.code === 'G430' ? /corrects no tool/ : /corrected (by the deviation|in the table by the deviation)|is corrected/);
+      expect(e.description, e.code).toMatch(e.code === 'G430' ? /corrects no tool/ : /corrected|corrects its radius/);
     }
+    // p.765: along the probe axis it is the length that is corrected.
+    expect(entry('G427').description).toContain('its radius with Q272 at 1 or 2 and its length with Q272 at 3');
     // p.745, 750, 773: only these three measure a turning tool too.
     expect(MEASURE.filter((e) => param(e.code, 'Q498')).map((e) => e.code)).toEqual(['G421', 'G422', 'G427']);
     // p.762, 766: the slot starts in plus, the ridge in minus.
@@ -577,6 +585,9 @@ describe('5h-31: the probing cycles', () => {
     expect([param('G462', 'Q407')?.max, param('G463', 'Q407')?.max]).toEqual([undefined, 99.9999]);
     // p.800-805 describes 0, though its range begins at 1.
     expect(param('G460', 'Q455')).toMatchObject({ min: 0, max: 30 });
+    // p.804-805: a basic rotation, not the angle of the first point as in 462 and 463.
+    expect([label('G460', 'Q380'), label('G462', 'Q380')]).toEqual([label('G451', 'Q380'), label('G463', 'Q380')]);
+    expect(label('G460', 'Q380')).toContain('Basic rotation');
     // p.785-787: the normal of a face has a sign, and the tolerance is a text.
     for (const q of ['Q581', 'Q582', 'Q583']) expect(param('G444', q), q).toMatchObject({ min: -10, max: 10, decimals: true });
     expect(label('G444', 'QS400')).toContain('as text');
@@ -589,6 +600,8 @@ describe('5h-31: the probing cycles', () => {
       expect(entry(code).description, code).toContain('Q199 tells the state: 0 good, 1 worn, 2 broken');
       expect(param(code, 'Q341'), code).toMatchObject({ min: 0, max: 1 });
     }
+    // p.881, 885, 889 (340590-11 p.299, 316): where Q199 is read, breakage does not stop the program.
+    for (const code of ['G481', 'G482', 'G483', 'G485']) expect(entry(code).description, code).toMatch(/where it does not, the program has to read Q199 and stop by itself/);
     // 340590-11 p.317: a turning tool has two lengths, and the third choice locks the tool too.
     expect(label('G485', 'Q340')).toMatch(/2 change no length but lock such a tool/);
     // Only the iTNC 530 describes 440 (606420-01 p.453-455), only the measuring manual 485.
@@ -597,7 +610,9 @@ describe('5h-31: the probing cycles', () => {
   });
 
   it('kinematics: say what changes the machine, and that the datum has to be set anew (640z p.834-870)', () => {
-    for (const code of ['G450', 'G451', 'G452']) expect(entry(code).description, code).toMatch(/set it anew|datum has to be set anew/);
+    for (const code of ['G450', 'G451', 'G452']) expect(entry(code).description, code).toMatch(/set (it|the datum) anew/i);
+    // p.845, 867: with Q431 at 0 or 2 the datum lies in the sphere before the cycle.
+    for (const code of ['G451', 'G453']) expect(entry(code).description, code).toMatch(/centre of the sphere before it, unless Q431 at 1 or 3/);
     for (const code of ['G451', 'G452', 'G453']) {
       expect(entry(code).description, code).toContain('The rotary axes turn by themselves.');
       expect(entry(code).description, code).toContain('G53, G54, G28, G72, G73 and M128 have to be off');

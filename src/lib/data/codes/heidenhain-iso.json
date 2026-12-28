@@ -6845,7 +6845,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Basic rotation over two points",
-      "description": "Probes two points on a straight edge and sets the basic rotation from them, so that the part need not be aligned by hand. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes two points on a straight edge and sets the basic rotation from them, so that the part need not be aligned by hand. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It does not work in a tilted plane; G1410, G1411 and G1420 do. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q263",
@@ -6919,7 +6919,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Basic rotation over two holes",
-      "description": "Probes two holes and takes the angle of the line through their centres. Q402 says whether it becomes the basic rotation or the rotary table turns: C with the tool axis Z, B with Y, A with X. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes two holes and takes the angle of the line through their centres. Q402 says whether it becomes the basic rotation or the rotary table turns: C with the tool axis Z, B with Y, A with X. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It does not work in a tilted plane; G1410, G1411 and G1420 do. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q268",
@@ -6981,7 +6981,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Basic rotation over two studs",
-      "description": "Probes two studs and takes the angle of the line through their centres. Q402 says whether it becomes the basic rotation or the rotary table turns: C with the tool axis Z, B with Y, A with X. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes two studs and takes the angle of the line through their centres. Q402 says whether it becomes the basic rotation or the rotary table turns: C with the tool axis Z, B with Y, A with X. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It does not work in a tilted plane; G1410, G1411 and G1420 do. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q268",
@@ -7069,7 +7069,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Basic rotation taken up by a rotary axis",
-      "description": "Probes two points on a straight edge and turns a rotary axis until the edge is aligned. The axis moves by itself behind the measurement, so nothing may stand in its way; check where it stands afterwards. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes two points on a straight edge and turns a rotary axis until the edge is aligned. The axis moves by itself behind the measurement, so nothing may stand in its way; check where it stands afterwards. With Q312 at 4 to 6 the offset goes into the active line of the preset table, whatever Q305 says. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It does not work in a tilted plane; G1410, G1411 and G1420 do. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q263",
@@ -7123,7 +7123,7 @@
         },
         {
           "address": "Q312",
-          "label": "Rotary axis that turns: 0 the first table axis seen from the part, 4 A, 5 B, 6 C",
+          "label": "Rotary axis that turns: 0 the first table axis seen from the part, 4 A, 5 B, 6 C; with 4 to 6 the offset goes into the active line of the preset table",
           "min": 0,
           "max": 6,
           "unit": "count"
@@ -7164,7 +7164,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Set a basic rotation",
-      "description": "Sets the basic rotation to an angle, without probing; with 0 it takes a basic rotation back. The coordinates behind it are turned when the line of Q305 is active. It runs where it is written and is never called. G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Sets the basic rotation to an angle, without probing; with 0 it takes a basic rotation back. The coordinates behind it are turned when the line of Q305 is active. It runs where it is written and is never called. G53, G54, G28, G72 and G73 have to be off. It does not work in a tilted plane; G1410, G1411 and G1420 do. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q307",
@@ -7188,7 +7188,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Align by the C axis",
-      "description": "Probes a hole and turns the C axis until its centre lies on the plus side of the Y axis, or at the place its written centre gives. The hole has to lie at a positive Y. The C axis moves by itself behind the measurement. The angle is also in Q150. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes a hole and turns the C axis until its centre lies on the plus side of the Y axis, or at the place its written centre gives. The hole has to lie at a positive Y. The C axis moves by itself behind the measurement. The angle is also in Q150. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It does not work in a tilted plane; G1410, G1411 and G1420 do. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q321",
@@ -7239,7 +7239,7 @@
         },
         {
           "address": "Q337",
-          "label": "0: set the display of C to 0 and write the offset into the active line; above 0: the line of the datum table the angle goes to, added to a shift in C that is there",
+          "label": "0: set the display of C to 0 and write the offset into the active line of the datum table; above 0: the line of the datum table the angle goes to, added to a shift in C that is there",
           "min": 0,
           "unit": "count"
         }
@@ -7251,7 +7251,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: centre of a slot",
-      "description": "Probes both sides of a slot and makes its middle the datum of the axis Q272 names. The width is also in Q166, the middle in Q157. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes both sides of a slot and makes its middle the datum of the axis Q272 names. The width is also in Q166, the middle in Q157. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q321",
@@ -7295,7 +7295,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -7342,7 +7342,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: centre of a ridge",
-      "description": "Probes both sides of a ridge and makes its middle the datum of the axis Q272 names. The width is also in Q166, the middle in Q157. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes both sides of a ridge and makes its middle the datum of the axis Q272 names. The width is also in Q166, the middle in Q157. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q321",
@@ -7379,7 +7379,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -7426,7 +7426,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: inside a rectangle",
-      "description": "Probes the four sides of a rectangular pocket and makes its centre the datum. The centre is also in Q151 and Q152, the side lengths in Q154 and Q155. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes the four sides of a rectangular pocket and makes its centre the datum. The centre is also in Q151 and Q152, the side lengths in Q154 and Q155. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q321",
@@ -7468,7 +7468,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -7519,7 +7519,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: outside a rectangle",
-      "description": "Probes the four sides of a rectangular stud and makes its centre the datum. The centre is also in Q151 and Q152, the side lengths in Q154 and Q155. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes the four sides of a rectangular stud and makes its centre the datum. The centre is also in Q151 and Q152, the side lengths in Q154 and Q155. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q321",
@@ -7561,7 +7561,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -7612,7 +7612,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: inside a circle",
-      "description": "Probes a hole or round pocket at three or four points and makes its centre the datum. The centre is also in Q151 and Q152, the diameter in Q153. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes a hole or round pocket at three or four points and makes its centre the datum. The centre is also in Q151 and Q152, the diameter in Q153. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q321",
@@ -7663,7 +7663,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -7728,7 +7728,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: outside a circle",
-      "description": "Probes a round stud at three or four points and makes its centre the datum. The centre is also in Q151 and Q152, the diameter in Q153. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes a round stud at three or four points and makes its centre the datum. The centre is also in Q151 and Q152, the diameter in Q153. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q321",
@@ -7779,7 +7779,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -7844,7 +7844,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: outside corner",
-      "description": "Probes two points on each of two outside edges and makes the corner they form the datum. Where point 1 lies against point 3 says which corner it is. The first edge is always probed along the second axis. The corner is also in Q151 and Q152. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes two points on each of two outside edges and makes the corner they form the datum. Where point 1 lies against point 3 says which corner it is. The first edge is always probed along the second axis. The corner is also in Q151 and Q152. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q263",
@@ -7901,7 +7901,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -7952,7 +7952,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: inside corner",
-      "description": "Probes two points on each of two inside edges and makes the corner they form the datum. The first edge is always probed along the second axis. The corner is also in Q151 and Q152. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes two points on each of two inside edges and makes the corner they form the datum. The first edge is always probed along the second axis. The corner is also in Q151 and Q152. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q263",
@@ -8008,7 +8008,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -8059,7 +8059,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: centre of a hole circle",
-      "description": "Probes three holes of a hole circle and makes the centre of the circle the datum. The centre is also in Q151 and Q152, the diameter of the circle in Q153. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes three holes of a hole circle and makes the centre of the circle the datum. The centre is also in Q151 and Q152, the diameter of the circle in Q153. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q273",
@@ -8071,7 +8071,7 @@
         },
         {
           "address": "Q262",
-          "label": "Rough diameter of the hole circle; the smaller the holes, the more exact",
+          "label": "Rough diameter of the hole circle; the smaller the holes, the closer it has to be",
           "min": 0
         },
         {
@@ -8105,7 +8105,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -8161,7 +8161,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: probe axis",
-      "description": "Probes one point in the probe axis and makes it the datum of that axis. The value is also in Q160. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes one point in the probe axis and makes it the datum of that axis. The value is also in Q160. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q263",
@@ -8186,7 +8186,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -8210,7 +8210,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: centre of four holes",
-      "description": "Probes four holes and makes the place where the lines through holes 1 and 3 and through holes 2 and 4 cross the datum. The place is also in Q151 and Q152. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes four holes and makes the place where the lines through holes 1 and 3 and through holes 2 and 4 cross the datum. The place is also in Q151 and Q152. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q268",
@@ -8254,7 +8254,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -8305,7 +8305,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: one axis",
-      "description": "Probes one point in the axis Q272 names and makes it the datum of that axis. For several axes in one line of the preset table that line has to be made active again after each cycle, except line 0. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes one point in the axis Q272 names and makes it the datum of that axis. For several axes in one line of the preset table that line has to be made active again after each cycle, except line 0. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs G247, a line of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q263",
@@ -8344,7 +8344,7 @@
         },
         {
           "address": "Q305",
-          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "label": "Line of the table Q303 names; 0 sets the datum at once, whatever Q303 says, and with Q303 at 1 copies the active preset into line 0 and makes that one active",
           "min": 0,
           "max": 9999,
           "unit": "count"
@@ -8435,7 +8435,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a hole",
-      "description": "Measures the centre and the diameter of a hole at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, inside the tolerance too; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the centre and the diameter of a hole at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, a milling tool inside the tolerance too; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q273",
@@ -8562,7 +8562,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a circle from outside",
-      "description": "Measures the centre and the diameter of a round stud at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, inside the tolerance too; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the centre and the diameter of a round stud at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, a milling tool inside the tolerance too; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q273",
@@ -9058,7 +9058,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a coordinate",
-      "description": "Measures one coordinate in the axis Q272 names and stores it in Q160. The status of the part in Q180 to Q182 is judged as for an outside dimension. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, inside the tolerance too; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures one coordinate in the axis Q272 names and stores it in Q160. The status of the part in Q180 to Q182 is judged as for an outside dimension. With a tool in Q330 the deviation corrects its radius with Q272 at 1 or 2 and its length with Q272 at 3, for a turning tool DXL and DZL; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q263",
@@ -9467,7 +9467,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure the kinematics",
-      "description": "Measures the rotary axes on a calibration sphere on the table and, with Q406 at 1 to 3, corrects the kinematics of the machine. The rotary axes turn by themselves. After a correction the datum has to be set anew, or with Q431; save the kinematics with G450 first. The tilted plane is on afterwards, as the axes stand. It runs where it is written and is never called. G53, G54, G28, G72, G73 and M128 have to be off, and the tool axis is Z. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the rotary axes on a calibration sphere on the table and, with Q406 at 1 to 3, corrects the kinematics of the machine. The rotary axes turn by themselves. Set the datum anew after a correction, or with Q431, and save the kinematics with G450 first. The tilted plane is on afterwards, as the axes stand. The datum has to lie in the centre of the sphere before it, unless Q431 at 1 or 3 sets it there. It runs where it is written and is never called. G53, G54, G28, G72, G73 and M128 have to be off, and the tool axis is Z. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q406",
@@ -9755,7 +9755,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Kinematics grid",
-      "description": "Probes a calibration sphere at the positions of the rotary axes the machine builder chose and, with Q406 at 1, writes the errors of the tool tip into the compensation table, in force at once. The rotary axes turn by themselves. The tilted plane is on afterwards, as the axes stand. It runs where it is written and is never called. G53, G54, G28, G72, G73 and M128 have to be off, and the tool axis is Z. It runs in milling mode only. The machine has to be prepared for it. Described for the TNC 640.",
+      "description": "Probes a calibration sphere at the positions of the rotary axes the machine builder chose and, with Q406 at 1, writes the errors of the tool tip into the compensation table, in force at once. The rotary axes turn by themselves. The tilted plane is on afterwards, as the axes stand. The datum has to lie in the centre of the sphere before it, unless Q431 at 1 or 3 sets it there. It runs where it is written and is never called. G53, G54, G28, G72, G73 and M128 have to be off, and the tool axis is Z. It runs in milling mode only. The machine has to be prepared for it. Described for the TNC 640.",
       "params": [
         {
           "address": "Q406",
@@ -9844,7 +9844,7 @@
         },
         {
           "address": "Q380",
-          "label": "Angle of the first point, from the main axis",
+          "label": "Basic rotation in which the points are taken; it can widen the range of an axis",
           "min": 0,
           "max": 360,
           "unit": "angle"
@@ -9979,7 +9979,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure the tool length",
-      "description": "Measures the length of the tool on the tool touch probe: rotating, standing still or tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. The deviation is in Q115. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the length of the tool on the tool touch probe: rotating, standing still or tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. A machine setting decides whether a broken tool stops the program; where it does not, the program has to read Q199 and stop by itself. The deviation is in Q115. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q340",
@@ -10007,7 +10007,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure the tool radius",
-      "description": "Measures the radius of the tool on the tool touch probe while it rotates, with Q341 also tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. The deviation is in Q116. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the radius of the tool on the tool touch probe while it rotates, with Q341 also tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. A machine setting decides whether a broken tool stops the program; where it does not, the program has to read Q199 and stop by itself. The deviation is in Q116. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q340",
@@ -10035,7 +10035,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure tool length and radius",
-      "description": "Measures the length and the radius of the tool on the tool touch probe, with Q341 also tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. The deviations are in Q115 and Q116. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the length and the radius of the tool on the tool touch probe, with Q341 also tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. A machine setting decides whether a broken tool stops the program; where it does not, the program has to read Q199 and stop by itself. The deviations are in Q115 and Q116. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q340",
@@ -10080,7 +10080,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a turning tool",
-      "description": "Measures the lengths ZL and XL of a turning tool on a tool touch probe with a square stylus. Q199 tells the state: 0 good, 1 worn, 2 broken. The lengths in the turning tool table have to be right to within 2 mm before it. It runs where it is written and is never called. The tool call with axis Z stands before it. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640 from software 34059x-11 on.",
+      "description": "Measures the lengths ZL and XL of a turning tool on a tool touch probe with a square stylus. Q199 tells the state: 0 good, 1 worn, 2 broken. A machine setting decides whether a broken tool stops the program; where it does not, the program has to read Q199 and stop by itself. The lengths in the turning tool table have to be right to within 2 mm before it. It runs where it is written and is never called. The tool call with axis Z stands before it. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640 from software 34059x-11 on.",
       "params": [
         {
           "address": "Q340",
@@ -10101,7 +10101,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Working space, global",
-      "description": "Takes a picture of the working space with the camera in the spindle and compares it with the reference pictures. The spindle moves by itself to the place the machine builder set, so the way there has to be free. The first runs stop for the reference pictures and the areas to watch. Q601 tells the result: 1 good, 2 error, 3 not enough pictures or no area, 10 fault. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
+      "description": "Takes a picture of the working space with the camera in the spindle and compares it with the reference pictures. The spindle moves by itself to the place the machine builder set, so the way there has to be free. With Q309 at 1 the first runs stop at each picture until there are enough reference pictures; with 0 none stops. Q601 tells the result: 1 good, 2 error, 3 not enough pictures or no area, 10 fault. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
       "params": [
         {
           "address": "QS600",
@@ -10115,7 +10115,7 @@
         },
         {
           "address": "Q309",
-          "label": "On an error: 0 go on without a picture, 1 stop and show the picture",
+          "label": "On an error, or while reference pictures are missing: 0 go on without a picture, 1 stop and show the picture",
           "min": 0,
           "max": 1,
           "unit": "count"
@@ -10135,7 +10135,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Working space, local",
-      "description": "Takes a picture of the working space with the camera from where the spindle stands and compares it with the reference pictures. The first runs stop for the reference pictures and the areas to watch. Q601 tells the result: 1 good, 2 error, 3 not enough pictures or no area, 10 fault. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
+      "description": "Takes a picture of the working space with the camera from where the spindle stands and compares it with the reference pictures. With Q309 at 1 the first runs stop at each picture until there are enough reference pictures; with 0 none stops. Q601 tells the result: 1 good, 2 error, 3 not enough pictures or no area, 10 fault. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
       "params": [
         {
           "address": "QS600",
@@ -10143,7 +10143,7 @@
         },
         {
           "address": "Q309",
-          "label": "On an error: 0 go on without a picture, 1 stop and show the picture",
+          "label": "On an error, or while reference pictures are missing: 0 go on without a picture, 1 stop and show the picture",
           "min": 0,
           "max": 1,
           "unit": "count"
