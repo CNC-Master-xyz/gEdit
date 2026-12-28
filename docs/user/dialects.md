@@ -498,7 +498,7 @@ The program map lists what each profile calls worth listing:
   `G205`–`G214`), `M00`/`M01` stops and the ends (`M02`, `M30`, `RTS`). A line lists one
   item, and a named block that ends the program (`NEND M02`) is listed as the end, with
   the name in its text. On the **Okuma machining centre** the calls are `CALL O…`, `MODIN O…`,
-  the macro codes `G101`–`G120` and `G301`–`G399` and `M201`–`M210`;
+  the macro codes `G101`–`G120`, `G301`–`G399` and `G501`–`G580` and `M201`–`M210`;
 - for **Sinumerik**, the `%_N_…` header and `PROC`, labels, whole-line `;` comments (lines of
   `-`, `*`, `=` or `_` left out), the text of every `MSG("…")`, subprogram and cycle calls,
   `M0`/`M1` stops and the ends (`M30`, `M2`, `M17`, `RET`).

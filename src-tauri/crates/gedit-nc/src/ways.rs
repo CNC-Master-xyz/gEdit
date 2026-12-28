@@ -99,6 +99,8 @@ pub struct Ways {
     callers: HashMap<usize, Vec<usize>>,
     /// Blocks that call a program and may run on without it.
     passes: HashSet<usize>,
+    /// Blocks that run a part of this text again in which they stand themselves.
+    repeats: HashSet<usize>,
     /// Blocks that call a program this text does not have, or may not have.
     open: HashSet<usize>,
     /// The blocks of [`Ways::open`] that only jump: to a target that is not here or not known.
@@ -165,6 +167,12 @@ impl Ways {
     /// Whether the block may be followed by the next one without a program of this text between.
     pub fn passes(&self, node: usize) -> bool {
         self.bodies(node).is_empty() || self.passes.contains(&node)
+    }
+
+    /// Whether the block runs a part of this text again in which it stands itself (`CALL LBL 1 REP2`
+    /// below `LBL 1`): it has no [`Ways::bodies`], and nothing is missing.
+    pub fn repeats(&self, node: usize) -> bool {
+        self.repeats.contains(&node)
     }
 
     /// Whether the block calls a program that this text does not have.
@@ -1284,7 +1292,10 @@ impl<'c> WaysReader<'c> {
                             match end {
                                 Some(end) => calls.push((node, Call::Part(*start, *end))),
                                 // From the label to the repeat itself.
-                                None => map.step(node, *start),
+                                None => {
+                                    map.step(node, *start);
+                                    map.ways.repeats.insert(node);
+                                }
                             }
                         }
                     }
@@ -1485,6 +1496,7 @@ impl<'c> WaysReader<'c> {
                             // A label called again from below repeats the lines between.
                             map.step(node, *start);
                             map.ways.passes.insert(node);
+                            map.ways.repeats.insert(node);
                             continue;
                         }
                         map.body_of(&found)

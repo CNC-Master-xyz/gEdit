@@ -27,7 +27,8 @@ fn the_names_of_a_sinumerik_are_told_apart() {
             (
                 ControlName::Setting,
                 "WALIMON walimof WALCS0 WALCS10 GFRAME100 CDON CDOF2 NEWCONF WORKPIECE \
-                 GROUP_BEGIN GROUP_END CYCLE150 FGROUP GET GETD RELEASE SETAL WRITE MMC COUPDEF SPCON",
+                 GROUP_BEGIN GROUP_END CYCLE150 FGROUP GET GETD RELEASE SETAL WRITE MMC COUPDEF SPCON GOTOS \
+                 LOCK UNLOCK RESET",
             ),
             (
                 ControlName::Action,

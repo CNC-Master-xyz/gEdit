@@ -1197,7 +1197,7 @@ pub fn find<'a>(
     exits.retain(|exit| {
         // `G66 P9010` runs its program at the moves behind it, so the block itself has none.
         let bodies = !ways.bodies(exit.node).is_empty() || later.contains(&exit.node);
-        let here = bodies && !ways.open(exit.node);
+        let here = (bodies || ways.repeats(exit.node)) && !ways.open(exit.node);
         matches!(exit.leaves, Leaves::Interrupt | Leaves::Back(_)) || !here
     });
     for exit in &mut exits {

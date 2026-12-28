@@ -5071,6 +5071,91 @@ fn blanks_in_a_call_and_the_change_of_a_lead() {
     ]);
 }
 
+/// A program part repeat runs the lines above it again, down to its own block: they are in this file,
+/// and the call of another program behind it is the one that is named. The jump to the program start
+/// calls nothing (840D sl/828D Arbeitsvorbereitung, 2013, p. 96-97).
+#[test]
+fn a_part_that_is_repeated_from_below_is_in_this_file() {
+    const TOOL: &[(usize, &str)] = &[(1, "TOOL CALL 1 Z S1600")];
+    hands_nothing_over(
+        "heidenhain-klartext/defaults",
+        &[
+            (
+                &[
+                    "TOOL CALL 1 Z S3200",
+                    "LBL 1",
+                    "L X+1 F100",
+                    "CALL LBL 1 REP2",
+                    "M30",
+                ],
+                TOOL,
+            ),
+            (
+                &[
+                    "TOOL CALL 1 Z S3200",
+                    "LBL \"ROW\"",
+                    "L X+1 F100",
+                    "CALL LBL \"ROW\"",
+                    "M30",
+                ],
+                TOOL,
+            ),
+        ],
+    );
+    hands_nothing_over(
+        "heidenhain-iso/defaults",
+        &[(
+            &[
+                "%P G71 *",
+                "N10 T4 G17 S1000 M3 *",
+                "N20 G98 L1 *",
+                "N30 G01 X+1 F100 *",
+                "N40 L1,2 *",
+                "N99999999 %P G71 *",
+            ],
+            &[(2, "N10 T4 G17 S500 M3 *")],
+        )],
+    );
+    hands_nothing_over(
+        "haas/defaults",
+        &[(
+            &["S500 M3", "N100 G1 X1. F100.", "M97 P100", "M30"],
+            &[(1, "S250 M3")],
+        )],
+    );
+    hands_nothing_over(
+        "sinumerik-mill/defaults",
+        &[(&["S500 M3", "G1 X1", "GOTOS"], &[(1, "S250 M3")])],
+    );
+    let tap = |command, changed| Tap {
+        entry: "heidenhain-klartext/defaults",
+        command,
+        program: &[
+            "TOOL CALL 1 Z S3200",
+            "L Z+5 F200",
+            "LBL 1",
+            "L X+1",
+            "CALL LBL 1 REP2",
+            "CALL PGM B",
+            "M30",
+        ],
+        changed,
+        says: &[(
+            6,
+            "CALL PGM B calls a program or a part that is not in this file",
+        )],
+    };
+    let programs = [
+        tap(SPEED, TOOL),
+        tap(FEED, &[(2, "L Z+5 F100")]),
+        tap(ARITHMETIC, &[(2, "L Z+5 F100")]),
+    ];
+    for tap in &programs {
+        assert_eq!(handed(tap).len(), 1, "{:?}", handed(tap));
+    }
+    hold(&programs);
+}
+
 /// On a Sinumerik a name alone in a block calls the program of that name. The statements of the
 /// control are no programs, and a cycle of the control that gEdit does not know is named as one
 /// (840D sl NC programming, SW 4.94, p. 1241-1275).
