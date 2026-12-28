@@ -920,6 +920,7 @@ fn a_cycle_that_works_where_it_is_defined_is_none_to_call() {
     }
     for cycle in [
         "G54", "G37", "G62", "G120", "G270", "G271", "G285", "G400", "G431", "G480", "G1410",
+        "G239", "G1010",
     ] {
         assert_eq!(iso.in_body(check, &[cycle, "G79"]), ["2 error"], "{cycle}");
         assert_eq!(iso.in_body(check, &["G200", cycle, "G79"]), NONE, "{cycle}");
@@ -948,7 +949,7 @@ fn a_cycle_that_may_be_one_to_call_gives_no_fault() {
         NONE
     );
     for cycle in [
-        "G83", "G274", "G291", "G821", "G880", "G300", "G350", "G999", "G1010", "G239",
+        "G83", "G274", "G291", "G821", "G880", "G300", "G350", "G999", "G892",
     ] {
         assert_eq!(iso.in_body(check, &[cycle, "G79"]), NONE, "{cycle}");
     }

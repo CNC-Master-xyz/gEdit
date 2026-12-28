@@ -9226,10 +9226,9 @@
     {
       "code": "G892",
       "group": "cycle",
-      "actsAtDefinition": true,
       "review": "pending",
       "label": "Check the unbalance",
-      "description": "Turns the turning spindle faster and faster up to Q451 and measures the unbalance of the part. When it is larger than Q450, the program stops with an error. What it does in detail is set by the machine builder. It acts from its definition on and is never called. Described for the TNC 640, with option 50.",
+      "description": "Turns the turning spindle faster and faster up to Q451 and measures the unbalance of the part. When it is larger than Q450, the program stops with an error. What it does in detail is set by the machine builder. The table of cycles says that it acts from its definition on; its own chapter says nothing about it. Described for the TNC 640, with option 50.",
       "params": [
         {
           "address": "Q450",
