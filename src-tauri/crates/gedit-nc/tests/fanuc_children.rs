@@ -938,7 +938,11 @@ fn a_straight_move_with_a_repeat_count_ends_nowhere_known() {
         "G1 X10. L0 F100.",
     ] {
         let text = |value: &str| Json::Str(value.to_string());
-        let about = [("about", text("y-axis")), ("px", text("0")), ("py", text("0"))];
+        let about = [
+            ("about", text("y-axis")),
+            ("px", text("0")),
+            ("py", text("0")),
+        ];
         let mirrored = haas.run("mirror", &about, &program(block), Some((4, 5)));
         mirrored.refused(&["4 position-unknown"]);
     }
