@@ -343,6 +343,11 @@ describe('the colours of the page model are the editor grammar’s (Monarch simu
       applies: (line, grammar) => grammar === 'number' && /\bSP[ABC]\+\d+,\d/.test(line),
     },
     {
+      dialects: ['heidenhain-klartext'],
+      reason: 'the brackets of a PATTERN DEF and the subprograms of cycle 14.1 have colours in the editor only; the print waits for the tokenizer (5d-71)',
+      applies: (line, _grammar, mine) => mine === '' && (/[A-Za-z]\d+\s*\(\s*I?[XYZ][+-]/.test(line) || /\bCYCL DEF 14\.1 /.test(line)),
+    },
+    {
       dialects: ['okuma-osp', 'okuma-osp-mill'],
       reason: 'a T word of the wrong length is left uncoloured by the grammar, for the linter to report',
       applies: (_line, grammar, mine) => grammar === '' && mine === 'tool',

@@ -78,6 +78,11 @@ export const DIALECTS: Dialect[] = (
         '28 FL X+10 D5 F500',
         '29 TCH PROBE 0.1 X+3 Z-5 F100',
         '30 VC:120 S500',
+        // 5d-71: the brackets of a pattern.
+        '31 PATTERN DEF POS1 (X+25 Y+33,5 Z+0)',
+        '32 PATTERN DEF CIRC1 (X+25 Y+33 D80 START+45 NUM8 Z+0)',
+        '33 POS1( X+1 IY+1 Z+0 )',
+        '34 CYCL DEF 14.1 CONTOUR LABEL11/12',
         'RL F500 M3',
       ],
     ],
