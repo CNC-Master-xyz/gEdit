@@ -41,6 +41,11 @@
 //! lathe), units, scaling and mirror codes, polar and FK moves, `G66`, lathe cycles, the setting of
 //! a machine. An axis it cannot place is not judged. Every zero point has an offset of its own, so
 //! a value taken over from another zero point is another place.
+//!
+//! What it takes for given: `G28` and `G30` without an axis move every axis to a machine position,
+//! so does `G20 HP=`; a turned rotary axis makes every change of the selection wrong (but a shift
+//! along Y); the end of the program starts it again only behind `M99` or `RET`. A first cut from an
+//! unmoved start whose block writes all its words is not `wrong`, the cause column has `lead-in`.
 
 // An axis is an index all through this file.
 #![allow(clippy::needless_range_loop)]
