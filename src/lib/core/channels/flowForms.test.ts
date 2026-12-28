@@ -114,7 +114,9 @@ describe('Okuma WHILE … DO m and DO m (OSP-P300, user macro 3)', () => {
     expect(flowOf(['V1=1', 'WHILE [V1 LE 3] DO 1', 'P10', 'V1=V1+1', 'END 1'], 'okuma-osp')).toEqual({ jumps: [], loops: [], opaque: [2, 5] });
     expect(flowOf(['DO 1', 'P10', 'END 1'], 'okuma-osp')).toEqual({ jumps: [], loops: [], opaque: [1, 3] });
     expect(flowOf(['DO1', 'P10', 'END1'], 'okuma-osp')).toEqual({ jumps: [], loops: [], opaque: [1, 3] });
-    expect(flowOf(['DO1=5', 'P10'], 'okuma-osp').opaque).toEqual([]);
+    expect(flowOf(['N5 WHILE[V1 LE 3]DO1', 'P10', 'N7 END1'], 'okuma-osp').opaque).toEqual([1, 3]);
+    // A variable with such a name, and the words in a comment, are none.
+    expect(flowOf(['DO1=5', 'DO=5', 'P10', 'X=DO', '(DO 1)'], 'okuma-osp').opaque).toEqual([]);
   });
   it('THEN opens no block, and a jump over a loop is not followed', () => {
     expect(flowOf(['IF [V1 EQ 1] THEN V2=3', 'GOTO N100', 'P10', 'N100 X1'], 'okuma-osp').jumps).toEqual([{ line: 2, target: 4 }]);

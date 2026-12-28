@@ -113,7 +113,7 @@ The feeds, the index position and the `G74` arguments are illustrative only. `T0
    - a sequence name, starting with a letter and followed by letters or digits (`NLAP1`, `NT01`)
 
    It must be the first word, except for `/`. It **must be followed by a space or tab**. Leading zeros matter (`N0123` ≠ `N123`). Order is free, but names must be unique if jumps use them.
-3. **Control statement**, if any, directly after the sequence name: `GOTO`, `IF`, `CALL`, `RTS`, `MODIN`, `MODOUT`, `GET`, `PUT`, `READ`, `WRITE`, `PSELECT`. It must be followed by a space or tab. `IF` may be followed directly by `[`. The OSP-P300 lathe has more with the option user macro 3: `WHILE […] DO m` … `END m`, `DO m` … `END m` without a condition (repeats without end), both with m from 1 to 3 and the line break behind `DO m`, and `IF […] THEN …` (special functions manual LG32-164-R30, p. 655 to 660; alarm 2535 for a wrong nesting).
+3. **Control statement**, if any, directly after the sequence name: `GOTO`, `IF`, `CALL`, `RTS`, `MODIN`, `MODOUT`, `GET`, `PUT`, `READ`, `WRITE`, `PSELECT`. It must be followed by a space or tab. `IF` may be followed directly by `[`. The OSP-P300 lathe has more with the option user macro 3: `WHILE […] DO m` … `END m`, `DO m` … `END m` without a condition (repeats without end), both with m from 1 to 3 and the line break behind `DO m`, and `IF […] THEN …` (special functions manual LG32-164-R30, p. 655 to 660; alarm 2535 for a wrong nesting). `WHILE`, `DO` and `THEN` are not keywords of the profile: with them Translate and Mirror change blocks they refuse today (`G1 X40 DO=5 Z-10`). Check Wait Codes finds these loops by the word at the head of the block.
 4. **Words.**
 5. **Comment** in parentheses.
 
@@ -214,7 +214,7 @@ Nothing spans lines, so a single `root` state is enough. Monarch takes the first
 | 4 | `^\s*\/` → push state `afterSkip`, where rule 5 without `^` applies and the state pops on the next token | `keyword.skip` |
 | 5 | `^\s*N([0-9]{1,4}\|[A-Z][A-Z0-9]{0,3})(?=[ \t]\|$)` → push state `afterSeq`, which accepts `/` (rule 4) and a control statement (rule 7), then pops | `tag.sequence` |
 | 6 | `^\s*O([0-9]{1,4}\|[A-Z][A-Z0-9]{0,3})\s*$` | `entity.name.program` |
-| 7 | `\b(GOTO\|IF\|CALL\|RTS\|MODIN\|MODOUT\|GET\|PUT\|READ\|WRITE\|PSELECT\|WHILE\|DO\|END\|THEN)\b` | `keyword.control` |
+| 7 | `\b(GOTO\|IF\|CALL\|RTS\|MODIN\|MODOUT\|GET\|PUT\|READ\|WRITE\|PSELECT\|END)\b` | `keyword.control` |
 | 8 | `\bO[A-Z0-9]{1,4}\b` after `CALL`/`MODIN` | `entity.name.function` |
 | 9 | `N[A-Z0-9]{1,4}` after `GOTO`, after `IF […]`, or after `G85`/`G86`/`G87`/`G88` | `tag.sequence.ref` |
 | 10 | `G\d{1,3}(?![\d.])` | `keyword.gcode` |

@@ -10,17 +10,20 @@ type Tok = Pick<NcToken, 'kind' | 'address' | 'text' | 'valueText'>;
 
 /** The keywords that open (`WHILE`, `DO`, `FOR`, `LOOP`, `REPEAT`) or close (`END`, `ENDWHILE`, `ENDFOR`, `ENDLOOP`, `UNTIL`) a loop. */
 const LOOP_KEYWORDS = new Set(['WHILE', 'DO', 'FOR', 'LOOP', 'REPEAT', 'END', 'ENDWHILE', 'ENDFOR', 'ENDLOOP', 'UNTIL']);
-/** `DO1`, `END1` written without the blank where the profile has names (Okuma): one name for the tokenizer. */
-const PACKED_LOOP = /^(?:DO|END)[1-9]$/i;
+/** The same words where the profile does not list them (Okuma), also without the blank (`DO1`, `END1`): one name for the tokenizer. */
+const LOOP_NAME = /^(?:WHILE|DO|(?:DO|END)[1-9])$/i;
 
 /**
  * Does the line start or end a structured loop? Read from the keyword tokens, so a comment or a
  * string never counts. On an Okuma the loop is `WHILE […] DO m` … `END m`, m = 1 to 3, and `DO m`
  * alone repeats without end (OSP-P300 special functions LG32-164-R30, p. 658 to 659, option user
- * macro 3).
+ * macro 3). The Okuma profile has `END` only, because a keyword more changes which blocks the position
+ * commands take; the other words count at the head of the block, where no variable stands alone.
  */
 export function isLoopLine(tokens: readonly Tok[]): boolean {
-  return tokens.some((tok) => (tok.kind === 'keyword' && tok.address !== undefined && LOOP_KEYWORDS.has(tok.address.toUpperCase())) || (tok.kind === 'unknown' && PACKED_LOOP.test(tok.text)));
+  if (tokens.some((tok) => tok.kind === 'keyword' && tok.address !== undefined && LOOP_KEYWORDS.has(tok.address.toUpperCase()))) return true;
+  const head = tokens.find((tok) => tok.kind !== 'whitespace' && tok.kind !== 'skip' && tok.kind !== 'blockNumber');
+  return head !== undefined && head.kind === 'unknown' && LOOP_NAME.test(head.text);
 }
 
 /**
