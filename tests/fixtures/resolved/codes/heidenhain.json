@@ -12448,7 +12448,7 @@
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 430",
-      "description": "Measures three holes of a hole circle and finds its centre and diameter: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 it checks for tool breakage only and corrects no tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures three holes of a hole circle and finds its centre and diameter: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 it checks for tool breakage only and corrects no tool. Limits of 0 switch the tolerance check off. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "effectUnread": true,
       "group": "cycle",
       "label": "Measure a hole circle",
