@@ -146,7 +146,7 @@
     },
     {
       "code": "G2",
-      "description": "Arc to the target in the working plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals: Extents lists a block with L or Q as not resolved, and a cone written with the third centre letter alone is not recognised, so check such a block yourself.",
+      "description": "Arc to the target in the working plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals and cones: Extents, Statistics and Time and the Backplot list a block with L, Q or a third centre letter as not resolved.",
       "frame": "close",
       "group": "motion",
       "label": "Circular move, clockwise",
@@ -193,7 +193,7 @@
     },
     {
       "code": "G3",
-      "description": "Arc to the target in the working plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals: Extents lists a block with L or Q as not resolved, and a cone written with the third centre letter alone is not recognised, so check such a block yourself.",
+      "description": "Arc to the target in the working plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals and cones: Extents, Statistics and Time and the Backplot list a block with L, Q or a third centre letter as not resolved.",
       "frame": "close",
       "group": "motion",
       "label": "Circular move, counter-clockwise",
@@ -5444,6 +5444,7 @@
       "description": "Moves to a point given from the position a measurement has stored: X, Y and Z are distances from that position, not positions in the work offset. It applies to this block only. Cutter compensation, rotation, scaling, mirroring and high-accuracy mode have to be off. Translate in X or Y and Rotate refuse a program with this block; Mirror takes it only with zeros in it.",
       "group": "nonmodal",
       "label": "Go to a measured point",
+      "measuredPoint": true,
       "params": [
         {
           "address": "X",
@@ -5740,9 +5741,14 @@
     },
     {
       "code": "M200",
-      "description": "Checks the tool for breakage with a move of its own and a move back. On older Brother controls it takes Z to the checking position by itself. The manual of this control does not say where Z stands afterwards, and gEdit goes on counting from the last Z written: write Z again behind it. Not in the block of a drilling cycle.",
+      "description": "Checks the tool for breakage with a move of its own and a move back. On older Brother controls it takes Z to the checking position by itself. The manual of this control does not say where Z stands afterwards, so gEdit does not know it either: write Z again behind it. As long as a hole follows without a new Z, Expand Drilling Cycles changes nothing: it does not know the height to go back to. Not in the block of a drilling cycle.",
       "label": "Tool breakage check, with return move",
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "home": [
+          "Z"
+        ]
+      }
     },
     {
       "code": "M201",
@@ -5751,9 +5757,19 @@
       "review": "pending"
     },
     {
+      "call": true,
       "code": "M203",
-      "description": "Checks the tool for breakage where it stands. No other M code may stand in the block.",
-      "label": "Tool breakage check, without a move",
+      "description": "Runs the subprogram P that checks the tool for breakage, and goes on after it returns. The subprogram brings its own moves, so the position after it is not known: write X, Y and Z again behind it. A user parameter of the machine can switch the check off, and the control then skips the block. Cutter compensation, rotation, scaling and mirroring have to be off. No other M code may stand in the block.",
+      "label": "Tool breakage check by a subprogram",
+      "params": [
+        {
+          "address": "P",
+          "label": "Number of the subprogram that checks the tool",
+          "min": 0,
+          "programNumber": "plain",
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
