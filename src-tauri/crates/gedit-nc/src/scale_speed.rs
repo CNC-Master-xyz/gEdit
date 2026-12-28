@@ -23,7 +23,7 @@ use crate::run::{
 };
 use crate::script::{self, Outcome};
 use crate::tap_words::{self, same_letter, How, Mark, Values};
-use crate::thread_words;
+use crate::thread_words::{self, UnknownStart, Unsettled};
 use crate::unread;
 use crate::word_marks::{set_spindle_word, Angle};
 
@@ -246,6 +246,8 @@ struct Counts {
     thread_kept: i64,
     /// Speeds a tap or a thread may run at, where the text does not say which one it is.
     unsettled: i64,
+    /// Those of them that stand beside an `M` code gEdit does not know.
+    unknown_codes: Vec<UnknownStart>,
     tap_elsewhere: i64,
     /// Speeds in force where an ISO part starts below the selection.
     before_iso: i64,
@@ -866,6 +868,17 @@ fn report_tap(
 ) {
     let (code, tap_line) = (&mark.code, mark.line);
     let here = mark.how == How::Block || tap_line == line;
+    if let (How::Unsettled(Unsettled::UnknownCode), Some(unknown)) = (mark.how, unknown) {
+        // One row for many of them: `report_unknown_starts`.
+        counts.unsettled += 1;
+        counts.unknown_codes.push(UnknownStart {
+            word: word.name.clone(),
+            line,
+            unknown: unknown.to_string(),
+            tap: (code.clone(), tap_line),
+        });
+        return;
+    }
     if let How::Unsettled(why) = mark.how {
         counts.unsettled += 1;
         let text = thread_words::unsettled_text(&word.name, code, tap_line, why, unknown);
@@ -1300,6 +1313,28 @@ fn clamp(scaled: &str, params: &Params) -> Result<(String, Option<String>, &'sta
         }
     }
     Ok((scaled.to_string(), None, ""))
+}
+
+/// How many speeds beside unknown `M` codes have a row of their own.
+const OWN_ROWS: usize = 3;
+
+/// The speeds that stay because of an `M` code gEdit does not know: a row each, or one for all where
+/// there are more than [`OWN_ROWS`], at the first of them.
+fn report_unknown_starts(left: &[UnknownStart], findings: &mut Findings) {
+    let mut list = |line: i64, text: String| {
+        let row = Finding::new(line, "warning", text);
+        findings.insert(row, |other| other.line > line);
+    };
+    if left.len() > OWN_ROWS {
+        list(left[0].line, thread_words::unknown_starts_text(left));
+        return;
+    }
+    for one in left {
+        let (code, tap_line) = &one.tap;
+        let (why, unknown) = (Unsettled::UnknownCode, Some(one.unknown.as_str()));
+        let text = thread_words::unsettled_text(&one.word, code, *tap_line, why, unknown);
+        list(one.line, text);
+    }
 }
 
 /// The speed in force where an ISO part starts below a selection: left as written, because a tap
@@ -1848,15 +1883,18 @@ fn walk(
         what: "speed",
         done: "scaled",
     };
+    report_unknown_starts(&counts.unknown_codes, &mut findings);
     outside::report(&taps.outside, &scaled, named, &mut findings);
     let mut places: Vec<_> = scaled.iter().collect();
     places.sort_unstable();
-    let mut several: Vec<(String, String, i64)> = Vec::new();
+    // Of each spindle the first speed: one word can be the first one of several.
+    let mut several: Vec<(Vec<String>, String, i64)> = Vec::new();
     for (place, (word, line)) in places {
-        for spindle in taps.spindles.get(place).into_iter().flatten() {
-            if several.iter().all(|(known, _, _)| known != spindle) {
-                several.push((spindle.clone(), word.clone(), *line));
-            }
+        let named = |spindle: &&String| several.iter().any(|(known, _, _)| known.contains(spindle));
+        let spindles = taps.spindles.get(place).into_iter().flatten();
+        let new: Vec<String> = spindles.filter(|one| !named(one)).cloned().collect();
+        if !new.is_empty() {
+            several.push((new, word.clone(), *line));
         }
     }
     if let [_, second, ..] = several.as_slice() {

@@ -4930,7 +4930,7 @@ fn a_full_list_keeps_what_is_said_of_a_changed_value() {
     listed(
         "fanuc-lathe/defaults",
         SPEED,
-        &["S500 M3", "G84 Z-9. F1.25", "G80 M5"],
+        &["G50 S3000"],
         &[
             "M1",
             "S900 M3",
@@ -6007,4 +6007,77 @@ fn a_selection_below_an_unknown_code_with_a_feed_says_so() {
     ] {
         assert_eq!(above(program, part), [], "{program:?}");
     }
+}
+
+/// Many speeds beside `M` codes gEdit does not know have one row together, with the codes to
+/// describe; up to three keep a row each (5b-79).
+#[test]
+fn many_speeds_beside_unknown_codes_have_one_row() {
+    let run_on = |program: &[&str]| {
+        let dialect = dialect("fanuc-lathe/defaults");
+        let program = lines_of(program);
+        run(SPEED, &dialect, &half(), &program, None).unwrap()
+    };
+    let rows = |found: &[(i64, String)]| -> Vec<(i64, String)> {
+        let rows = found.iter().cloned();
+        rows.filter(|(_, text)| text.contains("gEdit does not know M"))
+            .collect()
+    };
+    let program = [
+        "G97 S900 M13",
+        "S1000 M14",
+        "S1100 M88",
+        "G50 S3000",
+        "S1200 M303",
+        "G84 Z-10. F1.",
+        "G80",
+        "M30",
+    ];
+    let (lines, message, found) = run_on(&program);
+    assert_eq!(lines, program, "{message}");
+    assert!(
+        message.contains("4 speeds left as written because a tap"),
+        "{message}"
+    );
+    let together = rows(&found);
+    assert_eq!(together.len(), 1, "{found:?}");
+    assert_eq!(together[0].0, 1);
+    for part in [
+        "gEdit does not know M13, M14, M88 and M303. Each of them may start another spindle",
+        "the tapping block on line 6 (G84)",
+        "S900 (line 1), S1000 (line 2), S1100 (line 3) and S1200 (line 5)",
+        "If you describe these codes in a code file of your own, gEdit knows them.",
+    ] {
+        assert!(together[0].1.contains(part), "{part}: {together:?}");
+    }
+    // The rows stay in the order of the lines.
+    let order: Vec<i64> = found.iter().map(|(line, _)| *line).collect();
+    assert_eq!(order, [1, 4], "{found:?}");
+    // Three speeds: a row each.
+    let (_, _, found) = run_on(&[
+        "S1000 M13",
+        "S1100 M14",
+        "G50 S3000",
+        "S1200 M88",
+        "G84 Z-10. F1.",
+        "G80",
+        "M30",
+    ]);
+    let order: Vec<i64> = found.iter().map(|(line, _)| *line).collect();
+    assert_eq!(order, [1, 2, 3, 4], "{found:?}");
+    assert_eq!(rows(&found).len(), 3, "{found:?}");
+    // One word beside two codes is named once.
+    let (_, _, found) = run_on(&[
+        "S400 M3",
+        "G1 X1. F.2",
+        "M133",
+        "M135",
+        "S500",
+        "G1 X2.",
+        "M30",
+    ]);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let said = "S400 in line 1 (the main spindle) and S500 in line 5 (M133 and M135 may start \
+                another spindle, gEdit does not know these codes). They share the word S";
+    assert!(found[0].1.contains(said), "{found:?}");
 }

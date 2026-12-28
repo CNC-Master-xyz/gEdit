@@ -119,29 +119,102 @@ pub fn unsettled_text(
     )
 }
 
+/// A speed that a tap or a thread may run at, because an `M` code beside it may start another
+/// spindle.
+#[derive(Clone, Debug)]
+pub struct UnknownStart {
+    pub word: String,
+    pub line: i64,
+    /// The `M` code, as written.
+    pub unknown: String,
+    /// The code of the tap or the thread, and its line.
+    pub tap: (String, i64),
+}
+
+/// How many speeds, codes and taps [`unknown_starts_text`] names.
+const NAMED: usize = 12;
+
+/// `a, b and c`, of a long list the first ones and how many more there are.
+fn listed(items: &[String]) -> String {
+    let (first, rest) = items.split_at(items.len().min(NAMED));
+    let mut first = first.to_vec();
+    if !rest.is_empty() {
+        first.push(format!("{} more", rest.len()));
+    }
+    match first.split_last() {
+        Some((last, [])) => last.clone(),
+        Some((last, first)) => format!("{} and {last}", first.join(", ")),
+        None => String::new(),
+    }
+}
+
+/// [`unsettled_text`] for many speeds beside `M` codes gEdit does not know.
+pub fn unknown_starts_text(speeds: &[UnknownStart]) -> String {
+    let mut codes: Vec<String> = Vec::new();
+    let mut taps: Vec<String> = Vec::new();
+    for speed in speeds {
+        if !codes.contains(&speed.unknown) {
+            codes.push(speed.unknown.clone());
+        }
+        let (code, line) = &speed.tap;
+        let kind = if names(code) { "threading" } else { "tapping" };
+        let tap = format!("the {kind} block on line {line} ({code})");
+        if !taps.contains(&tap) {
+            taps.push(tap);
+        }
+    }
+    let words = speeds.iter();
+    let words = words.map(|speed| format!("{} (line {})", speed.word, speed.line));
+    let (each, these, them) = match codes.len() {
+        1 => ("It", "this code", "it"),
+        _ => ("Each of them", "these codes", "them"),
+    };
+    format!(
+        "gEdit does not know {}. {each} may start another spindle, and all spindles share the word \
+         S, so gEdit cannot tell which S is that of {}. Every speed it could be is left as written: \
+         {}. Change them by hand where no tap and no thread runs at them. If you describe {these} in \
+         a code file of your own, gEdit knows {them}.",
+        listed(&codes),
+        listed(&taps),
+        listed(&words.collect::<Vec<_>>()),
+    )
+}
+
 /// The speeds a run has changed belong to more than one spindle, and all are written with `S`.
-/// `spindles` has the first speed of each: its spindle ([`crate::tap_words::Taps::spindles`]), the
+/// `spindles` has the first speed of each: its spindles ([`crate::tap_words::Taps::spindles`]), the
 /// word and its line.
-pub fn several_spindles_text(spindles: &[(String, String, i64)]) -> String {
-    let named = spindles.iter().map(|(spindle, word, line)| {
-        let of = match spindle.as_str() {
-            "spindle" => "the main spindle".to_string(),
-            "toolSpindle" => "the milling spindle".to_string(),
-            "spindle2" => "the second spindle".to_string(),
-            code => {
-                let code = code.trim_start_matches(crate::spindles::UNKNOWN);
-                format!("{code} may start another spindle, gEdit does not know this code")
+pub fn several_spindles_text(spindles: &[(Vec<String>, String, i64)]) -> String {
+    let named = spindles.iter().map(|(spindles, word, line)| {
+        let (mut of, mut codes) = (Vec::new(), Vec::new());
+        for spindle in spindles {
+            match spindle.as_str() {
+                "spindle" => of.push("the main spindle".to_string()),
+                "toolSpindle" => of.push("the milling spindle".to_string()),
+                "spindle2" => of.push("the second spindle".to_string()),
+                code => codes.push(
+                    code.trim_start_matches(crate::spindles::UNKNOWN)
+                        .to_string(),
+                ),
             }
-        };
-        format!("{word} in line {line} ({of})")
+        }
+        if !codes.is_empty() {
+            let these = match codes.len() {
+                1 => "this code",
+                _ => "these codes",
+            };
+            let codes = listed(&codes);
+            of.push(format!(
+                "{codes} may start another spindle, gEdit does not know {these}"
+            ));
+        }
+        format!("{word} in line {line} ({})", of.join(", "))
     });
     let named: Vec<String> = named.collect();
     let (last, first) = named
         .split_last()
         .map_or(("", &[][..]), |(l, f)| (l.as_str(), f));
-    let unknown =
-        |(spindle, _, _): &(String, String, i64)| spindle.starts_with(crate::spindles::UNKNOWN);
-    let belong = match spindles.iter().any(unknown) {
+    let unknown = |name: &String| name.starts_with(crate::spindles::UNKNOWN);
+    let belong = match spindles.iter().flat_map(|(names, _, _)| names).any(unknown) {
         true => "may belong to more than one spindle",
         false => "belong to more than one spindle",
     };

@@ -1409,6 +1409,20 @@ impl<T> Findings<T> {
         self.kept.push(true);
     }
 
+    /// Lists `item` in front of the first one that `behind` holds for, or counts it when the list is
+    /// full.
+    pub fn insert(&mut self, item: T, behind: impl Fn(&T) -> bool) {
+        if self.items.len() >= self.limit {
+            self.dropped += 1;
+            return;
+        }
+        let at = self.items.iter().position(behind);
+        let at = at.unwrap_or(self.items.len());
+        self.kept.resize(self.items.len(), false);
+        self.items.insert(at, item);
+        self.kept.insert(at, false);
+    }
+
     /// The first `limit` of `items` (already in the order they are listed); the rest counted.
     pub fn cut(mut items: Vec<T>, limit: usize) -> Findings<T> {
         let dropped = items.len().saturating_sub(limit);
