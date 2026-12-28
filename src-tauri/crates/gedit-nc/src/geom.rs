@@ -2558,10 +2558,7 @@ fn q_role<'a>(block: &Block<'_, 'a>, i: usize) -> (Option<WordRole<'a>>, usize) 
     while k < count && tokens[k].kind == Kind::Whitespace {
         k += 1;
     }
-    let mut end = k;
-    while end < count && !matches!(tokens[end].kind, Kind::Comment | Kind::Continuation) {
-        end += 1;
-    }
+    let end = unread::formula_end(tokens, k);
     let values: Vec<usize> = (k..end)
         .filter(|at| tokens[*at].kind != Kind::Whitespace)
         .collect();
@@ -2608,6 +2605,30 @@ fn q_role<'a>(block: &Block<'_, 'a>, i: usize) -> (Option<WordRole<'a>>, usize) 
         Some(param_role(block, made, owners[0], found.map(|(_, p)| p))),
         end,
     )
+}
+
+/// The words that a value of the block runs into (`X=DIA1Z5`, 5d-67), each with the role it has as
+/// a word of its own.
+fn swallowed_roles<'a>(block: &Block<'_, 'a>) -> Vec<WordRole<'a>> {
+    let names = block.tracker.names.as_deref();
+    let mut out = Vec::new();
+    for token in block.tokens {
+        for word in unread::swallowed(token, names) {
+            let value = &word.text[word.address.len()..];
+            let address = word.address.to_uppercase();
+            let made = synthetic(word.text, token.start, token.end, &address, value, None);
+            let (role, axis, entry) = classify(block, &made, None);
+            out.push(WordRole {
+                token: made,
+                place: None,
+                role,
+                axis,
+                number_class: None,
+                entry,
+            });
+        }
+    }
+    out
 }
 
 /// The token at `i` is the leading mark of a line that continues the block above it.
@@ -5381,7 +5402,17 @@ pub fn refusals_in<'a>(
     } else if let Some(head) = unknown_head(block) {
         add("unknown-code", &head);
     }
+    let behind = unread::behind_assignment(block.tokens);
     for role in &affected {
+        // An argument of a call has no place of its own.
+        let at = match role.place {
+            Some(place) => behind.iter().find(|at| **at == place),
+            None => (behind.iter()).find(|at| block.tokens[**at].kind == Kind::Call),
+        };
+        if let Some(at) = at {
+            add("word-unknown", lex::py_strip(&block.tokens[*at].text));
+            continue;
+        }
         if SWAPPED_ROLES.contains(&role.role) {
             continue;
         }
@@ -5488,6 +5519,14 @@ pub fn refusals_in<'a>(
             }
             if TURNING.contains(&name) || modal::is_assignment(&role.token) {
                 add("word-unknown", lex::py_strip(&role.token.text));
+            }
+        }
+    }
+    if !block.in_machine {
+        for role in &swallowed_roles(block) {
+            let unplaced = role.role == "unknown" && moving && TURNING.contains(&name);
+            if unplaced || affects(role, op) {
+                add("word-unknown", &role.token.text);
             }
         }
     }
