@@ -578,12 +578,136 @@ It works for all thirteen dialects, because Check Program does. Where positions 
 
 **Recommendation.** Build steps 1 and 2; step 3 only if the underlined block is too coarse in use. The rules exist, so the work is timing and honest status, and a stopped spindle is seen when the line is deleted, not at the end.
 
+## Features proposed to close, with a small form
+
+<a id="note-5i-09"></a>
+
+### 5i-09 Tool radius offset applied to the path
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** The item asked for a command that takes a contour under `G41` or `G42` and writes the path of the tool centre for a given radius. **This note says: do not build that.** A small report stays, which changes nothing. **Compensated Contours**, in the Built-in Commands group of the Tools tab, answers one question: which radius in the offset table is certainly too large for this program?
+
+```
+N150 G1 G41 X10. Y0. D4 F400
+N155 X46.
+N160 G3 X50. Y4. R4.
+N165 G1 Y30.
+N170 G3 X44. Y36. R6.
+N175 G1 X30.
+N180 G40 Y18.
+```
+
+It gives one row for each stretch from `G41`/`G42` (Klartext `RL`/`RR`) to its end. A click goes to the smallest arc.
+
+| From line | To line | Tool | Side | Radius at most | At line | Not checked |
+|---|---|---|---|---|---|---|
+| 21 | 27 | T4 | left | 4 | 23 | 0 |
+
+An inside arc has its centre on the side of the tool: `G41` with `G3`, `G42` with `G2`. A radius larger than the arc cannot follow it, and the control stops with an alarm (Fanuc 16i/18i-MB, B-63534EN, pages 356-357; iTNC 530 error messages, error 402, page 98).
+
+**Why not the offset path itself:**
+
+- **The radius is not in the program.** It is in the table of the control. Klartext also adds the oversize of the `TOOL CALL` and of the table (TNC 620 Klartext manual, page 177).
+- **Each control makes another path.** On an outside corner a TNC runs an arc (TNC 620, page 179); a Sinumerik runs an arc or to the intersection, as `G450` or `G451` says (840D sl NC programming manual, page 270). The moves in and out, and how far the control looks ahead, are settings too (`MD20240`, page 288).
+- **The operator loses the correction.** With the centre path written out and `G41` gone, the wear value no longer corrects the size. A CAM system writes the centre path when it is wanted.
+
+Drawing the offset path in the Backplot has the same faults.
+
+**What it refuses or leaves alone.** The report never says that a tool fits. The message is: *The radius in the offset table must not be larger than the value shown. A smaller radius can still be too large: slots, short steps and the moves in and out are not checked.* What it could wrongly pass, and the guide says so:
+
+- a slot or a step made only of straight lines (step 2 finds some);
+- a contour in a subprogram that runs under the `G41` of its caller, because calls are not followed. The call itself counts under **Not checked**;
+- a program that already holds the path of the tool centre, with only the wear in the table. The value then limits the wear, not the tool. The program does not say which kind it is;
+- a table with negative values, which exchange the sides (Fanuc 0i-D, B-64304EN-2, page 129), or with diameters (Haas setting 40, VF manual 96-0107, page 181).
+
+The path tracker gives the arcs. An arc it does not know (a variable, `CT`, `FK`, `APPR`) counts under **Not checked**, with the line and the reason. So does a corner rounding (`RND`, `,R`), 3D compensation (`G41.2`), and every arc under a rotation, scaling, mirror or tilted plane: the code data does not say which of these change a radius. Without a stretch: *No contour under radius compensation found.*
+
+It is offered for Fanuc, Haas, Mazak, Brother, Okuma machining centre, Sinumerik milling and Klartext. Heidenhain DIN/ISO and Fagor refuse, as for every position command. The four lathe dialects are left out: an insert has a nose and a tip direction, and the program does not hold them.
+
+**What it builds on and what it changes.** `PathWalker` (`walker.rs`) gives a `Step` for each line, `Step.arc` (`path.rs`) the centre, direction and plane, `comp_side_of` (`modal.rs`) the side. New: a module `comp_contours.rs` with its `.header`, an entry in `COMMANDS` (`commands.rs`) and in `POSITION_COMMANDS` (`positionsUnread.ts`). No data contract changes. One correction comes first: the five `DEP` entries in `heidenhain.json` say in their text that they cancel the compensation, but their `sets` do not, so gEdit keeps it on.
+
+**Steps.**
+
+1. The report, with fixtures for the seven dialects, the `DEP` correction and the guide. M.
+2. A straight line between two inside corners. With the length L and the turns a and b at its ends, the radius is at most L / (tan(a/2) + tan(b/2)); the end of a 10 mm slot gives 5. Only where both neighbours are straight lines. S.
+
+**What it waits for.** The lanes pos and dialects, which change the path tracker and the code data. No other feature needs it.
+
+**Decisions for the owner.**
+
+1. Is the offset path closed and moved to Not planned? Proposed: yes. The other answer means a copy of the offset rules of every control, and a changed program that is right for one radius only.
+2. Is the report worth a twelfth built-in command? Proposed: yes, step 1 first. If you never have to know whether a larger cutter still goes into a finished program, close the whole item.
+
+**Recommendation.** Close the offset path and build the small report. It claims only what the program proves, and it needs no value from the user. It is not urgent.
+
+<a id="note-5i-10"></a>
+
+### 5i-10 Conversion between Klartext and ISO, and between ISO controls
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** The item asked for the program of one control to come out as the program of another. **This note says: do not build that, in any direction.** The moves can be translated; most of what stands around them cannot, and part of it looks the same and means something else. The proper way is to post again from the CAM system.
+
+| | Klartext and ISO | ISO and ISO |
+|---|---|---|
+| **One to one** | `L` and `G1`; `CC` with `C`, and `G2`/`G3` with `I J`; `CR`, and `G2`/`G3` with `R` (negative above 180° on both); `RL` and `G41` as the side; comments | `G1`, `G2`, `G3` with `I J` as distances; `G17` to `G19`, `G90` and `G91` on mills |
+| **Not one to one** | `FMAX` holds for one block, `G0` until the next `G1`; on `G0` each axis may run alone (Fanuc 0i-D, parameter 1401 LRP, B-64303EN-1, page 524); tool call and length; work offset and datum; cycles; `CT`, `RND`, `APPR`, `FK`; `Q` parameters; the feed in inch (tenths of an inch per minute on a TNC, *verify*: the manuals disagree) | Cycles (`G81`, `CYCLE81`); the arc radius (`R`, `CR=`); tool change and length; variables, jumps, subprograms; tilted plane; smoothing |
+| **Same spelling, other meaning** | `M98` and `M99`: call and end of a subprogram on Fanuc, contour corners and cycle call on a TNC. `M89`: modal cycle call on a TNC, coolant through the spindle off on a Haas. The start of an arc (`C X+50`) and an axis (`C+45`) | `G54`: work offset, but tool length compensation on an Okuma machining centre. `G71`: millimetres on Sinumerik, holes on an arc on Haas, roughing on a Fanuc lathe. `G98`: return level on a mill, feed per minute on a Fanuc lathe. `X50` without a point: 50 mm or 0.050 mm. `M` codes of the machine builder |
+
+Heidenhain DIN/ISO is a third language, with other meanings for `G28`, `G54` and `G80` ([the list](../user/dialects.md#how-it-is-chosen)). A TNC can call such a program from Klartext by its ending `.I` (TNC 640 Klartext manual, page 287).
+
+One small form can be checked by gEdit itself: **Copy Contour as Klartext** on the Tools tab. It copies selected lines and arcs into a new document. Its use is an old program whose CAM file is gone.
+
+```
+N150 G1 G41 X10. Y0. F400
+N155 X46.
+N160 G3 X50. Y4. R4.
+N165 G1 Y30.
+```
+
+becomes
+
+```
+1 ;CONTOUR ONLY, MM. NOT WRITTEN: G41, F400
+2 L X+10 Y+0
+3 L X+46
+4 CR X+50 Y+4 R+4 DR+
+5 L Y+30
+```
+
+An arc with `I J` becomes `CC` and `C`. The result is not a program: it has no `BEGIN PGM`, tool, speed, feed or compensation. You paste it into one of your own.
+
+**What it refuses or leaves alone.** All or nothing. The selection holds feed moves in the XY plane: lines, also with Z, and flat arcs. It starts with a line to a written X and Y. Any other block refuses the run and is listed: *Nothing was copied: 2 blocks are more than a line or an arc.* That is a rapid, a cycle, a call, a jump, a skipped block, a variable, a rotary axis, a helix, `RND` or `,R`, `CT`, `FK`, a coordinate frame, machine coordinates, 3D compensation, and an `M`, `S` or `T` word. A point the path tracker does not know, or a number that depends on a machine not chosen, refuses with the tracker's reason.
+
+Feed, compensation and comments are not copied. The first line of the result and a warning name the feeds and the compensation. Before the new document opens, gEdit reads the result as Klartext and compares every end point, centre and direction with the source. One difference, and nothing opens.
+
+What it could still wrongly pass is the use of it. A contour from under `G41`, pasted without `RL`, cuts into the part by the tool radius. The zero point and the depth are the user's.
+
+The source is Fanuc, Haas, Mazak, Brother, Okuma machining centre or Sinumerik milling. The way back (step 2) writes for the same six. Between two of them it is not offered: a plain contour is nearly the same text there. Heidenhain DIN/ISO and Fagor are left out (`syntax.positionsUnread`), and the lathes too.
+
+**What it builds on and what it changes.** `PathTracker` (`path.rs`) gives the points in exact decimals, and `Step.arc` says whether an arc was written by its centre or its radius. New: a module `copy_contour.rs` and its entry in `COMMANDS`. The script contract changes in two places, for built-in commands only: `ScriptContextV2` gets an optional `target` (profile and codes of the other dialect, filled in `context.ts`), and the new document opens in that dialect. Today `scripts.ts` always takes the dialect of the source.
+
+**Steps.**
+
+1. Copy Contour as Klartext, with the reading back, the contract and the guide. M.
+2. Copy Contour as G-Code from Klartext, with one field for the target dialect. Every number gets a decimal point, and the radius is `R` or `CR=`. S.
+
+**What it waits for.** The lanes pos and dialects. It can be the last feature of 5i.
+
+**Decisions for the owner.**
+
+1. Is the conversion of whole programs closed and moved to Not planned? Proposed: yes. The other answer means a post-processor for each pair of controls, whose errors show at the machine.
+2. Do you have to move contours of old programs, without a CAM file, between a TNC and a G-code machine? Proposed: build step 1 only if yes. If not, close the whole item.
+
+**Recommendation.** Close the conversion of programs. The contour copy is safe, because it is read back, but few people need it: build it only on a yes to question 2, otherwise close the item.
+
 ## Backlog
 
 Unscheduled ideas. They are good first contributions as scripts:
 
 - ~~Split multi-channel lathe programs into one document per channel, and check that wait codes match across channels~~ (shipped in M12; see [Channels](../user/channels.md)).
 - Chart of axis positions and feed over the program: the note [5i-07](program-views.md#note-5i-07) proposes to close it.
-- Apply a tool radius offset to the path (geometrically hard; CAM already does this).
-- Convert Klartext ↔ ISO for simple motion code, and ISO ↔ ISO dialect conversion (re-posting from CAM is the proper way).
+- Apply a tool radius offset to the path: the note [5i-09](#note-5i-09) proposes to close it, and to build a report in its place.
+- Convert Klartext ↔ ISO, and ISO ↔ ISO: the note [5i-10](#note-5i-10) proposes to close it. Posting again from the CAM system is the proper way.
 - Tool list output through a template for printable setup sheets: the note [5i-06](program-views.md#note-5i-06).

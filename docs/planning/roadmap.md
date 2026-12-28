@@ -458,8 +458,8 @@ The backlog of the old roadmap, all of it. Each feature gets a short design note
 - [ ] 5i-06 **A tool list and a setup sheet written through a template** (HTML), to print. The picture of the path on the sheet is view 5 (5k-05) and not part of this item. M. Note, for the owner to read: [5i-06](program-views.md#note-5i-06).
 - [ ] 5i-07 **A chart of axis positions and feed over the program.** M. Note, for the owner to read: [5i-07](program-views.md#note-5i-07).
 - [ ] 5i-08 **Live lint:** the findings of Check Program shown as editor markers while typing. L. Note, for the owner to read: [5i-08](nc-transformations.md#note-5i-08).
-- [ ] 5i-09 **A tool radius offset applied to the path.** Geometrically hard, and the CAM system already does it; the design note says first what is refused. L.
-- [ ] 5i-10 **Klartext ↔ ISO and ISO ↔ ISO conversion** for simple motion code. Posting again from the CAM system is the proper way; the design note says first what is converted and what is refused. L.
+- [ ] 5i-09 **A tool radius offset applied to the path.** Geometrically hard, and the CAM system already does it; the design note says first what is refused. L. Note, for the owner to read: [5i-09](nc-transformations.md#note-5i-09).
+- [ ] 5i-10 **Klartext ↔ ISO and ISO ↔ ISO conversion** for simple motion code. Posting again from the CAM system is the proper way; the design note says first what is converted and what is refused. L. Note, for the owner to read: [5i-10](nc-transformations.md#note-5i-10).
 - [ ] 5i-11 **Illustrations for templates and cycle parameters**, drawn by us. The design note says first which of the 257 templates get one. L. Note, for the owner to read: [5i-11](code-assistant.md#note-5i-11).
 
 ### 5j Docs and the exit
@@ -494,8 +494,8 @@ Two features of [5i](#5i-backlog-features) come first: the operation cards (5k-0
 
 The calculator is designed in [calculator.md](calculator.md). Step 1 (the engine and the tape, the page and the panel, values from the program and results back as NC words, 17 cards, power and torque with a materials table) is on `dev` since 2026-12-27 (pull request #19).
 
-- [ ] 5k-06 **Calculator, step 2:** the check of a block and a table per tool, the geometry cards, arcs and two blocks from the selection, the caliper link, a factor handed to the scale commands. L. Builds on: the [tool list](nc-transformations.md#tool-list), the path tracker, the [Backplot](backplot.md).
-- [ ] 5k-07 **Calculator, step 3:** an editor for a user's own cards, and the first standard tables (ISO fits, thread series). M. Builds on: the card format of step 1c. The design note settles first the names of a user's own card files and their folder, and whether a package can carry cards.
+- [ ] 5k-06 **Calculator, step 2:** the check of a block and a table per tool, the geometry cards, arcs and two blocks from the selection, the caliper link, a factor handed to the scale commands. L. Builds on: the [tool list](nc-transformations.md#tool-list), the path tracker, the [Backplot](backplot.md). Note, for the owner to read: [5k-06](calculator.md#note-5k-06).
+- [ ] 5k-07 **Calculator, step 3:** an editor for a user's own cards, and the first standard tables (ISO fits, thread series). M. Builds on: the card format of step 1c. The design note settles first the names of a user's own card files and their folder, and whether a package can carry cards. Note, for the owner to read: [5k-07](calculator.md#note-5k-07).
 
 ### Found done when the lists were merged
 

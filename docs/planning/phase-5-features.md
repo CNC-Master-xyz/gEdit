@@ -2,7 +2,7 @@
 
 Eighteen features of [Phase 5](roadmap.md#phase-5-clean-table) get a design note before they are built: the backlog features ([5i](roadmap.md#5i-backlog-features)) and the views of the program with the calculator ([5k](roadmap.md#5k-views-of-the-program-and-the-calculator)). This page is the summary. The first table says what is recommended. The list below it has every question to the owner, with the answer we propose.
 
-> **Status.** Proposed on 2026-12-28, not read by the owner yet. Nothing on this page is built. The notes without a link follow in the next pull requests.
+> **Status.** Proposed on 2026-12-28, not read by the owner yet. Nothing on this page is built. The number of a feature leads to its note.
 
 **How to answer.** The short way: "all as proposed", and then the numbers where you want something else, for example "D3 yes, D11 the other answer". The six questions marked **!** decide what is built at all. The others can also be answered when the feature is started.
 
@@ -20,16 +20,16 @@ Sizes: **S** a day or two, **M** one to two weeks, **L** several weeks, for a pa
 | [5i-06](program-views.md#note-5i-06) | Tool list and setup sheet to print | Build the fixed sheet; own templates only if it does not fit | S + S (own templates: M) | Lane feeds |
 | [5i-07](program-views.md#note-5i-07) | Chart of axis positions and feed | **Close**: the views below answer nearly all of it | S for a small form | 5k-04 |
 | [5i-08](nc-transformations.md#note-5i-08) | Check Program while you type | Build | M | Timing: now. The rest: lane checks |
-| 5i-09 | Tool radius offset applied to the path | **Close** the offset path. Small form: a report of the largest radius each contour allows | M for the report | Lanes pos and dialects |
-| 5i-10 | Conversion between Klartext and ISO, and ISO and ISO | **Close** the conversion of programs. Small form: copy one contour, only if you need it | M for the copy | Lanes pos and dialects |
+| [5i-09](nc-transformations.md#note-5i-09) | Tool radius offset applied to the path | **Close** the offset path. Small form: a report of the largest radius each contour allows | M for the report | Lanes pos and dialects |
+| [5i-10](nc-transformations.md#note-5i-10) | Conversion between Klartext and ISO, and ISO and ISO | **Close** the conversion of programs. Small form: copy one contour, only if you need it | M for the copy | Lanes pos and dialects |
 | [5i-11](code-assistant.md#note-5i-11) | Drawings for templates and cycle parameters | Build the drawing of the hole first (86 of the 137 templates that can have one) | L; first two steps M + M | Lanes help and cycles |
 | [5k-01](program-views.md#note-5k-01) | Backplot coloured by tool, feed, speed or time | Build, first of the views | M | Lanes feeds and cycles |
 | [5k-02](program-views.md#note-5k-02) | Path compare: two programs over each other | Build | L | 5k-01 and lane pos |
 | [5k-03](program-views.md#note-5k-03) | Operation cards: one card for each tool | Build | M | 5k-01 and 5i-06 |
 | [5k-04](program-views.md#note-5k-04) | Time strip | Build | S | 5k-01 |
 | [5k-05](program-views.md#note-5k-05) | Setup sheet with a picture | Build | M | 5i-06; the times also 5k-01 |
-| 5k-06 | Calculator, step 2: more cards, cutting data per tool, arcs, caliper | Build | L | Cards and factor: now. The table per tool: lanes feeds and cycles |
-| 5k-07 | Calculator, step 3: your own cards, fits, threads | Build without a form editor | M + S + M + S | Now |
+| [5k-06](calculator.md#note-5k-06) | Calculator, step 2: more cards, cutting data per tool, arcs, caliper | Build | L | Cards and factor: now. The table per tool: lanes feeds and cycles |
+| [5k-07](calculator.md#note-5k-07) | Calculator, step 3: your own cards, fits, threads | Build without a form editor | M + S + M + S | Now |
 
 ## The order
 
