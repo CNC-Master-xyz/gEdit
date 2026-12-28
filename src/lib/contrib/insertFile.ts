@@ -14,10 +14,9 @@
 // and the read take time, so all of it is asked again after the read, and the program must still be the one
 // in front: the cursor is read from the focused editor.
 
-import FilePlus from 'lucide-svelte/icons/file-plus';
-import FileInput from 'lucide-svelte/icons/file-input';
+import FilePlus from '@lucide/svelte/icons/file-plus';
+import FileInput from '@lucide/svelte/icons/file-input';
 import { get } from 'svelte/store';
-import { asIcon } from '$lib/app/icons';
 import { dialogs } from '$lib/app/dialogs';
 import { files, formatBytes, MAX_OPEN_BYTES } from '$lib/app/fileOps';
 import { lockRefusal } from '$lib/app/readOnlyLock';
@@ -248,7 +247,7 @@ export default {
       id: 'file.insertFile',
       title: 'insertFile.insert',
       category: 'insertFile.category',
-      icon: asIcon(FileInput),
+      icon: FileInput,
       global: true,
       enabled: canInsert,
       run: (context) => run('insert', context),
@@ -257,7 +256,7 @@ export default {
       id: 'file.appendFile',
       title: 'insertFile.append',
       category: 'insertFile.category',
-      icon: asIcon(FilePlus),
+      icon: FilePlus,
       global: true,
       enabled: canInsert,
       run: (context) => run('append', context),

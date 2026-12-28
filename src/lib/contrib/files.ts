@@ -9,15 +9,14 @@
 // Close Window item: muda cannot express a Shift accelerator there without stealing Cmd+W
 // (WP1.4 D-WP1.4-1), so the menu item carries no accelerator and this command does.
 
-import FilePlus from 'lucide-svelte/icons/file-plus';
-import FileX from 'lucide-svelte/icons/file-x';
-import Files from 'lucide-svelte/icons/files';
-import FolderOpen from 'lucide-svelte/icons/folder-open';
-import RotateCw from 'lucide-svelte/icons/rotate-cw';
-import Save from 'lucide-svelte/icons/save';
-import SaveAll from 'lucide-svelte/icons/save-all';
+import FilePlus from '@lucide/svelte/icons/file-plus';
+import FileX from '@lucide/svelte/icons/file-x';
+import Files from '@lucide/svelte/icons/files';
+import FolderOpen from '@lucide/svelte/icons/folder-open';
+import RotateCw from '@lucide/svelte/icons/rotate-cw';
+import Save from '@lucide/svelte/icons/save';
+import SaveAll from '@lucide/svelte/icons/save-all';
 import FileStatus from '$lib/components/status/FileStatus.svelte';
-import { asIcon } from '$lib/app/icons';
 import { files } from '$lib/app/fileOps';
 import { dialogs } from '$lib/app/dialogs';
 import { status } from '$lib/app/status';
@@ -277,7 +276,7 @@ export default {
       id: 'file.new',
       title: 'files.new',
       category: 'files.category',
-      icon: asIcon(FilePlus),
+      icon: FilePlus,
       keys: 'Mod+N',
       global: true,
       run: () => void files.newUntitled(),
@@ -286,7 +285,7 @@ export default {
       id: 'file.open',
       title: 'files.open',
       category: 'files.category',
-      icon: asIcon(FolderOpen),
+      icon: FolderOpen,
       keys: 'Mod+O',
       global: true,
       run: () => once(() => files.open()),
@@ -295,7 +294,7 @@ export default {
       id: 'file.save',
       title: 'files.save',
       category: 'files.category',
-      icon: asIcon(Save),
+      icon: Save,
       keys: 'Mod+S',
       global: true,
       enabled: hasDoc,
@@ -305,7 +304,7 @@ export default {
       id: 'file.saveAs',
       title: 'files.saveAs',
       category: 'files.category',
-      icon: asIcon(SaveAll),
+      icon: SaveAll,
       keys: 'Mod+Shift+S',
       global: true,
       enabled: hasDoc,
@@ -315,7 +314,7 @@ export default {
       id: 'file.saveAll',
       title: 'files.saveAll',
       category: 'files.category',
-      icon: asIcon(Files),
+      icon: Files,
       keys: 'Mod+Alt+S',
       global: true,
       enabled: hasDoc,
@@ -325,7 +324,7 @@ export default {
       id: 'file.close',
       title: 'files.close',
       category: 'files.category',
-      icon: asIcon(FileX),
+      icon: FileX,
       keys: 'Mod+W',
       global: true,
       enabled: (c) => hasDoc(c) || pages.getActiveId() !== null,
@@ -335,7 +334,7 @@ export default {
       id: 'file.reload',
       title: 'files.reload',
       category: 'files.category',
-      icon: asIcon(RotateCw),
+      icon: RotateCw,
       global: true,
       enabled: hasDoc,
       run: (c) => once(() => reloadActive(c.activeDocId)),

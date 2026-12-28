@@ -5,9 +5,8 @@
 // bridge mirrors from the command registry. `palette: false` keeps this command itself out
 // of that list: it *is* the palette, so an entry for it would be a dead end.
 
-import Command from 'lucide-svelte/icons/command';
+import Command from '@lucide/svelte/icons/command';
 import { tick } from 'svelte';
-import { asIcon } from '$lib/app/icons';
 import { editor } from '$lib/monaco/editorService';
 import { pages } from '$lib/stores/pages';
 import type { Contribution } from '$lib/app/types';
@@ -19,7 +18,7 @@ export default {
       id: 'view.commandPalette',
       title: 'core.commandPalette',
       category: 'core.categoryView',
-      icon: asIcon(Command),
+      icon: Command,
       keys: 'F1',
       global: true,
       palette: false,

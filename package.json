@@ -27,10 +27,10 @@
     "url": "git+https://github.com/CNC-Master-xyz/gEdit.git"
   },
   "dependencies": {
+    "@lucide/svelte": "^1.96.0",
     "@tauri-apps/api": "^2.11.1",
     "@tauri-apps/plugin-dialog": "^2.7.0",
     "@tauri-apps/plugin-fs": "^2.5.0",
-    "lucide-svelte": "^1.0.1",
     "monaco-editor": "^0.55.1"
   },
   "devDependencies": {

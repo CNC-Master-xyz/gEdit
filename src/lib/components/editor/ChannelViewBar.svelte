@@ -17,7 +17,7 @@
   `data-action="close"`.
 -->
 <script lang="ts">
-  import X from 'lucide-svelte/icons/x';
+  import X from '@lucide/svelte/icons/x';
   import { channelPanes } from '$lib/monaco/channelPanes';
   import { channels } from '$lib/stores/channels';
   import { t } from '$lib/i18n';

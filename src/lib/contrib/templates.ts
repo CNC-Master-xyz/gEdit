@@ -21,9 +21,8 @@
 // Where several databases hold an id, the first one names the command. `NAMED_BY_THE_PROGRAM` is
 // the exception.
 
-import FilePlus from 'lucide-svelte/icons/file-plus';
+import FilePlus from '@lucide/svelte/icons/file-plus';
 import { get, readable, type Readable } from 'svelte/store';
-import { asIcon } from '$lib/app/icons';
 import { commands } from '$lib/app/registry/commands';
 import { docs } from '$lib/stores/documents';
 import { templates } from '$lib/app/templateService';
@@ -35,7 +34,7 @@ import { templateCommandId } from '$lib/core/templates';
 import type { TemplateDef } from '$lib/core/templates';
 import type { CommandContext, CommandDef, Contribution, Disposable, QuickPickItem, TemplateService } from '$lib/app/types';
 
-const icon = asIcon(FilePlus);
+const icon = FilePlus;
 
 /**
  * A template id that is another function on some controls, and the code databases of those
