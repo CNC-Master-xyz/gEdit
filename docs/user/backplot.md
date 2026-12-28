@@ -129,7 +129,7 @@ either. All of the commands are in the palette (`F1`) under *Backplot*. None has
 | **Caliper** | Measures between two points ([below](#the-caliper)). |
 | **Rapids** | Shows or hides the rapid moves. |
 | **Refresh** | Computes the plot again (**Update** on the Backplot tab) ([below](#when-the-plot-updates)). |
-| *Channel* | A list, for a program with several channels. One channel is shown at a time, and each channel is walked on its own. |
+| *Channel* | A list, for a program with several channels. It shows one channel, or all of them drawn over each other with *All channels*. Each channel is walked on its own. |
 
 ### The mouse
 

@@ -267,6 +267,7 @@ The Backplot, from the open points of [its design note](backplot.md#open-points)
 - [ ] 5c-24 **Backplot, lathe cycles other than the single passes** (`G70`, `G76`, drilling on a lathe profile) are listed, not drawn.
 - [ ] 5c-25 **Backplot, a block that writes the position the tool already stands at** gives a segment of length zero.
 - [ ] 5c-26 **Backplot, turning very large programs:** a WebGL line layer, if the measurement of [5e](#5e-speed) shows that Canvas 2D is not smooth; otherwise this item is closed with the numbers.
+- [ ] 5c-27 **Backplot, a click while a comparison is open does nothing:** the plot and the rows under *Not drawn* ask the editor to go to a block, and the editor does nothing and says nothing while a comparison is shown in its place (read in the code, not run). No program is changed.
 
 ### 5d The dialects added since v1.2.0
 
