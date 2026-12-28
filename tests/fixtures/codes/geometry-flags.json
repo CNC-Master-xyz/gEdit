@@ -67,7 +67,10 @@
   },
   "unflagged": {
     "fanuc": {
-      "arc": {},
+      "arc": {
+        "G2.4": "an arc in space through two points: no sense of rotation, and G3.4 does the same",
+        "G3.4": "as G2.4"
+      },
       "comp": {
         "G41.2": "five-axis compensation: the side is also a matter of the tool direction; refused under a mirror (and a second 'left' would make the partner of G42 ambiguous)",
         "G41.3": "compensation on the leading edge: no side",
@@ -81,7 +84,10 @@
       }
     },
     "fanuc-lathe": {
-      "arc": {},
+      "arc": {
+        "G2.4": "an arc in space through two points: no sense of rotation, and G3.4 does the same",
+        "G3.4": "as G2.4"
+      },
       "comp": {
         "G41.2": "five-axis compensation: the side is also a matter of the tool direction; refused under a mirror (and a second 'left' would make the partner of G42 ambiguous)",
         "G41.3": "compensation on the leading edge: no side",
@@ -95,7 +101,10 @@
       }
     },
     "fanuc-lathe-b": {
-      "arc": {},
+      "arc": {
+        "G2.4": "an arc in space through two points: no sense of rotation, and G3.4 does the same",
+        "G3.4": "as G2.4"
+      },
       "comp": {
         "G41.2": "five-axis compensation: the side is also a matter of the tool direction; refused under a mirror (and a second 'left' would make the partner of G42 ambiguous)",
         "G41.3": "compensation on the leading edge: no side",

@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "fanuc-lathe",
+  "profile": "fanuc-lathe",
+  "template": "polar",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G98 G40 G0 X70. Z5. C0.\nN120 G1 Z-3. F200.\nN130 G12.1\nN140 (CONTOUR IN X AND C)\nN150 G13.1\nN160 G0 Z5.\nN170 G99"
+}

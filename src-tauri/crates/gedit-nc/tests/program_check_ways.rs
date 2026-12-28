@@ -1022,6 +1022,30 @@ fn a_program_only_an_unknown_call_can_run_is_a_start_too() {
     }
 }
 
+/// `G27` under a length offset goes to another place (B-64694EN, p. 145). The finding names the `G43`
+/// a run comes from.
+#[test]
+fn the_place_a_reference_check_goes_to_names_the_offset_of_its_way() {
+    let program = [
+        "O0001",
+        "G43 H1 Z50.",
+        "GOTO 10",
+        "G43 H2 Z50.",
+        "N10 G27 Z0.",
+        "G49",
+        "M30",
+    ];
+    let answer = report(MILL, &program, None);
+    let rows = answer.get("rows").items().iter();
+    let said = rows.filter(|row| row.get("checkId").as_str() == Some("stateConflicts"));
+    let said: Vec<&str> = said.filter_map(|row| row.get("message").as_str()).collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("a tool length offset is on (G43, line 2), and the control adds it"),
+        "{said:?}"
+    );
+}
+
 /// Another line that opens the same frame keeps the finding.
 #[test]
 fn a_frame_from_another_line_keeps_the_finding() {

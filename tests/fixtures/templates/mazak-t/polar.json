@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "mazak-t",
+  "profile": "mazak-t",
+  "template": "polar",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 M200\nN120 G97 G98 S1200 M203\nN130 G40 G0 X70. Z5. C0.\nN140 G1 Z-3. F200.\nN150 G12.1\nN160 (CONTOUR IN X AND C)\nN170 G13.1\nN180 G0 Z5.\nN190 M205\nN200 M202\nN210 G99"
+}

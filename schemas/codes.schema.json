@@ -41,6 +41,17 @@
         "pattern": "\\S"
       }
     },
+    "removeTemplates": {
+      "title": "Templates to remove",
+      "description": "Templates of the extended database this one does not have, by their id, for example [\"cylindrical\"].",
+      "type": "array",
+      "items": {
+        "title": "Template id",
+        "description": "The id of one template to remove.",
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
     "addresses": {
       "title": "Addresses",
       "description": "What each address means, by its letter, for example { \"X\": { \"label\": \"X axis\" } }.",
@@ -382,7 +393,7 @@
         },
         "wordConflicts": {
           "title": "Words refused while",
-          "description": "The states in which the control refuses single words of this code and not the code itself, for example a corner \",C\" under scaling. Read by Check Program only.",
+          "description": "The states in which the control refuses single words of this code and not the code itself, for example a corner \",C\" under scaling. On a code with mayStopShort the finding says instead that the offset in force changes the position (Fanuc G27 Z under a length offset). Read by Check Program only.",
           "type": "array",
           "items": {
             "title": "Refused words",

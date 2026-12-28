@@ -239,6 +239,15 @@ fn zero_words_of(entry: &Json) -> Vec<String> {
         .collect()
 }
 
+/// A code with `frameZeroWords` that opens its frame without any of them: it stands in a block
+/// of its own (`alone`), so no other block gives the words later, and nothing says that the bare
+/// code ends the frame (`frameWithoutValues`, Okuma `G62`).
+fn opens_without_zero_words(entry: &Json) -> bool {
+    entry.get("alone").is_true()
+        && frame_of(entry) == Some("open")
+        && entry.get("frameWithoutValues").as_str() != Some("close")
+}
+
 /// `frameEmptyCloses`: the sub-block number whose empty block closes the frames of the
 /// code's group, or `None`.
 fn empty_closes_of(entry: &Json) -> Option<&str> {
@@ -3010,7 +3019,10 @@ impl<'a> ModalInterpreter<'a> {
     /// Rule 13, `frameZeroWords` (M10-2): the tilt is in force while any of its angle words
     /// stands at a value other than zero, and over once all of them are zero. A block that
     /// writes none of the words changes nothing, except the sub-block `frameEmptyCloses`
-    /// names. A word without a value counts as not zero; an incremental word is an increment.
+    /// names, and except a code that stands in a block of its own: `G7.1 H20.` and `G7.1` alone
+    /// open the cylinder (Mazak series T takes the radius from X then, H740PB0031E p.96), and
+    /// only a written 0 closes it. A word without a value counts as not zero; an incremental
+    /// word is an increment.
     fn apply_zero_frame(&mut self, words: &[String], code: &str, group: Option<&str>, line: i64) {
         let mut written: Vec<(&String, (String, bool))> = Vec::new();
         for word in words {
@@ -3044,6 +3056,14 @@ impl<'a> ModalInterpreter<'a> {
                     self.close_group(group);
                 }
             }
+            if entry.is_some_and(opens_without_zero_words) {
+                let mut nonzero = self.nonzero_of(code);
+                // `G7.1 X20.`: opened for an axis that `G7.1 C0` does not end.
+                if words.iter().any(|word| self.axes.contains(word)) {
+                    nonzero.extend(self.moved_axes());
+                }
+                self.open_frame(code, line, group, nonzero);
+            }
             return;
         }
         if written
@@ -3054,12 +3074,7 @@ impl<'a> ModalInterpreter<'a> {
         }
         // P4a fix B1: a scaling reads as none at its identity value, a tilt at zero.
         let identity = entry.map_or(0.0, identity_of);
-        let mut nonzero = self
-            .frames
-            .iter()
-            .find(|frame| frame.code == code)
-            .map(|frame| frame.nonzero.clone())
-            .unwrap_or_default();
+        let mut nonzero = self.nonzero_of(code);
         for (word, (value, incremental)) in &written {
             if *incremental {
                 if !is_zero(value) {
@@ -3076,6 +3091,26 @@ impl<'a> ModalInterpreter<'a> {
         } else {
             self.open_frame(code, line, group, nonzero);
         }
+    }
+
+    /// The words that hold the open frame of `code` open; none when it is not open.
+    fn nonzero_of(&self, code: &str) -> BTreeSet<String> {
+        self.frames
+            .iter()
+            .find(|frame| frame.code == code)
+            .map(|frame| frame.nonzero.clone())
+            .unwrap_or_default()
+    }
+
+    /// The axes the block names, an incremental address as the axis it moves (`H` as `C`).
+    fn moved_axes(&self) -> BTreeSet<String> {
+        let twins = incremental_axes(self.profile);
+        let axis_of = |word: &String| {
+            let twin = twins.iter().find(|(twin, _)| twin == word);
+            twin.map(|(_, axis)| axis.clone())
+                .or_else(|| self.axes.contains(word).then(|| word.clone()))
+        };
+        self.block_words.keys().filter_map(axis_of).collect()
     }
 
     /// Rule 14 (P10): tool centre point control (`sets.tcp`), which is no frame. A modal code
