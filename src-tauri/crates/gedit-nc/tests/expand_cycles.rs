@@ -1516,3 +1516,64 @@ fn a_feed_that_two_ways_in_a_row_leave_open_is_written_and_not_taken_as_known() 
         expand(FANUC, &program, None).refused(&[&wanted]);
     }
 }
+
+// ---------------------------------------------------------------------------
+// A `/` in the middle of a block (5c-48)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_slash_in_the_middle_of_a_block_is_refused() {
+    let drill = "G81 X5. Y5. Z-5. R2. F100.";
+    for (body, wanted) in [
+        (vec![drill, "X10. /Y20.", "X30.", "G80"], "4 block-skip"),
+        (vec!["G81 X5. Y5. /Z-5. R2. F100.", "G80"], "3 block-skip"),
+        (vec![drill, "X10. /M8", "X30.", "G80"], "4 block-skip"),
+        // Above a cycle it leaves another position, feed or cycle.
+        (vec!["G0 X3. /Y3.", drill, "G80"], "4 start-unknown"),
+        (
+            vec!["X3. /F50.", "G81 X5. Z-5. R2.", "G80"],
+            "4 start-unknown",
+        ),
+    ] {
+        let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3"];
+        program.extend(&body);
+        for dialect in [FANUC, HAAS] {
+            let answer = expand(dialect, &program, None);
+            answer.refused(&[wanted]);
+            assert!(
+                answer.why().contains("is not at the start of the block"),
+                "{}",
+                answer.why()
+            );
+        }
+    }
+    let on = "MCALL CYCLE81(10,0,2,-5)";
+    for body in [
+        vec![on, "X10 Y10", "X10 /Y20", "X30", "MCALL"],
+        vec![on, "X10 Y10", "N10 /Y20", "X30", "MCALL"],
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        expand(SINUMERIK, &program, None).refused(&["6 block-skip"]);
+    }
+}
+
+#[test]
+fn a_slash_that_changes_no_written_move_is_no_reason_to_refuse() {
+    for line in [
+        "G0 X3. /M8",
+        "#1=#2/3.",
+        "G0 X[#1/2.] Y1.",
+        "G0 X3. (A / B)",
+    ] {
+        let program = [
+            HEAD,
+            "G0 X0. Y0. Z10. S1000 M3",
+            line,
+            "G0 X1. Y1.",
+            "G81 X5. Y5. Z-5. R2. F100.",
+            "G80",
+        ];
+        let answer = expand(FANUC, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", line);
+    }
+}

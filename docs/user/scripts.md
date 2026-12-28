@@ -1019,6 +1019,9 @@ Left empty, the values are read in the units of the program.
   or on a block that gets the motion code or the feed back from the cycle. Written out, the plain
   moves would not be skipped the same way. One case is written out, see
   *A hole that can be skipped* below.
+- **A `/` in the middle of a block** (`X10. /Y20.`), on the cycle block or above it. Only what stands
+  behind the slash is skipped, so the position, the feed or the cycle depends on the switch. Write
+  the part with the `/` on a line of its own.
 - **A position under a new `MCALL` while the one before is still on** (Sinumerik): when no hole
   was written out under the first `MCALL CYCLE…`, or when it stands above the selection, it stays
   in the program, and the control would drill it at the position as well. Cancel it with `MCALL`

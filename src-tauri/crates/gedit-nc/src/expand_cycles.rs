@@ -392,6 +392,8 @@ struct Writer<'a> {
     /// The motion code, and the feed, are not the same on every way to this place (`/F150.`
     /// above).
     varies: (bool, bool),
+    /// The last line with a `/` that is not at its start ([`split_at`]).
+    split: Option<i64>,
     /// `MCALL CYCLE...` lines by number: the places of the tokens that leave when a block
     /// expands it.
     mcall_lines: BTreeMap<i64, Vec<usize>>,
@@ -500,6 +502,7 @@ impl<'a> Writer<'a> {
             pending_feed: None,
             meeting: (None, None),
             varies: (false, false),
+            split: None,
             mcall_lines: BTreeMap::new(),
             mcall_used: BTreeSet::new(),
             cycles: 0,
@@ -601,6 +604,10 @@ impl<'a> Writer<'a> {
                 let read = cycles::last_read(&self.tracker).cloned();
                 match read {
                     None => self.refuse_at(li, "no-schema", ""),
+                    Some(_) if split_at(&step).is_some() || self.split.is_some() => {
+                        self.refuse_split(li, &step);
+                        self.follow(&step);
+                    }
                     Some(read) => {
                         if skips(&step) && !self.hole_can_be_skipped(&step, &read, &holes) {
                             // The moves written for the cycle would not carry the `/`.
@@ -702,6 +709,9 @@ impl<'a> Writer<'a> {
             self.meeting.1 = Some(step.line);
         }
         self.varies = (step.ways.motion_varies, step.ways.feed_varies);
+        if split_at(step).is_some_and(|at| !only_stops(&step.tokens[at..])) {
+            self.split = Some(step.line);
+        }
         for event in step.flow.iter().filter(|event| event.kind == "reentry") {
             let (axes, ways) = self.seen.entry(event.line).or_default();
             axes.extend(event.axes.iter().cloned());
@@ -1042,6 +1052,12 @@ impl<'a> Writer<'a> {
         if self.pending_motion.is_none() && self.pending_feed.is_none() {
             return out;
         }
+        if split_at(step).is_some() {
+            self.refuse_split(li, step);
+            self.pending_motion = None;
+            self.pending_feed = None;
+            return out;
+        }
         if step.parts {
             self.restore_apart(li, step);
         }
@@ -1204,6 +1220,24 @@ impl<'a> Writer<'a> {
             what, place, line
         );
         self.refuse_at(cycle, "param-unknown", &detail);
+    }
+
+    /// A `/` in the middle of a block. Fanuc: the control leaves out what stands behind it, up to
+    /// the end of the block (Operator's Manual 0i-F Plus B-64694EN, p. 773). So the words before
+    /// it always run, and gEdit reads the block as one that can be skipped whole or not at all.
+    /// The other controls do not describe it.
+    fn refuse_split(&mut self, li: usize, step: &Step<'a>) {
+        if split_at(step).is_some() {
+            self.refuse_at(li, "block-skip", "the / is not at the start of the block");
+        } else if let Some(line) = self.split {
+            let detail = format!(
+                "the / on line {} is not at the start of the block, so what is in force here is not the same with the switch on and off",
+                line
+            );
+            self.refuse_at(li, "start-unknown", &detail);
+        }
+        // Said once: nothing is changed with one refusal.
+        self.split = None;
     }
 
     fn refuse_varies(&mut self, cycle: usize, what: &str) {
@@ -2192,6 +2226,34 @@ fn form(token: &Token, address: &str, decimals: Option<usize>) -> Token {
 /// The block carries a block skip (`/`).
 fn skips(step: &Step) -> bool {
     step.tokens.iter().any(|t| t.kind == Kind::Skip)
+}
+
+/// The place of a `/` behind other words of the block. A division (`#1=#2/3.`) is none.
+fn split_at(step: &Step) -> Option<usize> {
+    let slash = |token: &Token| {
+        matches!(token.kind, Kind::Operator | Kind::Unknown) && token.text.starts_with('/')
+    };
+    let at = step.tokens.iter().position(slash)?;
+    let (before, behind) = step.tokens.split_at(at);
+    let assigns = before
+        .iter()
+        .any(|token| token.kind == Kind::Operator && token.text == "=");
+    let words = |kind: Kind| !matches!(kind, Kind::Whitespace | Kind::Comment);
+    (!assigns && behind[1..].iter().any(|token| words(token.kind))).then_some(at)
+}
+
+/// Behind a `/` stand only stops and coolant codes, which no written move depends on.
+fn only_stops(tokens: &[Token]) -> bool {
+    tokens.iter().skip(1).all(|token| match token.kind {
+        Kind::Whitespace | Kind::Comment => true,
+        Kind::Word => {
+            token.address.as_deref().unwrap_or("").to_uppercase() == "M"
+                && token.value_text.as_deref().is_some_and(|value| {
+                    ["", "1", "7", "8", "9"].contains(&value.trim_start_matches('0'))
+                })
+        }
+        _ => false,
+    })
 }
 
 /// The skip mark at the head of the block, as written (`/`, `/2`, `/1/3`, with the blanks around
