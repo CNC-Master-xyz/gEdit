@@ -677,7 +677,7 @@ impl<'a> Writer<'a> {
     /// leave the tool anywhere, and leave another motion code and feed in force: the next
     /// written moves carry theirs.
     fn leave(&mut self, step: &Step<'a>) {
-        if geom::forget_after_call(step, &mut self.tracker) {
+        if geom::forget_after_call(step, &mut self.tracker).calls {
             self.over_hole = None;
             self.forget_modes();
         }

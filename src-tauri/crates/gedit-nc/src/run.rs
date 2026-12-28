@@ -2156,6 +2156,9 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     start_unwritten: Option<(i64, Option<Opened>)>,
     /// By axis of the plane: the block that left it at a point the text does not give.
     opened: BTreeMap<&'static str, Opened>,
+    /// Where the tool stood in front of a cycle that has moved it to a point the text does not give,
+    /// and the line of the cycle.
+    beside: BTreeMap<&'static str, (Decimal, String)>,
     /// The axes of the plane that a return (`G28 X0.`) has taken to a point of the machine, while
     /// no block since has written them.
     homed: BTreeSet<&'static str>,
@@ -2287,6 +2290,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             added_at: BTreeSet::new(),
             start_unwritten: None,
             opened: BTreeMap::new(),
+            beside: BTreeMap::new(),
             homed: BTreeSet::new(),
             seen: BTreeSet::new(),
             placed: BTreeSet::new(),
@@ -2360,8 +2364,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             geom::observe(&step, &mut self.tracker);
             self.note_zero(&step);
             self.settle_zero(&step);
-            let calls = !height::only_calculates(&step, &self.tracker)
-                && geom::forget_after_call(&step, &mut self.tracker);
+            let calls = !height::only_calculates(&step, &self.tracker) && self.leave(&step, text);
             self.follow_height(&step, calls);
             if self.selection {
                 self.note_opened(&step, text);
@@ -2409,12 +2412,12 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 self.above.push(step.after.clone());
             }
             self.note_zero(&step);
-            let block = self.judge(&step, index, text)?;
+            let mut block = self.judge(&step, index, text)?;
+            self.name_mover(&step, &mut block);
             self.settle_zero(&step);
             geom::note_tool(&mut self.plane_above, &step, &self.tracker);
             self.blocks.push(block);
-            let calls = !height::only_calculates(&step, &self.tracker)
-                && geom::forget_after_call(&step, &mut self.tracker);
+            let calls = !height::only_calculates(&step, &self.tracker) && self.leave(&step, text);
             self.follow_height(&step, calls);
             if self.selection {
                 self.note_opened(&step, text);
@@ -3335,7 +3338,13 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 known.insert(axis, value);
             }
         }
-        if !self.lathe_z && known.len() != PLANE.len() {
+        let open = !self.lathe_z && known.len() != PLANE.len();
+        let beside = if open {
+            self.start_beside(&known)?
+        } else {
+            None
+        };
+        if open && beside.is_none() {
             let falling = self.falling(step, roles);
             let cuts = arc || falling == Falling::Cuts;
             if cuts || self.counts_from_start(roles) {
@@ -3356,18 +3365,16 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let moved: BTreeSet<String> = if self.lathe_z {
             self.start_moved(step)
         } else {
-            let (moved_to, _) = geom::transform_vector("point", &known, &self.op)?;
-            known
-                .iter()
-                .filter(|(axis, value)| moved_to.get(axis).is_some_and(|to| differs(to, value)))
-                .map(|(axis, _)| axis.to_string())
-                .collect()
+            self.moved_axes(beside.as_ref().unwrap_or(&known))?
         };
         if moved.is_empty() {
             return Ok(moving);
         }
-        let start = self.plane_above.as_ref().and_then(|above| above.start());
-        let start = start.unwrap_or_default();
+        if open && !arc && polar.is_empty() && step.polar.is_none() {
+            self.judge_unwritten_axis(step, roles, &known, block, written);
+        }
+        let above = self.plane_above.as_ref().filter(|_| !open);
+        let start = above.and_then(|above| above.start()).unwrap_or_default();
         let falling = self.falling(step, roles);
         if falling != Falling::No {
             let point = match falling {
@@ -3480,6 +3487,71 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             "point-inc" => r.axis.as_deref().is_some_and(|a| PLANE.contains(&a)),
             role => matches!(role, "polar-angle-inc" | "polar-radius-inc"),
         })
+    }
+
+    /// Forgets what the block leaves open, and keeps where the tool stood in front of a cycle that
+    /// moved it on. Answers whether the block runs another program.
+    fn leave(&mut self, step: &Step<'a>, text: &str) -> bool {
+        let left = geom::forget_after_call(step, &mut self.tracker);
+        for axis in PLANE {
+            match path::position(&step.after, axis) {
+                _ if left.anew || self.tracker.geo_pos(axis).is_some() => {
+                    self.beside.remove(axis);
+                }
+                stood if left.beside => {
+                    // Behind a second cycle: the point in front of the first one.
+                    let stood = stood.cloned();
+                    let first = || self.beside.get(axis).map(|(stood, _)| stood.clone());
+                    if let Some(stood) = stood.or_else(first) {
+                        let line = format!("line {} ({})", step.line, quote(text));
+                        self.beside.insert(axis, (stood, line));
+                    }
+                }
+                _ => {}
+            }
+        }
+        left.calls
+    }
+
+    /// A refusal for a start that is not known names the cycle that has moved the tool from there.
+    fn name_mover(&self, step: &Step<'a>, block: &mut RunBlock) {
+        let open = |axis: &&str| path::position(&step.before, axis).is_none();
+        let mut lines = PLANE.iter().filter(|axis| open(axis));
+        let Some((_, line)) = lines.find_map(|axis| self.beside.get(axis)) else {
+            return;
+        };
+        for refusal in &mut block.refusals {
+            let axis = refusal.detail.split(", ").all(|part| PLANE.contains(&part));
+            if refusal.reason == "position-unknown" && axis {
+                refusal.detail = format!("{}{}", geom::MOVED_ON, line);
+            }
+        }
+    }
+
+    /// The axes of `known`, and for the others the point a cycle above has moved the tool on from:
+    /// that the tool stands somewhere else now makes the start of the selection no safer. `None`
+    /// where an axis is still open, or where the run does not move that point.
+    fn start_beside(&self, known: &OrdMap<Decimal>) -> Result<Option<OrdMap<Decimal>>, String> {
+        let mut start = known.clone();
+        for axis in PLANE {
+            if known.get(axis).is_none() {
+                match self.beside.get(axis) {
+                    Some((stood, _)) => start.insert(axis, stood.clone()),
+                    None => return Ok(None),
+                };
+            }
+        }
+        Ok((!self.moved_axes(&start)?.is_empty()).then_some(start))
+    }
+
+    /// The axes of a point that the run changes.
+    fn moved_axes(&self, point: &OrdMap<Decimal>) -> Result<BTreeSet<String>, String> {
+        let (moved_to, _) = geom::transform_vector("point", point, &self.op)?;
+        Ok(point
+            .iter()
+            .filter(|(axis, value)| moved_to.get(axis).is_some_and(|to| differs(to, value)))
+            .map(|(axis, _)| axis.to_string())
+            .collect())
     }
 
     /// What has left the point open where the tool stands; `None` where the run does not move it,
