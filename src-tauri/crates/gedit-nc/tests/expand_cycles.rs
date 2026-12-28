@@ -1577,3 +1577,38 @@ fn a_slash_that_changes_no_written_move_is_no_reason_to_refuse() {
         assert_eq!(answer.findings(), [""; 0], "{}", line);
     }
 }
+
+#[test]
+fn a_retraction_plane_below_the_safety_distance_is_refused_where_the_way_out_is_not_described() {
+    // Reference plane 0, safety distance 2, retraction plane 1.
+    for cycle in [
+        "CYCLE85(1,0,2,-15,,0.5,100,100)",
+        "CYCLE86(1,0,2,-15,,0.5,3,0,0,0,0)",
+        "CYCLE86(1,0,2,-15,,0.5,3,1,0,0,0)",
+        "CYCLE89(1,0,2,-15,,0.5)",
+    ] {
+        let program = below_a_sinumerik_head(&[cycle, "G0 X20"]);
+        let answer = expand(SINUMERIK, &program, None);
+        answer.refused(&["4 variant-unknown"]);
+        assert!(
+            answer
+                .why()
+                .contains("the retraction plane is below the safety distance"),
+            "{}",
+            answer.why()
+        );
+        // At the safety distance and above it nothing is open.
+        for level in ["2", "10"] {
+            let cycle = cycle.replacen("(1,", &format!("({},", level), 1);
+            let program = below_a_sinumerik_head(&[&cycle, "G0 X20"]);
+            let answer = expand(SINUMERIK, &program, None);
+            assert_eq!(answer.findings(), [""; 0], "{}", cycle);
+        }
+    }
+    // The other cycles leave the hole in one move to the retraction plane.
+    for cycle in ["CYCLE81(1,0,2,-15)", "CYCLE82(1,0,2,-15,,0.5)"] {
+        let program = below_a_sinumerik_head(&[cycle, "G0 X20"]);
+        let answer = expand(SINUMERIK, &program, None);
+        assert!(answer.text().contains("G0 Z1\n"), "{}", answer.text());
+    }
+}

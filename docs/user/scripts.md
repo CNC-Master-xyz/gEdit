@@ -1049,6 +1049,10 @@ Left empty, the values are read in the units of the program.
   control gets from there down to the initial level. Statistics and Time does not time such a
   cycle and the Backplot does not draw it; both list it. The height behind it is not known until
   the program writes a `Z`.
+- **`CYCLE85`, `CYCLE86` and `CYCLE89` with the retraction plane between the surface and the safety
+  distance** (`CYCLE85(1,0,2,…)`). The cycle comes out to the safety distance first, and the manuals
+  do not say what the control does when the retraction plane lies below it. Statistics and Time and
+  the Backplot list such a cycle.
 - **`G43`, `G44` or `G49` in a cycle block.** A tool length offset in the block of the cycle
   is refused, because it changes the levels the cycle uses.
 - **Levels and depths that cannot be right.** A set-up clearance or a return distance below

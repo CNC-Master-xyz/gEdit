@@ -3452,6 +3452,18 @@ impl<'b, 't, 'a> HoleBuilder<'b, 't, 'a> {
                             "the R point is above the initial level the cycle returns to",
                         ));
                     }
+                    if self.values.get("return").is_some() && z.as_ref() != Some(&level) {
+                        // `CYCLE85`, `CYCLE86` and `CYCLE89` with a retraction plane RTP between
+                        // the reference plane and the safety distance above it. The pages name
+                        // the way out to the safety distance, then the retraction plane; they
+                        // take RTP to lie above, and say nothing of one below (Index, Zyklen
+                        // Sinumerik 840D LY4401, DE 2004, p. 52 f., 78 f., 82, 89; Bedienhandbuch
+                        // Fräsen 840D sl/828D, DE 2013, p. 303, 308).
+                        return Err(CycleError::new(
+                            "variant-unknown",
+                            "the retraction plane is below the safety distance the cycle comes out to",
+                        ));
+                    }
                     return Ok(());
                 }
                 self.add(Self::tool_move("rapid", level).at(index), false);
