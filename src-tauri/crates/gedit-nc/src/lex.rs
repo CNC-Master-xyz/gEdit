@@ -1381,10 +1381,24 @@ fn argument_list_at(
     if after_blanks >= limit || line[after_blanks] != '(' {
         return None;
     }
-    if after_blanks == identifier_end || name_end_at(line, p, limit, spec) == identifier_end {
+    let touches = after_blanks == identifier_end && !opens_with_word(line, p, limit, spec);
+    if touches || name_end_at(line, p, limit, spec) == identifier_end {
         return Some(after_blanks);
     }
     None
+}
+
+/// True where a letter with a number and more letters begin at `p`, and no name of the dialect
+/// does (`syntax.names`): the `G1` of `G1X10CYCLE81(`, a word in front of the call (5d-70). A name
+/// that a Sinumerik calls begins with two letters or underscores (840D sl, 2019, p. 46 and 406).
+/// `L100(` and `X1_POS(` stay in one piece.
+fn opens_with_word(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> bool {
+    if !is_letter(line[p]) || spec.names.is_none() || name_end_at(line, p, limit, spec) > p {
+        return false;
+    }
+    let digits = line[p + 1..limit].iter().take_while(|c| is_digit(**c));
+    let end = p + 1 + digits.count();
+    end > p + 1 && end < limit && is_letter(line[end])
 }
 
 /// Where the argument list that starts at the `(` at `p` ends (exclusive).

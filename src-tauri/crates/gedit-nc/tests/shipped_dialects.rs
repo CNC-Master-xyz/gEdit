@@ -2892,3 +2892,18 @@ fn a_word_in_the_letters_of_a_name_is_named_as_written() {
     assert!(!said.contains(" G=45"), "{said}");
     assert!(said.contains("LAENGEANG=45"), "{said}");
 }
+
+/// 5d-70: the words that touch a call are words of the block, as with blanks between them.
+#[test]
+fn packed_words_in_front_of_a_call_are_read() {
+    let half = [("percent", Json::Int(50))];
+    let call = "CYCLE81(10,0,2,-5)";
+    let line = |feed: u32, speed: u32| format!("G1X10F{feed}S{speed}{call}");
+    let program = ["G94 G97", "S1000 M3", &line(200, 500)];
+    let answer = run("scale_feed", SINUMERIK, &half, &program, None);
+    answer.wrote(&["G94 G97", "S1000 M3", &line(100, 500)]);
+    let answer = run("scale_speed", SINUMERIK, &half, &program, None);
+    answer.wrote(&["G94 G97", "S500 M3", &line(200, 250)]);
+    let answer = add(SINUMERIK, &["F"], &program, None);
+    answer.wrote(&["G94 G97", "S1000 M3", &line(205, 500)]);
+}

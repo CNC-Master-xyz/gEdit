@@ -238,6 +238,10 @@ export const DIALECTS: Dialect[] = (
         'G1X10.5Y20CHF=2F300',
         'G1X10FA[Z]=100',
         'AB12=5',
+        // 5d-70: packed words in front of a call.
+        'G1X10F200S500CYCLE81(10,0,2,-5)',
+        'N10G1X10.5F200MY_CYCLE(5)',
+        'L100(5)',
         'X1_POS=5',
         'X1=100Y2=3',
         // 5d-67: a word behind a variable, a closed bracket or a function.

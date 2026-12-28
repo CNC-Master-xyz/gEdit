@@ -288,6 +288,26 @@ describe('packed words in front of an `=` word on Sinumerik (5d-66)', () => {
   });
 });
 
+describe('packed words in front of a call on Sinumerik (5d-70)', () => {
+  // 840D sl, 2019: a name that is called begins with two letters or underscores (p. 46 and 406).
+  const texts = (line: string): string[] => tokenizeLine(line, sinumerikMill).tokens.map((t) => `${t.kind} ${t.text}`);
+  const words = (...all: string[]): string[] => all.map((text) => `word ${text}`);
+
+  it.each([
+    ['G1X10F200S500CYCLE81(10,0,2,-5)', [...words('G1', 'X10', 'F200', 'S500'), 'call CYCLE81(10,0,2,-5)']],
+    ['N10G1X10F200CYCLE81(10,0,2,-5)', ['blockNumber N10', ...words('G1', 'X10', 'F200'), 'call CYCLE81(10,0,2,-5)']],
+    ['G1X10F200MY_CYCLE(5)', [...words('G1', 'X10', 'F200'), 'call MY_CYCLE(5)']],
+    ['G1 X=R1F200CYCLE81(10)', ['word G1', 'whitespace  ', ...words('X=R1', 'F200'), 'call CYCLE81(10)']],
+    ['F200HOLES1(1,2)', ['word F200', 'call HOLES1(1,2)']],
+  ])('%s', (line, want) => {
+    expect(texts(line)).toEqual(want);
+  });
+
+  it.each(['CYCLE81(10)', 'L100(5)', 'X1_POS(5)', '_A1B(5)', 'HOLES1(1,2)'])('%s stays one call', (line) => {
+    expect(texts(line)).toEqual([`call ${line}`]);
+  });
+});
+
 describe('block numbers', () => {
   it('reads the N-prefix form, with or without a space and with leading zeros', () => {
     expect(blockNumberOf('N10G0', fanuc)).toEqual({ value: 10, text: '10', start: 0, end: 3 });

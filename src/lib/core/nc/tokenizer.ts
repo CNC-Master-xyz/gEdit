@@ -1039,8 +1039,21 @@ function argumentListAt(
   spec: LexSpec,
 ): number {
   if (afterBlanks >= limit || line.charCodeAt(afterBlanks) !== PAREN_OPEN) return -1;
-  if (afterBlanks === identifierEnd) return afterBlanks;
+  if (afterBlanks === identifierEnd && !opensWithWord(line, p, limit, spec)) return afterBlanks;
   return nameEndAt(line, p, limit, spec) === identifierEnd ? afterBlanks : -1;
+}
+
+/**
+ * True where a letter with a number and more letters begin at `p`, and no name of the dialect does
+ * (`syntax.names`): the `G1` of `G1X10CYCLE81(`, a word in front of the call (5d-70). A name that a
+ * Sinumerik calls begins with two letters or underscores (840D sl, 2019, p. 46 and 406). `L100(`
+ * and `X1_POS(` stay in one piece.
+ */
+function opensWithWord(line: string, p: number, limit: number, spec: LexSpec): boolean {
+  if (!isLetter(line.charCodeAt(p)) || !spec.names || nameEndAt(line, p, limit, spec) > p) return false;
+  let end = p + 1;
+  while (end < limit && isDigit(line.charCodeAt(end))) end++;
+  return end > p + 1 && end < limit && isLetter(line.charCodeAt(end));
 }
 
 /**
