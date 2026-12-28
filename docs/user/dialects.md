@@ -443,7 +443,7 @@ columns as the turning one, with the differences in
 | Program start / end | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | the `%_N_NAME_MPF` or `%NAME_MPF` header or `PROC name` / `M30`, `M2`, and `M17` or `RET` for a subprogram |
 | Renumber defaults | start 10, step 10, no padding, at most 9999 and then it stops, restart at each `O` program, skip `$`, `%`, `O` and comment lines; a name such as `NLAP1` is never renumbered | start 10, step 10, no padding, at most 99999 and then it stops, restart at each `O` program, skip `$`, `&`, `%`, `O` and comment lines | start 10, step 10, no padding, at most 2147483647 (the control's limit) and then it stops (the control wants every number once), restart at each program start, skip `%`, `;`, `PROC`, `DEF` and `EXTERN` lines; a label is never renumbered |
 | Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTO N…` and `IF […] N…` | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
-| Code help entries | 204 codes (6 not verified yet) and 42 addresses | 436 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
+| Code help entries | 211 codes (6 not verified yet) and 50 addresses | 613 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
 
 **Mazak series T** has the values of the Fanuc lathe column; what differs is in [its
 section](#the-mazak-series-t-turning-profile). **Heidenhain DIN/ISO** is not in these tables; its [own section](#heidenhain-diniso) says
@@ -1790,9 +1790,12 @@ programs. It was **not tried on a machine**, and OSP-P300 and newer controls are
 
 `G80` ends a drilling cycle and stops the spindle, unless `G0` or `G1` ended the cycle first.
 
-**Code help.** 436 codes (177 G codes, 207 M codes and 52 words) and 31 templates, all marked
+**Code help.** 613 codes (354 G codes, 207 M codes and 52 words) and 31 templates, all marked
 *Review pending*. Many special functions (five-axis, high-speed, turning on the mill) are named
-in the manual's tables only; their entries give the name and no words. Ten are marked not
+in the manual's tables only; their entries give the name and no words. The macros of the machine
+builder (`G300` to `G399`) have entries that say how such a code runs; what it does stands in the
+documentation of your machine. So have the macros `G501` to `G580`; the manual says only that a
+setting of the machine runs them once or after every move. Ten are marked not
 verified: `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`.
 
 ### Presets: the unit system of the machine
@@ -1821,7 +1824,10 @@ current state.
 | `G60`, or `G0`–`G3` in the block that starts a drilling cycle | The cycle stays in force |
 | One-digit feeds, `F1`–`F9` without a point | Scale Feed leaves them as written and writes no result that would read as one. The tool list shows them apart from the feed range (`stored F5`). Statistics and Time does not time a move at one: it counts it as not estimated. Address arithmetic on `F` leaves a stored feed with a row and writes a result that lands on one digit with a point (`F5.`). The hover and the inspector show *A feed stored on the machine* and no rate; the inspector does not edit such a word |
 | An `S` after `G297` (a position of the spindle, until `G296`) | Scale Spindle Speed leaves it as written. The tool list keeps it out of the speed range and Check Program does not compare it with the top speed. In the inspector the speed in force stays the last real speed, and the position has a row of its own, *Spindle position* |
-| Nested `MODIN`; `G101`–`G110`, `CALIN` | The blocks count as under a call until the last `MODOUT` (`G100`, `CALOUT`) |
+| Nested `MODIN`; `G101`–`G110`, `G301`–`G349`, `CALIN` | The blocks count as under a call until the last `MODOUT` (`G100`, `G300`, `CALOUT`) |
+| `G501`–`G580` | gEdit cannot see whether your machine runs the macro once or after every move, so it takes the second. The manual names no code that ends it: the blocks count as under a call to the end of the program |
+| An `F`, an `S` or a `T` beside a macro code (`G101`–`G120`, `G301`–`G399`, `G501`–`G580`) | It hands a value to the macro. Scale Feed and Scale Spindle Speed leave it as written, and the feed and speed in force stay the last ones of the program |
+| An `A`, a `B` or a `C` beside `G301`–`G399` | A value for the macro too, like every word there but `G`, `M`, `N` and `O`. No rotary axis turns to it: the axes stand where they stood before |
 
 **Refused or left.** Translate, rotate and mirror change nothing and list the blocks. Address
 arithmetic changes the rest and lists the blocks it left. The text you see is in the second column.
@@ -1833,7 +1839,7 @@ arithmetic changes the rest and lists the blocks it left. The text you see is in
 | From a hole pattern (`LAA`, `BHC`, …) until `G80`, also when `G0` ended the pattern | gEdit does not work out the positions of the pattern (*BHC (line 4) is in force here, …*) |
 | A block with `NOEX` and a position or `R`, and what follows it until `G80` | The control reads the block and moves nothing |
 | `G147`, the arcs `G172`/`G173`, `G175`–`G174` and the turning mode `G431`–`G430` | gEdit cannot read these positions as positions of the program |
-| From `G101`–`G110` to `G100`, and from `CALIN` to `CALOUT`; `CALL`, `G111`–`G120`, `M201`–`M210` and from `MODIN` to `MODOUT` | A subprogram or macro call: the called program's positions are not in this document |
+| From `G101`–`G110` to `G100`, from `G301`–`G349` to `G300`, and from `CALIN` to `CALOUT`; everything behind a `G501`–`G580`; `CALL`, `G111`–`G120`, `G350`–`G399`, `M201`–`M210` and from `MODIN` to `MODOUT` | A subprogram or macro call: the called program's positions are not in this document |
 | The area milling words `FMILR` … `RMILI`, the thread cycles `G33`, `G178`, `G179` | A cycle whose parameters gEdit has not been told about |
 | `G92`, and `G22` with limits | It sets or shifts the coordinate system, or has positions of its own |
 | A drilling cycle that writes `U`, `V` or `W`, when the change concerns the axis it runs along | These words can stand for `X`, `Y` and `Z` in a cycle |
@@ -1844,10 +1850,6 @@ arithmetic changes the rest and lists the blocks it left. The text you see is in
 
 **Read wrongly or not noticed. Check these by hand.**
 
-- The machine builder's macros `G301`–`G349` have no code entries (`G336` and `G337` are other
-  functions and have one). Translate, rotate and mirror refuse the run as for any unknown code,
-  but Address arithmetic changes the positions below such a block, with only a row about the
-  unknown code.
 - A program that writes no `G15` is read as written in work coordinates. The control keeps the
   choice made last, so a machine left in `H0` reads it differently.
 - Extents calls the positions under a `G15 H=…` with a variable a coordinate frame of `G15`. They
@@ -1953,6 +1955,12 @@ label, a variable, a message. gEdit reads these as what they are, not as unknown
   `NOEX VTLL[1]=50 VTLD[1]=8`.
 - `NOEX` at the start of a block is a command, not a sequence name (`OEX`), and two such
   blocks do not raise *the label is defined twice*. `DRAW` and `CLEAR` are commands.
+- On the lathe, `LD5` and `LK1` in a `G178` or `G179` block are the depth of one cut and the
+  back-off of the tap. A local variable with such a name needs its equals sign (`LD=5`).
+- On the lathe, the lines between `DEF WORK` and `END` draw the blank for the graphic of the
+  control. `PAINTS`, `PS LC` and the other drawing words are read as commands, and the numbers in the
+  brackets are sizes of the picture: no command moves or scales them. The tool stands behind the
+  blank where it stood before it.
 
 **Fanuc.** Words of free text outside parentheses, such as a message a post writes in the
 program (`M797 SPINDLE ONE DONE`), are read as **one** unknown piece after the code, not as
@@ -1960,7 +1968,7 @@ a row of `S`, `P`, `I` words. They are still unknown: the program map and the cl
 treat them as codes, and the *Words in a block* check does not see tool words in them.
 
 What is still not read as a name, and shows as unknown: the machine data words of a Sinumerik
-(`GUD` qualifiers, `AA<n>`, `_N<n>`), `WORK`, `PS` and `LC` on Okuma, and the text behind
+(`GUD` qualifiers, `AA<n>`, `_N<n>`), `WORK`, `PS` and `LC` on the Okuma machining centre, and the text behind
 `//` on Siemens.
 
 **The colours follow the same reading.** The syntax colours agree with what gEdit reads

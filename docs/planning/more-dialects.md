@@ -112,7 +112,7 @@ data first, with four small code gaps and several inherited lists to restate. Se
 - **Stays open:** OSP-P300 machining centres, which have no manual in the knowledge base.
 
 **Done:** the syntax note; the profile `okuma-osp-mill` with detection; the code file
-`okuma-mill` (436 entries, 31 templates, all review pending); the fixtures and goldens; the
+`okuma-mill` (436 entries, 613 since 2026-12-28, 31 templates, all review pending); the fixtures and goldens; the
 command changes (the machine system `G15 H0`, the return level `G71`/`M53`, the position after
 hole patterns, areas and calls, nested `MODIN`, `G60`, `U`/`V`/`W` in a cycle, stored feeds,
 spindle positions after `G297`, the travel check, two `T` words and `T=VC1`); the user guide,
@@ -120,12 +120,12 @@ the coverage page, the review pages and the changelog entry. Roadmap R9 is close
 tried on a machine.
 
 **Landed** on `dev` through pull request #4 on 2026-12-26. **Still open:** the owner's review of
-the 436 code entries and 31 templates.
+the 613 code entries and 31 templates.
 
 **Open point for the owner: no manual page on the code entries.** The rules below ask for a
 manual page behind every entry and the list in [Done means](#done-means) asks for every entry to
 name it. The code file `okuma-mill` names none, and the
-[review page](reviews/code-data.md#okuma-machining-centre-added-with-d71) lists the 436 entries
+[review page](reviews/code-data.md#okuma-machining-centre-added-with-d71) lists the 613 entries
 as group rows. The pages are in [the syntax note](syntax/syntax-okuma-mc.md), by section, not on
 the entries. The owner decides whether that is enough or the pages are added per entry.
 
@@ -133,8 +133,8 @@ the entries. The owner decides whether that is enough or the pages are added per
 [the user guide](../user/dialects.md#what-the-commands-do-not-do-on-this-dialect); update both
 together; the cases with their programs are in [the roadmap](roadmap.md#okuma-machining-centre)):
 
-- `G301`–`G349` have no entries. A `G15 H=…` with a variable is left as an unknown system; Extents
-  words its positions as a coordinate frame.
+- A `G15 H=…` with a variable is left as an unknown system; Extents words its positions as a
+  coordinate frame.
 - Refused although a program could be moved: cycles under `G18`/`G19`, `G71` with `X` or `Y`,
   a hole pattern until `G80`, a `NOEX` cycle block.
 
