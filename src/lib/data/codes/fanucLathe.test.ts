@@ -80,10 +80,12 @@ const FEED_MARKED: Record<string, string[]> = {
 /** 5h-06: the units of the words the mill set got on 2026-12-28, by code and address. */
 const MILL_5H06: Record<string, Unit> = {
   'G2.3 Q': 'feed', 'G3.3 Q': 'feed',
+  'G2.3 I': 'angle', 'G3.3 I': 'angle', 'G2.3 J': 'angle', 'G3.3 J': 'angle', 'G2.3 K': 'length', 'G3.3 K': 'length',
   'G10 Q': 'count',
   'G72.1 L': 'count', 'G72.1 R': 'angle', 'G72.2 L': 'count', 'G72.2 I': 'length', 'G72.2 J': 'length', 'G72.2 K': 'length',
   'G74 Q': 'length', 'G74 ,D': 'length', 'G84 ,D': 'length',
   'G75 R': 'feed', 'G77 R': 'feed', 'G79 R': 'feed',
+  ...Object.fromEntries(['G75', 'G77', 'G78', 'G79'].flatMap((code) => ['I', 'J', 'K'].map((a) => [`${code} ${a}`, 'length' as Unit]))),
   'G81.4 T': 'count', 'G81.4 R': 'count', 'G81.4 L': 'count', 'G81.4 P': 'angle',
   'G81.5 T': 'count', 'G81.5 P': 'count', 'G81.5 L': 'count',
   'G161 R': 'length',

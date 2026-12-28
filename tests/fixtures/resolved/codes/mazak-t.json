@@ -5194,7 +5194,7 @@
     },
     {
       "body": "{{N}}G90 G98 G87 {{x}} {{y}} Z{{z}} R{{r}} Q{{q}} {{p}} F{{f}}\n{{N}}G80",
-      "description": "Bores a face on the underside of the workpiece. The spindle stops at a fixed angle, the tool moves off centre by Q, goes down through the hole to R, moves back to the centre and feeds up to Z. It always goes back to the start level, so G98 is fixed here. The machine needs an oriented spindle stop, and the bar with its insert has to fit through the hole when it is off centre. Have the spindle running clockwise before the cycle and try the first hole block by block with the rapid turned down.",
+      "description": "Bores a face on the underside of the workpiece. The spindle stops at a fixed angle, the tool moves off centre by Q, goes down through the hole to R, moves back to the centre and feeds up to Z. It always goes back to the start level, so G98 is fixed here. The machine needs an oriented spindle stop, and the bar with its insert has to fit through the hole off centre. Start the spindle clockwise before the cycle and try the first hole block by block with the rapid turned down. G90 stays in force.",
       "group": "Drilling",
       "id": "back-boring",
       "label": "Back boring (G87)",
@@ -5277,7 +5277,7 @@
     },
     {
       "body": "{{N}}G52 X{{cx}} Y{{cy}}\n{{N}}G17 G90 G16\n{{N}}{{ret}} G81 X{{rad}} Y{{a1}} Z{{z}} R{{r}} F{{f}}\n{{N}}{{a2}}\n{{N}}{{a3}}\n{{N}}{{a4}}\n{{N}}{{a5}}\n{{N}}{{a6}}\n{{N}}{{a7}}\n{{N}}{{a8}}\n{{N}}{{a9}}\n{{N}}{{a10}}\n{{N}}{{a11}}\n{{N}}{{a12}}\n{{N}}G15 G80\n{{N}}G52 X0. Y0.",
-      "description": "Drills holes on a circle by radius and angle: a shift with G52 puts the zero point on the centre, G16 reads X as the radius and Y as the angle, counter-clockwise from the X axis. The angles are absolute; leave out the ones you do not need. Any other drilling cycle can stand in place of G81. Have cutter compensation, look-ahead (G5.1) and a tilted plane off. The last line also ends a G52 shift the program had before. Give an absolute position after it. G17 and G90 stay in force.",
+      "description": "Drills holes on a circle by radius and angle: G52 puts the zero point on the centre, G16 reads X as the radius and Y as the angle, counter-clockwise from the X axis. The angles are absolute; leave out the ones you do not need. Any other drilling cycle can replace G81. Have cutter compensation, look-ahead (G5.1) and a tilted plane off. The last line also ends an earlier G52 shift in X and Y, not one in another axis. Give an absolute position after it. G17 and G90 stay in force.",
       "group": "Patterns",
       "id": "hole-circle",
       "label": "Holes on a circle (G16)",
@@ -5854,7 +5854,7 @@
     },
     {
       "body": "{{N}}G0 G90 {{offset}} {{rot}}\n{{N}}X{{x}} Y{{y}}\n{{N}}G43.4 Z{{z}} H{{h}}\n{{N}}(5-AXIS MOVES, THEN RETRACT CLEAR OF THE PART)\n{{N}}G0 G90 Z{{z}}\n{{N}}{{rot}}\n{{N}}G0 G90 G49 Z{{off}}\n{{N}}G91 G28 Z0.\n{{N}}G90",
-      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls with this option; the 0i-F Plus milling control does not have it. Before it, retract to the reference point and switch off the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no drilling cycle, no other work offset, no G28 and no G41 or G42. From G49 on, Z is the spindle nose and no longer the tool tip: the height beside G49 has to be at least the clear height plus the tool length, or the tool goes down at rapid. Keep the reference return right behind it.",
+      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls with this option. Before it, retract to the reference point and cancel the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no cycle, other work offset, G28, G41 or G42. From G49 on, Z is the spindle nose: the height beside it has to be at least the clear height plus the tool length, or the tool goes down at rapid.",
       "group": "Coordinates",
       "id": "tool-tip-rotary",
       "label": "Tool centre point control (G43.4, G49)",
@@ -6811,7 +6811,7 @@
     },
     {
       "body": "{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G90 X{{x1}} Z{{z}} {{taper}} F{{f}}\n{{N}}{{x2}}\n{{N}}{{x3}}\n{{N}}{{x4}}\n{{N}}{{x5}}\n{{N}}{{x6}}\n{{N}}{{x7}}\n{{N}}{{x8}}\n{{N}}G0 X{{xs}} Z{{zs}}",
-      "description": "One block for each turning pass along Z: the first gives the end of the cut, the feed and the first diameter, the next ones only their diameter, and G0 ends the cycle. After every pass the tool is back at the start point. Write nothing between the passes: in this mode a block without a position, or with only M, S or T, runs the pass once more. Speed and feed per revolution come from the tool start.",
+      "description": "One block for each turning pass along Z: the first gives the end of the cut, the feed and the first diameter, the next ones only their diameter, and G0 ends the cycle. After every pass the tool is back at the start point. Write nothing between the passes: with one setting of the control every block in this mode runs the pass again, also one without a position. Speed and feed per revolution come from the tool start.",
       "group": "Turning",
       "id": "single-passes",
       "label": "Turning pass by pass (G90)",
@@ -6950,7 +6950,7 @@
     },
     {
       "body": "{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G94 X{{x}} Z{{z1}} {{taper}} F{{f}}\n{{N}}{{z2}}\n{{N}}{{z3}}\n{{N}}{{z4}}\n{{N}}{{z5}}\n{{N}}{{z6}}\n{{N}}{{z7}}\n{{N}}{{z8}}\n{{N}}G0 X{{xs}} Z{{zs}}",
-      "description": "One block for each facing pass along X: the first gives the end of the cut, the feed and the first Z, the next ones only their Z, and G0 ends the cycle. After every pass the tool is back at the start point. Write nothing between the passes: in this mode a block without a position, or with only M, S or T, runs the pass once more. Speed and feed per revolution come from the tool start.",
+      "description": "One block for each facing pass along X: the first gives the end of the cut, the feed and the first Z, the next ones only their Z, and G0 ends the cycle. After every pass the tool is back at the start point. Write nothing between the passes: with one setting of the control every block in this mode runs the pass again, also one without a position. Speed and feed per revolution come from the tool start.",
       "group": "Turning",
       "id": "face-passes",
       "label": "Facing pass by pass (G94)",
@@ -8219,7 +8219,7 @@
         {
           "decimals": "min1",
           "default": "54",
-          "help": "Outside the part; the tool returns here after the hole.",
+          "help": "Outside the part.",
           "id": "xs",
           "label": "Start level X (diameter)",
           "max": 99999.999,

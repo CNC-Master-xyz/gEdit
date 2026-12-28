@@ -89,6 +89,36 @@ describe('5h-06: the words that were missing or wrong', () => {
 });
 
 describe('5h-06: a control that takes its set from Fanuc', () => {
+  it('leaves out only codes and templates its parent has, so a typing error in a list shows here', () => {
+    const files = BUILTIN_CODE_DB_JSON as Record<string, { extends?: string; remove?: string[]; removeTemplates?: string[] }>;
+    let seen = 0;
+    for (const [db, file] of Object.entries(files)) {
+      if (file.extends === undefined) continue;
+      const parent = DBS[file.extends];
+      for (const code of file.remove ?? []) expect(lookupCode(parent, code), `${db} removes ${code}`).not.toBeNull();
+      for (const id of file.removeTemplates ?? []) expect(parent.templates?.some((t) => t.id === id), `${db} removes ${id}`).toBe(true);
+      seen += (file.remove ?? []).length + (file.removeTemplates ?? []).length;
+    }
+    expect(seen).toBeGreaterThan(200);
+  });
+
+  it('the lathes have no figure copy: neither list of lathe codes holds it (B-64694EN-1 p. 27-29, B-64484EN-1 p. 24-28)', () => {
+    for (const db of ['fanuc-lathe', 'fanuc-lathe-b', 'mazak-t']) for (const code of ['G72.1', 'G72.2']) expect(lookupCode(DBS[db], code), `${db} ${code}`).toBeNull();
+  });
+
+  it('the lathes take over no text that names G33 as their thread code: system A has G32', () => {
+    for (const code of ['G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4']) {
+      expect(entry(code, 'fanuc-lathe').description, code).toMatch(/G0 to G3 and the thread cutting code end it/);
+      expect(entry(code, 'fanuc-lathe').description, code).not.toMatch(/G33/);
+    }
+  });
+
+  it('the clamp code of the lathe cycles holds until G80 (B-64694EN-1 p. 95)', () => {
+    for (const db of ['fanuc-lathe', 'fanuc-lathe-b']) for (const code of ['G83', 'G84', 'G85', 'G87', 'G88', 'G89', 'G83.5', 'G87.6']) {
+      expect(entry(code, db).params?.find((p) => p.address === 'M')?.label, `${db} ${code}`).toMatch(/holds for every hole up to G80/);
+    }
+  });
+
   it.each(['haas', 'mazak', 'brother', 'mazak-t'])('%s: has each new code with its own text, or not at all', (db) => {
     const own = new Set(FILES[db].codes.map((e) => e.code));
     for (const code of NEW) {

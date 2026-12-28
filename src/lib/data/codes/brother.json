@@ -88,7 +88,8 @@
     "tool-offset",
     "mirror", "tool-tip-rotary",
     "cylindrical",
-    "back-boring"
+    "back-boring",
+    "subprogram"
   ],
   "addresses": {
     "M": {

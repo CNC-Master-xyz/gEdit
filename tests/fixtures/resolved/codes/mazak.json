@@ -7057,7 +7057,7 @@
     },
     {
       "body": "{{N}}G0 G90\n{{N}}G43.5 X{{x}} Y{{y}} Z{{z}} I{{i}} J{{j}} K{{k}} {{h}}\n{{N}}(FIVE-AXIS MOVES, THEN CLEAR OF THE PART)\n{{N}}G0 G90 Z{{off}}\n{{N}}G49",
-      "description": "Keeps the tool tip on the programmed path while the rotary axes move. Put the five-axis moves in place of the comment. Not under feed per turn (G95). I, J and K give the direction of the tool, and no rotary axis word may be written. The program has to be in the coordinates of the table (parameter F85 bit 2 at 0), or it stops with an alarm. It has to start under G0 or G1, and G49 stands alone in its block. G49 moves the tool by its length along the tool axis (not with parameter F114 bit 1 at 1), so the tool goes to a safe height first; after it the length no longer counts. Function by option; not on Fusion 640M.",
+      "description": "Keeps the tool tip on the path while the rotary axes move; put the five-axis moves in place of the comment. I, J and K give the direction of the tool; no rotary axis word may be written. Not under feed per turn (G95), not on Fusion 640M. The program has to be in the coordinates of the table (parameter F85 bit 2 at 0), or it stops with an alarm. G49 stands alone in its block and moves the tool by its length (not with parameter F114 bit 1 at 1), so the tool goes to a safe height first. An option.",
       "group": "Coordinates",
       "id": "tool-tip-vector",
       "label": "Tool tip point control by tool direction (G43.5)",

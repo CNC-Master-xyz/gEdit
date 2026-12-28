@@ -270,7 +270,7 @@
         {
           "address": "M",
           "position": "none",
-          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Write it in every hole block"
+          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
           "address": ",D",
@@ -338,7 +338,7 @@
         {
           "address": "M",
           "position": "none",
-          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Write it in every hole block"
+          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
           "address": ",D",
@@ -406,7 +406,7 @@
         {
           "address": "M",
           "position": "none",
-          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Write it in every hole block"
+          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
           "address": ",D",
@@ -474,7 +474,7 @@
         {
           "address": "M",
           "position": "none",
-          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Write it in every hole block"
+          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
           "address": ",D",
@@ -535,7 +535,7 @@
         {
           "address": "M",
           "position": "none",
-          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Write it in every hole block"
+          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         }
       ]
     },
@@ -596,7 +596,7 @@
         {
           "address": "M",
           "position": "none",
-          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Write it in every hole block"
+          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
           "address": ",D",
@@ -664,7 +664,7 @@
         {
           "address": "M",
           "position": "none",
-          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Write it in every hole block"
+          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
           "address": ",D",
@@ -732,7 +732,7 @@
         {
           "address": "M",
           "position": "none",
-          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Write it in every hole block"
+          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
           "address": ",D",
@@ -800,7 +800,7 @@
         {
           "address": "M",
           "position": "none",
-          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Write it in every hole block"
+          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
           "address": ",D",
@@ -861,7 +861,7 @@
         {
           "address": "M",
           "position": "none",
-          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Write it in every hole block"
+          "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         }
       ]
     }
@@ -1865,7 +1865,7 @@
           "id": "clamp",
           "label": "C-axis clamp M code",
           "type": "integer",
-          "help": "The clamp code set in the control (parameter 5110). On most machines the control unclamps with the next higher number by itself. Empty: no clamping.",
+          "help": "The clamp code set in the control (parameter 5110). On most machines the control unclamps with the next higher number by itself. It holds for every hole up to G80. Empty: no clamping.",
           "min": 0,
           "max": 99999999,
           "prefix": "M"
@@ -1985,7 +1985,7 @@
           "id": "clamp",
           "label": "C-axis clamp M code",
           "type": "integer",
-          "help": "The clamp code set in the control (parameter 5110). On most machines the control unclamps with the next higher number by itself. Empty: no clamping.",
+          "help": "The clamp code set in the control (parameter 5110). On most machines the control unclamps with the next higher number by itself. It holds for every hole up to G80. Empty: no clamping.",
           "min": 0,
           "max": 99999999,
           "prefix": "M"
@@ -2177,7 +2177,7 @@
           "id": "clamp",
           "label": "C-axis clamp M code",
           "type": "integer",
-          "help": "The clamp code set in the control (parameter 5110). On most machines the control unclamps with the next higher number by itself. Empty: no clamping.",
+          "help": "The clamp code set in the control (parameter 5110). On most machines the control unclamps with the next higher number by itself. It holds for every hole up to G80. Empty: no clamping.",
           "min": 0,
           "max": 99999999,
           "prefix": "M"

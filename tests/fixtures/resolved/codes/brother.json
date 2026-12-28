@@ -8544,36 +8544,6 @@
       "review": "pending"
     },
     {
-      "body": "O{{prog}} {{title}}\n{{N}}(MOVES OF THE SUBPROGRAM)\n{{N}}M99",
-      "description": "The first and the last line of a subprogram; put its moves in place of the comment. It goes behind the end of the main program or into a file of its own, and M98 calls it. M99 goes back to the block behind the call. Leave the plane, G90 and cutter compensation as you found them.",
-      "group": "Subprograms",
-      "id": "subprogram",
-      "label": "Subprogram frame (O, M99)",
-      "machineType": "mill",
-      "params": [
-        {
-          "default": 2010,
-          "digits": 4,
-          "help": "The number after O, written with four digits. The call has to name the same number.",
-          "id": "prog",
-          "label": "Subprogram number",
-          "max": 9999,
-          "min": 1,
-          "required": true,
-          "type": "integer"
-        },
-        {
-          "comment": true,
-          "default": "SUBPROGRAM",
-          "help": "Written as a comment behind the number.",
-          "id": "title",
-          "label": "Name",
-          "type": "text"
-        }
-      ],
-      "review": "pending"
-    },
-    {
       "body": "{{N}}G65 P{{prog}} {{count}} {{a}} {{b}} {{c}} {{d}} {{h}} {{i}} {{j}} {{k}} {{x}} {{y}} {{z}} {{r}} {{f}}",
       "description": "Calls a macro program once and hands values over to it. Each letter fills a variable of the macro: A is #1, B #2, C #3, D #7, H #11, I #4, J #5, K #6, X #24, Y #25, Z #26, R #18, F #9. A letter you leave empty leaves its variable empty, which is not the same as 0. The control reads none of them as a move or a feed. The macro may move the axes and change G codes, so give an absolute position after it.",
       "group": "Subprograms",

@@ -795,7 +795,8 @@ describe('P3b fix NC: the content', () => {
     expect(inherited('haas')).toEqual(['subprogram']);
     expect(inherited('mazak')).toEqual(['tool-offset', 'mirror', 'cylindrical', 'subprogram', 'macro-call']);
     // Brother has a mirror of its own, under the id `tilted-plane` (see brother.test.ts).
-    expect(inherited('brother')).toEqual(['subprogram', 'macro-call']);
+    // The O line of the subprogram frame is a comment there (S500X1/S700X1 p.17), and the file name is the program number.
+    expect(inherited('brother')).toEqual(['macro-call']);
     // Every code an inherited template writes is in the child's set.
     for (const db of ['haas', 'mazak', 'brother']) {
       const id = db;
@@ -925,6 +926,23 @@ describe('P3b fix NC: the content', () => {
     expect(rendered(b, 'fanuc-lathe').split('\n').filter((_, i) => i === 0 || i === 3)).toEqual(['N110 G90 G97 S800 M3', 'N140 G33 Z-25. F1.5']);
     // The Mazak manual knows no start angle for G32 (H740PB0031E p.99).
     expect(templateOf('mazak-t', 'thread-pass').params?.some((p) => p.id === 'q')).toBe(false);
+  });
+
+  it('5h-06: the texts of the templates say what stays in force and what a setting decides', () => {
+    const says = (db: string, id: string) => templateOf(db, id).description ?? '';
+    expect(says('fanuc', 'back-boring')).toMatch(/G90 stays in force/);
+    // G52 X0. Y0. leaves a shift of Z or of a rotary axis as it is.
+    expect(says('fanuc', 'hole-circle')).toMatch(/G52 shift in X and Y, not one in another axis/);
+    // H740PB0031E p.259: a parameter decides whether a block without a move runs the pass again.
+    for (const id of ['single-passes', 'face-passes']) expect(says('mazak-t', id), id).toMatch(/with one setting of the control every block/);
+    // H740PB0031E p.298: parameter F162 bit 3 decides where the tool ends, so the field must not say it.
+    const xs = templateOf('mazak-t', 'side-boring').params?.find((p) => p.id === 'xs');
+    expect(xs?.help).toBe('Outside the part.');
+    expect(says('mazak-t', 'side-boring')).toMatch(/F162 bit 3/);
+    // B-64694EN-1 p.95: the clamp code stays in force until G80.
+    for (const db of ['fanuc-lathe', 'fanuc-lathe-b']) for (const id of ['side-drill', 'side-tapping', 'side-boring']) {
+      expect(templateOf(db, id).params?.find((p) => p.id === 'clamp')?.help, `${db} ${id}`).toMatch(/holds for every hole up to G80/);
+    }
   });
 
   it('5h-06: the lathes take the macro call and the subprogram frame of the mill, word for word', () => {

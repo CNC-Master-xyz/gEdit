@@ -28,17 +28,17 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc machining centre | 204 | 45 | 15 (14) | 10 | 29 |
 | Haas milling | 285 | 148 | 34 (32) | 0 | 35 of its own |
 | Mazak EIA/ISO milling | 225 | 126 | 22 (21) | 0 | 38 of its own |
-| Brother CNC-C00 milling | 325 | 275 | 43 (42) | 0 | 29 of its own |
-| Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
-| Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
+| Brother CNC-C00 milling | 325 | 276 | 43 (42) | 0 | 29 of its own |
+| Fanuc lathe, system A | 192 | 10 | 19 (17) | 8 | 25 |
+| Fanuc lathe, system B | 194 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
-| Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
+| Heidenhain Klartext | 164 | 11 | 45 (37) | 10 | 29 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (67) | 0 | 0 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 0 |
 | Okuma OSP lathe | 211 | 33 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 613 | 613 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **2180** | | **50** | **290** |
+| **Together** | | **2181** | | **50** | **290** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -128,7 +128,7 @@ contour on a cylinder (`G7.1`) is not offered: the manual sets `G18` in milling 
 
 Sources: the CNC-C00 programming manual of the S500X1 and S700X1 (English 2012, German 2014),
 with the operation manuals and the older CNC-A00 and B00 papers for single points ([the syntax
-note](syntax/syntax-brother.md)). The dialect is a child of the Fanuc mill: 204 new entries, 71
+note](syntax/syntax-brother.md)). The dialect is a child of the Fanuc mill: 204 new entries, 72
 replaced, 79 removed, 29 templates of its own. Everything is review pending; nothing was tried on
 a control or on output of a CAM system.
 

@@ -340,7 +340,7 @@
     },
     {
       "code": "G2.2",
-      "description": "Cuts an involute, the shape of a gear tooth, in the active plane, turning clockwise. I, J and K give the centre of the base circle from the start point, R its radius. 30i-B, by option. G0 to G3 or G33 end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
+      "description": "Cuts an involute, the shape of a gear tooth, in the active plane, turning clockwise. I, J and K give the centre of the base circle from the start point, R its radius. 30i-B, by option. G0 to G3 and the thread cutting code end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
       "frame": "open",
       "frameUnread": true,
       "group": "motion",
@@ -390,7 +390,7 @@
     },
     {
       "code": "G3.2",
-      "description": "Cuts an involute, the shape of a gear tooth, in the active plane, turning counter-clockwise. I, J and K give the centre of the base circle from the start point, R its radius. 30i-B, by option. G0 to G3 or G33 end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
+      "description": "Cuts an involute, the shape of a gear tooth, in the active plane, turning counter-clockwise. I, J and K give the centre of the base circle from the start point, R its radius. 30i-B, by option. G0 to G3 and the thread cutting code end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
       "frame": "open",
       "frameUnread": true,
       "group": "motion",
@@ -440,7 +440,7 @@
     },
     {
       "code": "G2.3",
-      "description": "Moves a straight axis while a rotary axis turns so that the helix angle of the groove stays the same on a taper, as on a taper end mill. F is the feed at the start and Q the feed at the end, so Scale Feed leaves F as it is. 30i-B, by option. G0 to G3 or G33 end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
+      "description": "Moves a straight axis while a rotary axis turns so that the helix angle of the groove stays the same on a taper, as on a taper end mill. F is the feed at the start and Q the feed at the end, so Scale Feed leaves F as it is. 30i-B, by option. G0 to G3 and the thread cutting code end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
       "frame": "open",
       "frameUnread": true,
       "group": "motion",
@@ -468,17 +468,20 @@
         {
           "address": "I",
           "label": "Taper angle, 1 to 89 degrees, negative for a taper the other way",
-          "position": "other"
+          "position": "other",
+          "unit": "angle"
         },
         {
           "address": "J",
           "label": "Helix angle, 1 to 89 degrees",
-          "position": "other"
+          "position": "other",
+          "unit": "angle"
         },
         {
           "address": "K",
           "label": "Step the straight axis is divided into; only used with a machine setting",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "R",
@@ -499,7 +502,7 @@
     },
     {
       "code": "G3.3",
-      "description": "Moves a straight axis while a rotary axis turns so that the helix angle of the groove stays the same on a taper, as on a taper end mill. F is the feed at the start and Q the feed at the end, so Scale Feed leaves F as it is. 30i-B, by option. G0 to G3 or G33 end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
+      "description": "Moves a straight axis while a rotary axis turns so that the helix angle of the groove stays the same on a taper, as on a taper end mill. F is the feed at the start and Q the feed at the end, so Scale Feed leaves F as it is. 30i-B, by option. G0 to G3 and the thread cutting code end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
       "frame": "open",
       "frameUnread": true,
       "group": "motion",
@@ -527,17 +530,20 @@
         {
           "address": "I",
           "label": "Taper angle, 1 to 89 degrees, negative for a taper the other way",
-          "position": "other"
+          "position": "other",
+          "unit": "angle"
         },
         {
           "address": "J",
           "label": "Helix angle, 1 to 89 degrees",
-          "position": "other"
+          "position": "other",
+          "unit": "angle"
         },
         {
           "address": "K",
           "label": "Step the straight axis is divided into; only used with a machine setting",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "R",
@@ -561,7 +567,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "An arc through the start point and two more points, written in two blocks: first a point on the way, then the end point. G2.4 and G3.4 do the same, there is no sense of rotation, and a full circle is not possible. Under G91 the end point counts from the point on the way. Cutter radius compensation has to be off. 30i-B, by option. G0 to G3 or G33 end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
+      "description": "An arc through the start point and two more points, written in two blocks: first a point on the way, then the end point. G2.4 and G3.4 do the same, there is no sense of rotation, and a full circle is not possible. Under G91 the end point counts from the point on the way. Cutter radius compensation has to be off. 30i-B, by option. G0 to G3 and the thread cutting code end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
       "frame": "open",
       "frameUnread": true,
       "group": "motion",
@@ -586,7 +592,8 @@
       ],
       "review": "pending",
       "sets": {
-        "motion": "feed"
+        "motion": "feed",
+        "path": "arc"
       }
     },
     {
@@ -594,7 +601,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "An arc through the start point and two more points, written in two blocks: first a point on the way, then the end point. G2.4 and G3.4 do the same, there is no sense of rotation, and a full circle is not possible. Under G91 the end point counts from the point on the way. Cutter radius compensation has to be off. 30i-B, by option. G0 to G3 or G33 end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
+      "description": "An arc through the start point and two more points, written in two blocks: first a point on the way, then the end point. G2.4 and G3.4 do the same, there is no sense of rotation, and a full circle is not possible. Under G91 the end point counts from the point on the way. Cutter radius compensation has to be off. 30i-B, by option. G0 to G3 and the thread cutting code end it. gEdit does not work out this curve, so it does not move, turn or mirror these blocks.",
       "frame": "open",
       "frameUnread": true,
       "group": "motion",
@@ -619,7 +626,8 @@
       ],
       "review": "pending",
       "sets": {
-        "motion": "feed"
+        "motion": "feed",
+        "path": "arc"
       }
     },
     {
@@ -3128,17 +3136,20 @@
         {
           "address": "I",
           "label": "Depth of the first cut, as a distance; the sign gives the direction",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "J",
           "label": "Depth of the second cut, as a distance",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "K",
           "label": "Total depth, as a distance",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "X",
@@ -3264,17 +3275,20 @@
         {
           "address": "I",
           "label": "Depth of the first cut, as a distance; the sign gives the direction",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "J",
           "label": "Depth of the second cut, as a distance",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "K",
           "label": "Total depth, as a distance",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "X",
@@ -3334,17 +3348,20 @@
         {
           "address": "I",
           "label": "Depth of the first cut, as a distance; the sign gives the direction",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "J",
           "label": "Depth of the second cut, as a distance",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "K",
           "label": "Total depth, as a distance",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "X",
@@ -3398,17 +3415,20 @@
         {
           "address": "I",
           "label": "Depth of the first cut, as a distance; the sign gives the direction",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "J",
           "label": "Depth of the second cut, as a distance",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "K",
           "label": "Total depth, as a distance",
-          "position": "other"
+          "position": "other",
+          "unit": "length"
         },
         {
           "address": "X",
@@ -6223,7 +6243,7 @@
     },
     {
       "body": "{{N}}G90 G98 G87 {{x}} {{y}} Z{{z}} R{{r}} Q{{q}} {{p}} F{{f}}\n{{N}}G80",
-      "description": "Bores a face on the underside of the workpiece. The spindle stops at a fixed angle, the tool moves off centre by Q, goes down through the hole to R, moves back to the centre and feeds up to Z. It always goes back to the start level, so G98 is fixed here. The machine needs an oriented spindle stop, and the bar with its insert has to fit through the hole when it is off centre. Have the spindle running clockwise before the cycle and try the first hole block by block with the rapid turned down.",
+      "description": "Bores a face on the underside of the workpiece. The spindle stops at a fixed angle, the tool moves off centre by Q, goes down through the hole to R, moves back to the centre and feeds up to Z. It always goes back to the start level, so G98 is fixed here. The machine needs an oriented spindle stop, and the bar with its insert has to fit through the hole off centre. Start the spindle clockwise before the cycle and try the first hole block by block with the rapid turned down. G90 stays in force.",
       "group": "Drilling",
       "id": "back-boring",
       "label": "Back boring (G87)",
@@ -6306,7 +6326,7 @@
     },
     {
       "body": "{{N}}G52 X{{cx}} Y{{cy}}\n{{N}}G17 G90 G16\n{{N}}{{ret}} G81 X{{rad}} Y{{a1}} Z{{z}} R{{r}} F{{f}}\n{{N}}{{a2}}\n{{N}}{{a3}}\n{{N}}{{a4}}\n{{N}}{{a5}}\n{{N}}{{a6}}\n{{N}}{{a7}}\n{{N}}{{a8}}\n{{N}}{{a9}}\n{{N}}{{a10}}\n{{N}}{{a11}}\n{{N}}{{a12}}\n{{N}}G15 G80\n{{N}}G52 X0. Y0.",
-      "description": "Drills holes on a circle by radius and angle: a shift with G52 puts the zero point on the centre, G16 reads X as the radius and Y as the angle, counter-clockwise from the X axis. The angles are absolute; leave out the ones you do not need. Any other drilling cycle can stand in place of G81. Have cutter compensation, look-ahead (G5.1) and a tilted plane off. The last line also ends a G52 shift the program had before. Give an absolute position after it. G17 and G90 stay in force.",
+      "description": "Drills holes on a circle by radius and angle: G52 puts the zero point on the centre, G16 reads X as the radius and Y as the angle, counter-clockwise from the X axis. The angles are absolute; leave out the ones you do not need. Any other drilling cycle can replace G81. Have cutter compensation, look-ahead (G5.1) and a tilted plane off. The last line also ends an earlier G52 shift in X and Y, not one in another axis. Give an absolute position after it. G17 and G90 stay in force.",
       "group": "Patterns",
       "id": "hole-circle",
       "label": "Holes on a circle (G16)",
@@ -6883,7 +6903,7 @@
     },
     {
       "body": "{{N}}G0 G90 {{offset}} {{rot}}\n{{N}}X{{x}} Y{{y}}\n{{N}}G43.4 Z{{z}} H{{h}}\n{{N}}(5-AXIS MOVES, THEN RETRACT CLEAR OF THE PART)\n{{N}}G0 G90 Z{{z}}\n{{N}}{{rot}}\n{{N}}G0 G90 G49 Z{{off}}\n{{N}}G91 G28 Z0.\n{{N}}G90",
-      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls with this option; the 0i-F Plus milling control does not have it. Before it, retract to the reference point and switch off the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no drilling cycle, no other work offset, no G28 and no G41 or G42. From G49 on, Z is the spindle nose and no longer the tool tip: the height beside G49 has to be at least the clear height plus the tool length, or the tool goes down at rapid. Keep the reference return right behind it.",
+      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls with this option. Before it, retract to the reference point and cancel the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no cycle, other work offset, G28, G41 or G42. From G49 on, Z is the spindle nose: the height beside it has to be at least the clear height plus the tool length, or the tool goes down at rapid.",
       "group": "Coordinates",
       "id": "tool-tip-rotary",
       "label": "Tool centre point control (G43.4, G49)",
