@@ -433,3 +433,15 @@ describe('the templates', () => {
     expect(render(template(id), g.values)).toBe(g.expected);
   });
 });
+
+describe('5h-06: the settings behind the probing codes', () => {
+  it('names the setting each code takes its values from', () => {
+    for (const code of ['G31', 'G36', 'G136', 'M75']) expect(entry(code).description, code).toMatch(/settings 59 to 62/);
+    expect(entry('G35').description).toMatch(/setting 63/);
+    expect(entry('G143').description).toMatch(/setting 116.*setting 117/);
+  });
+
+  it('M78 and M79 name the probing moves they watch', () => {
+    for (const code of ['M78', 'M79']) expect(entry(code).description, code).toMatch(/\(G31, G36 or G37\)/);
+  });
+});

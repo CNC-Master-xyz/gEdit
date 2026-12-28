@@ -1,0 +1,20 @@
+{
+  "$format": 1,
+  "codes": "okuma-mill",
+  "profile": "okuma-osp-mill",
+  "template": "subprogram-after-moves",
+  "values": {
+    "q": "2"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 MODIN O2000 Q2\nN120 G0 X20. Y15.\nN130 G0 X80. Y15.\nN140 MODOUT"
+}

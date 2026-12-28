@@ -1,0 +1,24 @@
+{
+  "$format": 1,
+  "codes": "fagor-8065",
+  "profile": "fagor-8065",
+  "template": "drill-decreasing",
+  "values": {
+    "h": "2",
+    "c": "0.8",
+    "j": "3",
+    "l": "1.5",
+    "d": "1"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G98 X10 Y10 F150\nN120 G82 Z2 I-18 D1 B4 H2 C0.8 J3 R0.8 L1.5\nN130 G80"
+}
