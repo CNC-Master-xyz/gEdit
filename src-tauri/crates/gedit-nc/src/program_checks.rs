@@ -19,7 +19,7 @@ use crate::lex::{
 };
 use crate::machine::{self, Reading};
 use crate::modal::{self, py_str, ModalInterpreter};
-use crate::re::{Match, Regex};
+use crate::re::{Flags, Match, Regex};
 use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
 use crate::tap_words;
@@ -700,9 +700,8 @@ struct Run<'a> {
     /// D7.7: the control's structure words start with `$` and come in pairs (`FLOW_PAIRS`).
     flow_words: bool,
     end_record: bool,
-    /// `numbering.keepEndNumber` with `program.endRecord` (Heidenhain DIN/ISO): the block that names
-    /// the program again is looked for even behind an `M2` or `M30`.
-    needs_last_block: bool,
+    /// The profile knows the keyword `END PGM` (Klartext): the name of the last block in a finding.
+    end_pgm: bool,
     /// `program.callsAfterEnd`: calls with a program number behind the end only list the
     /// programs a variable can call (Brother).
     calls_after_end: bool,
@@ -725,6 +724,9 @@ struct Run<'a> {
     /// `toolCall.toolFrom` is `same-line-or-last`: a change without a tool word loads the
     /// one written before it.
     tool_from_last: bool,
+    /// Of several tool words in a block the control takes the rightmost (Okuma machining centre:
+    /// programming manual OSP-P11M p. 68), read off the profile's own `toolCall.tool`.
+    rightmost_tool: bool,
     program_start: Vec<&'a Regex>,
     program_end: Vec<&'a Regex>,
     stop_patterns: Vec<&'a Regex>,
@@ -745,6 +747,9 @@ struct Run<'a> {
     tool_word_stated: bool,
     presets: Vec<&'a Json>,
     mark_lines: HashSet<i64>,
+    /// The control is a Heidenhain TNC (its words hold `FUNCTION TCPM`): it takes no tool call while
+    /// `M128` or `FUNCTION TCPM` is on ([`check_tool_under_tcp`]).
+    tcp_signs: Option<TcpSigns>,
 
     // -- the database --
     has_spindle: bool,
@@ -800,6 +805,37 @@ struct Run<'a> {
     iso_reported: bool,
     never_rows: Vec<(i64, String)>,
     work_range: Vec<(String, WorkRange)>,
+    /// The line whose `M128` or `FUNCTION TCPM` is on for certain ([`check_tool_under_tcp`]).
+    tcp_sure: Option<i64>,
+    /// A jump stands above in this program, so a label may be reached with another state.
+    jumped: bool,
+}
+
+/// What makes the state of `M128` uncertain in a TNC program, on the masked line.
+struct TcpSigns {
+    /// `FN 9` to `FN 12` with their `GOTO`, and `D09` to `D12` of DIN/ISO.
+    jump: Regex,
+    /// A label (not label 0): `LBL 3`, `G98 L3`. A `CALL LBL` or a `GOTO LBL` is none.
+    label: Regex,
+    /// What runs a program or a cycle this run does not read, or another mode of the machine.
+    other: Regex,
+}
+
+impl TcpSigns {
+    fn new() -> Option<TcpSigns> {
+        let regex = |source: &str| {
+            let flags = Flags {
+                ignore_case: true,
+                ecma: true,
+            };
+            Regex::new(source, flags).ok()
+        };
+        Some(TcpSigns {
+            jump: regex(r"(?<![A-Z_])(?:GOTO(?![A-Z_])|D(?:0?9|1[0-2])(?!\d))")?,
+            label: regex(r"^\s*(?:\d+\s+)?(?:/\s*)?LBL(?![A-Z_])(?!\s*0(?![\d.]))|(?<![A-Z_])G98\s*L(?!\s*0(?![\d.]))")?,
+            other: regex(r"CYCL\s+DEF\s+12(?!\d)|(?<![A-Z_])G39(?!\d)|SEL\s+CYCLE|CALL\s+SELECTED|FUNCTION\s+MODE")?,
+        })
+    }
 }
 
 fn pattern_kind<'a>(cp: &'a CompiledProfile, kind: &str) -> Vec<&'a Regex> {
@@ -904,8 +940,11 @@ impl<'a> Run<'a> {
                 .as_str()
                 .is_some_and(|text| !text.is_empty()),
             end_record: profile.get("program").get("endRecord").is_true(),
-            needs_last_block: profile.get("program").get("endRecord").is_true()
-                && profile.get("numbering").get("keepEndNumber").is_true(),
+            end_pgm: syntax
+                .get("keywords")
+                .items()
+                .iter()
+                .any(|word| word.as_str().is_some_and(|word| upper(word) == "END PGM")),
             calls_after_end: profile.get("program").get("callsAfterEnd").is_true(),
             part_start: tap_words::part_start_of(profile),
             in_part: false,
@@ -939,6 +978,7 @@ impl<'a> Run<'a> {
                 == Some("last-before"),
             tool_from_last: profile.get("toolCall").get("toolFrom").as_str()
                 == Some("same-line-or-last"),
+            rightmost_tool: false,
             program_start: patterns.program_start.iter().collect(),
             program_end: patterns.program_end.iter().collect(),
             stop_patterns: pattern_kind(cp, "stop"),
@@ -957,6 +997,13 @@ impl<'a> Run<'a> {
             tool_word_stated: false,
             presets: Vec::new(),
             mark_lines: HashSet::new(),
+            tcp_signs: syntax
+                .get("keywords")
+                .items()
+                .iter()
+                .any(|word| word.as_str().is_some_and(|word| upper(word) == "FUNCTION TCPM"))
+                .then(TcpSigns::new)
+                .flatten(),
 
             has_spindle: false,
             has_motion: false,
@@ -1008,6 +1055,8 @@ impl<'a> Run<'a> {
             iso_reported: false,
             never_rows: Vec::new(),
             work_range: Vec::new(),
+            tcp_sure: None,
+            jumped: false,
         };
         run.read_profile();
         run.read_database();
@@ -1135,6 +1184,16 @@ impl<'a> Run<'a> {
             }
         }
         self.tool_forms = runs.len() == 2;
+        self.rightmost_tool =
+            self.tool_address
+                .as_ref()
+                .zip(self.tool_pattern)
+                .is_some_and(|(address, pattern)| {
+                    let two = chars_of(&format!("{address}1 {address}2"));
+                    pattern.search(&two).is_some_and(|found| {
+                        named_group(pattern, &two, &found, "tool").as_deref() == Some("2")
+                    })
+                });
 
         let decl = profile.get("machineParams");
         // A profile whose presets disagree about a number written with a point is a unit
@@ -1343,6 +1402,8 @@ impl<'a> Run<'a> {
         self.system_c_reported = false;
         self.iso_reported = false;
         self.never_rows = Vec::new();
+        self.tcp_sure = None;
+        self.jumped = false;
         self.flush_work_travel();
         self.work_range = Vec::new();
     }
@@ -1366,6 +1427,7 @@ impl<'a> Run<'a> {
         self.zero_speed = None;
         self.defined_known = false;
         self.pass_live = None;
+        self.tcp_sure = None;
     }
 
     /// Reports the cuts before the first spindle start of a program that starts one.
@@ -2257,6 +2319,10 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         }
     }
 
+    if run.tcp_signs.is_some() {
+        check_tool_under_tcp(run, block, tool_called, emit);
+    }
+
     // The modal call written behind a keyword of the database's `cycle` group.
     let mut mcall_opened = false;
     if mcall_keyword {
@@ -2467,7 +2533,9 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     for w in &busy {
         let f = facts(w);
         // -- codes the control refuses in the state in force (`conflicts`) ----
-        if !f.conflicts.is_empty() && emit {
+        // The tool call of a TNC is judged by what it names (`check_tool_under_tcp`).
+        let judged = run.tcp_signs.is_some() && f.group.as_deref() == Some("tool");
+        if !f.conflicts.is_empty() && emit && !judged {
             if let Some(reason) = conflict_in_force(run, w, &f.conflicts) {
                 run.add(
                     STATE_CONFLICTS,
@@ -2588,6 +2656,66 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             check_travel(run, block, &words);
         }
     }
+}
+
+/// `stateConflicts`, the tool call of a TNC while `M128` or `FUNCTION TCPM` is on: the control takes
+/// no tool call then (TNC 426/430 Klartext p. 220, iTNC 530 error 2211, TNC 640 Klartext p. 444 and
+/// 449, DIN/ISO p. 409 and 414). A call that names no tool (`TOOL CALL S3000`, `TOOL CALL DL+0.1`)
+/// changes the speed or the allowance only and is allowed (TNC 640 Klartext p. 128).
+///
+/// Nothing is said where the state is not certain: behind a call, a jump, a label a jump may
+/// reach, a cycle or an M function gEdit does not know, and where the block of the tool call
+/// itself switches `M128` on or off (no page gives the order of the two).
+fn check_tool_under_tcp(run: &mut Run, block: &Block, tool_called: bool, emit: bool) {
+    let now = run.interp.tcp();
+    if let (Some(line), Some(tcp)) = (run.tcp_sure, &now) {
+        if tcp.line == line && emit && (tool_called || names_unread_tool(run, block)) {
+            let off = if upper(&tcp.code).contains("TCPM") {
+                "FUNCTION RESET TCPM"
+            } else {
+                "M129"
+            };
+            let message = format!(
+                "{}: the control refuses a tool call while tool centre point control is on ({}, line {}); switch it off with {} before the tool call",
+                shown(&block.text()),
+                tcp.code,
+                tcp.line,
+                off
+            );
+            run.add(STATE_CONFLICTS, block.line, "warning", message);
+        }
+    }
+
+    let last = block.line + block.lines.len() as i64;
+    let Some(signs) = &run.tcp_signs else {
+        return;
+    };
+    let on_a_line =
+        |regex: &Regex| -> bool { block.lines.iter().any(|line| regex.search(&line.masked).is_some()) };
+    let jumps = on_a_line(&signs.jump);
+    let jumped = run.jumped || jumps;
+    let uncertain = jumps
+        || (jumped && on_a_line(&signs.label))
+        || on_a_line(&signs.other)
+        || run.call_patterns.iter().any(|call| on_a_line(call))
+        || block.written.iter().any(|w| match w.entry {
+            // An M function of the machine builder, a cycle or a G code gEdit does not know.
+            None => w.kind == Kind::Word && matches!(head_of(&w.code).as_str(), "M" | "G"),
+            Some(_) => is_unknown_cycle(w),
+        });
+    let line = now.map(|tcp| tcp.line);
+    run.tcp_sure = match line {
+        Some(line) if line >= block.line && line < last => Some(line),
+        Some(line) if !uncertain => run.tcp_sure.filter(|sure| *sure == line),
+        _ => None,
+    };
+    run.jumped = jumped;
+}
+
+/// A `CYCL DEF` with a number the code data does not know: only the entry of the keyword itself is
+/// found.
+fn is_unknown_cycle(w: &Written) -> bool {
+    w.kind == Kind::Keyword && w.code == "CYCL DEF"
 }
 
 // -- the single passes (manual-check fixes D5-5, D5-4) -------------------------
@@ -3306,6 +3434,11 @@ fn reading_of(run: &mut Run, literal: &NumericLiteral, class: &str) -> Resolved 
     found
 }
 
+/// A feed the machine can count in steps (`numberInput.classes`, the choice "Point-less feeds").
+fn is_feed(class: &str) -> bool {
+    matches!(class, "feedPerMin" | "feedPerRev")
+}
+
 fn is_dimension(class: Option<&str>) -> bool {
     matches!(class, Some("length" | "angle"))
 }
@@ -3411,6 +3544,7 @@ fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
         return;
     }
     let (mut speed, mut tool, mut m_count) = (0i64, 0i64, 0i64);
+    let mut tools: Vec<&Token> = Vec::new();
     for i in words {
         let t = &block.tokens[*i];
         if run.unread_axes.is_some() && unread::is_behind_operator(&block.tokens, *i) {
@@ -3424,9 +3558,14 @@ fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
             speed += 1;
         } else if Some(&address) == run.tool_address.as_ref() {
             tool += 1;
+            tools.push(t);
         } else if address == "M" {
             m_count += 1;
         }
+    }
+    if tool > 1 && run.rightmost_tool {
+        check_last_tool(run, block, &tools);
+        tool = 1;
     }
     if tool == 2 && two_tools_with_change(run, block) {
         // `T7 T8 M6`: the first word is the tool the change loads and the second the one
@@ -3467,6 +3606,64 @@ fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
             );
         }
     }
+}
+
+/// `blockWords` on a control that takes the rightmost of several tool words (Okuma machining
+/// centre, OSP-P11M p. 68: the word furthest to the right of its kind runs, printed for
+/// `M6 T1 T2`): `T1 M6 T2` puts T2 into the spindle and T1 is never fetched. The other tool words
+/// have no effect whatever they were meant for, so this is a warning and no error. A number gEdit
+/// cannot read gives no finding.
+fn check_last_tool(run: &mut Run, block: &Block, tools: &[&Token]) {
+    // The words behind a call are what the called program gets.
+    let calls = |line: &BlockLine| {
+        let mut patterns = run.call_patterns.iter();
+        patterns.any(|call| call.search(&line.masked).is_some())
+    };
+    if block.lines.iter().any(calls) {
+        return;
+    }
+    let numbers: Option<Vec<String>> = tools
+        .iter()
+        .map(|t| {
+            let number = py_strip(value_text_of(t));
+            all_digits(number).then(|| int_text(number))
+        })
+        .collect();
+    let (Some(numbers), Some(address)) = (numbers, run.tool_address.clone()) else {
+        return;
+    };
+    let Some((last, others)) = numbers.split_last() else {
+        return;
+    };
+    let mut ignored: Vec<String> = Vec::new();
+    for number in others.iter().filter(|number| *number != last) {
+        let word = format!("{address}{number}");
+        if !ignored.contains(&word) {
+            ignored.push(word);
+        }
+    }
+    if ignored.is_empty() {
+        return;
+    }
+    let change = if is_tool_change(run, block) {
+        format!("; the tool change brings {address}{last} into the spindle")
+    } else {
+        String::new()
+    };
+    run.add(
+        BLOCK_WORDS,
+        block.line,
+        "warning",
+        format!(
+            "{}: {} tool numbers in one block; the control takes the last one ({}{}) and ignores {}{}",
+            shown(&block.text()),
+            tools.len(),
+            address,
+            last,
+            all_of(&ignored),
+            change
+        ),
+    );
 }
 
 /// `blockWords` (M12.5 decision 8): a block with two tool words is legal when it also
@@ -4048,8 +4245,18 @@ fn read_numbers<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
         }
         let class = match class {
             Some(class) if want_reading && is_dimension(Some(&class)) => class,
+            // The steps of a feed without a point are a choice of the machine: without one gEdit
+            // assumes none of them and lists no reading.
+            Some(class) if want_reading && chosen && is_feed(&class) => class,
             _ => continue,
         };
+        if class == "feedPerMin" {
+            // A thread lead is no feed per minute, whatever the feed mode in force says.
+            let codes = &run.interp.entries;
+            if entries.iter().chain(&in_force).any(|e| codes.of(e).pitch_feed) {
+                continue;
+            }
+        }
         if chosen {
             if literal.has_point {
                 continue;
@@ -4718,18 +4925,25 @@ impl Document {
         let first_text = self.first_text.clone();
         let program = self.current();
         let start = program.start_text.clone();
-        if program.any_end && run.needs_last_block && program.hard_end.is_none() {
+        if program.any_end && run.end_record && program.hard_end.is_none() {
             // Behind M2 or M30 stand the subprograms, and then the last block. The control stops
-            // with an error where another program calls one without it (TNC 640 DIN/ISO p. 253).
+            // with an error where another program calls one without it (TNC 640 DIN/ISO p. 253,
+            // Klartext p. 253, TNC 128 p. 169).
             if let Some(start) = start {
+                let last_block = if run.end_pgm {
+                    "END PGM with its name"
+                } else {
+                    "the block that repeats its name"
+                };
                 run.add(
                     PROGRAM_FRAME,
                     last_text,
                     "warning",
                     format!(
-                        "the file ends here, and the last block of the program {} (line {}) is missing: the block that repeats its name; the file may be cut short, and a program that calls this one stops with an error",
+                        "the file ends here, and the last block of the program {} (line {}) is missing: {}; the file may be cut short, and a program that calls this one stops with an error",
                         shown(&start),
-                        program.line
+                        program.line,
+                        last_block
                     ),
                 );
             }
@@ -5633,6 +5847,18 @@ fn finish(run: &mut Run) {
     }
 }
 
+/// Whether a feed without a point is a count of steps other than whole units.
+fn counts_feeds(number_input: &Json) -> bool {
+    ["feedPerMin", "feedPerRev"].iter().any(|class| {
+        let class = number_input.get("classes").get(class);
+        class.get("mode").as_str() == Some("increment")
+            && class
+                .get("increment")
+                .as_str()
+                .is_some_and(|step| step != "1")
+    })
+}
+
 fn machine_sentence(run: &Run) -> String {
     let machine = &run.machine;
     let number_input = machine.get("params").get("numberInput");
@@ -5654,6 +5880,10 @@ fn machine_sentence(run: &Run) -> String {
             (Some("scale"), Some(step)) => {
                 format!("{}: every number counts in units of {} mm.", head, step)
             }
+            (Some("calculator"), _) if counts_feeds(number_input) => format!(
+                "{}: every number is read as written, but a feed without a point is counted in steps.",
+                head
+            ),
             (Some("calculator"), _) => format!("{}: every number is read as written.", head),
             _ => format!("{}.", head),
         };

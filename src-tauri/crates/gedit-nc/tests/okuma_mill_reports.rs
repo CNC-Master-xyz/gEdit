@@ -781,19 +781,23 @@ fn check_program_forgets_the_tool_after_such_a_change_on_fanuc_too() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn two_tool_words_in_a_tool_change_block_are_no_fault() {
-    for block in ["T1 T2 M6", "M6 T1 T2", "T1 T2 M177"] {
+fn two_tool_words_change_to_the_last_one() {
+    // The Tool List and Check Program say the same: T2 is the tool, and T1 is never fetched.
+    for block in ["T1 T2 M6", "M6 T1 T2", "T1 M6 T2", "T1 T2 M177"] {
         let program = ["G15 H1", block, "M30"];
         let answer = Run::new(&program).command("program_checks");
-        assert!(
-            check_lines(&answer, "blockWords").is_empty(),
+        assert_eq!(
+            check_lines(&answer, "blockWords"),
+            ["2"],
             "{}",
             answer.payload.dump()
         );
+        let message = answer.column("message").join("\n");
+        assert!(message.contains("brings T2 into the spindle"), "{message}");
         let list = Run::new(&program).command("tool_list");
         assert_eq!(list.column("tool"), ["T2"], "{}", block);
     }
-    // Without a change there is nothing that makes two tool words legal.
+    // Without a change the last one counts too: it is the tool made ready.
     let program = ["G15 H1", "T1 T2", "M30"];
     let answer = Run::new(&program).command("program_checks");
     assert_eq!(check_lines(&answer, "blockWords"), ["2"]);
