@@ -2756,3 +2756,139 @@ fn a_code_lost_behind_a_name_is_an_unknown_code() {
         answer.refused(&["3 unknown-code"]);
     }
 }
+
+/// The words a run says behind the finding of `line`.
+fn said_on(answer: &Answer, line: i64) -> Vec<String> {
+    let findings = answer.payload.get("findings");
+    let on_line = findings
+        .items()
+        .iter()
+        .filter(|f| *f.get("line") == Json::Int(line));
+    on_line
+        .filter_map(|finding| finding.get("message").as_str().map(str::to_string))
+        .collect()
+}
+
+/// 5d-75: gEdit does not know whether the control reads a word behind a variable, so it writes no
+/// word into such a block either.
+#[test]
+fn translate_adds_no_word_to_a_block_behind_a_variable() {
+    let by = [("dx", Json::Int(1)), ("dy", Json::Int(2))];
+    let dy = [("dy", Json::Int(2))];
+    for (dialect, line, shift) in [
+        (FANUC, "#1=5 Z5.", &by[..]),
+        (FANUC, "#1=5 /Z5.", &by),
+        (FANUC, "#1=5 G1 X20.", &dy),
+        ("okuma-osp-mill", "VC1=5 Z5.", &by),
+        (SINUMERIK, "R1=5 G1 X20", &dy),
+    ] {
+        let program = [
+            "G90 G17 G21",
+            "G0 X30. Y10.",
+            "Z50.",
+            line,
+            "G1 X12. Y40.",
+            "M30",
+        ];
+        let answer = run("translate", dialect, shift, &program, Some((4, 5)));
+        assert_eq!(answer.text(), [line, "G1 X12. Y40."].join("\n"), "{line}");
+        assert_eq!(answer.findings(), ["4 word-unknown"], "{line}");
+    }
+    // A word that is added behind a name stands apart from it.
+    let program = ["G90 G17", "G0 X30. Y10.", "G1X=DIA1", "X12. Y40."];
+    let answer = run("translate", "okuma-osp-mill", &dy, &program, Some((3, 4)));
+    answer.wrote(&["G1X=DIA1 Y12.", "X12. Y42."]);
+}
+
+/// The refusal says what is wrong with the block and what to do, as Address Arithmetic does, and it
+/// is said before what the lines above leave open.
+#[test]
+fn a_refused_word_behind_a_variable_says_why() {
+    let up = [("dx", Json::Int(1)), ("dy", Json::Int(1))];
+    let turn = [("angle", Json::Int(90))];
+    let why = "stands behind a variable that this block sets";
+    let commands = [("translate", &up[..]), ("mirror", &[]), ("rotate", &turn)];
+    for (command, params) in commands {
+        for (dialect, above, line, word) in [
+            (FANUC, "G0 X0. Y0.", "#1=5 X25.", "X25."),
+            (FANUC, "G65 P100 A1.", "#1=5 X25.", "X25."),
+            (SINUMERIK, "G0 X0 Y0", "R1=5 G1 X25", "X25"),
+            (
+                SINUMERIK,
+                "G0 X0 Y0",
+                "R1=5 POCKET3(50,0,2,-10,60,40,5,60,40,0,3)",
+                "POCKET3",
+            ),
+        ] {
+            let program = ["G90 G17 G94", "S3000 M3", above, line, "G0 X10. Y10."];
+            let answer = run(command, dialect, params, &program, None);
+            assert_eq!(answer.text(), answer.before, "{command} {line}");
+            let said = said_on(&answer, 4);
+            assert_eq!(said.len(), 1, "{command} {line}: {said:?}");
+            let start = format!(": {word} {why}");
+            assert!(said[0].contains(&start), "{command} {line}: {said:?}");
+            let advice = "Put it into a block of its own.";
+            assert!(said[0].ends_with(advice), "{command} {line}: {said:?}");
+        }
+    }
+}
+
+/// Behind such a block the axes in it stand where gEdit cannot tell, and the refusal of the next
+/// move names the line.
+#[test]
+fn a_block_behind_a_variable_leaves_its_axes_open() {
+    let word = |key: &'static str, value: &str| (key, Json::from(value));
+    let turn = [word("cx", "0"), word("cy", "0"), word("angle", "90")];
+    let slanted = [
+        word("about", "line"),
+        word("px", "0"),
+        word("py", "0"),
+        word("z0", "0"),
+        word("angle", "45"),
+    ];
+    for (dialect, cut) in [
+        (FANUC, "#1=5 X10. Y5."),
+        (FANUC, "#1=5 /X10. Y5."),
+        (SINUMERIK, "R1=5 G1 X10 Y5"),
+        ("okuma-osp-mill", "VC1=5 X10. Y5."),
+        ("okuma-osp-mill", "X=DIA1Y5."),
+    ] {
+        let program = [
+            "G90 G17 G94",
+            "S3000 M3",
+            "G0 X30. Y10.",
+            cut,
+            "G1 X50. F100.",
+        ];
+        for (command, params) in [("rotate", &turn[..]), ("mirror", &slanted[..])] {
+            let answer = run(command, dialect, params, &program, Some((5, 5)));
+            assert_eq!(answer.findings(), ["5 position-unknown"], "{command} {cut}");
+            assert_eq!(answer.text(), answer.before, "{command} {cut}");
+            let said = said_on(&answer, 5);
+            let mover = format!("line 4 ({cut}) moves the tool in Y, and gEdit");
+            assert!(said[0].contains(&mover), "{command} {cut}: {said:?}");
+        }
+    }
+    // The axis the block does not name stands where it was.
+    let program = [
+        "G90 G17",
+        "S3000 M3",
+        "G0 X30. Y10.",
+        "#1=5 X10.",
+        "G1 X50. F100.",
+    ];
+    let answer = run("rotate", FANUC, &turn, &program, Some((5, 5)));
+    answer.wrote(&["G1 X-10. Y50. F100."]);
+}
+
+/// The `=` says that a word begins in the letters in front of it, and not where: the note names the
+/// text as it stands in the line.
+#[test]
+fn a_word_in_the_letters_of_a_name_is_named_as_written() {
+    let half = [("percent", Json::Int(50))];
+    let program = ["G94", "G1 X10 F=LAENGEANG=45"];
+    let answer = run("scale_feed", SINUMERIK, &half, &program, None);
+    let said = said_on(&answer, 2).join(" ");
+    assert!(!said.contains(" G=45"), "{said}");
+    assert!(said.contains("LAENGEANG=45"), "{said}");
+}

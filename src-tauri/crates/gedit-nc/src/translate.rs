@@ -25,6 +25,7 @@ use crate::modal::{self, RotaryState};
 use crate::path::{self, OrdMap, PathTracker, Positions, Step};
 use crate::run::{self, as_dict, count_text, decimal_value, entry_params, quote, thousands, trim};
 use crate::script::{self, Outcome};
+use crate::unread;
 
 const D28: Context = Context::DEFAULT;
 
@@ -2256,6 +2257,16 @@ impl<'a> Run<'a> {
             self.refuse_start(li, "an incremental move");
         } else {
             let missing: BTreeSet<String> = outside.difference(&absolute).cloned().collect();
+            let behind = unread::behind_assignment(&step.tokens);
+            if let Some(at) = behind.first().filter(|_| !missing.is_empty()) {
+                // No word is written into a block that gEdit cannot read to its end.
+                let line = &mut self.lines[li];
+                let written = quote(&line.text);
+                let detail = geom::behind_variable(&step.tokens[*at]);
+                let refusal = Refusal::new(line.number, "word-unknown", &written, &detail);
+                line.refusals.push(refusal);
+                return Ok(());
+            }
             if self.reopened && self.retracted.is_some() && missing.contains("Z") {
                 self.refuse_retract(li);
             } else if !missing.is_empty()
@@ -2487,7 +2498,10 @@ impl<'a> Run<'a> {
                 Some(role) => &role.token,
                 None => &anchor[0].token,
             };
-            let gap = if near.start > 0 {
+            let gap = if near.start > 0 && near.value.is_none() {
+                // `X=DIA1Y12.` would be one value.
+                " "
+            } else if near.start > 0 {
                 if space_at(&text, near.start - 1) {
                     " "
                 } else {

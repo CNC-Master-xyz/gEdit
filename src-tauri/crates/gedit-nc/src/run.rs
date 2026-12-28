@@ -2923,7 +2923,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let block = &mut self.blocks[at];
         let written = quote(&block.text);
         block.refuse(reason, &written, detail);
-        block.refusals.sort_by_key(|r| reason_order(&r.reason));
+        block
+            .refusals
+            .sort_by_key(|r| (geom::is_said_later(r), reason_order(&r.reason)));
     }
 
     /// A contour that a cycle above or below the scope names refuses the first block of the
@@ -3192,7 +3194,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             self.first_blocks.push((index, refusal, codes));
         }
         self.note_computed(step);
-        block.refusals.sort_by_key(|r| reason_order(&r.reason));
+        block
+            .refusals
+            .sort_by_key(|r| (geom::is_said_later(r), reason_order(&r.reason)));
         block.arc = step.arc.is_some() || arc_event(step);
         if let (Some(arc), true) = (&step.arc, self.swapping) {
             block.helix = arc
@@ -3555,7 +3559,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
     fn leave(&mut self, step: &Step<'a>, text: &str) -> bool {
         let left = geom::forget_after_call(step, &mut self.tracker);
         for axis in PLANE {
-            match path::position(&step.after, axis) {
+            // An axis the block itself leaves open (`POS[X]=20`, `X=DIA1Y5.`) stood where it was before.
+            let stood = path::position(&step.after, axis);
+            match stood.or_else(|| path::position(&step.before, axis)) {
                 _ if left.anew || self.tracker.geo_pos(axis).is_some() => {
                     self.beside.remove(axis);
                 }

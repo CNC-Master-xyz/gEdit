@@ -160,10 +160,18 @@ pub struct Swallowed<'a> {
     pub address: &'a str,
     /// What stands in the brackets behind them: the `Z` of `POS[Z]=40`.
     pub index: Option<&'a str>,
+    /// The word as it is written, and the letters that touch it where only the `=` says that one
+    /// begins in them: `LAENGEANG=45` may end in `ANG=45` or in `G=45`.
     pub text: &'a str,
 }
 
 impl<'a> Swallowed<'a> {
+    /// What stands behind the letters.
+    pub fn value(&self) -> &'a str {
+        self.text
+            .trim_start_matches(|c: char| c.is_ascii_alphabetic() || c == '_')
+    }
+
     /// The address that names the axis the word moves, when it moves one.
     pub fn axis(&self) -> &'a str {
         match self.index {
@@ -267,13 +275,14 @@ fn swallowed_in<'a>(value: &'a str, names: &Names) -> Vec<Swallowed<'a>> {
             && (assigned
                 || skipped && !names.has_variable(&value[run..number])
                 || behind_name && !names.has(&value[run..number]));
+        let whole = assigned && index.is_none() && at == run;
         if is_word {
             out.push(Swallowed {
                 address: &value[address..letters],
                 index: index
                     .filter(|_| assigned)
                     .map(|close| &value[letters + 1..close - 1]),
-                text: &value[address..end],
+                text: &value[if whole { at } else { address }..end],
             });
         }
         at = number;
@@ -401,6 +410,21 @@ pub fn behind_text(word: &str) -> String {
     )
 }
 
+/// What a command that refuses the block says of a word of [`behind_assignment`].
+pub fn apart_text(word: &str) -> String {
+    format!(
+        "{word} stands behind a variable that this block sets, and gEdit does not know whether the control reads both in one block. Put it into a block of its own"
+    )
+}
+
+/// How a word of [`behind_assignment`] is named: a call by its name alone.
+pub fn behind_word(token: &Token) -> &str {
+    match token.kind {
+        Kind::Call => address_of(token),
+        _ => token.text.trim(),
+    }
+}
+
 /// Does the profile leave the words of such a block (`syntax.blockStartWords`)?
 pub fn leaves_words(profile: &Json) -> bool {
     matches!(profile.get("syntax").get("blockStartWords"), Json::Arr(_))
@@ -523,7 +547,8 @@ mod tests {
             ("X=$AC_TIMERF300", &[]),
             ("X=2*1EX3", &[]),
             ("X=LAENGEF300.5", &["F F300.5"]),
-            ("X=LAENGEY=5F300", &["Y Y=5", "F F300"]),
+            ("X=LAENGEY=5F300", &["Y LAENGEY=5", "F F300"]),
+            ("F=LAENGEANG=45", &["G LAENGEANG=45"]),
             // Behind a `/` stands a skip mark or a division, and no address is a divisor.
             ("X=10/Z5", &["Z Z5"]),
             ("X=R1/Z-5", &["Z Z-5"]),
