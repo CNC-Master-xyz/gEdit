@@ -563,11 +563,13 @@ export interface CodeSets {
    */
   callAfterMoves?: 'on' | 'off';
   /**
-   * The axes the code takes to their zero point without a word for them (Brother `M410`, which
-   * turns the pallets, takes Z up first: `['Z']`), as single capital letters. Where that point is
-   * in the program's coordinates is not known, so the position of such an axis is unknown until
-   * the program writes it again. Read by the Rust crate (`homed` in `path.rs`); nothing in the
-   * webview reads it.
+   * The axes the code moves to a place the program does not say, without a word for them, as
+   * single capital letters: to their zero point (Brother `M410`, which turns the pallets, takes Z
+   * up first: `['Z']`), or to a place no manual page names (Brother `M200`, a tool breakage check
+   * with a move of its own). The mark says only that the position of such an axis is not known
+   * until the program writes it again; no message names a height or the zero point from it. Read
+   * by the Rust crate (`homed` in `path.rs`, `is_unread` in `in_force.rs`, `note_opened` in
+   * `run.rs`); nothing in the webview reads it.
    */
   home?: string[];
   /**

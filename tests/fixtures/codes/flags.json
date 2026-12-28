@@ -448,7 +448,8 @@
       { "code": "G210", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G392", "declared": {"axisWords": "data"}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G376", "declared": {"axisWords": "data"}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
-      { "code": "M98", "declared": {"call": true}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} }
+      { "code": "M98", "declared": {"call": true}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "M203", "declared": {"call": true}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} }
     ],
     "okuma": [
       { "code": "G20", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },

@@ -788,6 +788,8 @@ not notice is under [Brother: check these by hand](#brother-check-these-by-hand)
 | `L` in `G100` or `M6` (the next tool) | The tool list, the program map and the outline read it, so a later change without `T` shows that tool. `L0` unloads; an `L` written as a variable is reported as unreadable |
 | A drilling cycle straight after `G100 T1 X… Y… G43 Z… H…` | Expand Drilling Cycles writes it out from the positions the tool change writes. An axis the block does not write, or writes under `G91`, stays unknown |
 | `M410`, `M411` (pallet change) | They take `Z` to its zero point. Expand Drilling Cycles refuses a cycle behind them until `Z` is written again |
+| `M200` (tool breakage check with a return move) | The manual of the control does not say where `Z` stands behind it, so gEdit takes it as not known: Expand Drilling Cycles refuses a cycle until `Z` is written again |
+| `M203 P…` (tool breakage check by a subprogram) | A subprogram call, like `M98`: the positions behind it are not known until the program writes them |
 | A repeat `K` on a cycle | Counted: the positions after `G91 … K5` are those of the fifth hole. `L` in a cycle is never a repeat |
 | `M98 H` without `P`, `M99 P`, `GOTO` | Renumber rewrites the block number they point at. With `P`, `H` points into another program and is left as written |
 | Mirror by axis, `G51.1` / `G50.1` | Changes inside are refused until every mirrored axis is switched off |
@@ -829,11 +831,6 @@ not notice is under [Brother: check these by hand](#brother-check-these-by-hand)
 gEdit does not handle these yet. Check the result of a command where your program does one of
 them.
 
-**A program can come out wrong.**
-
-- **`M200`** (tool breakage check): gEdit counts on from the last `Z` written. Write `Z` again
-  behind it.
-
 **A report can be wrong or incomplete.**
 
 - **Check Program** warns after a tool change under `M142` that the spindle was not started,
@@ -844,8 +841,6 @@ them.
 
 **Refused more than needed.**
 
-- **`G73` or `G83` with a negative `Q`** is not written out, although the control ignores the
-  sign.
 - **Expand Drilling Cycles** leaves `G85`, `G89`, `G177`, `G178` and a `G81` with `W` or `E` as
   written: it knows only the feed in `F`, and these cycles cut part of the way at another feed.
 - **Address Arithmetic on `Z`** in a cycle block with `E` or `W` leaves the whole cycle, with a

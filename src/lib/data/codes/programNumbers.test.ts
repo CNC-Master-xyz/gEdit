@@ -49,12 +49,13 @@ const MAZAK = [
   ['M999', 'S', 'plain'],
 ];
 
-/** D7.3. Brother: calls of a macro, an interrupt macro and a subprogram; no `M198` or `G66.1`. */
+/** D7.3. Brother: calls of a macro, an interrupt macro, a subprogram and a tool breakage check; no `M198` or `G66.1`. */
 const BROTHER = [
   ['G65', 'P', 'plain'],
   ['G66', 'P', 'plain'],
   ['M96', 'P', 'plain'],
   ['M98', 'P', 'plain'],
+  ['M203', 'P', 'plain'],
 ];
 
 const EXPECTED: Record<string, string[][]> = {

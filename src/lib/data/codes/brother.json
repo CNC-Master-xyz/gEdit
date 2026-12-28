@@ -5430,9 +5430,14 @@
     },
     {
       "code": "M200",
+      "sets": {
+        "home": [
+          "Z"
+        ]
+      },
       "review": "pending",
       "label": "Tool breakage check, with return move",
-      "description": "Checks the tool for breakage with a move of its own and a move back. On older Brother controls it takes Z to the checking position by itself. The manual of this control does not say where Z stands afterwards, and gEdit goes on counting from the last Z written: write Z again behind it. Not in the block of a drilling cycle."
+      "description": "Checks the tool for breakage with a move of its own and a move back. On older Brother controls it takes Z to the checking position by itself. The manual of this control does not say where Z stands afterwards, so gEdit does not know it either: write Z again behind it. As long as a hole follows without a new Z, Expand Drilling Cycles changes nothing: it does not know the height to go back to. Not in the block of a drilling cycle."
     },
     {
       "code": "M201",
@@ -5442,9 +5447,19 @@
     },
     {
       "code": "M203",
+      "call": true,
       "review": "pending",
-      "label": "Tool breakage check, without a move",
-      "description": "Checks the tool for breakage where it stands. No other M code may stand in the block."
+      "label": "Tool breakage check by a subprogram",
+      "description": "Runs the subprogram P that checks the tool for breakage, and goes on after it returns. The subprogram brings its own moves, so the position after it is not known: write X, Y and Z again behind it. A user parameter of the machine can switch the check off, and the control then skips the block. Cutter compensation, rotation, scaling and mirroring have to be off. No other M code may stand in the block.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Number of the subprogram that checks the tool",
+          "min": 0,
+          "unit": "count",
+          "programNumber": "plain"
+        }
+      ]
     },
     {
       "code": "M211",

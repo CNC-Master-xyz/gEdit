@@ -552,9 +552,9 @@ describe('M codes that change more than a switch', () => {
     expect(param('M19', 'R')).toMatchObject({ unit: 'angle', min: -360, max: 360 });
   });
 
-  it('M410 and M411 take Z to its zero point, so Expand Drilling Cycles does not go back to the old height', () => {
-    // C p. 280.
-    expect(DB.codes.filter((e) => e.sets?.home).map((e) => e.code)).toEqual(['M410', 'M411']);
+  it('M410, M411 and M200 leave Z at a height the program does not say, so Expand Drilling Cycles does not go back to the old one', () => {
+    // C p. 280. No page of this control says where Z stands behind M200.
+    expect(DB.codes.filter((e) => e.sets?.home).map((e) => e.code)).toEqual(['M200', 'M410', 'M411']);
     for (const code of ['M410', 'M411']) {
       expect(entry(code).sets, code).toEqual({ home: ['Z'] });
       expect(entry(code).modal, code).toBeUndefined();
@@ -562,8 +562,16 @@ describe('M codes that change more than a switch', () => {
       expect(entry(code).call, code).toBeUndefined();
       expect(entry(code).description, code).toMatch(/without a new Z, Expand Drilling Cycles changes nothing/);
     }
-    // The manual of this control does not say where Z stands after M200: the text warns.
-    expect(entry('M200').description).toMatch(/does not say where Z stands afterwards.*write Z again/);
+    expect(entry('M200').sets).toEqual({ home: ['Z'] });
+    // The text claims no height: it says that nobody knows.
+    expect(entry('M200').description).toMatch(/does not say where Z stands afterwards.*write Z again.*without a new Z, Expand Drilling Cycles changes nothing/);
+    expect(entry('M201').sets).toBeUndefined();
+  });
+
+  it('M203 runs a subprogram like M98, so no position is known behind it', () => {
+    // Operation manual of the S500X1 and S700X1 (2005), p. 628.
+    expect(entry('M203')).toMatchObject({ call: true, params: [{ address: 'P', programNumber: 'plain' }] });
+    expect(entry('M203').description).toMatch(/subprogram P.*position after it is not known/);
   });
 
   it('says which two-digit M codes are only signals', () => {

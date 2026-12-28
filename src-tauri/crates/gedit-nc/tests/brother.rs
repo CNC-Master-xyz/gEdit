@@ -441,6 +441,54 @@ fn a_pallet_change_takes_z_to_its_zero_point() {
     assert_eq!(answer.findings().len(), 1, "{}", answer.messages());
 }
 
+/// `M200` checks the tool with a move of its own and a move back. No page of the CNC-C00 says
+/// where Z stands behind it (NC programming, 2013, p. 284-286: the name only); on the older
+/// control it goes to a height a parameter holds (TC-31A installation, 2006, p. 697-702). So the
+/// height above it is no level to go back to. `M203 P…` runs a subprogram like `M98`
+/// (S500X1/S700X1 operation, 2005, p. 628), and that leaves no axis known.
+#[test]
+fn a_tool_breakage_check_leaves_the_height_open() {
+    let program = |check: &'static str| {
+        vec![
+            "G90 G17 G54",
+            "G0 X0. Y0. Z20.",
+            check,
+            "M3 S1000",
+            "G98 G81 X10. Y5. Z-10. R2. F300.",
+            "G80",
+        ]
+    };
+    let brother = Brother::new();
+    for check in ["M200", "M203 P9000"] {
+        let refused = brother.expand(&program(check));
+        refused.refused(&["5 start-unknown"]);
+        for word in ["zero", "home", "reference", "machine"] {
+            assert!(!refused.messages().contains(word), "{check}: {word}");
+        }
+        let mut written = program(check);
+        written.insert(4, "G43 Z30. H1");
+        let answer = brother.expand(&written);
+        assert!(answer.text().contains(&"G0 Z30."), "{check}");
+    }
+    // Without the marks the expansion goes back to the height above the check.
+    let plain = Brother::new()
+        .entry("M200", "sets", Json::Null)
+        .entry("M203", "call", Json::Null)
+        .entry("M203", "params", Json::Null);
+    for check in ["M200", "M203 P9000"] {
+        let answer = plain.expand(&program(check));
+        assert!(answer.text().contains(&"G0 Z20."), "{check}");
+    }
+    // `M201` checks where the tool stands: nothing is lost.
+    let answer = brother.expand(&program("M201"));
+    assert!(answer.text().contains(&"G0 Z20."));
+
+    // A distance from an unknown height is not in the ranges, and Translate leaves it.
+    let program = ["G90 G17 G54", "G0 X0. Y0. Z20.", "M200", "G91 Z5.", "G90"];
+    let extents = brother.run("extents", "{}", &program);
+    assert_eq!(extents.findings(), ["4 incremental-start"]);
+}
+
 #[test]
 fn calls_behind_the_program_end_list_programs() {
     // Every program a variable can call stands behind `M30` as a call (C p. 253, note 2).

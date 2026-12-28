@@ -3051,9 +3051,10 @@ impl<'a> PathTracker<'a> {
         }
     }
 
-    /// The axes a code of the block takes to their zero point without a word for them
-    /// (`sets.home`: Brother `M410` turns the pallets and takes Z up first). Where that is in
-    /// the program's coordinates is not known.
+    /// The axes a code of the block moves to a place the program does not say, without a word for
+    /// them (`sets.home`: Brother `M410` turns the pallets and takes Z to its zero point first,
+    /// `M200` checks the tool with a move of its own). Where they stand in the program's
+    /// coordinates is not known.
     fn homed(&self, step: &Step<'a>) -> Vec<String> {
         step.entries
             .iter()
