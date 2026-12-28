@@ -103,7 +103,7 @@ The changelog rule:
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pushes to `main` and on every pull request:
+`.github/workflows/ci.yml` runs on every pull request and on every push to `dev` and `main`. A run on `dev` checks what two pull requests that are each green can break together; it leaves the debug bundle jobs out, and while merges come close together GitHub runs the newest of the waiting commits only, not each one. `gh run list --branch dev --workflow ci.yml --limit 5` shows the last runs.
 
 - **checks** (Linux, limit 20 minutes): type check, unit tests, slow tests, frontend build, license notices, versions, the docs link check (`scripts/check-docs-links.mjs`), the changelog check (`scripts/check-changelog.mjs`, which needs the whole history and the tags, so this job checks out with `fetch-depth: 0`), a scan of the built bundle for `eval`, `Function(…)` and the test hook, the list of licenses, a scan of the sources for NUL and control characters, the type check of the harness scripts, and `rustfmt --check` on the harness source.
 - **python** (limit 10 minutes): the demo-script tests (`tests.python.test_demo_scripts`) on **Python 3.12 and 3.9 on Linux** (3.9 is the oldest interpreter gEdit supports) and on **Python 3.12 on Windows**, where `python.rs` has its own branch. No `pip install`: a dependency would keep an NC programmer from running the demo scripts. The names of the legs are kept as they are, because a branch protection rule may name them.
