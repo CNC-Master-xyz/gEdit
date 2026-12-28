@@ -1595,7 +1595,11 @@ expression (Okuma `X=V1+2`, Sinumerik `X=R1`); a **code whose words are values**
 `G52`, `G10`, `CYCL DEF 7`, `TRANS`); a **count** reached through the arc centres; and a
 word whose reading **depends on the machine**; and a **value of a cycle** of a chosen address
 (the depths, allowances and taper of a Fanuc lathe cycle, which are not positions). A count
-still changes when its address is chosen without an axis or an arc centre (`K` of `G83`). A Sinumerik `Z=AC(3.25)` is an absolute
+still changes when its address is chosen without an axis or an arc centre (`K` of `G83`). A word
+that gEdit cannot tell from the name in front of it (the `Z5` of Okuma `X=DIA1Z5`, written
+without a blank) is left too, as a warning (`word-unread`), and so
+is a word behind a variable that the same block sets (`#1=5 G1 Z5.`, `V1=5 Z5.`, `R1=5 G1 Z5`): no
+manual says that the control reads both in one block. A Sinumerik `Z=AC(3.25)` is an absolute
 position and is moved; `Z=IC(2)` is an incremental distance and is left.
 
 A word that is no position of the chosen axis is never changed, whatever its letter. With the
@@ -1987,7 +1991,7 @@ Translate leaves the block as it is.
 | Translate | `axis-unwritten` | The shift moves an axis the program has not written before this block, so where a cut starts is not known. |
 | Rotate and mirror | `position-unknown` | gEdit does not know where the tool stands at the start of this block (an axis not written yet, a machine position, a calculation, a subprogram call, a pocket or a pattern of holes, a probe move, a repeat count of 0, a jump, a tilted plane) and the transform needs that point. A cut that starts from an axis the program has not written yet is the same case. |
 | All three | `unknown-code` | A code the database for this control does not know; it may change how the positions after it are read. |
-| All three | `word-unknown` | A word gEdit cannot place: it may be a position, an angle or a direction, and it would be left as written. Rotate and mirror also give it for the **tool direction** `I`, `J`, `K` under Fanuc `G43.5`, `G41.6` or `G42.6` (until `G49` or `G40`), in the block that writes the code and in the blocks it governs, when the component lies along an axis the operation moves and is not 0: the path would turn and the direction would not. Translate leaves the direction as written, as a shift does not change it. |
+| All three | `word-unknown` | A word gEdit cannot place: it may be a position, an angle or a direction, and it would be left as written. Rotate and mirror also give it for the **tool direction** `I`, `J`, `K` under Fanuc `G43.5`, `G41.6` or `G42.6` (until `G49` or `G40`), in the block that writes the code and in the blocks it governs, when the component lies along an axis the operation moves and is not 0: the path would turn and the direction would not. Translate leaves the direction as written, as a shift does not change it. It also stands for a position that is written without a blank behind the name of a variable (Okuma `X=DIA1Z5`), where gEdit cannot tell where the name ends: put a blank between the two. And for a word behind a variable that the same block sets (`#1=5 G1 Z5.`, Okuma `V1=5 Z5.`, Sinumerik `R1=5 G1 Z5`), because no manual says that the control reads both in one block: write the assignment in a block of its own. |
 
 **Selections**
 
@@ -2182,7 +2186,9 @@ the variables of the program (`#1=5`, `R1=SIN(R2)`, `Q1=5`). The `D1`, `G43 H1` 
 may be written again, when the block names no second one; behind `G53`, `G28` or `G30`, `G43 H1` is a new
 one. Behind anything else, such as an axis A, B, C, U, V or W, a `T`, another `D`, `H` or zero point, `G49`,
 `G20`, `G10`, `#5223=`, `M60` or a code gEdit does not know, the height is not known until a block writes Z
-again, and where the tool had been before no longer counts.
+again, and where the tool had been before no longer counts. The same holds behind a block with a word that
+runs on from the name of a variable (Okuma `F=DIA1T2`), and behind one with a Z behind a variable that it
+sets (`#1=5 G1 Z5.`).
 A `G28` or `G30` that names no axis is no way up.
 
 **Behind a new zero point** (`G54` to `G59`, `G54.1 P2`, `G154 P3`, `G52`, Okuma `G15 H2`, Sinumerik `G505`,

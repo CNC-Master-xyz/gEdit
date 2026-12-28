@@ -107,6 +107,14 @@ pub fn place(profile: &Json, tokens: &[Token]) -> Option<usize> {
         .map(|(from, _)| from)
 }
 
+/// Where the first mark itself stands, whatever the control: the `/` of `#1=5 /Z5.`, and no `/` of a
+/// division.
+pub fn slash(tokens: &[Token]) -> Option<usize> {
+    let (from, _) = mark(tokens)?;
+    let mut before = tokens[..from].iter();
+    before.rposition(|token| is_operator(token, "/"))
+}
+
 /// The codes behind a skip mark in the middle of the block.
 pub fn codes_behind(profile: &Json, tokens: &[Token]) -> BTreeSet<String> {
     match mark(tokens).filter(|_| possible(profile)) {
