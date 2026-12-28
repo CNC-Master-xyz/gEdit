@@ -256,6 +256,19 @@ describe('Renumber follows #ABORT into the whole file (5d-48)', () => {
     expect(bad.summary).toEqual({ key: 'ncNumbering.renumber.refused.numberTwiceAfter', params: { line: 9, text: 'N10 #ABORT N500' } });
     const good = run(renumber, apart.slice(4, 7), { start: 600 }, { firstLine: 5, document: apart });
     expect(good.lines).toEqual(['N600: G1 X1', 'N610 $IF P1<3 $GOTO N600', 'N620 #RET']);
+    // Its number may not stand twice in its own part either.
+    const part = ['%MAIN', 'N1 G1 X1', 'N2 #ABORT N1', 'M30'];
+    const twice = run(renumber, part.slice(3), { start: 1 }, { firstLine: 4, document: part });
+    expect(twice.lines).toEqual(['M30']);
+    expect(twice.summary).toEqual({ key: 'ncNumbering.renumber.refused.numberTwiceAfter', params: { line: 3, text: 'N2 #ABORT N1' } });
+    // A colon beside the plain number would take the #ABORT to another block.
+    const taken = ['%MAIN', 'N10 M3 S100', '#ABORT N10', 'N30: G1 X1', 'M30'];
+    const other = run(renumber, taken.slice(3), { start: 10 }, { firstLine: 4, document: taken });
+    expect(other.lines).toEqual(taken.slice(3));
+    expect(other.summary).toEqual({ key: 'ncNumbering.renumber.refused.numberTwiceAfter', params: { line: 3, text: '#ABORT N10' } });
+    // With its colon the target stays clear beside a plain number.
+    const colon = ['%MAIN', 'N1: G1 X1', 'N2 #ABORT N1', 'M30'];
+    expect(run(renumber, colon.slice(3), { start: 1 }, { firstLine: 4, document: colon }).lines).toEqual(['N1 M30']);
     // The block that gets the number is the #ABORT itself.
     const own = ['%L A', 'N10: G1 X1', 'N20 #RET', '%MAIN', 'N50: #ABORT N10', 'N60 G1 X5', 'N70 M30'];
     const same = run(renumber, own.slice(4, 5), { start: 10 }, { firstLine: 5, document: own });
