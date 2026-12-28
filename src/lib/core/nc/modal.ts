@@ -338,6 +338,8 @@ interface Inner {
   blockLower: boolean;
   /** The spindle whose speed is in force (`''` the plain `S`), and the one the program named as the main one, or null. */
   speedSpindle: string;
+  /** The spindles with a speed of the program, while it names no main one. */
+  speedNames: readonly string[];
   mainNamed: string | null;
   /** Rule 16: the last code of the block that owns words; it lasts to the end of the block. */
   blockOwner: Owner | null;
@@ -604,6 +606,7 @@ export class ModalInterpreter {
       units: { value: 'unknown', line: 0, assumed: false },
       feedUnits: null,
       speedSpindle: '',
+      speedNames: [],
       mainNamed: null,
       diameter: null,
       continued: false,
@@ -1410,6 +1413,19 @@ export class ModalInterpreter {
     return address === this.speedAddress ? '' : (numberedSpeed(token, this.speedAddress) ?? '');
   }
 
+  /**
+   * Whether a speed word of this spindle (`''`: the plain `S`) gives the speed in force. Which
+   * spindle is the main one at the start is a parameter of the machine (Fagor, 8065 programming
+   * manual, Ref. 1309, p. 115-117), so while the program names none, the speed is known only as
+   * long as one spindle alone has one.
+   */
+  private countsSpeed(spindle: string): boolean {
+    const s = this.s;
+    if (!this.namesSpindle || s.mainNamed !== null) return true;
+    if (!s.speedNames.includes(spindle)) s.speedNames = [...s.speedNames, spindle];
+    return s.speedNames.length === 1;
+  }
+
   /** The address words of the block: the feed, the speed and the clamp. */
   private applyWords(tokens: readonly NcToken[], line: number): void {
     const s = this.s;
@@ -1435,9 +1451,11 @@ export class ModalInterpreter {
       const spindle = this.namesSpindle ? this.spindleOf(token, address) : '';
       if (spindle !== '' || s.mainNamed !== null) {
         // The word is the speed in force where it is that of the main spindle; while the program
-        // has not named one, that of a numbered spindle counts only as long as no plain `S` does.
+        // has not named one, see `countsSpeed`. A clamp or a dwell of a numbered spindle counts as
+        // long as no plain `S` is in force.
         if (address.startsWith(this.speedAddress)) {
-          if (s.mainNamed !== null ? spindle !== s.mainNamed : s.speed !== null && s.speedSpindle === '') continue;
+          const noSpeed = s.block.fNotFeed || s.block.speedLimit || s.spindleAngle !== null;
+          if (s.mainNamed !== null ? spindle !== s.mainNamed : noSpeed && s.speed !== null && s.speedSpindle === '') continue;
           address = this.speedAddress;
         }
       }
@@ -1461,9 +1479,11 @@ export class ModalInterpreter {
         } else if (s.spindleAngle !== null) {
           // Okuma `G297`: the word is a position of the spindle, the speed in force stays.
           s.spindleAngle = { ...s.spindleAngle, position: seen(token, line).valueText };
-        } else {
+        } else if (this.countsSpeed(spindle)) {
           s.speed = seen(token, line);
           s.speedSpindle = spindle;
+        } else {
+          s.speed = null;
         }
       }
     }

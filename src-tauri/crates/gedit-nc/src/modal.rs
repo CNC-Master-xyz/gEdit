@@ -1549,6 +1549,8 @@ pub struct ModalInterpreter<'a> {
     /// The spindle whose speed is in force (empty: the plain `S`), and the one the program named
     /// as the main one.
     speed_spindle: String,
+    /// The spindles with a speed of the program, while it names no main one.
+    speed_names: BTreeSet<String>,
     main_named: Option<String>,
     /// The line whose code named it.
     main_named_line: i64,
@@ -1780,6 +1782,7 @@ impl<'a> ModalInterpreter<'a> {
             },
             feed_units: None,
             speed_spindle: String::new(),
+            speed_names: BTreeSet::new(),
             main_named: None,
             main_named_line: 0,
             diameter: None,
@@ -1924,6 +1927,7 @@ impl<'a> ModalInterpreter<'a> {
         self.basic_units = self.units.clone();
         self.feed_units = None;
         self.speed_spindle.clear();
+        self.speed_names.clear();
         self.main_named = None;
         if let Some(diameter) = one_of(modal.get("diameter"), &["on", "off", "absolute-only"]) {
             self.diameter = Some(Setting {
@@ -3336,6 +3340,18 @@ impl<'a> ModalInterpreter<'a> {
         found
     }
 
+    /// Whether a speed word of this spindle (empty: the plain `S`) gives the speed in force. Which
+    /// spindle is the main one at the start is a parameter of the machine (Fagor, 8065 programming
+    /// manual, Ref. 1309, p. 115-117), so while the program names none, the speed is known only as
+    /// long as one spindle alone has one.
+    fn counts_speed(&mut self, spindle: &str) -> bool {
+        if !self.names_spindle || self.main_named.is_some() {
+            return true;
+        }
+        self.speed_names.insert(spindle.to_string());
+        self.speed_names.len() == 1
+    }
+
     /// The address words of the block: the feed, the speed and the clamp.
     fn apply_words(&mut self, tokens: &[Token], line: i64) {
         let names = if self.names_spindle {
@@ -3387,11 +3403,13 @@ impl<'a> ModalInterpreter<'a> {
                 && address.starts_with(&self.speed_address)
             {
                 // The word is the speed in force where it is that of the main spindle; while the
-                // program has not named one, that of a numbered spindle counts only as long as
-                // no plain `S` does.
+                // program has not named one, see `counts_speed`. A clamp or a dwell of a numbered
+                // spindle counts as long as no plain `S` is in force.
+                let no_speed =
+                    self.block.f_not_feed || self.block.speed_limit || self.spindle_angle.is_some();
                 let other = match &self.main_named {
                     Some(main) => *main != spindle,
-                    None => self.speed.is_some() && self.speed_spindle.is_empty(),
+                    None => no_speed && self.speed.is_some() && self.speed_spindle.is_empty(),
                 };
                 if other {
                     continue;
@@ -3424,9 +3442,11 @@ impl<'a> ModalInterpreter<'a> {
                 } else if let Some((_, position)) = &mut self.spindle_angle {
                     // Okuma `G297`: the word is a position of the spindle, the speed stays.
                     *position = Some(word_seen(token, line).value_text);
-                } else {
+                } else if self.counts_speed(&spindle) {
                     self.speed = Some(word_seen(token, line));
                     self.speed_spindle = spindle;
+                } else {
+                    self.speed = None;
                 }
             }
         }
@@ -3955,6 +3975,14 @@ impl<'a> ModalInterpreter<'a> {
         self.feed_units
             .as_ref()
             .filter(|own| own.value != self.units.value)
+    }
+
+    /// The code in force that switched the units of the positions alone (Sinumerik `G70`, `G71`),
+    /// and its line: `F` is read in the units the machine is set up in.
+    pub fn positions_only(&self) -> Option<(&str, i64)> {
+        self.feed_units.as_ref()?;
+        self.group("units")
+            .map(|value| (value.code.as_str(), value.line))
     }
 
     /// The diameter mode (`on`, `off`, `absolute-only`), or `None` on a profile without one.

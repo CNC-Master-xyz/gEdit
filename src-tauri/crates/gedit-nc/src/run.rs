@@ -1276,6 +1276,39 @@ impl Findings<Finding> {
     }
 }
 
+/// A feed behind a Sinumerik `G70` or `G71` in a run without a machine: the control reads it in its
+/// basic system, a setting of the machine (840D sl/828D Grundlagen, 2013, p. 166-167), so its units
+/// are assumed.
+#[derive(Clone, Debug)]
+pub struct AssumedFeed {
+    /// `G70` or `G71`, and its line.
+    pub code: String,
+    pub code_line: i64,
+    /// The feed as written, and the units it was read in.
+    pub feed: String,
+    pub units: String,
+    pub per_rev: bool,
+}
+
+impl AssumedFeed {
+    /// The finding: `effect` says what is different on a machine in the other units (`{other}`).
+    pub fn text(&self, effect: &str) -> String {
+        let other = if self.units == "inch" { "mm" } else { "inch" };
+        let per = if self.per_rev { "rev" } else { "min" };
+        format!(
+            "{} (line {}) sets the units of the positions only: the control reads F in the units the \
+             machine is set up in. No machine is chosen, so gEdit assumes {units}: {feed} is read as \
+             {units}/{per}. On a machine that is set up in {other}, {effect}. To settle it, choose \
+             the machine of this program.",
+            self.code,
+            self.code_line,
+            units = self.units,
+            feed = self.feed,
+            effect = effect.replace("{other}", other),
+        )
+    }
+}
+
 /// How a command words its machine sentence: without a machine, with a machine that does not
 /// say how it reads numbers, and the reading it falls back to when the machine's own is not
 /// one of the known ones.

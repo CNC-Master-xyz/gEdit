@@ -282,6 +282,17 @@ describe('words that are values (P2 §7.16 #15, #94, #112)', () => {
     expect(last('sinumerik', ['S800', 'S[1]=950']).speed?.valueText).toBe('950');
   });
 
+  it('a second spindle with a speed leaves the speed in force not known until #MASTER names one (5d-51)', () => {
+    const speed = (...lines: string[]) => last('fagor-8065', lines).speed?.valueText ?? null;
+    expect(speed('S1=1500 M3.S1')).toBe('1500');
+    expect(speed('S1=1500 M3.S1', 'S2=300')).toBeNull();
+    expect(speed('S1=500 S2=900')).toBeNull();
+    expect(speed('S800', 'S1=1500')).toBeNull();
+    expect(speed('S1=1500', 'S2=300', '#MASTER S1', 'S1=1600', 'S2=400')).toBe('1600');
+    // A speed in a clamp or a dwell block is none of a second spindle.
+    expect(speed('S1=1500', 'G192 S3000')).toBe('1500');
+  });
+
   it('a call is the code of its identifier (CYCLE83 runs in its block)', () => {
     expect(last('sinumerik', ['CYCLE83(50,0,2,-25,,-5)']).block.cycle).not.toBeNull();
   });

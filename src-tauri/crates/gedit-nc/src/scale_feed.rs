@@ -294,6 +294,10 @@ struct Reading<'p> {
     units: String,
     /// mm or inch at power-on.
     basic_units: String,
+    /// The code in force that leaves a feed in [`Reading::basic_units`], and its line.
+    positions_only: Option<(String, i64)>,
+    /// The first feed compared with a limit in units that are assumed.
+    assumed_feed: Option<run::AssumedFeed>,
     cache: HashMap<(String, bool, String, String), Resolved>,
     /// The code whose `sets.feedUnit` is in force, and that unit.
     feed_code: Option<String>,
@@ -318,6 +322,8 @@ impl<'p> Reading<'p> {
             effective,
             basic_units: units.clone(),
             units,
+            positions_only: None,
+            assumed_feed: None,
             cache: HashMap::new(),
             feed_code: None,
             feed_code_unit: None,
@@ -337,16 +343,35 @@ impl<'p> Reading<'p> {
     /// Applies this block's `sets.units` (Fanuc `G20` / `G21`), AD-19 rule 1. Sinumerik `G70` and
     /// `G71` switch the positions alone and a feed is read in the basic system
     /// ([`crate::modal::ModalInterpreter::feed_units`]).
-    fn sets_units(&mut self, entries: &[&Json]) {
+    fn sets_units(&mut self, entries: &[&Json], line: i64) {
         for entry in entries {
             let sets = &self.entries.of(entry).sets;
             if let Some(units @ ("mm" | "inch")) = sets.text("units") {
-                self.units = if sets.text("unitsFor") == Some("positions") {
+                let positions = sets.text("unitsFor") == Some("positions");
+                let code = entry.get("code").as_str().unwrap_or("");
+                self.positions_only = positions.then(|| (code.to_string(), line));
+                self.units = if positions {
                     self.basic_units.clone()
                 } else {
                     units.to_string()
                 };
             }
+        }
+    }
+
+    /// Remembers the first feed a limit is compared with in units that are assumed.
+    fn note_assumed(&mut self, feed: &str, number_class: Option<&str>) {
+        if self.chosen || self.assumed_feed.is_some() {
+            return;
+        }
+        if let Some((code, code_line)) = &self.positions_only {
+            self.assumed_feed = Some(run::AssumedFeed {
+                code: code.clone(),
+                code_line: *code_line,
+                feed: feed.to_string(),
+                units: self.units.clone(),
+                per_rev: number_class == Some("feedPerRev"),
+            });
         }
     }
 
@@ -1657,7 +1682,10 @@ fn scale_token(
         } else {
             let (effective_text, readings) = reading.resolve(token, number_class.as_deref());
             match effective_text {
-                Some(text) => effective = Some(decimal(&text)?),
+                Some(text) => {
+                    effective = Some(decimal(&text)?);
+                    reading.note_assumed(word, number_class.as_deref());
+                }
                 None => {
                     let why = if readings.is_empty() {
                         "gEdit cannot say what this feed is worth here".to_string()
@@ -2064,7 +2092,7 @@ fn walk(
             flags.add(&tracker, line);
             reading.sets_feed_code(&line.entries);
             if params.has_limits {
-                reading.sets_units(&line.entries);
+                reading.sets_units(&line.entries, program.number(line.index));
             }
             motion = last_motion(codes, &line.entries, motion);
             // A cycle definition runs from its keyword to the end of its continuation lines.
@@ -2237,6 +2265,15 @@ fn walk(
                 count_text(counts.whole, "feed rate", None),
                 decimals
             ),
+        );
+    }
+    if let Some(assumed) = &reading.assumed_feed {
+        // The code can stand above the selection.
+        let effect = "the limits are compared with feeds in {other}";
+        findings.add_kept(
+            assumed.code_line.max(base_line),
+            "info",
+            assumed.text(effect),
         );
     }
 

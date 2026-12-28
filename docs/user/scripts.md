@@ -253,6 +253,9 @@ where the control counts feeds in steps although it reads positions in whole uni
 setting 162 on and setting 77 off, or a Fanuc lathe's feed per revolution while no machine is
 chosen): a fixed number of decimals does not add a point there.
 
+With a limit or a filter set and no machine chosen, the run says once that it assumed mm for the feeds behind a
+Sinumerik `G70` or `G71`: the control reads them in the units the machine is set up in.
+
 It leaves alone, and reports, the feeds it must not touch: **thread leads** (in a tapping
 or threading cycle the `F` carries a lead rather than a feed rate — the finding names the
 code of the block, so you can see which cycle it was) and feeds written as a variable
@@ -1230,6 +1233,11 @@ replaced by a typical one. Fill the machine's Motion data in once and the form i
 - A **drilling cycle** is timed move by move, the very moves [Expand Drilling Cycles](#expand-drilling-cycles)
   would write, so the estimate of a program and the estimate of its expansion agree. The two
   peck values and their units come from the form.
+
+**Sinumerik `G70` and `G71`** set the units of the positions only: the control reads `F` in the units the
+machine is set up in. With no machine chosen the estimate assumes mm for the feed and says so once, on the
+line of the `G70` or `G71`. If the machine is set up in inch, the times are different. Choose the machine to
+settle it. `G700` and `G710` set the units of the feed too, so they need no machine.
 
 **Not estimated.** A block the estimate cannot time is never guessed: it is counted with its
 line, in the table and as a finding. The kinds: a cycle the control works out the passes of

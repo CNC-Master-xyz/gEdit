@@ -1376,10 +1376,11 @@ Check these by hand.
   the call, so a finding on the moves below it can be wrong when the part starts the spindle.
 - **A drilling cycle that a called part switches off** (`G80` in the part) still counts as on behind the
   call.
-- **The state shown by the hover and the inspector.** `S1=1500` is shown as the speed while the program
-  has no plain `S` in force. After `#MASTER S2` only the words of that spindle count, and no speed is
-  shown until the next one. Which spindle is the main one at the start is a setting of the machine that
-  gEdit does not know.
+- **The speed shown by the hover and the inspector.** Which spindle is the main one at the start is a
+  setting of the machine that gEdit does not know. So `S1=1500` or a plain `S1500` is shown as the speed
+  as long as one spindle alone has a speed. As soon as a second one has (`S1=1500` and `S2=300`, or
+  `S800` and `S1=1500`), no speed is shown. After `#MASTER S2` only the words of that spindle count, and
+  no speed is shown until the next one.
 - **The spindle check** follows each spindle by its name. `M3` starts the spindle whose `S` stands in the
   block (`S1=1500 M3`), else the main one. `M5` and a tool change count for the spindle that turns, also
   when `M3.S1` started it. With two spindles that turn, a plain `M5` or a tool change stops one of them, and
