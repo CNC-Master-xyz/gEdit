@@ -541,6 +541,24 @@ fn a_corner_row_names_what_the_block_writes_and_nothing_else() {
             (7, "CHFR")
         ])
     );
+    // In small letters, and in a packed block.
+    assert_eq!(
+        corners(
+            "okuma-osp-mill",
+            concat!(
+                "G17 G90\nG0 X0 Y0 Z5\nG1 X10 chfc=2 F100\nG01X30CHFC=2\nX40CHFR1Y5\n",
+                "Y20 CHFC=V1 F50\nX50 CHFR=[V1+2]F60\nX60 Chfc = 1.5\nM2\n",
+            )
+        ),
+        rows(&[
+            (3, "chfc=2"),
+            (4, "CHFC=2"),
+            (5, "CHFR1"),
+            (6, "CHFC=V1"),
+            (7, "CHFR=[V1+2]"),
+            (8, "Chfc = 1.5"),
+        ])
+    );
     // `,R` and `,C` count in a feed move only: the control ignores them elsewhere.
     assert_eq!(
         corners(

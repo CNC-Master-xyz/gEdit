@@ -151,28 +151,46 @@ pub fn left_out(block: &Block) -> Option<String> {
     ))
 }
 
-/// The code `code` where the block writes it, with what is attached to it: `CHFC2`, `CHFC=2`.
+/// The code `code` where the block writes it, in large or small letters, with the value attached
+/// to it: `CHFC2`, `X30CHFC=2`, `CHFC = V1`.
 fn as_written(masked: &str, code: &str) -> Option<String> {
     let chars: Vec<char> = masked.chars().collect();
-    let name: Vec<char> = code.chars().collect();
-    let at = (0..chars.len()).find(|&i| {
-        chars[i..].starts_with(&name)
-            && (i == 0 || !chars[i - 1].is_alphanumeric())
-            && !chars.get(i + name.len()).is_some_and(|c| c.is_alphabetic())
-    })?;
-    let mut end = at + name.len();
-    // A value may stand apart from its equals sign.
-    while end < chars.len() {
-        let rest: String = chars[end..].iter().collect();
-        let next = rest.trim_start();
-        let joined = chars[end - 1] == '=' || next.starts_with('=');
-        if chars[end].is_whitespace() && !(joined && !next.is_empty()) {
-            break;
-        }
-        end += 1;
+    let letters = code.chars().count();
+    let is_code = |at: usize| {
+        let found = chars[at..].iter().zip(code.chars());
+        let same = found.filter(|(a, b)| a.eq_ignore_ascii_case(b)).count() == letters;
+        let joined = |c: Option<&char>| c.is_some_and(|c| c.is_alphabetic());
+        same && !joined(chars.get(at + letters)) && (at == 0 || !joined(chars.get(at - 1)))
+    };
+    let at = (0..chars.len()).find(|&at| is_code(at))?;
+    let blanks = |from: usize| (from..chars.len()).find(|&i| !chars[i].is_whitespace());
+    let mut end = at + letters;
+    let mut value = end;
+    if let Some(equals) = blanks(end).filter(|&i| chars[i] == '=') {
+        end = equals + 1;
+        value = blanks(end).unwrap_or(end);
     }
-    let found: String = chars[at..end].iter().collect();
-    Some(found.trim_end().to_string())
+    let run = |from: usize, of: &dyn Fn(char) -> bool| {
+        (from..chars.len())
+            .find(|&i| !of(chars[i]))
+            .unwrap_or(chars.len())
+    };
+    let mut to = run(value, &|c| c == '+' || c == '-');
+    if chars.get(to) == Some(&'[') {
+        to = (to..chars.len())
+            .find(|&i| chars[i] == ']')
+            .map_or(chars.len(), |i| i + 1);
+    } else {
+        if end > at + letters {
+            // A variable: only behind the equals sign, else it is the next word.
+            to = run(to, &|c| c.is_alphabetic());
+        }
+        to = run(to, &|c| c.is_ascii_digit() || c == '.');
+    }
+    if to > value {
+        end = to;
+    }
+    Some(chars[at..end].iter().collect())
 }
 
 /// Whether a plain letter with this motion code (a lathe's `G1`) is a rounding or a chamfer: one
