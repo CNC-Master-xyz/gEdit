@@ -3482,7 +3482,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         Trace {
             lift,
             rig,
-            optional: maybe || geom::may_not_run(step),
+            optional: maybe || geom::may_not_run(step) || height::may_only_wait(step),
             across,
             rapid: motion_in(step, tracker),
         }
@@ -3546,10 +3546,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let polar = step.polar.is_some() || step.arc.is_some();
         let plane = |read: &path::WordRead| PLANE.contains(&&*read.axis);
         let nowhere = step.kind == "machine" && step.reads.is_empty();
-        // `G4 X1.` is a dwell.
-        let mut codes = step.entries.iter().map(|(entry, _, _)| entry.get("code"));
-        let waits = !step.entries.is_empty() && codes.all(|code| code.as_str() == Some("G4"));
-        if polar || nowhere || (step.reads.iter().any(plane) && !waits) {
+        if polar || nowhere || (step.reads.iter().any(plane) && !height::only_waits(step)) {
             // At its hole a drilling cycle has the tool at the R point.
             let drills = step.cycle.is_some() && !height::only_stores(step, &self.tracker);
             let r = self.drill.r.clone();

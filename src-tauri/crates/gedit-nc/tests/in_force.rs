@@ -4493,3 +4493,179 @@ fn an_offset_that_is_in_force_already_keeps_the_height() {
     };
     both_change(OKUMA, &okuma("G15 H1"), (5, 6));
 }
+
+/// Only the time of a dwell keeps the point: every other X in the block of a `G4` is a move, and
+/// two times in one block are no time gEdit knows (5a-43).
+#[test]
+fn only_the_time_of_a_dwell_keeps_the_point() {
+    for (entry, between) in [
+        (OKUMA, "X40. G4 F1"),
+        (SINUMERIK, "X40 G4 F1"),
+        (SINUMERIK, "X=IC(10) G4 F1"),
+        (SINUMERIK, "G4 S3 X40"),
+        (MILL, "X40. G4 P500"),
+        (MILL, "X40. Y20. G4 P500"),
+        (MAZAK, "X40. Y20. G4 P500"),
+        (BROTHER, "X40. Y20. G4 P500"),
+        (HAAS, "X40. Y20. G4 P500"),
+        (HAAS, "G4 X1."),
+    ] {
+        let (lines, at) = cuts_again(entry, &[between]);
+        not_silent(entry, &lines, at);
+    }
+    for entry in [MILL, MAZAK, BROTHER] {
+        let (lines, at) = cuts_again(entry, &["G4 X1."]);
+        both_change(entry, &lines, at);
+    }
+}
+
+/// An `H` belongs to the length, unless the code of the zero point takes it (Okuma `G15 H1`)
+/// (5a-43).
+#[test]
+fn an_h_beside_a_zero_point_is_the_length_of_the_tool() {
+    let fanuc = |between: &[&'static str]| {
+        let head = ["G17 G90 G54 G0 X30. Y7.", "G43 H1 Z50.", "X30."];
+        let tail = ["G1 Z0. F100.", "G0 X60. Y9.", "M30"];
+        let first = head.len() + between.len() + 1;
+        ([&head[..], between, &tail].concat(), (first, first + 1))
+    };
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        let cut = ["G1 Z-5. F100.", "G0 Z50."];
+        let (lines, at) = fanuc(&[&cut[..], &["G54 H2"]].concat());
+        not_silent(entry, &lines, at);
+        let other = ["G54 H2", "G0 Z50.", "X30."];
+        let (lines, at) = fanuc(&[&other[..], &cut, &["G43 H1"]].concat());
+        not_silent(entry, &lines, at);
+        let (lines, at) = fanuc(&[&cut[..], &["G43 H1"]].concat());
+        both_change(entry, &lines, at);
+    }
+}
+
+/// Two numbers or two codes of one kind in a block: which one is in force behind it is a matter of
+/// the control (5a-43).
+#[test]
+fn two_offsets_in_one_block_are_not_known() {
+    let okuma = |between: &'static str| {
+        [
+            "G17 G90 G15 H1 G0 X30. Y7.",
+            "G56 H1 Z50.",
+            "X30.",
+            "G1 Z-5. F100",
+            "G0 Z50.",
+            between,
+            "G1 Z0. F100",
+            "G0 X60. Y9.",
+            "M02",
+        ]
+    };
+    both_change(OKUMA, &okuma("G56 H1"), (7, 8));
+    for between in ["G56 H2 G15 H1", "G56 H1 G53"] {
+        not_silent(OKUMA, &okuma(between), (7, 8));
+    }
+    let fanuc = |between: &'static str| {
+        [
+            "G17 G90 G54 G0 X30. Y7.",
+            "G43 H1 Z50.",
+            "X30.",
+            "G1 Z-5. F100.",
+            "G0 Z50.",
+            between,
+            "G1 Z0. F100.",
+            "G0 X60. Y9.",
+            "M30",
+        ]
+    };
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        for between in [
+            "G43 H1 G49",
+            "G49 G43 H1",
+            "G43 H2 H1",
+            "G43 H1 H2",
+            "G54 G55",
+        ] {
+            not_silent(entry, &fanuc(between), (7, 8));
+        }
+    }
+    let sinumerik = |between: &'static str| {
+        [
+            "G17 G90 G54 G0 X30 Y7 D1",
+            "Z50",
+            "X30",
+            "G1 Z-5 F100",
+            "G0 Z50",
+            between,
+            "G1 Z0 F100",
+            "G0 X60 Y9",
+            "M30",
+        ]
+    };
+    both_change(SINUMERIK, &sinumerik("G54 D1"), (7, 8));
+    for between in ["D2 D1", "D1 D2", "G54 G500"] {
+        not_silent(SINUMERIK, &sinumerik(between), (7, 8));
+    }
+}
+
+/// The R point of a cycle that runs counts in the units it was written in (5a-43).
+#[test]
+fn an_r_point_in_other_units_does_not_count() {
+    let lines = |between: &'static str| {
+        [
+            "G17 G21 G90 G54 G0 X30. Y7. Z50.",
+            "G98 G81 X30. Z-10. R-5. F100.",
+            between,
+            "G80",
+            "G1 Z-1. F10.",
+            "G0 X2. Y1.",
+            "M30",
+        ]
+    };
+    for entry in [MILL, MAZAK] {
+        not_silent(entry, &lines("G20 X1.5"), (5, 6));
+        both_change(entry, &lines("X40."), (5, 6));
+    }
+}
+
+/// `G53`, `G28` and `G30` take the length of the tool off, so `G43 H1` behind them moves the zero
+/// of Z again (5a-43).
+#[test]
+fn a_machine_position_takes_the_length_of_the_tool_off() {
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        for home in ["G53 G0 Z0.", "G28 Z0."] {
+            let lines = [
+                "G17 G90 G54 G0 X30. Y7.",
+                "G43 H1 Z50.",
+                home,
+                "G0 Z50.",
+                "X30. Y7.",
+                "G1 Z-5. F100.",
+                "G0 Z50.",
+                "G43 H1",
+                "G1 Z0. F100.",
+                "G0 X60. Y9.",
+                "M30",
+            ];
+            not_silent(entry, &lines, (9, 10));
+        }
+    }
+}
+
+/// Whether the tool goes down in the block of a dwell is not known, so the depth does not count
+/// (5a-43).
+#[test]
+fn a_depth_in_the_block_of_a_dwell_does_not_count() {
+    let lines = |down: &'static str| {
+        [
+            "G17 G90 G15 H1 G0 X31. Y7. Z50.",
+            "X30.",
+            down,
+            "G0 Z50.",
+            "G1 Z0. F100",
+            "G0 X60. Y9.",
+            "M02",
+        ]
+    };
+    both_change(OKUMA, &lines("G1 Z-5. F100"), (5, 6));
+    for down in ["G4 F1 Z-5.", "Z-5. G4 F1"] {
+        not_silent(OKUMA, &lines(down), (5, 6));
+    }
+}

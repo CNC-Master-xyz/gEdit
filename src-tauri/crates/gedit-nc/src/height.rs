@@ -209,6 +209,15 @@ pub fn lift_of(
     drill: &mut Drill,
     by: impl Fn() -> Option<Option<bool>>,
 ) -> (Lift, bool) {
+    // The R point above counts in the other units.
+    if drill.r.is_some()
+        && step
+            .entries
+            .iter()
+            .any(|(entry, _, _)| group_of(entry) == "units")
+    {
+        drill.r = None;
+    }
     if let Some(cycle) = step.cycle.as_deref().filter(|cycle| !cycle.is_empty()) {
         return cycle_lift(step, tracker, cycle, drill, by());
     }
@@ -310,7 +319,12 @@ pub struct Kept {
 impl Kept {
     /// Takes over what the block writes. `rig` is what [`rig_of`] says of it with these numbers.
     pub fn follow(&mut self, step: &Step, tracker: &PathTracker, rig: Rig) {
-        if rig == Rig::Same {
+        // `G53`, `G28` and `G30` take the length off, and only an `H` or `G43` brings it back (0i-F
+        // for mills, B-64604EN-2, PDF p. 146-147).
+        if step.kind == "machine" {
+            self.length = None;
+        }
+        if rig == Rig::Same && step.word("D").is_none() {
             return;
         }
         let mut entries = step.entries.iter().map(|(entry, _, _)| *entry);
@@ -318,54 +332,126 @@ impl Kept {
             *self = Kept::default();
             return;
         }
-        let sure = !geom::may_not_run(step);
+        let runs = !geom::may_not_run(step);
+        let written = numbers_in(step, tracker);
+        take_over(&mut self.edge, written.edge, runs);
+        take_over(&mut self.length, written.length, runs);
+        take_over(&mut self.zero, written.zero, runs);
         let mut entries = step.entries.iter().map(|(entry, _, _)| *entry);
         let tool = step.word("T").is_some()
             || entries.any(|entry| group_of(entry) == "tool" || triggers(code_of(entry), tracker));
         if tool {
-            (self.edge, self.length) = (None, None);
-        } else {
-            if step.word("D").is_some() {
-                self.edge = number_of(step, "D").filter(|_| sure);
-            }
-            let zero = step
-                .entries
-                .iter()
-                .any(|(entry, _, _)| group_of(entry) == "offset");
-            if writes_length(step) || (step.word("H").is_some() && !zero) {
-                self.length = length_in(step).filter(|_| sure);
-            }
+            self.edge = None;
         }
-        if let Some(zero) = geom::system_in(step, tracker) {
-            self.zero = zero.filter(|_| sure);
+        if tool || step.kind == "machine" {
+            self.length = None;
         }
     }
 
-    fn has_length(&self, step: &Step) -> bool {
-        self.length.is_some() && length_in(step) == self.length
-    }
-
-    fn has_zero(&self, step: &Step, tracker: &PathTracker) -> bool {
-        self.zero.is_some() && geom::system_in(step, tracker) == Some(self.zero.clone())
+    /// The numbers of this kind that the block writes are in force already.
+    fn has<T: PartialEq>(kept: &Option<T>, written: &Written<T>) -> bool {
+        kept.is_some() && written.as_ref() == Some(kept)
     }
 }
 
-/// A whole number that is not 0: `D0` and `H0` switch the offset off.
-fn number_of(step: &Step, address: &str) -> Option<Decimal> {
-    let number = lex::decimal_of(step.word(address)?.value.as_ref()?);
-    (number > Decimal::zero()).then_some(number)
+/// `None`: the block does not write it. `Some(None)`: it does, but the text does not say for sure
+/// what is in force behind it.
+type Written<T> = Option<Option<T>>;
+
+fn take_over<T: PartialEq>(kept: &mut Option<T>, written: Written<T>, runs: bool) {
+    if let Some(written) = written {
+        if runs || written != *kept {
+            *kept = written.filter(|_| runs);
+        }
+    }
 }
 
-fn writes_length(step: &Step) -> bool {
+/// The numbers a block writes.
+struct Numbers {
+    edge: Written<Decimal>,
+    /// The `H` alone, where it belongs to the length.
+    h: Written<Decimal>,
+    length: Written<(String, Decimal)>,
+    zero: Written<String>,
+}
+
+/// What the block writes of the numbers in [`Kept`]. Sure is only one code with one number: which
+/// of two is in force behind the block is a matter of the control.
+fn numbers_in(step: &Step, tracker: &PathTracker) -> Numbers {
+    let of_group = |group: &str| {
+        let entries = step.entries.iter().map(|(entry, _, _)| *entry);
+        let entries = entries.filter(|entry| group_of(entry) == group);
+        entries.collect::<Vec<&Json>>()
+    };
+    let words = |address: &str| {
+        let is = |token: &&Token| {
+            let written = token.address.as_deref();
+            written.is_some_and(|written| written.eq_ignore_ascii_case(address))
+        };
+        step.tokens.iter().filter(is).count()
+    };
+    let has = |entry: &Json, address: &str| {
+        let mut params = geom::params(entry).into_iter();
+        params.any(|param| param.get("address").as_str() == Some(address))
+    };
+    let (zeros, lengths) = (of_group("offset"), of_group("lengthComp"));
+    let one = zeros.len() + lengths.len() <= 1 && words("D") <= 1 && words("H") <= 1;
+    let number = |address: &str| {
+        let number = lex::decimal_of(step.word(address)?.value.as_ref()?);
+        // `D0` and `H0` switch the offset off.
+        (one && number > Decimal::zero()).then_some(number)
+    };
+    // The work offset of an Okuma: `G15 H1`.
+    let of_zero = zeros.iter().any(|entry| has(entry, "H"));
+    let h = (words("H") > 0 && !of_zero).then(|| number("H"));
+    let length = || {
+        let code = lengths.first()?;
+        // `G43.4 H1 P2`: the code says more than a number.
+        let plain = geom::params(code).into_iter().all(|param| {
+            let address = param.get("address").as_str().unwrap_or("");
+            ["X", "Y", "Z", "H"].contains(&address) || words(address) == 0
+        });
+        let number = number("H").filter(|_| plain)?;
+        Some((code_of(code).to_string(), number))
+    };
+    let zero = || {
+        let code = zeros.first().filter(|_| one)?;
+        let mut params = geom::params(code).into_iter();
+        let twice = params.any(|param| words(param.get("address").as_str().unwrap_or("")) > 1);
+        geom::system_in(step, tracker)?.filter(|_| !twice)
+    };
+    Numbers {
+        edge: (words("D") > 0).then(|| number("D")),
+        length: (!lengths.is_empty() || h.is_some()).then(length),
+        h,
+        zero: (!zeros.is_empty()).then(zero),
+    }
+}
+
+/// `G4 F1 Z-5.`: no manual says whether the tool moves in the block of a dwell.
+pub fn may_only_wait(step: &Step) -> bool {
+    writes(step, "G4") && step.reads.iter().any(|read| read.axis == "Z")
+}
+
+/// `G4 X1.`: each X and Y of the block is the time of a dwell.
+pub fn only_waits(step: &Step) -> bool {
+    let is_time = |entry: &Json, address: &str| {
+        let mut params = geom::params(entry).into_iter();
+        code_of(entry) == "G4"
+            && modal::axis_words_of(entry) == Some("data")
+            && params.any(|param| param.get("address").as_str() == Some(address))
+    };
+    let mut words = (0..step.tokens.len()).filter(|at| {
+        let token = &step.tokens[*at];
+        token.kind == Kind::Word && !step.code_ids.contains(at) && !is_silent(token)
+    });
+    // One time and no other word: `X40. G4 P500` can be a move.
+    let (Some(time), None) = (words.next(), words.next()) else {
+        return false;
+    };
+    let address = step.tokens[time].address.as_deref().unwrap_or("");
     let mut entries = step.entries.iter();
-    entries.any(|(entry, _, _)| entry.get("group").as_str() == Some("lengthComp"))
-}
-
-/// `G43 H1`.
-fn length_in(step: &Step) -> Option<(String, Decimal)> {
-    let mut entries = step.entries.iter().map(|(entry, _, _)| *entry);
-    let code = entries.find(|entry| entry.get("group").as_str() == Some("lengthComp"))?;
-    Some((code_of(code).to_string(), number_of(step, "H")?))
+    !step.entries.is_empty() && entries.all(|(entry, _, _)| is_time(entry, address))
 }
 
 /// `R2=SIN(R1)`: the block is written like a call, but it only calculates.
@@ -520,16 +606,16 @@ fn stays(at: usize, step: &Step, tracker: &PathTracker, kept: Option<&Kept>) -> 
     let (Some(kept), Some(address)) = (kept, step.tokens[at].address.as_deref()) else {
         return false;
     };
-    let zero = || {
-        let mut entries = step.entries.iter();
-        entries.any(|(entry, _, _)| entry.get("group").as_str() == Some("offset"))
-    };
+    let written = || numbers_in(step, tracker);
     match address {
-        "D" => kept.edge.is_some() && number_of(step, "D") == kept.edge,
-        "H" if zero() => kept.has_zero(step, tracker),
+        "D" => Kept::has(&kept.edge, &written().edge),
         "H" => {
-            let number = kept.length.as_ref().map(|(_, number)| number);
-            number.is_some() && number_of(step, "H").as_ref() == number
+            let number = kept.length.as_ref().map(|(_, number)| number.clone());
+            let written = written();
+            match written.h {
+                Some(_) => Kept::has(&number, &written.h),
+                None => Kept::has(&kept.zero, &written.zero),
+            }
         }
         _ => false,
     }
@@ -556,10 +642,13 @@ fn rig_of_code(
     if flow.is_some_and(|flow| FLOWS.contains(&flow)) {
         return Rig::Same;
     }
+    let is_kept = |same: &dyn Fn(&Kept, &Numbers) -> bool| {
+        kept.is_some_and(|kept| same(kept, &numbers_in(step, tracker)))
+    };
     let known = match entry.get("group").as_str().unwrap_or("") {
         "tool" if only_names_a_tool(step, tracker) => return Rig::New,
-        "lengthComp" if kept.is_some_and(|kept| kept.has_length(step)) => true,
-        "offset" if kept.is_some_and(|kept| kept.has_zero(step, tracker)) => true,
+        "lengthComp" if is_kept(&|kept, written| Kept::has(&kept.length, &written.length)) => true,
+        "offset" if is_kept(&|kept, written| Kept::has(&kept.zero, &written.zero)) => true,
         "units" | "lengthComp" | "offset" => return Rig::New,
         "macro" if FUNCTIONS.contains(&code) => true,
         // `Q1 = LN Q2` is the logarithm, no move.
