@@ -36,6 +36,11 @@ const param = (code: string, address: string) => entry(code).params?.find((p) =>
 const DRILLING = ['G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G85', 'G86', 'G87', 'G89'];
 /** The table names them; the manual does not give their words. */
 const NAMED_CYCLES = ['G79', 'G88', 'G272', 'G273', 'G274', 'G281', 'G282', 'G283', 'G284', 'G336', 'G337'];
+/** The macros of the machine builder that run after every move, and those that run once. */
+const BUILDER_MODIN = Array.from({ length: 49 }, (_, i) => `G${301 + i}`).filter((code) => code !== 'G336' && code !== 'G337');
+const BUILDER_CALL = Array.from({ length: 50 }, (_, i) => `G${350 + i}`);
+/** The macros a setting of the machine makes run once or after every move. */
+const SWITCH_MACROS = Array.from({ length: 80 }, (_, i) => `G${501 + i}`);
 const PATTERNS = ['LAA', 'GRDX', 'GRDY', 'DGRDX', 'DGRDY', 'SQRX', 'SQRY', 'BHC', 'ARC'];
 /** Undescribed too: a cycle without described words, so its blocks are refused. */
 const THREADS = ['G33', 'G178', 'G179'];
@@ -63,7 +68,7 @@ describe('the file', () => {
   });
 
   it('leaves out what the manual contradicts itself on, prints twice alike or leaves to the machine builder', () => {
-    for (const code of ['M46', 'M47', 'M138', 'M139', 'M140', 'M141', 'M235', 'M236', 'M237', 'M238', 'M239', 'M326', 'M327', 'M181', 'M211', 'M254', 'M311', 'M396', 'G301', 'G350', 'G442', 'G501']) {
+    for (const code of ['M46', 'M47', 'M138', 'M139', 'M140', 'M141', 'M235', 'M236', 'M237', 'M238', 'M239', 'M326', 'M327', 'M181', 'M211', 'M254', 'M311', 'M396', 'G442']) {
       expect(lookupCode(db, code), code).toBeNull();
     }
   });
@@ -237,14 +242,47 @@ describe('blocks the commands would have changed wrongly (second reading; each p
     expect(param('MODIN', 'O')?.programNumber).toBe('plain');
     expect([entry('MODOUT').modal, entry('MODOUT').group]).toEqual([true, modin.group]);
     const macros = Array.from({ length: 10 }, (_, i) => `G${101 + i}`);
-    expect(codesWith((e) => e.sets?.callAfterMoves === 'on')).toEqual([...macros, 'MODIN', 'CALIN']);
+    expect(codesWith((e) => e.sets?.callAfterMoves === 'on')).toEqual([...macros, ...BUILDER_MODIN, ...SWITCH_MACROS, 'MODIN', 'CALIN']);
     expect(codesWith((e) => e.sets?.callAfterMoves === 'off')).toEqual(['G100', 'G300', 'MODOUT', 'CALOUT']);
-    // A code ends the last call of its own group: G300 ends none, its G301 to G349 are not known.
+    // A code ends the last call of its own group: G300 those of the builder, G100 those of the user.
     const groups = (codes: string[]) => [...new Set(codes.map((c) => entry(c).group))];
     expect(groups([...macros, 'G100'])).toEqual(['macro']);
+    expect(groups([...BUILDER_MODIN, 'G300'])).toEqual(['builderMacro']);
     expect(groups(['MODIN', 'MODOUT', 'CALIN', 'CALOUT'])).toEqual(['subprogram']);
-    expect(entry('G300').group).toBeUndefined();
     expect([frames('macro'), frames('subprogram')]).toEqual([{ open: [], close: [] }, { open: [], close: [] }]);
+  });
+
+  it('5d-01: G301 to G399 call programs of the machine builder, and the entries say that nobody described them', () => {
+    // 11-195, 05-176: G301 to G349 work like MODIN until G300, G350 to G399 like CALL. The table
+    // (11-277) gives G336 and G337 to a circle cycle.
+    for (const code of [...BUILDER_MODIN, ...BUILDER_CALL]) {
+      const e = entry(code);
+      expect([e.wordsAreData, e.call, e.ratesFor], code).toEqual([true, true, 'macro']);
+      expect(e.modal === true, code).toBe(BUILDER_MODIN.includes(code));
+      expect(e.params, code).toBeUndefined();
+      expect(e.description, code).toContain('the control manual does not describe it');
+      // The page asks for a block of its own for the M codes only.
+      expect(e.alone, code).toBeUndefined();
+    }
+    expect(BUILDER_MODIN).toHaveLength(47);
+    expect(BUILDER_CALL).toHaveLength(50);
+    for (const code of ['G336', 'G337']) expect(entry(code).group, code).toBe('cycle');
+    // Every address but G, M, N and O hands over a value: S, F and T too.
+    expect(codesWith((e) => e.ratesFor === 'macro')).toEqual([...Array.from({ length: 20 }, (_, i) => `G${101 + i}`), ...BUILDER_MODIN, ...BUILDER_CALL, ...SWITCH_MACROS]);
+  });
+
+  it('5h-17: G501 to G580 count as running after every move, because the manual leaves the kind and the end open', () => {
+    // 11-277 has one line for them: a macro that changes between MODIN and CALL, in a group of its own.
+    // No page names a code that ends one, so no code of the file does: neither G100 nor G300 nor MODOUT.
+    for (const code of SWITCH_MACROS) {
+      const e = entry(code);
+      expect([e.wordsAreData, e.call, e.ratesFor, e.modal, e.sets?.callAfterMoves], code).toEqual([true, true, 'macro', true, 'on']);
+      expect([e.params, e.alone, e.review], code).toEqual([undefined, undefined, 'pending']);
+      expect(e.description, code).toMatch(/run it once, like CALL, or after every following move, like MODIN/);
+      expect(e.description, code).toContain('The control manual does not say which program');
+    }
+    expect(SWITCH_MACROS.at(-1)).toBe('G580');
+    expect(codesWith((e) => e.group === entry('G501').group)).toEqual(SWITCH_MACROS);
   });
 
   it('B12: S is a position of the spindle from G297 to G296, and no speed', () => {
@@ -304,7 +342,7 @@ describe('what the pages say (second reading, sections B to E)', () => {
     expect(text('G11')).toContain('without P it turns nothing');
   });
 
-  it('7, 8: G300, G143 and G256 stay on, each apart from the groups the hover names', () => {
+  it('7, 8: G300, G143 and G256 stay on, each apart from the other codes that end alone and the user macros', () => {
     const groups = ['G143', 'G256', 'G300'].map((code) => entry(code).group);
     expect(['G143', 'G256', 'G300'].map((code) => entry(code).modal)).toEqual([true, true, true]);
     for (const group of groups) expect(['nonmodal', 'macro']).not.toContain(group);

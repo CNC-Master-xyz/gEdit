@@ -2226,7 +2226,7 @@ exports[`generateGrammar > okuma-osp: is stable 1`] = `
         ],
       ],
       [
-        "(?:PSELECT|MODOUT|CLEAR|MODIN|WRITE|CALL|DRAW|GOTO|NOEX|READ|TLID|AND|END|EOR|GET|NOT|PUT|RTS|EQ|GE|GT|IF|LE|LT|NE|OR)(?![A-Za-z])",
+        "(?:DEF\\s+WORKF|DEF\\s+WORK|PSELECT|MODOUT|PAINTI|PAINTP|PAINTS|PAINTT|CLEAR|MODIN|PAINT|PP\\s+CU|PP\\s+LC|PP\\s+RC|PS\\s+CU|PS\\s+LC|PS\\s+LL|PS\\s+LU|PS\\s+RC|PS\\s+RL|PS\\s+RU|PT\\s+LF|PT\\s+LS|PT\\s+SD|PT\\s+SS|WRITE|CALL|DRAW|GOTO|NOEX|READ|TLID|AND|END|EOR|GET|NOT|PUT|RTS|EQ|GE|GT|IF|LE|LT|NE|OR)(?![A-Za-z])",
         "keyword",
       ],
       [
@@ -2306,7 +2306,7 @@ exports[`generateGrammar > okuma-osp: is stable 1`] = `
         "spindle",
       ],
       [
-        "(?:MGS|MTM|MTS|TDG|TSG|DA|HP|MG|MT|OG|SA|SB|TC|TD|TG|TL|TS|A|B|D|E|H|J|L|O|P|Q|R|U|W)\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)",
+        "(?:MGS|MTM|MTS|TDG|TDS|TSG|BA|BT|DA|HP|LD|LK|MG|MT|OF|OG|OS|SA|SB|TC|TD|TG|TL|TP|TS|A|B|D|E|H|J|L|O|P|Q|R|U|W)\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)",
         "number",
       ],
       [
