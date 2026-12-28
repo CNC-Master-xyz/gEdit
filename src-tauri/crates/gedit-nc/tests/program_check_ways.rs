@@ -912,26 +912,62 @@ fn an_okuma_loop_is_judged_as_written() {
     }
 }
 
-/// `L3,0` runs the part once, `L3,1` twice.
+/// `L3` and `L3,0` run the part once, `L3,1` twice: only then the `M05` behind the cut of the part
+/// comes to that cut again.
 #[test]
 fn a_part_that_runs_once_is_not_entered_with_what_it_left() {
-    let program = |call: &'static str| {
-        [
+    let of = |call: &str| {
+        let program = [
             "%T G71 *",
             "T1 G17 S1000 *",
             "M03 *",
+            "L2,0 *",
             call,
             "M30 *",
+            "G98 L2 *",
+            "G01 X+9 F100 *",
+            "M05 *",
+            "%WECHSEL *",
+            "G01 X+10 F100 *",
+            "G98 L0 *",
             "G98 L3 *",
             "G01 X+13 F100 *",
             "M05 *",
             "G98 L0 *",
             "N99999999 %T G71 *",
-        ]
+        ];
+        spindle("heidenhain-iso", &program)
     };
-    let of = |call| spindle("heidenhain-iso", &program(call));
     assert_eq!(of("L3,0 *"), NONE);
     assert_eq!(of("L3 *"), NONE);
+    assert_eq!(of("L3,1 *"), ["14 spindleOff"]);
+    assert_eq!(of("L3,Q1 *"), ["14 spindleOff"]);
+}
+
+/// `RETB` and a target put together in the block lead to a block of the caller nobody reads here.
+#[test]
+fn a_return_to_a_block_that_is_not_read_keeps_the_finding() {
+    for back in [
+        "RET(\"ZIEL1\")",
+        "RETB(\"ZIEL1\")",
+        "RET(\"ZIEL\"<<R1)",
+        "RET(\"ZIEL\" << R1)",
+    ] {
+        let program = [
+            "%_N_A_MPF",
+            "S1000 M3",
+            "SUB1",
+            "G0 X3",
+            "M30",
+            "ZIEL1: M5",
+            "G1 X20 F100",
+            "M30",
+            "%_N_SUB1_SPF",
+            "G0 X1",
+            back,
+        ];
+        assert_eq!(spindle(SINUMERIK, &program), ["7 spindleOff"], "{back}");
+    }
 }
 
 /// A program nothing else comes to runs when it is chosen.
