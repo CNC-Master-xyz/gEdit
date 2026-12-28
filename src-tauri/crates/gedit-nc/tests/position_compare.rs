@@ -30,11 +30,12 @@
 //! | `COMPARE_FAMILIES` | The shapes beside plain contours: `zero,retract,cycles,skip,jumps,loops,calls,frame,inc,arcs,vars,rotary` (all; `plain` for none) |
 //! | `COMPARE_COMMANDS` | Of `tx,ty,tz,mx,my,mz,r90,r37,ax,az` (all) |
 //! | `COMPARE_SHRINK` | So many wrong runs per dialect, command and cause are made short (2) |
-//! | `COMPARE_SHOW` | One id (`fanuc:17:r90:3-6`): print this run and end |
+//! | `COMPARE_SHOW` | One run per line, by its id (`fanuc:17:r90:3-6`) or with a program of your own (`fanuc:r90:G17 G90 G0 X5. Y5. \| [G0 X9.] \| M30`): print it and end |
 //!
 //! The classes: `refused` (nothing changed, with a reason), `unchanged` (nothing to do), `left`
 //! (changed, with blocks left and listed), `right`, `warned` (the path is not the wanted one, and a
-//! finding says so), `wrong` (the same without a word), `panic`.
+//! finding says so), `behind` (the selection is right, but a move behind it starts from its end, which
+//! has moved, and nothing says so), `wrong` (the selection is not right, without a word), `panic`.
 //!
 //! What the simulator does not know: tool radius compensation, planes other than G17 (G18 on a
 //! lathe), units, scaling and mirror codes, polar and FK moves, `G66`, lathe cycles, the setting of
@@ -728,7 +729,15 @@ fn read(d: D, lines: &[String]) -> Option<Vec<Line>> {
         }
     };
     let mut open = 0i32;
+    let mut ended = true;
     for line in &out {
+        // A program that runs into the next one is no program.
+        if line.head.is_some() && !ended {
+            return None;
+        }
+        ended = matches!(line.flow, Flow::End | Flow::Return)
+            && line.skip.is_none()
+            && line.cond.is_none();
         open += match line.flow {
             Flow::While | Flow::For(..) => 1,
             Flow::EndWhile | Flow::EndFor => -1,
@@ -780,7 +789,8 @@ struct Step {
     turned: bool,
     rotary: bool,
     centre: Option<[f64; 2]>,
-    radius: Option<f64>,
+    /// An arc without a radius and a centre: the control stops with an alarm.
+    alarm: bool,
     /// The levels of a drilling cycle, and whether they are positions.
     levels: Vec<f64>,
     absolute_levels: bool,
@@ -1108,7 +1118,7 @@ fn run_block(
         turned: s.turn.is_some() || s.polar,
         rotary: s.b != 0.0,
         centre: None,
-        radius: None,
+        alarm: false,
         levels: Vec::new(),
         absolute_levels: false,
     };
@@ -1298,17 +1308,25 @@ fn run_block(
     if wrote.iter().any(|w| *w) {
         s.at = target;
         s.tag = tag;
-        let mut moved = step(s, Kind::Move(s.motion));
+        // A move to a machine position is a retract.
+        let kind = match line.machine {
+            true => Kind::Home,
+            false => Kind::Move(s.motion),
+        };
+        let mut moved = step(s, kind);
         moved.wrote = wrote;
         moved.distance = distance;
         if let Motion::Arc(clockwise) = s.motion {
             let start = s.back_in(from);
-            moved.radius = line.r;
+            let chord = (to[0] - start[0]).hypot(to[1] - start[1]);
             moved.centre = match (line.r, line.ij, s.pole) {
+                (Some(r), _, _) if chord < 1e-6 || chord > 2.0 * r.abs() => None,
                 (Some(r), _, _) => Some(centre_of(start, to, r, clockwise)),
                 (_, [None, None], Some(pole)) => Some(pole),
+                (_, [None, None], None) => None,
                 (_, [i, j], _) => Some([start[0] + i.unwrap_or(0.0), start[1] + j.unwrap_or(0.0)]),
             };
+            moved.alarm = moved.centre.is_none() && line.r.is_none() && d != D::OkumaT;
             moved.centre = moved.centre.map(|c| [c[0] + base[0], c[1] + base[1]]);
         }
         steps.push(moved);
@@ -1603,7 +1621,9 @@ fn judge(seen: &Seen, old: &[Step], new: &[Step], misses: &mut Vec<Miss>, notes:
             continue;
         }
         let edited = seen.before[o.line] != seen.after[o.line];
-        if selected && (o.turned || o.rotary) {
+        // Along Y the way is the same with a table that turns about it.
+        let along_y = matches!(seen.change, Change::Shift([0.0, _, 0.0]));
+        if selected && (o.turned || (o.rotary && !along_y)) {
             if edited {
                 miss(if o.turned { "frame" } else { "rotary" }, o, n);
             }
@@ -1626,7 +1646,7 @@ fn judge(seen: &Seen, old: &[Step], new: &[Step], misses: &mut Vec<Miss>, notes:
         let down = n.to[2] < n.from[2] - 1e-9 && height_known;
         let feed = matches!(o.kind, Kind::Move(Motion::Feed | Motion::Arc(_)));
         let drill = o.kind == Kind::Drill;
-        let plane = bad[0] || bad[1];
+        let plane = bad[0] || bad[1] || (bad[2] && !mill);
         if selected {
             if plane && along_z && !drill && !bad[2] {
                 if feed && down {
@@ -1706,7 +1726,8 @@ fn judge(seen: &Seen, old: &[Step], new: &[Step], misses: &mut Vec<Miss>, notes:
                 miss("arc-side", o, n);
                 continue;
             }
-            if let (Some(c), Some(m), true) = (o.centre, n.centre, mill) {
+            let known = o.from_tag[0] != Tag::Unknown && o.from_tag[1] != Tag::Unknown;
+            if let (Some(c), Some(m), true) = (o.centre, n.centre, mill && known) {
                 let centre = [c[0], c[1], o.base[2]];
                 let centre = match selected {
                     true => seen.change.wanted(centre, [Tag::Program; 3], o.base),
@@ -1991,7 +2012,11 @@ fn judge_run(
                 || (said("shift-above") && verdict.says.contains("leaves open"))
         }
     };
-    let loud = misses.iter().find(|miss| !named(miss));
+    // A fault in the selection counts before one behind it.
+    let mut open: Vec<&Miss> = misses.iter().filter(|miss| !named(miss)).collect();
+    open.sort_by_key(|miss| miss.cause.starts_with("behind"));
+    let loud = open.first().copied();
+    let behind = loud.is_some_and(|miss| miss.cause.starts_with("behind"));
     let note = loud.or(misses.first()).or(notes.first());
     if let Some(miss) = note {
         verdict.cause = miss.cause.to_string();
@@ -2008,6 +2033,8 @@ fn judge_run(
             Some(_) => "wrong",
             None => "unchanged",
         }
+    } else if behind {
+        "behind"
     } else if loud.is_some() {
         "wrong"
     } else if !misses.is_empty() {
@@ -2077,8 +2104,11 @@ impl Case {
             let path = simulate(d, &program, &env);
             (env, path)
         });
-        let paths = paths.collect();
-        Some(Case { lines, paths })
+        let paths: Vec<(Env, Vec<Step>)> = paths.collect();
+        let alarm = paths
+            .iter()
+            .any(|(_, path)| path.iter().any(|step| step.alarm));
+        (!alarm).then_some(Case { lines, paths })
     }
 }
 
@@ -3079,6 +3109,10 @@ fn span(selection: Option<(usize, usize)>) -> String {
     selection.map_or("all".to_string(), |(from, to)| format!("{from}-{to}"))
 }
 
+fn bad(class: &str) -> bool {
+    matches!(class, "wrong" | "behind")
+}
+
 /// Takes lines out of a wrong run as long as it stays wrong for the same cause.
 fn shrink(
     bench: &mut Bench,
@@ -3119,13 +3153,30 @@ fn shrink(
                     continue;
                 };
                 let answer = bench.run(command, &case, part);
-                if answer.class == "wrong" && answer.cause == cause {
+                if bad(answer.class) && answer.cause == cause {
                     (lines, selection, verdict) = (fewer, part, answer);
                     again = true;
                     break;
                 }
             }
             at = at.min(lines.len() + 1) - 1;
+        }
+        // Words, where no line can go any more.
+        for at in 0..if again { 0 } else { lines.len() } {
+            let mut word = 0;
+            while word < lines[at].split(' ').count() && lines[at].contains(' ') {
+                let mut words: Vec<&str> = lines[at].split(' ').collect();
+                words.remove(word);
+                let mut fewer = lines.clone();
+                fewer[at] = words.join(" ");
+                let answer = Case::new(bench.d, fewer.clone())
+                    .map(|case| bench.run(command, &case, selection))
+                    .filter(|answer| bad(answer.class) && answer.cause == cause);
+                match answer {
+                    Some(answer) => (lines, verdict) = (fewer, answer),
+                    None => word += 1,
+                }
+            }
         }
         // A shorter selection too.
         while let Some((from, to)) = selection.filter(|(from, to)| from < to) {
@@ -3134,7 +3185,7 @@ fn shrink(
                 .into_iter()
                 .find_map(|part| {
                     let answer = bench.run(command, &case, Some(part));
-                    (answer.class == "wrong" && answer.cause == cause).then_some((part, answer))
+                    (bad(answer.class) && answer.cause == cause).then_some((part, answer))
                 });
             let Some((part, answer)) = shorter else {
                 break;
@@ -3182,19 +3233,52 @@ where
         .collect()
 }
 
+/// `fanuc:17:r90:3-6` of the generator, or `fanuc:r90:O1 | [G0 X5. | X3.] | M30`.
 fn show(id: &str, families: &[&'static str]) {
-    let parts: Vec<&str> = id.split(':').collect();
+    let parts: Vec<&str> = id.splitn(4, ':').collect();
     let d = D::named(parts[0]);
-    let seed: u64 = parts[1].parse().expect("a seed");
-    let (lines, shapes, _) = generate(d, seed, families);
-    let selection = parts[3].split_once('-');
-    let selection =
-        selection.map(|(a, b)| (a.parse().expect("a line"), b.parse().expect("a line")));
+    let own = COMMANDS.contains(&parts[1]);
+    let seed: u64 = if own {
+        1
+    } else {
+        parts[1].parse().expect("a seed")
+    };
+    let (lines, shapes, selection) = if own {
+        let text = id.splitn(3, ':').nth(2).expect("a program");
+        let lines: Vec<&str> = text.split(" | ").collect();
+        let from = lines.iter().position(|line| line.starts_with('['));
+        let to = lines
+            .iter()
+            .position(|line| line.ends_with(']') && !line.contains("=["));
+        let clean = |line: &&str| {
+            let line = line.strip_prefix('[').unwrap_or(line);
+            match line.matches(']').count() > line.matches('[').count() {
+                true => line[..line.len() - 1].to_string(),
+                false => line.to_string(),
+            }
+        };
+        let selection = from.map(|from| (from + 1, to.expect("an end") + 1));
+        (lines.iter().map(clean).collect(), String::new(), selection)
+    } else {
+        let (lines, shapes, _) = generate(d, seed, families);
+        let selection = parts[3].split_once('-');
+        let line = |text: &str| text.parse::<usize>().expect("a line");
+        (lines, shapes, selection.map(|(a, b)| (line(a), line(b))))
+    };
     let case = Case::new(d, lines.clone()).expect("a program");
-    let command = parts[2];
+    let command = if own { parts[1] } else { parts[2] };
     let mut bench = Bench::new(d, &[command]);
     let verdict = bench.run((command, seed % 3 == 0), &case, selection);
     println!("{id} {shapes}");
+    for (env, path) in &case.paths {
+        println!(
+            "skip {:?}, variables {:?}, from line {}: {} moves",
+            env.skip,
+            env.vars,
+            env.start + 1,
+            path.len()
+        );
+    }
     let from = selection.map_or(1, |s| s.0);
     for (at, line) in lines.iter().enumerate() {
         let new = (at + 1).checked_sub(from).and_then(|i| verdict.text.get(i));
@@ -3219,8 +3303,8 @@ fn compare() {
         "plain" => Vec::new(),
         _ => families,
     };
-    if let Ok(id) = std::env::var("COMPARE_SHOW") {
-        return show(&id, &families);
+    if let Ok(ids) = std::env::var("COMPARE_SHOW") {
+        return ids.lines().for_each(|id| show(id, &families));
     }
     let whole = |name: &str, other: &str| -> usize {
         setting(name, other)
@@ -3310,7 +3394,7 @@ fn compare() {
                                 continue;
                             }
                             count += 1;
-                            let full = matches!(v.class, "wrong" | "warned" | "panic");
+                            let full = matches!(v.class, "wrong" | "behind" | "warned" | "panic");
                             let _ = writeln!(
                                 text,
                                 "R\t{id}\t{}\t{:016x}\t{}\t{}\t{}\t{}\t{}",
@@ -3326,7 +3410,7 @@ fn compare() {
                                     String::new()
                                 },
                             );
-                            if v.class == "wrong" {
+                            if bad(v.class) {
                                 wrong.push(Wrong {
                                     id,
                                     command: command.to_string(),
@@ -3726,7 +3810,7 @@ fn the_judge_names_a_path_that_is_not_the_wanted_one() {
     let first = "O1\nG90 G0 X30. Y10. Z-5.\nG1 Y20. F100.\nX5.\nY9.\nM30";
     let of = |selection, answer| judged("tx", D::Fanuc, first, selection, answer);
     assert_eq!(of((3, 4), "G1 Y20. F100.\nX6."), "wrong unmoved-cut");
-    assert_eq!(of((3, 4), "G1 X31. Y20. F100.\nX6."), "wrong behind");
+    assert_eq!(of((3, 4), "G1 X31. Y20. F100.\nX6."), "behind behind");
     // Two ways to one block: right for one of them only.
     let ways = "O1\nG90 G0 X0. Y0. Z50.\n/G91\nG0 X5.\nG90 X9.\nM30";
     assert_eq!(

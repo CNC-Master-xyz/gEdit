@@ -16,7 +16,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 
-GOOD = ("right", "left", "unchanged", "warned", "refused")
+GOOD = ("right", "left", "unchanged", "warned", "behind", "refused")
 
 
 class Answers:
@@ -63,10 +63,10 @@ def one(answers, dialect, limit):
     shapes = defaultdict(Counter)
     for i in keep:
         run = answers.runs[i]
-        if run["class"] in ("wrong", "panic"):
+        if run["class"] in ("wrong", "behind", "panic"):
             causes[run["cause"] or "panic"][i.split(":")[0]] += 1
             shapes[run["cause"] or "panic"][answers.program(i)[0]] += 1
-    print("\nwrong, by cause and dialect")
+    print("\nwrong, by cause and dialect; behind: the selection is right, a move behind it is not")
     print(" " * 18 + "".join(f"{name[:11]:>12}" for name in names) + f"{'all':>8}")
     for cause, counts in sorted(causes.items(), key=lambda item: -sum(item[1].values())):
         cells = "".join(f"{counts[name]:>12}" for name in names)
@@ -113,7 +113,7 @@ def two(base, branch, dialect, limit):
     if other or len(both) != len(base.runs):
         print(f"not the same settings: {other} programs differ, {len(both)} runs of {len(base.runs)} are in both")
     moves = Counter((base.runs[i]["class"], branch.runs[i]["class"]) for i in both)
-    names = [n for n in ("right", "left", "warned", "unchanged", "refused", "wrong", "panic")
+    names = [n for n in ("right", "left", "warned", "behind", "unchanged", "refused", "wrong", "panic")
              if any(n in pair for pair in moves)]
     print(f"{len(both)} runs; rows: base, columns: branch")
     print(" " * 11 + "".join(f"{name:>11}" for name in names))
@@ -127,8 +127,9 @@ def two(base, branch, dialect, limit):
 
     bad = ("wrong", "panic")
     examples("wrong on the branch, not on the base", pick(bad, GOOD), branch, base, limit)
-    examples("right on the base, refused on the branch", pick(("refused",), ("right", "left", "warned", "unchanged")), branch, base, limit)
+    examples("right on the base, refused on the branch", pick(("refused",), ("right", "left", "warned", "behind", "unchanged")), branch, base, limit)
     examples("wrong on both", pick(bad, bad), branch, base, limit)
+    examples("a move behind the selection, new", pick(("behind",), ("right", "left", "warned", "unchanged")), branch, base, limit)
     fixed = pick(GOOD, bad)
     print(f"\n== wrong on the base, no longer on the branch: {len(fixed)}")
     for (cause, now), n in Counter((base.runs[i]["cause"], branch.runs[i]["class"]) for i in fixed).most_common():
