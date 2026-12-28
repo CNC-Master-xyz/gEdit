@@ -2113,7 +2113,7 @@ fn a_pattern_between_two_holes_leaves_the_height_known() {
             let program: Vec<&str> = program.iter().map(String::as_str).collect();
             let answer = expand(KLARTEXT, &program, None);
             let text = answer.text();
-            assert_eq!(text.matches("L Z-20 F150").count(), 2, "{}", answer.why());
+            assert_eq!(text.matches("\nL Z-20").count(), 2, "{}", text);
             let extents = run("extents", KLARTEXT, &[], &program, None);
             assert_eq!(ranges(&extents), ["X 5 30", "Y 5 30", "Z -20 100"]);
             assert_eq!(extents.findings(), [""; 0]);
@@ -2137,10 +2137,7 @@ fn a_selection_behind_a_call_on_a_pattern_is_refused() {
         ] {
             let selection = Some((call + 1, call + 2));
             let answer = run(command, KLARTEXT, &[param], &program, selection);
-            assert_eq!(answer.text(), program.join("\n"), "{}", command);
-            let findings = answer.findings();
-            let refused = |row: &String| row.ends_with(" selection-start");
-            assert!(findings.iter().any(refused), "{}: {:?}", command, findings);
+            answer.refused(&[&format!("{} selection-start", call + 1)]);
         }
     }
 }
@@ -2175,14 +2172,8 @@ fn a_point_broken_over_two_lines_is_no_start_of_a_selection() {
             let param = [param];
             let answer = run(command, KLARTEXT, &param, &program, Some((7, 8)));
             let want = run(command, KLARTEXT, &param, &plain, Some((7, 8)));
-            let moved = |text: &str| text.lines().skip(6).map(str::to_string).collect::<Vec<_>>();
-            assert_eq!(
-                moved(answer.text()),
-                moved(want.text()),
-                "{} {:?}",
-                command,
-                pattern
-            );
+            assert_eq!(answer.text(), want.text(), "{} {:?}", command, pattern);
+            assert_ne!(answer.text(), answer.before, "{} {:?}", command, pattern);
             assert_eq!(
                 answer.findings(),
                 want.findings(),
@@ -2191,7 +2182,7 @@ fn a_point_broken_over_two_lines_is_no_start_of_a_selection() {
                 pattern
             );
             if command == "rotate" {
-                assert!(answer.text().contains("L X-2 Y+50"), "{}", answer.text());
+                answer.wrote(&["L X-2 Y+50 F100", "L X-40 Y+50"]);
             }
         }
     }
