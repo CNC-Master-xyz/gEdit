@@ -1816,7 +1816,7 @@
     },
     {
       "code": "G86",
-      "description": "Z is the reference height and I the depth. Under G90 both are positions from the part zero; under G91 Z counts from the start height and I from the reference height. F and S stand in the cycle block or above it, in front of the cycle. The cycle switches the spindle on (M3) if it stands still and keeps its direction if it turns. It runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
+      "description": "Z is the reference height and I the depth. Under G90 both are positions from the part zero; under G91 Z counts from the start height and I from the reference height. F and S stand in the cycle block or above it, in front of the cycle. The cycle switches the spindle on (M3) if it stands still and keeps its direction if it turns. It runs again after every block with a move, until G80. Without R or with R0 the spindle stands still after the hole, also after the last one, and the next hole starts it with M3. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Boring",
       "modal": true,
@@ -4622,7 +4622,7 @@
     },
     {
       "body": "{{N}}{{ret}} {{x}} {{y}} F{{f}} {{s}}\n{{N}}G86 Z{{z}} I{{i}} {{k}} R{{r}}\n{{N}}G80",
-      "description": "Feeds to the bottom; the way out is at rapid with the spindle stopped, or at feed with the spindle turning. More hole positions go between the cycle and G80; each one runs the cycle again. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
+      "description": "Feeds to the bottom; the way out is at rapid with the spindle stopped, or at feed with the spindle turning. With the way out at rapid the spindle stands still after the last hole: write M3 or M4 before the next cut. The next hole starts it with M3, whatever turned before. More hole positions go between the cycle and G80; each one runs the cycle again. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
       "group": "Boring",
       "id": "bore",
       "label": "Boring (G86)",
