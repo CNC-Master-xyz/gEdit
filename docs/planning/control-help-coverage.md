@@ -33,12 +33,12 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
 | Heidenhain Klartext | 210 | 56 | 95 (83) | 10 | 47 |
-| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (117) | 0 | 7 |
+| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (167) | 0 | 7 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 233 | 55 | 34 (29) | 8 | 29 |
 | Okuma OSP machining centre | 617 | 617 | 39 (26) | 0 | 37 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (40) | 11, and 1 program start for milling | 37, and 1 |
-| **Together** | | **2252** | | **50** | **355** |
+| **Together** | | **2255** | | **50** | **355** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -247,7 +247,7 @@ cycle 256, `Q376` of cycle 257, and cycle 233 itself on an iTNC 530, where cycle
 | Program parts | `LBL`, `CALL LBL`, `REP` | yes | subprogram, call, repeat (new) |
 | Turning by interpolation | 291, 292 | both (292 new) | none |
 | Turning, gear cutting | 8xx, 285–287 | 28 turning cycles and 285–287 (new) | none |
-| Probing | `TCH PROBE` 0 to 9, 30 to 33, 4xx and newer | none | none |
+| Probing | `TCH PROBE` 0 to 9, 30 to 33, 4xx and newer | none (the DIN/ISO file has the words) | none |
 
 Gaps, and why the entry is enough or missing. **No entry, because gEdit would become less careful:**
 cycles 270 and 239 act where they stand and hold no position, so with an entry Translate, Rotate and
@@ -258,8 +258,9 @@ Unknown to gEdit, they are refused or reported, which is right.
 
 The **probing cycles** stay without an entry for the same reason, not for want of a manual: they run
 where they are written, hold absolute positions, and some of them set the datum or turn the
-coordinate system, so a name alone would let a command pass them; they need their words, about 60
-cycles with a dozen each, and are a step of their own (roadmap 5h-34).
+coordinate system. Tried on 2026-12-28 with their words and every fitting mark: a selection behind
+the block then loses the warning that something unknown stands above it, because no mark says that
+the datum or the rotation comes from a measurement. What the crate would need stands in roadmap 5h-34.
 
 **An entry without a template:** the cylinder surface cycles (the builder prepares the machine, and
 the contour lies on the unrolled surface; no position of them is reviewed, so the transformations
@@ -279,13 +280,19 @@ TNC 640, with the TNC 640 cycle and probing manuals ([the syntax
 note](syntax/syntax-heidenhain-iso.md)). The dialect ships in a **first version**: gEdit reads
 the program and not its positions. 423 entries and 106 addresses in a code file of its own, and 7
 templates. 47 cycles are derived from the Klartext entries and checked against a page each;
-50 entries (mostly probing) have a name and one sentence only; 10 are
+every cycle of the manuals has its words but `G801` and `G1001`, which have none; 10 are
 marked not verified. Everything is review pending; nothing was tried on a control or on a real
 program.
 
 The turning, dressing and grinding cycles (`G800` to `G1033`) have their words since 2026-12-28, from the
 cycle manual of the TNC 640. Its table of all cycles (p.896-901) says which of them wait for a call and
 which run where they are defined.
+
+So have the probing cycles `G400` to `G485`, `G1410`, `G1411` and `G1420` and the camera cycles `G600` and
+`G601`, 50 in all: from the same manual (p.615-894), with the measuring manual 340590-11 beside it. `G440`
+stands only in the manuals of the iTNC 530, `G485` only in the measuring manual. The text of each says
+what it does to the datum, the rotation, the tool table or the kinematics, which functions have to be off
+before it, and which word decides when a datum becomes active.
 
 The seven templates (`G200`, `G201`, `G203`, `G205` to `G208`) write one block on one line, the form
 that a manual of the TNC 426/430 prints (p.164-180), with the words it prints. The text of each says
@@ -296,8 +303,6 @@ Gaps:
 
 - waiting for a manual or a real program: how a newer control writes a cycle definition over several
   lines in a file (so Edit Cycle only changes written values); anything for the TNC7;
-- open reading work, the manuals are there (roadmap 5h-31): the words of the probing cycles `G400` to
-  `G485` and `G1410` to `G1420` and of the camera cycles `G600` and `G601` (TNC 640 cycles p.817-824);
 - a question the manual leaves open: whether `G238` needs a call (p.423 says yes, the table on p.897
   no). For `G270` and `G271` the table marks a call too, but their own pages (p.289, p.315) say that
   they act from their definition, and the scheme on p.314 shows no call behind `G271`; gEdit goes by

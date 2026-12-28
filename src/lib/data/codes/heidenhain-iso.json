@@ -6845,7 +6845,73 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Basic rotation over two points",
-      "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes two points on a straight edge and sets the basic rotation from them, so that the part need not be aligned by hand. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "First point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "First point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q265",
+          "label": "Second point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q266",
+          "label": "Second point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q272",
+          "label": "Axis the probe moves in: 1 main axis, 2 second axis",
+          "min": 1,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q267",
+          "label": "Probing direction: -1 minus, 1 plus",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q307",
+          "label": "Angle of the line that is probed, when it is not the main axis; it is taken off the measured angle",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the preset table that takes the basic rotation; 0 puts it into the ROT menu of the manual mode",
+          "min": 0,
+          "max": 99999,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G401",
@@ -6853,7 +6919,61 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Basic rotation over two holes",
-      "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes two holes and takes the angle of the line through their centres. Q402 says whether it becomes the basic rotation or the rotary table turns: C with the tool axis Z, B with Y, A with X. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q268",
+          "label": "Centre of the first hole, main axis, as an absolute position"
+        },
+        {
+          "address": "Q269",
+          "label": "Centre of the first hole, second axis, as an absolute position"
+        },
+        {
+          "address": "Q270",
+          "label": "Centre of the second hole, main axis, as an absolute position"
+        },
+        {
+          "address": "Q271",
+          "label": "Centre of the second hole, second axis, as an absolute position"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q307",
+          "label": "Angle of the line that is probed, when it is not the main axis; it is taken off the measured angle",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the preset table that takes the result; 0 copies the active preset into line 0 and makes that one active. Not used with Q402 at 1 and Q337 at 0",
+          "min": 0,
+          "max": 99999,
+          "unit": "count"
+        },
+        {
+          "address": "Q402",
+          "label": "What is done with the angle: 0 it is set as the basic rotation, 1 the rotary table turns by it",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q337",
+          "label": "After the alignment: 0 leave the display of the rotary axis, 1 set it to 0, with Q402 at 1",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G402",
@@ -6861,7 +6981,87 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Basic rotation over two studs",
-      "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes two studs and takes the angle of the line through their centres. Q402 says whether it becomes the basic rotation or the rotary table turns: C with the tool axis Z, B with Y, A with X. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q268",
+          "label": "Centre of the first stud, main axis, as an absolute position"
+        },
+        {
+          "address": "Q269",
+          "label": "Centre of the first stud, second axis, as an absolute position"
+        },
+        {
+          "address": "Q313",
+          "label": "Rough diameter of the first stud, rather too large",
+          "min": 0
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes the first stud at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q270",
+          "label": "Centre of the second stud, main axis, as an absolute position"
+        },
+        {
+          "address": "Q271",
+          "label": "Centre of the second stud, second axis, as an absolute position"
+        },
+        {
+          "address": "Q314",
+          "label": "Rough diameter of the second stud, rather too large",
+          "min": 0
+        },
+        {
+          "address": "Q315",
+          "label": "Height the centre of the ball probes the second stud at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q307",
+          "label": "Angle of the line that is probed, when it is not the main axis; it is taken off the measured angle",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the preset table that takes the result; 0 copies the active preset into line 0 and makes that one active. Not used with Q402 at 1 and Q337 at 0",
+          "min": 0,
+          "max": 99999,
+          "unit": "count"
+        },
+        {
+          "address": "Q402",
+          "label": "What is done with the angle: 0 it is set as the basic rotation, 1 the rotary table turns by it",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q337",
+          "label": "After the alignment: 0 leave the display of the rotary axis, 1 set it to 0, with Q402 at 1",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G403",
@@ -6869,7 +7069,94 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Basic rotation taken up by a rotary axis",
-      "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes two points on a straight edge and turns a rotary axis until the edge is aligned. The axis moves by itself behind the measurement, so nothing may stand in its way; check where it stands afterwards. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "First point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "First point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q265",
+          "label": "Second point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q266",
+          "label": "Second point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q272",
+          "label": "Axis the probe moves in: 1 main axis, 2 second axis, 3 probe axis",
+          "min": 1,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q267",
+          "label": "Probing direction: -1 minus, 1 plus",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q312",
+          "label": "Rotary axis that turns: 0 the first table axis seen from the part, 4 A, 5 B, 6 C",
+          "min": 0,
+          "max": 6,
+          "unit": "count"
+        },
+        {
+          "address": "Q337",
+          "label": "After the alignment, angle of the rotary axis in the table: 0 leave it, 1 set it to 0",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the preset table in which the rotary axis is set to 0; 0 copies the active preset into line 0 and makes that one active. Used only with Q337 at 1 and Q312 at 0",
+          "min": 0,
+          "max": 99999,
+          "unit": "count"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the result goes: 0 datum table, as a shift of the part; 1 preset table, in machine coordinates",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q380",
+          "label": "Angle the edge is aligned to; used with Q312 at 0 or 6",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G404",
@@ -6877,7 +7164,23 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Set a basic rotation",
-      "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Sets the basic rotation to an angle, without probing; with 0 it takes a basic rotation back. The coordinates behind it are turned when the line of Q305 is active. It runs where it is written and is never called. G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q307",
+          "label": "Angle of the basic rotation; 0 cancels it",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q305",
+          "label": "Where it goes: -1 into the active preset, 0 into line 0, which takes the active preset and becomes active, 1 and up into that line without making it active",
+          "min": -1,
+          "max": 99999,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G405",
@@ -6885,7 +7188,62 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Align by the C axis",
-      "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes a hole and turns the C axis until its centre lies on the plus side of the Y axis, or at the place its written centre gives. The hole has to lie at a positive Y. The C axis moves by itself behind the measurement. The angle is also in Q150. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q321",
+          "label": "Centre of the hole, main axis, as an absolute position"
+        },
+        {
+          "address": "Q322",
+          "label": "Centre of the hole, second axis; 0 aligns the hole to the Y axis, any other value to the written place, as an absolute position"
+        },
+        {
+          "address": "Q262",
+          "label": "Rough diameter of the hole, rather too small",
+          "min": 0
+        },
+        {
+          "address": "Q325",
+          "label": "Angle of the first point, from the main axis",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q247",
+          "label": "Angle from one point to the next; minus clockwise. Under 90 for a part of a circle; the smaller, the less exact",
+          "min": -120,
+          "max": 120,
+          "unit": "angle"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q337",
+          "label": "0: set the display of C to 0 and write the offset into the active line; above 0: the line of the datum table the angle goes to, added to a shift in C that is there",
+          "min": 0,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G408",
@@ -6893,7 +7251,90 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: centre of a slot",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes both sides of a slot and makes its middle the datum of the axis Q272 names. The width is also in Q166, the middle in Q157. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q321",
+          "label": "Centre of the slot, main axis, as an absolute position"
+        },
+        {
+          "address": "Q322",
+          "label": "Centre of the slot, second axis, as an absolute position"
+        },
+        {
+          "address": "Q311",
+          "label": "Width of the slot, rather too small",
+          "min": 0
+        },
+        {
+          "address": "Q272",
+          "label": "Axis the probe moves in: 1 main axis, 2 second axis",
+          "min": 1,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q405",
+          "label": "Value the middle gets in the axis of Q272, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q381",
+          "label": "Set the datum in the probe axis too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q382",
+          "label": "Point for the datum in the probe axis, main axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q383",
+          "label": "Point for the datum in the probe axis, second axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q384",
+          "label": "Point for the datum in the probe axis, probe axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
+        }
+      ]
     },
     {
       "code": "G409",
@@ -6901,7 +7342,83 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: centre of a ridge",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes both sides of a ridge and makes its middle the datum of the axis Q272 names. The width is also in Q166, the middle in Q157. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q321",
+          "label": "Centre of the ridge, main axis, as an absolute position"
+        },
+        {
+          "address": "Q322",
+          "label": "Centre of the ridge, second axis, as an absolute position"
+        },
+        {
+          "address": "Q311",
+          "label": "Width of the ridge, rather too large",
+          "min": 0
+        },
+        {
+          "address": "Q272",
+          "label": "Axis the probe moves in: 1 main axis, 2 second axis",
+          "min": 1,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q405",
+          "label": "Value the middle gets in the axis of Q272, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q381",
+          "label": "Set the datum in the probe axis too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q382",
+          "label": "Point for the datum in the probe axis, main axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q383",
+          "label": "Point for the datum in the probe axis, second axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q384",
+          "label": "Point for the datum in the probe axis, probe axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
+        }
+      ]
     },
     {
       "code": "G410",
@@ -6909,7 +7426,92 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: inside a rectangle",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes the four sides of a rectangular pocket and makes its centre the datum. The centre is also in Q151 and Q152, the side lengths in Q154 and Q155. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q321",
+          "label": "Centre of the pocket, main axis, as an absolute position"
+        },
+        {
+          "address": "Q322",
+          "label": "Centre of the pocket, second axis, as an absolute position"
+        },
+        {
+          "address": "Q323",
+          "label": "Length of the pocket along the main axis, rather too small",
+          "min": 0
+        },
+        {
+          "address": "Q324",
+          "label": "Length of the pocket along the second axis, rather too small",
+          "min": 0
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q331",
+          "label": "Value the centre gets on the main axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q332",
+          "label": "Value the centre gets on the second axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates; -1 stands only in old programs and stops with a message",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q381",
+          "label": "Set the datum in the probe axis too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q382",
+          "label": "Point for the datum in the probe axis, main axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q383",
+          "label": "Point for the datum in the probe axis, second axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q384",
+          "label": "Point for the datum in the probe axis, probe axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
+        }
+      ]
     },
     {
       "code": "G411",
@@ -6917,7 +7519,92 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: outside a rectangle",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes the four sides of a rectangular stud and makes its centre the datum. The centre is also in Q151 and Q152, the side lengths in Q154 and Q155. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q321",
+          "label": "Centre of the stud, main axis, as an absolute position"
+        },
+        {
+          "address": "Q322",
+          "label": "Centre of the stud, second axis, as an absolute position"
+        },
+        {
+          "address": "Q323",
+          "label": "Length of the stud along the main axis, rather too large",
+          "min": 0
+        },
+        {
+          "address": "Q324",
+          "label": "Length of the stud along the second axis, rather too large",
+          "min": 0
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q331",
+          "label": "Value the centre gets on the main axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q332",
+          "label": "Value the centre gets on the second axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates; -1 stands only in old programs and stops with a message",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q381",
+          "label": "Set the datum in the probe axis too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q382",
+          "label": "Point for the datum in the probe axis, main axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q383",
+          "label": "Point for the datum in the probe axis, second axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q384",
+          "label": "Point for the datum in the probe axis, probe axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
+        }
+      ]
     },
     {
       "code": "G412",
@@ -6925,7 +7612,115 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: inside a circle",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes a hole or round pocket at three or four points and makes its centre the datum. The centre is also in Q151 and Q152, the diameter in Q153. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q321",
+          "label": "Centre of the hole or round pocket, main axis, as an absolute position"
+        },
+        {
+          "address": "Q322",
+          "label": "Centre of the hole or round pocket, second axis, as an absolute position"
+        },
+        {
+          "address": "Q262",
+          "label": "Rough diameter, rather too small",
+          "min": 0
+        },
+        {
+          "address": "Q325",
+          "label": "Angle of the first point, from the main axis",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q247",
+          "label": "Angle from one point to the next; minus clockwise. Under 90 for a part of a circle; the smaller, the less exact",
+          "min": -120,
+          "max": 120,
+          "unit": "angle"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q331",
+          "label": "Value the centre gets on the main axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q332",
+          "label": "Value the centre gets on the second axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates; -1 stands only in old programs and stops with a message",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q381",
+          "label": "Set the datum in the probe axis too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q382",
+          "label": "Point for the datum in the probe axis, main axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q383",
+          "label": "Point for the datum in the probe axis, second axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q384",
+          "label": "Point for the datum in the probe axis, probe axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle: 4 or 3",
+          "min": 3,
+          "max": 4,
+          "unit": "count"
+        },
+        {
+          "address": "Q365",
+          "label": "Way between the points with Q301 at 1: 0 straight line, 1 arc",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G413",
@@ -6933,7 +7728,115 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: outside a circle",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes a round stud at three or four points and makes its centre the datum. The centre is also in Q151 and Q152, the diameter in Q153. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q321",
+          "label": "Centre of the round stud, main axis, as an absolute position"
+        },
+        {
+          "address": "Q322",
+          "label": "Centre of the round stud, second axis, as an absolute position"
+        },
+        {
+          "address": "Q262",
+          "label": "Rough diameter, rather too large",
+          "min": 0
+        },
+        {
+          "address": "Q325",
+          "label": "Angle of the first point, from the main axis",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q247",
+          "label": "Angle from one point to the next; minus clockwise. Under 90 for a part of a circle; the smaller, the less exact",
+          "min": -120,
+          "max": 120,
+          "unit": "angle"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q331",
+          "label": "Value the centre gets on the main axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q332",
+          "label": "Value the centre gets on the second axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates; -1 stands only in old programs and stops with a message",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q381",
+          "label": "Set the datum in the probe axis too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q382",
+          "label": "Point for the datum in the probe axis, main axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q383",
+          "label": "Point for the datum in the probe axis, second axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q384",
+          "label": "Point for the datum in the probe axis, probe axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle: 4 or 3",
+          "min": 3,
+          "max": 4,
+          "unit": "count"
+        },
+        {
+          "address": "Q365",
+          "label": "Way between the points with Q301 at 1: 0 straight line, 1 arc",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G414",
@@ -6941,7 +7844,107 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: outside corner",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes two points on each of two outside edges and makes the corner they form the datum. Where point 1 lies against point 3 says which corner it is. The first edge is always probed along the second axis. The corner is also in Q151 and Q152. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "First point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "First point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q326",
+          "label": "Distance from the first point to the second along the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q296",
+          "label": "Third point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q297",
+          "label": "Third point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q327",
+          "label": "Distance from the third point to the fourth along the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q304",
+          "label": "Set the measured angle as the basic rotation: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q331",
+          "label": "Value the corner gets on the main axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q332",
+          "label": "Value the corner gets on the second axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates; -1 stands only in old programs and stops with a message",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q381",
+          "label": "Set the datum in the probe axis too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q382",
+          "label": "Point for the datum in the probe axis, main axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q383",
+          "label": "Point for the datum in the probe axis, second axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q384",
+          "label": "Point for the datum in the probe axis, probe axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
+        }
+      ]
     },
     {
       "code": "G415",
@@ -6949,7 +7952,106 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: inside corner",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes two points on each of two inside edges and makes the corner they form the datum. The first edge is always probed along the second axis. The corner is also in Q151 and Q152. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "Corner, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "Corner, second axis, as an absolute position"
+        },
+        {
+          "address": "Q326",
+          "label": "Distance from the corner to the second point along the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q327",
+          "label": "Distance from the corner to the fourth point along the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q308",
+          "label": "Number of the corner the datum is set at",
+          "min": 1,
+          "max": 4,
+          "unit": "count"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q304",
+          "label": "Set the measured angle as the basic rotation: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q331",
+          "label": "Value the corner gets on the main axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q332",
+          "label": "Value the corner gets on the second axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates; -1 stands only in old programs and stops with a message",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q381",
+          "label": "Set the datum in the probe axis too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q382",
+          "label": "Point for the datum in the probe axis, main axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q383",
+          "label": "Point for the datum in the probe axis, second axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q384",
+          "label": "Point for the datum in the probe axis, probe axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
+        }
+      ]
     },
     {
       "code": "G416",
@@ -6957,7 +8059,101 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: centre of a hole circle",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes three holes of a hole circle and makes the centre of the circle the datum. The centre is also in Q151 and Q152, the diameter of the circle in Q153. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q273",
+          "label": "Target centre of the hole circle, main axis, as an absolute position"
+        },
+        {
+          "address": "Q274",
+          "label": "Target centre of the hole circle, second axis, as an absolute position"
+        },
+        {
+          "address": "Q262",
+          "label": "Rough diameter of the hole circle; the smaller the holes, the more exact",
+          "min": 0
+        },
+        {
+          "address": "Q291",
+          "label": "Angle of the first hole",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q292",
+          "label": "Angle of the second hole",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q293",
+          "label": "Angle of the third hole",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q331",
+          "label": "Value the centre gets on the main axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q332",
+          "label": "Value the centre gets on the second axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates; -1 stands only in old programs and stops with a message",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q381",
+          "label": "Set the datum in the probe axis too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q382",
+          "label": "Point for the datum in the probe axis, main axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q383",
+          "label": "Point for the datum in the probe axis, second axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q384",
+          "label": "Point for the datum in the probe axis, probe axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table; only for the datum in the probe axis",
+          "min": 0
+        }
+      ]
     },
     {
       "code": "G417",
@@ -6965,7 +8161,48 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: probe axis",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes one point in the probe axis and makes it the datum of that axis. The value is also in Q160. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "First point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "First point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q294",
+          "label": "First point, probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates; -1 stands only in old programs and stops with a message",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G418",
@@ -6973,7 +8210,94 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: centre of four holes",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes four holes and makes the place where the lines through holes 1 and 3 and through holes 2 and 4 cross the datum. The place is also in Q151 and Q152. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q268",
+          "label": "Centre of the first hole, main axis, as an absolute position"
+        },
+        {
+          "address": "Q269",
+          "label": "Centre of the first hole, second axis, as an absolute position"
+        },
+        {
+          "address": "Q270",
+          "label": "Centre of the second hole, main axis, as an absolute position"
+        },
+        {
+          "address": "Q271",
+          "label": "Centre of the second hole, second axis, as an absolute position"
+        },
+        {
+          "address": "Q316",
+          "label": "Centre of the third hole, main axis, as an absolute position"
+        },
+        {
+          "address": "Q317",
+          "label": "Centre of the third hole, second axis, as an absolute position"
+        },
+        {
+          "address": "Q318",
+          "label": "Centre of the fourth hole, main axis, as an absolute position"
+        },
+        {
+          "address": "Q319",
+          "label": "Centre of the fourth hole, second axis, as an absolute position"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q331",
+          "label": "Value the crossing gets on the main axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q332",
+          "label": "Value the crossing gets on the second axis, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates; -1 stands only in old programs and stops with a message",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q381",
+          "label": "Set the datum in the probe axis too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q382",
+          "label": "Point for the datum in the probe axis, main axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q383",
+          "label": "Point for the datum in the probe axis, second axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q384",
+          "label": "Point for the datum in the probe axis, probe axis, with Q381 at 1, as an absolute position"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
+        }
+      ]
     },
     {
       "code": "G419",
@@ -6981,7 +8305,62 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Datum: one axis",
-      "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes one point in the axis Q272 names and makes it the datum of that axis. For several axes in one line of the preset table that line has to be made active again after each cycle, except line 0. The datum becomes active at once with Q303 at 1 and Q305 at 0, or when it goes into the active line; a line of the preset table otherwise needs G247 and one of the datum table G53. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "First point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "First point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q272",
+          "label": "Axis the probe moves in: 1 main axis, 2 second axis, 3 probe axis",
+          "min": 1,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q267",
+          "label": "Probing direction: -1 minus, 1 plus",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q305",
+          "label": "Line of the table Q303 names; 0 with Q303 at 1 copies the active preset into line 0 and makes that one active",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        },
+        {
+          "address": "Q333",
+          "label": "Value the probed point gets in the axis of Q272, normally 0, as an absolute position"
+        },
+        {
+          "address": "Q303",
+          "label": "Where the datum goes: 0 datum table, 1 preset table, in machine coordinates; -1 stands only in old programs and stops with a message",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G420",
@@ -6989,7 +8368,66 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure an angle",
-      "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes two points on a straight edge and stores the angle between the edge and the main axis in Q150. With Q272 at 3 it measures the tilt about A, with the same main axis position in both points, or about B, with the same second axis position. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "First point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "First point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q265",
+          "label": "Second point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q266",
+          "label": "Second point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q272",
+          "label": "Axis the probe moves in: 1 main axis, 2 second axis, 3 probe axis",
+          "min": 1,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q267",
+          "label": "Probing direction: -1 minus, 1 plus",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q281",
+          "label": "Measuring log: 0 none, 1 as a file beside the program, 2 on the screen, the program stops until NC start",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G421",
@@ -6997,7 +8435,126 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a hole",
-      "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the centre and the diameter of a hole at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, inside the tolerance too; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q273",
+          "label": "Target centre, main axis, as an absolute position"
+        },
+        {
+          "address": "Q274",
+          "label": "Target centre, second axis, as an absolute position"
+        },
+        {
+          "address": "Q262",
+          "label": "Diameter of the hole",
+          "min": 0
+        },
+        {
+          "address": "Q325",
+          "label": "Angle of the first point, from the main axis",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q247",
+          "label": "Angle from one point to the next; minus clockwise. Under 90 for a part of a circle; the smaller, the less exact",
+          "min": -120,
+          "max": 120,
+          "unit": "angle"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q275",
+          "label": "Largest permitted diameter",
+          "min": 0
+        },
+        {
+          "address": "Q276",
+          "label": "Smallest permitted diameter",
+          "min": 0
+        },
+        {
+          "address": "Q279",
+          "label": "Permitted deviation of the centre on the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q280",
+          "label": "Permitted deviation of the centre on the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q281",
+          "label": "Measuring log: 0 none, 1 as a file beside the program, 2 on the screen, the program stops until NC start",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q330",
+          "label": "Tool that made the part, by number or name, for the correction and the break check; 0 none",
+          "min": 0,
+          "max": 32767.9,
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle: 4 or 3",
+          "min": 3,
+          "max": 4,
+          "unit": "count"
+        },
+        {
+          "address": "Q365",
+          "label": "Way between the points with Q301 at 1: 0 straight line, 1 arc",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q498",
+          "label": "For a turning tool in Q330: 0 as in the turning tool table, 1 turned over by 180 degrees",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q531",
+          "label": "For a turning tool in Q330: angle between the tool and the part while cutting",
+          "min": -180,
+          "max": 180,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G422",
@@ -7005,7 +8562,126 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a circle from outside",
-      "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the centre and the diameter of a round stud at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, inside the tolerance too; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q273",
+          "label": "Target centre, main axis, as an absolute position"
+        },
+        {
+          "address": "Q274",
+          "label": "Target centre, second axis, as an absolute position"
+        },
+        {
+          "address": "Q262",
+          "label": "Diameter of the round stud",
+          "min": 0
+        },
+        {
+          "address": "Q325",
+          "label": "Angle of the first point, from the main axis",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q247",
+          "label": "Angle from one point to the next; minus clockwise. Under 90 for a part of a circle; the smaller, the less exact",
+          "min": -120,
+          "max": 120,
+          "unit": "angle"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q277",
+          "label": "Largest permitted diameter",
+          "min": 0
+        },
+        {
+          "address": "Q278",
+          "label": "Smallest permitted diameter",
+          "min": 0
+        },
+        {
+          "address": "Q279",
+          "label": "Permitted deviation of the centre on the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q280",
+          "label": "Permitted deviation of the centre on the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q281",
+          "label": "Measuring log: 0 none, 1 as a file beside the program, 2 on the screen, the program stops until NC start",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q330",
+          "label": "Tool that made the part, by number or name, for the correction and the break check; 0 none",
+          "min": 0,
+          "max": 32767.9,
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle: 4 or 3",
+          "min": 3,
+          "max": 4,
+          "unit": "count"
+        },
+        {
+          "address": "Q365",
+          "label": "Way between the points with Q301 at 1: 0 straight line, 1 arc",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q498",
+          "label": "For a turning tool in Q330: 0 as in the turning tool table, 1 turned over by 180 degrees",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q531",
+          "label": "For a turning tool in Q330: angle between the tool and the part while cutting",
+          "min": -180,
+          "max": 180,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G423",
@@ -7013,7 +8689,99 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a rectangle from inside",
-      "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the centre and the side lengths of a rectangular pocket: values in Q151, Q152, Q154 and Q155, deviations in Q161, Q162, Q164 and Q165. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q273",
+          "label": "Target centre, main axis, as an absolute position"
+        },
+        {
+          "address": "Q274",
+          "label": "Target centre, second axis, as an absolute position"
+        },
+        {
+          "address": "Q282",
+          "label": "Length of the pocket along the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q283",
+          "label": "Length of the pocket along the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q284",
+          "label": "Largest permitted length along the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q285",
+          "label": "Smallest permitted length along the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q286",
+          "label": "Largest permitted length along the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q287",
+          "label": "Smallest permitted length along the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q279",
+          "label": "Permitted deviation of the centre on the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q280",
+          "label": "Permitted deviation of the centre on the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q281",
+          "label": "Measuring log: 0 none, 1 as a file beside the program, 2 on the screen, the program stops until NC start",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q330",
+          "label": "Tool that made the part, by number or name, for the correction and the break check; 0 none",
+          "min": 0,
+          "max": 32767.9,
+          "unit": "count",
+          "decimals": true
+        }
+      ]
     },
     {
       "code": "G424",
@@ -7021,7 +8789,99 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a rectangle from outside",
-      "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the centre and the side lengths of a rectangular stud: values in Q151, Q152, Q154 and Q155, deviations in Q161, Q162, Q164 and Q165. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q273",
+          "label": "Target centre, main axis, as an absolute position"
+        },
+        {
+          "address": "Q274",
+          "label": "Target centre, second axis, as an absolute position"
+        },
+        {
+          "address": "Q282",
+          "label": "Length of the stud along the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q283",
+          "label": "Length of the stud along the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q284",
+          "label": "Largest permitted length along the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q285",
+          "label": "Smallest permitted length along the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q286",
+          "label": "Largest permitted length along the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q287",
+          "label": "Smallest permitted length along the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q279",
+          "label": "Permitted deviation of the centre on the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q280",
+          "label": "Permitted deviation of the centre on the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q281",
+          "label": "Measuring log: 0 none, 1 as a file beside the program, 2 on the screen, the program stops until NC start",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q330",
+          "label": "Tool that made the part, by number or name, for the correction and the break check; 0 none",
+          "min": 0,
+          "max": 32767.9,
+          "unit": "count",
+          "decimals": true
+        }
+      ]
     },
     {
       "code": "G425",
@@ -7029,7 +8889,85 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure an inside width",
-      "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the width of a slot or pocket and where its middle lies: width in Q156, middle in Q157, deviation in Q166. The first point is always probed in the plus direction. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q328",
+          "label": "Start point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q329",
+          "label": "Start point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q310",
+          "label": "Distance the probe is moved aside before the second point; 0 measures straight across"
+        },
+        {
+          "address": "Q272",
+          "label": "Axis the probe moves in: 1 main axis, 2 second axis",
+          "min": 1,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q311",
+          "label": "Target width",
+          "min": 0
+        },
+        {
+          "address": "Q288",
+          "label": "Largest permitted width",
+          "min": 0
+        },
+        {
+          "address": "Q289",
+          "label": "Smallest permitted width",
+          "min": 0
+        },
+        {
+          "address": "Q281",
+          "label": "Measuring log: 0 none, 1 as a file beside the program, 2 on the screen, the program stops until NC start",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q330",
+          "label": "Tool that made the part, by number or name, for the correction and the break check; 0 none",
+          "min": 0,
+          "max": 32767.9,
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G426",
@@ -7037,7 +8975,82 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a ridge from outside",
-      "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the width of a ridge and where its middle lies: width in Q156, middle in Q157, deviation in Q166. The first point is always probed in the minus direction. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "First point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "First point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q265",
+          "label": "Second point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q266",
+          "label": "Second point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q272",
+          "label": "Axis the probe moves in: 1 main axis, 2 second axis",
+          "min": 1,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q311",
+          "label": "Target width",
+          "min": 0
+        },
+        {
+          "address": "Q288",
+          "label": "Largest permitted width",
+          "min": 0
+        },
+        {
+          "address": "Q289",
+          "label": "Smallest permitted width",
+          "min": 0
+        },
+        {
+          "address": "Q281",
+          "label": "Measuring log: 0 none, 1 as a file beside the program, 2 on the screen, the program stops until NC start",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q330",
+          "label": "Tool that made the part, by number or name, for the correction and the break check; 0 none",
+          "min": 0,
+          "max": 32767.9,
+          "unit": "count",
+          "decimals": true
+        }
+      ]
     },
     {
       "code": "G427",
@@ -7045,7 +9058,88 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a coordinate",
-      "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures one coordinate in the axis Q272 names and stores it in Q160. The status of the part in Q180 to Q182 is judged as for an outside dimension. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, inside the tolerance too; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "First point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "First point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q272",
+          "label": "Axis the probe moves in: 1 main axis, 2 second axis, 3 probe axis",
+          "min": 1,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q267",
+          "label": "Probing direction: -1 minus, 1 plus",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q281",
+          "label": "Measuring log: 0 none, 1 as a file beside the program, 2 on the screen, the program stops until NC start",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q288",
+          "label": "Largest permitted value, as an absolute position"
+        },
+        {
+          "address": "Q289",
+          "label": "Smallest permitted value, as an absolute position"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q330",
+          "label": "Tool that made the part, by number or name, for the correction and the break check; 0 none",
+          "min": 0,
+          "max": 32767.9,
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "Q498",
+          "label": "For a turning tool in Q330: 0 as in the turning tool table, 1 turned over by 180 degrees",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q531",
+          "label": "For a turning tool in Q330: angle between the tool and the part while cutting",
+          "min": -180,
+          "max": 180,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G430",
@@ -7053,7 +9147,93 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a hole circle",
-      "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures three holes of a hole circle and finds its centre and diameter: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 it checks for tool breakage only and corrects no tool. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q273",
+          "label": "Target centre of the hole circle, main axis, as an absolute position"
+        },
+        {
+          "address": "Q274",
+          "label": "Target centre of the hole circle, second axis, as an absolute position"
+        },
+        {
+          "address": "Q262",
+          "label": "Diameter of the hole circle",
+          "min": 0
+        },
+        {
+          "address": "Q291",
+          "label": "Angle of the first hole",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q292",
+          "label": "Angle of the second hole",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q293",
+          "label": "Angle of the third hole",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q261",
+          "label": "Height the centre of the ball probes at, in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q288",
+          "label": "Largest permitted diameter of the hole circle",
+          "min": 0
+        },
+        {
+          "address": "Q289",
+          "label": "Smallest permitted diameter of the hole circle",
+          "min": 0
+        },
+        {
+          "address": "Q279",
+          "label": "Permitted deviation of the centre on the main axis",
+          "min": 0
+        },
+        {
+          "address": "Q280",
+          "label": "Permitted deviation of the centre on the second axis",
+          "min": 0
+        },
+        {
+          "address": "Q281",
+          "label": "Measuring log: 0 none, 1 as a file beside the program, 2 on the screen, the program stops until NC start",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q330",
+          "label": "Tool that made the part, by number or name, for the break check; 0 none",
+          "min": 0,
+          "max": 32767.9,
+          "unit": "count",
+          "decimals": true
+        }
+      ]
     },
     {
       "code": "G431",
@@ -7061,7 +9241,61 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a plane",
-      "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes three points on a face and finds its angles: projected angles A and B in Q158 and Q159, the spatial angles A, B and C for tilting the plane in Q170 to Q172. The first two points give the direction of the main axis, the third should lie towards plus Y. The points may not lie on one line. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "First point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "First point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q294",
+          "label": "First point, probe axis, as an absolute position"
+        },
+        {
+          "address": "Q265",
+          "label": "Second point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q266",
+          "label": "Second point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q295",
+          "label": "Second point, probe axis, as an absolute position"
+        },
+        {
+          "address": "Q296",
+          "label": "Third point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q297",
+          "label": "Third point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q298",
+          "label": "Third point, probe axis, as an absolute position"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q281",
+          "label": "Measuring log: 0 none, 1 as a file beside the program, 2 on the screen, the program stops until NC start",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G440",
@@ -7069,7 +9303,32 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure the axis shift",
-      "description": "Serves the probing itself. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Finds how far the axes of the machine have drifted: a calibrating tool of exactly known size touches the tool touch probe, first to calibrate and later to measure. The deviations are in Q185 to Q187. Calibrate and measure in the same directions; before that, G480 has to have run. It runs where it is written and is never called. The tool call of the calibrating tool stands before it. Described for the iTNC 530; the TNC 640 manual does not have it.",
+      "params": [
+        {
+          "address": "Q363",
+          "label": "0 calibrate, 1 measure",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q364",
+          "label": "Directions in the plane, main and second axis: 0 main +, 1 second +, 2 main -, 3 second -, 4 main + second +, 5 main + second -, 6 main - second +, 7 main - second -",
+          "min": 0,
+          "max": 7,
+          "unit": "count"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the plate of the touch probe, added to the machine setting",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        }
+      ]
     },
     {
       "code": "G441",
@@ -7077,7 +9336,36 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Fast probing",
-      "description": "Serves the probing itself. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Sets how the probing cycles behind it move, stop and turn the probe; no axis moves. The settings hold until M2, M30 or the end of the program. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q396",
+          "label": "Positioning feed rate of the probe",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q397",
+          "label": "Positioning of the probe: 0 with Q396, 1 with rapid traverse of the machine",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q399",
+          "label": "Orient the probe before each point: 0 no, 1 yes, more exact; the machine has to allow it",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q400",
+          "label": "After a cycle that measures the part: 0 never stop, 1 stop and show the values until NC start",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G444",
@@ -7085,7 +9373,65 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Probing in 3-D",
-      "description": "Serves the probing itself. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes one point on a free-form face and stores how far it lies from its target along the normal of the face, in Q164; minus means too small. The position is in Q151 to Q153, the state of the part in Q183: 0 good, 1 rework, 2 scrap. The normal points away from the face and comes from the CAM system. G28 and G72 before it stop the program with a message. It sets no datum. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "Target point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "Target point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q294",
+          "label": "Target point, probe axis, as an absolute position"
+        },
+        {
+          "address": "Q581",
+          "label": "Normal of the face, part along the main axis",
+          "min": -10,
+          "max": 10,
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "Q582",
+          "label": "Normal of the face, part along the second axis",
+          "min": -10,
+          "max": 10,
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "Q583",
+          "label": "Normal of the face, part along the tool axis",
+          "min": -10,
+          "max": 10,
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "QS400",
+          "label": "Tolerance along the normal, as text: \"0.4-0.1\" is 0.4 above and 0.1 below; empty or \"0\" checks nothing"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message, 2 stop only when the point lies below the target",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G450",
@@ -7093,7 +9439,27 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Save the kinematics",
-      "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Saves the kinematics of the machine, restores a saved one, or lists or deletes the 16 places. Restoring changes the datum: set it anew. It runs where it is written and is never called. No axis is probed. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q410",
+          "label": "0 save, 1 restore, 2 show what is saved, 3 delete",
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q409",
+          "label": "Number of the saved place",
+          "min": 0,
+          "max": 99999,
+          "unit": "count"
+        },
+        {
+          "address": "QS409",
+          "label": "Name of the saved place instead of Q409, as text of up to 16 characters; to restore or delete it may hold the wildcards ?, $, # and *"
+        }
+      ]
     },
     {
       "code": "G451",
@@ -7101,7 +9467,150 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure the kinematics",
-      "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the rotary axes on a calibration sphere on the table and, with Q406 at 1 to 3, corrects the kinematics of the machine. The rotary axes turn by themselves. After a correction the datum has to be set anew, or with Q431; save the kinematics with G450 first. The tilted plane is on afterwards, as the axes stand. It runs where it is written and is never called. G53, G54, G28, G72, G73 and M128 have to be off, and the tool axis is Z. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q406",
+          "label": "0 check only, 1 correct the positions, 2 the angles and positions, 3 the machine datum too; 2 and 3 need an option",
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q407",
+          "label": "Exact radius of the calibration sphere",
+          "min": 0.0001,
+          "max": 99.9999
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q408",
+          "label": "Height the spindle axis goes to before a rotary axis turns; 0 goes to none, as an absolute position",
+          "min": 0
+        },
+        {
+          "address": "Q253",
+          "label": "Positioning feed rate",
+          "min": 0.0001,
+          "unit": "feed"
+        },
+        {
+          "address": "Q380",
+          "label": "Basic rotation in which the points are taken; it can widen the range of an axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q411",
+          "label": "First angle of A",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q412",
+          "label": "Last angle of A",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q413",
+          "label": "Angle A stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q414",
+          "label": "Number of positions of A; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q415",
+          "label": "First angle of B",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q416",
+          "label": "Last angle of B",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q417",
+          "label": "Angle B stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q418",
+          "label": "Number of positions of B; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q419",
+          "label": "First angle of C",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q420",
+          "label": "Last angle of C",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q421",
+          "label": "Angle C stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q422",
+          "label": "Number of positions of C; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q431",
+          "label": "Set the active datum to the centre of the sphere: 0 no, 1 before, 2 after, 3 before and after the measurement; 1 and 3 with the probe over the sphere at the start",
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q432",
+          "label": "Overtravel to measure the backlash; 0 measures none",
+          "min": -3,
+          "max": 3,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G452",
@@ -7109,7 +9618,136 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Preset compensation",
-      "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the rotary axes on a calibration sphere and corrects the kinematics so that the active datum lies in the centre of the sphere again, for changeable heads or against drift. The rotary axes turn by themselves. The datum has to be in the centre of the sphere before it; set it anew afterwards, and save the kinematics with G450 first. The tilted plane is on afterwards, as the axes stand. It runs where it is written and is never called. G53, G54, G28, G72, G73 and M128 have to be off, and the tool axis is Z. No tilted plane before it. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q407",
+          "label": "Exact radius of the calibration sphere",
+          "min": 0.0001,
+          "max": 99.9999
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q408",
+          "label": "Height the spindle axis goes to before a rotary axis turns; 0 goes to none, as an absolute position",
+          "min": 0
+        },
+        {
+          "address": "Q253",
+          "label": "Positioning feed rate",
+          "min": 0.0001,
+          "unit": "feed"
+        },
+        {
+          "address": "Q380",
+          "label": "Basic rotation in which the points are taken; it can widen the range of an axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q411",
+          "label": "First angle of A",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q412",
+          "label": "Last angle of A",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q413",
+          "label": "Angle A stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q414",
+          "label": "Number of positions of A; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q415",
+          "label": "First angle of B",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q416",
+          "label": "Last angle of B",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q417",
+          "label": "Angle B stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q418",
+          "label": "Number of positions of B; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q419",
+          "label": "First angle of C",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q420",
+          "label": "Last angle of C",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q421",
+          "label": "Angle C stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q422",
+          "label": "Number of positions of C; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q432",
+          "label": "Overtravel to measure the backlash; 0 measures none",
+          "min": -3,
+          "max": 3,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G453",
@@ -7117,7 +9755,59 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Kinematics grid",
-      "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes a calibration sphere at the positions of the rotary axes the machine builder chose and, with Q406 at 1, writes the errors of the tool tip into the compensation table, in force at once. The rotary axes turn by themselves. The tilted plane is on afterwards, as the axes stand. It runs where it is written and is never called. G53, G54, G28, G72, G73 and M128 have to be off, and the tool axis is Z. It runs in milling mode only. The machine has to be prepared for it. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q406",
+          "label": "-1 set the compensation table to 0 without probing, 0 check only, 1 compensate",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q407",
+          "label": "Exact radius of the calibration sphere",
+          "min": 0.0001,
+          "max": 99.9999
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q408",
+          "label": "Height the spindle axis goes to before a rotary axis turns; 0 goes to none, as an absolute position",
+          "min": 0
+        },
+        {
+          "address": "Q253",
+          "label": "Positioning feed rate",
+          "min": 0.0001,
+          "unit": "feed"
+        },
+        {
+          "address": "Q380",
+          "label": "Basic rotation in which the points are taken; it can widen the range of an axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q431",
+          "label": "Set the active datum to the centre of the sphere: 0 no, 1 before, 2 after, 3 before and after the measurement; 1 and 3 with the probe over the sphere at the start",
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G460",
@@ -7125,7 +9815,59 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the touch probe on a sphere",
-      "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the touch probe on an exact sphere: the radius, with Q433 also the length and with Q455 how the stylus bends in each direction. Before it the probe has to stand over the middle of the sphere, about the safety distance above it. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q407",
+          "label": "Exact radius of the calibration sphere",
+          "min": 0.0001,
+          "max": 99.9999
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q380",
+          "label": "Angle of the first point, from the main axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q433",
+          "label": "Calibrate the length too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q434",
+          "label": "Centre of the sphere in the probe axis, for the length, as an absolute position"
+        },
+        {
+          "address": "Q455",
+          "label": "Points from the pole to the equator for the 3-D calibration; 0 none",
+          "min": 0,
+          "max": 30,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G461",
@@ -7133,7 +9875,13 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the touch probe length",
-      "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the length of the touch probe: it probes down from where it stands and goes back there. Before it the probe has to stand over the ring or gauge, and the datum has to be set so that the machine table is Z0. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q434",
+          "label": "Height the length refers to, for example the top of the ring, as an absolute position"
+        }
+      ]
     },
     {
       "code": "G462",
@@ -7141,7 +9889,33 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the touch probe in a ring",
-      "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the radius of the ball in a ring. When the probe can be turned, its centre offset too. Before it the probe has to stand in the middle of the ring at the height to measure at. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q407",
+          "label": "Radius of the ring",
+          "min": 0
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q380",
+          "label": "Angle of the first point, from the main axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G463",
@@ -7149,7 +9923,41 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the touch probe on a stud",
-      "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the radius of the ball on a stud or pin. When the probe can be turned, its centre offset too. Before it the probe has to stand over the middle of the pin, about the safety distance above it. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q407",
+          "label": "Radius of the pin",
+          "min": 0,
+          "max": 99.9999
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q380",
+          "label": "Angle of the first point, from the main axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G480",
@@ -7157,7 +9965,13 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the tool touch probe",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the touch probe that measures tools, with an exact cylindrical pin as the tool. Its exact length and radius have to be in the tool table, and it has to stand over the middle of the touch probe. The spindle turns by 180 degrees halfway through. It runs where it is written and is never called. The tool call of the pin stands before it. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q260",
+          "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
+        }
+      ]
     },
     {
       "code": "G481",
@@ -7165,7 +9979,27 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure the tool length",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the length of the tool on the tool touch probe: rotating, standing still or tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. The deviation is in Q115. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q340",
+          "label": "0 write the length into the tool table and set DL to 0, 1 write the deviation as DL and lock the tool when it is worn or broken, 2 only compare",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
+        },
+        {
+          "address": "Q341",
+          "label": "Measure every tooth: 0 no, 1 yes, 20 at most",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G482",
@@ -7173,7 +10007,27 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure the tool radius",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the radius of the tool on the tool touch probe while it rotates, with Q341 also tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. The deviation is in Q116. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q340",
+          "label": "0 write the radius into the tool table and set DR to 0, 1 write the deviation as DR and lock the tool when it is worn or broken, 2 only compare",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
+        },
+        {
+          "address": "Q341",
+          "label": "Measure every tooth: 0 no, 1 yes, 20 at most",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G483",
@@ -7181,7 +10035,27 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure tool length and radius",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the length and the radius of the tool on the tool touch probe, with Q341 also tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. The deviations are in Q115 and Q116. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q340",
+          "label": "0 write length and radius into the tool table and set DL and DR to 0, 1 write the deviation as DL and DR and lock the tool when it is worn or broken, 2 only compare",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
+        },
+        {
+          "address": "Q341",
+          "label": "Measure every tooth: 0 no, 1 yes, 20 at most",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G484",
@@ -7189,7 +10063,16 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the infrared tool touch probe",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the tool touch probe, for example a wireless one, with an exact cylindrical pin as the tool. Its exact length and radius have to be in the tool table. With Q536 at 1 it starts from where the pin stands, which has to be over the touch probe. The spindle turns by 180 degrees halfway through. It runs where it is written and is never called. The tool call of the pin stands before it. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q536",
+          "label": "0 stop first, to move the tool over the touch probe by hand, 1 start at once",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G485",
@@ -7197,7 +10080,20 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a turning tool",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the lengths ZL and XL of a turning tool on a tool touch probe with a square stylus. Q199 tells the state: 0 good, 1 worn, 2 broken. The lengths in the turning tool table have to be right to within 2 mm before it. It runs where it is written and is never called. The tool call with axis Z stands before it. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640 from software 34059x-11 on.",
+      "params": [
+        {
+          "address": "Q340",
+          "label": "0 write ZL and XL into the turning tool table and set DZL and DXL to 0, 1 write the deviations as DZL and DXL and lock the tool when it is worn or broken, 2 change no length but lock such a tool",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
+        }
+      ]
     },
     {
       "code": "G600",
@@ -7205,7 +10101,33 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Working space, global",
-      "description": "Checks the working space with a camera. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Takes a picture of the working space with the camera in the spindle and compares it with the reference pictures. The spindle moves by itself to the place the machine builder set, so the way there has to be free. The first runs stop for the reference pictures and the areas to watch. Q601 tells the result: 1 good, 2 error, 3 not enough pictures or no area, 10 fault. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "QS600",
+          "label": "Name of the monitoring file, as text"
+        },
+        {
+          "address": "Q616",
+          "label": "Positioning feed rate of the camera",
+          "min": 0.001,
+          "unit": "feed"
+        },
+        {
+          "address": "Q309",
+          "label": "On an error: 0 go on without a picture, 1 stop and show the picture",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q617",
+          "label": "Number of reference pictures it needs; about 10",
+          "min": 0,
+          "max": 200,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G601",
@@ -7213,7 +10135,34 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Working space, local",
-      "description": "Checks the working space with a camera. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Takes a picture of the working space with the camera from where the spindle stands and compares it with the reference pictures. The first runs stop for the reference pictures and the areas to watch. Q601 tells the result: 1 good, 2 error, 3 not enough pictures or no area, 10 fault. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "QS600",
+          "label": "Name of the monitoring file, as text"
+        },
+        {
+          "address": "Q309",
+          "label": "On an error: 0 go on without a picture, 1 stop and show the picture",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q613",
+          "label": "Camera cover afterwards: 0 closed, 1 open; close it before cutting goes on",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q617",
+          "label": "Number of reference pictures it needs; about 10",
+          "min": 0,
+          "max": 200,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G800",
@@ -10351,7 +13300,84 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Probe an edge",
-      "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes two points on an edge and finds how far the part is turned against its targets. Q1120 can correct the active datum, Q1121 set the basic rotation, and Q1126 turn the rotary axes. A target can be a text in QS1100 instead of Q1100: with a tolerance, with ? in front when the place of the part is unknown, or with @ and the actual position when nothing is probed. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q1100",
+          "label": "First point, target on the main axis, as an absolute position"
+        },
+        {
+          "address": "Q1101",
+          "label": "First point, target on the second axis, as an absolute position"
+        },
+        {
+          "address": "Q1102",
+          "label": "First point, target in the tool axis, as an absolute position"
+        },
+        {
+          "address": "Q1103",
+          "label": "Second point, target on the main axis, as an absolute position"
+        },
+        {
+          "address": "Q1104",
+          "label": "Second point, target on the second axis, as an absolute position"
+        },
+        {
+          "address": "Q1105",
+          "label": "Second point, target in the tool axis, as an absolute position"
+        },
+        {
+          "address": "Q372",
+          "label": "Probing direction: 1 main axis, 2 second axis, 3 tool axis; the sign is the direction",
+          "min": -3,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q1125",
+          "label": "Go to the clearance height: -1 never, 0 before and after the cycle, 1 before and after each object, 2 before and after each point",
+          "min": -1,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message, 2 stop only when the part is scrap",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q1126",
+          "label": "Rotary axes: 0 stay, 1 turn and the ball follows, 2 turn without it; 1 and 2 only with Q1121 not 0",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q1120",
+          "label": "Point the active datum is corrected by: 0 none, 1 the first, 2 the second, 3 the middle of them",
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q1121",
+          "label": "Angle found: 0 not used, 1 set as the basic rotation, 2 entered as an offset of the rotary table",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G1411",
@@ -10359,7 +13385,117 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Probe two circles",
-      "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes two holes or studs and finds how far the line through their centres is turned against the targets. Q1120 can correct the active datum, Q1121 set the basic rotation, and Q1126 turn the rotary axes. A target can be a text in QS1100 instead of Q1100: with a tolerance, with ? in front when the place of the part is unknown, or with @ and the actual position when nothing is probed. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q1100",
+          "label": "First point, target on the main axis, as an absolute position"
+        },
+        {
+          "address": "Q1101",
+          "label": "First point, target on the second axis, as an absolute position"
+        },
+        {
+          "address": "Q1102",
+          "label": "First point, target in the tool axis, as an absolute position"
+        },
+        {
+          "address": "Q1116",
+          "label": "Diameter of the first hole or stud",
+          "min": 0,
+          "max": 9999.9999
+        },
+        {
+          "address": "Q1103",
+          "label": "Second point, target on the main axis, as an absolute position"
+        },
+        {
+          "address": "Q1104",
+          "label": "Second point, target on the second axis, as an absolute position"
+        },
+        {
+          "address": "Q1105",
+          "label": "Second point, target in the tool axis, as an absolute position"
+        },
+        {
+          "address": "Q1117",
+          "label": "Diameter of the second hole or stud",
+          "min": 0,
+          "max": 9999.9999
+        },
+        {
+          "address": "Q1115",
+          "label": "What is probed: 0 two holes, 1 two studs, 2 first a hole and then a stud, 3 first a stud and then a hole",
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on each circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q325",
+          "label": "Angle of the first point, from the main axis",
+          "min": -360,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q1119",
+          "label": "Angle the points are spread over",
+          "min": -359.999,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q1125",
+          "label": "Go to the clearance height: -1 never, 0 before and after the cycle, 1 before and after each object, 2 before and after each point",
+          "min": -1,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message, 2 stop only when the part is scrap",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q1126",
+          "label": "Rotary axes: 0 stay, 1 turn and the ball follows, 2 turn without it; 1 and 2 only with Q1121 not 0",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q1120",
+          "label": "Point the active datum is corrected by: 0 none, 1 the first, 2 the second, 3 the middle of them",
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q1121",
+          "label": "Angle found: 0 not used, 1 set as the basic rotation, 2 entered as an offset of the rotary table",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G1420",
@@ -10367,7 +13503,96 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Probe a plane",
-      "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes three points on a face and finds how the face is tilted. Q1120 can correct the active datum, Q1121 take the difference as the basic rotation in space, and Q1126 turn the rotary axes; that needs two rotary axes in the table. The points may not lie on one line. A target can be a text in QS1100 instead of Q1100: with a tolerance, with ? in front when the place of the part is unknown, or with @ and the actual position when nothing is probed. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q1100",
+          "label": "First point, target on the main axis, as an absolute position"
+        },
+        {
+          "address": "Q1101",
+          "label": "First point, target on the second axis, as an absolute position"
+        },
+        {
+          "address": "Q1102",
+          "label": "First point, target in the tool axis, as an absolute position"
+        },
+        {
+          "address": "Q1103",
+          "label": "Second point, target on the main axis, as an absolute position"
+        },
+        {
+          "address": "Q1104",
+          "label": "Second point, target on the second axis, as an absolute position"
+        },
+        {
+          "address": "Q1105",
+          "label": "Second point, target in the tool axis, as an absolute position"
+        },
+        {
+          "address": "Q1106",
+          "label": "Third point, target on the main axis, as an absolute position"
+        },
+        {
+          "address": "Q1107",
+          "label": "Third point, target on the second axis, as an absolute position"
+        },
+        {
+          "address": "Q1108",
+          "label": "Third point, target in the tool axis, as an absolute position"
+        },
+        {
+          "address": "Q372",
+          "label": "Probing direction: 1 main axis, 2 second axis, 3 tool axis; the sign is the direction",
+          "min": -3,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "Q1125",
+          "label": "Go to the clearance height: -1 never, 0 before and after the cycle, 1 before and after each object, 2 before and after each point",
+          "min": -1,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message, 2 stop only when the part is scrap",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q1126",
+          "label": "Rotary axes: 0 stay, 1 turn and the ball follows, 2 turn without it; 1 and 2 only with Q1121 not 0",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q1120",
+          "label": "Point the active datum is corrected by: 0 none, 1 the first, 2 the second, 3 the third, 4 the middle of them",
+          "min": 0,
+          "max": 4,
+          "unit": "count"
+        },
+        {
+          "address": "Q1121",
+          "label": "Tilt found: 0 not used, 1 set as the basic rotation",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "M0",
