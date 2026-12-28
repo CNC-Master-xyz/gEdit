@@ -1578,6 +1578,7 @@
         "callAfterMoves": "on"
       },
       "wordsAreData": true,
+      "argumentsBehind": true,
       "ratesFor": "macro",
       "call": true,
       "review": "pending",

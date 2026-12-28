@@ -18,12 +18,12 @@ export function isSuffixed(token: NcToken): boolean {
 }
 
 /** The number of a spindle without its leading zeros (`S01=` is `S1=`). */
-function spindleNumber(text: string): string {
+export function spindleNumber(text: string): string {
   return text.trim().replace(/^0+/, '');
 }
 
 /** The number of the spindle a speed word names (`S2=900`, `S[2]=900`), or null. */
-function numberedSpeed(token: NcToken, speedAddress: string): string | null {
+export function numberedSpeed(token: NcToken, speedAddress: string): string | null {
   if (token.kind !== 'word' || !isAssignment(token) || isSuffixed(token)) return null;
   const address = (token.address ?? '').toUpperCase();
   if (!address.startsWith(speedAddress)) return null;

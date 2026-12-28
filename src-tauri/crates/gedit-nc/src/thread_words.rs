@@ -1,17 +1,22 @@
 //! Threads that keep the speed and the feed they run at, the way a tap does.
 //!
+//! A thread that writes no lead of its own can take the feed in force as its lead, on every
+//! control, so Scale Feed Rates and Address Arithmetic leave that feed ([`is_thread`],
+//! [`lead_source`]).
+//!
 //! On a Mazak in G-code series T (its code file is the only one with `G110`) the axes follow the spindle
 //! while a thread is cut, also under `G98`, and the speed has to be the same from the first pass to
 //! the last (EIA/ISO programming manual H740PB0031E, PDF pages 100-101). So Scale Feed Rates,
 //! Scale Spindle Speeds and Address Arithmetic leave both and list them. The other dialects scale
-//! the speed of a thread block and warn; that is not changed here.
+//! the speed of a thread block and warn, and leave the feed only.
 
 use crate::block::{BlockFlags, BlockLine};
-use crate::code_entry::CodeEntries;
+use crate::code_entry::{params_of, CodeEntries};
 use crate::json::Json;
 use crate::lex::{Kind, Token};
 use crate::modal::py_str;
 use crate::run;
+use crate::tap_words::Source;
 
 /// The group of `G110` and `G111`, which only the code file of series T has. A code file that a user
 /// bases on it has them too.
@@ -27,13 +32,56 @@ pub fn kept_by(codes: &CodeEntries) -> bool {
     codes.json().iter().any(series_t)
 }
 
+/// Whether the code cuts a thread and is no tap, on this kind of machine or on another one. A cycle
+/// that is defined and called (Heidenhain) names its pitch itself.
+pub fn is_thread(entry: &Json, codes: &CodeEntries) -> bool {
+    let read = codes.of(entry);
+    read.pitch_feed
+        && !read.tapping
+        && !read.tapping_elsewhere
+        && read.sets.text("cycle") != Some("define")
+}
+
+/// What the feed in force can be for a thread whose block writes no `F`; `None` where it is nothing.
+///
+/// * Fanuc `G32`: the example of continuous threading writes the lead in its first block only, and
+///   the next `G32` runs with it (0i-F Plus turning, B-64694EN-1, p. 34).
+/// * Brother `G33`: the lead under `F` is also the feed in force (M140X1 thread cutting function,
+///   p. 1).
+/// * Sinumerik `G33`, `G335`, `G336` take the lead from `I`, `J`, `K`; with `G34` and `G35` the `F`
+///   is the change of it (840D sl NC programming, SW 4.94, p. 226-229). Which feed the change is
+///   when the block writes none, the manual does not say.
+/// * Okuma `G31` to `G35`: `F` is the lead, `E` its change (OSP-P300 programming LG33-019-R22,
+///   p. 162-164); what a block without an `F` takes, the manual does not say.
+pub fn lead_source(entry: &Json, feed: &str) -> Option<Source> {
+    let under = |own: bool| {
+        let address = move |param: &&Json| {
+            let address = param.get("address").as_str().unwrap_or("");
+            address.eq_ignore_ascii_case(feed) == own
+        };
+        params_of(entry).filter(address)
+    };
+    let takes_feed = under(true).next().is_some();
+    let ijk = |param: &Json| {
+        param.get("unit").as_str() == Some("feedPerRev")
+            && ["I", "J", "K"]
+                .map(Some)
+                .contains(&param.get("address").as_str())
+    };
+    match (takes_feed, under(false).any(ijk)) {
+        (true, true) => Some(Source::LeadChange),
+        (false, true) => None,
+        _ => Some(Source::Unsure),
+    }
+}
+
 /// Why gEdit cannot tell which speed of the program a tap or a thread runs at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsettled {
     /// The program starts more than one spindle, and all share the word `S` (MX, PDF pages 462, 478).
     Spindles,
-    /// An `S` stands beside an `M` code the code file does not know, so it may be the speed of
-    /// another spindle: which codes start one is up to the machine.
+    /// An `S` stands with an `M` code the code file does not know, so it may be the speed of another
+    /// spindle: which codes start one is up to the machine.
     UnknownCode,
     /// The other turret has a part of its own in the same file, and both can work on one spindle
     /// (MX, PDF pages 481-482).
@@ -50,8 +98,7 @@ pub fn unsettled_text(
     unknown: Option<&str>,
 ) -> String {
     let beside = format!(
-        "gEdit does not know {}, which stands with an S. It may start another spindle, and all \
-         spindles share the word S",
+        "gEdit does not know {}. It may start another spindle, and all spindles share the word S",
         unknown.unwrap_or("an M code")
     );
     let reason = match why {
@@ -72,9 +119,45 @@ pub fn unsettled_text(
     )
 }
 
-/// The lead or the tapping feed a block writes itself, for a command that changes numbers.
-pub fn own_lead_text(code: &str) -> String {
-    if names(code) {
+/// The speeds a run has changed belong to more than one spindle, and all are written with `S`.
+/// `spindles` has the first speed of each: its spindle ([`crate::tap_words::Taps::spindles`]), the
+/// word and its line.
+pub fn several_spindles_text(spindles: &[(String, String, i64)]) -> String {
+    let named = spindles.iter().map(|(spindle, word, line)| {
+        let of = match spindle.as_str() {
+            "spindle" => "the main spindle".to_string(),
+            "toolSpindle" => "the milling spindle".to_string(),
+            "spindle2" => "the second spindle".to_string(),
+            code => {
+                let code = code.trim_start_matches(crate::spindles::UNKNOWN);
+                format!("{code} may start another spindle, gEdit does not know this code")
+            }
+        };
+        format!("{word} in line {line} ({of})")
+    });
+    let named: Vec<String> = named.collect();
+    let (last, first) = named
+        .split_last()
+        .map_or(("", &[][..]), |(l, f)| (l.as_str(), f));
+    let unknown =
+        |(spindle, _, _): &(String, String, i64)| spindle.starts_with(crate::spindles::UNKNOWN);
+    let belong = match spindles.iter().any(unknown) {
+        true => "may belong to more than one spindle",
+        false => "belong to more than one spindle",
+    };
+    format!(
+        "The speeds this run scaled {belong}: {} and {last}. They share the word S, so this command \
+         scales them together. To scale one spindle only, select its lines and run the command again.",
+        first.join(", ")
+    )
+}
+
+/// The lead or the tapping feed a block writes itself, for a command that changes numbers. `change`:
+/// the word is the change of the lead (Sinumerik `G34 K2 F0.1`).
+pub fn own_lead_text(code: &str, thread: bool, change: bool) -> String {
+    if thread && change {
+        format!("the change of the lead of the thread ({code}), so it is left as written")
+    } else if thread {
         format!("the lead of the thread ({code}), so it is left as written")
     } else {
         format!(
@@ -88,8 +171,14 @@ pub fn names(code: &str) -> bool {
     THREADS.contains(&code)
 }
 
-/// The threading code a block cuts with: one it writes, or one in force while an axis moves.
-pub fn code_in(flags: &BlockFlags, codes: &CodeEntries, moves: bool) -> Option<String> {
+/// The threading code a block cuts with: one it writes, or one in force while an axis moves. `threads`
+/// says whether a code in force is one.
+pub fn code_in(
+    flags: &BlockFlags,
+    codes: &CodeEntries,
+    moves: bool,
+    threads: &dyn Fn(&str) -> bool,
+) -> Option<String> {
     let written = flags.written.iter().map(|(entry, _)| *entry);
     let mut written = written.filter(|entry| codes.of(entry).pitch_feed);
     if let Some(entry) = written.next() {
@@ -99,10 +188,12 @@ pub fn code_in(flags: &BlockFlags, codes: &CodeEntries, moves: bool) -> Option<S
         return None;
     }
     let active = flags.active_cycle.as_ref().or(flags.pitch_mode.as_ref());
-    active.filter(|code| names(code)).cloned()
+    active.filter(|code| threads(code)).cloned()
 }
 
 /// Whether the block writes a lead of its own under `E`, so that the feed in force is not its lead.
+/// The code data gives that `E` no unit, because it is a lead or a number of threads per inch
+/// (Mazak); an `E` with a unit is something else (Okuma: the change of the lead).
 pub fn block_writes_lead(entry: Option<&Json>, block: &[BlockLine]) -> bool {
     let is_e = |token: &Token| {
         let address = token.address.as_deref().unwrap_or("");
@@ -112,7 +203,7 @@ pub fn block_writes_lead(entry: Option<&Json>, block: &[BlockLine]) -> bool {
     written
         && run::entry_params(entry)
             .iter()
-            .any(|param| param.get("address").as_str() == Some("E"))
+            .any(|param| param.get("address").as_str() == Some("E") && param.get("unit").is_null())
 }
 
 /// The threading code whose lead an `E` word is, where threads keep their words.
@@ -126,7 +217,7 @@ pub fn lead_of(token: &Token, flags: &BlockFlags, codes: &CodeEntries) -> Option
     if !lead || !kept_by(codes) {
         return None;
     }
-    code_in(flags, codes, true).filter(|code| names(code))
+    code_in(flags, codes, true, &names).filter(|code| names(code))
 }
 
 /// What a lead under `E` is: left and listed.
@@ -158,7 +249,16 @@ pub fn speed_text(word: &str, code: &str, line: i64, here: bool, is: &str) -> St
 }
 
 /// Why the feed in force at a thread stays.
-pub fn feed_text(word: &str, code: &str, line: i64, is: &str) -> String {
+pub fn feed_text(word: &str, code: &str, line: i64, is: &str, source: Source) -> String {
+    if source == Source::LeadChange {
+        return format!(
+            "{} {} the feed in force when the threading block on line {} ({}) runs, and that block \
+             writes no F of its own. The F of {} is the change of the thread's lead, and it may be \
+             this one, so it is left as written. The other moves that run at this feed keep it too: \
+             write the thread an F of its own to scale them.",
+            word, is, line, code, code
+        );
+    }
     format!(
         "{} {} the feed in force when the threading block on line {} ({}) runs, and that block writes \
          no lead of its own. It may be the lead of the thread, so it is left as written. The other \

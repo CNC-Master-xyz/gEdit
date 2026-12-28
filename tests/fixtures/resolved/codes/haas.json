@@ -1790,6 +1790,7 @@
       "wordsAreData": true
     },
     {
+      "argumentsBehind": true,
       "code": "G66.1",
       "description": "Runs the macro program P after every following block, not only after moves, until G67. The other words of this block are its arguments, not moves, feeds or speeds of this program.",
       "group": "macro",

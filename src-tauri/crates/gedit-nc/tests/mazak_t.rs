@@ -1297,7 +1297,7 @@ fn an_s_beside_an_unknown_m_code_may_be_the_speed_of_another_spindle() {
         let (same, lines, text) = speeds_left(&program, None);
         assert!(same, "{program:?}");
         assert_eq!(lines, [1, 2], "{program:?}");
-        let why = format!("gEdit does not know {code}, which stands with an S.");
+        let why = format!("gEdit does not know {code}. It may start another spindle");
         assert_eq!(text.matches(&why).count(), 2, "{text}");
         assert!(!text.contains("is the speed"), "{text}");
     }

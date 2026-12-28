@@ -31,15 +31,34 @@ fn starts(entry: &CodeEntry) -> bool {
         .any(|key| entry.sets.text(key) == Some("on"))
 }
 
+fn stops(entry: &CodeEntry) -> bool {
+    ["spindle", "toolSpindle"]
+        .iter()
+        .any(|key| entry.sets.text(key) == Some("off"))
+}
+
 /// The spindles the codes of one block start. `G112 M3 S500` speaks to the other turret: its words
 /// are data and start nothing here.
 pub fn started(codes: &CodeEntries, written: &[&Json]) -> BTreeSet<&'static str> {
+    spindles_with(codes, written, starts)
+}
+
+/// The spindles the codes of one block stop (`M5`).
+pub fn stopped(codes: &CodeEntries, written: &[&Json]) -> BTreeSet<&'static str> {
+    spindles_with(codes, written, stops)
+}
+
+fn spindles_with(
+    codes: &CodeEntries,
+    written: &[&Json],
+    does: fn(&CodeEntry) -> bool,
+) -> BTreeSet<&'static str> {
     let entries: Vec<CodeEntry> = written.iter().map(|entry| codes.of(entry)).collect();
     if entries.iter().any(|entry| entry.words_are_data) {
         return BTreeSet::new();
     }
-    let started = entries.iter().filter(|entry| starts(entry));
-    let groups = started.filter_map(|entry| entry.json.get("group").as_str());
+    let those = entries.iter().filter(|entry| does(entry));
+    let groups = those.filter_map(|entry| entry.json.get("group").as_str());
     groups
         .filter_map(|group| GROUPS.into_iter().find(|name| *name == group))
         .collect()

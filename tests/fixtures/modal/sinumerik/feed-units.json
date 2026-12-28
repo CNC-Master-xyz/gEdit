@@ -1,0 +1,15 @@
+{
+  "about": "5b-15: G70 and G71 switch the units of the positions, and F stays in the basic system of the control; G700 and G710 switch both (840D sl/828D Grundlagen 2013, p. 166-167). feedUnits is there only while the two differ. SVC= is a cutting speed: the S before it is not in force.",
+  "input": "feed-units.mpf",
+  "states": [
+    {"line": 3, "after": {"units": "=mm", "feedUnits": null}},
+    {"line": 4, "after": {"units": "inch", "feedUnits": "=mm"}},
+    {"line": 5, "after": {"units": "mm", "feedUnits": null}},
+    {"line": 6, "after": {"units": "inch", "feedUnits": null}},
+    {"line": 7, "about": "G70 does not keep the inches of G700 for the feed.", "after": {"units": "inch", "feedUnits": "=mm"}},
+    {"line": 8, "after": {"units": "mm", "feedUnits": null}},
+    {"line": 9, "after": {"speed": null}},
+    {"line": 10, "after": {"speed": {"valueText": "1200", "line": 10}}},
+    {"line": 11, "about": "The cutting speed of another spindle.", "after": {"speed": {"valueText": "1200", "line": 10}}}
+  ]
+}
