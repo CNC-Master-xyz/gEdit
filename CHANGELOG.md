@@ -47,6 +47,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
+- **Scale Feed Rates and Address Arithmetic, a thread that writes no `F`:** in `G99 G1 X0. Z5. F1.5` / `G32 Z-10.` the feed was scaled without a word, and the thread was cut with a wrong pitch. The feed in force at such a thread now stays as written, and Results names the line of the thread. This holds on every control whose threads take their lead from `F`.
 - **Tabs:** Enter on the close button of a tab closes the tab. It activated the tab before.
 - **Fanuc parameter programs (`G10 L52` … `G11`):** Renumber and Remove Block Numbers changed parameter numbers before. Between these two blocks `N` is the number of the parameter and not a block number, so a program renumbered this way wrote the wrong parameters, silently. If you ran either command on such a program, compare it with the original before you use it. The lines up to and including the `G11` now stay as they are, and Results says so. The same goes for `G10` with `L3`, `L25`, `L30`, `L50`, `L75`, `L76` and `L77`, for the automatic block number and for the block numbers of templates. Taken from the Fanuc manuals, not tried on a control.
 - **The same Fanuc data in the built-in commands:** Scale feed rates, Scale spindle speeds and Address arithmetic changed the `F`, the `S` and other words of these lines (tool management data has both). They leave them now. Program checks no longer takes a parameter number for a jump target, and Tool list no longer counts a `T` there as a tool call.

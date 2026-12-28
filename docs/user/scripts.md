@@ -391,8 +391,17 @@ scaled. What a tap takes when it writes no `F` comes from the control's manual:
 | Klartext `CYCL DEF 207` (`Q239`), `CYCL DEF 17` and `CYCL DEF 18` (the pitch in sub-block 17.3 or 18.2), Sinumerik `CYCLE84`, `G331`, `G332`, Brother `G77`, `G78`: the pitch stands in the cycle | is not used, scaled like any other |
 | the taps of Haas, Mazak (milling and series T) and the Okuma lathe, Brother `G74`, `G84`, Okuma mill `G272` to `G284`, Fanuc `G63`, `G84.2`, `G84.3` | gEdit does not know: left as written, and the finding says so |
 
-The way to the tap is the one described [under the speeds](#scale-spindle-speeds): jumps, calls and
-the active cycle are followed.
+**A thread that writes no `F` keeps the feed in force the same way**, on every control.
+`G99 G1 X0. Z5. F1.5` / `G32 Z-10.`: the thread can be cut with `F1.5` as its lead, so the command
+leaves it and lists it with the line of the thread (*1 feed at a thread left as written*). This
+covers the threading moves and cycles whose `F` is the lead (`G32`, `G33`, `G76`, `G92` on a
+lathe, the Okuma `G31` to `G35`, `G71` and `G72`, Brother `G392`). A Mazak thread with its lead
+under `E` and a Sinumerik `G33` with its lead under `I`, `J` or `K` take nothing from the feed in
+force, so it is scaled. The `F` of a Sinumerik `G34` or `G35` is the change of the lead: at such a
+block without an `F` the feed in force is left too.
+
+The way to the tap or the thread is the one described [under the speeds](#scale-spindle-speeds):
+jumps, calls and the active cycle are followed.
 
 ### Scale spindle speeds
 
@@ -409,8 +418,8 @@ DIN/ISO `G207`) while a call of the database's `cycle` group that starts nothing
 under the same keyword, such as another parameter set of 207, does not end it) — plus, for a
 tapping block with no speed word of its own, the speed in force there. The run counts these speeds and reports "N tapping speeds left as
 written"; threading keeps the old behaviour, scaled with a warning, because it is not a tap
-in the database's own reading. On **Mazak series T** a thread keeps its speed as well, and the feed in
-force at a thread that writes no lead is left too: the manual ties the axes to the spindle there.
+in the database's own reading. On **Mazak series T** a thread keeps its speed as well: the manual ties the axes to the spindle
+there.
 When such a program starts more than one spindle, has a part for each turret, or writes an `S`
 beside an `M` code gEdit does not know, gEdit cannot tell which `S` a tap or a thread runs at; it
 then leaves and lists every one it could be. **Okuma's `G84` and `G88`, and the Fanuc lathe's `G74`,
@@ -1148,7 +1157,8 @@ what it left, so read the message.
 **On `F`, the feed a tap runs at is left as written.** That is the `F` of the tapping block, and
 the feed in force at a tap that writes none, by the same rules as in [Scale feed
 rates](#scale-feed-rates), with a selection too. It is listed with the line of the tap (*1 feed a
-tap runs at*): multiplied on its own it would cut a different thread.
+tap runs at*): multiplied on its own it would cut a different thread. The feed in force at a thread
+that writes no `F` stays for the same reason.
 
 It never guesses what a number is worth. Each word's value is read the way **the
 machine** reads it ([Machines](machines.md)) and the result is written back in the word's

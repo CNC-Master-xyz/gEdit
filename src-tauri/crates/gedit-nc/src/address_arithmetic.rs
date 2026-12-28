@@ -5292,7 +5292,7 @@ impl<'a> Run<'a> {
         }
         let own = |mark: &&tap_words::Mark| mark.how == How::Block;
         let mark = self.tap_feeds.marks.get(&place).filter(own);
-        let thread = mark.is_some_and(|mark| thread_words::names(&mark.code));
+        let thread = mark.is_some_and(|mark| mark.thread);
         let reason = if thread { "thread-lead" } else { "tap-feed" };
         self.feed_in_force(place).map(|why| (reason, why))
     }
@@ -5310,6 +5310,7 @@ impl<'a> Run<'a> {
             });
         };
         let (code, line) = (&mark.code, mark.line);
+        let kind = if mark.thread { "thread" } else { "tap" };
         match mark.how {
             How::Back(defined) => {
                 return Some(format!(
@@ -5333,7 +5334,7 @@ impl<'a> Run<'a> {
         } else {
             ("can run", "can ask")
         };
-        if thread_words::names(code) {
+        if mark.thread && mark.how != How::Jump {
             return Some(if mark.how == How::Block {
                 thread_words::own_lead_text(code)
             } else {
@@ -5346,13 +5347,13 @@ impl<'a> Run<'a> {
             format!("the feed in force when the tapping block in line {line} ({code}) {when}");
         Some(match (mark.how, mark.source) {
             (How::Jump, _) => format!(
-                "the feed in force at {code} in line {line}; gEdit cannot tell where that goes, and a tap that writes no F may run at this feed, {keeps}"
+                "the feed in force at {code} in line {line}; gEdit cannot tell where that goes, and a {kind} that writes no F may run at this feed, {keeps}"
             ),
             (How::Block, _) => format!(
                 "a feed the tapping cycle {code} (line {line}) can take as its thread lead, {keeps}"
             ),
             (_, Source::Modal) => format!("{runs}, which writes no F of its own, {keeps}"),
-            (_, Source::Unsure) => format!(
+            (_, Source::Unsure | Source::LeadChange) => format!(
                 "{runs}, which writes no F of its own; gEdit does not know which feed {code} takes then, {keeps}"
             ),
             (_, Source::ToolCall) => format!(

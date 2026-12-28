@@ -847,12 +847,12 @@ fn report_tap_feed(
         findings.add(line, "warning", text);
         return;
     }
-    if thread_words::names(code) {
+    if mark.thread && mark.how != How::Jump {
         counts.thread_kept += 1;
         let text = if mark.how == How::Block {
             thread_words::lead_text(word, code)
         } else {
-            thread_words::feed_text(word, code, tap_line, mark.is())
+            thread_words::feed_text(word, code, tap_line, mark.is(), mark.source)
         };
         findings.add(line, "warning", text);
         return;
@@ -868,10 +868,13 @@ fn report_tap_feed(
     );
     let why = if mark.how == How::Jump {
         format!(
-            "{} is the feed in force at {} on line {}. gEdit cannot tell where that goes, and a tap \
+            "{} is the feed in force at {} on line {}. gEdit cannot tell where that goes, and a {} \
              of this program that writes no F of its own may run at this feed, so it is left as \
              written: scaled, it would cut a different thread.",
-            word, code, tap_line
+            word,
+            code,
+            tap_line,
+            if mark.thread { "thread" } else { "tap" }
         )
     } else {
         match mark.source {
@@ -880,7 +883,7 @@ fn report_tap_feed(
                  scaled, it would cut a different thread.",
                 runs, word
             ),
-            Source::Unsure => format!(
+            Source::Unsure | Source::LeadChange => format!(
                 "{}. gEdit does not know which feed {} takes then. It may be this one, so {} is \
                  left as written: scaled, it would cut a different thread.",
                 runs, code, word

@@ -107,6 +107,8 @@ pub enum Source {
     ToolCall,
     /// The code taps on another kind of machine (`tappingElsewhere`).
     Elsewhere,
+    /// The `F` of the thread is the change of its lead (Sinumerik `G34`, `G35`).
+    LeadChange,
 }
 
 /// Why a word stays as written.
@@ -124,6 +126,8 @@ pub struct Mark {
     /// The program gives several spindles a speed and does not say which one taps.
     pub spindles: bool,
     pub source: Source,
+    /// The code cuts a thread and is no tap ([`thread_words::is_thread`]).
+    pub thread: bool,
 }
 
 impl Mark {
@@ -141,6 +145,11 @@ impl Mark {
     /// `feed`. No line is named as one that taps.
     pub fn open_text(&self, word: &str, what: &str) -> Option<String> {
         let (code, line) = (&self.code, self.line);
+        let (cuts, cut, none) = if self.thread {
+            ("cuts a thread", "A thread may be cut", "no thread is cut")
+        } else {
+            ("taps", "A tap may run", "no tap runs")
+        };
         let why = match self.how {
             How::Back(tap) => format!(
                 "{word} is in force where the program ends or comes back (line {line}), with \
@@ -149,16 +158,16 @@ impl Mark {
             ),
             How::Near(tap) => format!(
                 "{word} is in force on line {line}, with {code} of line {tap} still active. gEdit \
-                 cannot tell whether that line taps"
+                 cannot tell whether that line {cuts}"
             ),
             How::Lost => format!(
                 "gEdit could not follow this program to the end: its skip marks, jumps and calls \
-                 give too many ways through it. A tap may run at {word}"
+                 give too many ways through it. {cut} at {word}"
             ),
             _ => return None,
         };
         Some(format!(
-            "{why}, so it is left as written. Change it by hand if no tap runs at it."
+            "{why}, so it is left as written. Change it by hand if {none} at it."
         ))
     }
 }
@@ -383,14 +392,17 @@ pub fn find<'a>(
 ) -> Taps {
     let mut out = Taps::default();
     let all = &program.lines;
+    let feeds = reader.feeds();
+    // Mazak series T: its threads keep their words the way a tap does.
+    let mut series_t = SeriesT::of(codes, &cp.profile);
+    // On the other controls a thread keeps the feed only.
+    let threads = feeds || series_t.is_some();
     // A tap is written with its code, so a program whose text names none cannot have one.
-    let written = tapping_spelling(codes);
+    let written = tapping_spelling(codes, threads);
     let may_tap = !written.is_empty() && {
         let joined: Vec<char> = all.join("\n").chars().collect();
         spelled_in(&written, &joined)
     };
-    // Mazak series T: its threads keep their words the way a tap does.
-    let mut series_t = SeriesT::of(codes, &cp.profile);
     if !may_tap && series_t.is_none() && program.iso.is_none() {
         return out;
     }
@@ -410,11 +422,11 @@ pub fn find<'a>(
         // not known, and a tap under `M89` runs at it.
         positions.extend(["R", "H"].map(str::to_string));
     }
-    let feeds = reader.feeds();
     let reading = Reading::new(codes);
 
     let mut taps: Vec<Tap> = Vec::new();
     let mut effects: [HashMap<usize, Vec<Effect>>; SLOTS.len()] = Default::default();
+    let mut events: ThreadEvents = HashMap::new();
     // The blocks that run what is in force in each slot.
     let mut runs: [Vec<usize>; SLOTS.len()] = Default::default();
     // The blocks that may run a tap, though nothing they write says so.
@@ -478,6 +490,7 @@ pub fn find<'a>(
                         source: None,
                         own_feed: false,
                         turns: spindle_of(code),
+                        thread: thread_words::is_thread(entry, codes),
                     });
                     own.push(taps.len() - 1);
                     taps.len() - 1
@@ -504,12 +517,15 @@ pub fn find<'a>(
                     acts = true;
                     alone.push((node, begun));
                 }
-                match series_t.as_mut().zip(reading.thread(entry)) {
-                    Some((_, Thread::Alone)) => alone.push((node, tap(&mut taps, &mut own))),
-                    Some((series_t, thread)) => {
-                        let begins = matches!(thread, Thread::Modal(true));
+                match Some(entry)
+                    .filter(|_| threads)
+                    .and_then(|entry| reading.thread(entry, started))
+                {
+                    Some(Thread::Alone) => alone.push((node, tap(&mut taps, &mut own))),
+                    Some(thread) => {
+                        let begins = matches!(thread, Thread::Modal(true) | Thread::Repeats);
                         let begun = begins.then(|| tap(&mut taps, &mut own));
-                        let events = series_t.events.entry(node).or_default();
+                        let events = events.entry(node).or_default();
                         events.push((thread, begun, conditional));
                     }
                     None => {}
@@ -593,9 +609,10 @@ pub fn find<'a>(
                 let automatic = tap.source == Some(Source::ToolCall);
                 let entry = tracker.entry(&tap.code);
                 tap.source = entry.and_then(|e| feed_of(e, codes, &cp.profile, automatic));
-                let thread = thread_words::names(&tap.code);
-                if series_t.is_some() && thread {
-                    tap.source = Some(Source::Unsure);
+                let thread = tap.thread;
+                if thread {
+                    let feed = feed_address(&cp.profile);
+                    tap.source = entry.and_then(|entry| thread_words::lead_source(entry, &feed));
                 }
                 // The first block of a peck cycle (`G74 R1.`) writes no feed and drills nothing.
                 let alone = thread && alone.contains(&(node, *place));
@@ -640,22 +657,22 @@ pub fn find<'a>(
         for word in &mut read {
             word.optional = optional.is_some_and(|from| word.place >= from);
         }
+        let at = Here {
+            node,
+            block: &block,
+            flags: &flags,
+            tracker: &tracker,
+            moves,
+            acts: acts || moves,
+        };
+        if threads && at.cuts_thread(codes, feeds) {
+            runs[Slot::Thread as usize].push(node);
+        }
         if let Some(series_t) = &mut series_t {
-            let at = Here {
-                node,
-                block: &block,
-                flags: &flags,
-                tracker: &tracker,
-                moves,
-                acts: acts || moves,
-            };
             series_t.block(&at, codes, all, cp);
             // The search answers for every thread, so a block that only stands under one is no news.
-            if thread_words::code_in(&flags, codes, true).is_some() {
+            if thread_words::code_in(&flags, codes, true, &thread_words::names).is_some() {
                 out.blocks.extend(block.iter().map(|line| line.index));
-            }
-            if at.cuts_thread(codes, feeds) {
-                runs[Slot::Thread as usize].push(node);
             }
             if feeds {
                 at.leads(codes, &read, &mut out.own_leads);
@@ -677,6 +694,7 @@ pub fn find<'a>(
                     sure: true,
                     spindles: false,
                     source: taps[*tap].source.unwrap_or(Source::Modal),
+                    thread: taps[*tap].thread,
                 };
                 out.marks.entry(word.place).or_insert(mark);
             }
@@ -698,7 +716,9 @@ pub fn find<'a>(
     let mut ways = ways.finish(program.iso.is_some());
     if let Some(series_t) = &series_t {
         ways.add_parts(&series_t.parts);
-        effects[Slot::Thread as usize] = series_t.threads(&ways, &taps);
+    }
+    if !events.is_empty() {
+        effects[Slot::Thread as usize] = thread_effects(&events, &ways, &taps);
     }
     let chosen = &masters.chosen;
     // What can be in force before each block: a tap in each slot, a modal call, the master
@@ -950,6 +970,7 @@ pub fn find<'a>(
                         sure: false,
                         spindles: false,
                         source: Source::Unsure,
+                        thread: false,
                     };
                     out.marks.entry(place).or_insert(mark);
                 }
@@ -961,7 +982,8 @@ pub fn find<'a>(
             .is_some_and(|(_, s)| *s);
         let known = out.marks.contains_key(&place);
         let tap = &taps[tap];
-        if hit.own && out.own_leads.contains_key(&place) {
+        if hit.own && (out.own_leads.contains_key(&place) || tap.thread && series_t.is_none()) {
+            // The lead a thread block writes itself is the command's own to judge.
             continue;
         }
         let mark = out.marks.entry(place).or_insert_with(|| Mark {
@@ -987,6 +1009,7 @@ pub fn find<'a>(
             sure: hit.sure,
             spindles: false,
             source: tap.source.unwrap_or(Source::Modal),
+            thread: tap.thread,
         });
         mark.spindles = mark.spindles || (several && !known);
     }
@@ -1010,6 +1033,7 @@ pub fn find<'a>(
                     sure: false,
                     spindles: false,
                     source: Source::Modal,
+                    thread: tap.thread,
                 });
             }
         }
@@ -1026,23 +1050,38 @@ enum Thread {
     Alone,
     /// It begins one that goes on (`G32`, `G92`), or ends it with another move.
     Modal(bool),
+    /// It begins a threading cycle, which goes on until a move or the end of the cycles ends it
+    /// (Brother `G392`).
+    Repeats,
     /// It begins a cycle, which runs in place of the thread, or ends it (`G80`): then the thread may
     /// go on.
     Cycle(bool),
 }
 
+/// What each block does to the thread in force, with the tap of a thread it begins and whether it
+/// may not run.
+type ThreadEvents = HashMap<usize, Vec<(Thread, Option<usize>, bool)>>;
+
 impl Reading<'_, '_> {
-    fn thread(&self, entry: &Json) -> Option<Thread> {
+    /// `started` says that a cycle starts in the same block ([`Reading::modal`]).
+    fn thread(&self, entry: &Json, started: bool) -> Option<Thread> {
         let read = self.codes.of(entry);
-        let code = entry.get("code").as_str().unwrap_or("");
-        let threads = read.pitch_feed && thread_words::names(code);
+        let threads = thread_words::is_thread(entry, self.codes);
         match read.sets.text("cycle") {
-            Some("start") if read.modal && !threads => return Some(Thread::Cycle(true)),
+            Some("start") if read.modal => {
+                return Some(match threads {
+                    true => Thread::Repeats,
+                    false => Thread::Cycle(true),
+                })
+            }
             Some("cancel") => return Some(Thread::Cycle(false)),
             _ => {}
         }
         if read.modal && entry.get("group").as_str() == Some("motion") {
-            return Some(Thread::Modal(threads));
+            let keeps = read
+                .keeps_cycle
+                .is_some_and(|keeps| keeps == "always" || started);
+            return (threads || !keeps).then_some(Thread::Modal(threads));
         }
         threads.then_some(Thread::Alone)
     }
@@ -1066,9 +1105,6 @@ struct SeriesT {
     part_start: Option<Regex>,
     /// The blocks that start the part of a turret.
     parts: Vec<usize>,
-    /// What each block does to the thread in force, with the tap of a thread it begins and whether
-    /// it may not run.
-    events: HashMap<usize, Vec<(Thread, Option<usize>, bool)>>,
     /// The spindles the program starts.
     turning: BTreeSet<&'static str>,
     /// The spindle a block starts, where it starts exactly one.
@@ -1085,7 +1121,6 @@ impl SeriesT {
         thread_words::kept_by(codes).then(|| SeriesT {
             part_start: part_start_of(profile),
             parts: Vec::new(),
-            events: HashMap::new(),
             turning: BTreeSet::new(),
             starting: HashMap::new(),
             open_speed: false,
@@ -1142,77 +1177,6 @@ impl SeriesT {
         (self.parts.len() > 1).then_some(Unsettled::Parts)
     }
 
-    /// The effects of the blocks on the thread in force. A cycle ends it, and the end of the cycle
-    /// begins it again where the thread can have been in force before the cycle, on any way.
-    fn threads(&self, ways: &Ways, taps: &[Tap]) -> HashMap<usize, Vec<Effect>> {
-        // For every threading code a bit while it is in force, and one while a cycle runs in its
-        // place. The lowest bit: neither.
-        let at = |tap: usize| {
-            let same = |code: &&str| *code == taps[tap].code;
-            thread_words::THREADS.iter().position(same).unwrap_or(0)
-        };
-        let under = thread_words::THREADS.len();
-        let on = ((1u64 << under) - 1) << 1;
-        let step = |bits: u64, (thread, tap, optional): &(Thread, Option<usize>, bool)| {
-            let after = match (thread, tap) {
-                (_, Some(tap)) => 2 << at(*tap),
-                (Thread::Cycle(true), _) => (bits & !on) | (bits & on) << under,
-                (Thread::Cycle(false), _) => {
-                    let covered = bits & (on << under);
-                    (bits & !covered) | covered >> under
-                }
-                _ => 1,
-            };
-            let before = if *optional {
-                bits
-            } else {
-                bits & ways::REACHED
-            };
-            before | after
-        };
-        let held = ways.forward(1, &|node, before| {
-            let events = self.events.get(&node).into_iter().flatten();
-            events.fold(before, step)
-        });
-        let begun = |tap: &usize| taps[*tap].code.as_str();
-        let threads = self.events.values().flatten().filter_map(|event| event.1);
-        let mut threads: Vec<usize> = threads.collect();
-        threads.sort_unstable();
-        let mut out = HashMap::new();
-        for (node, events) in &self.events {
-            let mut bits = held[*node];
-            let mut effects: Vec<Effect> = Vec::new();
-            for event in events {
-                let (thread, tap, optional) = event;
-                if matches!(thread, Thread::Cycle(false)) {
-                    for (place, code) in thread_words::THREADS.iter().enumerate() {
-                        if bits & (2 << (place + under)) == 0 {
-                            continue;
-                        }
-                        // The one written last above the block, or one below it.
-                        let mut same = threads.iter().filter(|tap| begun(tap) == *code);
-                        let first = same.clone().next();
-                        let last = same.rfind(|tap| taps[**tap].node <= *node).or(first);
-                        // Behind a cycle that surely ran in place of this thread nothing else holds.
-                        let sure = !optional && bits & !ways::REACHED == 2 << (place + under);
-                        effects.push(Effect {
-                            tap: last.copied(),
-                            optional: !sure,
-                        });
-                    }
-                } else {
-                    effects.push(Effect {
-                        tap: *tap,
-                        optional: *optional,
-                    });
-                }
-                bits = step(bits, event);
-            }
-            out.insert(*node, effects);
-        }
-        out
-    }
-
     /// The parts each block can run in, a bit for each; none above the first part. A subprogram runs
     /// in the parts that call it, wherever it stands, and in each of them when no call of it is in
     /// the text.
@@ -1236,6 +1200,109 @@ impl SeriesT {
         }
         out
     }
+}
+
+/// The most threading codes of one program that are told apart: each takes two bits below
+/// [`ways::REACHED`].
+const MOST_THREADS: usize = 30;
+
+/// The effects of the blocks on the thread in force. A cycle ends it, and the end of the cycle
+/// begins it again where the thread can have been in force before the cycle, on any way. A threading
+/// cycle ends with the cycles.
+fn thread_effects(events: &ThreadEvents, ways: &Ways, taps: &[Tap]) -> HashMap<usize, Vec<Effect>> {
+    let begun = |tap: &usize| taps[*tap].code.as_str();
+    let mut threads: Vec<(usize, bool)> = events
+        .values()
+        .flatten()
+        .filter_map(|(thread, tap, _)| tap.map(|tap| (tap, matches!(thread, Thread::Repeats))))
+        .collect();
+    threads.sort_unstable();
+    let mut codes: Vec<&str> = Vec::new();
+    // The bits of the threading cycles.
+    let mut cycles = 0u64;
+    for (tap, repeats) in &threads {
+        let known = codes.iter().position(|code| *code == begun(tap));
+        let at = known.unwrap_or_else(|| {
+            codes.push(begun(tap));
+            codes.len() - 1
+        });
+        if *repeats {
+            cycles |= 2 << at.min(MOST_THREADS - 1);
+        }
+    }
+    codes.truncate(MOST_THREADS);
+    // For every threading code a bit while it is in force, and one while a cycle runs in its
+    // place. The lowest bit: neither.
+    let at = |tap: usize| {
+        let same = |code: &&str| *code == taps[tap].code;
+        codes.iter().position(same).unwrap_or(codes.len() - 1)
+    };
+    let under = codes.len();
+    let on = ((1u64 << under) - 1) << 1;
+    let step = |bits: u64, (thread, tap, optional): &(Thread, Option<usize>, bool)| {
+        // Where a threading cycle ends, no thread is in force.
+        let ended = u64::from(bits & cycles != 0);
+        let after = match (thread, tap) {
+            (_, Some(tap)) => 2 << at(*tap),
+            (Thread::Cycle(true), _) => (bits & !on) | (bits & on & !cycles) << under | ended,
+            (Thread::Cycle(false), _) => {
+                let bits = bits & !cycles;
+                let covered = bits & (on << under);
+                (bits & !covered) | covered >> under | ended
+            }
+            _ => 1,
+        };
+        let before = if *optional {
+            bits
+        } else {
+            bits & ways::REACHED
+        };
+        before | after
+    };
+    let held = ways.forward(1, &|node, before| {
+        let events = events.get(&node).into_iter().flatten();
+        events.fold(before, step)
+    });
+    let mut out = HashMap::new();
+    for (node, events) in events {
+        let mut bits = held[*node];
+        let mut effects: Vec<Effect> = Vec::new();
+        for event in events {
+            let (thread, tap, optional) = event;
+            if matches!(thread, Thread::Cycle(false)) {
+                if bits & cycles != 0 {
+                    effects.push(Effect {
+                        tap: None,
+                        optional: *optional,
+                    });
+                }
+                for (place, code) in codes.iter().enumerate() {
+                    if bits & (2 << (place + under)) == 0 {
+                        continue;
+                    }
+                    // The one written last above the block, or one below it.
+                    let same = threads.iter().map(|(tap, _)| tap);
+                    let mut same = same.filter(|tap| begun(tap) == *code);
+                    let first = same.clone().next();
+                    let last = same.rfind(|tap| taps[**tap].node <= *node).or(first);
+                    // Behind a cycle that surely ran in place of this thread nothing else holds.
+                    let sure = !optional && bits & !ways::REACHED == 2 << (place + under);
+                    effects.push(Effect {
+                        tap: last.copied(),
+                        optional: !sure,
+                    });
+                }
+            } else {
+                effects.push(Effect {
+                    tap: *tap,
+                    optional: *optional,
+                });
+            }
+            bits = step(bits, event);
+        }
+        out.insert(*node, effects);
+    }
+    out
 }
 
 /// The part from which on the parts of a file share a bit.
@@ -1317,10 +1384,13 @@ impl Here<'_, '_, '_> {
     /// cycle that is depends on the way there, which the search follows. A cycle of the block itself
     /// cuts none, and a block with a lead under `E` takes no feed.
     fn cuts_thread(&self, codes: &CodeEntries, feeds: bool) -> bool {
-        let code = thread_words::code_in(self.flags, codes, self.moves);
+        let code = thread_words::code_in(self.flags, codes, self.moves, &|code| {
+            let entry = self.tracker.entry(code);
+            entry.is_some_and(|entry| thread_words::is_thread(entry, codes))
+        });
         let cycle = |entry: &Json| {
-            let code = entry.get("code").as_str().unwrap_or("");
-            codes.of(entry).sets.text("cycle") == Some("start") && !thread_words::names(code)
+            codes.of(entry).sets.text("cycle") == Some("start")
+                && !thread_words::is_thread(entry, codes)
         };
         if self.flags.written.iter().any(|(entry, _)| cycle(entry)) {
             return false;
@@ -1342,7 +1412,7 @@ impl Here<'_, '_, '_> {
         };
         let tap = self.flags.tapping_code.as_ref();
         let tap = tap.or(self.flags.ambiguous_code.as_ref().filter(elsewhere));
-        let thread = || thread_words::code_in(self.flags, codes, self.moves);
+        let thread = || thread_words::code_in(self.flags, codes, self.moves, &thread_words::names);
         let Some(code) = tap.cloned().or_else(thread) else {
             return;
         };
@@ -1523,13 +1593,17 @@ fn piece_match(pieces: &[Piece], text: &[char], at: usize) -> bool {
     }
 }
 
-/// Every way the text could write a tapping code (`tapping_spelling`): a superset on
-/// purpose. Empty when the database has no tapping code.
-fn tapping_spelling(codes: &CodeEntries) -> Vec<Vec<Piece>> {
+/// Every way the text could write a tapping code, and with `threads` a threading code
+/// (`tapping_spelling`): a superset on purpose. Empty when the database has none.
+fn tapping_spelling(codes: &CodeEntries, threads: bool) -> Vec<Vec<Piece>> {
     let mut parts: Vec<Vec<Piece>> = Vec::new();
     for read in codes.iter() {
         let entry = read.json;
-        if entry.as_obj().is_none() || (!read.tapping && !read.tapping_elsewhere) {
+        if entry.as_obj().is_none() {
+            continue;
+        }
+        let taps = read.tapping || read.tapping_elsewhere;
+        if !taps && !(threads && thread_words::is_thread(entry, codes)) {
             continue;
         }
         let mut spellings: Vec<&str> = Vec::new();

@@ -4071,3 +4071,136 @@ fn a_thread_that_goes_on_is_asked_along_the_ways() {
         },
     ]);
 }
+
+/// A thread whose block writes no `F` (5b-03): the feed in force can be its lead, so it stays, on
+/// every control whose threads take their lead from `F`.
+#[test]
+fn the_feed_in_force_at_a_thread_without_f_is_left() {
+    let leaves = |entry, command, program, says| Tap {
+        entry,
+        command,
+        program,
+        changed: &[],
+        says,
+    };
+    // 0i-F Plus turning, B-64694EN-1, p. 34: only the first G32 of the example writes the lead.
+    const G32: &[&str] = &["G99 G1 X0. Z5. F1.5", "G32 Z-10.", "G0 X10."];
+    const MAY_BE: &str = "It may be the lead of the thread, so it is left as written";
+    const LISTED: &[(i64, &str)] = &[(1, MAY_BE), (1, "threading block on line 2")];
+    hold(&[
+        leaves("fanuc-lathe/defaults", FEED, G32, LISTED),
+        leaves(
+            "fanuc-lathe/defaults",
+            ARITHMETIC,
+            G32,
+            &[(1, "the threading block in line 2 (G32) runs")],
+        ),
+        leaves(
+            "fanuc-lathe/defaults",
+            FEED,
+            &["G99 G1 X30. Z5. F1.5", "G92 X29. Z-20.", "X28.5", "G0 X40."],
+            LISTED,
+        ),
+        // The first block of the cycle cuts nothing, the second one does.
+        leaves(
+            "fanuc-lathe/defaults",
+            FEED,
+            &[
+                "G99 G1 X30. Z5. F1.5",
+                "G76 P020060 Q100 R0.1",
+                "G76 X28. Z-20. P900 Q300",
+            ],
+            &[(1, "threading block on line 3 (G76)")],
+        ),
+        // M140X1 thread cutting function, p. 1 and 3.
+        leaves(
+            "brother/defaults",
+            FEED,
+            &["G1 Z5. F150", "G33 Z-10.", "G0 Z5."],
+            LISTED,
+        ),
+        leaves(
+            "mazak/defaults",
+            FEED,
+            &["G1 Z5. F150", "G33 Z-10.", "G0 Z5."],
+            LISTED,
+        ),
+        // OSP-P300 programming, LG33-019-R22, p. 162-164: `E` is the change of the lead.
+        leaves(
+            "okuma-osp/defaults",
+            FEED,
+            &["G95 G1 X0 Z5 F1.5", "G32 X30 Z-10 E.1", "G0 X50"],
+            LISTED,
+        ),
+        // 840D sl NC programming, SW 4.94, p. 227-229: the `F` of G34 is the change of the lead.
+        leaves(
+            "sinumerik/defaults",
+            FEED,
+            &["G95 G1 X0 Z5 F1.5", "G34 Z-10 K2", "G1 X3"],
+            &[(1, "The F of G34 is the change of the thread's lead")],
+        ),
+        // A thread that is still on at a program of another file.
+        leaves(
+            "fanuc-lathe/defaults",
+            FEED,
+            &["G92 X29. Z-20. F1.5", "X28.", "M98 P7", "G0 X40."],
+            &[],
+        ),
+    ]);
+}
+
+/// The feeds a thread cannot take are scaled as before: one that another feed replaces, one behind the
+/// thread, and one at a thread that names its lead in another word.
+#[test]
+fn the_feed_at_a_thread_with_a_lead_of_its_own_is_scaled() {
+    let scales = |entry, program, changed| Tap {
+        entry,
+        command: FEED,
+        program,
+        changed,
+        says: &[],
+    };
+    hold(&[
+        scales(
+            "fanuc-lathe/defaults",
+            &[
+                "G99 G1 X30. Z5. F.4",
+                "G92 X29. Z-20. F1.5",
+                "X28.5",
+                "G0 X40.",
+                "G1 Z3. F.2",
+                "G76 P020060 Q100 R0.1",
+                "G76 X28. Z-20. P900 Q300 F2.",
+            ],
+            &[(1, "G99 G1 X30. Z5. F.2"), (5, "G1 Z3. F.1")],
+        ),
+        // `G92 S2000` limits the speed and cuts nothing.
+        scales(
+            "fanuc-lathe/defaults",
+            &["G1 X0. F.4", "G92 S2000", "G96 S200 M3", "G1 X3."],
+            &[(1, "G1 X0. F.2")],
+        ),
+        scales(
+            "sinumerik/defaults",
+            &["G95 G1 X0 Z5 F0.4", "G33 Z-10 K2", "G1 X3"],
+            &[(1, "G95 G1 X0 Z5 F0.2")],
+        ),
+        // The lead of a Mazak under `E`.
+        scales(
+            "mazak/defaults",
+            &["G1 Z5. F150", "G33 Z-10. E1.5", "G0 Z5."],
+            &[(1, "G1 Z5. F75")],
+        ),
+        // A threading cycle ends with the cycles.
+        scales(
+            "brother/defaults",
+            &["G392 X1. Z-10. R1. F1.5", "G80", "F200", "X4.", "G1 X5."],
+            &[(3, "F100")],
+        ),
+        scales(
+            "okuma-osp/defaults",
+            &["G185 X30 Z-10 C0 F1.5", "G180", "F0.4", "X4", "G1 X5"],
+            &[(3, "F0.2")],
+        ),
+    ]);
+}

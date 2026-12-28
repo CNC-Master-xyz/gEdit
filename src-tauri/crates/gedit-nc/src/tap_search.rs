@@ -25,7 +25,7 @@ pub enum Slot {
     Defined,
     /// A cycle that runs after every position (`MCALL CYCLE84(...)`).
     Repeat,
-    /// A threading move that keeps its words the way a tap does (Mazak series T, `G32`).
+    /// A threading move or cycle that goes on until another one ends it (`G32`, `G92`).
     Thread,
 }
 
@@ -66,6 +66,8 @@ pub struct Tap {
     pub own_feed: bool,
     /// The spindle that turns, where the code says it.
     pub turns: Option<Option<&'static str>>,
+    /// It cuts a thread and taps nothing (`G32`, `G92`).
+    pub thread: bool,
 }
 
 /// The kinds of word a way back through the program looks for.
