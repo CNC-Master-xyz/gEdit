@@ -122,12 +122,14 @@ pub struct Carried<'w> {
     /// The blocks that only go to the next one: no jump, no call, no return.
     straight: Vec<bool>,
     calls: bool,
+    /// The blocks that run what they call several times.
+    repeats: &'w HashSet<usize>,
     /// The steps taken so far.
     steps_taken: Cell<usize>,
 }
 
 impl<'w> Carried<'w> {
-    pub fn new(ways: &'w Ways) -> Carried<'w> {
+    pub fn new(ways: &'w Ways, repeats: &'w HashSet<usize>) -> Carried<'w> {
         let mut out = Carried {
             ways,
             steps: HashMap::new(),
@@ -135,6 +137,7 @@ impl<'w> Carried<'w> {
             written: Vec::new(),
             straight: vec![true; ways.end() + 1],
             calls: false,
+            repeats,
             steps_taken: Cell::new(0),
         };
         // The places no block stands at are found from the blocks they lead to.
@@ -356,6 +359,11 @@ impl<'w> Carried<'w> {
                 let before = parts[*caller].before.get(*node).unwrap_or_default();
                 let ((gives, lets), _) = own(*node, before);
                 calls_of[*caller].push((called, gives, lets));
+                // The second time it starts with what it left the first time.
+                if let Some(back) = part.back.filter(|_| self.repeats.contains(node)) {
+                    let (gives, lets) = through((gives, lets), back);
+                    calls_of[*caller].push((called, gives, lets));
+                }
             }
         }
         let mut open: Vec<usize> = (0..parts.len()).collect();

@@ -640,6 +640,29 @@ fn a_check_that_reports_once_looks_at_the_later_blocks() {
     ];
     let found = found_in(LATHE, &["threadUnderCss"], &thread, None);
     assert_eq!(found, ["13 threadUnderCss"]);
+    // The clamp that is written above the later one can be jumped over too.
+    let behind = [
+        "O1000",
+        "GOTO 10",
+        "G96 S200 M3",
+        "G50 S2000",
+        "N10 G96 S200 M3",
+        "M30",
+    ];
+    let found = found_in(LATHE, &["cssClamp"], &behind, None);
+    assert_eq!(found, ["5 cssClamp"]);
+    let behind = [
+        "O1000",
+        "G50 S2000",
+        "G96 S200 M3",
+        "GOTO 10",
+        "G92 X20. Z-10. F1.5",
+        "G97 S500 M3",
+        "N10 G92 X20. Z-10. F1.5",
+        "M30",
+    ];
+    let found = found_in(LATHE, &["threadUnderCss"], &behind, None);
+    assert_eq!(found, ["7 threadUnderCss"]);
     // Which move leaves the tapping is another one on every way: the finding stays as written.
     let tap = [
         "S500 M3",
@@ -846,6 +869,50 @@ fn a_tool_change_in_a_called_part_ends_no_stop() {
         "M99",
     ];
     assert_eq!(spindle("brother", &program), ["7 spindleOff"]);
+}
+
+/// So does an `M5` in it, behind the end of another program.
+#[test]
+fn a_stop_in_a_called_part_is_a_cause() {
+    let program = [
+        "O0001",
+        "S1000 M3",
+        "G1 X1. F100",
+        "T5 M6",
+        "M98 P2",
+        "G1 X8. F100",
+        "M30",
+        "O0002",
+        "S1000 M3",
+        "IF [#1 EQ 1] GOTO 30",
+        "M99",
+        "N30 M5",
+        "M99",
+    ];
+    assert_eq!(spindle("brother", &program), ["6 spindleOff"]);
+    assert_eq!(spindle(MILL, &program), ["6 spindleOff"]);
+}
+
+/// The second time a called program starts with what it left the first time.
+#[test]
+fn a_repeated_call_starts_with_what_it_left() {
+    let check = |call: &'static str| {
+        let program = [
+            "%_N_TEIL_MPF",
+            "S1000 M3",
+            call,
+            "M30",
+            "MCALL CYCLE81(5,0,2,-11)",
+            "M30",
+            "%_N_LOCH_SPF",
+            "T14 M6",
+            "MCALL CYCLE81(5,0,2,-16)",
+            "M17",
+        ];
+        found_in(SINUMERIK, &["toolChangeInCycle"], &program, None)
+    };
+    assert_eq!(check("LOCH P3"), ["8 toolChangeInCycle"]);
+    assert_eq!(check("LOCH"), NONE);
 }
 
 /// What names a program runs none yet, and a label is always one of this program.

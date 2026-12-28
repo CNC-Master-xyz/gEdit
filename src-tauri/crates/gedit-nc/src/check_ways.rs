@@ -290,7 +290,7 @@ impl Trace {
         first: i64,
     ) -> Option<Vec<Verdict>> {
         let program = Program::read(cp, codes, axes, lines)?;
-        let carried = Carried::new(&program.ways);
+        let carried = Carried::new(&program.ways, &program.repeats);
         if carried.plain() && program.calls.is_empty() && !program.goes_away {
             return None;
         }
@@ -512,6 +512,8 @@ struct Program {
     calls: Vec<usize>,
     /// The blocks that may not run.
     optional: Vec<usize>,
+    /// The blocks that run what they call several times.
+    repeats: HashSet<usize>,
     /// A jump goes to a block that is not in the text.
     goes_away: bool,
 }
@@ -537,6 +539,7 @@ impl Program {
         let mut named: Vec<usize> = Vec::new();
         let mut inside: HashSet<usize> = HashSet::new();
         let mut selected: Vec<usize> = Vec::new();
+        let mut repeats: HashSet<usize> = HashSet::new();
         let mut optional: Vec<usize> = Vec::new();
         let mut jumps: HashSet<usize> = HashSet::new();
         let mut parts: Vec<usize> = Vec::new();
@@ -584,6 +587,9 @@ impl Program {
                 let masked: Vec<char> = lex::mask_chars(&chars, cp).chars().collect();
                 if signs.unread(&line, &masked) {
                     return None;
+                }
+                if signs.may_repeat(&line, &masked) {
+                    repeats.insert(node);
                 }
                 if block.is_empty() {
                     match signs.call_of(&line, &masked) {
@@ -640,6 +646,7 @@ impl Program {
             node_of,
             calls,
             optional,
+            repeats,
             goes_away: !away.is_empty(),
         })
     }
@@ -723,6 +730,23 @@ impl Signs {
             _ => true,
         });
         may && self.branch.search(masked).is_some()
+    }
+
+    /// Whether a call in the line may run several times: `M98 P2 L3`, `M98 P30100`, `SUB1 P3`,
+    /// `CALL O2 Q3`, `L5,2`, `CALL LBL 1 REP 2`. Any other word that looks like one does no harm:
+    /// more findings stay.
+    fn may_repeat(&self, line: &BlockLine, masked: &[char]) -> bool {
+        let word = |t: &Token| {
+            let address = t.address.as_deref().unwrap_or("").to_uppercase();
+            let value = t.value_text.as_deref().unwrap_or("");
+            match address.as_str() {
+                "REP" => true,
+                "L" | "Q" => !self.names && value != "1",
+                "P" => self.names || value.len() > 4,
+                _ => false,
+            }
+        };
+        line.tokens.iter().any(word) || self.labels && masked.contains(&',')
     }
 
     /// What the first line of a block runs; `None` where the ways say it, or where it is no call.

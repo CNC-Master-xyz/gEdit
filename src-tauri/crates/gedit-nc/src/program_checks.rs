@@ -2946,11 +2946,13 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     }
     let surface = busy.iter().find(|w| facts(w).surface);
     if let Some(code) = surface {
-        if run.has_clamp && run.from_start && run.interp.speed_limit().is_none() {
+        let unlimited = run.interp.speed_limit().is_none() && !run.clamp_reported;
+        if run.has_clamp && run.from_start && (unlimited || run.clamp_gate.is_some()) {
             let written = shown(&tokens[code.token].text);
+            // A clamp written above a later one may be jumped over too.
             if let Some(gate) = run.clamp_gate.filter(|_| emit) {
                 run.trace.later(gate, line, Some(written));
-            } else if !run.clamp_reported && emit {
+            } else if emit {
                 let tail = ": constant surface speed with no spindle speed clamp before it; the spindle speeds up as the diameter shrinks";
                 let rests = Some(Rests::on_start(State::Limit));
                 run.clamp_gate = Some(run.add_once(CSS_CLAMP, line, written, tail, rests));
@@ -2958,13 +2960,14 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             run.clamp_reported = true;
         }
     }
-    if !busy.is_empty()
-        && run.interp.speed_unit() == "surface"
-        && busy.iter().any(|w| facts(w).thread)
-    {
+    let surface_speed = run.interp.speed_unit() == "surface";
+    if busy.iter().any(|w| facts(w).thread) && !(surface_speed && !run.css_thread_reported) {
+        // The `G97` written above it may be jumped over.
         if let Some(gate) = run.css_thread_gate.filter(|_| emit) {
             run.trace.later(gate, line, None);
-        } else if !run.css_thread_reported && emit {
+        }
+    } else if busy.iter().any(|w| facts(w).thread) {
+        if emit {
             let since = run.surface_from;
             let tail = ": a thread cut under constant surface speed; the speed changes with the diameter and the lead may not follow";
             let rests = since.map(|at| {
@@ -2978,7 +2981,6 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     }
     if run.css_thread_reported && run.interp.speed_unit() != "surface" {
         run.css_thread_reported = false;
-        run.css_thread_gate = None;
     }
 
     // -- radius and length compensation, as the block leaves them ------------
@@ -4437,6 +4439,7 @@ fn spindle_cut_checks(
     // above it holds on: a tool change on a Brother leaves the turning spindle as it is.
     let mut ends = false;
     let mut stops = tool_change && !run.lathe;
+    let mut stopped = false;
     // A tool change on a machining centre takes the tool out of the spindle: the spindle
     // stops. A turret indexes while the spindle turns, so on a lathe it changes nothing.
     if tool_change && !run.lathe {
@@ -4463,6 +4466,7 @@ fn spindle_cut_checks(
         if let Some((key, on)) = facts(w).spindle {
             ends = ends || on;
             stops = true;
+            stopped = stopped || !on;
             spindle_event(
                 run,
                 key.to_string(),
@@ -4535,11 +4539,14 @@ fn spindle_cut_checks(
             spindle_event(run, key, on, block.token_lines[i], &t.text);
             ends = ends || on;
             stops = true;
+            stopped = stopped || !on;
         }
     }
     if ends {
         run.trace.mark(State::Spindle, block.line, false);
-    } else if stops && run.spindle_known && run.running.is_empty() {
+    } else if stops && run.running.is_empty() && (run.spindle_known || stopped) {
+        // Behind `M30` nobody knows whether the turning spindle of a Brother runs, but a run that
+        // comes there from a call can stop here.
         let cause = stop_cause(&run.stop);
         run.trace.makes(State::Spindle, block.line, cause);
     }
