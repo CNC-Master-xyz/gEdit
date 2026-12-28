@@ -200,12 +200,11 @@ pub struct Taps {
     pub own_leads: HashMap<Place, OwnLead>,
     /// Where programs of other files take over.
     pub outside: Outside,
-    /// The spindle the block of a speed starts, where the spindles share the word `S`: its group, or
-    /// [`spindles::UNKNOWN`] with the `M` code gEdit does not know.
-    pub spindles: HashMap<Place, String>,
-    /// The first `M` code beside an `S` that the code file does not know, as written: it may start
-    /// a spindle ([`Unsettled::UnknownCode`]).
-    pub unknown_code: Option<String>,
+    /// The spindles that turn at a speed, or start with it, where the spindles share the word `S`:
+    /// the group, or [`spindles::UNKNOWN`] with the `M` code gEdit does not know.
+    pub spindles: HashMap<Place, Vec<String>>,
+    /// For a speed with [`Unsettled::UnknownCode`] the `M` code that may start a spindle, as written.
+    pub unknown_codes: HashMap<Place, String>,
 }
 
 // -- what a tap takes ------------------------------------------------------------------
@@ -729,8 +728,8 @@ pub fn find<'a>(
         if threads && at.cuts_thread(codes, feeds) {
             runs[Slot::Thread as usize].push(node);
         }
-        if let Some(builder) = &mut builder {
-            builder.builder_block(&at, codes);
+        if let Some(shared) = series_t.as_mut().or(builder.as_mut()) {
+            shared.turns(&at, codes, !read.is_empty(), optional.is_some());
         }
         if let Some(series_t) = &mut series_t {
             series_t.block(&at, codes, all, cp);
@@ -782,11 +781,15 @@ pub fn find<'a>(
     if let Some(series_t) = &series_t {
         ways.add_parts(&series_t.parts);
     }
-    if let Some(shared) = series_t.as_ref().or(builder.as_ref()) {
-        for (node, name) in &shared.starting {
-            let places = words.get(node).into_iter().flatten().map(|word| word.place);
-            out.spindles
-                .extend(places.map(|place| (place, name.clone())));
+    if let Some(builder) = &mut builder {
+        builder.find_starts(&ways);
+    }
+    if let Some(shared) = series_t.as_mut().or(builder.as_mut()) {
+        shared.follow(&ways);
+        for (node, names) in shared.names() {
+            let places = words.get(&node).into_iter().flatten();
+            let named = places.map(|word| (word.place, names.clone()));
+            out.spindles.extend(named);
         }
     }
     if !events.is_empty() {
@@ -829,7 +832,6 @@ pub fn find<'a>(
     }
     let shared = series_t.as_ref().filter(|_| !feeds).or(builder.as_ref());
     let unsettled = shared.and_then(|shared| shared.unsettled(&mut words));
-    out.unknown_code = shared.and_then(|shared| shared.unknown_code.clone());
     let holds = |slot: Slot, node: usize| held[node] & (1 << slot as usize) != 0;
     for node in &holes {
         if held[*node] & AT_POSITIONS != 0 && at_positions.get(node).is_none_or(|(on, _)| *on) {
@@ -942,12 +944,14 @@ pub fn find<'a>(
         shared.zip(unsettled)
     {
         for name in &series_t.turning {
+            // A tap runs with a spindle that turns.
+            let turns = |node: usize| !series_t.builder || series_t.may_turn(name, node);
             search.run(&Pass {
                 wanted: Wanted::MaySpin(name.clone(), series_t.others(name)),
                 runs: &runs,
                 alone: &alone,
                 doubtful: &doubtful,
-                at: &everywhere,
+                at: &turns,
                 master: None,
                 taps: &|_| true,
             });
@@ -1087,6 +1091,10 @@ pub fn find<'a>(
             .is_some_and(|(_, s)| *s);
         let known = out.marks.contains_key(&place);
         let tap = &taps[tap];
+        if let Some(shared) = shared.filter(|_| !known) {
+            let code = shared.unknown_at(hit.node, hit.runs.unwrap_or(tap.node));
+            out.unknown_codes.extend(code.map(|code| (place, code)));
+        }
         if hit.own && out.own_leads.contains_key(&place) {
             continue;
         }
@@ -1232,8 +1240,11 @@ struct Here<'h, 'a, 'l> {
 /// What Mazak in G-code series T has and the other controls do not: threads that keep their words
 /// the way a tap does ([`thread_words`]), spindles that share the word `S` ([`spindles`]), and a part
 /// of the program for each turret (`G109 L1`, `G109 L2`).
+#[derive(Default)]
 struct SeriesT {
     part_start: Option<Regex>,
+    /// [`SeriesT::of_builder`].
+    builder: bool,
     /// The blocks that start the part of a turret.
     parts: Vec<usize>,
     /// The spindles the program starts.
@@ -1242,20 +1253,42 @@ struct SeriesT {
     starting: HashMap<usize, String>,
     /// The block above, where it writes an `S` and starts no spindle with it.
     open_speed: Option<usize>,
-    /// [`Taps::unknown_code`].
-    unknown_code: Option<String>,
+    /// The blocks with an `M` code gEdit does not know that may start a spindle, and the code.
+    unknown: Vec<(usize, String)>,
+    /// Every block that starts or stops a spindle, writes a speed or an unknown `M` code.
+    turns: Vec<Turn>,
+    /// The spindles of [`SeriesT::spinning`], by their bit.
+    names: Vec<String>,
+    /// What can turn before and in each block: a bit per spindle, and [`STILL`].
+    spinning: Vec<u64>,
+    /// `(a, b)`: the spindle `b` can start with the `S` that was written for `a`.
+    taken: HashSet<(String, String)>,
 }
+
+/// What a block says about the spindles and their speed.
+struct Turn {
+    node: usize,
+    starts: Vec<&'static str>,
+    stops: Vec<&'static str>,
+    speed: bool,
+    /// The `M` code gEdit does not know, as written.
+    unknown: Option<String>,
+    /// The block may leave what was in force before.
+    optional: bool,
+}
+
+/// The bit of [`SeriesT::spinning`]: no spindle gEdit knows of may turn.
+const STILL: u64 = 1;
+/// The most spindles that are told apart. Each has a bit from 1 on for turning, and one for the `S`
+/// in force that was written for it.
+const MOST_SPINDLES: usize = 30;
 
 impl SeriesT {
     /// `None` where threads do not keep their words.
     fn of(codes: &CodeEntries, profile: &Json) -> Option<SeriesT> {
         thread_words::kept_by(codes).then(|| SeriesT {
             part_start: part_start_of(profile),
-            parts: Vec::new(),
-            turning: BTreeSet::new(),
-            starting: HashMap::new(),
-            open_speed: None,
-            unknown_code: None,
+            ..SeriesT::default()
         })
     }
 
@@ -1272,37 +1305,228 @@ impl SeriesT {
     fn of_builder(profile: &Json) -> Option<SeriesT> {
         let shared = profile.get("addresses").get("sharedSpindleWord").is_true();
         shared.then(|| SeriesT {
-            part_start: None,
-            parts: Vec::new(),
-            turning: BTreeSet::new(),
-            starting: HashMap::new(),
-            open_speed: None,
-            unknown_code: None,
+            builder: true,
+            ..SeriesT::default()
         })
     }
 
-    /// [`SeriesT::block`] for [`SeriesT::of_builder`]. An unknown code beside a known start is no
-    /// other spindle: the `S` of a block goes with the one it starts (`S500 M3 M41`).
-    fn builder_block(&mut self, at: &Here, codes: &CodeEntries) {
+    /// Notes what the block says about the spindles. `speed`: it writes one.
+    fn turns(&mut self, at: &Here, codes: &CodeEntries, speed: bool, optional: bool) {
         let written: Vec<&Json> = at.flags.written.iter().map(|(entry, _)| *entry).collect();
-        let started = spindles::started(codes, &written);
-        let speed = writes_speed(at.block, at.flags);
-        let above = self.open_speed.take();
-        self.open_speed = (speed && started.is_empty()).then_some(at.node);
-        if let Some(one) = started.first().filter(|_| speed) {
-            self.starting.insert(at.node, one.to_string());
-            self.turning.insert(one.to_string());
-            return;
-        }
-        let of = if speed { Some(at.node) } else { above };
-        let Some((node, code)) = of.zip(unknown_m_code(at.block, at.flags, at.tracker)) else {
-            return;
+        let turn = Turn {
+            node: at.node,
+            starts: spindles::started(codes, &written).into_iter().collect(),
+            stops: spindles::stopped(codes, &written).into_iter().collect(),
+            speed,
+            unknown: unknown_m_code(at.block, at.flags, at.tracker),
+            optional,
         };
-        let name = format!("{}{code}", spindles::UNKNOWN);
-        self.starting.insert(node, name.clone());
-        self.turning.insert(name);
-        self.unknown_code.get_or_insert(code);
-        self.open_speed = None;
+        if speed || turn.unknown.is_some() || !(turn.starts.is_empty() && turn.stops.is_empty()) {
+            self.turns.push(turn);
+        }
+    }
+
+    /// The turn at a block.
+    fn turn(&self, node: usize) -> Option<&Turn> {
+        let at = self.turns.binary_search_by_key(&node, |turn| turn.node);
+        at.ok().map(|at| &self.turns[at])
+    }
+
+    /// For [`SeriesT::of_builder`]: which spindles the program starts, and which `M` codes gEdit does
+    /// not know may start one. Those are the codes that stand with an `S`: in its block, behind an
+    /// `S` that no known code has started a spindle with (`S1000`, `G0 X100.`, `M203`), or in front
+    /// of one (`M203`, `S1000`). An unknown code beside a known start is no other spindle: the `S` of
+    /// a block goes with the one it starts (`S500 M3 M41`).
+    fn find_starts(&mut self, ways: &Ways) {
+        // An `S` alone in front of a known start is the speed of that one (`S500`, `M3`).
+        let taken = |at: usize| {
+            let mut next = self.turns[at + 1..].iter();
+            let next = next.find(|turn| turn.speed || !turn.starts.is_empty());
+            next.is_some_and(|turn| !turn.speed && !turn.optional)
+        };
+        let alone: HashSet<usize> = (0..self.turns.len())
+            .filter(|at| self.turns[*at].speed && self.turns[*at].starts.is_empty() && !taken(*at))
+            .map(|at| self.turns[at].node)
+            .collect();
+        let mut codes: Vec<String> = Vec::new();
+        let unknown = |turn: &Turn| turn.unknown.clone().filter(|_| turn.starts.is_empty());
+        for code in self.turns.iter().filter_map(unknown) {
+            if !codes.contains(&code) {
+                codes.push(code);
+            }
+        }
+        // The lowest bit: an `S` in force that no known code has started a spindle with. Then a bit
+        // for each unknown code that no `S` and no known start has followed.
+        const OPEN: u64 = 1;
+        let bit = |code: &String| {
+            let at = codes.iter().position(|known| known == code);
+            2u64 << at.unwrap_or(0).min(MOST_SPINDLES)
+        };
+        let before = ways.forward(0, &|node, before| {
+            let Some(turn) = self.turn(node) else {
+                return before;
+            };
+            let mut bits = before;
+            if (turn.speed || !turn.starts.is_empty()) && !turn.optional {
+                bits &= ways::REACHED;
+            }
+            if turn.speed && turn.starts.is_empty() && turn.unknown.is_none() {
+                bits |= OPEN;
+            }
+            bits | unknown(turn).map_or(0, |code| bit(&code))
+        });
+        let mut may_start = 0u64;
+        for turn in &self.turns {
+            if let Some(code) = unknown(turn) {
+                if turn.speed || before[turn.node] & OPEN != 0 {
+                    may_start |= bit(&code);
+                }
+            }
+            if alone.contains(&turn.node) {
+                may_start |= before[turn.node] & !(OPEN | ways::REACHED);
+            }
+        }
+        let mut found: Vec<(usize, String)> = Vec::new();
+        for turn in &self.turns {
+            let code = unknown(turn).filter(|code| may_start & bit(code) != 0);
+            let name = code
+                .as_ref()
+                .map(|code| format!("{}{code}", spindles::UNKNOWN));
+            found.extend(code.map(|code| (turn.node, code)));
+            let started = turn.starts.iter().map(|one| one.to_string()).chain(name);
+            if let Some(first) = started.clone().next().filter(|_| turn.speed) {
+                self.starting.insert(turn.node, first);
+            }
+            self.turning.extend(started);
+        }
+        self.unknown = found;
+    }
+
+    /// The spindles a block may start: those of its known codes, and the one of an unknown code.
+    fn starts_at(&self, turn: &Turn) -> Vec<String> {
+        let known = turn.starts.iter().map(|one| one.to_string());
+        let code = turn.unknown.as_ref().filter(|_| turn.starts.is_empty());
+        let code = code.map(|code| format!("{}{code}", spindles::UNKNOWN));
+        known
+            .chain(code)
+            .filter(|name| self.turning.contains(name))
+            .collect()
+    }
+
+    /// Follows the spindles through the program: which ones can turn at each block, and which `S`
+    /// is in force where one starts without its own.
+    fn follow(&mut self, ways: &Ways) {
+        self.names = self.turning.iter().cloned().collect();
+        let place = |name: &str| {
+            let at = self.names.iter().position(|known| known == name);
+            at.unwrap_or(0).min(MOST_SPINDLES - 1)
+        };
+        let turns = |name: &str| (STILL << 1) << place(name);
+        let speed_of = |name: &str| turns(name) << MOST_SPINDLES;
+        let speeds: u64 = self
+            .names
+            .iter()
+            .fold(0, |bits, name| bits | speed_of(name));
+        let through = |node: usize, before: u64| {
+            let Some(turn) = self.turn(node) else {
+                return before;
+            };
+            let mut bits = before;
+            for name in &turn.stops {
+                if bits & turns(name) != 0 {
+                    bits |= STILL;
+                }
+                if !turn.optional {
+                    bits &= !turns(name);
+                }
+            }
+            if turn.speed && !turn.optional {
+                bits &= !speeds;
+            }
+            for name in self.starts_at(turn) {
+                bits |= turns(&name);
+                if !turn.optional {
+                    bits &= !STILL;
+                }
+            }
+            if let Some(name) = self.starting.get(&node).filter(|_| turn.speed) {
+                bits |= speed_of(name);
+            }
+            bits
+        };
+        let before = ways.forward(STILL, &through);
+        let mut taken: HashSet<(String, String)> = HashSet::new();
+        for turn in self
+            .turns
+            .iter()
+            .filter(|turn| !turn.speed || turn.optional)
+        {
+            for name in self.starts_at(turn) {
+                let of = |other: &&String| before[turn.node] & speed_of(other) != 0;
+                let others = self.names.iter().filter(of).filter(|other| **other != name);
+                taken.extend(others.map(|other| (other.clone(), name.clone())));
+            }
+        }
+        // A tap runs with what turns when its block has begun.
+        let spinning = before.iter().enumerate();
+        let spinning = spinning.map(|(node, before)| before | through(node, *before));
+        self.spinning = spinning.collect();
+        self.taken = taken;
+    }
+
+    /// Whether this spindle can turn at the block. Where none turns that gEdit knows of, each may:
+    /// it was started in another file, or by a code gEdit does not know as a start.
+    fn may_turn(&self, name: &str, node: usize) -> bool {
+        let at = self.names.iter().position(|known| known == name);
+        let bit = (STILL << 1) << at.unwrap_or(0).min(MOST_SPINDLES - 1);
+        let any = ((STILL << 1) << MOST_SPINDLES) - 1;
+        let bits = self.spinning.get(node).copied().unwrap_or(0) & any;
+        bits == 0 || bits & (bit | STILL) != 0
+    }
+
+    /// The spindles each speed belongs to: the one its block starts, or those that turn there and
+    /// the one that starts next with it.
+    fn names(&self) -> Vec<(usize, Vec<String>)> {
+        let mut out = Vec::new();
+        for (at, turn) in self.turns.iter().enumerate().filter(|(_, turn)| turn.speed) {
+            if let Some(name) = self.starting.get(&turn.node) {
+                out.push((turn.node, vec![name.clone()]));
+                continue;
+            }
+            let beside = turn.unknown.is_some() || !turn.starts.is_empty();
+            if beside {
+                continue;
+            }
+            let bits = self.spinning.get(turn.node).copied().unwrap_or(0);
+            let turns = |place: usize| (STILL << 1) << place.min(MOST_SPINDLES - 1);
+            let names = self.names.iter().enumerate();
+            let names = names.filter(|(place, _)| bits & turns(*place) != 0);
+            let mut names: Vec<String> = names.map(|(_, name)| name.clone()).collect();
+            let mut below = self.turns[at + 1..].iter().take_while(|turn| !turn.speed);
+            let next = below.find_map(|turn| self.starts_at(turn).into_iter().next());
+            names.extend(next.filter(|next| !names.contains(next)));
+            if !names.is_empty() {
+                out.push((turn.node, names));
+            }
+        }
+        out
+    }
+
+    /// The unknown code to name for an `S` that a tap or a thread may run at: the one that stands
+    /// with this `S`, or the last one above the tap.
+    fn unknown_at(&self, speed: usize, tap: usize) -> Option<String> {
+        let below = self.unknown.partition_point(|(node, _)| *node < speed);
+        let next = self.unknown.get(below).filter(|(node, _)| {
+            let mut between = self
+                .turns
+                .iter()
+                .filter(|turn| turn.speed || !turn.starts.is_empty());
+            !between.any(|turn| speed < turn.node && turn.node <= *node)
+                && self.turn(speed).is_none_or(|turn| turn.starts.is_empty())
+        });
+        let above = self.unknown.partition_point(|(node, _)| *node <= tap);
+        let near = self.unknown[..above].last().or(self.unknown.first());
+        next.or(near).map(|(_, code)| code.clone())
     }
 
     /// Reads the spindles a block starts and whether it starts the part of a turret.
@@ -1317,8 +1541,8 @@ impl SeriesT {
         if let (Some(one), 1, None) = (started.first(), started.len(), &beside) {
             self.starting.insert(at.node, one.to_string());
         }
-        if beside.is_some() {
-            self.unknown_code = self.unknown_code.take().or(beside);
+        if let Some(code) = beside {
+            self.unknown.push((at.node, code));
             self.turning.insert(spindles::UNKNOWN.to_string());
         }
         self.turning.extend(started.into_iter().map(str::to_string));
@@ -1344,7 +1568,10 @@ impl SeriesT {
         };
         let mut others: Vec<String> = spindles::GROUPS.iter().map(|one| one.to_string()).collect();
         others.extend(self.turning.iter().filter(code).cloned());
-        others.retain(|one| one != name);
+        // The `S` of another spindle is this one's too, where this one starts with it in force.
+        let taken =
+            |one: &String| self.builder && self.taken.contains(&(one.clone(), name.to_string()));
+        others.retain(|one| one != name && !taken(one));
         others
     }
 
@@ -1362,9 +1589,9 @@ impl SeriesT {
                     }
                 }
             }
-            return Some(match self.unknown_code {
-                Some(_) => Unsettled::UnknownCode,
-                None => Unsettled::Spindles,
+            return Some(match self.unknown.is_empty() {
+                false => Unsettled::UnknownCode,
+                true => Unsettled::Spindles,
             });
         }
         (self.parts.len() > 1).then_some(Unsettled::Parts)

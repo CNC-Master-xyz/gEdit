@@ -80,8 +80,8 @@ pub fn lead_source(entry: &Json, feed: &str) -> Option<Source> {
 pub enum Unsettled {
     /// The program starts more than one spindle, and all share the word `S` (MX, PDF pages 462, 478).
     Spindles,
-    /// An `S` stands beside an `M` code the code file does not know, so it may be the speed of
-    /// another spindle: which codes start one is up to the machine.
+    /// An `S` stands with an `M` code the code file does not know, so it may be the speed of another
+    /// spindle: which codes start one is up to the machine.
     UnknownCode,
     /// The other turret has a part of its own in the same file, and both can work on one spindle
     /// (MX, PDF pages 481-482).
@@ -98,8 +98,7 @@ pub fn unsettled_text(
     unknown: Option<&str>,
 ) -> String {
     let beside = format!(
-        "gEdit does not know {}, which stands with an S. It may start another spindle, and all \
-         spindles share the word S",
+        "gEdit does not know {}. It may start another spindle, and all spindles share the word S",
         unknown.unwrap_or("an M code")
     );
     let reason = match why {

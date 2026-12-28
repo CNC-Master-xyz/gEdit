@@ -1753,7 +1753,7 @@ fn walk(
                     let elsewhere = tracker.entry(&tap.code).is_some_and(|entry| {
                         codes.of(entry).tapping_elsewhere && !codes.of(entry).tapping
                     });
-                    let unknown = taps.unknown_code.as_deref();
+                    let unknown = taps.unknown_codes.get(&place).map(String::as_str);
                     report_tap(&word, tap, number, findings, counts, elsewhere, unknown);
                     last_speed = None;
                     in_force = None;
@@ -1843,11 +1843,10 @@ fn walk(
     places.sort_unstable();
     let mut several: Vec<(String, String, i64)> = Vec::new();
     for (place, (word, line)) in places {
-        let Some(spindle) = taps.spindles.get(place) else {
-            continue;
-        };
-        if several.iter().all(|(known, _, _)| known != spindle) {
-            several.push((spindle.clone(), word.clone(), *line));
+        for spindle in taps.spindles.get(place).into_iter().flatten() {
+            if several.iter().all(|(known, _, _)| known != spindle) {
+                several.push((spindle.clone(), word.clone(), *line));
+            }
         }
     }
     if let [_, second, ..] = several.as_slice() {

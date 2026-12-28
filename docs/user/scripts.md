@@ -554,7 +554,8 @@ spindles and the driven tools with `M` codes of his own, and all of them share t
 same number means something else on every machine: `M203` is the second spindle on one lathe, the
 milling spindle on a Mazak series T and the turning spindle on an Integrex e. With `S500 M3` /
 `S1000 M203` / `G84` gEdit cannot tell which of the two speeds the tap runs at, so it leaves both,
-and the finding names the `M` code. An `M` code beside the start of the main spindle (`S500 M3
+and the finding names the `M` code. The same holds when an `M` code stands in a block of its own.
+The speed of a spindle that `M5` has stopped before the tap is scaled. An `M` code beside the start of the main spindle (`S500 M3
 M41`) changes nothing, and a program that starts only one spindle has only one speed for its tap.
 A profile of your own that extends one of the two does the same. For another machine of this kind,
 write `"addresses": { "sharedSpindleWord": true }` in its profile.

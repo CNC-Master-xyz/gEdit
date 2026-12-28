@@ -1594,8 +1594,8 @@ fn the_speed_of_each_spindle_that_may_tap_is_left() {
             &["G97 S500 M3", "G97 S1000 M203", "G84 Z-10. F1.25", "G80"],
             &[],
             &[
-                (1, "gEdit does not know M203, which stands with an S"),
-                (2, "gEdit does not know M203, which stands with an S"),
+                (1, "gEdit does not know M203. It may start another spindle"),
+                (2, "gEdit does not know M203. It may start another spindle"),
             ],
         ),
         // The P of a dwell or of a call selects no spindle.
@@ -4513,7 +4513,7 @@ fn address_arithmetic_leaves_the_lead_a_thread_writes() {
 #[test]
 fn a_speed_beside_an_unknown_m_code_can_be_another_spindles() {
     let lathe = "fanuc-lathe/defaults";
-    const WHY: &str = "gEdit does not know M13, which stands with an S";
+    const WHY: &str = "gEdit does not know M13. It may start another spindle";
     let taps = [
         Tap {
             entry: lathe,
@@ -4673,6 +4673,176 @@ fn a_letter_of_a_text_is_no_speed_that_ends_the_one_of_a_tap() {
     assert_eq!(after[2], "N20 S500 *");
 }
 
+/// Which spindle an `S` goes to does not depend on the block of the `M` code: the speed in force when
+/// a spindle starts counts, and one written while it turns (5b-04, 5b-05).
+#[test]
+fn the_start_of_a_spindle_in_a_block_of_its_own_counts() {
+    const M203: &str = "gEdit does not know M203. It may start another spindle";
+    const LATHE: &str = "fanuc-lathe/defaults";
+    const TAP: &str = "G84 Z-10. F1.25";
+    let left = |entry, program, first, second| Tap {
+        entry,
+        command: SPEED,
+        program,
+        changed: &[],
+        says: match (first, second) {
+            (1, 3) => &[(1, M203), (3, M203)],
+            (1, 4) => &[(1, M203), (4, M203)],
+            (2, 3) => &[(2, M203), (3, M203)],
+            _ => unreachable!(),
+        },
+    };
+    hold(&[
+        left(
+            LATHE,
+            &["G97 S500", "M3", "S1000 M203", TAP, "G80", "M30"],
+            1,
+            3,
+        ),
+        left(
+            "mazak/defaults",
+            &["S500", "M3", "S1000 M203", TAP, "G80", "M30"],
+            1,
+            3,
+        ),
+        left(
+            LATHE,
+            &["M3", "G97 S500", "S1000 M203", TAP, "G80", "M30"],
+            2,
+            3,
+        ),
+        left(
+            LATHE,
+            &["G97 S500 M3", "M203", "S1000", TAP, "G80", "M30"],
+            1,
+            3,
+        ),
+        left(
+            LATHE,
+            &["G97 S500", "M3", "S1000", "G0 X100.", "M203", TAP, "G80"],
+            1,
+            3,
+        ),
+        left(
+            LATHE,
+            &["G97 S500", "M3", "G0 X100.", "S1000", "M203", TAP, "G80"],
+            1,
+            4,
+        ),
+        // The start stands in a subprogram.
+        left(
+            LATHE,
+            &[
+                "G97 S500 M3",
+                "G0 X100.",
+                "S1000",
+                "M98 P7",
+                TAP,
+                "G80",
+                "M30",
+                "O7",
+                "M203",
+                "M99",
+            ],
+            1,
+            3,
+        ),
+    ]);
+}
+
+/// The speed of a spindle that surely stands still at the tap is not the speed of the tap.
+#[test]
+fn the_speed_of_a_spindle_that_has_stopped_is_scaled() {
+    const LATHE: &str = "fanuc-lathe/defaults";
+    const M13: &str = "gEdit does not know M13. It may start another spindle";
+    let turn = |program, changed, says| Tap {
+        entry: LATHE,
+        command: SPEED,
+        program,
+        changed,
+        says,
+    };
+    hold(&[
+        turn(
+            &[
+                "G97 S900 M3",
+                "G1 X1. F.2",
+                "M5",
+                "G97 S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[(1, "G97 S450 M3")],
+            &[(4, M13)],
+        ),
+        turn(
+            &[
+                "G96 S200 M3",
+                "G1 X1. F.2",
+                "M5",
+                "G97 S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[(1, "G96 S100 M3")],
+            &[(4, M13)],
+        ),
+        // Started again, stopped on one way only, or not stopped at all: it may turn there.
+        turn(
+            &[
+                "G97 S900 M3",
+                "M5",
+                "G97 S1000 M13",
+                "M3",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[],
+            &[(1, M13), (3, M13)],
+        ),
+        turn(
+            &[
+                "G97 S900 M3",
+                "/M5",
+                "G97 S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[],
+            &[(1, M13), (3, M13)],
+        ),
+        turn(
+            &[
+                "G97 S900 M3",
+                "IF[#1EQ1]GOTO5",
+                "M5",
+                "N5 G97 S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[],
+            &[(1, M13), (4, M13)],
+        ),
+        turn(
+            &["G97 S900 M3", "G97 S1000 M13", "G84 Z-10. F1.25", "G80"],
+            &[],
+            &[(1, M13), (2, M13)],
+        ),
+        // The code beside the S is named, not the first one of the program.
+        turn(
+            &[
+                "G97 S900 M41",
+                "G1 X1. F.2",
+                "G97 S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[],
+            &[(1, "gEdit does not know M41."), (3, M13)],
+        ),
+    ]);
+}
+
 /// Sinumerik `G70` switches the positions to inch, and `F` stays in the basic system of the control
 /// (840D sl/828D Grundlagen, 2013, p. 166-167); `G700` switches both. A machine where `F120` counts
 /// tenths of an inch a minute in an inch program, and millimetres a minute in a metric one, shows
@@ -4796,6 +4966,16 @@ fn a_run_says_when_it_scales_the_speeds_of_more_than_one_spindle() {
                 command scales them together. To scale one spindle only, select its lines and run \
                 the command again.";
     assert_eq!(found, [(2, said.to_string())]);
+    // The spindle starts in a block of its own.
+    for program in [
+        &["S500", "M3", "S1000 M203", "M30"][..],
+        &["S500 M3", "G0 X100.", "S1000", "M203", "M30"],
+    ] {
+        for entry in ["mazak-t/defaults", "fanuc-lathe/defaults", "mazak/defaults"] {
+            let found = several(entry, program);
+            assert_eq!(found.len(), 1, "{entry} {program:?}: {found:?}");
+        }
+    }
     let found = several("fanuc-lathe/defaults", &["S400 M3", "S2000 M13", "M30"]);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(
