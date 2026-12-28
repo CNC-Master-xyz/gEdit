@@ -14,6 +14,7 @@ These documents say how gEdit is built and why, what was planned and what became
 |---|---|
 | [architecture.md](architecture.md) | How gEdit is built and why: the architecture as it is now, an index of AD-1 to AD-57, an index of the contracts (§7.x and §6.x of the plans) and where to look |
 | [roadmap.md](roadmap.md) | The one page for where the project stands and what is open: the status, what is built, **Phase 5** with every open item and backlog feature (numbered), what waits on a fact, Phase 6 and the not-planned list. It replaced `TODO.md` and the finish plan on 2026-12-28 |
+| [phase-5-features.md](phase-5-features.md) | The eighteen features of Phase 5 on one page: what is recommended for each, its size, what it waits for, the link to its design note, and every question to the owner with the proposed answer |
 | [more-dialects.md](more-dialects.md) | The plan for more controls (step D7) and what each step built: seven dialects and two channel presets are on `dev` since 2026-12-26 and 27. What is left in them is in the roadmap, package 5d |
 | [calculator.md](calculator.md) | Design note of the calculator for machinists (the owner, 2026-12-26): a page in a tab and a small panel, values from the program and results back as NC words, cards as data files, power and torque with a materials table. Step 1 is built and on `dev` (pull request #19), not released; the note records what was built and what differs from the plan |
 | [control-help-coverage.md](control-help-coverage.md) | What the built-in help of each control covers (code entries and templates), measured against the manuals, with the gaps |
@@ -37,6 +38,7 @@ These documents say how gEdit is built and why, what was planned and what became
 | [dialect-profiles.md](dialect-profiles.md) | Design note: profile model and JSON schema with Fanuc and Heidenhain examples |
 | [scripting.md](scripting.md) | Design note: script contract, metadata header, parameters, output modes, the former bundled library (since 2026-12-06 the commands are built in, in Rust, and Python is the user's own; see the note at its top); external commands (cut) and script packages (built in P4g) |
 | [settings-ui.md](settings-ui.md) | Design note: preferences, storage layout, themes, shortcuts, UI layout |
+| [program-views.md](program-views.md) | Design notes, proposed 2026-12-28: the path coloured by a value, path compare, operation cards, time strip, the printed tool sheet and the setup sheet with a picture |
 | [backplot.md](backplot.md) | Design note and record of the Backplot (built 2026-12-06) |
 
 **Archived** (finished records, kept because they are cited; see [archive/](archive/README.md)):

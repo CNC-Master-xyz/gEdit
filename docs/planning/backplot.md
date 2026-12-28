@@ -53,6 +53,8 @@ JSON text, parsed and checked once in the panel (`src/lib/core/backplot/types.ts
 - `notDrawn`: `line`, `reason`, `detail`.
 - `notes`: `offsets-overlaid`, `vector-from-angles`, `units-switched`, `tool-axis-unknown`.
 
+Proposed on 2026-12-28: feed, speed and time for each move, and the views that read them ([Views of the program](program-views.md)).
+
 ## Ribbon tab
 
 2026-12-06: the Backplot got its own ribbon tab, between NC and Tools, at the owner's request. Group Panel: Backplot (it moved from the View tab) and Update; group Show: Rapid Moves, Points, Tool Vectors; group Measure: Caliper; group View: 2D / 3D, Fit and the four standard views. The commands live in `src/lib/contrib/backplot.ts` (category Backplot, no keys); future additions go to this tab. See [The Backplot tab](../user/backplot.md#the-backplot-tab).

@@ -50,10 +50,9 @@
 //   - A channel pane (its model is `inmemory://pane/…`, §6.7) numbers from its own lines; consecutive
 //     numbering refuses there (`inPane`).
 
-import CaseUpper from 'lucide-svelte/icons/case-upper';
-import ListOrdered from 'lucide-svelte/icons/list-ordered';
-import Space from 'lucide-svelte/icons/space';
-import { asIcon } from '$lib/app/icons';
+import CaseUpper from '@lucide/svelte/icons/case-upper';
+import ListOrdered from '@lucide/svelte/icons/list-ordered';
+import Space from '@lucide/svelte/icons/space';
 import { status } from '$lib/app/status';
 import { isBlankLine, wouldJoinBlocks } from '$lib/core/nc/typing';
 import type { JoinSelection, KeyInput, TypingSite } from '$lib/core/nc/typing';
@@ -534,7 +533,7 @@ export default {
       id: 'edit.toggleForceUppercase',
       title: 'typing.toggleForceUppercase',
       category: 'typing.category',
-      icon: asIcon(CaseUpper),
+      icon: CaseUpper,
       enabled: (c) => c.activeDocId !== null && isNcDocument(c.activeDocId),
       run: (c) => toggle(c.activeDocId),
     },
@@ -542,7 +541,7 @@ export default {
       id: 'edit.toggleAutoSpace',
       title: 'typing.toggleAutoSpace',
       category: 'typing.category',
-      icon: asIcon(Space),
+      icon: Space,
       enabled: (c) => c.activeDocId !== null && isNcDocument(c.activeDocId),
       run: (c) => toggleSpace(c.activeDocId),
     },
@@ -550,7 +549,7 @@ export default {
       id: 'edit.toggleAutoNumber',
       title: 'typing.toggleAutoNumber',
       category: 'typing.category',
-      icon: asIcon(ListOrdered),
+      icon: ListOrdered,
       enabled: (c) => c.activeDocId !== null && isNcDocument(c.activeDocId),
       run: (c) => toggleNumber(c.activeDocId),
     },

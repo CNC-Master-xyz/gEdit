@@ -33,7 +33,6 @@ import { files } from '$lib/app/fileOps';
 import { modals } from '$lib/app/modals';
 import { status } from '$lib/app/status';
 import { userConfig } from '$lib/app/userConfig';
-import { asIcon } from '$lib/app/icons';
 import { testReportAsync, BUDGET_MS, MAX_REPORT_LINES, SLOW_MS } from '$lib/core/profiles/testReport';
 import type { TestReport, TestRow } from '$lib/core/profiles/testReport';
 import { effectiveMachine } from '$lib/core/machines/effective';
@@ -49,7 +48,7 @@ import { results } from '$lib/stores/results';
 import { uiState } from '$lib/stores/uiState';
 import { t } from '$lib/i18n';
 import { baseName } from '$lib/utils/platform';
-import FlaskConical from 'lucide-svelte/icons/flask-conical';
+import FlaskConical from '@lucide/svelte/icons/flask-conical';
 import type { Contribution, Disposable, Msg, QuickPickItem, ReportData } from '$lib/app/types';
 
 /** The `ui.lastParams` key of "New Profile From…". */
@@ -665,7 +664,7 @@ export default {
       id: 'profile.testOnDocument',
       title: 'userConfig.testOnDocument',
       category: 'userConfig.category',
-      icon: asIcon(FlaskConical),
+      icon: FlaskConical,
       global: true,
       enabled: hasDocument,
       run: (_c, arg) => testOnDocument(arg),

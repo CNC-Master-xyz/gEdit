@@ -12,9 +12,8 @@
 // way to where the templates went) and of the View tab, group Panels (which lists every panel);
 // no key (§7.11 lists every default binding).
 
-import ListPlus from 'lucide-svelte/icons/list-plus';
+import ListPlus from '@lucide/svelte/icons/list-plus';
 import { get } from 'svelte/store';
-import { asIcon } from '$lib/app/icons';
 import { panels } from '$lib/app/registry/panels';
 import InsertPanel from '$lib/components/panels/InsertPanel.svelte';
 import { layout } from '$lib/stores/layout';
@@ -42,7 +41,7 @@ export default {
       id: 'view.toggleInsertPanel',
       title: 'insertPanel.toggle',
       category: 'view.category',
-      icon: asIcon(ListPlus),
+      icon: ListPlus,
       global: true,
       run: () => toggleInsertPanel(),
     },

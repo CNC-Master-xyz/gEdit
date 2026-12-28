@@ -409,8 +409,8 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [ ] 5f-15 **Insert File and a conditional `RET`:** an end inside `IF` … `ENDIF` counts as the end of the program above.
 - [ ] 5f-16 **Completion writes every required word of an entry,** also the words that belong to another block of the cycle.
 - [ ] 5f-17 **Machines, an extra axis can be named like a reserved Siemens word** (`AP`, `RP`, `TURN`, `POS`, `POSA`): the clash list does not have them (NC-6 of P4h).
-- [ ] 5f-18 **`@lucide/svelte`:** the icons still come from `lucide-svelte`. The dependency may be downloaded and the imports moved (the owner's answer 5.0-12).
-- [ ] 5f-19 **Calculator, the materials table does not name its source** (the owner's answer 5.0-10): the name of the book goes out of `STARTER_LIST` in `src/lib/core/calculator/materials.ts`, out of the tests that expect it and out of the user guide ([calculator.md](../user/calculator.md)). The rows stay *verify*, as typical values to check against the user's own data.
+- [x] 5f-18 **`@lucide/svelte`:** the icons still come from `lucide-svelte`. The dependency may be downloaded and the imports moved (the owner's answer 5.0-12). *Done 2026-12-28:* Every icon comes from `@lucide/svelte` 1.96.0, `lucide-svelte` and the `asIcon()` cast are gone, and the licence list is written again.
+- [x] 5f-19 **Calculator, the materials table does not name its source** (the owner's answer 5.0-10): the name of the book goes out of `STARTER_LIST` in `src/lib/core/calculator/materials.ts`, out of the tests that expect it and out of the user guide ([calculator.md](../user/calculator.md)). The rows stay *verify*, as typical values to check against the user's own data. *Done 2026-12-28:* The note under the table says what the values are good for and names no source.
 
 ### 5g Tests, CI and checks in the app window
 
@@ -450,17 +450,19 @@ Code entries and templates. Everything written here comes from the manuals knowl
 
 The backlog of the old roadmap, all of it. Each feature gets a short design note first (what it does, what it refuses, what it costs), and the owner reads the note before the feature is built; a note can also end with "close it". Where a design section exists, it is linked. A feature that reads or changes NC values follows the rules of 5a to 5c. Since 2026-12-06 gEdit ships no Python, so each of these is a built-in command or a part of the app, not a script.
 
-- [ ] 5i-01 **Insert text by rule, remove text by rule, and batch replace from a mapping file** ([design](nc-transformations.md#rule-based-text-edits)). M.
-- [ ] 5i-02 **A Klartext comment toggle that puts the `;` behind the block number** (the owner, 2026-10-08). S.
-- [ ] 5i-03 **Load and save formatting per profile** ([design](dialect-profiles.md#load-and-save-formatting)). M.
-- [ ] 5i-04 **Commands over several documents:** a combined tool list over several channel files ([design](nc-transformations.md#combined-tool-list)), split a program by tool ([design](nc-transformations.md#split-program-by-tool)) and join programs ([design](nc-transformations.md#join-programs)). They need a command that takes more than one document, which no command does today. L.
-- [ ] 5i-05 **A multi-level outline from keywords in comments** (tool, operation, step) in the program map. M.
-- [ ] 5i-06 **A tool list and a setup sheet written through a template** (HTML), to print. The picture of the path on the sheet is view 5 (5k-05) and not part of this item. M.
-- [ ] 5i-07 **A chart of axis positions and feed over the program.** M.
-- [ ] 5i-08 **Live lint:** the findings of Check Program shown as editor markers while typing. L.
-- [ ] 5i-09 **A tool radius offset applied to the path.** Geometrically hard, and the CAM system already does it; the design note says first what is refused. L.
-- [ ] 5i-10 **Klartext ↔ ISO and ISO ↔ ISO conversion** for simple motion code. Posting again from the CAM system is the proper way; the design note says first what is converted and what is refused. L.
-- [ ] 5i-11 **Illustrations for templates and cycle parameters**, drawn by us. The design note says first which of the 257 templates get one. L.
+**The design notes** (2026-12-28) are proposed and not read by the owner yet. [The features on one page](phase-5-features.md) has the recommendation for each and all questions to the owner.
+
+- [ ] 5i-01 **Insert text by rule, remove text by rule, and batch replace from a mapping file** ([design](nc-transformations.md#rule-based-text-edits)). M. Note, for the owner to read: [5i-01](nc-transformations.md#note-5i-01).
+- [ ] 5i-02 **A Klartext comment toggle that puts the `;` behind the block number** (the owner, 2026-10-08). S. Note, for the owner to read: [5i-02](editor-core.md#note-5i-02).
+- [ ] 5i-03 **Load and save formatting per profile** ([design](dialect-profiles.md#load-and-save-formatting)). M. Note, for the owner to read: [5i-03](dialect-profiles.md#note-5i-03).
+- [ ] 5i-04 **Commands over several documents:** a combined tool list over several channel files ([design](nc-transformations.md#combined-tool-list)), split a program by tool ([design](nc-transformations.md#split-program-by-tool)) and join programs ([design](nc-transformations.md#join-programs)). They need a command that takes more than one document, which no command does today. L. Note, for the owner to read: [5i-04](nc-transformations.md#note-5i-04).
+- [ ] 5i-05 **A multi-level outline from keywords in comments** (tool, operation, step) in the program map. M. Note, for the owner to read: [5i-05](editor-core.md#note-5i-05).
+- [ ] 5i-06 **A tool list and a setup sheet written through a template** (HTML), to print. The picture of the path on the sheet is view 5 (5k-05) and not part of this item. M. Note, for the owner to read: [5i-06](program-views.md#note-5i-06).
+- [ ] 5i-07 **A chart of axis positions and feed over the program.** M. Note, for the owner to read: [5i-07](program-views.md#note-5i-07).
+- [ ] 5i-08 **Live lint:** the findings of Check Program shown as editor markers while typing. L. Note, for the owner to read: [5i-08](nc-transformations.md#note-5i-08).
+- [ ] 5i-09 **A tool radius offset applied to the path.** Geometrically hard, and the CAM system already does it; the design note says first what is refused. L. Note, for the owner to read: [5i-09](nc-transformations.md#note-5i-09).
+- [ ] 5i-10 **Klartext ↔ ISO and ISO ↔ ISO conversion** for simple motion code. Posting again from the CAM system is the proper way; the design note says first what is converted and what is refused. L. Note, for the owner to read: [5i-10](nc-transformations.md#note-5i-10).
+- [ ] 5i-11 **Illustrations for templates and cycle parameters**, drawn by us. The design note says first which of the 257 templates get one. L. Note, for the owner to read: [5i-11](code-assistant.md#note-5i-11).
 
 ### 5j Docs and the exit
 
@@ -473,15 +475,15 @@ The backlog of the old roadmap, all of it. Each feature gets a short design note
 
 ### 5k Views of the program and the calculator
 
-New features the owner proposed on 2026-12-25 and 26 and put into Phase 5 on 2026-12-28 (answer 5.0-13). As in 5i, each gets a short design note that the owner reads before it is built.
+New features the owner proposed on 2026-12-25 and 26 and put into Phase 5 on 2026-12-28 (answer 5.0-13). As in 5i, each gets a short design note that the owner reads before it is built. The notes and the questions are listed on the same page as those of 5i: [the features on one page](phase-5-features.md).
 
 The views of the program are five features that show a program as a picture. They build on what exists: the segments of the [Backplot](backplot.md), the compare, and the lengths and times of [Statistics and Time](nc-transformations.md#statistics-and-time-estimate). The items are in build order: view 2 is the smallest, views 1 and 2 both change only how the segments are coloured, and views 3 and 4 use the time that view 2 adds to a segment.
 
-- [ ] 5k-01 **View 2, path coloured by a value:** the path coloured by tool, feed, spindle speed or time, with a legend. A feed that is out of line shows as one line of another colour. M. Builds on: the Backplot. A segment carries its tool today; feed, speed and time are new fields of [the data contract](backplot.md#the-data-contract-in-brief).
-- [ ] 5k-02 **View 1, path compare:** two versions of a program overlaid in the Backplot, the unchanged path grey, the removed path red, the added path green. A click on a difference jumps to that place in the compare. For a program that was posted again, where the text diff is thousands of lines and the picture shows that one pocket moved. L. Builds on: the Backplot, [the aligned diff](file-compare.md#aligned-nc-aware-diff-with-merge).
-- [ ] 5k-03 **View 3, operation cards:** a panel with one card per tool: a small picture of that tool's path, its time and its feed range. A click shows only that tool in the Backplot and moves the editor to it. M. Builds on: the Backplot, Statistics and Time, the [tool list](nc-transformations.md#tool-list).
-- [ ] 5k-04 **View 4, time strip:** a bar over the whole program where width is machining time, not the number of lines, coloured by tool. A click jumps to that place in the program. M. Builds on: Statistics and Time, which gives the times per tool today.
-- [ ] 5k-05 **View 5, setup sheet with a picture:** one page to print, with the picture of the path, the tool list, the extents and the time per tool. M. Builds on: the Backplot, the tool list, [Extents](../user/scripts.md#extents), Statistics and Time, [printing](editor-core.md#printing).
+- [ ] 5k-01 **View 2, path coloured by a value:** the path coloured by tool, feed, spindle speed or time, with a legend. A feed that is out of line shows as one line of another colour. M. Builds on: the Backplot. A segment carries its tool today; feed, speed and time are new fields of [the data contract](backplot.md#the-data-contract-in-brief). Note, for the owner to read: [5k-01](program-views.md#note-5k-01).
+- [ ] 5k-02 **View 1, path compare:** two versions of a program overlaid in the Backplot, the unchanged path grey, the removed path red, the added path green. A click on a difference jumps to that place in the compare. For a program that was posted again, where the text diff is thousands of lines and the picture shows that one pocket moved. L. Builds on: the Backplot, [the aligned diff](file-compare.md#aligned-nc-aware-diff-with-merge). Note, for the owner to read: [5k-02](program-views.md#note-5k-02).
+- [ ] 5k-03 **View 3, operation cards:** a panel with one card per tool: a small picture of that tool's path, its time and its feed range. A click shows only that tool in the Backplot and moves the editor to it. M. Builds on: the Backplot, Statistics and Time, the [tool list](nc-transformations.md#tool-list). Note, for the owner to read: [5k-03](program-views.md#note-5k-03).
+- [ ] 5k-04 **View 4, time strip:** a bar over the whole program where width is machining time, not the number of lines, coloured by tool. A click jumps to that place in the program. M. Builds on: Statistics and Time, which gives the times per tool today. Note, for the owner to read: [5k-04](program-views.md#note-5k-04).
+- [ ] 5k-05 **View 5, setup sheet with a picture:** one page to print, with the picture of the path, the tool list, the extents and the time per tool. M. Builds on: the Backplot, the tool list, [Extents](../user/scripts.md#extents), Statistics and Time, [printing](editor-core.md#printing). Note, for the owner to read: [5k-05](program-views.md#note-5k-05).
 
 Open points, for the design notes:
 
@@ -494,8 +496,8 @@ Two features of [5i](#5i-backlog-features) come first: the operation cards (5k-0
 
 The calculator is designed in [calculator.md](calculator.md). Step 1 (the engine and the tape, the page and the panel, values from the program and results back as NC words, 17 cards, power and torque with a materials table) is on `dev` since 2026-12-27 (pull request #19).
 
-- [ ] 5k-06 **Calculator, step 2:** the check of a block and a table per tool, the geometry cards, arcs and two blocks from the selection, the caliper link, a factor handed to the scale commands. L. Builds on: the [tool list](nc-transformations.md#tool-list), the path tracker, the [Backplot](backplot.md).
-- [ ] 5k-07 **Calculator, step 3:** an editor for a user's own cards, and the first standard tables (ISO fits, thread series). M. Builds on: the card format of step 1c. The design note settles first the names of a user's own card files and their folder, and whether a package can carry cards.
+- [ ] 5k-06 **Calculator, step 2:** the check of a block and a table per tool, the geometry cards, arcs and two blocks from the selection, the caliper link, a factor handed to the scale commands. L. Builds on: the [tool list](nc-transformations.md#tool-list), the path tracker, the [Backplot](backplot.md). Note, for the owner to read: [5k-06](calculator.md#note-5k-06).
+- [ ] 5k-07 **Calculator, step 3:** an editor for a user's own cards, and the first standard tables (ISO fits, thread series). M. Builds on: the card format of step 1c. The design note settles first the names of a user's own card files and their folder, and whether a package can carry cards. Note, for the owner to read: [5k-07](calculator.md#note-5k-07).
 
 ### Found done when the lists were merged
 

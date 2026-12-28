@@ -611,9 +611,8 @@ the palette). How to edit it and the file behind it:
 gEdit starts with a short **starter list**: unalloyed steel, alloy steel, austenitic stainless
 steel, grey cast iron, aluminium wrought and cast alloy, free-cutting brass, titanium alloy, nickel
 alloy and hardened steel. Each is marked **verify**. The values are **typical values for roughing**,
-without tool wear. The Materials page names their source: *Typical values for a chip thickness of
-0.2 mm, calculated from the base value and the exponent given per material in Tabellenbuch
-Zerspantechnik, Verlag Europa-Lehrmittel, 1st edition 2015.*
+without tool wear. While a row is still marked **verify**, the Materials page says so: *Typical values for a chip
+thickness of 0.2 mm, for roughing, without tool wear. Verify them before you rely on them.*
 
 **Check each value against your own data** or your tool maker's before you rely on it. Then press
 **Confirm**, or change the row.
