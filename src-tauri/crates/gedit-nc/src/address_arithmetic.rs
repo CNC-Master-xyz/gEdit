@@ -49,7 +49,7 @@ const MAX_KEEP_DECIMALS: i64 = 4;
 const QUOTE_LENGTH: usize = 60;
 
 /// The order of the refusal reasons: a block gets the first one.
-const BLOCK_REASONS: [&str; 17] = [
+const BLOCK_REASONS: [&str; 18] = [
     "unknown-code",
     "machine-position",
     "frame",
@@ -62,14 +62,16 @@ const BLOCK_REASONS: [&str; 17] = [
     "cycle-plane",
     "cycle-expression",
     "cycle-unresolved",
+    "cycle-behind-variable",
     "cycle-empty",
     "cycle-level-outside",
     "pole",
     "arc-geometry",
     "not-scaled",
 ];
-const WORD_REASONS: [&str; 11] = [
+const WORD_REASONS: [&str; 12] = [
     "unreadable",
+    "word-unread",
     "data",
     "tap-feed",
     "thread-lead",
@@ -167,6 +169,10 @@ fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
             "cycle whose position depends on the machine",
             Some("cycles whose position depends on the machine"),
         ),
+        "cycle-behind-variable" => (
+            "cycle behind a variable that the block sets",
+            Some("cycles behind a variable that the block sets"),
+        ),
         "cycle-empty" => (
             "cycle with an empty position on the tool axis",
             Some("cycles with an empty position on the tool axis"),
@@ -196,6 +202,7 @@ fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
             Some("words that cannot be read"),
         ),
         "stored-feed" => ("stored feed number", Some("stored feed numbers")),
+        "word-unread" => ("word gEdit cannot place", Some("words gEdit cannot place")),
         "data" => ("data word", Some("data words")),
         "thread-lead" => ("lead of a thread", Some("leads of threads")),
         "tap-feed" => ("feed a tap runs at", Some("feeds a tap runs at")),
@@ -231,6 +238,7 @@ fn short_text(reason: &str) -> &'static str {
         "cycle-plane" => "outside the XY plane",
         "cycle-expression" => "a variable position",
         "cycle-unresolved" => "a position whose reading depends on the machine",
+        "cycle-behind-variable" => "behind a variable that the block sets",
         "stored-feed" => "a stored feed number",
         "cycle-empty" => "an empty position on the tool axis",
         "cycle-level-outside" => "it starts at the level of the lines above the selection",
@@ -601,6 +609,8 @@ struct Setup<'a> {
     twins: Vec<(String, String)>,
     /// `syntax.blockStartWords`, as [`unread::leaves_words`] reads it.
     leaves_words: bool,
+    /// For [`unread::swallowed`].
+    names: Option<unread::Names>,
     /// Words of a cycle block that are not arguments of the cycle.
     not_arguments: BTreeSet<String>,
     chosen: BTreeSet<String>,
@@ -635,7 +645,13 @@ impl<'a> Setup<'a> {
         has(&self.chosen, address) && !self.chosen.iter().any(|a| a != address && position(a))
     }
 
-    fn new(context: &'a Json, profile: &'a Json, codes: &'a [Json], params: Params) -> Setup<'a> {
+    fn new(
+        context: &'a Json,
+        profile: &'a Json,
+        codes: &'a [Json],
+        params: Params,
+        names: Option<unread::Names>,
+    ) -> Setup<'a> {
         let addresses = profile.get("addresses");
         let upper_list = |key: &str| -> BTreeSet<String> {
             addresses
@@ -743,6 +759,7 @@ impl<'a> Setup<'a> {
             machine,
             stored_feed_max: stored_feed_max(profile),
             leaves_words: unread::leaves_words(profile),
+            names,
             power_on_units,
             presets,
             resolved: RefCell::new(HashMap::new()),
@@ -1134,6 +1151,17 @@ impl<'a> Block<'a> {
         self.words.iter().map(move |id| (*id, self.tok(*id)))
     }
 
+    /// The words and the calls behind the assignment to a variable (`V1=5 Z5.`, 5d-68).
+    fn behind_assignment(&self) -> HashSet<TokId> {
+        let lines = self.lines.iter().enumerate();
+        lines
+            .flat_map(|(li, line)| {
+                let places = unread::behind_assignment(&line.tokens);
+                places.into_iter().map(move |at| (li, at))
+            })
+            .collect()
+    }
+
     /// Which block of a two-block cycle this block is.
     fn cycle_block(&self) -> Option<i64> {
         let codes = self.codes();
@@ -1332,12 +1360,7 @@ fn read_block<'a>(
                         while k < count && tokens[k].kind == Kind::Whitespace {
                             k += 1;
                         }
-                        let mut end = k;
-                        while end < count
-                            && !matches!(tokens[end].kind, Kind::Comment | Kind::Continuation)
-                        {
-                            end += 1;
-                        }
+                        let end = unread::formula_end(tokens, k);
                         let values: Vec<usize> = (k..end)
                             .filter(|at| tokens[*at].kind != Kind::Whitespace)
                             .collect();
@@ -1598,7 +1621,10 @@ impl Out {
     /// A skip that keeps a cycle or an arc from moving in one piece.
     fn blocks_piece(&self) -> bool {
         self.skipped().is_some_and(|(reason, _, _)| {
-            matches!(reason, "expression" | "machine-dependent" | "unreadable")
+            matches!(
+                reason,
+                "expression" | "machine-dependent" | "unreadable" | "word-unread"
+            )
         })
     }
 }
@@ -2783,6 +2809,26 @@ impl<'a> Run<'a> {
         })
     }
 
+    /// The chosen words that a value of the block runs into (`X=DIA1Z5`, 5d-67), each with the line
+    /// of the block it stands in.
+    fn swallowed<'b>(&'b self, block: &'b Block<'a>) -> impl Iterator<Item = (usize, &'b str)> {
+        let names = self.setup.names.as_ref();
+        let lines = block.lines.iter().enumerate();
+        lines
+            .flat_map(|(at, line)| line.tokens.iter().map(move |token| (at, token)))
+            .flat_map(move |(at, token)| {
+                let words = unread::swallowed(token, names).into_iter();
+                words.map(move |word| (at, word))
+            })
+            .filter(|(_, word)| {
+                let address = upper(word.address);
+                has(&self.setup.words, &address)
+                    || has(&self.setup.arc_addresses, &address)
+                        && arc_axis(&address).is_some_and(|axis| has(&self.setup.chosen, axis))
+            })
+            .map(|(at, word)| (at, word.text))
+    }
+
     /// A block this run would change, a frame it opens, or a cycle whose positions it moves.
     fn relevant(&self, block: &Block<'a>, group: Option<usize>) -> bool {
         let setup = &self.setup;
@@ -2795,6 +2841,9 @@ impl<'a> Run<'a> {
                 // `DEF1 X+10`: a chosen word in a block that is not read is left, and said.
                 return true;
             }
+        }
+        if self.swallowed(block).next().is_some() {
+            return true;
         }
         let pointed: Vec<&Json> = block
             .codes()
@@ -2939,6 +2988,17 @@ impl<'a> Run<'a> {
                 return Ok(());
             }
         }
+        if group.is_some() {
+            // A cycle call behind a variable that the block sets is not moved, like a word there.
+            let behind = block.behind_assignment();
+            let call = block.calls.iter().find(|(_, id)| behind.contains(id));
+            if let Some((_, id)) = call {
+                let text = unread::behind_text(&quote(&block.tok(*id).text));
+                let text = text.trim_end_matches('.').to_string();
+                block.refusal = Some(("cycle-behind-variable", text));
+                return Ok(());
+            }
+        }
         let mut refusal = if block.word_cycle {
             None
         } else {
@@ -3032,6 +3092,7 @@ impl<'a> Run<'a> {
         let additive = setup.params.additive;
         let writes_level = self.writes_level(block);
         let word_ids: Vec<TokId> = block.words.clone();
+        let behind = block.behind_assignment();
         let writes_fpol = block.addresses().contains(FK_POLE);
         for id in word_ids {
             let token = block.tok(id);
@@ -3050,6 +3111,19 @@ impl<'a> Run<'a> {
                             &written,
                         ));
                     }
+                }
+                continue;
+            }
+            if behind.contains(&id) {
+                let geometry = self.geometry_of(token, &address, &plain);
+                if has(&setup.words, &address)
+                    || cycle_words.contains(&id)
+                    || geometry.is_some_and(|geo| has(&setup.chosen, &geo.1))
+                {
+                    let written = quote(&token.text);
+                    let text = unread::behind_text(&written);
+                    let text = text.trim_end_matches('.').to_string();
+                    outcomes.push(Out::skip(id.0, "word-unread", text, &written));
                 }
                 continue;
             }
@@ -3208,6 +3282,11 @@ impl<'a> Run<'a> {
                 outcome = Out::skip(id.0, reason, text, &written);
             }
             outcomes.push(outcome);
+        }
+        for (line, word) in self.swallowed(block) {
+            let text = unread::left_text(word);
+            let text = text.trim_end_matches('.').to_string();
+            outcomes.push(Out::skip(line, "word-unread", text, &quote(word)));
         }
         for (arg, class) in &cycle_args {
             outcomes.push(self.arg_outcome(block, arg, class.as_deref())?);
@@ -6393,7 +6472,12 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
             // scale and a feed a tap runs at are warnings.
             let severity = if matches!(
                 *reason,
-                "unreadable" | "fk-point" | "process-value" | "tap-feed" | "thread-lead"
+                "unreadable"
+                    | "word-unread"
+                    | "fk-point"
+                    | "process-value"
+                    | "tap-feed"
+                    | "thread-lead"
             ) {
                 "warning"
             } else {
@@ -6563,7 +6647,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     let entries = codes;
     let codes = entries.json();
 
-    let setup = Setup::new(context, profile, codes, params);
+    let setup = Setup::new(context, profile, codes, params, unread::Names::of(&cp));
     let mut findings = Findings::new(MAX_FINDINGS);
     if codes.is_empty() {
         findings.push((

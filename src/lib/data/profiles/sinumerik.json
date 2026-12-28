@@ -61,7 +61,7 @@
     "removeSpaces": "refuse",
     "variables": "R\\d+",
     "systemVariables": "\\$[A-Z_][A-Z0-9_]*",
-    "assignment": "[A-Z_][A-Z0-9_]*(?=\\s*=(?!=))",
+    "assignment": "(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d[A-Z0-9]*_[A-Z0-9_]*|[A-Z_]\\d*)(?=\\s*=(?!=))",
     "assignmentIndex": true,
     "labels": "^\\s*(?:/\\d?\\s*)?(?:N\\d+[ \\t]+)?(?<name>[A-Z_][A-Z0-9_]*):(?!=)",
     "calls": true,

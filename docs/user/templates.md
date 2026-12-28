@@ -313,6 +313,11 @@ in the text.*
 - **Heidenhain DIN/ISO:** only values that are written can be changed. A parameter cannot be
   added or removed, and no new cycle can be inserted
   ([why](dialects.md#code-help-and-cycles)).
+- **Heidenhain, both languages:** the point patterns (cycles 220, 221 and 224), the contour data
+  (cycle 20 or `G120`, `G270` and cycle 271), the gear data (cycle 285) and the datum from the
+  preset table (cycle 247) have a form like the machining cycles. In DIN/ISO `G800` and the
+  probing cycles have one too. A value written as a `Q` parameter or as a text (`Q216=Q10`,
+  `QS501="A1"`) is shown and not edited.
 - **Heidenhain Klartext:** a cycle is a block over several lines. A `Q` line is changed after
   the `=` only (`Q201=-15` to `Q201=-16.5`). A depth (`Q201`, and `Q344` of cycle 240) has to
   be negative or zero: a positive one reverses the cycle, and the form refuses it (*The largest
@@ -347,6 +352,12 @@ form:
 - *The block is too long to edit in a form.* (More than 100 lines or a line over 4,000
   characters.)
 - *The block has changed since the form was opened. Open the form again.*
+- *Line N, a comment, heading or blank line, stands between the value lines of CYCL DEF 200.
+  gEdit reads the cycle only up to that line …* The form would show only some of the values. Move
+  the line above the cycle or below its last value line. A comment line that ends in `~` belongs
+  to the block, and the form opens.
+- *Line N of CYCL DEF 200 does not end in ~, but more of its values follow …* A Klartext cycle
+  whose lines are not all joined. End every line of the cycle but the last with `~`.
 - *G291 in line N switches this program to the ISO dialect, and gEdit knows only the cycles of the
   Siemens language. Edit the cycle in the text.* The cursor is in the ISO part of a Sinumerik
   program ([Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode)). A template is not inserted
@@ -355,7 +366,8 @@ form:
 
 **A new cycle.** If the cursor is on **no cycle**, Edit Cycle asks which cycle you want
 (*There is no cycle at the cursor. Choose a cycle to insert*; every cycle with parameters in
-the program's code database), opens the same form empty, and **Insert** writes a new block
+the program's code database, except the Klartext cycles 224 and 225, which need a text that
+the form does not write), opens the same form empty, and **Insert** writes a new block
 after the current one, with the next block number and the Klartext renumber as for a template
 ([Block numbers](#block-numbers)), in one undo step. The list follows the program's machine
 type where the code database marks a cycle with one: the Sinumerik turning cycles (`CYCLE92`,
@@ -376,6 +388,8 @@ without a mark is offered to every program.
   on (between a `G83` and its `G80`), Edit Cycle inserts nothing: *Cycle G83 on line 20 is
   still on here. Insert the new cycle after its G80.* A new cycle there would change what the
   next hole position of the old one does.
+- **Klartext point patterns run at once.** A new cycle 220 or 221 runs the machining cycle
+  defined last where you insert it; the note says so. Insert it behind that cycle.
 - **Sinumerik drilling cycles run at once.** A `CYCLE81` to `CYCLE89` call (not tapping)
   drills where the tool stands, with the feed in force; the note says so. Program the feed
   before the block (the Sinumerik drilling templates do), or use `MCALL` for several holes.

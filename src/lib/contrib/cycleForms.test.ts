@@ -447,3 +447,33 @@ describe('P3b fix NC: what the form says', () => {
     expect(below.picks).toHaveLength(1);
   });
 });
+
+describe('5d-38: a cycle with Q parameters that is not a defined one', () => {
+  const lines = ['%P G71 *', 'N10 T1 G17 S2000 *', 'N20 G220 PATTERN', 'Q216=+50 ;CENTRE', 'Q241=8 ;NUMBER', 'N30 G00 Z+100 M30 *'];
+
+  it('opens its form in DIN/ISO and writes the change as one undo step', async () => {
+    const r = rig({ lines, line: 5, profile: 'heidenhain-iso', doc: { path: '/nc/p.i' } });
+    r.answer.value = (call) => ({ ...(call.values as Record<string, unknown>), Q241: '6' });
+    expect(await r.editor.editCycle()).toBe('edited');
+    expect(r.forms[0].marker).toEqual({ testid: 'cycle-form', data: { cycle: 'G220', mode: 'edit' } });
+    expect(r.lines).toEqual([...lines.slice(0, 4), 'Q241=6 ;NUMBER', lines[5]]);
+    expect(r.model.stack).toEqual(['stack', 'edit', 'stack']);
+  });
+
+  it('says in plain words why a comment between the value lines is in the way', async () => {
+    const cut = [...lines.slice(0, 4), '; how many', ...lines.slice(4)];
+    const r = rig({ lines: cut, line: 3, profile: 'heidenhain-iso', doc: { path: '/nc/p.i' } });
+    expect(await r.editor.editCycle()).toBe('refused');
+    expect([r.picks, r.forms, r.model.stack]).toEqual([[], [], []]);
+    expect(r.statuses.pop()).toEqual({ text: t('cycleForm.refused.cut', { line: 5, code: 'G220' }), error: true });
+  });
+
+  it('says of a new pattern that it runs where it is inserted', async () => {
+    const r = rig({ lines: ['0 BEGIN PGM P MM', '1 L Z+100 R0 FMAX', '2 END PGM P MM'], line: 2, profile: 'heidenhain-klartext' });
+    r.choose.index = undefined;
+    await r.editor.editCycle();
+    r.choose.index = r.picks[0].items.findIndex((item) => item.label === 'CYCL DEF 220');
+    await r.editor.editCycle();
+    expect(r.forms[0].note).toBe(t('cycleForm.patternRunsAtOnce'));
+  });
+});

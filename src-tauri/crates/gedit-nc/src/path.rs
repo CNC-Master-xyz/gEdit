@@ -1774,6 +1774,8 @@ pub struct PathTracker<'a> {
     pub turning_plane: bool,
     /// `syntax.blockStartWords`, as [`unread::leaves_words`] reads it.
     leaves_words: bool,
+    /// For [`unread::swallowed`].
+    pub names: Option<Rc<unread::Names>>,
     pub interp: ModalInterpreter<'a>,
     /// `machine_params(context)`.
     pub machine: Json,
@@ -1906,6 +1908,7 @@ impl<'a> PathTracker<'a> {
             codes,
             turning_plane,
             leaves_words: unread::leaves_words(profile),
+            names: unread::Names::of(cp).map(Rc::new),
             repeat_word: entries.repeat_word().map(upper),
             interp: ModalInterpreter::with_entries(Some(cp), Rc::clone(&entries)),
             entries,
@@ -2318,6 +2321,13 @@ impl<'a> PathTracker<'a> {
         for (i, token) in tokens.iter().enumerate() {
             match token.kind {
                 Kind::Word => {
+                    // `X=DIA1G91`: a code gEdit does not read is one it does not know (5d-67).
+                    for word in unread::swallowed(token, self.names.as_deref()) {
+                        let address = upper(word.address);
+                        if self.code_heads.contains(&address) && address != "M" {
+                            out.words.push(word.text.to_string());
+                        }
+                    }
                     let address = upper_opt(&token.address);
                     if address.is_empty() || modal::is_assignment(token) {
                         continue;
@@ -2452,6 +2462,12 @@ impl<'a> PathTracker<'a> {
                 if !token.value_text.as_deref().unwrap_or("").is_empty()
                     && !held_values.contains(&address)
                 {
+                    moves.push((axis.to_string(), place));
+                }
+            }
+            // `X=DIA1Z5`: Z moves too, to a place gEdit cannot read (5d-67).
+            for word in unread::swallowed(token, self.names.as_deref()) {
+                if let Some(axis) = self.axes.axis_of(&upper(word.address)) {
                     moves.push((axis.to_string(), place));
                 }
             }

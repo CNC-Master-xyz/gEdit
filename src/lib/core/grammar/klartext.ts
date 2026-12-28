@@ -128,7 +128,11 @@ export function klartextGrammar(p: Profile, db: CodeDb): MonarchGrammar['tokeniz
   // 5d-31: a block that begins with letters gEdit does not know (`OPEN FILE S500`). In front of
   // the rules of the block number, which would leave nothing to know the start of the block by.
   const colons = (p.syntax?.colonWords ?? []).map(escapeLiteral);
-  const unknownStart = unknownStartPattern(p, value, [variables, colons.length === 0 ? null : `(?:${colons.join('|')}):`]);
+  // 5d-71: a point or a figure of a `PATTERN DEF` written over lines (`POS1( X+10 Y+10 Z+0 )`; TNC 640
+  // cycles 892905-18, p. 128). Colours only: the tokenizer does not read the block yet.
+  const axes = namesPattern(letterAddresses(p).axes);
+  const inBrackets = axes === null ? null : `[A-Za-z]+\\d*\\s*\\(\\s*${inc}${axes}${value}`;
+  const unknownStart = unknownStartPattern(p, value, [variables, colons.length === 0 ? null : `(?:${colons.join('|')}):`, inBrackets]);
   if (unknownStart !== null) {
     const blank: [string, Role | ''] = ['\\s*', ''];
     const number: [string, Role | ''] = [`${blockNumber}(?=\\s|$)`, 'blockNumber'];
@@ -166,6 +170,14 @@ export function klartextGrammar(p: Profile, db: CodeDb): MonarchGrammar['tokeniz
     const ends = ['\\s', '$', '"', ...commentMarkers(p).map((marker) => escapeLiteral(marker.start))];
     rules.push([`[${escapeClass(symbols.join(''))}]${value}(?=${ends.join('|')})`, 'number']);
   }
+
+  // 5d-71: the subprograms of cycle 14 (`CYCL DEF 14.1 CONTOUR LABEL11/12`; TNC 640 cycles 892905-18,
+  // p. 270). The first number has the colour of the one behind `LBL`; the `/` and the other numbers
+  // are read by the rules below. Colours only: the tokenizers keep the list as one text.
+  rules.push([
+    '(CYCL\\s+DEF)(\\s+)(14\\.1)(\\s+)([A-Za-z]+(?:\\s+[A-Za-z]+)?)(\\s*)(\\d+)(?=\\s*(?:[/;~]|$))',
+    ['keyword', '', 'number', '', '', '', 'number'],
+  ]);
 
   // 7 keywords: the multi-character names first, then the one-character path functions,
   // which need a separator behind them.

@@ -85,7 +85,7 @@ fn run(
     selection: Option<(usize, usize)>,
 ) -> Answer {
     // An Okuma number is not read without the unit system of its machine.
-    let machine = if dialect == OKUMA {
+    let machine = if dialect.starts_with(OKUMA) {
         "preset-okuma-1mm"
     } else {
         "defaults"
@@ -2175,5 +2175,359 @@ fn an_operator_written_against_a_number_starts_no_word() {
         let dx = [("dx", Json::Int(1))];
         let answer = run("translate", dialect, &dx, &program, None);
         assert_eq!(answer.text(), program.join("\n"), "{dialect}");
+    }
+}
+
+/// A name on this control begins with two letters or underscores, so `X10Y20CR` in `G2X10Y20CR=15`
+/// is none: it is the words `X10`, `Y20` and `CR=15`, which move and turn with their block.
+#[test]
+fn a_block_of_packed_words_that_ends_in_an_equals_word_is_read() {
+    let program = |line| ["G17 G90 G54", "G0 X0 Y0 Z10", line, "G1 X50 Y60"];
+    let up = [("dy", Json::Int(1))];
+    for (line, moved) in [
+        ("G2X10Y20CR=15", "G2X10Y21CR=15"),
+        ("N10G2X10Y20CR=15", "N10G2X10Y21CR=15"),
+        ("X10Y20CR=15", "X10Y21CR=15"),
+        ("G1X10Y20RND=2", "G1X10Y21RND=2"),
+        ("G1X10Y20CHF=2F300", "G1X10Y21CHF=2F300"),
+        ("G0X10Y20SPOS=90", "G0X10Y21SPOS=90"),
+        ("G1Y=10F300", "G1Y=11F300"),
+    ] {
+        for dialect in [SINUMERIK, "sinumerik"] {
+            let answer = run("translate", dialect, &up, &program(line), None);
+            answer.wrote(&["G17 G90 G54", "G0 X0 Y1 Z10", moved, "G1 X50 Y61"]);
+        }
+    }
+    // A position by a variable is a formula, which Translate refuses.
+    let formula = run("translate", SINUMERIK, &up, &program("G1X10Y=R1"), None);
+    formula.refused(&["3 expression"]);
+
+    let turned = run("mirror", SINUMERIK, &[], &program("G2X10Y20CR=15"), None);
+    turned.wrote(&[
+        "G17 G90 G54",
+        "G0 X0 Y0 Z10",
+        "G3X-10Y20CR=15",
+        "G1 X-50 Y60",
+    ]);
+    let one_block = ["G17 G90 G54", "G2X80Y90CR=15"];
+    assert_eq!(range(SINUMERIK, &one_block, "Y"), "90 90");
+    let half = [("percent", Json::Int(50))];
+    let feed = ["G94", "G1X=10F300"];
+    run("scale_feed", SINUMERIK, &half, &feed, None).wrote(&["G94", "G1X=10F150"]);
+
+    // An address with its number, and a name of the program, are one name as before.
+    for line in ["AB12=5", "MA1=3", "R1=5", "X1=100"] {
+        let answer = run("translate", SINUMERIK, &up, &["G90", line], None);
+        assert_eq!(answer.text(), format!("G90\n{line}"));
+    }
+    // No packed words have an underscore: `X1_POS` is no X1.
+    for line in ["X1_POS=5", "N10 X1_POS=5", "X10Y20_A=5"] {
+        let answer = add(SINUMERIK, &["X", "Y"], &["G90", "G0 X10 Y10", line], None);
+        answer.wrote(&["G90", "G0 X15 Y15", line]);
+    }
+}
+
+/// A `/` behind the variable of a block is a block skip mark where no operand of a division stands
+/// behind it (`#1=5 /Z5.`): the word is behind the formula, and no command passes it in silence.
+#[test]
+fn a_word_behind_a_skip_mark_and_a_variable_is_named() {
+    let up = [("dz", Json::Int(1))];
+    let program = |line| {
+        [
+            "G90 G17",
+            "G0 X1. Y1. Z50.",
+            "G1 Z40. F100.",
+            line,
+            "G1 Z9.",
+            "M30",
+        ]
+    };
+    for (dialect, line) in [
+        ("fanuc-gcode", "#1=5 /Z5."),
+        ("fanuc-gcode", "#1=5./Z5."),
+        ("fanuc-gcode", "#1=#2/Z5."),
+        ("fanuc-gcode", "#1=[#2+1] /Z5."),
+        ("fanuc-gcode", "#1=5 /2 Z5."),
+        ("fanuc-gcode", "X10. /#1=5 /Z5."),
+        ("haas", "#1=5 /Z5."),
+        (SINUMERIK, "R1=5 /Z5"),
+        ("okuma-osp-mill", "VC1=5 /Z5."),
+    ] {
+        let program = program(line);
+        run("translate", dialect, &up, &program, None).refused(&["4 word-unknown"]);
+        let moved = add(dialect, &["Z"], &program, None);
+        assert_eq!(moved.findings(), ["4 word-unread"], "{dialect} {line}");
+        assert_eq!(moved.text().split('\n').nth(3), Some(line));
+    }
+    // A division stays one value.
+    for (dialect, line) in [
+        ("fanuc-gcode", "#1=#2/#3"),
+        ("fanuc-gcode", "#1=5/2"),
+        ("fanuc-gcode", "#1=5 / 2"),
+        ("fanuc-gcode", "#1=#2/SIN[#3]"),
+        (SINUMERIK, "R1=R2/2"),
+        (SINUMERIK, "R1=R2/LAENGE"),
+        ("okuma-osp-mill", "VC1=VC2/[VC3+1]"),
+        ("okuma-osp-mill", "VC1=VC2/DIA1"),
+    ] {
+        let program = program(line);
+        let moved = add(dialect, &["Z"], &program, None);
+        assert_eq!(moved.findings(), [""; 0], "{dialect} {line}");
+        let answer = run("translate", dialect, &up, &program, None);
+        assert_ne!(answer.text(), answer.before, "{dialect} {line}");
+        assert_eq!(answer.text().split('\n').nth(3), Some(line));
+    }
+}
+
+/// A word behind a variable, a closed bracket or a function is a word of its own without a blank
+/// too: a parameter of this control is `R` with a number, and no name begins with one letter.
+#[test]
+fn a_word_behind_a_variable_or_a_closed_bracket_is_read() {
+    let half = [("percent", Json::Int(50))];
+    let up = [("dy", Json::Int(1))];
+    for value in ["R1", "R1+R2", "(R1+5)", "2*R1", "10*SIN(30)", "$AA_IM[X]"] {
+        let feed = |feed: u32| format!("G1 X={value}F{feed}");
+        let answer = run("scale_feed", SINUMERIK, &half, &["G94", &feed(300)], None);
+        answer.wrote(&["G94", &feed(150)]);
+        let answer = add(SINUMERIK, &["F"], &["G94", &feed(300)], None);
+        answer.wrote(&["G94", &feed(305)]);
+        let speed = |speed: u32| format!("G97 X={value}S{speed}");
+        let answer = run("scale_speed", SINUMERIK, &half, &[&speed(500)], None);
+        answer.wrote(&[&speed(250)]);
+
+        let packed = |y: u32| format!("G1 X={value}Y{y}F300");
+        let program = ["G90 G17", "G0 X0 Y0 Z10", &packed(5), "X50 Y60"];
+        let answer = run("translate", SINUMERIK, &up, &program, None);
+        answer.wrote(&["G90 G17", "G0 X0 Y1 Z10", &packed(6), "X50 Y61"]);
+    }
+    let mill = ["G90 G17", "G0 X0. Y0.", "G1 X=VC1Y5."];
+    let answer = run("translate", "okuma-osp-mill", &up, &mill, None);
+    answer.wrote(&["G90 G17", "G0 X0. Y1.", "G1 X=VC1Y6."]);
+    // One name of the control and of the program, however it reads.
+    let name = ["G94", "G1 X=LAENGEF300"];
+    let answer = run("scale_feed", SINUMERIK, &half, &name, None);
+    assert_eq!(answer.payload.get("findings").dump(), "[]");
+}
+
+/// Where the name in front of a word cannot be told from it (`X=DIA1Z5`), the word is not read:
+/// every command that would change it says so or refuses the block.
+#[test]
+fn an_okuma_position_lost_behind_a_name_is_named_by_every_command() {
+    let half = [("percent", Json::Int(50))];
+    for line in ["G1 X=VC1Y=5F300", "G1 X=DIA1Z=5F300"] {
+        let answer = run("scale_feed", OKUMA, &half, &["G94", line], None);
+        let said = answer.payload.get("findings").dump();
+        assert!(said.contains("F300 is left as written"), "{line}: {said}");
+        let program = ["G50 S2000", "T010101", line, "G0 X200"];
+        let list = run("tool_list", OKUMA, &[], &program, None).payload.dump();
+        assert!(list.contains("F300"), "{line}: {list}");
+    }
+    let z = [("dz", Json::Int(1))];
+    for line in ["G1 X=DIA1Z5", "G1 X=DIA1Z=5F300", "G1 X=DIA1Z-5"] {
+        let program = ["G90", "G0 X100. Z50.", line, "G1 X20. Z10."];
+        let answer = run("translate", OKUMA, &z, &program, None);
+        answer.refused(&["3 word-unknown"]);
+        let mirrored = run("mirror", OKUMA, &[], &program, None);
+        assert_eq!(mirrored.text(), program.join("\n"));
+        assert!(mirrored.findings().contains(&"3 word-unknown".to_string()));
+        // Address Arithmetic changes the other blocks and says which word it left.
+        let moved = add(OKUMA, &["Z"], &program, None);
+        moved.wrote(&["G90", "G0 X100. Z55.", line, "G1 X20. Z15."]);
+        assert_eq!(moved.findings(), ["3 word-unread"], "{line}");
+        // Extents does not know where Z stands behind the block.
+        let range = run("extents", OKUMA, &[], &program, None).payload.dump();
+        assert!(range.contains("expression"), "{line}: {range}");
+    }
+    let program = ["G90 G17", "G0 X0. Y0.", "G1 X=DIA1Y5.", "G1 X20. Y10."];
+    for (command, params) in [
+        ("translate", vec![("dy", Json::Int(1))]),
+        ("rotate", vec![("angle", Json::Int(90))]),
+        ("mirror", vec![]),
+    ] {
+        let answer = run(command, "okuma-osp-mill", &params, &program, None);
+        assert_eq!(answer.text(), program.join("\n"), "{command}");
+        let said = answer.findings();
+        // The Y of the block, or its X, which is a variable.
+        let words = ["3 word-unknown", "3 expression"];
+        assert!(
+            words.iter().any(|word| said.contains(&word.to_string())),
+            "{command}: {said:?}"
+        );
+    }
+    for (axis, line) in [("F", "G1 X=DIA1F0.2"), ("S", "G97 X=DIA1S500")] {
+        let answer = add(OKUMA, &[axis], &["DIA1=50", line], None);
+        answer.refused(&["2 word-unread"]);
+    }
+}
+
+/// The value of a variable ends where its formula ends. No manual says that the control reads a word
+/// behind it in the same block, so a word the command would change is named or refused.
+#[test]
+fn a_word_behind_the_assignment_to_a_variable_is_named() {
+    let z = [("dz", Json::Int(1))];
+    for (dialect, line) in [
+        (OKUMA, "M8 V1=5 Z5."),
+        (OKUMA, "M8V1=5 Z5."),
+        (OKUMA, "N10 V1=5 Z5. X20 F0.3"),
+        (OKUMA, "V1=V2+5 Z5."),
+        (OKUMA, "V1=[V2 + 5] * 2 Z5."),
+        (SINUMERIK, "R1=5 G1 Z5 F300"),
+        (SINUMERIK, "R1=5 R2=6 Z5"),
+        (SINUMERIK, "R[1]=5 Z5"),
+        ("okuma-osp-mill", "M8 VC1=5 Z5."),
+        (FANUC, "#1=5 G1 Z5."),
+        (FANUC, "#1=[#2 + 5.] * 2 G1 Z5."),
+        (FANUC, "#1=ABS[#2] Z5."),
+        (HAAS, "#1=5 G1 Z5."),
+        ("mazak", "#1=5 G1 Z5."),
+        ("brother", "#1=5 G1 Z5."),
+    ] {
+        let program = ["G90", "G0 X100. Z50.", line, "G1 X20. Z10."];
+        let answer = run("translate", dialect, &z, &program, None);
+        answer.refused(&["3 word-unknown"]);
+        let moved = add(dialect, &["Z"], &program, None);
+        moved.wrote(&["G90", "G0 X100. Z55.", line, "G1 X20. Z15."]);
+        assert_eq!(moved.findings(), ["3 word-unread"], "{line}");
+    }
+    let program = [
+        "G90 G17",
+        "G0 X0 Y0 Z10",
+        "R1=5 CYCLE81(10,0,2,-5)",
+        "G0 Z20",
+    ];
+    let mill = "sinumerik-mill";
+    run("translate", mill, &z, &program, None).refused(&["3 word-unknown"]);
+    let moved = add(mill, &["Z"], &program, None);
+    assert_eq!(moved.findings(), ["3 cycle-behind-variable"]);
+    assert_eq!(moved.text().split('\n').nth(2), Some(program[2]));
+    // A shift that does not touch the word needs no message.
+    let dx = [("dx", Json::Int(1))];
+    let program = ["G90", "G0 X1. Z1.", "#1=5 G1 Z5.", "X2."];
+    let answer = run("translate", FANUC, &dx, &program, None);
+    answer.wrote(&["G90", "G0 X2. Z1.", "#1=5 G1 Z5.", "X3."]);
+    let program = ["G90 G18", "G0 X100. Z50.", "M8 V1=5 Z5.", "G1 X20. Z10."];
+    let mirrored = run("mirror", OKUMA, &[], &program, None);
+    assert!(mirrored.findings().contains(&"3 word-unknown".to_string()));
+    assert_eq!(mirrored.text(), program.join("\n"));
+    let program = [
+        "G90 G17",
+        "G0 X10 Y20",
+        "R1=5 G2 X20 Y30 CR=15",
+        "G1 X50 Y60",
+    ];
+    let mirrored = run("mirror", SINUMERIK, &[], &program, None);
+    mirrored.refused(&["3 word-unknown"]);
+}
+
+/// A formula with blanks stays the value of its variable, and so does everything in it.
+#[test]
+fn a_formula_with_blanks_is_no_word_behind_the_variable() {
+    for (dialect, line) in [
+        (OKUMA, "V1=V2 + 5"),
+        (OKUMA, "V1=DIA1 MOD 3"),
+        (SINUMERIK, "R1=R2 * 3"),
+        (SINUMERIK, "R1=(R2 + 5) DIV 3"),
+        (SINUMERIK, "R1=5 R2=6"),
+        (HAAS, "#1=#2 MOD 5"),
+        (HAAS, "#1=ABS[#2]"),
+        (KLARTEXT, "Q1 = Q2 * SIN Q3"),
+    ] {
+        let axis = if dialect == KLARTEXT {
+            "L Z+10 F100"
+        } else {
+            "G1 Z10."
+        };
+        let moved = add(dialect, &["Z"], &["G90", axis, line, axis], None);
+        assert_eq!(
+            moved.findings(),
+            Vec::<String>::new(),
+            "{line}: {}",
+            moved.payload.dump()
+        );
+        assert_eq!(moved.text().split('\n').nth(2), Some(line));
+    }
+}
+
+/// The height above a selection says something only while every word of the blocks between is read: a
+/// word that runs on from a name (`F=DIA1T2`), and a word behind a variable the block sets, of which
+/// no manual says that the control reads it, can bring another tool or another height.
+#[test]
+fn a_word_left_unread_leaves_no_height_to_rotate_and_mirror() {
+    let quarter = vec![("angle", Json::Int(90))];
+    let between = |machine: &str, block: &str| {
+        let program = [
+            "G90 G17",
+            "G0 X30. Y10. Z50.",
+            block,
+            "G1 Z60. F100.",
+            "G1 X50. Y5.",
+        ];
+        [("rotate", quarter.clone()), ("mirror", vec![])].map(|(command, params)| {
+            let answer = run(command, machine, &params, &program, Some((4, 5)));
+            (command, answer)
+        })
+    };
+    // The move from Z50 to Z60 goes up: nothing is in the way.
+    for (machine, block) in [
+        (SINUMERIK, "R1=5"),
+        (SINUMERIK, "G1 F=R1Z40"),
+        ("okuma-osp-mill", "VC1=5"),
+        ("fanuc-gcode", "#1=5"),
+        ("fanuc-gcode", "#1=#2+5"),
+        ("fanuc-gcode", "#1=#2/#3"),
+        ("fanuc-gcode", "#1=5/2"),
+        (SINUMERIK, "R1=R2/2"),
+        ("okuma-osp-mill", "VC1=VC2/[VC3+1]"),
+        ("fanuc-gcode", "#1=5 G1 F200."),
+    ] {
+        for (command, answer) in between(machine, block) {
+            let said = answer.findings();
+            let start = said
+                .iter()
+                .any(|finding| finding.ends_with("selection-start"));
+            assert!(!start, "{machine} {block} {command}: {said:?}");
+            assert_ne!(answer.text(), answer.before, "{machine} {block} {command}");
+        }
+    }
+    for (machine, block) in [
+        (SINUMERIK, "R1=5 G1Z70"),
+        (SINUMERIK, "R1=5 Z40"),
+        (SINUMERIK, "G1F100Z=70"),
+        (SINUMERIK, "G1 F=R1Z70"),
+        (SINUMERIK, "G1 F=R1T2"),
+        ("okuma-osp-mill", "M8VC1=5 Z70."),
+        ("okuma-osp-mill", "G1 F=VC1Z70."),
+        ("okuma-osp-mill", "G1 F=DIA1Z70."),
+        ("okuma-osp-mill", "G1 F=DIA1T2"),
+        ("okuma-osp-mill", "G1 F=DIA1D2"),
+        ("okuma-osp-mill", "G1 F=DIA1H2"),
+        ("fanuc-gcode", "#1=5 G1 Z70."),
+        ("fanuc-gcode", "#1=5 Z40."),
+        ("fanuc-gcode", "#1=5 T2"),
+        ("fanuc-gcode", "#1=5 /Z40."),
+        ("fanuc-gcode", "#1=5 /2 Z40."),
+        ("fanuc-gcode", "#1=#2/Z40."),
+        (SINUMERIK, "R1=5 /Z40"),
+        ("okuma-osp-mill", "VC1=5 /Z40."),
+    ] {
+        for (command, answer) in between(machine, block) {
+            let said = answer.findings();
+            assert_eq!(said, ["4 selection-start"], "{machine} {block} {command}");
+        }
+    }
+}
+
+/// A `G91` that runs on from a name changes what the blocks behind it mean. gEdit does not read it,
+/// so it is a code gEdit does not know.
+#[test]
+fn a_code_lost_behind_a_name_is_an_unknown_code() {
+    let program = ["G90 G17", "G0 X0. Y0.", "G1 F=DIA1G91", "G1 X20. Y10."];
+    for (command, params) in [
+        ("translate", vec![("dy", Json::Int(1))]),
+        ("rotate", vec![("angle", Json::Int(90))]),
+        ("mirror", vec![]),
+    ] {
+        let answer = run(command, "okuma-osp-mill", &params, &program, None);
+        answer.refused(&["3 unknown-code"]);
     }
 }
