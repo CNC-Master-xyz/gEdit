@@ -2151,6 +2151,13 @@ impl<'a> PathTracker<'a> {
         for (i, token) in tokens.iter().enumerate() {
             match token.kind {
                 Kind::Word => {
+                    // `X=DIA1G91`: a code gEdit does not read is one it does not know (5d-67).
+                    for word in unread::swallowed(token, self.names.as_deref()) {
+                        let address = upper(word.address);
+                        if self.code_heads.contains(&address) && address != "M" {
+                            out.words.push(word.text.to_string());
+                        }
+                    }
                     let address = upper_opt(&token.address);
                     if address.is_empty() || modal::is_assignment(token) {
                         continue;

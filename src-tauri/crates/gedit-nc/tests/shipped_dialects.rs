@@ -2140,3 +2140,78 @@ fn a_formula_with_blanks_is_no_word_behind_the_variable() {
         assert_eq!(moved.text().split('\n').nth(2), Some(line));
     }
 }
+
+/// The height above a selection says something only while every word of the blocks between is read: a
+/// word that runs on from a name (`F=DIA1T2`), and a word behind a variable the block sets, of which
+/// no manual says that the control reads it, can bring another tool or another height.
+#[test]
+fn a_word_left_unread_leaves_no_height_to_rotate_and_mirror() {
+    let quarter = vec![("angle", Json::Int(90))];
+    let between = |machine: &str, block: &str| {
+        let program = [
+            "G90 G17",
+            "G0 X30. Y10. Z50.",
+            block,
+            "G1 Z60. F100.",
+            "G1 X50. Y5.",
+        ];
+        [("rotate", quarter.clone()), ("mirror", vec![])].map(|(command, params)| {
+            let answer = run(command, machine, &params, &program, Some((4, 5)));
+            (command, answer)
+        })
+    };
+    // The move from Z50 to Z60 goes up: nothing is in the way.
+    for (machine, block) in [
+        (SINUMERIK, "R1=5"),
+        (SINUMERIK, "G1 F=R1Z40"),
+        ("okuma-osp-mill", "VC1=5"),
+        ("fanuc-gcode", "#1=5"),
+        ("fanuc-gcode", "#1=#2+5"),
+        ("fanuc-gcode", "#1=5 G1 F200."),
+    ] {
+        for (command, answer) in between(machine, block) {
+            let said = answer.findings();
+            let start = said
+                .iter()
+                .any(|finding| finding.ends_with("selection-start"));
+            assert!(!start, "{machine} {block} {command}: {said:?}");
+            assert_ne!(answer.text(), answer.before, "{machine} {block} {command}");
+        }
+    }
+    for (machine, block) in [
+        (SINUMERIK, "R1=5 G1Z70"),
+        (SINUMERIK, "R1=5 Z40"),
+        (SINUMERIK, "G1F100Z=70"),
+        (SINUMERIK, "G1 F=R1Z70"),
+        (SINUMERIK, "G1 F=R1T2"),
+        ("okuma-osp-mill", "M8VC1=5 Z70."),
+        ("okuma-osp-mill", "G1 F=VC1Z70."),
+        ("okuma-osp-mill", "G1 F=DIA1Z70."),
+        ("okuma-osp-mill", "G1 F=DIA1T2"),
+        ("okuma-osp-mill", "G1 F=DIA1D2"),
+        ("okuma-osp-mill", "G1 F=DIA1H2"),
+        ("fanuc-gcode", "#1=5 G1 Z70."),
+        ("fanuc-gcode", "#1=5 Z40."),
+        ("fanuc-gcode", "#1=5 T2"),
+    ] {
+        for (command, answer) in between(machine, block) {
+            let said = answer.findings();
+            assert_eq!(said, ["4 selection-start"], "{machine} {block} {command}");
+        }
+    }
+}
+
+/// A `G91` that runs on from a name changes what the blocks behind it mean. gEdit does not read it,
+/// so it is a code gEdit does not know.
+#[test]
+fn a_code_lost_behind_a_name_is_an_unknown_code() {
+    let program = ["G90 G17", "G0 X0. Y0.", "G1 F=DIA1G91", "G1 X20. Y10."];
+    for (command, params) in [
+        ("translate", vec![("dy", Json::Int(1))]),
+        ("rotate", vec![("angle", Json::Int(90))]),
+        ("mirror", vec![]),
+    ] {
+        let answer = run(command, "okuma-osp-mill", &params, &program, None);
+        answer.refused(&["3 unknown-code"]);
+    }
+}

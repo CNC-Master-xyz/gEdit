@@ -2066,7 +2066,9 @@ the variables of the program (`#1=5`, `R1=SIN(R2)`, `Q1=5`). The `D1`, `G43 H1` 
 may be written again, when the block names no second one; behind `G53`, `G28` or `G30`, `G43 H1` is a new
 one. Behind anything else, such as an axis A, B, C, U, V or W, a `T`, another `D`, `H` or zero point, `G49`,
 `G20`, `G10`, `#5223=`, `M60` or a code gEdit does not know, the height is not known until a block writes Z
-again, and where the tool had been before no longer counts.
+again, and where the tool had been before no longer counts. The same holds behind a block with a word that
+runs on from the name of a variable (Okuma `F=DIA1T2`), and behind one with a Z behind a variable that it
+sets (`#1=5 G1 Z5.`).
 A `G28` or `G30` that names no axis is no way up.
 
 **Behind a new zero point** (`G54` to `G59`, `G54.1 P2`, `G154 P3`, `G52`, Okuma `G15 H2`, Sinumerik `G505`,
