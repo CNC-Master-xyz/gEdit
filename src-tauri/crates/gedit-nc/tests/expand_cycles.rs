@@ -2084,3 +2084,100 @@ fn a_cut_pattern_definition_hides_no_move() {
         }
     }
 }
+
+/// Two holes with a pattern between them: the `Z-1 )` of a point is no height of the tool.
+#[test]
+fn a_pattern_between_two_holes_leaves_the_height_known() {
+    for point in ["Z-1 )", "Z-1)"] {
+        let one = format!("PATTERN DEF POS1 (X+20 Y+30 {}", point);
+        let first = format!("POS1 (X+20 Y+30 {} ~", point);
+        let second = format!("POS2 (X+40 Y+30 {}", point);
+        for pattern in [vec![one.as_str()], vec!["PATTERN DEF ~", &first, &second]] {
+            let next = "L X+30 Y+30 R0 FMAX M99";
+            let lines = [&[HOLE][..], &pattern, &[next]].concat();
+            let program = pattern_program(&lines, &[]);
+            let program: Vec<&str> = program.iter().map(String::as_str).collect();
+            let answer = expand(KLARTEXT, &program, None);
+            let text = answer.text();
+            assert_eq!(text.matches("L Z-20 F150").count(), 2, "{}", answer.why());
+            let extents = run("extents", KLARTEXT, &[], &program, None);
+            assert_eq!(ranges(&extents), ["X 5 30", "Y 5 30", "Z -20 100"]);
+            assert_eq!(extents.findings(), [""; 0]);
+        }
+    }
+}
+
+/// Behind the call on a pattern nobody knows where the tool stands: a selection that starts there
+/// is not turned or mirrored.
+#[test]
+fn a_selection_behind_a_call_on_a_pattern_is_refused() {
+    for pattern in PATTERNS {
+        let below = ["CYCL CALL PAT FMAX M3", "L Z-5 F100", "L X+30 Y+30"];
+        let program = pattern_program(pattern, &below);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        let call = program.iter().position(|line| line.contains("CALL PAT"));
+        let call = call.expect("the call") + 1;
+        for (command, param) in [
+            ("rotate", ("angle", Json::Int(90))),
+            ("mirror", ("mirrorX", Json::Bool(true))),
+        ] {
+            let selection = Some((call + 1, call + 2));
+            let answer = run(command, KLARTEXT, &[param], &program, selection);
+            assert_eq!(answer.text(), program.join("\n"), "{}", command);
+            let findings = answer.findings();
+            let refused = |row: &String| row.ends_with(" selection-start");
+            assert!(findings.iter().any(refused), "{}: {:?}", command, findings);
+        }
+    }
+}
+
+/// A point that goes on in the next line (`POS2 (X+15 ~`, `Y+3)`) is no place of the tool either:
+/// what starts behind the pattern starts where the tool stood in front of it.
+#[test]
+fn a_point_broken_over_two_lines_is_no_start_of_a_selection() {
+    let program = |pattern: [&str; 2]| {
+        let mut lines = vec!["BEGIN PGM T MM", "TOOL CALL 5 Z S3000 F200"];
+        lines.extend(["L Z+100 R0 FMAX M3", "L X+5 Y+2 R0 FMAX"]);
+        lines.extend(pattern);
+        lines.extend(["L X+50 F100", "L X+50 Y+40", "L Z+100 R0 FMAX"]);
+        lines.extend(["M30", "END PGM T MM"]);
+        lines
+    };
+    let plain = program(["; one", "; two"]);
+    for pattern in [
+        ["PATTERN DEF POS1 (X+25 Y+33.5 ) POS2 (X+15 ~", "Y+3 )"],
+        ["PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 ~", "Y+3)"],
+        ["PATTERN DEF POS1 (X+25 Y+33.5 ) POS2 (X+15 ~", "Y+3 Z+0 )"],
+    ] {
+        let program = program(pattern);
+        let extents = run("extents", KLARTEXT, &[], &program, None);
+        assert_eq!(ranges(&extents), ["X 5 50", "Y 2 40", "Z 100 100"]);
+        for (command, param) in [
+            ("rotate", ("angle", Json::Int(90))),
+            ("mirror", ("mirrorX", Json::Bool(true))),
+            ("translate", ("dx", Json::Int(1))),
+        ] {
+            let param = [param];
+            let answer = run(command, KLARTEXT, &param, &program, Some((7, 8)));
+            let want = run(command, KLARTEXT, &param, &plain, Some((7, 8)));
+            let moved = |text: &str| text.lines().skip(6).map(str::to_string).collect::<Vec<_>>();
+            assert_eq!(
+                moved(answer.text()),
+                moved(want.text()),
+                "{} {:?}",
+                command,
+                pattern
+            );
+            assert_eq!(
+                answer.findings(),
+                want.findings(),
+                "{} {:?}",
+                command,
+                pattern
+            );
+            if command == "rotate" {
+                assert!(answer.text().contains("L X-2 Y+50"), "{}", answer.text());
+            }
+        }
+    }
+}

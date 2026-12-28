@@ -2492,10 +2492,9 @@ impl<'a> PathTracker<'a> {
             // cycle at the points (TNC 640 cycles, 892905-18, p. 75).
             self.in_points = tokens.iter().any(|t| t.kind == Kind::Continuation);
             let units = self.interp.units().value.clone();
-            let distance = self.interp.distance().to_string();
             step.kind = "data";
-            step.units = Some(units.clone()).filter(|units| units == "mm" || units == "inch");
-            step.reads = self.plain_reads(tokens, &moves, &units, &entries, &distance);
+            step.units = Some(units).filter(|units| units == "mm" || units == "inch");
+            // Nothing in `step.reads`: whoever looks there takes it for a place of the tool.
             return true;
         }
         if self.leaves_words && self.unread_block(step, tokens) {
@@ -3380,7 +3379,7 @@ impl<'a> PathTracker<'a> {
     /// block, and none is written as an axis word of its own.
     fn defines_points(&self, entry: &Json) -> bool {
         let mut params = crate::code_entry::addressed_params_of(entry).peekable();
-        entry.get("sets").is_null()
+        !self.entries.of(entry).sets.is_some()
             && params.peek().is_some()
             && params.all(|param| {
                 let address = param.get("address").as_str().unwrap_or("");
