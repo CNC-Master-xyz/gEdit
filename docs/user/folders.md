@@ -156,7 +156,9 @@ window.
   with **File ▸ Open**. A program on a mapped drive (`Z:\DNC\part.nc`) therefore stays
   `Z:\DNC\part.nc` in its tab, and [a machine folder](machines.md#folders-of-a-machine) written as
   `Z:\DNC` matches it. gEdit still sees that two spellings of one file are one file: it does
-  not open a second tab for it.
+  not open a second tab for it. One case it does not see: on the PC that shares a folder, the
+  same file opened by the mapped drive and by its local path (`Z:\x.nc` and `C:\share\x.nc`)
+  gets two tabs.
 
 **On Linux the second start finds the first through the desktop's session bus.** Where there
 is none (a shell on a remote machine, a container), gEdit still starts, but every start is a
