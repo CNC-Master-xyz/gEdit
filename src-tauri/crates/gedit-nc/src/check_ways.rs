@@ -743,8 +743,12 @@ impl Signs {
         let percent = crate::run::positions_unread(&cp.profile);
         let mut branch = vec![if names {
             // Back to the start of the program, and a text that is run as a block (840D sl NC
-            // programming, SW 4.94, p. 1241-1275).
-            r"(?<![A-Z_$])(?:GOTOS|EXECSTRING)(?![A-Z0-9_])"
+            // programming, SW 4.94, p. 1241-1275). `RETB` comes back to a block of the caller as
+            // `RET` does (p. 513-520), and a target put together with `<<` is not read.
+            concat!(
+                r"(?<![A-Z_$])(?:GOTOS|EXECSTRING|RETB)(?![A-Z0-9_])",
+                r"|(?<![A-Z_$])RET\s*\([^)]*<<",
+            )
         } else {
             // Fanuc: a branch over several blocks and the jump to a label (0i-F Plus, B-64694EN,
             // p. 461-462). Fagor 8065: all jumps, branches and repeats.
@@ -827,6 +831,15 @@ impl Signs {
     /// `CALL O2 Q3`, `L5,2`, `CALL LBL 1 REP 2`. Any other word that looks like one does no harm:
     /// more findings stay.
     fn may_repeat(&self, line: &BlockLine, masked: &[char]) -> bool {
+        if self.labels {
+            // `L5` and `L5,0` run it once, `L5,2` and `L5,Q1` may repeat it: the 5 is the label.
+            let comma = masked.iter().rposition(|c| *c == ',');
+            return comma.is_some_and(|at| {
+                let times: String = masked[at + 1..].iter().collect();
+                let times = times.trim_start().split([' ', '*', ';']).next();
+                !times.is_some_and(|times| !times.is_empty() && times.chars().all(|c| c == '0'))
+            });
+        }
         let word = |t: &Token| {
             let address = t.address.as_deref().unwrap_or("").to_uppercase();
             let value = t.value_text.as_deref().unwrap_or("");
@@ -837,13 +850,7 @@ impl Signs {
                 _ => false,
             }
         };
-        // `L5,0` runs it once.
-        let more = |at: usize| {
-            let mut times = masked[at + 1..].iter().skip_while(|c| c.is_whitespace());
-            times.find(|c| **c != '0').is_some_and(char::is_ascii_digit)
-        };
-        let comma = masked.iter().position(|c| *c == ',');
-        line.tokens.iter().any(word) || self.labels && comma.is_some_and(more)
+        line.tokens.iter().any(word)
     }
 
     /// What the first line of a block runs; `None` where the ways say it, or where it is no call.
