@@ -127,6 +127,16 @@ fn walk(profile: &Json, codes: &[Json], lines: &[String]) -> Vec<Json> {
         interp.update(&tokens, at as i64 + 1, &masked, None);
         out.push(render(&interp.state()));
     }
+    // The file keeps what a line changes, so a member of some states is in every one.
+    if out.iter().any(|view| !view.get("feedUnits").is_null()) {
+        for view in &mut out {
+            if let Json::Obj(view) = view {
+                if view.get("feedUnits").is_none() {
+                    view.insert("feedUnits", Json::Null);
+                }
+            }
+        }
+    }
     out
 }
 

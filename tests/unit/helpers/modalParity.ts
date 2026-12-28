@@ -144,6 +144,8 @@ export function walkTs(profile: Profile, codesRaw: unknown, lines: readonly stri
     interp.update(result.tokens, i + 1, maskComments(line, cp, inComment));
     out.push(goldenView(interp.state()));
   });
+  // The file keeps what a line changes, so a member of some states is in every one.
+  if (out.some((view) => 'feedUnits' in view)) for (const view of out) view.feedUnits ??= null;
   return out;
 }
 

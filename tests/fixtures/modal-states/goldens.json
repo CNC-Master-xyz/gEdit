@@ -2078,14 +2078,14 @@
 {}
 ]},
 "modal/sinumerik/feed-units.json":{"effective": "effective/sinumerik/k-c9d9587a.json", "codes": "sinumerik", "lines": 13, "states": [
-{"groups": {"distance": "=G90", "feedmode": "=G95", "plane": "=G18"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
+{"groups": {"distance": "=G90", "feedmode": "=G95", "plane": "=G18"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null, "feedUnits": null},
 {"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3"}, "feedUnit": "per-minute", "speed": {"valueText": "1000", "line": 2, "variable": false}},
 {"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1"}, "feed": {"valueText": "500", "line": 3, "variable": false}},
 {"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G70"}, "units": "inch", "feedUnits": "=mm"},
-{"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G71"}, "units": "mm"},
+{"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G71"}, "units": "mm", "feedUnits": null},
 {"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G700"}, "units": "inch"},
 {"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G70"}, "feedUnits": "=mm"},
-{"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G710"}, "units": "mm"},
+{"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G710"}, "units": "mm", "feedUnits": null},
 {"speed": null},
 {"speed": {"valueText": "1200", "line": 10, "variable": false}},
 {},
