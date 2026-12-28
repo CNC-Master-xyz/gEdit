@@ -1009,6 +1009,10 @@ Left empty, the values are read in the units of the program.
 - **Blocks under `MCALL` that run the cycle without a position.** A block that writes only a
   feed or a spindle speed while `G0` or `G1` is in force, or only `G0`/`G1`, runs the cycle
   again on the control; written out, the hole would be missing.
+- **A cycle below one that is not ended on every way** (`start-unknown`): the `G80`, the motion
+  code or the `MCALL` that ends the cycle above the selection has a `/`, or a jump passes it. Where
+  it does not run, that cycle is still on. Write the `G80` or `MCALL` again on a line that always
+  runs.
 - **A block skip (`/`)** on the block that starts the cycle, on a line that holds cycle data (a
   definition, a Fanuc drilling-data line), on a cancel or return mode while a cycle is in force,
   or on a block that gets the motion code or the feed back from the cycle. Written out, the plain

@@ -584,6 +584,15 @@ impl<'a> Writer<'a> {
             if !refusals.is_empty() {
                 self.lines[li].refusals.extend(refusals);
                 self.follow(&step);
+            } else if step.ways.running.is_some() && self.starts_cycle(&step) {
+                // `/G80` above, or a jump over the `G80`: where it does not run, the cycle above
+                // is still on, and the moves written here would drill with its values.
+                self.refuse_at(
+                    li,
+                    "start-unknown",
+                    "the drilling cycle is not the same on every way to this block",
+                );
+                self.follow(&step);
             } else if step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty()) {
                 let read = cycles::last_read(&self.tracker).cloned();
                 match read {
@@ -647,6 +656,15 @@ impl<'a> Writer<'a> {
             cycles::holes_of(&step, &mut self.tracker, &pecks, self.context);
             self.leave(&step);
         }
+    }
+
+    /// The block runs a cycle, or `MCALL` in it makes one run at the positions below.
+    fn starts_cycle(&self, step: &Step<'a>) -> bool {
+        let runs = step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty());
+        runs || step.tokens.iter().any(|token| token.kind == Kind::Call)
+            && step.entries.iter().any(|(entry, _, _)| {
+                self.tracker.entries.of(entry).sets.text("cycle") == Some("call-modal-next")
+            })
     }
 
     /// The cycle in force in the program as it was read.

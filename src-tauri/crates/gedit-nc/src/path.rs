@@ -416,6 +416,16 @@ struct Stand {
     modes: WayModes,
     motion: Option<String>,
     feed: Option<String>,
+    running: Option<Running>,
+}
+
+/// How a drilling cycle that is on ends.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Running {
+    /// By its cancel code, a motion code or another cycle (Fanuc `G81`).
+    Motion,
+    /// By the word that calls it only (`MCALL`, `M89`).
+    Call,
 }
 
 /// What two ways to a block (a jump, a loop, a block that can be skipped) do not share, for a
@@ -430,6 +440,9 @@ pub struct Ways {
     pub level: bool,
     /// The modes that differ, as places in [`WAY_MODES`].
     pub modes: BTreeSet<usize>,
+    /// A drilling cycle is on on another way, and none on the line above. Only a line that
+    /// always runs ends it: `/G80` leaves it on where it is skipped.
+    pub running: Option<Running>,
 }
 
 impl Ways {
@@ -438,6 +451,7 @@ impl Ways {
         self.feed |= other.feed;
         self.level |= other.level;
         self.modes.extend(&other.modes);
+        self.running = self.running.or(other.running);
     }
 }
 
@@ -1960,6 +1974,38 @@ impl<'a> PathTracker<'a> {
             modes: self.way_modes(),
             motion: interp.group_code("motion").map(str::to_string),
             feed: interp.feed().map(|feed| feed.value_text.clone()),
+            running: self.running(),
+        })
+    }
+
+    /// The drilling cycle that runs at the next position.
+    fn running(&self) -> Option<Running> {
+        let interp = &self.interp;
+        interp.active_cycle()?;
+        Some(if interp.cycle_is_called() {
+            Running::Call
+        } else {
+            Running::Motion
+        })
+    }
+
+    /// A line that always runs and ends the cycle that is on on another way.
+    fn ends_running(&self, step: &Step<'a>, running: Running) -> bool {
+        if step.tokens.iter().any(|token| token.kind == Kind::Skip) {
+            return false;
+        }
+        step.entries.iter().any(|(entry, _, _)| {
+            let read = self.entries.of(entry);
+            match (running, read.sets.text("cycle")) {
+                (Running::Motion, Some("start" | "cancel")) => true,
+                (Running::Motion, None) => {
+                    read.modal
+                        && entry.get("group").as_str() == Some("motion")
+                        && self.interp.active_cycle().is_none()
+                }
+                (Running::Call, Some("define" | "call" | "call-modal" | "call-modal-next")) => true,
+                _ => false,
+            }
         })
     }
 
@@ -1997,6 +2043,9 @@ impl<'a> PathTracker<'a> {
             out.feed |= here.feed != there.feed;
             out.level |= here.level.is_none() || here.level != there.level;
             out.modes.extend(differing(&here.modes, &there.modes));
+            if here.running.is_none() {
+                out.running = out.running.or(there.running);
+            }
         }
         self.flow.ways.add(&out);
         out
@@ -4752,15 +4801,23 @@ impl<'a> PathTracker<'a> {
             unsure.extend(diff);
             self.merge_levels(&skipped);
             unwritten.extend(skipped.unwritten.iter().cloned());
+            if self.drill.is_some() && self.running().is_none() {
+                let there = skipped.at.as_ref().and_then(|at| at.running);
+                self.flow.ways.running = self.flow.ways.running.or(there);
+            }
             if let Some(held) = &mut self.drill {
-                // Cycle data that can be skipped is refused where it stands.
+                // Cycle data that can be skipped is refused where it stands, but not above a
+                // selection, nor a `G80` with no cycle on: `/G80 G0 Z20.` leaves another level.
+                let above = self.first_recorded.is_none();
+                let on = skipped.at.as_ref().is_some_and(|at| at.running.is_some());
                 let data = |(entry, _, _): &(&Json, String, Kind)| {
-                    !self.entries.of(entry).sets.get("cycle").is_null()
+                    let cycle = self.entries.of(entry).sets.get("cycle");
+                    !cycle.is_null() && (on || cycle.as_str() != Some("cancel"))
                 };
                 held.skipped = skipped
                     .at
                     .clone()
-                    .filter(|_| !step.entries.iter().any(data));
+                    .filter(|_| above || !step.entries.iter().any(data));
             }
             if skipped.fp != self.interp.fingerprint() {
                 events.push(FlowEvent {
@@ -4818,6 +4875,11 @@ impl<'a> PathTracker<'a> {
         step.ways = self.flow.ways.clone();
         self.flow.ways.motion = false;
         self.flow.ways.feed = false;
+        if let Some(running) = self.flow.ways.running {
+            if self.ends_running(step, running) {
+                self.flow.ways.running = None;
+            }
+        }
         if (step.kind == "move" || step.kind == "frame")
             && step.cycle.is_none()
             && step
@@ -4886,6 +4948,7 @@ impl<'a> PathTracker<'a> {
                 Some((_, there)) => differing(&here, there),
                 None => (0..WAY_MODES.len()).collect(),
             },
+            running: self.running(),
         }
     }
 

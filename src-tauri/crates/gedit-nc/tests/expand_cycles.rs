@@ -1313,3 +1313,111 @@ fn a_direct_cycle_under_an_mcall_is_refused() {
     let answer = expand(SINUMERIK, &program, Some((7, 8)));
     assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
 }
+
+#[test]
+fn a_cycle_from_above_that_is_ended_on_one_way_only_is_refused() {
+    let first = "G81 X3. Y8. Z-12. R2. F80.";
+    let second = "G85 X26. Y26. Z-20. R2. F150.";
+    for dialect in [FANUC, HAAS] {
+        for (between, refused) in [
+            (vec!["/G80"], true),
+            (vec!["/G0 X5."], true),
+            (vec!["/G80", "M8"], true),
+            // Only one of the two lines always runs.
+            (vec!["/G80", "G80"], false),
+            (vec!["/G80", "G0 Z20."], false),
+            (vec!["G80", "/G0 X5."], false),
+            (vec!["G80"], false),
+        ] {
+            let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3", first];
+            program.extend(&between);
+            program.extend([second, "G80"]);
+            let at = program.len() - 1;
+            let answer = expand(dialect, &program, Some((at, at + 1)));
+            if refused {
+                answer.refused(&[&format!("{} start-unknown", at)]);
+                let why = "the drilling cycle is not the same on every way";
+                assert!(answer.why().contains(why), "{}", answer.why());
+            } else {
+                assert_eq!(answer.findings(), [""; 0], "{:?}", between);
+            }
+        }
+    }
+    // A jump over the `G80` does the same as the switch.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        first,
+        "IF[#1EQ1]GOTO100",
+        "G80",
+        "N100",
+        second,
+        "G80",
+    ];
+    expand(FANUC, &program, Some((7, 8))).refused(&["7 start-unknown"]);
+}
+
+#[test]
+fn an_mcall_from_above_that_is_ended_on_one_way_only_is_refused() {
+    let on = "MCALL CYCLE81(10,0,2,-5)";
+    let direct = "CYCLE82(10,0,2,-15,,1)";
+    let called = "MCALL CYCLE82(10,0,2,-15,,1)";
+    for (body, from, refused) in [
+        (vec![on, "X10", "/MCALL", direct, "X20"], 7, Some(7)),
+        // The new `MCALL` line leaves with its holes, and does not end the old one.
+        (
+            vec![on, "X10", "/MCALL", called, "X20", "MCALL"],
+            7,
+            Some(7),
+        ),
+        // A motion code does not end an `MCALL`.
+        (vec![on, "/MCALL", "G0 X10", direct, "X20"], 7, Some(7)),
+        (
+            vec![on, "IF R1>0 GOTOF NEXT", "MCALL", "NEXT:", direct, "X20"],
+            8,
+            Some(8),
+        ),
+        (vec![on, "X10", "/MCALL", "MCALL", direct, "X20"], 8, None),
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        let answer = expand(SINUMERIK, &program, Some((from, program.len())));
+        match refused {
+            Some(line) => answer.refused(&[&format!("{} start-unknown", line)]),
+            None => assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump()),
+        }
+    }
+}
+
+#[test]
+fn a_level_that_a_skipped_line_above_the_selection_leaves_is_not_known() {
+    // Behind the `G0` no cycle is on, but the tool stands at Z20 or at Z10.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 X3. Y8. Z-12. R2. F80.",
+        "/G80 G0 Z20.",
+        "G0 X4.",
+        "G85 X17. Y26. Z-8. R3. F150.",
+        "G80",
+    ];
+    expand(FANUC, &program, Some((6, 7))).refused(&["6 start-unknown"]);
+    let mut written = program;
+    written[4] = "G0 X4. Z15.";
+    let answer = expand(FANUC, &written, Some((6, 7)));
+    assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+    // The same in a whole program, where no cycle is on at that line.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "/G80 G0 Z20.",
+        "G0 X4.",
+        "G85 X17. Y26. Z-8. R3. F150.",
+        "G80",
+    ];
+    expand(FANUC, &program, None).refused(&["5 start-unknown"]);
+    // `/G80` alone changes nothing there.
+    let mut written = program;
+    written[2] = "/G80";
+    let answer = expand(FANUC, &written, None);
+    assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+}
