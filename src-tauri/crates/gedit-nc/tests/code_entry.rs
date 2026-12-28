@@ -704,7 +704,7 @@ fn translate_latches_a_modal_macro_call_and_asks_nothing_in_force() {
 // -- the rule: commands read the code data here ---------------------------------------
 
 /// The data marks of an entry. Read in `src/code_entry.rs` only.
-const MARKS: [&str; 22] = [
+const MARKS: [&str; 23] = [
     "sets",
     "call",
     "programNumber",
