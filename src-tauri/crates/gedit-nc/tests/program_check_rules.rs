@@ -921,6 +921,25 @@ fn a_cycle_that_works_where_it_is_defined_is_none_to_call() {
             "{cycle}"
         );
     }
+    // 5c-63: 270 has no entry (its word Q391 names the side of the contour, and no mark can say so),
+    // but its number says that no call runs it (p. 289), as the ones of 239, 800 and the rest do.
+    for number in [
+        "270", "271", "285", "239", "600", "800", "801", "1000", "1032",
+    ] {
+        let define = format!("CYCL DEF {number} NAME");
+        for call in [
+            "CYCL CALL",
+            "L X+50 R0 FMAX M99",
+            "CYCL CALL POS X+5 Y+5 Z+0",
+        ] {
+            let calls = |before: &[&str]| klartext.in_body(check, &[before, &[call]].concat());
+            assert_eq!(calls(&[&define]), ["2 error"], "{number} {call}");
+            for cycle in ["CYCL DEF 25 TRAIN", "CYCL DEF 300 OWN"] {
+                assert_eq!(calls(&[&define, cycle]), NONE, "{number} {cycle}");
+                assert_eq!(calls(&[cycle, &define]), NONE, "{number} {cycle}");
+            }
+        }
+    }
     for cycle in [
         "G54", "G37", "G62", "G120", "G270", "G271", "G285", "G400", "G431", "G480", "G1410",
         "G239", "G1010",

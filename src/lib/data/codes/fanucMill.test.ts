@@ -150,3 +150,17 @@ describe('5h-06: a control that takes its set from Fanuc', () => {
     expect(entry('G77', 'haas').label).toMatch(/back boring/i);
   });
 });
+
+describe('5h-26: the words a control refuses beside a code', () => {
+  it('stand only where a manual of the control itself names the alarm', () => {
+    // Fanuc PS0082 (B-64695EN p. 650, B-64604EN-1 p. 244), Mazak alarm 924 (H740PB0031E p. 508).
+    // Haas has no page, and the G37 of Brother drills a line of holes.
+    const lathe = ['G37 T', 'G37.1 T', 'G37.2 T'];
+    const found: Record<string, string[]> = {};
+    for (const [name, db] of Object.entries(DBS)) {
+      const own = db.codes.filter((e) => e.refusedWords).map((e) => `${e.code} ${e.refusedWords?.join(' ')}`);
+      if (own.length > 0) found[name] = own.sort();
+    }
+    expect(found).toEqual({ fanuc: ['G37 H'], mazak: ['G37 H'], 'fanuc-lathe': lathe, 'fanuc-lathe-b': lathe });
+  });
+});

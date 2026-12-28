@@ -2411,6 +2411,8 @@ struct Facts {
     ends_elsewhere: bool,
     /// The states that refuse single words of the code.
     word_conflicts: Vec<WordConflict>,
+    /// The words that may not stand in the block of the code.
+    refused_words: Vec<String>,
     /// The addresses of the parameters.
     params: HashSet<String>,
     requires: Vec<String>,
@@ -2504,6 +2506,7 @@ impl Facts {
                 .collect(),
             ends_elsewhere: read.may_stop_short,
             word_conflicts: read.word_conflicts(),
+            refused_words: read.refused_words(),
             params: crate::code_entry::addressed_params_of(entry)
                 .filter_map(|param| upper_text(param.get("address")))
                 .collect(),
@@ -2555,6 +2558,7 @@ impl Facts {
         };
         facts.busy = !facts.conflicts.is_empty()
             || !facts.requires.is_empty()
+            || !facts.refused_words.is_empty()
             || facts.alone
             || facts.spindle.is_some()
             || facts.radius.is_some()
@@ -3103,6 +3107,10 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                 );
             }
         }
+        // -- the words that may not stand in its block (`refusedWords`) --------
+        if !f.refused_words.is_empty() && emit && !run.mark_lines.contains(&w.line) {
+            check_refused_words(run, block, w);
+        }
         // -- a code that has to stand alone (`alone`) -------------------------
         if f.alone && emit && !run.mark_lines.contains(&w.line) {
             check_alone(run, block, w);
@@ -3155,7 +3163,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                         Some(Rests::on_start(State::Defined)),
                     );
                 }
-            } else if f.defines {
+            } else if f.defines && !works_where_defined(run, w) {
                 run.defined_seen = true;
                 run.defined_known = true;
             }
@@ -3329,6 +3337,12 @@ fn note_cycle(run: &mut Run, block: &Block) {
         }
     };
     run.called_cycle = Some(defined);
+}
+
+/// A `CYCL DEF` the code data does not know, whose number says that no call runs it (cycle 270 and
+/// others, `numbered_cycle` of the interpreter has the pages).
+fn works_where_defined(run: &Run, w: &Written) -> bool {
+    is_unknown_cycle(w) && run.interp.block_definition().is_none()
 }
 
 /// A `CYCL DEF` with a number the code data does not know: only the entry of the keyword itself is
@@ -4102,6 +4116,9 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
     let f = facts(w);
     let letter = head_of(&w.code);
     let mut others: Vec<&str> = Vec::new();
+    // `G7.1 H20.` on a machine whose `H` is no step of the C axis: it would be one with another
+    // machine setting.
+    let mut steps: Vec<&Token> = Vec::new();
     // 5h-20: a written end of block (`G8 P1;`, a comment behind it or not) is no word of the block.
     let written_end = |t: &Token| t.kind == Kind::Comment || t.text == ";";
     let words = block
@@ -4136,6 +4153,12 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
         {
             continue;
         }
+        if t.kind == Kind::Word
+            && !modal::is_assignment(t)
+            && f.axis_words.as_deref() == Some("data")
+        {
+            steps.push(t);
+        }
         others.push(&t.text);
     }
     if !others.is_empty() {
@@ -4149,10 +4172,72 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
             w.line,
             "error",
             format!(
-                "{}: has to stand in a block of its own; the block writes {} {}",
+                "{}: has to stand in a block of its own; the block writes {} {}{}",
                 f.code,
                 shown(&others.join(" ")),
-                place
+                place,
+                step_setting(run, &steps)
+            ),
+        );
+    }
+}
+
+/// The machine setting that would make a word of `words` the step of an axis
+/// (`addresses.incremental`), as the end of a finding, or nothing. The names are the ones the
+/// machine page shows: the label of the setting and of its choice.
+fn step_setting(run: &Run, words: &[&Token]) -> String {
+    let variants = run.profile.get("machineParams").get("variants").items();
+    for word in words {
+        let address = upper(address_of(word));
+        for variant in variants {
+            for choice in variant.get("choices").items() {
+                let steps = choice.get("overlay").get("addresses").get("incremental");
+                let mut steps = steps.as_obj().into_iter().flat_map(|steps| steps.iter());
+                let axis = steps.find(|(step, _)| upper(step) == address);
+                let (Some(axis), Some(setting), Some(choice)) = (
+                    axis.and_then(|(_, axis)| axis.as_str()),
+                    variant.get("label").as_str(),
+                    choice.get("label").as_str(),
+                ) else {
+                    continue;
+                };
+                return format!(
+                    "; {} is a step of the {} axis only with the machine setting \"{}\" on \"{}\"",
+                    shown(&word.text),
+                    axis,
+                    setting,
+                    choice
+                );
+            }
+        }
+    }
+    String::new()
+}
+
+/// `blockWords`, a word the control refuses in the block of the code (`refusedWords`): the alarm
+/// PS0082 of a Fanuc for an `H` beside `G37`, and for a `T` on a lathe (B-64695EN p. 650). The
+/// arguments of a macro call in the same block are no words of it.
+fn check_refused_words(run: &mut Run, block: &Block, w: &Written) {
+    let f = facts(w);
+    let mut others = block.written.iter().filter(|other| other.token != w.token);
+    if others.any(|other| other.facts.as_ref().is_some_and(|other| other.data)) {
+        return;
+    }
+    let refused = |t: &&Token| {
+        t.kind == Kind::Word
+            && !modal::is_assignment(t)
+            && !value_text_of(t).is_empty()
+            && f.refused_words.contains(&upper(address_of(t)))
+    };
+    if let Some(word) = block.tokens.iter().find(refused) {
+        run.add(
+            BLOCK_WORDS,
+            w.line,
+            "error",
+            format!(
+                "{}: {} may not stand in the same block, the control gives an alarm; write it in a block before",
+                f.code,
+                shown(&word.text)
             ),
         );
     }

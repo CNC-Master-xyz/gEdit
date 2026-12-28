@@ -281,6 +281,9 @@ These were in the help and Edit Cycle:
 - **Check Program, Fanuc `G8` and `G54.4`** (also on Haas, and `G54.4` on Mazak): the control wants them in a block of their own. The help said so, but Check Program was silent about a move or an `M8` beside them. It now reports it.
 - **Check Program, Fanuc `G5` and `G5.1`** (also on Haas): the control wants them in a block of their own, and a move or an `M8` beside them is now reported. The help explains their level `R`, the speed `F` beside them and the high-speed cycles `G5 P10001` to `P10999`. It also says that this `F` needs feed per minute (`G94`).
 - **Check Program, a `;` written at the end of a block** (`G8 P1;`, `G11;`, `G5.1 Q1;`): it was taken for another word, so codes that stand in a block of their own were reported as an error on Fanuc and Haas although nothing stood beside them.
+- **Check Program, the offset number beside `G37`:** a Fanuc or Mazak mill gives an alarm for `G37 Z-50. H1`, and a Fanuc lathe for `G37 Z-50. T0101` (also `G37.1`, `G37.2`). Check Program was silent; it now reports the word and says that it belongs in a block before. The rule can be used in your own code files (`refusedWords`).
+- **Check Program, `G7.1 H20.` on a Fanuc lathe:** the finding *Alone in its block* called `H20.` another word without saying why. On a machine whose `H` is not set as a step of the C axis it now names the setting that would make it one, *U, W, V and H move incrementally*.
+- **Check Program, Klartext cycle calls:** `CYCL CALL` or `M99` after only a cycle that works where it is defined and that the code data has no entry for (270 contour train data, 239, 600, 601, 800, 801, 1000 to 1002, 1030, 1032, 1033) is now reported as a call with no cycle defined before it, as in DIN/ISO.
 
 Wrong reports of the built-in commands, fixed:
 

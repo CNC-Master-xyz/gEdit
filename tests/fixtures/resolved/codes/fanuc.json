@@ -1621,6 +1621,9 @@
           "position": "other"
         }
       ],
+      "refusedWords": [
+        "H"
+      ],
       "review": "pending"
     },
     {
