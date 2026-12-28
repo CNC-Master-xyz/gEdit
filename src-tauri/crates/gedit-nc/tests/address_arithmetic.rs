@@ -1,5 +1,6 @@
 //! Address Arithmetic, what stays with the words a run changes and what is said: the lead of a
-//! thread (5a-18), the surface of a Klartext `PATTERN DEF` (5a-68). Every program is synthetic.
+//! thread (5a-18), the surface of a Klartext `PATTERN DEF` (5a-68), its distances (5a-69). Every
+//! program is synthetic.
 
 use std::path::PathBuf;
 
@@ -299,4 +300,105 @@ fn the_surface_of_contour_data_follows_the_pattern_too() {
     // Without the pattern both levels move, as before.
     let answer = run(KLARTEXT, "+5", &["Z"], &program, Some((3, 6)));
     assert_eq!(answer.changed, ["4: Q203=+5 ~", "6: Q260=+105"]);
+}
+
+/// `X` times 2 takes the start of a row along and not its distances: the pattern stays in one piece,
+/// as a corner with `RND R8` does.
+#[test]
+fn the_distances_of_a_pattern_are_named() {
+    let patterns = [
+        ("ROW1 (X+20 Y+20 D+15 NUM5 ROT+0 Z+0 )", "D+15"),
+        (
+            "PAT1 (X+20 Y+20 DX+15 DY+10 NUMX5 NUMY4 ROT+0 ROTX+0 ROTY+0 Z+0 )",
+            "DX+15",
+        ),
+        (
+            "FRAME1 (X+20 Y+20 DX+0 DY+10 NUMX5 NUMY4 ROT+0 ROTX+0 ROTY+0 Z+0 )",
+            "DY+10",
+        ),
+        ("CIRC1 (X+25 Y+33 D80 START+45 NUM8 Z+0 )", "D80"),
+        (
+            "PITCHCIRC1 (X+25 Y+33 D80 START+45 STEP30 NUM8 Z+0 )",
+            "D80",
+        ),
+        ("ROW1 (X+20 Y+20 D+Q1 NUM5 ROT+0 Z+0 )", "D+Q1"),
+    ];
+    for (points, size) in patterns {
+        let points = format!("3 PATTERN DEF {points}");
+        let program = pattern(&[&points]);
+        for axes in [&["X"][..], &["Y"], &["X", "Y"]] {
+            let answer = run(KLARTEXT, "*2", axes, &program, Some((9, 9)));
+            assert!(answer.changed.is_empty(), "{points}: {:?}", answer.changed);
+            assert_eq!(answer.found, ["9 not-scaled"], "{points} {axes:?}");
+            assert!(answer.messages.contains(size), "{}", answer.messages);
+        }
+        // A shift moves the pattern as it is.
+        let answer = run(KLARTEXT, "+5", &["X"], &program, Some((9, 9)));
+        assert_eq!(answer.changed.len(), 1, "{points}");
+        assert!(answer.found.is_empty(), "{points}: {:?}", answer.found);
+    }
+    // Single points have no distance.
+    let program = pattern(&["3 PATTERN DEF POS1 (X+25 Y+33 Z+0 ) POS2 (X+15 Y+3 Z+0 )"]);
+    let answer = run(KLARTEXT, "*2", &["X"], &program, Some((9, 9)));
+    let doubled = "9: 3 PATTERN DEF POS1 (X+50 Y+33 Z+0 ) POS2 (X+30 Y+3 Z+0 )";
+    assert_eq!(answer.changed, [doubled]);
+    assert!(answer.found.is_empty(), "{:?}", answer.found);
+}
+
+/// Two holes, and the first ends right at the bracket: both move, or none does and it is said. The
+/// tokenizer reads `Y+33.5)` as one piece (5h-41); when it reads the word, both holes move.
+#[test]
+fn the_holes_of_a_pattern_move_together() {
+    let points = "3 PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 Y+3 Z+0)";
+    let program = pattern(&[points]);
+    let both = |answer: &Answer, whole: &str| match answer.changed.as_slice() {
+        [] => assert_eq!(answer.found, ["9 unreadable"], "{}", answer.messages),
+        [line] => {
+            assert_eq!(line, whole);
+            assert!(answer.found.is_empty(), "{:?}", answer.found);
+        }
+        more => panic!("{more:?}"),
+    };
+    let y = run(KLARTEXT, "+5", &["Y"], &program, Some((9, 9)));
+    both(
+        &y,
+        "9: 3 PATTERN DEF POS1 (X+25 Y+38.5) POS2 (X+15 Y+8 Z+0)",
+    );
+    let y = run(KLARTEXT, "*2", &["Y"], &program, Some((9, 9)));
+    both(
+        &y,
+        "9: 3 PATTERN DEF POS1 (X+25 Y+67.0) POS2 (X+15 Y+6 Z+0)",
+    );
+    let z = run(KLARTEXT, "+5", &["Z"], &program, Some((9, 9)));
+    both(
+        &z,
+        "9: 3 PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 Y+3 Z+5)",
+    );
+    // `X` stands in no such piece.
+    let x = run(KLARTEXT, "+5", &["X"], &program, Some((9, 9)));
+    let moved = "9: 3 PATTERN DEF POS1 (X+30 Y+33.5) POS2 (X+20 Y+3 Z+0)";
+    assert_eq!(x.changed, [moved]);
+    assert!(x.found.is_empty(), "{:?}", x.found);
+    // The surface: the cycle stays, whether the pattern can be read or not.
+    let z = run(KLARTEXT, "+5", &["Z"], &program, Some((3, 9)));
+    assert_eq!(z.found[0], "3 cycle-position", "{:?}", z.found);
+    assert!(z.changed.iter().all(|line| line.starts_with("9: ")));
+    // The bracket in front of the first word.
+    let glued = pattern(&["3 PATTERN DEF POS1(X+25 Y+33 ) POS2(X+15 Y+3 )"]);
+    let x = run(KLARTEXT, "+5", &["X"], &glued, Some((9, 9)));
+    if x.changed.is_empty() {
+        assert_eq!(x.found, ["9 unreadable"]);
+    } else {
+        let moved = "9: 3 PATTERN DEF POS1(X+30 Y+33 ) POS2(X+20 Y+3 )";
+        assert_eq!(x.changed, [moved]);
+    }
+}
+
+/// A distance the tokenizer could not cut is named as well, in place of a pattern scaled in half.
+#[test]
+fn a_distance_at_the_bracket_stops_the_scaling() {
+    let program = pattern(&["3 PATTERN DEF CIRC1 (X+25 Y+33 START+45 NUM8 Z+0 D80)"]);
+    let answer = run(KLARTEXT, "*2", &["X", "Y"], &program, Some((9, 9)));
+    assert!(answer.changed.is_empty(), "{:?}", answer.changed);
+    assert_eq!(answer.found.len(), 1, "{:?}", answer.found);
 }

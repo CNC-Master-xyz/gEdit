@@ -98,6 +98,10 @@ const FK_KEPT: [&str; 34] = [
     "RPA", "RAN", "PAR", "RCCX", "RCCY", "RCCPR", "RCCPA",
 ];
 
+/// The distances and diameters of a Klartext point pattern (`ROW1 (X+20 Y+20 D+15 ...)`, the `DX` and
+/// `DY` of a grid and a frame, the `D` of a circle: TNC 640 cycles, 892905-18, p. 76-79).
+const PATTERN_SIZES: [&str; 3] = ["D", "DX", "DY"];
+
 type Refusal = Option<(&'static str, String)>;
 type Run2<T> = Result<T, String>;
 /// A token of a block: the line of the block, the token of that line.
@@ -2150,6 +2154,48 @@ impl<'a> Run<'a> {
         })
     }
 
+    /// The pieces of a point pattern that the tokenizer could not cut and that begin with a word
+    /// this run changes, or with a size it would have to scale; and such a letter with no number.
+    fn unread_points(&self, block: &Block<'a>) -> Vec<TokId> {
+        let mut out = Vec::new();
+        if !self.defines_points(block) {
+            return out;
+        }
+        let sizes = PATTERN_SIZES.iter().copied();
+        let sizes = sizes.filter(|_| !self.plane_scaled().is_empty());
+        let words = self.setup.words.iter().map(String::as_str);
+        let wanted: Vec<&str> = words.chain(sizes).collect();
+        for (li, line) in block.lines.iter().enumerate() {
+            for (at, token) in line.tokens.iter().enumerate() {
+                if wanted.iter().any(|address| unread_as(token, address)) {
+                    out.push((li, at));
+                }
+            }
+        }
+        out
+    }
+
+    /// The distances and the diameter of a point pattern are not scaled with its points (5a-69).
+    fn pattern_refusal(&self, block: &Block<'a>) -> Refusal {
+        let hit = self.plane_scaled();
+        if hit.is_empty() || !self.defines_points(block) {
+            return None;
+        }
+        let (_, size) = block.word_tokens().find(|(_, token)| {
+            PATTERN_SIZES.contains(&addr(token).as_str())
+                && !vt(token).is_empty()
+                && !is_zero(token.value.as_ref())
+        })?;
+        Some((
+            "not-scaled",
+            format!(
+                "{} is a distance or a diameter of the pattern, which is not scaled with {}, so the pattern cannot be scaled in one piece",
+                quote(&size.text),
+                and_list(&sorted(&hit))
+            ),
+        ))
+    }
+
     /// Follows the cycle and the point pattern of the run that a later call uses together. The
     /// control adds the surface `Z` of the pattern to the one of the cycle (TNC 640 cycles,
     /// 892905-18, p. 75), so a shift of both would move the holes twice (5a-68).
@@ -2985,6 +3031,9 @@ impl<'a> Run<'a> {
                 return true;
             }
         }
+        if !self.unread_points(block).is_empty() || self.pattern_refusal(block).is_some() {
+            return true;
+        }
         if !setup.scaled_axes.is_empty() && self.writes_length(block) {
             return true;
         }
@@ -3049,7 +3098,8 @@ impl<'a> Run<'a> {
             block.refusal = Some(refusal);
             return Ok(());
         }
-        if let Some(refusal) = self.own_positions(block, &plain) {
+        let own = self.own_positions(block, &plain);
+        if let Some(refusal) = own.or_else(|| self.pattern_refusal(block)) {
             block.refusal = Some(refusal);
             return Ok(());
         }
@@ -3405,6 +3455,20 @@ impl<'a> Run<'a> {
         }
         for (arg, class) in &cycle_args {
             outcomes.push(self.arg_outcome(block, arg, class.as_deref())?);
+        }
+
+        if let Some(id) = self.unread_points(block).first().copied() {
+            // `POS1 (X+25 Y+33.5) POS2 (X+15 Y+3)`: one hole would move and the other one not.
+            outcomes.retain(|outcome| outcome.skipped().is_some());
+            let written = quote(&block.tok(id).text);
+            outcomes.push(Out::skip(
+                id.0,
+                "unreadable",
+                format!(
+                    "{written}: gEdit cannot read this word of the pattern, so all points of this block are left as written; write a blank on both sides of each bracket"
+                ),
+                &written,
+            ));
         }
 
         if !geometry.is_empty() && outcomes.iter().any(Out::is_edit) {

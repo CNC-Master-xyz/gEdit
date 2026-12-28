@@ -1453,6 +1453,9 @@ as the size is written and not 0:
   of the plane is scaled. On a lathe a `C` word counts too, since a setting of the control
   decides whether `C2.` is a chamfer or a move of the C axis. A shift keeps them and moves
   the block.
+- **The distances of a Klartext point pattern:** `D`, `DX` and `DY` of a `PATTERN DEF`, and the
+  diameter `D` of its circles. The pattern is left as written. Single points (`POS1`) have none
+  and are scaled.
 - **`RNDM=`:** a Sinumerik `RNDM=2` rounds every following corner until `RNDM=0`, so every
   block that moves in between is left.
 
@@ -1570,6 +1573,9 @@ per refused block, with the block as written and the reason in plain words.
   `CYCLE800`. The definition is refused together with its call. A selection that holds the
   definition and a `PATTERN DEF` with a surface `Z`, but not the call, does the same: the
   control adds the two surfaces, so the pattern moves and the cycle stays.
+- **A Klartext pattern with a word gEdit cannot read**: a number right at the bracket
+  (`POS1 (X+25 Y+33.5)`), when it is a chosen word. The whole pattern stays as written, so that
+  its holes keep together. Write a blank on both sides of each bracket, and run it again.
 - **A mode argument** other than empty or 0 (`_AMODE`, `_DMODE`, `_GMODE`, `_AXN`), and a
   block that writes a drilling cycle and an arc code together (`G2 G81 …`).
 - **An empty Sinumerik position on the tool axis** under a shift of `Z`, see above.
