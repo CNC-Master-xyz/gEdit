@@ -113,7 +113,7 @@ function summary(over: Partial<FolderSummary> = {}, skipped: Partial<FolderSumma
     filesRead: 3,
     filesSent: 3,
     bytesRead: 90,
-    skipped: { binary: 0, tooLarge: 0, unreadable: 0, links: 0, hidden: 0, tooDeep: 0, bigFolders: 0, ...skipped },
+    skipped: { binary: 0, tooLarge: 0, unreadable: 0, links: 0, online: 0, hidden: 0, tooDeep: 0, bigFolders: 0, ...skipped },
     stoppedBy: null,
     tooLargeNames: [],
     ...over,

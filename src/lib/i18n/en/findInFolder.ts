@@ -75,6 +75,9 @@ export default {
   skipUnreadable_other: '{count} files could not be read.',
   skipLinks_one: '1 link was not followed.',
   skipLinks_other: '{count} links were not followed.',
+  /** 5f-10: cloud files (OneDrive and similar) whose content is not on this computer. */
+  skipOnline_one: '1 file is kept online only and was not searched, because reading it would download it. Make it available offline, then search again.',
+  skipOnline_other: '{count} files are kept online only and were not searched, because reading them would download them. Make them available offline, then search again.',
   skipHidden_one: '1 hidden file or folder was skipped.',
   skipHidden_other: '{count} hidden files and folders were skipped.',
   skipTooDeep_one: '1 folder deeper than {levels} levels was skipped.',

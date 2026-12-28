@@ -1011,6 +1011,8 @@ export interface FolderSkipped {
   tooLarge: number;
   unreadable: number;
   links: number;
+  /** Windows: cloud files whose content is not on this computer; not opened. */
+  online: number;
   hidden: number;
   tooDeep: number;
   bigFolders: number;

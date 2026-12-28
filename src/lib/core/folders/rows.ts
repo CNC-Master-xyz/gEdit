@@ -127,6 +127,7 @@ export function notesOf(outcome: FolderOutcome): Msg[] {
     }
     if (skipped.unreadable > 0) notes.push({ key: 'findInFolder.skipUnreadable', params: { count: skipped.unreadable } });
     if (skipped.links > 0) notes.push({ key: 'findInFolder.skipLinks', params: { count: skipped.links } });
+    if (skipped.online > 0) notes.push({ key: 'findInFolder.skipOnline', params: { count: skipped.online } });
     if (skipped.hidden > 0) notes.push({ key: 'findInFolder.skipHidden', params: { count: skipped.hidden } });
     if (skipped.tooDeep > 0) notes.push({ key: 'findInFolder.skipTooDeep', params: { count: skipped.tooDeep, levels: FOLDER_LIMITS.maxDepth } });
     if (skipped.bigFolders > 0) {

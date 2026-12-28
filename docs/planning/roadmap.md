@@ -399,7 +399,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [ ] 5f-07 **A key of the user's own is orphaned when a script is copied** to the user's folder (CODE-8).
 - [ ] 5f-08 **Import Configuration, two names in a zip that differ only in their Unicode form** (NFC and NFD) are not seen as one (SEC-3); only upper and lower case are folded.
 - [x] 5f-09 **A regular expression the web engine gives up on** misses quietly: no note says so. *Done 2026-12-28:* A line that was slow to answer "no match" is asked again in a form that cannot fail, and where the engine gave up, Find All and Find in Folder say the search is not complete, Replace All changes nothing and channels are off, each naming the line.
-- [ ] 5f-10 **Find in Folder skips every Windows reparse point,** so the files of OneDrive and of some mapped shares are not searched; the user guide says so.
+- [x] 5f-10 **Find in Folder skips every Windows reparse point,** so the files of OneDrive and of some mapped shares are not searched; the user guide says so. *Done 2026-12-28:* Only an entry whose reparse tag is a name surrogate (symbolic links, junctions, mount points) counts as a link; other reparse points are searched, except files that are not on the computer (offline or recall attributes), which are counted and not opened. Not yet tried on a real Windows machine.
 - [ ] 5f-11 **Linux has no file association** for NC files: the bundle names no MIME type.
 - [ ] 5f-12 **The Tailwind prefix** (T215): the style sheet imports Tailwind without one.
 - [ ] 5f-13 **`--nc-tool` and `--nc-comment` are written twice** (T216): in the style sheet and in `core/grammar/roles.ts`; a test holds them equal.

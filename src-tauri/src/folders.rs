@@ -154,8 +154,11 @@ pub struct FolderSkipped {
     pub too_large: u32,
     /// Could not be opened or read (permission, a vanished file, a share that failed).
     pub unreadable: u32,
-    /// Symbolic links, Windows junctions and other reparse points: never followed.
+    /// Symbolic links, and on Windows junctions and mount points: never followed.
     pub links: u32,
+    /// Windows: files whose content is not on this computer (OneDrive and similar services,
+    /// archive storage). Reading one would download it, so it is not opened.
+    pub online: u32,
     /// Names that start with `.` and, on Windows, entries with the hidden or system flag.
     pub hidden: u32,
     /// Subfolders below [`MAX_DEPTH`].
@@ -385,7 +388,11 @@ pub fn resolve_root(
 
 const ATTR_HIDDEN: u32 = 0x0000_0002;
 const ATTR_SYSTEM: u32 = 0x0000_0004;
+#[cfg(windows)]
 const ATTR_REPARSE_POINT: u32 = 0x0000_0400;
+const ATTR_OFFLINE: u32 = 0x0000_1000;
+const ATTR_RECALL_ON_OPEN: u32 = 0x0004_0000;
+const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
 /// `FILE_FLAG_OPEN_REPARSE_POINT`: open the link itself, never what it points at.
 #[cfg(windows)]
 const FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
@@ -393,8 +400,45 @@ const FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 #[cfg(windows)]
 const SHARE_ALL: u32 = 0x0000_0007;
 
-/// A junction, a mount point, a symbolic link or any other reparse point.
-pub fn is_reparse(attributes: u32) -> bool {
+/// What an entry is to the search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// Read it, or walk into it.
+    Plain,
+    /// It names another place: not followed, so nothing outside the folder gets into the list
+    /// and nothing is walked in a circle.
+    Link,
+    /// A file whose content is not on this computer: opening it would download it.
+    Online,
+}
+
+/// Decides from the attribute bits of an entry and from whether its reparse tag is a **name
+/// surrogate**. The Windows SDK (`winnt.h`, `IsReparseTagNameSurrogate`: `tag & 0x20000000`)
+/// marks with that bit every tag of an entry that stands for another named one:
+/// `IO_REPARSE_TAG_MOUNT_POINT` `0xA0000003` (junctions and mounted volumes) and
+/// `IO_REPARSE_TAG_SYMLINK` `0xA000000C` have it. The other reparse points are the file or
+/// folder itself, kept in another way: `IO_REPARSE_TAG_CLOUD` `0x9000001A` (and `…_1` to `…_F`,
+/// OneDrive and similar), `IO_REPARSE_TAG_DEDUP` `0x80000013` (a server's shares),
+/// `IO_REPARSE_TAG_WOF` `0x80000017` (compressed by the system), and they are searched.
+/// [`std::fs::FileType::is_symlink`] is that same test on Windows, and a symbolic link
+/// elsewhere, so it is what the callers pass.
+///
+/// `folder` is never [`Reach::Online`]: listing a folder fetches names, not file contents, and
+/// the files in it are judged one by one.
+pub fn reach(attributes: u32, name_surrogate: bool, folder: bool) -> Reach {
+    if name_surrogate {
+        return Reach::Link;
+    }
+    let away = ATTR_OFFLINE | ATTR_RECALL_ON_OPEN | ATTR_RECALL_ON_DATA_ACCESS;
+    if !folder && attributes & away != 0 {
+        return Reach::Online;
+    }
+    Reach::Plain
+}
+
+/// A reparse point of any kind: it has to be opened through its own filter to be read.
+#[cfg(windows)]
+fn is_reparse(attributes: u32) -> bool {
     attributes & ATTR_REPARSE_POINT != 0
 }
 
@@ -940,10 +984,11 @@ impl Sink for ChannelSink {
 
 /// How opening a file failed.
 enum OpenFailure {
-    /// The file is a link (or became one): never followed. Only the Unix open tells it apart;
-    /// on Windows the link itself is opened and read.
-    #[cfg_attr(windows, allow(dead_code))]
+    /// The file is a link (or became one): never followed.
     Link,
+    /// Its content is not on this computer (see [`Reach::Online`]).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    Online,
     Other,
 }
 
@@ -964,17 +1009,31 @@ fn open_plain(path: &Path) -> Result<fs::File, OpenFailure> {
         })
 }
 
-/// Opens `path` for reading: the link itself if it is one, and shared with a CAM post that
-/// writes the file at the same time.
+/// Opens `path` for reading, shared with a CAM post that writes the file at the same time.
+///
+/// The entry itself is opened first and asked what it is, so a link is never followed. A
+/// reparse point that is no link (a cloud file that is here, a deduplicated or a compressed
+/// one) is then opened again the ordinary way: only so does its filter hand out the content.
 #[cfg(windows)]
 fn open_plain(path: &Path) -> Result<fs::File, OpenFailure> {
     use std::os::windows::fs::OpenOptionsExt;
-    fs::OpenOptions::new()
-        .read(true)
-        .share_mode(SHARE_ALL)
-        .custom_flags(FLAG_OPEN_REPARSE_POINT)
-        .open(path)
-        .map_err(|_| OpenFailure::Other)
+    let open = |flags: u32| {
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(SHARE_ALL)
+            .custom_flags(flags)
+            .open(path)
+            .map_err(|_| OpenFailure::Other)
+    };
+    let file = open(FLAG_OPEN_REPARSE_POINT)?;
+    let meta = file.metadata().map_err(|_| OpenFailure::Other)?;
+    let attributes = attributes_of(&meta);
+    match reach(attributes, meta.file_type().is_symlink(), meta.is_dir()) {
+        Reach::Link => Err(OpenFailure::Link),
+        Reach::Online => Err(OpenFailure::Online),
+        Reach::Plain if is_reparse(attributes) => open(0),
+        Reach::Plain => Ok(file),
+    }
 }
 
 /// What reading one file came to.
@@ -986,6 +1045,8 @@ enum Outcome {
     Binary,
     TooLarge,
     Link,
+    /// Not on this computer (see [`Reach::Online`]).
+    Online,
     Unreadable,
     /// The search stops (the reason is on the walker).
     Stopped,
@@ -1119,9 +1180,10 @@ impl<S: Sink> Walker<'_, S> {
             self.skip(|s| s.unreadable += 1);
             return;
         };
-        // The entry's type does not follow a link. A reparse point (a junction, a mount point)
-        // is skipped whatever `is_symlink` says.
-        if kind.is_symlink() || is_reparse(attributes) {
+        // The entry's type does not follow a link; on Windows a junction and a mount point are
+        // links by it (see `reach`).
+        let reach = reach(attributes, kind.is_symlink(), kind.is_dir());
+        if reach == Reach::Link {
             self.skip(|s| s.links += 1);
             return;
         }
@@ -1140,14 +1202,14 @@ impl<S: Sink> Walker<'_, S> {
             }
             self.walk_dir(&dir.join(name), &child_rel, depth + 1);
         } else if kind.is_file() {
-            self.file(&dir.join(name), &child_rel, name, entry);
+            self.file(&dir.join(name), &child_rel, name, entry, reach);
         } else if self.req.name_fits(name) {
             // A FIFO, a socket, a device node: never opened (it could block for ever).
             self.skip(|s| s.unreadable += 1);
         }
     }
 
-    fn file(&mut self, path: &Path, rel: &str, name: &str, entry: &fs::DirEntry) {
+    fn file(&mut self, path: &Path, rel: &str, name: &str, entry: &fs::DirEntry, reach: Reach) {
         if !self.req.name_fits(name) {
             return;
         }
@@ -1172,6 +1234,12 @@ impl<S: Sink> Walker<'_, S> {
                 return;
             }
         }
+        // Not opened: a file that would be downloaded is only counted (after the name and the
+        // dates, so the count is of files the search would have read).
+        if reach == Reach::Online {
+            self.skip(|s| s.online += 1);
+            return;
+        }
         if self.search.summary().files_read as usize >= self.limits.files {
             self.stop = Some(FolderStop::Files);
             return;
@@ -1182,6 +1250,7 @@ impl<S: Sink> Walker<'_, S> {
             Outcome::Filtered | Outcome::Stopped => {}
             Outcome::Binary => self.skip(|s| s.binary += 1),
             Outcome::Link => self.skip(|s| s.links += 1),
+            Outcome::Online => self.skip(|s| s.online += 1),
             Outcome::Unreadable => self.skip(|s| s.unreadable += 1),
             Outcome::TooLarge => self.count(|s| {
                 s.skipped.too_large += 1;
@@ -1235,6 +1304,7 @@ impl<S: Sink> Walker<'_, S> {
         let file = match open_plain(path) {
             Ok(file) => file,
             Err(OpenFailure::Link) => return Outcome::Link,
+            Err(OpenFailure::Online) => return Outcome::Online,
             Err(OpenFailure::Other) => return Outcome::Unreadable,
         };
         // The handle is asked again: its type and its length are the ones that count, not the
@@ -1242,7 +1312,7 @@ impl<S: Sink> Walker<'_, S> {
         let Ok(meta) = file.metadata() else {
             return Outcome::Unreadable;
         };
-        if is_reparse(attributes_of(&meta)) {
+        if meta.file_type().is_symlink() {
             return Outcome::Link;
         }
         if !meta.is_file() {
@@ -1517,7 +1587,7 @@ pub fn siblings_of(
 
 /// The checks of `folder_grant`. `root` passes S1 and is a folder; `path` is absolute, has no `..`
 /// and lies below the resolved root by components; every step below the root is a plain folder
-/// (no link, no reparse point) and the last a regular file; it is not gEdit's own state file.
+/// (no link, see [`reach`]) and the last a regular file; it is not gEdit's own state file.
 /// Answers the path to grant: the resolved root with the file's own components.
 pub fn grant_target(
     root: &str,
@@ -1546,10 +1616,11 @@ pub fn grant_target(
         }
         target.push(name);
         let meta = fs::symlink_metadata(&target).map_err(|_| E_NOT_IN_FOLDER)?;
+        // A file that went online only since the search is still granted: the user asks for
+        // this one file, and opening it downloads it.
         let attributes = attributes_of(&meta);
-        if is_reparse(attributes)
+        if reach(attributes, meta.file_type().is_symlink(), meta.is_dir()) == Reach::Link
             || is_hidden_attributes(attributes)
-            || meta.file_type().is_symlink()
         {
             return Err(E_NOT_IN_FOLDER);
         }
@@ -2254,9 +2325,6 @@ mod tests {
 
     #[test]
     fn the_windows_attribute_bits_are_read_right() {
-        assert!(is_reparse(0x400));
-        assert!(is_reparse(0x420));
-        assert!(!is_reparse(0x20));
         assert!(is_hidden_attributes(0x2));
         assert!(is_hidden_attributes(0x4));
         assert!(is_hidden_attributes(0x26));
@@ -2267,6 +2335,46 @@ mod tests {
             assert!(paths::is_device_name(name), "{name}");
         }
         assert!(!paths::is_device_name("console.nc"));
+    }
+
+    /// `reach` with the reparse tags of the Windows SDK (`winnt.h`, [MS-FSCC] 2.1.2.1): the
+    /// name-surrogate bit is what std's `is_symlink` answers on Windows.
+    #[test]
+    fn only_a_link_is_not_followed_and_only_a_file_that_is_away_is_not_opened() {
+        const REPARSE: u32 = 0x400;
+        const DIRECTORY: u32 = 0x10;
+        let surrogate = |tag: u32| tag & 0x2000_0000 != 0;
+        // Symbolic link, junction or mounted volume, WSL symbolic link.
+        for tag in [0xA000_000C, 0xA000_0003, 0xA000_001D] {
+            assert_eq!(reach(REPARSE, surrogate(tag), false), Reach::Link, "{tag:#x}");
+            assert_eq!(reach(REPARSE | DIRECTORY, surrogate(tag), true), Reach::Link);
+        }
+        // Cloud (with its numbered forms), deduplication, system compression, storage sync,
+        // single-instance storage: the file itself.
+        for tag in [
+            0x9000_001A,
+            0x9000_101A,
+            0x9000_F01A,
+            0x8000_0013,
+            0x8000_0017,
+            0x8000_001E,
+            0x8000_0007,
+        ] {
+            assert_eq!(reach(REPARSE, surrogate(tag), false), Reach::Plain, "{tag:#x}");
+            assert_eq!(reach(REPARSE | DIRECTORY, surrogate(tag), true), Reach::Plain);
+        }
+        // A cloud file that is not here: RECALL_ON_DATA_ACCESS, RECALL_ON_OPEN, OFFLINE.
+        for away in [0x0040_0000, 0x0004_0000, 0x0000_1000] {
+            assert_eq!(reach(REPARSE | away, false, false), Reach::Online, "{away:#x}");
+            assert_eq!(reach(away, false, false), Reach::Online);
+            // A folder is listed all the same: listing it fetches no file.
+            assert_eq!(reach(REPARSE | DIRECTORY | away, false, true), Reach::Plain);
+        }
+        // A file that is here, pinned or not (`PINNED` 0x80000, `UNPINNED` 0x100000), and a
+        // plain one.
+        for attributes in [0x20, REPARSE | 0x0008_0000, REPARSE | 0x0010_0000, 0x80] {
+            assert_eq!(reach(attributes, false, false), Reach::Plain);
+        }
     }
 
     #[cfg(unix)]
