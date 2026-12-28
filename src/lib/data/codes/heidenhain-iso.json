@@ -2177,6 +2177,16 @@
           "address": "Q14",
           "label": "Side allowance left after finishing, smaller than the one of G120",
           "required": true
+        },
+        {
+          "address": "Q438",
+          "label": "Tool that cleared before: its number, -1 the tool used last, 0 none",
+          "unit": "count"
+        },
+        {
+          "address": "QS438",
+          "label": "Tool that cleared before, by its name: written instead of Q438",
+          "unit": "count"
         }
       ]
     },
@@ -3106,7 +3116,7 @@
       },
       "review": "pending",
       "label": "Rigid tapping cycle with chip breaking",
-      "description": "Cuts a thread without a compensating chuck and pulls back now and then to break the chip. It runs at the next G79, M99 or M89. Not described for the TNC 426 and TNC 430.",
+      "description": "Cuts a thread without a compensating chuck and pulls back now and then to break the chip. The feed is not written: it is the spindle speed times the pitch. It runs at the next G79, M99 or M89. Not described for the TNC 426 and TNC 430. After the cycle the spindle turns only if M3 or M4 was on before it; on an iTNC 530 it always stands still. Write M3 or M4 again before the next cut.",
       "params": [
         {
           "address": "Q200",
@@ -3136,23 +3146,26 @@
         },
         {
           "address": "Q257",
-          "label": "Depth between chip breaks",
+          "label": "Infeed after which the chip is broken; 0 no chip breaking",
           "required": true
         },
         {
           "address": "Q256",
-          "label": "Retract distance for a chip break",
-          "required": true
+          "label": "Way back to break the chip, as a factor of the pitch and not a distance: 2 is two pitches; 0 all the way out of the hole",
+          "required": true,
+          "min": 0
         },
         {
           "address": "Q336",
-          "label": "Spindle angle",
+          "label": "Spindle angle the thread starts at, so that it can be cut again",
           "required": true
         },
         {
           "address": "Q403",
-          "label": "Factor for the retract speed",
-          "required": true
+          "label": "Factor for a faster spindle on the way out; 1 the same speed",
+          "required": true,
+          "min": 0.0001,
+          "max": 10
         }
       ]
     },
@@ -5261,8 +5274,7 @@
         },
         {
           "address": "Q376",
-          "label": "Polar angle about the stud centre the tool approaches from; -1 the control works it out",
-          "required": true
+          "label": "Polar angle about the stud centre the tool approaches from; -1 the control works it out"
         },
         {
           "address": "Q215",

@@ -191,6 +191,9 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
       'CYCL DEF 20 Q7',
       'CYCL DEF 25 Q5',
       'CYCL DEF 25 Q7',
+      // 5h-06: the surface and the clearance height of the OCM cycles (892905-18 p. 315, 316).
+      'CYCL DEF 271 Q203',
+      'CYCL DEF 271 Q260',
     ]);
     for (const n of cycles) {
       const roles = rolesOf('heidenhain', `CYCL DEF ${n}`);

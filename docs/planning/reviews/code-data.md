@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-598 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 617 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+645 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 617 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -16,7 +16,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc mill | `fanuc.json` | 104 |
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 41 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
-| Heidenhain Klartext | `heidenhain.json` | 89 |
+| Heidenhain Klartext | `heidenhain.json` | 136 |
 | Okuma | `okuma.json` | 141 (118 codes and 23 address words) |
 | Sinumerik (turning and milling) | `sinumerik.json` | 208 |
 | Okuma machining centre | `okuma-mill.json` | 617 |
@@ -71,9 +71,9 @@ File `heidenhain.json`.
 | [ ] | `CR` | Arc by radius | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the radius `R` (marked as a length in the plane: refused under a multiply unless `R` is chosen), the sign rule, the label and hover text. |
 | [ ] | `RND` | Corner rounding | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the radius `R` (a length in the plane), the label and hover text. |
 | [ ] | `CHF` | Chamfer | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the number written behind `CHF` (the length of the chamfer, a length in the plane), the label and hover text. |
-| [ ] | `APPR LT` | Approach on a tangential line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
-| [ ] | `APPR LN` | Approach on a perpendicular line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
-| [ ] | `APPR CT` | Approach on a tangential arc | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
+| [ ] | `APPR LT` | Approach on a tangential line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. **Changed 2026-12-28 (5h-06):** the feed of the way to the first point (892903-18 p.147-148). |
+| [ ] | `APPR LN` | Approach on a perpendicular line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. **Changed 2026-12-28 (5h-06):** the feed of the way to the first point (892903-18 p.147-148). |
+| [ ] | `APPR CT` | Approach on a tangential arc | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. **Changed 2026-12-28 (5h-06):** the feed of the way to the first point (892903-18 p.147-148). |
 | [ ] | `APPR LCT` | Approach on a line and a tangential arc | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
 | [ ] | `DEP LT` | Departure on a tangential line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
 | [ ] | `DEP LN` | Departure on a perpendicular line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
@@ -655,7 +655,7 @@ File `fanuc-lathe-b.json`, 15 entries (1 in [the section of the cycle words](#fa
 
 ## Heidenhain Klartext
 
-File `heidenhain.json`, 89 entries (14 [that had no row](#heidenhain-klartext-marked-entries-that-had-no-row-14), 4 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
+File `heidenhain.json`, 136 entries (46 in [the 5h-06 section](#heidenhain-klartext-added-with-roadmap-5h-06-46), 15 [that had no row](#heidenhain-klartext-marked-entries-that-had-no-row-15), 4 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
 
 ### Heidenhain Klartext: Program, stock and radius compensation (5)
 
@@ -691,14 +691,14 @@ File `heidenhain.json`, 89 entries (14 [that had no row](#heidenhain-klartext-ma
 | [ ] | `CYCL DEF 251` | Rectangular pocket | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
 | [ ] | `CYCL DEF 252` | Circular pocket | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
 | [ ] | `CYCL DEF 253` | Slot milling | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
-| [ ] | `CYCL DEF 254` | Circular slot | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
-| [ ] | `CYCL DEF 256` | Rectangular stud | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | **Open question:** `Q338` against `Q386` in this cycle. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
-| [ ] | `CYCL DEF 257` | Circular stud | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | **Open question:** `Q338` against `Q386` in this cycle. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
-| [ ] | `CYCL DEF 14` | Contour | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read the label and hover text against your control. |
+| [ ] | `CYCL DEF 254` | Circular slot | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). **Changed 2026-12-28 (5h-06):** `Q366` 1 is a helix on an iTNC 530 (670388-12 p.159-163). |
+| [ ] | `CYCL DEF 256` | Rectangular stud | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | **Open question:** `Q338` against `Q386` in this cycle. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). **Changed 2026-12-28 (5h-06):** `Q437` is no longer required; an iTNC 530 does not have it (670388-12 p.164-167). |
+| [ ] | `CYCL DEF 257` | Circular stud | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | **Open question:** `Q338` against `Q386` in this cycle. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). **Changed 2026-12-28 (5h-06):** `Q376` is no longer required; an iTNC 530 does not have it (670388-12 p.168-171). |
+| [ ] | `CYCL DEF 14` | Contour | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read the label and hover text against your control. **Changed 2026-12-28 (5h-06):** the text lists the cycles that read the contour. |
 | [ ] | `CYCL DEF 21` | Pilot drilling (SL) | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
 | [ ] | `CYCL DEF 22` | Clearing out (SL) | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | **Open question:** That `Q208` is optional. Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
 | [ ] | `CYCL DEF 23` | Floor finishing (SL) | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | **Open question:** That `Q208` is optional. Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
-| [ ] | `CYCL DEF 24` | Side finishing (SL) | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
+| [ ] | `CYCL DEF 24` | Side finishing (SL) | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed 2026-12-28 (5h-06):** `Q438` and `QS438`, the tool that cleared before (892905-18 p.288). |
 | [ ] | `CYCL DEF 25` | Contour train | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
 
 ### Heidenhain Klartext: Tilted plane, transformations and special M functions (13)
@@ -719,18 +719,44 @@ File `heidenhain.json`, 89 entries (14 [that had no row](#heidenhain-klartext-ma
 | [ ] | `MOVE` | Tilt with a compensating move | TNC 640 Klartext programming manual (10/2017) (TURNDATA SPIN, pp. 682-683, is the recorded turning source; this entry's page not recorded) | Read the label and hover text against your control. |
 | [ ] | `TURN` | Tilt the rotary axes only | TNC 640 Klartext programming manual (10/2017) (TURNDATA SPIN, pp. 682-683, is the recorded turning source; this entry's page not recorded) | Read the label and hover text against your control. |
 
-### Heidenhain Klartext: marked entries that had no row (14)
+### Heidenhain Klartext: marked entries that had no row (15)
 
-13 of these carried the mark since v1.2.0 and had no row; cycle 291 came on 2026-12-28.
+13 of these carried the mark since v1.2.0 and had no row; cycle 291 and `M103` came on 2026-12-28.
 
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
-| [ ] | `APPR PLT`, `APPR PLN`, `APPR PCT`, `APPR PLCT`, `DEP PLCT` | Approach and depart with a polar point | page for this entry not recorded | The words of each form, and that the point is polar round the last `CC`. |
+| [ ] | `APPR PLT`, `APPR PLN`, `APPR PCT`, `APPR PLCT`, `DEP PLCT` | Approach and depart with a polar point | page for this entry not recorded | The words of each form, and that the point is polar round the last `CC`. **Changed 2026-12-28 (5h-06):** the feed of the way to the first point of `PLT`, `PLN` and `PCT` (892903-18 p.147-148). |
 | [ ] | `CYCL DEF 20` | Contour data (SL) | page for this entry not recorded | The names of `Q1` to `Q9`. |
 | [ ] | `CYCL DEF 220`, `CYCL DEF 221` | Point patterns on a circle and on lines | page for this entry not recorded | That they run the cycle defined last at every point by themselves, and the words that replace those of that cycle. |
 | [ ] | `CYCL DEF 233` | Face milling | page for this entry not recorded | The parameters; an iTNC 530 does not know the cycle. |
 | [ ] | `CYCL DEF 291` | Turning by interpolation, coupling | page for this entry not recorded | That it acts at its definition. |
+| [ ] | `M103` | Slower feed when plunging | TNC 128 Klartext 819494-15 (2018) p.158-159 | That the `F` behind it is a percentage of the feed, for downward moves only. |
 | [ ] | `SEQ+`, `SEQ-`, `SYM+`, `SYM-` | Which of the two solutions of a tilted plane | v1.2.0 manual check, finding D6-8 ([phase-4-implementation.md](../phase-4-implementation.md)) | Which position of the rotary axes your machine takes. |
+
+### Heidenhain Klartext: added with roadmap 5h-06 (46)
+
+42 entries are new and 4 (`CYCL DEF 209`, `CYCL DEF 32`, `CYCL CALL PAT`, `FUNCTION TCPM`) are marked for the first time. The new cycles were unknown before. Each was run through the commands before and after, over the whole program and over selections that begin at the cycle and behind it: no answer became quieter, but for one that is now worked out: Address Arithmetic adds to the two levels of cycle 271 where it left the unknown cycle and said so (its row). `892905-18` is the cycle manual of the TNC 640 (2019), `892903-18` its Klartext manual, `670388-12` the cycle manual of the iTNC 530 (2011).
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `CYCL DEF 27` | Cylinder surface | 892905-18 p.333-335 | The eight parameters, and `Q17` 0 degrees or 1 mm. No position is reviewed: Translate, Rotate and Mirror refuse the cycle. |
+| [ ] | `CYCL DEF 28` | Slot on a cylinder surface | 892905-18 p.336-339 | As cycle 27, with `Q20` slot width and the optional `Q21`. |
+| [ ] | `CYCL DEF 29` | Ridge on a cylinder surface | 892905-18 p.340-342 | As cycle 27, with `Q20` ridge width. |
+| [ ] | `CYCL DEF 39` | Contour on a cylinder surface | 892905-18 p.343-345 | As cycle 27. |
+| [ ] | `CYCL DEF 271` | OCM contour data | 892905-18 p.315-316 | That `Q203` and `Q260` are absolute. Address Arithmetic moves them with Z only when the selection has cycle 271 without cycles 272 to 274; with one of these it leaves them and says so. |
+| [ ] | `CYCL DEF 272` | OCM roughing | 892905-18 p.317-320 | The parameters; the coarse tool `Q438` or `QS438`. |
+| [ ] | `CYCL DEF 273` | OCM floor finishing | 892905-18 p.321-322 | As cycle 272. |
+| [ ] | `CYCL DEF 274` | OCM side finishing | 892905-18 p.323-324 | As cycle 272. |
+| [ ] | `CYCL DEF 275` | Contour slot, trochoidal | 892905-18 p.294-299 | The parameters and `Q366`; `Q369`, `Q439` only in newer software. |
+| [ ] | `CYCL DEF 276` | Contour train 3-D | 892905-18 p.300-304 | The parameters, and that the contour also moves Z. |
+| [ ] | `CYCL DEF 285` | Define a gear | 892905-18 p.406-408 | That `Q551` and `Q552` are absolute positions of their own; no command moves them. |
+| [ ] | `CYCL DEF 286`, `CYCL DEF 287` | Gear hobbing; gear skiving | 892905-18 p.409-421 | Two entries, name only: that they run at the call, and that the rotary axes stay tilted after a helical gear (p.411, 417). |
+| [ ] | `CYCL DEF 292` | Turning by interpolation, contour finishing | 892905-18 p.382-387, p.897 | Name only: that it runs at the call, with the centre where the tool stands. |
+| [ ] | `CYCL DEF 810` to `815`, `820` to `824`, `830` to `832`, `840` to `842`, `850` to `852`, `860` to `862`, `870` to `872`, `880`, `883` | The turning cycles that need a call | 892905-18 p.446-568, p.894-899 | 28 entries, name only: the names, and that they run at the call. |
+| [ ] | `CYCL DEF 209` | Rigid tapping with chip breaking | 892905-18 p.141-144; 670388-12 p.116-118 | **Corrected:** `Q256` is a factor of the pitch, not a distance; 0 in `Q257`; the range of `Q403`. Also `G209` of Heidenhain DIN/ISO. |
+| [ ] | `CYCL DEF 32` | Tolerance | 892905-18 p.370-373 | **Corrected:** `T` is in the unit of the program; it acts at once; what 0 means on a TNC 640. |
+| [ ] | `CYCL CALL PAT` | Cycle call at a pattern | 892905-18 p.81-82 | The `F` of the block is the feed between the points. |
+| [ ] | `FUNCTION TCPM` | Tool centre point control | 892903-18 p.449-451 | That an `F` with a value is the highest feed of the compensating moves: Scale Feed leaves it now, as it leaves the one of `M128`. |
 
 ## Okuma
 
@@ -978,6 +1004,7 @@ real program.
 | [ ] | G codes | 217 | syntax note §4, §5 | Label, description, group and words. 61 of them have a name and one sentence only. |
 | [ ] | Turning cycles `G810` to `G872`, `G880`, `G883`, changed 2026-12-28 (5h-06) | 28 (of the above) | TNC 640 cycles 892905-18 p.440-571, table p.898 | Every word with its text. That they wait for `G79` or `M99`. That `Q472` of `G830` to `G832` is the pitch, so Scale Feed leaves it. No word is marked as required. |
 | [ ] | `G800`, `G801`, `G892`, `G1000` to `G1033`, `G239`, `G600`, `G601`, changed 2026-12-28 (5h-06) | 14 (of the above) | 892905-18 p.446-455, p.464-466, p.585-603, p.424-425, tables p.897-901 | The words, and that each runs where it is written, without a call. Not marked so: `G892`, of which only the table on p.898 says it. **Open question:** `G238`: p.423 says that it needs a call, p.897 that it does not. |
+| [ ] | `G124`, `G209`, `G257`, changed 2026-12-28 (5h-06) | 3 (of the above) | 892905-18 p.141-144, p.202-205, p.288; 670388-12 p.116-118, p.168-171 | As the Klartext cycles 24, 209 and 257: the tool `Q438` that cleared before; `Q256` is a factor of the pitch and not a distance; `Q376` is not required. |
 | [ ] | M codes | 67 | syntax note §4.9 | Label and description. |
 | [ ] | `D` functions | 29 | syntax note §6.3 | Label, description and words. |
 | [ ] | Klartext words and other entries | 110 | syntax note §4.6, §6 | Label, description and words. |

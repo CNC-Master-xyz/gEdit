@@ -141,7 +141,8 @@ fn klartext<'a>(cycle: &'a str, call: &'a str) -> Vec<&'a str> {
 const CALLED: i64 = 16;
 const CALLS: [&str; 2] = ["L X+50 Y+50 R0 FMAX M99", "L X+50 Y+50 R0 FMAX M89"];
 
-/// (the definition, the name the call has from there on).
+/// (the definition, the name the call has from there on). 272 and 880 have an entry since 5h-06, but
+/// none that says how they move, so nothing changes for them; the other two have none.
 const REPLACE: [(&str, &str); 4] = [
     ("CYCL DEF 272 OCM ROUGHING Q201=-7", "CYCL DEF 272"),
     ("CYCL DEF 880 HOBBING", "CYCL DEF 880"),

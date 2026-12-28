@@ -83,7 +83,8 @@ describe('T093: Klartext cycle 20 CONTOUR DATA', () => {
     expect(entry('heidenhain', 'CYCL DEF 20')?.usedBy).toEqual(['CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24']);
     // Cycle 25 has its own surface and clearance height and needs no cycle 20.
     expect(entry('heidenhain', 'CYCL DEF 20')?.usedBy).not.toContain('CYCL DEF 25');
-    // The only DEF-active cycle with parameters in any database but DIN/ISO: the schema is cycle 20's. The
+    // The DEF-active cycles with parameters in any database but DIN/ISO: cycle 20, and since 5h-06 the
+    // data of the OCM cycles (271) and of a gear (285), with the same schema. The
     // Sinumerik position patterns have the same shape but are calls, and nothing reads their values.
     const defActive = Object.entries(RAW).flatMap(([dialect, db]) =>
       db.codes.filter((e) => e.group === 'cycle' && !e.call && !e.sets?.cycle && (e.params ?? []).length > 0).map((e) => `${dialect} ${e.code}`),
@@ -96,7 +97,7 @@ describe('T093: Klartext cycle 20 CONTOUR DATA', () => {
     // (TNC 640 cycles manual 892905 p. 897-901).
     // D7.7: the Fagor blocks that run the active cycle at several points, and hold for their block only.
     expect(defActive.filter((key) => key.startsWith('fagor-8065 '))).toEqual(['G160', 'G161', 'G162', 'G163', 'G164', 'G165'].map((code) => `fagor-8065 ${code}`));
-    expect(defActive.filter((key) => !key.startsWith('fagor-8065 '))).toEqual(['heidenhain CYCL DEF 20', 'heidenhain-iso G37', 'heidenhain-iso G55', 'heidenhain-iso G62', 'heidenhain-iso G120', 'heidenhain-iso G239', 'heidenhain-iso G270', ...['G800', 'G892', 'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033'].map((code) => `heidenhain-iso ${code}`)]);
+    expect(defActive.filter((key) => !key.startsWith('fagor-8065 '))).toEqual(['heidenhain CYCL DEF 285', 'heidenhain CYCL DEF 20', 'heidenhain CYCL DEF 271', 'heidenhain-iso G37', 'heidenhain-iso G55', 'heidenhain-iso G62', 'heidenhain-iso G120', 'heidenhain-iso G239', 'heidenhain-iso G270', ...['G800', 'G892', 'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033'].map((code) => `heidenhain-iso ${code}`)]);
   });
 });
 

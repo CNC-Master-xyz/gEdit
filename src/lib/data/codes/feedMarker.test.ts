@@ -129,7 +129,8 @@ describe('the feed marker (T210)', () => {
       'fagor-8065': 7,
       'fanuc-lathe': 17,
       'fanuc-lathe-b': 10,
-      heidenhain: 91,
+      // 5h-06: the feeds of 27, 28, 29, 39, 272 to 276 and the F of FUNCTION TCPM.
+      heidenhain: 111,
       // Owner 2026-10-30: G181, G182, G183 and G189 moved to feedPerMin (LG33-019-R22 p.210).
       // Control help round: the F of G178, G179 and G298, the driven-tool tapping cycles.
       // D7.2: the Haas and Mazak cycle feeds, in their own files.

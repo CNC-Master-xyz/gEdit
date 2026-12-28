@@ -32,13 +32,13 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
 | Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
-| Heidenhain Klartext | 164 | 11 | 45 (37) | 10 | 29 |
+| Heidenhain Klartext | 207 | 53 | 92 (49) | 10 | 47 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (106) | 0 | 7 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 233 | 55 | 34 (29) | 8 | 29 |
 | Okuma OSP machining centre | 617 | 617 | 39 (26) | 0 | 37 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (40) | 11, and 1 program start for milling | 37, and 1 |
-| **Together** | | **2210** | | **50** | **337** |
+| **Together** | | **2252** | | **50** | **355** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -226,29 +226,52 @@ templates tell the reader to write nothing there.
 Manuals read: TNC 640 cycles (892905-18, 2019) and Klartext programming (892903-18, 2019), TNC
 620 cycles (2015), iTNC 530 cycles (2010, 2011) and Klartext programming (2008, 2010) for the
 differences. The templates write the TNC 640 parameter sets; the form says which lines an older
-control does not know (`Q439`, `Q512`, `Q208`/`Q395` of cycle 205, `Q367` of cycle 233, and
-cycle 233 itself on an iTNC 530).
+control does not know (`Q439`, `Q512`, `Q208`/`Q395` of cycle 205, `Q367` of cycle 233, `Q437` of
+cycle 256, `Q376` of cycle 257, and cycle 233 itself on an iTNC 530, where cycle 232 does the job).
 
 | Family | In the manuals | Code entry | Template |
 |---|---|---|---|
 | Drilling | 200–205, 208, 240, 241 | all (204, 241 new) | 200, 201, 202, 203, 205, 208, 240 (201, 202, 205, 208 new) |
-| Tapping | 206, 207, 209 | all | 206 (new), 207 |
+| Tapping | 206, 207, 209 | all | 206, 207, 209 (new) |
 | Thread milling | 262–265, 267 | all (263–267 new) | 262 (new) |
-| Pockets, slots, studs | 251–254, 256–258 | all (258 new) | 251, 252, 253 (new) |
-| Face milling | 232, 233 | both (232 new) | 233 (new) |
-| Point patterns | 220, 221, 224, `PATTERN DEF` | all but 224 | 220, 221 (new) |
-| Contour cycles | 14, 20–25, 270–276 | 14, 20–25 | none |
-| Cylinder surface | 27, 28, 29, 39 | none | none |
+| Pockets, slots, studs | 251–254, 256–258 | all | 251–254, 256, 257 (254, 256, 257 new) |
+| Face milling | 232, 233; 230, 231 on the iTNC 530 | 232, 233 | both (232 new) |
+| Point patterns | 220, 221, 224, `PATTERN DEF` with `CYCL CALL PAT` | all | 220, 221, a row, rows and columns, a full circle, single points (the last four new) |
+| Contour cycles | 14, 20–25, 270–276; 30 on the iTNC 530 | all but 270 and 30 (271–276 new) | contour pocket with 14, 20, 22, 23, 24, and its contour (new) |
+| Contour moves | `APPR`, `DEP`, `RND`, `CHF`, `CR` | all | one contour with all of them (new) |
+| Cylinder surface | 27, 28, 29, 39 | all (new) | none |
 | Coordinates | 7, 8, 10, 11, 19, 26, 247, `TRANS DATUM` | all | datum shift and its reset (new) |
 | Tilting | the `PLANE` functions | all | `PLANE SPATIAL`, `PLANE RESET` (new) |
-| Special cycles | 9, 12, 13, 18, 225, 238, 239 | 9, 12, 13, 225 (12, 13, 225 new) | none |
+| Tool tip control | `M128`, `FUNCTION TCPM` | all | both, on and off (new) |
+| Special cycles | 9, 12, 13, 18, 32, 225, 238, 239 | all but 238 and 239 | 9, 32 on and off, 225 (new) |
 | Program parts | `LBL`, `CALL LBL`, `REP` | yes | subprogram, call, repeat (new) |
-| Turning, gear cutting, probing | 8xx, 285–287, 4xx | none | none |
+| Turning by interpolation | 291, 292 | both by name only (292 new) | none |
+| Turning, gear cutting | 8xx, 285–287 | 28 turning cycles and 285–287 (new), all but 285 by name only | none |
+| Probing | `TCH PROBE` 0 to 9, 30 to 33, 4xx and newer | none | none |
 
-Gaps: `PATTERN DEF` with `CYCL CALL PAT`, a contour pocket (14 with 20 to 24), cycles 209, 254,
-256, 257, cycle 232 for the iTNC 530, the contour words `RND`, `CHF`, `CR`, tool-tip control
-(`M128`, `FUNCTION TCPM`). The cylinder surface cycles need a new flag before they can have an
-entry: their contour lies on the unrolled surface, and nothing yet tells the transformations so.
+Gaps, and why the entry is enough or missing. **No entry, because gEdit would become less careful:**
+cycles 270 and 239 act where they stand and hold no position, so with an entry Translate, Rotate and
+Mirror would pass them, though 270 says on which side of the contour the tool goes and 239 moves the
+axes; cycles 800, 801 and 892 set the turning up, and 800 turns the coordinate system; cycle 238
+runs a program of the machine builder, and Check Program would ask for a spindle it may not need.
+Unknown to gEdit, they are refused or reported, which is right.
+
+The **probing cycles** stay without an entry for the same reason, not for want of a manual: they run
+where they are written, hold absolute positions, and some of them set the datum or turn the
+coordinate system, so a name alone would let a command pass them; they need their words, about 60
+cycles with a dozen each, and are a step of their own (roadmap 5h-34).
+
+**An entry without a template:** the cylinder surface cycles (the builder prepares the machine, and
+the contour lies on the unrolled surface; no position of them is reviewed, so the transformations
+refuse them), 271 to 276 (options, for a contour of your own), the turning and gear cycles (options
+of mill-turn machines, a dozen parameters each; the DIN/ISO file has the words of the turning cycles
+already, roadmap 5h-33), turning by interpolation with 291 and 292 (an option; 292 reads a contour
+of its own with X as the radius), 13 (`M19` or `M20`, by machine), 18 (207 does it better), 204,
+224, 258 and 263 to 267 (rare or special tools).
+
+**Not entered yet** (roadmap 5h-33): cycles 30, 230 and 231 of the iTNC 530. The manual has them
+(670388-12 p. 261-268); newer controls and CAM systems use cycle 232 instead, and unknown to gEdit
+they are refused. No gap of this control waits for a manual.
 
 ## Heidenhain DIN/ISO
 

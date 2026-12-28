@@ -157,12 +157,14 @@
       { "code": "CYCL DEF 232", "params": [["Q389", "none"], ["Q225", "other"], ["Q226", "other"], ["Q227", "tool-axis"], ["Q386", "tool-axis"], ["Q218", "none"], ["Q219", "none"], ["Q202", "none"], ["Q369", "none"], ["Q370", "none"], ["Q207", "none"], ["Q385", "none"], ["Q253", "none"], ["Q200", "none"], ["Q357", "none"], ["Q204", "none"]] },
       { "code": "CYCL DEF 233", "params": [["Q215", "none"], ["Q389", "none"], ["Q350", "none"], ["Q218", "none"], ["Q219", "none"], ["Q227", "tool-axis"], ["Q386", "tool-axis"], ["Q369", "none"], ["Q202", "none"], ["Q370", "none"], ["Q207", "none"], ["Q385", "none"], ["Q253", "none"], ["Q357", "none"], ["Q200", "none"], ["Q204", "none"], ["Q347", "none"], ["Q348", "none"], ["Q349", "none"], ["Q220", "none"], ["Q368", "none"], ["Q338", "none"], ["Q367", "none"]] },
       { "code": "CYCL DEF 225", "params": [["QS500", "none"], ["Q513", "none"], ["Q514", "none"], ["Q515", "none"], ["Q516", "none"], ["Q374", "none"], ["Q517", "none"], ["Q207", "none"], ["Q201", "none"], ["Q206", "none"], ["Q200", "none"], ["Q203", "tool-axis"], ["Q204", "none"], ["Q367", "none"], ["Q574", "none"]] },
+      { "code": "CYCL DEF 285", "params": [["Q551", "other"], ["Q552", "other"], ["Q540", "none"], ["Q541", "none"], ["Q542", "none"], ["Q563", "none"], ["Q543", "none"], ["Q544", "none"]] },
       { "code": "CYCL DEF 20", "params": [["Q1", "none"], ["Q2", "none"], ["Q3", "none"], ["Q4", "none"], ["Q5", "tool-axis"], ["Q6", "none"], ["Q7", "tool-axis"], ["Q8", "none"], ["Q9", "none"]] },
       { "code": "CYCL DEF 21", "params": [["Q10", "none"], ["Q11", "none"], ["Q13", "none"], ["QS13", "none"]] },
       { "code": "CYCL DEF 22", "params": [["Q10", "none"], ["Q11", "none"], ["Q12", "none"], ["Q18", "none"], ["QS18", "none"], ["Q19", "none"], ["Q208", "none"], ["Q401", "none"], ["Q404", "none"]] },
       { "code": "CYCL DEF 23", "params": [["Q11", "none"], ["Q12", "none"], ["Q208", "none"]] },
-      { "code": "CYCL DEF 24", "params": [["Q9", "none"], ["Q10", "none"], ["Q11", "none"], ["Q12", "none"], ["Q14", "none"]] },
-      { "code": "CYCL DEF 25", "params": [["Q1", "none"], ["Q3", "none"], ["Q5", "tool-axis"], ["Q7", "tool-axis"], ["Q10", "none"], ["Q11", "none"], ["Q12", "none"], ["Q15", "none"], ["Q18", "none"], ["QS18", "none"], ["Q446", "none"], ["Q447", "none"], ["Q448", "none"]] }
+      { "code": "CYCL DEF 24", "params": [["Q9", "none"], ["Q10", "none"], ["Q11", "none"], ["Q12", "none"], ["Q14", "none"], ["Q438", "none"], ["QS438", "none"]] },
+      { "code": "CYCL DEF 25", "params": [["Q1", "none"], ["Q3", "none"], ["Q5", "tool-axis"], ["Q7", "tool-axis"], ["Q10", "none"], ["Q11", "none"], ["Q12", "none"], ["Q15", "none"], ["Q18", "none"], ["QS18", "none"], ["Q446", "none"], ["Q447", "none"], ["Q448", "none"]] },
+      { "code": "CYCL DEF 271", "params": [["Q203", "tool-axis"], ["Q201", "none"], ["Q368", "none"], ["Q369", "none"], ["Q260", "tool-axis"], ["Q578", "none"], ["Q569", "none"]] }
     ],
     "fagor-8065": [],
     "heidenhain-iso": [],

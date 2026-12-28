@@ -96,7 +96,7 @@ describe('B1 (a7s): the Klartext entries from the TNC 640 manuals', () => {
     expect(order('CYCL DEF 21')).toEqual(['Q10', 'Q11', 'Q13', 'QS13']);
     expect(order('CYCL DEF 22')).toEqual(['Q10', 'Q11', 'Q12', 'Q18', 'QS18', 'Q19', 'Q208', 'Q401', 'Q404']);
     expect(order('CYCL DEF 23')).toEqual(['Q11', 'Q12', 'Q208']);
-    expect(order('CYCL DEF 24')).toEqual(['Q9', 'Q10', 'Q11', 'Q12', 'Q14']);
+    expect(order('CYCL DEF 24')).toEqual(['Q9', 'Q10', 'Q11', 'Q12', 'Q14', 'Q438', 'QS438']);
     expect(order('CYCL DEF 25')).toEqual(['Q1', 'Q3', 'Q5', 'Q7', 'Q10', 'Q11', 'Q12', 'Q15', 'Q18', 'QS18', 'Q446', 'Q447', 'Q448']);
   });
 
@@ -231,11 +231,21 @@ describe('control help: the Klartext cycle templates', () => {
     return m ? [{ t, code: `CYCL DEF ${m[1]}` }] : [];
   });
 
+  /** Words of a newer or an optional part of the cycle that its template leaves to the control. */
+  const NOT_WRITTEN: Record<string, string[]> = {
+    'CYCL DEF 225': ['Q367', 'Q574'],
+    'CYCL DEF 256': ['Q215', 'Q369', 'Q338', 'Q385'],
+    'CYCL DEF 257': ['Q215', 'Q369', 'Q338', 'Q385'],
+  };
+
   it('write every Q parameter the code database lists for the cycle, in its order, with ~ on every line but the last', () => {
-    expect(cycles.length).toBeGreaterThanOrEqual(16);
+    expect(cycles.length).toBeGreaterThanOrEqual(22);
     for (const { t, code } of cycles) {
-      const lines = t.body.split('\n').filter((l) => !l.includes('M99'));
-      expect(lines.slice(1).map((l) => /^ {4}(Q\d+)=/.exec(l)?.[1]), t.id).toEqual(order(code));
+      const lines = t.body.split('\n').filter((l) => !/M99|CYCL CALL/.test(l));
+      // A last word that older controls do not know is a parameter that writes its whole line (`{{q439}}`).
+      const words = lines.slice(1).map((l) => /^ {4}(?:(QS?\d+)=|\{\{(q\d+)\}\})/.exec(l)).map((m) => m?.[1] ?? m?.[2]?.toUpperCase());
+      expect(words, t.id).toEqual(order(code)?.filter((address) => !(NOT_WRITTEN[code] ?? []).includes(address)));
+      for (const address of NOT_WRITTEN[code] ?? []) expect(entry(code)?.params?.find((p) => p.address === address)?.required, `${code} ${address}`).toBeUndefined();
       expect(lines.map((l) => l.endsWith(' ~')), t.id).toEqual(lines.map((_, i) => i < lines.length - 1));
     }
   });
@@ -244,7 +254,7 @@ describe('control help: the Klartext cycle templates', () => {
     for (const { t, code } of cycles) {
       const depth = t.params?.find((p) => p.id === 'q201');
       if (depth) expect(depth.max, t.id).toBe(0);
-      expect(t.body.includes('M99'), t.id).toBe(entry(code)?.sets?.cycle === 'define');
+      expect(/M99|CYCL CALL/.test(t.body), t.id).toBe(entry(code)?.sets?.cycle === 'define');
     }
   });
 
@@ -319,5 +329,125 @@ describe('control help: the findings of the NC review', () => {
     expect(word('CYCL DEF 232', 'Q389')?.label).toMatch(/at the edge of the face, at the rate of Q207/);
     expect(word('CYCL DEF 241', 'Q401')?.label).toMatch(/100 no change/);
     expect(word('CYCL DEF 258', 'Q368')?.label).toMatch(/may be negative/);
+  });
+});
+
+// 5h-06: the facts are in the TNC 640 cycle manual 892905-18 (2019): p. 141-144 (209), 191-205
+// (254, 256, 257), 294-304 (275, 276), 315-324 (271-274), 333-345 (27, 28, 29, 39), 382-387 (292), 406-420 (285-287),
+// 446-568 (turning); the TNC 640 Klartext manual 892903-18, p. 147, 148 (APPR), 444-455 (TCPM).
+describe('5h-06: the Klartext faults the manuals show', () => {
+  const word = (code: string, address: string) => entry(code)?.params?.find((p) => p.address === address);
+
+  it('Q256 of cycle 209 is a factor of the pitch, where 203 and 205 take a distance', () => {
+    expect(word('CYCL DEF 209', 'Q256')?.label).toMatch(/factor of the pitch and not a distance/);
+    expect(word('CYCL DEF 209', 'Q256')?.min).toBe(0);
+    for (const code of ['CYCL DEF 203', 'CYCL DEF 205']) expect(word(code, 'Q256')?.label, code).toMatch(/distance/i);
+    expect(entry('CYCL DEF 209')?.description).toMatch(/only if M3 or M4 was on before it; on an iTNC 530 it always stands still/);
+  });
+
+  it('the F of FUNCTION TCPM is a feed of its own, as the F of M128', () => {
+    for (const code of ['FUNCTION TCPM', 'M128']) {
+      expect(entry(code)?.ownWords, code).toEqual(['F']);
+      expect(word(code, 'F')?.unit, code).toBe('feed');
+      expect(word(code, 'F')?.label, code).toMatch(/compensating moves/);
+    }
+  });
+
+  it('cycle 24 knows the coarse tool, and cycle 254 plunges back and forth with 1 or 2', () => {
+    for (const address of ['Q438', 'QS438']) {
+      expect(word('CYCL DEF 24', address)?.required, address).toBeUndefined();
+      expect(word('CYCL DEF 24', address)?.position, address).toBe('none');
+      expect(word('CYCL DEF 24', address)?.unit, address).toBe('count');
+    }
+    expect(word('CYCL DEF 254', 'Q366')?.label).toMatch(/1/);
+  });
+
+  it('the tolerance of cycle 32 is in the unit of the program', () => {
+    expect(entry('CYCL DEF 32')?.description).toMatch(/millimetres or inches/);
+  });
+
+  it('an approach on a straight line or an arc says with which feed the way to it runs', () => {
+    for (const code of ['APPR LT', 'APPR LN', 'APPR CT', 'APPR PLT', 'APPR PLN', 'APPR PCT']) {
+      expect(entry(code)?.description, code).toMatch(/feed programmed last, and at rapid after FMAX/);
+    }
+  });
+});
+
+describe('5h-06: the cycles added from the manuals', () => {
+  const TURNING = [
+    810, 811, 812, 813, 814, 815, 820, 821, 822, 823, 824, 830, 831, 832, 840, 841, 842, 850, 851, 852, 860, 861, 862, 870, 871, 872, 880, 883,
+  ].map((n) => `CYCL DEF ${n}`);
+  const WITH_WORDS: Record<string, string> = {
+    'CYCL DEF 27': 'Q1 Q3 Q6 Q10 Q11 Q12 Q16 Q17',
+    'CYCL DEF 28': 'Q1 Q3 Q6 Q10 Q11 Q12 Q16 Q17 Q20 Q21',
+    'CYCL DEF 29': 'Q1 Q3 Q6 Q10 Q11 Q12 Q16 Q17 Q20',
+    'CYCL DEF 39': 'Q1 Q3 Q6 Q10 Q11 Q12 Q16 Q17',
+    'CYCL DEF 271': 'Q203 Q201 Q368 Q369 Q260 Q578 Q569',
+    'CYCL DEF 272': 'Q202 Q370 Q207 Q568 Q253 Q200 Q438 QS438 Q577 Q351',
+    'CYCL DEF 273': 'Q370 Q385 Q568 Q253 Q200 Q438 QS438',
+    'CYCL DEF 274': 'Q338 Q385 Q253 Q200 Q14 Q438 QS438 Q351',
+    'CYCL DEF 275': 'Q215 Q219 Q368 Q436 Q207 Q351 Q201 Q202 Q206 Q338 Q385 Q200 Q203 Q204 Q366 Q369 Q439',
+    'CYCL DEF 276': 'Q1 Q3 Q7 Q10 Q11 Q12 Q15 Q18 QS18 Q446 Q447 Q448',
+    'CYCL DEF 285': 'Q551 Q552 Q540 Q541 Q542 Q563 Q543 Q544',
+  };
+  const NAMED = [...TURNING, 'CYCL DEF 286', 'CYCL DEF 287', 'CYCL DEF 292'];
+  const AT_ONCE = ['CYCL DEF 271', 'CYCL DEF 285'];
+
+  it('list their words in the order the control writes them', () => {
+    for (const [code, words] of Object.entries(WITH_WORDS)) expect(order(code)?.join(' '), code).toBe(words);
+  });
+
+  it('are marked for the review, and need a call unless the manual says that they act at once', () => {
+    for (const code of [...Object.keys(WITH_WORDS), ...NAMED]) {
+      expect(raw(code)?.review, code).toBe('pending');
+      expect(entry(code)?.group, code).toBe('cycle');
+      expect(entry(code)?.description?.length ?? 0, code).toBeGreaterThan(0);
+      expect(entry(code)?.sets?.cycle, code).toBe(AT_ONCE.includes(code) ? undefined : 'define');
+      expect(entry(code)?.actsAtDefinition, code).toBe(AT_ONCE.includes(code) ? true : undefined);
+    }
+  });
+
+  it('the turning and gear milling cycles are named without their words, so every command leaves them', () => {
+    // No role is reviewed: their depths and levels stand in the X, Z plane or on the gear.
+    for (const code of NAMED) expect(entry(code)?.params, code).toBeUndefined();
+  });
+
+  it('the two gear cycles say that the rotary axes stay tilted after a helical gear', () => {
+    for (const n of [286, 287]) expect(entry(`CYCL DEF ${n}`)?.description, `${n}`).toMatch(/helical gear the rotary axes stay tilted/);
+  });
+
+  it('a contour read elsewhere, or wrapped on a cylinder, has no reviewed position', () => {
+    for (const code of Object.keys(WITH_WORDS).filter((c) => !AT_ONCE.includes(c))) {
+      expect(entry(code)?.params?.filter((p) => p.position !== undefined).map((p) => p.address), code).toEqual([]);
+      expect(entry(code)?.positionRefuses, code).toBeUndefined();
+    }
+  });
+
+  it('cycle 271 holds the levels of the OCM cycles, and 285 the ends of the gear the two gear cycles read', () => {
+    const at = (code: string, role: string) => entry(code)?.params?.filter((p) => p.position === role).map((p) => p.address);
+    expect(at('CYCL DEF 271', 'tool-axis')).toEqual(['Q203', 'Q260']);
+    expect(entry('CYCL DEF 271')?.usedBy).toEqual(['CYCL DEF 272', 'CYCL DEF 273', 'CYCL DEF 274']);
+    expect(at('CYCL DEF 285', 'other')).toEqual(['Q551', 'Q552']);
+    expect(entry('CYCL DEF 285')?.usedBy).toEqual(['CYCL DEF 286', 'CYCL DEF 287']);
+  });
+
+  it('name their feeds, so Scale Feed finds them, and nothing else as a feed', () => {
+    const FEEDS: Record<string, string> = {
+      'CYCL DEF 27': 'Q11 Q12', 'CYCL DEF 28': 'Q11 Q12', 'CYCL DEF 29': 'Q11 Q12', 'CYCL DEF 39': 'Q11 Q12', 'CYCL DEF 271': '',
+      'CYCL DEF 272': 'Q207 Q253', 'CYCL DEF 273': 'Q385 Q253', 'CYCL DEF 274': 'Q385 Q253', 'CYCL DEF 275': 'Q207 Q206 Q385',
+      'CYCL DEF 276': 'Q11 Q12', 'CYCL DEF 285': '',
+    };
+    for (const [code, expected] of Object.entries(FEEDS)) {
+      expect(feeds(code).join(' '), code).toBe(expected);
+      expect((entry(code)?.params ?? []).filter((p) => p.unit === 'feed').map((p) => p.address), code).toEqual(feeds(code));
+    }
+  });
+
+  it('what no mark can describe stays unknown, so that the commands go on refusing it', () => {
+    // 270, 239: they act at once and hold no position, so Translate, Rotate and Mirror would pass
+    // them, though 270 names the side of the contour and 239 moves axes. 238: the machine builder's
+    // program. 800, 801, 892: they set the turning up. 30, 230, 231: of the iTNC 530, not entered yet.
+    for (const n of [30, 230, 231, 238, 239, 270, 800, 801, 892]) expect(raw(`CYCL DEF ${n}`), `${n}`).toBeUndefined();
+    expect(RAW.filter((e) => e.code.startsWith('TCH PROBE ')).map((e) => e.code)).toEqual([]);
   });
 });

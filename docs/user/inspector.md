@@ -121,7 +121,7 @@ it was written on, or *not written*. Some cases:
 
 - A Klartext cycle is defined over several lines; the table collects them. A later `M99` or
   `M89` *calls* it and the table shows the parameters of the definition. When the cycle
-  defined last is one the code help does not have (`CYCL DEF 272`), there is no table, and the
+  defined last is one the code help does not have (`CYCL DEF 270`), there is no table, and the
   state row *Defined cycle* names it.
 - A Sinumerik `CYCLE83(5,0,2,-30,,-8,…)` is read by position, so each argument gets the name
   of its place; an empty argument is *not written*.

@@ -62,7 +62,7 @@ const BY_HAND = [
 /** Words an older generation does not have, so the hover must not call them required. */
 const NOT_REQUIRED: Record<string, string[]> = {
   G200: ['Q211'], G202: ['Q336'], G203: ['Q256'], G205: ['Q379'], G208: ['Q342', 'Q351'],
-  G233: ['Q367'], G256: ['Q437'],
+  G233: ['Q367'],
   G262: ['Q512'], G263: ['Q512'], G264: ['Q512'], G267: ['Q512'],
 };
 
@@ -210,8 +210,12 @@ describe('cycles taken over from the Klartext file', () => {
 
   it('takes every Klartext cycle from 200 up, and the ones written by hand are these', () => {
     const numbers = klartext.codes.flatMap((e) => /^CYCL DEF (\d+)$/.exec(e.code)?.[1] ?? []).map(Number);
-    // 291 has no words described yet, so there is nothing to take over.
-    expect(numbers.filter((n) => n >= 200 && n !== 291).sort((a, b) => a - b)).toEqual(SAME);
+    // 5h-06: the words of 271 to 276 and 285 are described in the Klartext file only so far; the
+    // turning and gear milling cycles have none there either, so there is nothing to take over.
+    const NOT_TAKEN = [271, 272, 273, 274, 275, 276, 285];
+    const described = numbers.filter((n) => n >= 200 && (n === 247 || (source(`CYCL DEF ${n}`).params?.length ?? 0) > 0));
+    expect(described.filter((n) => !NOT_TAKEN.includes(n)).sort((a, b) => a - b)).toEqual(SAME);
+    for (const n of NOT_TAKEN) expect(entry(`G${n}`).description, `G${n}`).toMatch(/gEdit has no help for its words yet/);
     const derived = new Set(DERIVED.map(([g]) => g));
     const others = codesWith((e) => e.group === 'cycle' && /^G\d/.test(e.code) && !derived.has(e.code) && (e.params?.length ?? 0) > 0);
     expect(sorted(others)).toEqual(sorted(BY_HAND));
@@ -455,5 +459,10 @@ describe('5h-06: turning, dressing and grinding cycles', () => {
     expect(param('G1002', 'Q1005')).toMatchObject({ min: 0, max: 1 });
     expect(param('G1030', 'Q1006')).toBeDefined();
     for (const code of ['G1010', 'G1015', 'G1032', 'G1033']) expect(param(code, 'Q330'), code).toMatchObject({ min: -1, decimals: true });
+  });
+});
+describe('5h-06: cycle 209 in DIN/ISO', () => {
+  it('takes the way back of a chip break as a factor of the pitch, not as a distance (892905-18 p. 141-144)', () => {
+    for (const e of [entry('G209'), source('CYCL DEF 209')]) expect(e.params?.find((p) => p.address === 'Q256')?.label).toMatch(/factor of the pitch and not a distance/);
   });
 });

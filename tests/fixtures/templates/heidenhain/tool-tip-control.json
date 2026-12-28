@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "tool-tip-control",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 L Z+100 R0 FMAX\n6 FUNCTION TCPM F TCP AXIS POS PATHCTRL AXIS\n7 ;5-AXIS MOVES, THEN ROTARY AXES BACK TO 0\n8 L Z+100 R0 FMAX\n9 FUNCTION RESET TCPM"
+}

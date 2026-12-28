@@ -314,7 +314,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // TNC 640 cycles p. 64: 14, 20, 32, 220, 221, the coordinate cycles and the touch probe cycles; 270, 271, 285 at the cycle.
     const actsAtDefinition = (dialect: string) =>
       LOADED[dialect as keyof typeof LOADED].codes.filter((e) => e.actsAtDefinition === true).map((e) => e.code);
-    expect(actsAtDefinition('heidenhain').sort()).toEqual(['CYCL DEF 13', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 32']);
+    expect(actsAtDefinition('heidenhain').sort()).toEqual(['CYCL DEF 13', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 271', 'CYCL DEF 285', 'CYCL DEF 32']);
     const iso = actsAtDefinition('heidenhain-iso');
     // 5h-06: the table of all cycles (TNC 640 cycles p. 897-901) marks 239, 600, 601, 800, 801 and the grinding cycles as DEF-active; 892 stands there too, but its chapter says nothing.
     expect(iso.filter((c) => !/^G(4\d\d|14\d\d)$/.test(c)).sort()).toEqual([
