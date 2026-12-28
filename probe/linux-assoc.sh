@@ -23,3 +23,30 @@ for ext in nc tap cnc eia ncc ptp min ssb mpf spf; do
   globs="$(grep -E ":\*\.$ext(:|\$)" /usr/share/mime/globs2 | cut -d: -f2 | tr '\n' ' ')"
   echo "PROBE .$ext type=$type shared-mime-info-glob=[${globs}] default=[$(xdg-mime query default "$type" 2>/dev/null)]"
 done
+echo "--- who claims the type"
+echo "PROBE xdg default text/x-nc-program=$(xdg-mime query default text/x-nc-program)"
+echo "PROBE gio mime text/x-nc-program: $(gio mime text/x-nc-program | tr '\n' ' ')"
+echo "PROBE gio mime text/plain names gEdit: $(gio mime text/plain | grep -ci gedit.desktop)  (the file is $(basename "$desktop_file"))"
+printf 'CDF\001\000\000\000\000' >"$work/data.nc"
+echo "PROBE a netCDF classic file named data.nc: type=$(gio info -a standard::content-type "$work/data.nc" | awk -F': ' '/content-type/{print $2}')"
+bundle="$(cd "$(dirname "$deb")/.." && pwd)"
+rpm_file="$(ls "$bundle"/rpm/*.rpm 2>/dev/null | head -1)"
+echo "--- rpm ${rpm_file:-none}"
+if [ -n "$rpm_file" ]; then
+  rpm -qlp "$rpm_file" 2>/dev/null | grep -v '/icons/' || true
+  echo "PROBE rpm scripts: $(rpm -qp --scripts "$rpm_file" 2>/dev/null | tr '\n' ' ' | cut -c1-200)"
+  x="$(mktemp -d)"; (cd "$x" && rpm2cpio "$rpm_file" | cpio -idm --quiet)
+  grep -E '^(Exec|MimeType|Categories)=' "$x"/usr/share/applications/*.desktop | sed 's|.*/|PROBE rpm |'
+  echo "PROBE rpm mime file same as the source: $(cmp -s "$x/usr/share/mime/packages/com.pburg.gedit.xml" src-tauri/linux/com.pburg.gedit.xml && echo yes || echo no)"
+fi
+appimage="$(ls "$bundle"/appimage/*.AppImage 2>/dev/null | head -1)"
+echo "--- AppImage ${appimage:-none}"
+if [ -n "$appimage" ]; then
+  x="$(mktemp -d)"; (cd "$x" && "$appimage" --appimage-extract >/dev/null)
+  for f in "$x"/squashfs-root/*.desktop "$x"/squashfs-root/usr/share/applications/*.desktop; do
+    [ -e "$f" ] && { echo "PROBE AppImage desktop ${f#"$x"/}"; grep -E '^(Exec|MimeType|Categories)=' "$f" | sed 's/^/PROBE AppImage /'; }
+  done
+  echo "PROBE AppImage mime file same as the source: $(cmp -s "$x/squashfs-root/usr/share/mime/packages/com.pburg.gedit.xml" src-tauri/linux/com.pburg.gedit.xml && echo yes || echo no)"
+fi
+exit 0
+

@@ -1973,6 +1973,26 @@ mod tests {
         sink.files.iter().map(|(rel, _)| rel.as_str()).collect()
     }
 
+    /// Probe 5g-10 (branch `ci-probe` only): the reparse rule of 5f-10 on a real Windows folder.
+    #[cfg(windows)]
+    #[test]
+    fn probe_reparse() {
+        let Ok(dir) = std::env::var("GEDIT_PROBE_DIR") else {
+            return;
+        };
+        let root = resolve_root(&dir, &all).expect("the probe folder");
+        let (summary, sink) = run(&root, &request(serde_json::json!({})));
+        let mut found = rels(&sink);
+        found.sort_unstable();
+        println!("PROBE files read and sent: {found:?}");
+        println!("PROBE skipped: {:?}", summary.skipped);
+        println!("PROBE entries_seen={} files_read={}", summary.entries_seen, summary.files_read);
+        for (rel, data) in &sink.files {
+            let text = String::from_utf8_lossy(data);
+            println!("PROBE content {rel}: {} bytes, first line {:?}", data.len(), text.lines().next());
+        }
+    }
+
     // --- S1: the shape of a path -----------------------------------------------------------------
 
     #[test]

@@ -1,5 +1,5 @@
 # Probe for roadmap items 5g-10 and 5g-11. Lives only on the branch `ci-probe`, never merged.
-# Which jobs run is chosen by a tag in the last commit message: [shell], [windiag], [win], [linux].
+# Which jobs run is chosen by a tag in the last commit message: [shell], [windiag], [win], [linux], [reparse].
 name: Probe
 
 on:
@@ -104,14 +104,14 @@ jobs:
       - id: deb
         uses: actions/cache/restore@v4
         with:
-          path: src-tauri/target/release/bundle/deb
-          key: probe-deb-${{ hashFiles('src/**', 'src-tauri/src/**', 'src-tauri/crates/*/src/**', 'src-tauri/*.json', 'src-tauri/Cargo.lock', 'package-lock.json') }}
+          path: src-tauri/target/release/bundle
+          key: probe-linux-${{ hashFiles('src/**', 'src-tauri/src/**', 'src-tauri/crates/*/src/**', 'src-tauri/linux/**', 'src-tauri/*.json', 'src-tauri/Cargo.lock', 'package-lock.json') }}
       - name: Install packages
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
             xvfb openbox wmctrl xdotool xterm x11-utils at-spi2-core python3-gi gir1.2-atspi-2.0 xdg-utils libglib2.0-bin \
-            libgtk-3-bin shared-mime-info dbus-x11 gsettings-desktop-schemas
+            libgtk-3-bin shared-mime-info dbus-x11 gsettings-desktop-schemas desktop-file-utils patchelf rpm cpio
       - if: steps.deb.outputs.cache-hit != 'true'
         uses: actions/setup-node@v7
         with:
@@ -125,11 +125,11 @@ jobs:
           workspaces: src-tauri -> target
           cache-on-failure: true
       - if: steps.deb.outputs.cache-hit != 'true'
-        run: npm ci && npx tauri build --bundles deb
+        run: npm ci && npx tauri build --bundles deb,rpm,appimage
       - if: steps.deb.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: src-tauri/target/release/bundle/deb
+          path: src-tauri/target/release/bundle
           key: ${{ steps.deb.outputs.cache-primary-key }}
       - name: (f) install the .deb and report what it registers
         run: |
@@ -140,3 +140,20 @@ jobs:
           ./probe/linux-assoc.sh "$deb"
       - name: (d) open requests
         run: xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- ./probe/linux-session.sh
+
+  win-reparse:
+    if: contains(github.event.head_commit.message, '[reparse]')
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Check out without line-ending conversion
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: 5f-10, the reparse rule of Find in Folder
+        shell: pwsh
+        run: ./probe/reparse.ps1
+

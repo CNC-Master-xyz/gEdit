@@ -72,19 +72,18 @@ kill $other 2>/dev/null
 close_app
 open "$work/f.nc"; settle 12; show "L9 closed after a normal close, gio launch f.nc"
 
-echo "--- xdg-open with what the package registers today"
+echo "--- the association the package registers"
 reset_app
-echo "PROBE type of a.nc: xdg-mime=$(xdg-mime query filetype "$work/a.nc") gio=$(gio info -a standard::content-type "$work/a.nc" | awk -F': ' '/content-type/{print $2}')"
-timeout 20 xdg-open "$work/a.nc" >"$work/xdg.log" 2>&1; echo "PROBE xdg-open a.nc exit=$? output=$(tr '\n' ' ' <"$work/xdg.log" | cut -c1-300)"; settle; echo "PROBE after xdg-open gedit processes=$(pgrep -cx gedit-nc)"
-timeout 20 gio open "$work/a.nc" >"$work/gio.log" 2>&1; echo "PROBE gio open a.nc exit=$? output=$(tr '\n' ' ' <"$work/gio.log" | cut -c1-300)"; settle; echo "PROBE after gio open gedit processes=$(pgrep -cx gedit-nc)"
-
-echo "--- SIMULATED association (made by this probe, not by the package): default for the detected type"
-type="$(gio info -a standard::content-type "$work/a.nc" | awk -F': ' '/content-type/{print $2}')"
-xdg-mime default "$(basename "$desktop_file")" "$type" "$(xdg-mime query filetype "$work/a.nc")"
+echo "PROBE type of a.nc: xdg-mime=$(xdg-mime query filetype "$work/a.nc") gio=$(gio info -a standard::content-type "$work/a.nc" | awk -F': ' '/content-type/{print $2}') default=$(xdg-mime query default text/x-nc-program)"
+xdg-open "$work/a.nc" >>"$log" 2>&1 & settle 12; show "S1 closed, xdg-open a.nc"
+gio open "$work/b.nc" >>"$log" 2>&1 & settle; show "S2 open, gio open b.nc"
+xdg-open "$work/c.tap" >>"$log" 2>&1 & settle; show "S3 open, xdg-open c.tap"
+gio open "$work/d.mpf" >>"$log" 2>&1 & settle; show "S4 open, gio open d.mpf"
+gio open "$odd" >>"$log" 2>&1 & settle; show "S5 open, gio open, path with umlaut, spaces, brackets, & % ; #"
 reset_app
-xdg-open "$work/a.nc" >>"$log" 2>&1 & settle 12; show "S1 simulated assoc, closed, xdg-open a.nc"
-xdg-open "$work/b.nc" >>"$log" 2>&1 & settle; show "S2 simulated assoc, open, xdg-open b.nc"
-gio open "$work/c.tap" >>"$log" 2>&1 & settle; show "S3 open, gio open c.tap (its own type, not associated here)"
+gio open "$work/e.nc" >>"$log" 2>&1 & settle 12; show "S6 closed, gio open e.nc"
+reset_app
+xdg-open "$odd" >>"$log" 2>&1 & settle 12; show "S7 closed, xdg-open, the odd path"
 
 echo "--- several files"
 reset_app; open "$work/a.nc"; settle 12
