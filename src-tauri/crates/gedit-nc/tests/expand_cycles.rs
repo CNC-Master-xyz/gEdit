@@ -1200,3 +1200,82 @@ fn a_skipped_position_under_mcall_that_moves_at_the_feed_is_refused() {
     ];
     expand(SINUMERIK, &program, None).refused(&["6 block-skip"]);
 }
+
+/// `body` below a Sinumerik head with the tool at X0 Y0 Z10; the body starts on line 4.
+fn below_a_sinumerik_head<'a>(body: &[&'a str]) -> Vec<&'a str> {
+    let head = ["G17 G90 G71 G94", "G0 X0 Y0 Z10", "S1000 M3 F200"];
+    [&head[..], body].concat()
+}
+
+#[test]
+fn a_lift_off_from_a_place_a_skipped_line_moves_is_refused() {
+    // `RPA` and `RPO` are distances from the hole. Written as `G0 X11`, the lift-off would run
+    // the tool sideways through the part when the switch leaves `/X10` out.
+    let both = "CYCLE86(10,0,2,-15,,0.5,3,1,1,0,0)";
+    let x = "CYCLE86(10,0,2,-15,,0.5,3,1,0,0,0)";
+    let y = "CYCLE86(10,0,2,-15,,0.5,3,0,1,0,0)";
+    let under_mcall = format!("MCALL {}", x);
+    let drill = "MCALL CYCLE81(10,0,2,-5)";
+    for (body, line) in [
+        (vec![drill, "Y3", "/X10", "MCALL", x, "X20"], 8),
+        (vec![drill, "X3", "/Y10", "MCALL", y, "X20"], 8),
+        (vec![drill, "Y3", "/X10", "MCALL", "G0 Y5", x, "X20"], 9),
+        // The skipped line is no hole.
+        (vec!["/X10", x, "X20"], 5),
+        (vec!["/G0 X10", both, "X20"], 5),
+        // The block below the skipped one writes the other axis only.
+        (vec!["/G0 X10", &under_mcall, "Y5", "MCALL"], 6),
+        // A jump past the line does the same as the switch.
+        (
+            vec!["IF R1>0 GOTOF NEXT", "G0 X10", "NEXT:", x, "G0 X20"],
+            7,
+        ),
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        let wanted = format!("{} start-unknown", line);
+        expand(SINUMERIK, &program, None).refused(&[&wanted]);
+        // The same with the skipped line above the selection (and the `MCALL` in it).
+        let from = if body[line - 4].contains("CYCLE86") {
+            line
+        } else {
+            line - 1
+        };
+        expand(SINUMERIK, &program, Some((from, line + 1))).refused(&[&wanted]);
+    }
+}
+
+#[test]
+fn a_lift_off_from_a_place_every_way_agrees_on_is_written_out() {
+    let x = "CYCLE86(10,0,2,-15,,0.5,3,1,0,0,0)";
+    let under_mcall = format!("MCALL {}", x);
+    let none = "CYCLE86(10,0,2,-15,,0.5,3,0,0,0,0)";
+    for (body, lift) in [
+        // No lift-off.
+        (vec!["/G0 X10", none, "G0 X20"], vec![]),
+        // The position is written again, on a line that always runs.
+        (vec!["/G0 X10", "G0 X7", x], vec!["G0 X8", "X7"]),
+        (
+            vec!["/G0 X10", &under_mcall, "X5 Y5", "MCALL"],
+            vec!["G0 X6", "X5"],
+        ),
+        // Only the axis the lift-off does not move is open.
+        (vec!["/G0 Y10", "G0 X7", x], vec!["G0 X8", "X7"]),
+        // Under `G91` the lift-off is written as the distance it is.
+        (vec!["/G0 X10", "G91", x], vec!["G0 X1", "X-1"]),
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        let answer = expand(SINUMERIK, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        assert!(!answer.text().contains("CYCLE86"), "{}", answer.text());
+        let written: Vec<&str> = answer.text().split('\n').collect();
+        let bottom = written.iter().position(|line| line.starts_with("SPOS"));
+        let bottom = bottom.expect("an oriented stop");
+        let moves: Vec<&str> = written[bottom + 1..]
+            .iter()
+            .filter(|line| line.contains('X'))
+            .take(lift.len())
+            .copied()
+            .collect();
+        assert_eq!(moves, lift, "{}", answer.text());
+    }
+}

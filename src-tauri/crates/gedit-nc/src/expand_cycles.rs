@@ -290,6 +290,17 @@ fn stores_only(read: &CycleRead, holes: &[Hole]) -> bool {
     read.form == "word" && holes.is_empty() && read.words.contains_key("repeat")
 }
 
+/// The hole stands elsewhere on `axis` when the program comes to the block of `step` another way:
+/// past a block that can be skipped, or by a jump. A position the block writes itself holds on
+/// every way.
+fn place_varies(step: &Step, axis: &str) -> bool {
+    let written = step
+        .reads
+        .iter()
+        .any(|read| read.axis == axis && read.incremental == Some(false) && read.value.is_some());
+    step.unsure.contains(axis) && !written
+}
+
 fn significant(token: &Token) -> bool {
     !matches!(
         token.kind,
@@ -1418,6 +1429,21 @@ impl<'a> Writer<'a> {
                 match self.plane_copy(hole_move, read, &plane, step) {
                     Some(copied) => words.extend(copied),
                     None => {
+                        let absolute = read.distance.as_deref() != Some("incremental");
+                        if let Some(axis) = plane
+                            .iter()
+                            .find(|axis| absolute && place_varies(step, axis))
+                        {
+                            // The lift-off of `CYCLE86` (RPA, RPO) is a distance from the hole:
+                            // written as a position it would move the tool to the hole of the
+                            // other way, or back to it, at the bottom.
+                            let detail = format!(
+                                "{} is not the same on every way to this block, and the lift-off is written from it",
+                                axis
+                            );
+                            self.refuse_at(li, "start-unknown", &detail);
+                            return None;
+                        }
                         for axis in &plane {
                             let target = hole_move.to.get(axis)?;
                             let here = cur.get(*axis).and_then(|v| v.as_ref());

@@ -1100,6 +1100,11 @@ the same cycle was written out before, with no other move since; the return leve
 `G89`, their `CYCLE` forms, `G91`, and Haas (its manual does not say what a skipped line leaves)
 stay refused. A line below that takes its `X` or `Y` from the skipped line is refused too.
 
+A `CYCLE86` with a lift-off in `X` or `Y` (`RPA`, `RPO`) is refused (*start-unknown*) where that
+axis comes from a line that can be skipped, or that a jump passes: the lift-off is a distance from
+the hole, and gEdit writes it as a position. Write the `X` and `Y` of the hole again on a line
+that always runs. Under `G91` the lift-off is written as a distance and needs nothing.
+
 **The way out of `CYCLE86`.** The control brings the tool back to the centre of the hole
 as part of its move up to the return plane. gEdit writes the move to the centre at the
 safety distance above the surface first and then the rapid up to the return plane. Both
