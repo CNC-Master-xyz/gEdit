@@ -1105,7 +1105,16 @@ fn the_reference_check_under_an_offset_is_not_called_refused() {
     let fanuc = Dialect::new(FANUC);
     for (on, check) in [("G43 H1", "G27 Z100."), ("G41 D1", "G27 X100.")] {
         let program = ["G90 G21 G17", "G0 X10. Y10. Z5.", on, check, "M2"];
-        let told = reasons(&fanuc.run("program_checks", &[], &program, None), 4).join("\n");
+        let rows = fanuc.run("program_checks", &[], &program, None);
+        let told: Vec<String> = rows
+            .payload
+            .get("rows")
+            .items()
+            .iter()
+            .filter(|row| row.get("line").dump() == "4")
+            .map(|row| row.get("message").as_str().unwrap_or("").to_string())
+            .collect();
+        let told = told.join("\n");
         assert!(
             told.contains("goes to another place"),
             "{}: {}",
@@ -1775,17 +1784,16 @@ fn a_cylinder_opens_without_the_word_of_its_axis() {
                 _ => "G0 X54. Z-20.",
             };
             let program = [first, start, "G1 Z-30. F200.", end, "G0 Z60."];
-            for (command, params) in [("translate", &shift[..]), ("address_arithmetic", &add[..])] {
-                let answer = machine.run(command, params, &program, None);
-                let lines: Vec<&str> = answer.text().split('\n').collect();
-                let named = format!("{dialect} {command} {start}: {}", answer.payload.dump());
-                assert_eq!(lines[1..4], program[1..4], "{named}");
-                assert_eq!(lines[4], "G0 Z61.", "{named}");
-                assert!(
-                    answer.findings().contains(&"3 frame".to_string()),
-                    "{named}"
-                );
-            }
+            // Translate changes nothing at all as long as one block is refused. The last block is
+            // not among them, so the cylinder has ended there.
+            let moved = machine.run("translate", &shift, &program, None);
+            moved.refused(&["2 frame", "3 frame"]);
+            let added = machine.run("address_arithmetic", &add, &program, None);
+            let lines: Vec<&str> = added.text().split('\n').collect();
+            let named = format!("{dialect} {start}: {}", added.payload.dump());
+            assert_eq!(lines[1..4], program[1..4], "{named}");
+            assert_eq!(lines[4], "G0 Z61.", "{named}");
+            assert!(added.findings().contains(&"3 frame".to_string()), "{named}");
             let extents = machine.run("extents", &[], &program, None);
             assert!(
                 extents.ranges().contains(&"Z -20 60 1".to_string()),
