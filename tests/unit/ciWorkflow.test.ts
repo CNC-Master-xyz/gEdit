@@ -77,6 +77,35 @@ describe('ci.yml: a pull request of documentation only needs no macOS runner', (
   });
 });
 
+describe('ci.yml: which debug bundles are built', () => {
+  /** The matrix expression of the bundle job, evaluated as GitHub does for strings with && and ||. */
+  function built(event: string, ref: string): string[] {
+    const expression = /os: \$\{\{ (fromJSON\(.*\)) \}\}\n/.exec(job(CI, 'bundle'))?.[1];
+    if (!expression) throw new Error('the bundle job has no matrix expression');
+    const run = new Function('github', 'fromJSON', `return ${expression.replaceAll('==', '===')};`) as (github: object, fromJSON: (text: string) => string[]) => string[];
+    return run({ event_name: event, ref }, (text) => JSON.parse(text) as string[]);
+  }
+
+  it('builds no macOS bundle on a pull request', () => {
+    expect(built('pull_request', 'refs/pull/1/merge')).toEqual(['windows-latest', 'ubuntu-22.04']);
+  });
+
+  it('builds the macOS bundle, and only that one, on a push to dev', () => {
+    expect(built('push', 'refs/heads/dev')).toEqual(['macos-15']);
+  });
+
+  it.each([
+    ['a push to main', 'push', 'refs/heads/main'],
+    ['a run by hand', 'workflow_dispatch', 'refs/heads/dev'],
+  ])('builds all three on %s', (_what, event, ref) => {
+    expect(built(event, ref)).toEqual(['macos-15', 'windows-latest', 'ubuntu-22.04']);
+  });
+
+  it('keeps the Rust job of macOS on every pull request with code', () => {
+    expect(job(CI, 'rust')).toContain('os: [macos-15, windows-latest, ubuntu-22.04]');
+  });
+});
+
 describe('ci.yml: the python job', () => {
   const python = job(CI, 'python');
 

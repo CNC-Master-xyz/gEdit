@@ -3,9 +3,11 @@
 # Rust checks and debug bundles on macOS, Windows and Linux. The release workflow
 # (release.yml) calls this one on a version tag, without the debug bundles.
 # It runs for every pull request and again on every push to `dev` and `main`: two pull requests
-# that are green on their own can break `dev` together. A push to `dev` leaves the debug bundle
-# jobs out (the pull request built them, and a run by hand builds them too) and does not cancel
-# the run before it: with merges minutes apart no run would ever finish.
+# that are green on their own can break `dev` together. A push to `dev` does not cancel the run
+# before it: with merges minutes apart no run would ever finish.
+# Debug bundles (the owner, 2026-12-28): a pull request builds the Windows and Linux ones and no
+# macOS one, because the macOS runners are what every pull request waits for. A push to `dev`
+# builds the macOS one only; a push to `main` and a run by hand build all three.
 # A pull request that changes documentation only (`docs/**`, `*.md` in the root) leaves out the
 # `rust` and `bundle` jobs: the job `changes` decides (scripts/ci-docs-only.mjs).
 # The runtime harness (tests/runtime) drives native macOS UI; it runs in its own workflow
@@ -245,11 +247,12 @@ jobs:
     needs: [checks, changes]
     if: >-
       ${{ !cancelled() && needs.checks.result == 'success' && needs.changes.outputs.code != 'false'
-      && !inputs.skip-bundles && !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
+      && !inputs.skip-bundles }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-latest, ubuntu-22.04]
+        # pull request: no macOS; push to dev: macOS only; else (main, by hand): all three
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest","ubuntu-22.04"]' || (github.event_name == 'push' && github.ref == 'refs/heads/dev') && '["macos-15"]' || '["macos-15","windows-latest","ubuntu-22.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
