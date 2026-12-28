@@ -1458,7 +1458,7 @@
     },
     "sinumerik": {
       "syntax": {
-        "assignment": "[A-Z_][A-Z0-9_]*(?=\\s*=(?!=))",
+        "assignment": "(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d*)(?=\\s*=(?!=))",
         "assignmentIndex": true,
         "blockNumber": {
           "altPrefixes": [],
@@ -1625,7 +1625,7 @@
     },
     "sinumerik-mill": {
       "syntax": {
-        "assignment": "[A-Z_][A-Z0-9_]*(?=\\s*=(?!=))",
+        "assignment": "(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d*)(?=\\s*=(?!=))",
         "assignmentIndex": true,
         "blockNumber": {
           "altPrefixes": [],

@@ -159,8 +159,10 @@ describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
   const texts = (line: string, cp: CompiledProfile): string[] => tokenizeLine(line, cp).tokens.map((t) => t.text);
 
   it('is no second word where all of it could be one name of the dialect', () => {
-    expect(texts('X=R1Y=R2', sinumerik)).toEqual(['X=R1Y=R2']);
-    expect(texts('X=R1Y50', sinumerik)).toEqual(['X=R1Y50']);
+    // `R1Y` is no name on Sinumerik, `LAENGEY` is one.
+    expect(texts('X=R1Y=R2', sinumerik)).toEqual(['X=R1', 'Y=R2']);
+    expect(texts('X=R1Y50', sinumerik)).toEqual(['X=R1', 'Y50']);
+    expect(texts('X=LAENGEY50', sinumerik)).toEqual(['X=LAENGEY50']);
     expect(texts('X=V1Y=V2', okuma)).toEqual(['X=V1', 'Y=V2']);
   });
 

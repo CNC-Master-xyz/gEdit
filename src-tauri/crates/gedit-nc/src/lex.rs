@@ -3699,8 +3699,10 @@ mod tests {
             let (tokens, _) = tokenize_line(line, &cp, None);
             tokens.into_iter().map(|token| token.text).collect()
         };
-        assert_eq!(texts("sinumerik", "X=R1Y=R2"), ["X=R1Y=R2"]);
-        assert_eq!(texts("sinumerik", "X=R1Y50"), ["X=R1Y50"]);
+        // `R1Y` is no name on Sinumerik, `LAENGEY` is one.
+        assert_eq!(texts("sinumerik", "X=R1Y=R2"), ["X=R1", "Y=R2"]);
+        assert_eq!(texts("sinumerik", "X=R1Y50"), ["X=R1", "Y50"]);
+        assert_eq!(texts("sinumerik", "X=LAENGEY50"), ["X=LAENGEY50"]);
         assert_eq!(texts("okuma-osp", "X=V1Y=V2"), ["X=V1", "Y=V2"]);
         // An operator of the formula starts no word.
         for (dialect, line) in [
