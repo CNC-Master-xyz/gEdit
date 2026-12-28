@@ -480,3 +480,80 @@ describe('v1.2.0 T160: Klartext labels in "from selection"', () => {
     }
   });
 });
+
+// 5h-09: a partial contour of `CONTOUR DEF` may be a subprogram of the program (`P1 = LBL 1`; TNC 640
+// cycles manual 892905-18), so that label is named like one of cycle 14.1 and stays as written.
+describe('5h-09: the labels a CONTOUR DEF names', () => {
+  const labelsKept = (words: string) => [{ key: 'templates.fromSelection.labelsKept', params: { words } }];
+  const klartext = (lines: string[]) => draftOf('heidenhain-klartext', 'heidenhain', lines);
+  const SUBS = ['7 LBL 1', '8 L X+0 RL', '9 LBL 0', '10 LBL 2', '11 L X+5', '12 LBL 0', '13 LBL 3', '14 L X+9', '15 LBL 0', '16 CALL LBL 3'];
+  const SUBS_BODY = ['{{N}}LBL 1', '{{N}}L X+0 RL', '{{N}}LBL 0', '{{N}}LBL 2', '{{N}}L X+5', '{{N}}LBL 0', '{{N}}LBL {{lbl}}', '{{N}}L X+9', '{{N}}LBL 0', '{{N}}CALL LBL {{lbl}}'];
+
+  for (const statement of [
+    ['6 CONTOUR DEF P1 = LBL 1 I2 = LBL 2 DEPTH5'],
+    ['6 CONTOUR DEF P1=LBL1 I2=LBL2 DEPTH5'],
+    ['6 CONTOUR DEF P1=LBL 1 I2= LBL2'],
+    ['6 CONTOUR DEF P1 =LBL1 DEPTH5 I2 = LBL2'],
+    ['6 CONTOUR DEF ~', '  P1=LBL1 ~ ; OUTER', '  I2 = LBL2 DEPTH5'],
+  ]) {
+    it(`keeps the labels of "${statement.join(' ')}"`, () => {
+      const d = klartext([...statement, ...SUBS]);
+      expect(d.body.split('\n').slice(statement.length)).toEqual(SUBS_BODY);
+      expect(d.references?.map((p) => p.default)).toEqual(['3']);
+      expect(d.notes).toEqual(labelsKept('LBL 1, LBL 2'));
+    });
+  }
+
+  it('keeps a label named on a line of the statement when its first line is not selected', () => {
+    const d = klartext(['  I2=LBL1', ...SUBS]);
+    expect(d.body.split('\n')[1]).toBe('{{N}}LBL 1');
+    expect(d.notes).toEqual(labelsKept('LBL 1'));
+  });
+
+  it('says so when a contour list names a label outside the selection (CONTOUR DEF and cycle 14.1)', () => {
+    for (const line of ['6 CONTOUR DEF P1 = LBL 7 I2 = LBL 8 DEPTH5', '6 CONTOUR DEF P1=LBL7 I2=LBL8', '6 CYCL DEF 14.1 CONTOUR LABEL 7 /8']) {
+      const d = klartext([line]);
+      expect(d.body, line).toBe(line.replace('6 ', '{{N}}'));
+      expect(d.notes, line).toEqual(labelsKept('LBL 7, LBL 8'));
+    }
+  });
+
+  it('keeps every label where a CONTOUR DEF cannot be read', () => {
+    const cases: [string, string][] = [
+      ['6 CONTOUR DEF P1 = LBL QS1', 'LBL QS1, LBL 1'],
+      ['6 CONTOUR DEF P1=LBL QS1', 'LBL QS1, LBL 1'],
+      ['6 CONTOUR DEF P1 = LBL Q5', 'CONTOUR DEF, LBL Q5, LBL 1'],
+      ['6 CONTOUR DEF', 'CONTOUR DEF, LBL 1'],
+    ];
+    for (const [line, words] of cases) {
+      const d = klartext([line, '7 LBL 1', '8 L X+0 RL', '9 LBL 0']);
+      expect(d.body.split('\n')[1], line).toBe('{{N}}LBL 1');
+      expect(d.references, line).toBeUndefined();
+      expect(d.notes, line).toEqual(labelsKept(words));
+    }
+    // Carried on past the end of the selection: what follows may name any label.
+    const cut = klartext(['7 LBL 1', '8 L X+0 RL', '9 LBL 0', '10 CONTOUR DEF P1 = "A.H" ~']);
+    expect(cut.body.split('\n')[0]).toBe('{{N}}LBL 1');
+    expect(cut.notes).toEqual(labelsKept('CONTOUR DEF, LBL 1'));
+  });
+
+  it('a program, a string parameter and a label name name no label number; nor do SEL and DECLARE CONTOUR', () => {
+    for (const line of [
+      '6 CONTOUR DEF P1 = "LBL1.H" I2 = QS2 DEPTH5 I3 "ISLE.H"',
+      '6 CONTOUR DEF P1= "POCKET.H"',
+      '6 SEL CONTOUR "LBL1"',
+      '6 SEL CONTOUR QS5',
+      '6 DECLARE CONTOUR QC1 = "LBL1" DEPTH15',
+      '6 FN 16: F-PRINT "CONTOUR DEF"',
+      '6 * - CONTOUR DEF OUTER POCKET', // a structure block is a heading, not a statement
+    ]) {
+      const d = klartext([line, '7 LBL 1', '8 L X+0 RL', '9 LBL 0']);
+      expect(d.body.split('\n')[1], line).toBe('{{N}}LBL {{lbl}}');
+      expect(d.notes, line).toBeUndefined();
+    }
+    const named = klartext(['6 CONTOUR DEF P1 = LBL "OUTER" I2 = LBL 2', '7 LBL 1', '9 LBL 0', '10 LBL 2', '11 LBL 0']);
+    expect(named.body.split('\n')[1]).toBe('{{N}}LBL {{lbl}}');
+    expect(named.body.split('\n')[3]).toBe('{{N}}LBL 2');
+    expect(named.notes).toEqual(labelsKept('LBL "OUTER", LBL 2'));
+  });
+});

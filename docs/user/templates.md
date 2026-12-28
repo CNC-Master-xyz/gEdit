@@ -533,12 +533,17 @@ The manager opens on **New template from the selection**, with the lines in a bo
   dwell: they are numbers like any other, which you can tick. The form for inserting a
   template still refuses a number that such a word, or a milling `G73 Q… P…`, uses in the
   program (*Q60 on line 4 already points at 60. Choose a number nothing in the program points at.*): it does not guess that the
-  word names no block of this program. A Klartext label (`LBL`, `CALL LBL`) stays as written
-  as well. That includes every label that a **contour list** (`CYCL DEF 14.1`) names, in any
-  spelling the control or a post uses (`KONTURLABEL1`, `KONTURLABEL1/2`,
-  `CONTOUR LABEL1 /2`, `KONTURLABEL 1/2/3`). If a contour list cannot be read (no number in
-  it, a parameter, a list carried on to the next line), the template keeps **all** labels of
-  the selection as written, because none of them can be told safe.
+  word names no block of this program. A Klartext label that the
+  selection defines (`LBL 1`, with its `CALL LBL 1`) becomes one field. A label name and a
+  call to a label outside the selection stay as written, and so does every label that a
+  **contour list** names: `CYCL DEF 14.1`, in any spelling the control or a post uses
+  (`KONTURLABEL1`, `KONTURLABEL1/2`, `CONTOUR LABEL1 /2`, `KONTURLABEL 1/2/3`), and
+  `CONTOUR DEF P1 = LBL 1 I2 = LBL 2`, also over several lines. The draft says so, also when
+  a list names a label that is not in the selection. A program named in `CONTOUR DEF`,
+  `SEL CONTOUR` or `DECLARE CONTOUR` is no label. If a contour list cannot be read (no
+  number in it, a label held in a parameter such as `LBL QS1`, a list that goes on past the
+  selection), the template keeps **all** labels of the selection as written, because none of
+  them can be told safe.
 - **The numbers in the lines are buttons you can tick** (*Click the numbers that should become
   values you fill in when you insert the template.*). Tick the `Z-5.` and it becomes a field,
   `{{z}}`, with `-5.` as its starting value and *Hole bottom (Z)* or the cycle's own parameter

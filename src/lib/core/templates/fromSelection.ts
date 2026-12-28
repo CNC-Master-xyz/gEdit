@@ -69,11 +69,17 @@
 //     take another label (the template service offers and checks one the program does not use).
 //     Left as written, with the note `templates.fromSelection.labelsKept`: a label name
 //     (`LBL "CONTOUR"`), a call to a label the selection does not define, and a label that a
-//     contour list (`CYCL DEF 14.1`) or a `LBL` inside a block names, which this rule cannot
-//     rewrite with it. Every number behind `14.1` outside a comment is such a label, however the
-//     list is spelled (`KONTURLABEL1/2`, `CONTOUR LABEL1 /2`); a list this rule cannot read (no
-//     number, a parameter, the list on the next line) keeps every label of the selection
+//     contour list (`CYCL DEF 14.1`, `CONTOUR DEF P1 = LBL 1 …`) or a `LBL` inside a block names,
+//     which this rule cannot rewrite with it; a list that names a label the selection does not
+//     define says so too. Every number behind `14.1` outside a comment is such a label, however
+//     the list is spelled (`KONTURLABEL1/2`, `CONTOUR LABEL1 /2`); a list this rule cannot read
+//     (no number, a parameter, the list on the next line) keeps every label of the selection
 //     (v1.2.0 WX-NC-1). `LBL 0` (the end of a subprogram) is no label.
+//     5h-09: a `CONTOUR DEF` is read over its `~` lines and with or without blanks (`P1=LBL1` is
+//     one word to the tokenizer). A partial contour that is a program (`"A.H"`, `QS1`) or a label
+//     name names no number; a label in a parameter (`LBL QS1`), another value, or a statement
+//     carried on past the selection keeps every label. `SEL CONTOUR` and `DECLARE CONTOUR` name
+//     programs only (TNC 640 cycles manual 892905-18).
 
 import type { Msg } from '$lib/app/types';
 import { codeAddressesOf } from '$lib/core/codes/hoverText';
@@ -403,14 +409,34 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
   const unsafe = new Set<string>();
   // A contour list this rule cannot read: no label of the selection can be told safe.
   let unreadable = false;
+  // The labels the contour lists name.
+  const listed = new Set<string>();
   const kept: string[] = [];
   const keep = (word: string): void => {
     if (!kept.includes(word)) kept.push(word);
   };
+  const codeOf = (n: number): string => maskedOf(typeof lines[n] === 'string' ? lines[n] : '', tokens[n] as NcToken[]);
+  const carriesOn = (n: number): boolean => tokens[n].some((t) => t.kind === 'continuation');
+  // `CONTOUR DEF` is one statement over its `~` lines.
+  for (let i = 0; i < tokens.length; ) {
+    let j = i;
+    while (j < tokens.length - 1 && carriesOn(j)) j++;
+    const statement: string[] = [];
+    for (let n = i; n <= j; n++) statement.push(codeOf(n).replace(/~\s*$/, ' '));
+    const def = contourDefOf(statement.join(' '), carriesOn(j));
+    if (def !== null) {
+      for (const number of def.numbers) listed.add(number);
+      if (def.unreadable !== null) {
+        unreadable = true;
+        keep(def.unreadable);
+      }
+    }
+    i = j + 1;
+  }
   tokens.forEach((toks, n) => {
     const list = contourListOf(typeof lines[n] === 'string' ? lines[n] : '', toks);
     if (list === 'unreadable') unreadable = true;
-    else if (list !== null) for (const number of list) unsafe.add(number);
+    else if (list !== null) for (const number of list) listed.add(number);
     for (let i = 0; i < toks.length; i++) {
       const token = toks[i];
       const word = upper(token.text);
@@ -435,7 +461,7 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
   const params: TemplateParam[] = [];
   const sites: { start: number; end: number; id: string }[][] = tokens.map(() => []);
   for (const [number, at] of defs) {
-    if (unreadable || unsafe.has(number)) {
+    if (unreadable || unsafe.has(number) || listed.has(number)) {
       keep(`LBL ${number}`);
       continue;
     }
@@ -454,7 +480,8 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
     });
     for (const site of [...at, ...(calls.get(number) ?? [])]) sites[site.line].push({ start: site.token.start, end: site.token.end, id });
   }
-  for (const number of calls.keys()) if (!defs.has(number) || unreadable || unsafe.has(number)) keep(`CALL LBL ${number}`);
+  for (const number of calls.keys()) if (!defs.has(number) || unreadable || unsafe.has(number) || listed.has(number)) keep(`CALL LBL ${number}`);
+  for (const number of listed) if (!defs.has(number)) keep(`LBL ${number}`);
   return { params, sites, kept };
 }
 
@@ -483,6 +510,30 @@ function contourListOf(line: string, toks: readonly NcToken[]): string[] | 'unre
     if (digits.length <= 5) out.push(String(Number(digits)));
   }
   return out;
+}
+
+const CONTOUR_DEF = /(?<![A-Z0-9_])CONTOUR\s+DEF(?![A-Z0-9_])/i;
+
+/**
+ * Rule 9 (5h-09): what a statement of the simple contour formula names, or null for any other. `text`
+ * is the whole statement without its comments. `numbers`: the labels of its partial contours
+ * (`P1 = LBL 1`, `I2=LBL2`); a line of the statement alone is read by its `= LBL` too. `unreadable`:
+ * the word for the note where a label can be named without its number showing, or null.
+ */
+function contourDefOf(text: string, carriesOn: boolean): { numbers: string[]; unreadable: string | null } | null {
+  // A file or a label name stands in quotes; nothing in it is read.
+  const bare = text.replace(/"[^"]*"/g, '""');
+  const whole = CONTOUR_DEF.test(bare);
+  if (!whole && !/=\s*LBL/i.test(bare)) return null;
+  const numbers = [...bare.matchAll(/LBL\s*(\d+)(?![\d.])/gi)].map((m) => String(Number(m[1])));
+  // `LBL QS1`: the name is in the parameter, so it may be any label of the program.
+  const inParameter = /LBL\s*(QS\s*\d+)/i.exec(bare);
+  if (inParameter !== null) return { numbers, unreadable: `LBL ${inParameter[1].replace(/\s+/g, '').toUpperCase()}` };
+  // Every `LBL` and every `=` must have a form the manual gives behind it.
+  const odd =
+    /LBL(?!\s*(?:\d+(?![\d.])|""))/i.test(bare) ||
+    (whole && (carriesOn || !bare.includes('=') || /=(?!\s*(?:LBL|""|QS\s*\d))/i.test(bare)));
+  return { numbers, unreadable: odd ? 'CONTOUR DEF' : null };
 }
 
 /** An Okuma sequence name (`NLAP1`): `N` and letters or digits. */
