@@ -388,7 +388,7 @@ Measured after 5a to 5d, on a quiet machine. An item is done when the number is 
 ### 5f App, settings and code leftovers
 
 - [ ] 5f-01 **`null` in a profile and the file `schemas/profile.schema.json`:** gEdit takes `null` for every member a profile inherits; the schema allows it for `ignore`, `unsettled` and `next` of `toolCall` only, so another editor may underline it elsewhere.
-- [ ] 5f-02 **A pressed state for the ribbon's toggle buttons** (Insert Panel, Dark Mode, the Backplot options).
+- [x] 5f-02 **A pressed state for the ribbon's toggle buttons** (Insert Panel, Dark Mode, the Backplot options). *Done 2026-12-28:* Every ribbon button that switches something on and off shows whether it is on and says so with `aria-pressed`, whichever way it was switched.
 - [ ] 5f-03 **Import preview, more than 50 refusals:** the row that stands for "and more" is shown as a refusal of "The whole file"; the message `configuration.preview.moreRefusals` exists and is not used.
 - [ ] 5f-04 Settings dialog: **Long pages that are left:** Appearance is 1.9 screens and the machine form's part "Motion and limits" 2.9 screens at 1440 × 900.
 - [ ] 5f-05 Guard leftovers: the regex guard does not cover the sibling reads of `check()`, `resolveLines`, the pattern tester and the touch path of the channel store (state unknown since 2026-10-28).

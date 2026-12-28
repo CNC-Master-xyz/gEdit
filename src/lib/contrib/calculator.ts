@@ -14,7 +14,7 @@ import CalculatorPage from '$lib/components/calculator/CalculatorPage.svelte';
 import CalculatorPanel from '$lib/components/calculator/CalculatorPanel.svelte';
 import { shownRightPanel } from '$lib/contrib/backplot';
 import { CALCULATOR_PAGE_ID, CALCULATOR_PANEL_ID } from '$lib/core/calculator/types';
-import { layout } from '$lib/stores/layout';
+import { layout, panelOnShow } from '$lib/stores/layout';
 import { pages } from '$lib/stores/pages';
 import type { Contribution, Disposable } from '$lib/app/types';
 
@@ -43,6 +43,7 @@ export default {
       category: 'view.category',
       icon: CalculatorIcon,
       global: true,
+      pressed: () => panelOnShow(CALCULATOR_PANEL_ID),
       run: () => toggleCalculator(),
     },
     {

@@ -61,6 +61,7 @@ import { blockBaseLine, decideAutoNumber, type AutoNumberRefusal } from '$lib/co
 import { blockNumberLabel } from '$lib/core/nc/blockNumbering';
 import { inBlockComment } from '$lib/core/nc/tokenizer';
 import type { CompiledProfile } from '$lib/core/profiles/types';
+import { notifyContextChanged } from '$lib/app/registry/commands';
 import { editor } from '$lib/monaco/editorService';
 import { getMonaco } from '$lib/monaco/setup';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
@@ -112,6 +113,7 @@ function toggle(docId: DocId | null): void {
   }
   override = !uppercaseOn(docId);
   status.show(t(override ? 'typing.upperOn' : 'typing.upperOff'));
+  notifyContextChanged(); // the switch is no part of the command context
 }
 
 function toggleSpace(docId: DocId | null): void {
@@ -122,6 +124,7 @@ function toggleSpace(docId: DocId | null): void {
   }
   spaceOverride = !autoSpaceOn(docId);
   status.show(t(spaceOverride ? 'typing.spaceOn' : 'typing.spaceOff'));
+  notifyContextChanged(); // the switch is no part of the command context
 }
 
 function toggleNumber(docId: DocId | null): void {
@@ -132,6 +135,7 @@ function toggleNumber(docId: DocId | null): void {
   }
   numberOverride = !autoNumberOn(docId);
   status.show(t(numberOverride ? 'typing.numberOn' : 'typing.numberOff'));
+  notifyContextChanged(); // the switch is no part of the command context
 }
 
 /** The status bar's sentence for a new line that stays without a number (§6.5 rule 2). */
@@ -535,6 +539,7 @@ export default {
       category: 'typing.category',
       icon: CaseUpper,
       enabled: (c) => c.activeDocId !== null && isNcDocument(c.activeDocId),
+      pressed: (c) => c.activeDocId !== null && uppercaseOn(c.activeDocId),
       run: (c) => toggle(c.activeDocId),
     },
     {
@@ -543,6 +548,7 @@ export default {
       category: 'typing.category',
       icon: Space,
       enabled: (c) => c.activeDocId !== null && isNcDocument(c.activeDocId),
+      pressed: (c) => c.activeDocId !== null && autoSpaceOn(c.activeDocId),
       run: (c) => toggleSpace(c.activeDocId),
     },
     {
@@ -551,6 +557,7 @@ export default {
       category: 'typing.category',
       icon: ListOrdered,
       enabled: (c) => c.activeDocId !== null && isNcDocument(c.activeDocId),
+      pressed: (c) => c.activeDocId !== null && autoNumberOn(c.activeDocId),
       run: (c) => toggleNumber(c.activeDocId),
     },
   ],

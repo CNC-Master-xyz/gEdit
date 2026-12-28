@@ -360,3 +360,45 @@ describe('activate', () => {
     dispose();
   });
 });
+
+describe('the pressed state of the tab’s switches', () => {
+  const states = (): (boolean | undefined)[] =>
+    ['backplot.rapids', 'backplot.points', 'backplot.vectors', 'backplot.caliper', 'backplot.toggleMode'].map((id) => commands.isPressed(id));
+
+  it('is that of the panel’s buttons, whoever switched', () => {
+    register();
+    showPanel();
+    plot(MILL);
+    expect(states()).toEqual([true, false, false, false, true]);
+    fake.controls.set({ rapids: false, points: true, vectors: true, caliper: true }); // as the panel does
+    expect(states()).toEqual([false, true, true, true, true]);
+    fake.modes.set('doc1', '2d');
+    expect(commands.isPressed('backplot.toggleMode')).toBe(false);
+    plot(MILL_NO_VECTORS); // the panel's button is off for a program without tool vectors
+    expect(commands.isPressed('backplot.vectors')).toBe(false);
+  });
+
+  it('is on the Backplot button while the panel is the one on show, and on no one-off button', () => {
+    register();
+    expect(commands.isPressed('view.toggleBackplot')).toBe(false);
+    showPanel();
+    expect(commands.isPressed('view.toggleBackplot')).toBe(true);
+    layout.hide('right'); // the panel's ✕
+    expect(commands.isPressed('view.toggleBackplot')).toBe(false);
+    for (const id of ['backplot.refresh', 'backplot.fit', ...viewIds]) expect(commands.isPressed(id), id).toBeUndefined();
+  });
+
+  it('is read again when a switch is flipped in the panel', async () => {
+    register();
+    showPanel();
+    plot(MILL);
+    const dispose = (await declared.activate?.()) as () => void;
+    let bumps = 0;
+    const stop = commands.changed.subscribe(() => bumps++);
+    const before = bumps;
+    fake.controls.update((c) => ({ ...c, points: true }));
+    expect(bumps).toBeGreaterThan(before);
+    stop();
+    dispose();
+  });
+});

@@ -17,7 +17,7 @@ import { get } from 'svelte/store';
 import { inspector } from '$lib/app/inspectorService';
 import { panels } from '$lib/app/registry/panels';
 import InspectorPanel from '$lib/components/panels/InspectorPanel.svelte';
-import { layout } from '$lib/stores/layout';
+import { layout, panelOnShow } from '$lib/stores/layout';
 import { pages } from '$lib/stores/pages';
 import type { Contribution } from '$lib/app/types';
 
@@ -55,6 +55,7 @@ export default {
       icon: ScanSearch,
       keys: 'Mod+Alt+A',
       global: true,
+      pressed: () => panelOnShow(INSPECTOR_PANEL_ID),
       run: () => toggleInspector(),
     },
     {

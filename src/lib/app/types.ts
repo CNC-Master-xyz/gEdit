@@ -118,6 +118,12 @@ export interface CommandDef {
   contextMenu?: { group: string; order: number };
   /** Default: always enabled. */
   enabled?: (c: CommandContext) => boolean;
+  /**
+   * Only on a command that switches something on and off: whether it is on now. The ribbon button
+   * then shows it (`aria-pressed`). Read the thing itself, and call `notifyContextChanged` when it
+   * changes by a way the command context does not see.
+   */
+  pressed?: (c: CommandContext) => boolean;
   run: (c: CommandContext, arg?: unknown) => unknown | Promise<unknown>;
 }
 
@@ -199,6 +205,8 @@ export interface CommandRegistry {
   get(id: string): CommandDef | undefined;
   list(): CommandDef[];
   isEnabled(id: string): boolean;
+  /** Whether the toggle is on; undefined for an unknown command and for one that is no toggle. */
+  isPressed(id: string): boolean | undefined;
   /** False when the id is unknown or the command is disabled (a status message is shown); an error becomes a status error plus `console.error`. */
   run(id: string, arg?: unknown): Promise<boolean>;
   context(): CommandContext;

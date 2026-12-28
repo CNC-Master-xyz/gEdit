@@ -38,6 +38,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Changed
 
+- **Ribbon buttons that are switches show when they are on**, with a frame and a filled background, and say so to screen readers: the panel buttons, Dark Mode, Motion Colors, the display and typing switches, and Rapid Moves, Points, Tool Vectors, Caliper and 2D / 3D on the Backplot tab.
 - **Settings dialog:** larger, and one size on every page, so it no longer grows and shrinks when you change the page. The list of pages stays in place and only the page scrolls. On Appearance, Editor, Assistance, Files and Scripts each setting is one line, with the name and its explanation on the left and the control on the right; a number has a short box. The Keyboard page has one scroll bar instead of two. No setting changed its meaning or its place.
 - **Settings, page list:** the ten pages stand in four groups: General, Machines and dialects, Extensions, gEdit. Scripts and Packages are now neighbours.
 - **Settings, machine form:** the form is shown a part at a time (General, Channels, Numbers, Motion and limits) with tabs that stay at its top and its buttons at its bottom; a part with a wrong entry is marked on its tab. Its button reads **Save machine**, to tell it from the dialog's **Save**.

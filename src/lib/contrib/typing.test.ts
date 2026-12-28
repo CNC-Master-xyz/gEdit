@@ -1172,3 +1172,24 @@ describe('Klartext numbering on the editor’s own model (rule 3: one undo step)
     expect(fake.messages[0]).toContain('Renumber Blocks');
   });
 });
+
+describe('the pressed state of the three switches (5f-02)', () => {
+  const def = (id: string): CommandDef => (typing.commands as CommandDef[]).find((c) => c.id === id) as CommandDef;
+  const pressed = (id: string, docId: string | null = 'd1'): boolean | undefined => def(id).pressed?.({ activeDocId: docId } as never);
+
+  it('is what is in force for the active document, and each switch asks the ribbon to read again', async () => {
+    const { commands } = await import('$lib/app/registry/commands');
+    let bumps = 0;
+    const stop = commands.changed.subscribe(() => bumps++);
+    for (const id of ['edit.toggleForceUppercase', 'edit.toggleAutoSpace', 'edit.toggleAutoNumber']) {
+      const was = pressed(id);
+      expect(was, id).toBeTypeOf('boolean');
+      expect(pressed(id, null), id).toBe(false);
+      const before = bumps;
+      runCommand(id);
+      expect(pressed(id), id).toBe(!was);
+      expect(bumps, id).toBeGreaterThan(before);
+    }
+    stop();
+  });
+});

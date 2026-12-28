@@ -81,6 +81,13 @@ The ribbon starts at the top of the window. The program's name is in the window'
 inside the window. When the window is too narrow for a tab, the ribbon scrolls sideways, and its
 scrollbar sits below the group names instead of over them.
 
+A ribbon button that switches something on and off shows when it is on: it has a frame and a
+filled background. These are the panel buttons (Side Panel, Insert Panel, Code Inspector,
+Bookmarks, Bottom Panel, Calculator, Backplot), **Dark Mode**, **Motion Colors**, the four display
+switches (Whitespace, Word Wrap, Minimap, Sticky Scroll), the three typing switches of the Edit
+tab, and the switches of the [Backplot tab](backplot.md#the-backplot-tab). The button follows the
+thing itself, also when you changed it in a panel, in the settings or from the palette.
+
 Below it are the **tabs**, one per open program, then the editor, and at the bottom the
 **status bar**: the file on the left, and on the right the dialect, the machine, the
 encoding, the line ending, the cursor position, the script while one runs,
