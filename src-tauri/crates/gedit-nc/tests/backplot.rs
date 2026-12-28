@@ -591,6 +591,319 @@ fn a_subprogram_call_is_not_followed() {
     assert!(segs(&out).iter().all(|s| s.line != 4));
 }
 
+/// `(line, reason, detail)` of every `notDrawn` entry.
+fn rows_of(out: &Json) -> Vec<(i64, String, String)> {
+    out.get("notDrawn")
+        .items()
+        .iter()
+        .map(|row| {
+            let text = |key: &str| row.get(key).as_str().expect("a text").to_string();
+            (
+                row.get("line").as_int().expect("a line"),
+                text("reason"),
+                text("detail"),
+            )
+        })
+        .collect()
+}
+
+/// The lines and reasons listed, without the first positioning (its start is never known).
+fn rows_after_start(out: &Json) -> Vec<(i64, String)> {
+    let mut rows = not_drawn(out);
+    let first = rows.remove(0);
+    assert_eq!(first.1, "start-unknown", "{rows:?}");
+    rows
+}
+
+/// 5c-22: a call the walker follows is drawn from where the caller stands, with its modes, each
+/// time it runs, and the caller goes on from where it ends. The called program is not drawn
+/// again where it stands.
+#[test]
+fn a_subprogram_is_drawn_where_it_is_called() {
+    let main = concat!(
+        "O0001\nG21 G17 G90\nG0 X0. Y0. Z5.\nG1 X10. F100. M98 P1000\n",
+        "G0 X100. Y0. M98 P1000\nM30\n",
+    );
+    let sub = "O1000\nG91\nX2.\nG2 X4. Y4. I4. J0.\nG90\nM99\n";
+    let expected = |main_at: i64, sub_at: i64| {
+        let (m, b) = (main_at, sub_at);
+        vec![
+            s(m + 4, m + 3, 1, 0, p(0., 0., 5.), p(10., 0., 5.)),
+            s(b + 3, m + 4, 1, 0, p(10., 0., 5.), p(12., 0., 5.)),
+            s(b + 4, b + 3, 2, 0, p(12., 0., 5.), p(16., 4., 5.)),
+            s(m + 5, b + 4, 0, 0, p(16., 4., 5.), p(100., 0., 5.)),
+            s(b + 3, m + 5, 0, 0, p(100., 0., 5.), p(102., 0., 5.)),
+            s(b + 4, b + 3, 2, 0, p(102., 0., 5.), p(106., 4., 5.)),
+        ]
+    };
+    for (text, main_at, sub_at) in [
+        (format!("{main}{sub}"), 0, 6),
+        // The order of the programs in the file does not matter.
+        (format!("{sub}{main}"), 6, 0),
+    ] {
+        let out = run(MILL, &text);
+        assert_eq!(segs(&out), expected(main_at, sub_at), "{text}");
+        assert_eq!(rows_after_start(&out), vec![], "{text}");
+        let arcs: Vec<i64> = out
+            .get("arcs")
+            .items()
+            .iter()
+            .map(|arc| arc.get("seg").as_int().unwrap())
+            .collect();
+        assert_eq!(arcs, vec![2, 5], "{text}");
+        // One point per position a line writes, each time it runs.
+        let lines: Vec<i64> = points(&out).iter().map(|(line, ..)| *line).collect();
+        let (m, b) = (main_at, sub_at);
+        assert_eq!(
+            lines,
+            vec![m + 3, m + 4, b + 3, b + 4, m + 5, b + 3, b + 4],
+            "{text}"
+        );
+    }
+}
+
+/// A cycle of the caller drills at the positions of the subprogram, and a cycle of the
+/// subprogram from the height the caller stands at.
+#[test]
+fn the_cycle_in_force_runs_through_a_call() {
+    let holes = run(
+        MILL,
+        concat!(
+            "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nG99 G81 X0. Y0. Z-3. R1. F100.\nM98 P20\n",
+            "G80\nG0 X50.\nM30\nO20\nX10.\nX20.\nM99\n",
+        ),
+    );
+    assert_eq!(rows_after_start(&holes), vec![]);
+    let drilled = |line: i64| segs(&holes).iter().filter(|s| s.line == line).count();
+    assert_eq!((drilled(4), drilled(10), drilled(11)), (3, 3, 3));
+    assert_eq!(
+        segs(&holes).last(),
+        Some(&s(7, 11, 0, 0, p(20., 0., 1.), p(50., 0., 1.)))
+    );
+    let inside = run(
+        MILL,
+        concat!(
+            "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nG0 X50.\nM30\n",
+            "O20\nG98 G81 X10. Z-3. R1. F100.\nX20.\nG80\nM99\n",
+        ),
+    );
+    assert_eq!(rows_after_start(&inside), vec![]);
+    assert_eq!(
+        segs(&inside).last(),
+        Some(&s(5, 9, 0, 0, p(20., 0., 5.), p(50., 0., 5.)))
+    );
+}
+
+/// A row of a called program comes once however often it runs, and names the call.
+#[test]
+fn a_called_program_lists_a_row_once() {
+    let out = run(
+        MILL,
+        concat!(
+            "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nM98 P20\nM30\n",
+            "O20\nG1 X10. F100.\nX#1\nX20.\nM99\n",
+        ),
+    );
+    let rows = rows_of(&out);
+    let of_9: Vec<_> = rows.iter().filter(|row| row.0 == 9).collect();
+    assert_eq!(of_9.len(), 1, "{rows:?}");
+    assert!(of_9[0].2.ends_with("(in the call on line 4)"), "{rows:?}");
+    // The second call starts from X20, where the first one ends.
+    let of_8: Vec<Seg> = segs(&out).into_iter().filter(|s| s.line == 8).collect();
+    assert_eq!(
+        of_8,
+        vec![
+            s(8, 3, 1, 0, p(0., 0., 5.), p(10., 0., 5.)),
+            s(8, 10, 1, 0, p(20., 0., 5.), p(10., 0., 5.)),
+        ]
+    );
+}
+
+/// `/M98 P20` is drawn, but where it leaves the tool is not known: the block may not run.
+#[test]
+fn a_call_that_can_be_skipped_leaves_the_tool_open() {
+    // Where X starts on lines 5, 6 and 7.
+    let after = |call: &str| -> Vec<Option<f64>> {
+        let text = format!(
+            "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\n{call}\nG91 X5.\nG90 X50.\nX60.\nM30\n{}",
+            "O20\nG0 X20.\nM99\n"
+        );
+        let all = segs(&run(MILL, &text));
+        assert_eq!(all[0].to, p(20., 0., 5.), "{call}");
+        (5..8)
+            .map(|line| all.iter().find(|s| s.line == line).and_then(|s| s.from[0]))
+            .collect()
+    };
+    assert_eq!(after("M98 P20"), vec![Some(20.), Some(25.), Some(50.)]);
+    assert_eq!(after("/M98 P20"), vec![None, None, Some(50.)]);
+    // As a move of the block itself.
+    assert_eq!(after("/G0 X20."), after("/M98 P20"));
+}
+
+/// What Extents does not follow either: a repeat count, a jump into the program, a program that
+/// calls another, one written twice, one that is missing, a macro with arguments.
+#[test]
+fn a_call_that_is_not_followed_stays_listed() {
+    let program = |call: &str, sub: &str| {
+        run(
+            MILL,
+            &format!("O1\nG21 G17 G90\nG0 X0. Y0. Z5.\n{call}\nG1 X10. F100.\nM30\n{sub}"),
+        )
+    };
+    let good = "O20\nG0 X1. Y1. Z1.\nM99\n";
+    for (call, sub) in [
+        ("M98 P20 L3", good.to_string()),
+        ("M98 P30020", good.to_string()),
+        ("M98 P21", good.to_string()),
+        ("G65 P20 A1.", good.to_string()),
+        ("M98 P20", format!("{good}{good}")),
+        ("M98 P20", "O20\nG0 X1. Y1. Z1.\nM98 P30\nM99\n".to_string()),
+    ] {
+        let out = program(call, &sub);
+        assert!(has(&out, 4, "called-program"), "{call} {sub}");
+        assert!(has(&out, 5, "start-unknown"), "{call} {sub}");
+        // The program is then drawn for itself, from its first position on.
+        assert!(points(&out).iter().any(|p| p.0 == 8), "{call} {sub}");
+    }
+    let followed = program("M98 P20", good);
+    assert_eq!(rows_after_start(&followed), vec![]);
+}
+
+/// The contour of a roughing cycle ends at the block number of its own program: `N20` of the
+/// subprogram is another block.
+#[test]
+fn a_block_number_of_the_called_program_is_not_the_callers_contour() {
+    let out = run(
+        LATHE,
+        concat!(
+            "O1\nG0 X60. Z2.\nM98 P20\nG71 U2. R1.\nG71 P10 Q20 U0.5 W0.1 F0.3\n",
+            "N10 G0 X20.\nG1 Z-10.\nN20 X60.\nM30\n",
+            "O20\nN10 G0 X50.\nN20 G0 X60.\nM99\n",
+        ),
+    );
+    let flagged: Vec<i64> = segs(&out)
+        .iter()
+        .filter(|s| s.flags & i64::from(backplot::FLAG_CONTOUR) != 0)
+        .map(|s| s.line)
+        .collect();
+    assert_eq!(flagged, vec![6, 7, 8]);
+}
+
+/// Each channel has programs of its own: the same number in both is two programs.
+#[test]
+fn a_channel_calls_its_own_programs() {
+    let resolved = fixtures().join("resolved/channels");
+    let index = load(&resolved.join("index.json"));
+    let file = index
+        .get("channels/resolve/c01-twin-single.json")
+        .as_str()
+        .expect("indexed");
+    let view = load(&fixtures().join("resolved").join(file));
+    // Channel 1 is lines 4 to 24, channel 2 lines 25 to 44.
+    let mut lines = vec![String::new(); 44];
+    for (at, text) in [
+        (4, "O1"),
+        (5, "G21 G99"),
+        (6, "G0 X40. Z2."),
+        (7, "M98 P20"),
+        (8, "M30"),
+        (9, "O20"),
+        (10, "G1 Z-10. F0.2"),
+        (11, "M99"),
+        (25, "O2"),
+        (26, "G21 G99"),
+        (27, "G0 X60. Z5."),
+        (28, "M98 P20"),
+        (29, "M98 P30"),
+        (30, "M30"),
+        (31, "O20"),
+        (32, "G1 Z-20. F0.2"),
+        (33, "M99"),
+    ] {
+        lines[at - 1] = text.to_string();
+    }
+    let ctx = context_from(&view, lines.len());
+    let out = Json::parse(&backplot::compute(&ctx, &lines).expect("a backplot")).unwrap();
+    let xz = |x: f64, z: f64| [Some(x), None, Some(z)];
+    assert_eq!(
+        segs(&out),
+        vec![
+            s(10, 6, 1, 0, xz(20., 2.), xz(20., -10.)),
+            s(32, 27, 1, 0, xz(30., 5.), xz(30., -20.)),
+        ]
+    );
+    assert_eq!(ints(out.get("seg").get("channel")), vec![0, 1]);
+    assert_eq!(
+        not_drawn(&out),
+        vec![
+            (6, "start-unknown".to_string()),
+            (27, "start-unknown".to_string()),
+            (29, "called-program".to_string())
+        ]
+    );
+}
+
+/// What the calls draw is what Extents measures, and both follow the same calls.
+#[test]
+fn the_calls_agree_with_the_extents() {
+    for (profile, text) in [
+        (
+            "fanuc-gcode",
+            concat!(
+                "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nG0 X100. Y50. Z5.\nM98 P20\n",
+                "M98 P30 L2\nG90 G0 X10. Y10. Z10.\nM98 P40\nG0 Z30.\nM30\n",
+                "O20\nG91 G1 Z-7. F200.\nX20.\nG3 X10. Y10. I0. J10.\nX-20. G1\nG90 G0 Z5.\nM99\n",
+                "O30\nG90 G0 X5. Y5. Z5.\nM99\n",
+                "O40\nG90 G99 G81 X12. Y14. Z-13. R2. F100.\nX90.\nG80\nM99\n",
+            ),
+        ),
+        (
+            "fanuc-lathe",
+            concat!(
+                "O1\nG21 G99\nG0 X40. Z2.\nM98 P20\nG0 X40. Z-30.\nM98 P20\nG0 X100. Z100.\nM30\n",
+                "O20\nG1 W-12. F0.2\nU6.\nG0 W12.\nM99\n",
+            ),
+        ),
+    ] {
+        let out = run(profile, text);
+        let ranges = extents_ranges(profile, text);
+        let lathe = profile == "fanuc-lathe";
+        let axes: &[usize] = if lathe { &[0, 2] } else { &[0, 1, 2] };
+        for &i in axes {
+            let axis = ["X", "Y", "Z"][i];
+            let factor = if lathe && i == 0 { 2.0 } else { 1.0 };
+            let mut ends: Vec<f64> = points(&out).iter().filter_map(|p| p.1[i]).collect();
+            for seg in segs(&out) {
+                ends.extend(seg.from[i].iter().chain(&seg.to[i]));
+            }
+            let ends = ends.into_iter().map(|v| v * factor);
+            let (low, high) = ends.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+                (a.min(v), b.max(v))
+            });
+            let (_, min, max) = ranges.iter().find(|r| r.0 == axis).expect("a range");
+            assert_eq!((low, high), (*min, *max), "{profile} {axis}");
+        }
+        let lines = lines_of(text);
+        let report = gedit_nc::extents::run(&context(profile, lines.len()), &lines).stdout;
+        let report = Json::parse(&report).unwrap();
+        // Extents counts the calls it does not follow and names the first.
+        let theirs = report.get("findings").items().iter().find_map(|f| {
+            (f.get("reason").as_str() == Some("call")).then(|| {
+                let message = f.get("message").as_str().unwrap();
+                let count: usize = message.split(' ').next().unwrap().parse().unwrap();
+                (f.get("line").as_int().unwrap(), count)
+            })
+        });
+        let lines: Vec<i64> = not_drawn(&out)
+            .into_iter()
+            .filter(|(_, reason)| reason == "called-program")
+            .map(|(line, _)| line)
+            .collect();
+        let ours = lines.first().map(|first| (*first, lines.len()));
+        assert_eq!(ours, theirs, "{profile}: {}", report.get("findings").dump());
+    }
+}
+
 #[test]
 fn a_machine_position_is_listed_not_drawn() {
     let out = run(

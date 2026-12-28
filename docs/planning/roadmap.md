@@ -271,7 +271,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 
 The Backplot, from the open points of [its design note](backplot.md#open-points):
 
-- [ ] 5c-22 **Backplot, subprogram calls inside the file** are not followed, as Extents follows them.
+- [x] 5c-22 **Backplot, subprogram calls inside the file** are not followed, as Extents follows them. *Done 2026-12-28:* a call that Extents follows (`M98 P2000` of a program in the file) is drawn from where the caller stands, each time it runs, and the caller goes on from where it ends; each channel knows its own programs. A called program is not drawn again where it stands in the file: the modes there are not those of a call. Listed as before: a repeat count, a program that is missing, written twice or calls another one, a macro with arguments, Klartext, Sinumerik and Okuma calls. At most 300,000 lines are run in calls.
 - [ ] 5c-23 **Backplot, 5-axis kinematics:** a machine setting, so that the assumption behind the tool vectors drawn from angles can go. *Design (2026-12-28):*
   - A machine keeps a block `rotary`, stored beside `motion` and `limits` and like them only in the machine's own values: it does not change how a program is read, so it stays out of the effective key. `MACHINES_VERSION` stays 1. The Backplot command gets it as `context.machine.rotary`.
   - The block is a list of one to three entries, in the order from the workpiece to the tool: `word` (`A`, `B` or `C`), `on` (`table` or `head`) and `about` (the direction the axis turns about at zero, three numbers in the workpiece system, so a swivel axis at 45° is `0 1 1` and an axis that turns the other way has the opposite sign). Example of a table with `A` that carries `C`: `C` table `0 0 1`, then `A` table `1 0 0`.
@@ -533,7 +533,7 @@ Open points, for the design notes:
 
 - **How two programs are matched for the path compare:** by geometry with a tolerance, by the lines the aligned diff pairs, or both.
 - **Time without machine data:** a time needs the machine's Motion data. Where it is not set, there is no colour by time, no time on a card and no time strip, and a note says which value is missing. gEdit never makes a number up.
-- **The limits of the Backplot apply to all five:** one channel at a time, subprogram calls are not followed, and what is not drawn is listed and not guessed.
+- **The limits of the Backplot apply to all five:** one channel at a time, only the subprogram calls that Extents follows (5c-22), and what is not drawn is listed and not guessed.
 - **A tool moving along the path** is not part of this. Animation stays in [Not planned](#not-planned).
 
 Two features of [5i](#5i-backlog-features) come first: the operation cards (5k-03) give an outline by tool beside the outline from keywords in comments (5i-05), and the setup sheet with a picture (5k-05) is the sheet written through a template (5i-06) plus the picture.
