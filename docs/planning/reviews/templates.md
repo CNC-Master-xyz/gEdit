@@ -1,6 +1,6 @@
 # Review: the built-in templates
 
-337 templates, in fourteen sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
+355 templates, in fourteen sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
 
 How to work through it:
 
@@ -18,7 +18,7 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Fanuc mill | 29 |
 | Fanuc lathe (system A) | 25 |
 | Fanuc lathe, system B | 14 |
-| Heidenhain Klartext | 29 |
+| Heidenhain Klartext | 47 |
 | Okuma | 29 |
 | Sinumerik (turning and milling) | 37 |
 | Sinumerik milling program start | 1 |
@@ -29,7 +29,7 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Mazak EIA/ISO, series T | 19 |
 | Heidenhain DIN/ISO | 7 |
 | Fagor CNC 8065/8070 milling | 8 |
-| **Total** | **337** |
+| **Total** | **355** |
 
 ## Fanuc mill
 
@@ -122,7 +122,7 @@ Set `fanuc-lathe-b.json`, 14 templates.
 
 ## Heidenhain Klartext
 
-Set `heidenhain.json`, 29 templates.
+Set `heidenhain.json`, 47 templates, 18 of them added with roadmap 5h-06: `892905-18` is the cycle manual and `892903-18` the Klartext manual of the TNC 640 (2019), `670388-12` and `606420-01` are those of the iTNC 530 (2011, 2010), `1096886-12` is the cycle manual of the TNC 620 (2015).
 
 | Done | Template | What it inserts | Source named in the plan | What to check |
 |---|---|---|---|---|
@@ -155,6 +155,24 @@ Set `heidenhain.json`, 29 templates.
 | [ ] | `subprogram`: Subprogram (LBL, LBL 0) | `LBL`, a comment line, `LBL 0`. | 892903-18 p.246-250 | That it stands behind `M30` or `M2`. |
 | [ ] | `subprogram-call`: Call a subprogram (CALL LBL) | `CALL LBL` with the number. | 892903-18 p.246-250 | The label number range (1 to 999 on an iTNC 530). |
 | [ ] | `repeat`: Repeat a program section (LBL, CALL LBL REP) | `LBL`, a comment line, `CALL LBL … REP`. | 892903-18 p.246-250 | That the section runs once more than `REP` says, and that the infeed is incremental. |
+| [ ] | `rigid-tap-chip-break`: Rigid tapping with chip breaking (cycle 209) | Cycle 209, called with `M99`. Added 2026-12-28 (5h-06). | 892905-18 p.141-144; 670388-12 p.116-118 | That `Q256` is a factor of the pitch; the spindle after the cycle: on again only if `M3` or `M4` was on before (892905-18 p.142-143), always off on an iTNC 530 (670388-12 p.117). |
+| [ ] | `circular-slot`: Circular slot (cycle 254) | Cycle 254, called with `M99`. Added 2026-12-28 (5h-06). | 892905-18 p.191-196, p.254, 257; 670388-12 p.159-163 | `Q367` at 1, 2 or 3 for a point pattern: the manual forbids 0 with cycle 221 only (892905-18 p.192), but with 0 the point does not count at all (892905-18 p.194). The angles `Q376`, `Q248`, `Q378`; `Q439` left empty on an older control; where the tool stands after the cycle. |
+| [ ] | `rectangular-stud`: Rectangular stud (cycle 256) | Cycle 256 up to `Q437`, called with `M99`. Added 2026-12-28 (5h-06). | 892905-18 p.197-201; 670388-12 p.164-167; 1096886-12 p.157-159 | The stock sizes against your blank, larger than the finished ones (the form does not compare them); the free place beside the stud, and `Q437` left empty on an iTNC 530. |
+| [ ] | `circular-stud`: Circular stud (cycle 257) | Cycle 257 up to `Q376`, called with `M99`. Added 2026-12-28 (5h-06). | 892905-18 p.202-205; 670388-12 p.168-171; 1096886-12 p.160-162 | As the rectangular stud. The manual gives two end positions for the cycle, so the text asks for absolute positions behind it. |
+| [ ] | `face-milling-232`: Face milling (cycle 232) | Cycle 232, called with `CYCL CALL`. Added 2026-12-28 (5h-06). | 892905-18 p.399-403; 670388-12 p.271-273 | `Q386` below `Q227` (the form does not compare them); the way from the safe height to the start point beside the face. |
+| [ ] | `contour-pocket`: Contour pocket (cycles 14, 20, 22, 23, 24) | The contour list, its data, roughing, floor and side finishing with one tool, three calls. Added 2026-12-28 (5h-06). | 892905-18 p.266-288, p.305-308; 670388-12 p.198-204 | `Q8` against your corners, `Q9` of cycle 24 (its sign is a way round, not climb or conventional), the island label (not the one of the pocket), the plunging with `Q19` and `ANGLE`. |
+| [ ] | `contour-subprogram`: Contour of a pocket or an island (LBL) | `LBL`, a rectangle with rounded corners, `LBL 0`. Added 2026-12-28 (5h-06). | 892905-18 p.266-272; 892903-18 p.246-250 | `RR` for a pocket and `RL` for an island hold for a contour that runs clockwise. |
+| [ ] | `engraving`: Engraving (cycle 225) | Cycle 225 on a straight line, called with `M99`. Added 2026-12-28 (5h-06). | 892905-18 p.393-398; 670388-12 p.317-319 | The length of the text; that a text with a double quote cannot be refused by the form (the help says so). |
+| [ ] | `pattern-row`: Points in a row (PATTERN DEF ROW) | `PATTERN DEF ROW1 (…)`, `CYCL CALL PAT FMAX`, between two moves to the safe height. Added 2026-12-28 (5h-06). | 892905-18 p.73-83 (the spelling: p.76) | Define the machining cycle first and delete its `M99` line; the height between the points; the angle from 0 to 360 with its plus sign. |
+| [ ] | `pattern-grid`: Points in rows and columns (PATTERN DEF PAT) | The same with `PAT1`. Added 2026-12-28 (5h-06). | 892905-18 p.73-83 (the spelling: p.76-77) | As `pattern-row`; `ROTX` and `ROTY` are written as 0. |
+| [ ] | `pattern-full-circle`: Points on a full circle (PATTERN DEF CIRC) | The same with `CIRC1`; the control works out the angle step. Added 2026-12-28 (5h-06). | 892905-18 p.73-83 (the spelling: p.78) | As `pattern-row`; the angle of the first point. |
+| [ ] | `pattern-points`: Single points (PATTERN DEF POS) | The same with `POS1` to `POS3`. Added 2026-12-28 (5h-06). | 892905-18 p.73-83 (the spelling: p.75) | As `pattern-row`. |
+| [ ] | `contour`: Contour with approach and departure (APPR, DEP) | A rectangle once around with `APPR LCT`, `RND`, `CHF`, `CR` and `DEP LCT`. Added 2026-12-28 (5h-06). | 892903-18 p.141-160 | The start point farther away than the tool radius and the arc; the way to the arc runs with the feed of `APPR`. |
+| [ ] | `tool-tip-control`: Tool tip control for 5 axes (FUNCTION TCPM) | Safe height, `FUNCTION TCPM`, a comment line, safe height, `FUNCTION RESET TCPM`. Added 2026-12-28 (5h-06). | 892903-18 p.449-455; 606420-01 p.469-470 | Start and end with the rotary axes at 0. `AXIS POS` or `AXIS SPAT` as your post writes it. Ball cutters only on an iTNC 530 (606420-01 p.469), for face milling on a TNC 640 (892903-18 p.449). |
+| [ ] | `tool-tip-control-m128`: Tool tip control for 5 axes, older (M128, M129) | The same with `M128` and `M129`; `F` only when filled in. Added 2026-12-28 (5h-06). | 892903-18 p.444-446; 606420-01 p.478-480 | Start and end with the rotary axes at 0; ball cutters only, tool length to the centre of the ball (892903-18 p.444). The feed behind `M128`. |
+| [ ] | `dwell`: Dwell (cycle 9) | `CYCL DEF 9.0` and `9.1`. Added 2026-12-28 (5h-06). | 892905-18 p.367 | Nothing but the time. |
+| [ ] | `tolerance`: Tolerance for fast contours (cycle 32) | `CYCL DEF 32.0` to `32.2` with `T`, `HSC-MODE`, `TA`. Added 2026-12-28 (5h-06). | 892905-18 p.370-373; 670388-12 p.315-316 | The value in an inch program (0.05 mm is about 0.002 in); the values your builder or CAM supplier gives. |
+| [ ] | `tolerance-off`: Tolerance back to the setting of the machine (cycle 32) | The same three lines with 0. Added 2026-12-28 (5h-06). | 892905-18 p.372-373 | Proved for the TNC 640 only: what 0 does on your control. |
 
 ## Okuma
 

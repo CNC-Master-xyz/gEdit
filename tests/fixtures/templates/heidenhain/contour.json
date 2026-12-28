@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "contour",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 L X-20 Y-20 R0 FMAX\n6 L Z+2 R0 FMAX\n7 L Z-5 R0 F200\n8 APPR LCT X+10 Y+10 R10 RL F500\n9 L X+10 Y+70\n10 RND R8\n11 L X+90 Y+70\n12 CHF 5\n13 L X+90 Y+20\n14 CR X+80 Y+10 R10 DR-\n15 L X+10 Y+10\n16 DEP LCT X-20 Y-20 R10 F500\n17 L Z+100 R0 FMAX"
+}

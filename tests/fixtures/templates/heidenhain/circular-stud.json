@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "circular-stud",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 257 CIRCULAR STUD ~\n    Q223=50 ;FINISHED DIAMETER ~\n    Q222=64 ;STOCK DIAMETER ~\n    Q368=0 ;SIDE ALLOWANCE ~\n    Q207=500 ;MILLING FEED ~\n    Q351=+1 ;CLIMB OR CONVENTIONAL ~\n    Q201=-10 ;DEPTH ~\n    Q202=5 ;INFEED ~\n    Q206=150 ;PLUNGE FEED ~\n    Q200=2 ;CLEARANCE ~\n    Q203=0 ;SURFACE ~\n    Q204=50 ;2ND CLEARANCE ~\n    Q370=1 ;PATH OVERLAP ~\n    Q376=-1 ;APPROACH ANGLE\n6 L X+50 Y+50 R0 FMAX M99"
+}

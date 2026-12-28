@@ -1168,12 +1168,15 @@ A script of yours that lists dialects in `profiles` needs `heidenhain-iso` added
 
 ### Code help and cycles
 
-gEdit knows about 423 codes and 105 addresses for this dialect. The 36 cycles that
+gEdit knows about 423 codes and 106 addresses for this dialect. The 47 cycles that
 Klartext also has (from `G200` on with the same number, the contour cycles 20 to 25 as `G120`
 to `G125`) have the same words as there, each checked against a manual page of its cycle.
 The turning, dressing and grinding cycles (`G800` to `G1033`) have their words from the cycle manual of the
-TNC 640. 61 entries, mostly probing, have a name and one sentence only: gEdit has no help for their
-words yet. 10 entries are not checked and the hover leaves
+TNC 640, and so have the contour cycles (`G271` to `G276`), the gears (`G285` to `G287`), turning by
+interpolation (`G291`, `G292`), the probing cycles (`G400` to `G485`, `G1410` to `G1420`) and the camera cycles
+`G600` and `G601`: what they set, and which word decides when a datum becomes active. Two of the probing
+cycles are in other manuals: `G440` in one of the iTNC 530, `G485` in the measuring cycle manual of the
+TNC 640. 10 entries are not checked and the hover leaves
 them out, `D25` and `FMAXT` among them. Every entry is marked *review pending*. Where a code
 differs between the control generations, one help text covers them.
 
@@ -1182,10 +1185,9 @@ first line followed by one `Q` line each. gEdit reads all three as one block for
 the inspector and the tool list. **Edit Cycle** changes values that are written; it does not
 add or remove a parameter and does not insert a new cycle in this dialect yet, because the
 manuals do not say how a file writes such a definition. The point patterns (`G220`, `G221`,
-`G224`), the contour data `G120` and `G270` and `G247` have a form too. `G418` has none yet, because
-gEdit does not know its words. Where a comment, heading or blank line stands between two value
-lines, or a `~` is missing, gEdit reads the cycle only up to there, so Edit Cycle refuses and
-names the line.
+`G224`), the contour data (`G120`, `G270`, `G271`), the gear data `G285`, `G247`, `G800` and the probing
+cycles have a form too. Where a comment, heading or blank line stands between two value lines, or a
+`~` is missing, gEdit reads the cycle only up to there, so Edit Cycle refuses and names the line.
 
 There are seven **templates**, for drilling, reaming, tapping and bore milling (`G200`, `G201`, `G203`,
 `G205` to `G208`). Each writes the definition as one block on one line, as the manual of the TNC 426
