@@ -308,6 +308,7 @@ fn skip_mark(tokens: &[Token], from: usize) -> Option<usize> {
 /// assignment needs a block of its own (Sinumerik 840D/810D, job planning 2006, p. 32; Fanuc
 /// B-63534EN p. 437 calls the block with the `=` a macro statement), so no command changes them.
 pub fn behind_assignment(tokens: &[Token]) -> Vec<usize> {
+    let is_equal = |at: usize| tokens.get(at).is_some_and(|token| token.text.trim() == "=");
     let mut out = Vec::new();
     let mut variable = false;
     let mut assigned = false;
@@ -317,7 +318,8 @@ pub fn behind_assignment(tokens: &[Token]) -> Vec<usize> {
         match token.kind {
             Kind::Whitespace | Kind::Comment => continue,
             Kind::Continuation => (assigned, behind) = (false, false),
-            Kind::Operator if variable && token.text.trim() == "=" => {
+            // (`R1==5` compares.)
+            Kind::Operator if variable && token.text.trim() == "=" && !is_equal(at + 1) => {
                 assigned = true;
                 skips = skip_mark(tokens, at + 1);
             }
@@ -428,6 +430,22 @@ mod tests {
             .flat_map(|token| swallowed(token, names.as_ref()))
             .map(|word| format!("{} {}", word.address, word.text))
             .collect()
+    }
+
+    /// `R1==5` compares and sets nothing, so what stands behind it is read (5b-85).
+    #[test]
+    fn a_comparison_sets_no_variable() {
+        for (id, line, want) in [
+            ("sinumerik", "R1=5 S600", 1),
+            ("sinumerik", "IF R1==5 S600", 0),
+            ("sinumerik", "WHEN R1==5 DO S600", 0),
+            ("fanuc-gcode", "#1=5 S600", 1),
+            ("fanuc-gcode", "S600 #1=5", 0),
+        ] {
+            let chars: Vec<char> = line.chars().collect();
+            let (tokens, _) = tokenize_chars(&chars, &dialect(id), None);
+            assert_eq!(behind_assignment(&tokens).len(), want, "{line}");
+        }
     }
 
     /// 5d-67: every word that a value the tokenizer cannot cut runs into, and no part of a formula.
