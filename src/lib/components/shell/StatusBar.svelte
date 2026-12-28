@@ -15,6 +15,7 @@
   shifts a stable item.
 -->
 <script lang="ts">
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { status } from '$lib/app/status';
   import { statusItems } from '$lib/app/registry/statusItems';
   import { t } from '$lib/i18n';
@@ -38,10 +39,14 @@
         <span
           class="message"
           class:error={$message.error}
+          class:warning={$message.warning}
           role={$message.error ? 'alert' : 'status'}
           title={$message.detail ?? $message.text}
           data-testid="status-message"
-          data-error={$message.error ? '1' : '0'}>{$message.text}</span
+          data-error={$message.error ? '1' : '0'}
+          data-warning={$message.warning ? '1' : '0'}>{#if $message.warning}<span class="message-icon" role="img" aria-label={t('shell.warning')}
+              ><TriangleAlert size={12} /></span
+            >{/if}{$message.text}</span
         >
         {#if $message.action}
           {@const action = $message.action}
@@ -121,6 +126,20 @@
   }
   .message-action:hover {
     background-color: var(--status-hover);
+  }
+  /* A warning: a frame and a sign, so that it is told apart from a plain message and from
+     the filled red of an error without its colour. */
+  .message.warning {
+    padding: 0 6px;
+    border: 1px solid var(--warning);
+    border-radius: 2px;
+    opacity: 1;
+  }
+  .message-icon {
+    display: inline-block;
+    margin-right: 4px;
+    color: var(--warning);
+    vertical-align: -2px;
   }
   .message.error {
     padding: 0 6px;

@@ -179,6 +179,17 @@ export const commands: CommandRegistry = {
     }
   },
 
+  isPressed(id: string): boolean | undefined {
+    const def = defs.get(id);
+    if (!def?.pressed) return undefined;
+    try {
+      return def.pressed(currentContext());
+    } catch (err) {
+      console.error(`command "${id}": pressed() failed`, err);
+      return false;
+    }
+  },
+
   async run(id: string, arg?: unknown): Promise<boolean> {
     const def = defs.get(id);
     if (!def) {

@@ -150,7 +150,7 @@ function harness(
   const status: StatusService = {
     current: { subscribe: () => () => {} },
     show(text, opts) {
-      messages.push(`${opts?.error === true ? '!' : ''}${text}`);
+      messages.push(`${opts?.error === true ? '!' : opts?.warning === true ? '~' : ''}${text}`);
     },
     clear() {},
   };
@@ -633,7 +633,7 @@ describe('a copy where the two programs are in different modes (review NC-6)', (
     h.mount(cursor);
     return h;
   }
-  const warning = (original: string, modified: string) => `!${t('compare.modesDiffer', { original, modified })}`;
+  const warning = (original: string, modified: string) => `~${t('compare.modesDiffer', { original, modified })}`;
 
   // Line 3 is incremental on the left and absolute on the right; line 4 differs in F.
   const INC = ['O1000', 'N10 G90 G54 G17', 'N20 G91', 'N30 G1 X10. F1200', 'N40 M30'].join('\n');
@@ -718,8 +718,8 @@ describe('a copy that changes the modes of the lines below it (the owner, 2026-1
     h.mount(cursor);
     return h;
   }
-  const front = (original: string, modified: string) => `!${t('compare.modesDiffer', { original, modified })}`;
-  const end = (before: string, after: string) => `!${t('compare.modesChangeBelow', { before, after })}`;
+  const front = (original: string, modified: string) => `~${t('compare.modesDiffer', { original, modified })}`;
+  const end = (before: string, after: string) => `~${t('compare.modesChangeBelow', { before, after })}`;
   const join = (lines: string[]) => lines.join('\n');
 
   // Lines 3 and 4 differ: the original's block ends in G91, the document's in G90.
@@ -756,7 +756,7 @@ describe('a copy that changes the modes of the lines below it (the owner, 2026-1
     expect(await h.service.copyChange('toModified')).toBe(true);
     expect(h.models.modified.getValue()).toBe(m.replace('F200', 'F100').replace('G21', 'G20'));
     expect(h.messages).toEqual([
-      `!${t('compare.modesDifferAndChange', { original: 'G91', modified: 'G90', before: 'mm', after: 'inch' })}`,
+      `~${t('compare.modesDifferAndChange', { original: 'G91', modified: 'G90', before: 'mm', after: 'inch' })}`,
     ]);
   });
 

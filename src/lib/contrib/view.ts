@@ -31,6 +31,7 @@ export default {
       icon: LayoutList,
       global: true,
       enabled: () => hasPanels('left'),
+      pressed: () => hasPanels('left') && get(layout.state).left.visible,
       run: () => layout.toggle('left'),
     },
     {
@@ -40,6 +41,7 @@ export default {
       icon: PanelBottom,
       global: true,
       enabled: () => hasPanels('bottom'),
+      pressed: () => hasPanels('bottom') && get(layout.state).bottom.visible,
       run: () => layout.toggle('bottom'),
     },
     {

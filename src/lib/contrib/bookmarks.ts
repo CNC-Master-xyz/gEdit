@@ -43,7 +43,7 @@ import { bookmarks } from '$lib/monaco/bookmarks';
 import { editor } from '$lib/monaco/editorService';
 import { getMonaco } from '$lib/monaco/setup';
 import { docs } from '$lib/stores/documents';
-import { layout } from '$lib/stores/layout';
+import { layout, panelOnShow } from '$lib/stores/layout';
 import { pages } from '$lib/stores/pages';
 import { t } from '$lib/i18n';
 import type { CommandContext, Contribution, Disposable, DocId, Msg } from '$lib/app/types';
@@ -289,6 +289,7 @@ export default {
       category: 'bookmarks.category',
       icon: PanelLeft,
       global: true,
+      pressed: () => panelOnShow(BOOKMARKS_PANEL_ID),
       run: () => toggleBookmarksPanel(),
     },
   ],

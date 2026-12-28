@@ -147,6 +147,7 @@ async function restoreThem(entries: RecoveryEntry[]): Promise<void> {
   // what it asks for (Save As under another name) is not done in four seconds.
   const names = [...new Set(taken.map((path) => baseName(path)))].join(', ');
   status.show(`${restored} ${t('recovery.pathTaken', { count: taken.length, names })}`, {
+    warning: true,
     sticky: true,
   });
 }
