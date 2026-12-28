@@ -2145,25 +2145,26 @@ fn a_selection_behind_a_call_on_a_pattern_is_refused() {
     }
 }
 
+fn broken_point_program(pattern: [&'static str; 2]) -> Vec<&'static str> {
+    let mut lines = vec!["BEGIN PGM T MM", "TOOL CALL 5 Z S3000 F200"];
+    lines.extend(["L Z+100 R0 FMAX M3", "L X+5 Y+2 R0 FMAX"]);
+    lines.extend(pattern);
+    lines.extend(["L X+50 F100", "L X+50 Y+40", "L Z+100 R0 FMAX"]);
+    lines.extend(["M30", "END PGM T MM"]);
+    lines
+}
+
 /// A point that goes on in the next line (`POS2 (X+15 ~`, `Y+3)`) is no place of the tool either:
 /// what starts behind the pattern starts where the tool stood in front of it.
 #[test]
 fn a_point_broken_over_two_lines_is_no_start_of_a_selection() {
-    let program = |pattern: [&str; 2]| {
-        let mut lines = vec!["BEGIN PGM T MM", "TOOL CALL 5 Z S3000 F200"];
-        lines.extend(["L Z+100 R0 FMAX M3", "L X+5 Y+2 R0 FMAX"]);
-        lines.extend(pattern);
-        lines.extend(["L X+50 F100", "L X+50 Y+40", "L Z+100 R0 FMAX"]);
-        lines.extend(["M30", "END PGM T MM"]);
-        lines
-    };
-    let plain = program(["; one", "; two"]);
+    let plain = broken_point_program(["; one", "; two"]);
     for pattern in [
         ["PATTERN DEF POS1 (X+25 Y+33.5 ) POS2 (X+15 ~", "Y+3 )"],
         ["PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 ~", "Y+3)"],
         ["PATTERN DEF POS1 (X+25 Y+33.5 ) POS2 (X+15 ~", "Y+3 Z+0 )"],
     ] {
-        let program = program(pattern);
+        let program = broken_point_program(pattern);
         let extents = run("extents", KLARTEXT, &[], &program, None);
         assert_eq!(ranges(&extents), ["X 5 50", "Y 2 40", "Z 100 100"]);
         for (command, param) in [
