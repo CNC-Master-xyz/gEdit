@@ -1,0 +1,413 @@
+//! Rules of Check Program over several dialects: each a case it once missed or reported wrongly.
+//!
+//! The context is the resolved profile, code database and machine of the dialect, as the app
+//! hands them over. The manual pages stand in the comments of the rule in `program_checks.rs`.
+
+use std::path::PathBuf;
+
+use gedit_nc::commands;
+use gedit_nc::json::{Json, Obj};
+
+const KLARTEXT: &str = "heidenhain-klartext";
+const DIN_ISO: &str = "heidenhain-iso";
+const OKUMA_MILL: &str = "okuma-osp-mill";
+
+fn load(path: &str) -> Json {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let text = std::fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+    Json::parse(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+fn json(text: &str) -> Json {
+    Json::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))
+}
+
+/// `json` with `value` at `key`.
+fn with(json: &Json, key: &str, value: Json) -> Json {
+    let mut out: Obj = json.as_obj().cloned().expect("an object");
+    out.insert(key, value);
+    Json::Obj(out)
+}
+
+/// The control a program is checked for: the shipped profile and code data, and the machine.
+struct Control {
+    dialect: &'static str,
+    profile: Json,
+    codes: Json,
+    machine: Json,
+}
+
+/// One finding: `line checkId severity`, and its message.
+type Finding = (String, String);
+
+impl Control {
+    fn new(dialect: &'static str, preset: &str) -> Control {
+        let effective = load(&format!(
+            "tests/fixtures/resolved/effective/{dialect}/{preset}.json"
+        ));
+        let codes = effective.get("codes").as_str().expect("a code database");
+        let codes = load(&format!("tests/fixtures/resolved/codes/{codes}.json"));
+        Control {
+            dialect,
+            profile: effective.get("profile").clone(),
+            codes: codes.get("codes").clone(),
+            machine: effective.get("machine").clone(),
+        }
+    }
+
+    /// The machine of the preset, set by the user, with the steps of a point-less feed.
+    fn own_machine(mut self, feeds: &str) -> Control {
+        let params = self.machine.get("params").clone();
+        let input = with(params.get("numberInput"), "classes", json(feeds));
+        self.machine = with(&self.machine, "params", with(&params, "numberInput", input));
+        let source = with(
+            self.machine.get("source"),
+            "numberInput",
+            Json::from("machine"),
+        );
+        self.machine = with(&self.machine, "source", source);
+        self.machine = with(&self.machine, "name", Json::from("Mill 1"));
+        self
+    }
+
+    fn answer(&self, program: &[&str], selection: Option<(usize, usize)>) -> Json {
+        let mut context = json(
+            r#"{"contract": 2, "params": {}, "cursor": {"line": 1, "column": 1},
+                "document": {"path": null, "name": "input", "encoding": "utf-8",
+                             "hasBom": false, "lineEnding": "lf", "modified": false}}"#,
+        );
+        let document = with(
+            context.get("document"),
+            "profile",
+            Json::from(self.dialect),
+        );
+        context = with(&context, "document", document);
+        let (from, to) = selection.unwrap_or((1, program.len()));
+        let mut input = json(r#"{"scope": "document"}"#);
+        if selection.is_some() {
+            input = with(&input, "scope", Json::from("selection"));
+            let above = program[..from - 1].iter().map(|l| Json::from(*l)).collect();
+            input = with(&input, "precedingLines", Json::Arr(above));
+        }
+        input = with(&input, "startLine", Json::Int(from as i64));
+        input = with(&input, "endLine", Json::Int(to as i64));
+        context = with(&context, "input", input);
+        context = with(&context, "profile", self.profile.clone());
+        context = with(&context, "codes", self.codes.clone());
+        context = with(&context, "machine", self.machine.clone());
+        let lines: Vec<String> = program[from - 1..to].iter().map(|l| l.to_string()).collect();
+        let outcome = commands::run("program_checks", &context, &lines).expect("a command");
+        assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
+        json(&outcome.stdout)
+    }
+
+    /// The findings of `check` in `program`.
+    fn found(&self, check: &str, program: &[&str]) -> Vec<Finding> {
+        findings(&self.answer(program, None), check)
+    }
+
+    /// `line severity` of the findings of `check` in the lines `body` of a whole program that
+    /// calls a tool, starts the spindle and ends; the first line of `body` is 1.
+    fn in_body(&self, check: &str, body: &[&str]) -> Vec<String> {
+        let numbered: Vec<String> = if self.dialect == KLARTEXT {
+            let head = ["0 BEGIN PGM T MM", "1 TOOL CALL 5 Z S1000", "2 L Z+100 FMAX M3"];
+            let head = head.iter().map(|l| l.to_string());
+            let lines = body.iter().map(|l| match l.strip_prefix('Q') {
+                Some(_) => format!("  {l}"),
+                None => format!("9 {l}"),
+            });
+            let end = ["99 END PGM T MM".to_string()];
+            head.chain(lines).chain(end).collect()
+        } else {
+            let head = ["%T G71 *", "N10 T5 G17 S1000 *", "N20 G00 G90 Z+100 M3 *"];
+            let head = head.iter().map(|l| l.to_string());
+            let lines = body.iter().map(|l| format!("N90 {l} *"));
+            let end = ["N99999999 %T G71 *".to_string()];
+            head.chain(lines).chain(end).collect()
+        };
+        let program: Vec<&str> = numbered.iter().map(String::as_str).collect();
+        let answer = self.answer(&program, None);
+        let rows = answer.get("rows").items().iter();
+        rows.filter(|row| row.get("checkId").as_str() == Some(check))
+            .map(|row| {
+                format!(
+                    "{} {}",
+                    row.get("line").as_int().expect("a line") - 3,
+                    row.get("severity").as_str().unwrap_or("")
+                )
+            })
+            .collect()
+    }
+}
+
+fn findings(answer: &Json, check: &str) -> Vec<Finding> {
+    let rows = answer.get("rows").items().iter();
+    let text = |row: &Json, key: &str| row.get(key).as_str().unwrap_or("").to_string();
+    rows.filter(|row| row.get("checkId").as_str() == Some(check))
+        .map(|row| {
+            (
+                format!("{} {}", row.get("line").dump(), text(row, "severity")),
+                text(row, "message"),
+            )
+        })
+        .collect()
+}
+
+const NONE: [&str; 0] = [];
+
+// -- the last block of a Klartext program (5d-32) ---------------------------------
+
+const CUT_SHORT: [&str; 6] = [
+    "0 BEGIN PGM PART MM",
+    "1 TOOL CALL 5 Z S1000",
+    "2 L X+1 FMAX M30",
+    "3 LBL 1",
+    "4 L X+2 FMAX",
+    "5 LBL 0",
+];
+
+#[test]
+fn a_klartext_program_with_m30_and_no_end_pgm_gets_a_warning() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let found = klartext.found("programFrame", &CUT_SHORT);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, "6 warning");
+    assert!(
+        found[0].1.contains(
+            "the last block of the program 0 BEGIN PGM PART MM (line 1) is missing: END PGM with its name"
+        ),
+        "{found:?}"
+    );
+    // The subprograms behind M30 are no code after the end.
+    let whole = [&CUT_SHORT[..], &["6 END PGM PART MM"]].concat();
+    assert_eq!(klartext.found("programFrame", &whole), []);
+    // DIN/ISO says it with its own last block, as before.
+    let found = Control::new(DIN_ISO, "defaults").found("programFrame", &["%P G71 *", "N10 M30 *"]);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].1.contains("the block that repeats its name"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_part_of_a_klartext_program_gets_no_warning_for_its_end() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    // No BEGIN PGM: a part of a program.
+    assert_eq!(klartext.found("programFrame", &CUT_SHORT[1..]), []);
+    // A selection, also from the first line.
+    for selection in [(1, 3), (2, 6)] {
+        let answer = klartext.answer(&CUT_SHORT, Some(selection));
+        assert_eq!(findings(&answer, "programFrame"), [], "{selection:?}");
+    }
+}
+
+// -- a feed without a point on the machine (5c-20) --------------------------------
+
+/// The steps of the choice "Point-less feeds": 0.001 mm/min and 0.001 mm per revolution.
+const FINE_FEEDS: &str = r#"{"feedPerMin": {"mode": "increment", "increment": "0.001"},
+                             "feedPerRev": {"mode": "increment", "increment": "0.001"}}"#;
+
+#[test]
+fn the_reading_of_a_feed_without_a_point_is_the_choice_of_the_machine() {
+    let program = [
+        "G90 G21 G17 G94",
+        "G01 X1. F200",
+        "G01 X2. F200.",
+        "G95",
+        "G01 X3. F250",
+        "G04 X2.",
+        "M30",
+    ];
+    let own = Control::new("fanuc-gcode", "preset-is-b").own_machine(FINE_FEEDS);
+    let row = |at: &str, text: &str| (at.to_string(), text.to_string());
+    assert_eq!(
+        own.found("machineReading", &program),
+        [
+            row(
+                "2 info",
+                "F200: 0.200 mm/min on machine 'Mill 1'; F200. would be 200 mm/min"
+            ),
+            row(
+                "5 info",
+                "F250: 0.250 mm/rev on machine 'Mill 1'; F250. would be 250 mm/rev"
+            ),
+        ]
+    );
+    // Steps of 1 mm/min read F200 as F200., so there is nothing to say.
+    let whole = Control::new("fanuc-gcode", "preset-is-b").own_machine(
+        r#"{"feedPerMin": {"mode": "increment", "increment": "1"},
+            "feedPerRev": {"mode": "increment", "increment": "0.001"}}"#,
+    );
+    let lines: Vec<String> = whole
+        .found("machineReading", &program)
+        .into_iter()
+        .map(|(at, _)| at)
+        .collect();
+    assert_eq!(lines, ["5 info"]);
+    // Without a machine gEdit assumes no steps for a feed and lists no reading of one.
+    let none = Control::new("fanuc-gcode", "defaults").found("machineReading", &program);
+    assert_eq!(none, []);
+}
+
+#[test]
+fn a_thread_lead_is_no_feed_per_minute() {
+    // `F` of a thread is a lead, whatever feed mode is in force.
+    let own = Control::new("fanuc-lathe", "preset-is-b").own_machine(FINE_FEEDS);
+    let program = ["G98 G97 S500 M03", "G00 X50. Z5.", "G92 X40. Z-20. F200", "M30"];
+    assert_eq!(own.found("machineReading", &program), []);
+}
+
+#[test]
+fn as_written_does_not_hold_for_a_feed_that_is_counted_in_steps() {
+    let message = |feeds: &str| {
+        let own = Control::new("haas", "preset-setting-162-on").own_machine(feeds);
+        let answer = own.answer(&["G01 X1. F200", "M30"], None);
+        answer.get("message").as_str().unwrap_or("").to_string()
+    };
+    assert!(
+        message(FINE_FEEDS).contains(
+            "every number is read as written, but a feed without a point is counted in steps."
+        ),
+        "{}",
+        message(FINE_FEEDS)
+    );
+    let whole = r#"{"feedPerMin": {"mode": "increment", "increment": "1"}}"#;
+    assert!(message(whole).ends_with("every number is read as written."));
+}
+
+// -- two tool numbers in one block, Okuma machining centre (5d-06) -----------------
+
+#[test]
+fn an_okuma_mill_takes_the_last_of_two_tool_words() {
+    let mill = Control::new(OKUMA_MILL, "preset-okuma-1mm");
+    let found = |block: &str| mill.found("blockWords", &["G15 H1", block, "M30"]);
+    let takes = "2 tool numbers in one block; the control takes the last one (T2) and ignores T1";
+    let change = "; the tool change brings T2 into the spindle";
+    for block in ["T1 M6 T2", "T1 T2 M6", "M6 T1 T2", "T01 M06 T02"] {
+        assert_eq!(
+            found(block),
+            [("2 warning".to_string(), format!("{block}: {takes}{change}"))]
+        );
+    }
+    assert_eq!(
+        found("T1 T2"),
+        [("2 warning".to_string(), format!("T1 T2: {takes}"))]
+    );
+    assert_eq!(
+        found("T1 T2 T3 M6")[0].1,
+        "T1 T2 T3 M6: 3 tool numbers in one block; the control takes the last one (T3) and ignores T1 and T2; the tool change brings T3 into the spindle"
+    );
+    // One number, the same number twice, a number gEdit cannot read.
+    for block in ["T1 M6", "T1 T01 M6", "T1 T1", "T=V1 M6 T2", "T1 M6 T=V1", "CALL O100 T1 T2"] {
+        assert_eq!(found(block), [], "{block}");
+    }
+    // The control has no such rule elsewhere: `T1 T2 M6` changes to T1 and prepares T2.
+    let fanuc = Control::new("fanuc-gcode", "defaults");
+    assert_eq!(fanuc.found("blockWords", &["T1 T2 M6", "M30"]), []);
+    assert_eq!(
+        fanuc.found("blockWords", &["T1 T2", "M30"])[0].0,
+        "1 error"
+    );
+}
+
+// -- a tool call while M128 is on (5d-36) ------------------------------------------
+
+const REFUSED: &str = "stateConflicts";
+
+#[test]
+fn a_tool_call_under_m128_gets_a_warning() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    for call in [
+        "TOOL CALL 6 Z S2000",
+        "TOOL CALL Q5 Z S2000",
+        "TOOL CALL QS5 Z",
+        "TOOL CALL \"MILL_10\" Z",
+    ] {
+        assert_eq!(
+            klartext.in_body(REFUSED, &["L X+1 F100 M128", call]),
+            ["2 warning"],
+            "{call}"
+        );
+    }
+    let iso = Control::new(DIN_ISO, "defaults");
+    for call in ["T6 G17 S2000", "TQ5 G17", "T\"MILL_10\" G17"] {
+        assert_eq!(
+            iso.in_body(REFUSED, &["G01 X+1 F100 M128", call]),
+            ["2 warning"],
+            "{call}"
+        );
+    }
+    let tcpm = "FUNCTION TCPM F TCP AXIS POS PATHCTRL AXIS";
+    let off = "FUNCTION RESET TCPM";
+    for control in [&klartext, &iso] {
+        let call = if control.dialect == KLARTEXT { "TOOL CALL 6 Z" } else { "T6 G17" };
+        assert_eq!(control.in_body(REFUSED, &[tcpm, call]), ["2 warning"]);
+        assert_eq!(control.in_body(REFUSED, &[tcpm, off, call]), NONE);
+        assert_eq!(control.in_body(REFUSED, &["M128", "M129", call]), NONE);
+    }
+    let found = klartext.found(
+        REFUSED,
+        &["0 BEGIN PGM T MM", "1 M128", "2 TOOL CALL 6 Z", "3 END PGM T MM"],
+    );
+    assert_eq!(
+        found,
+        [(
+            "3 warning".to_string(),
+            "2 TOOL CALL 6 Z: the control refuses a tool call while tool centre point control is on (M128, line 2); switch it off with M129 before the tool call".to_string()
+        )]
+    );
+}
+
+#[test]
+fn a_speed_or_an_allowance_under_m128_is_no_tool_call() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    for call in [
+        "TOOL CALL S3000",
+        "TOOL CALL DL+0.1 DR-0.05",
+        "TOOL CALL Z S3000",
+        "TOOL DEF 7",
+    ] {
+        assert_eq!(klartext.in_body(REFUSED, &["M128", call]), NONE, "{call}");
+    }
+    let iso = Control::new(DIN_ISO, "defaults");
+    for call in ["S3000", "G99 T7 L+0 R+5", "G51 T7"] {
+        assert_eq!(iso.in_body(REFUSED, &["M128", call]), NONE, "{call}");
+    }
+}
+
+/// Behind each of these the state of `M128` is not certain: a called part or an unknown code may
+/// switch it off, and a label may be reached by a jump from where it is off.
+#[test]
+fn where_the_state_of_m128_is_not_certain_nothing_is_said() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let call = "TOOL CALL 6 Z";
+    for between in [
+        &["CALL LBL 3"][..],
+        &["CALL PGM CHANGE"],
+        &["CYCL DEF 392 POSITION"],
+        &["L X+1 M777"],
+        &["CYCL DEF 12.0 PGM CALL"],
+        &["FN 9: IF +Q1 EQU +1 GOTO LBL 5"],
+        &["L Z+100 FMAX M30", "LBL 7"],
+    ] {
+        let body = [&["M128"][..], between, &[call]].concat();
+        assert_eq!(klartext.in_body(REFUSED, &body), NONE, "{between:?}");
+    }
+    // Switched on in a branch only.
+    let branch = ["FN 9: IF +Q1 EQU +1 GOTO LBL 5", "M128", "LBL 5", call];
+    assert_eq!(klartext.in_body(REFUSED, &branch), NONE);
+    // The way through the program without a jump is certain.
+    let label = ["M128", "LBL 5", "CYCL DEF 200 DRILLING ~", "Q200=2", "CYCL CALL", call];
+    assert_eq!(klartext.in_body(REFUSED, &label), ["6 warning"]);
+
+    let iso = Control::new(DIN_ISO, "defaults");
+    // No page gives the order of T and M in one block.
+    for block in ["T6 G17 S2000 M129", "T6 G17 S2000 M128"] {
+        assert_eq!(iso.in_body(REFUSED, &["M128", block]), NONE, "{block}");
+    }
+    for between in ["L3,0", "%CHANGE", "G392 Q1=2", "D09 P01 +Q1 P02 +0 P03 4", "G01 X+1 M777"] {
+        let body = ["M128", between, "T6 G17"];
+        assert_eq!(iso.in_body(REFUSED, &body), NONE, "{between}");
+    }
+}
