@@ -369,6 +369,8 @@ Dialect `fagor-8065` ([D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26); [t
 - [ ] 5d-54 **Mixed Sinumerik programs, what only shows the program:** the tool list, the program map, hover and completion read the ISO part as Siemens code. The guide says what is wrong ([dialects.md](../user/dialects.md#sinumerik-in-iso-mode)).
 - [ ] 5d-55 **A Sinumerik program that starts in ISO mode without a `G291`** and shows no mark of it above its first `G290` is read as Siemens code there: nothing in the text tells it from a Siemens program with a `G290`. A setting of the machine ("starts in ISO mode") would. The guide names the marks and says what is not recognised.
 - [ ] 5d-56 **Compare and an ISO part:** with comments or block numbers ignored, two different programs can look equal (`(A ; B) Y5.` and `(A ; B) Y7.`). Review mode says so in a note; it does not read the comments of the ISO part.
+- [ ] 5d-59 **A Sinumerik tape start `%MPF100`** (found with 5d-40): the program map shows no program for it. And a Fagor program with that name and no `*` in its first line opens as Sinumerik, unless the user or the machine says Fagor.
+- [ ] 5d-60 **Find in Folder, words of Heidenhain DIN/ISO** (found with 5d-39): with "each file with its own dialect" the first profile of the list decides what is a word, so `%NAME` and `P02 -10` are refused when that profile is Fanuc. In both searches `L4,3` itself is "not a word", and a call with a path (`%TNC:\DIR\NAME.I`) counts as another name than `%NAME`.
 
 ### 5e Speed
 
