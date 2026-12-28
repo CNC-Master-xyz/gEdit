@@ -910,7 +910,8 @@ fn an_open_data_entry_of_a_called_program_is_named_where_the_value_is_in_force()
         ("operand", Json::from("0.5")),
         ("addresses", Json::Arr(vec![Json::from("F")])),
     ];
-    let runs: [(&str, &[(&str, Json)], &str); 3] = [
+    type Run<'r> = (&'r str, &'r [(&'r str, Json)], &'r str);
+    let runs: [Run; 3] = [
         ("scale_speed", std::slice::from_ref(&half), "S500"),
         ("scale_feed", std::slice::from_ref(&half), "F500."),
         ("address_arithmetic", &times, "F500."),
