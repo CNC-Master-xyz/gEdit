@@ -195,8 +195,7 @@ describe('moves', () => {
     for (const code of ['G2', 'G3']) {
       const { params, sets, group, modal } = lookupCode(DBS.fanuc, code)!;
       expect(entry(code), code).toMatchObject({ sets, group, modal });
-      // 5h-06: the spiral words L and Q of a Fanuc 30i-B are no words of this control.
-      expect(entry(code).params?.filter((p) => p.address !== 'L'), code).toEqual(params?.filter((p) => p.address !== 'L' && p.address !== 'Q'));
+      expect(entry(code).params?.filter((p) => p.address !== 'L'), code).toEqual(params);
       // Not a length and not the arc radius (`declared_radius` in path.rs): L6 would read as 0.006 mm.
       expect(param(code, 'L'), code).toMatchObject({ min: 1, unit: 'count', position: 'none', arcCount: 'repeat' });
       expect(param(code, 'L')?.lengthAlong, code).toBeUndefined();

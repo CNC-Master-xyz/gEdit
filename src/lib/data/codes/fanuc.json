@@ -127,23 +127,21 @@
       "code": "G2",
       "group": "motion",
       "modal": true,
-      "frame": "close",
       "sets": { "motion": "feed", "path": "arc", "arcDirection": "cw" },
       "review": "pending",
       "label": "Circular move, clockwise",
-      "description": "Arc to the target in the active plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. R is a size in the plane: a move or a turn keeps it, a scale would have to change it. On a 30i-B, by option, L or Q makes it a spiral, in the plane or down a cone: the end point may then lie on another radius than the start, and for a cone the letter of the tool axis (K in G17) is the height of one turn. Q counts when the two do not fit.",
-      "params": [{ "address": "R", "label": "Arc radius, written instead of I, J and K; negative for an arc over 180 degrees", "lengthAlong": "plane" }, { "address": "L", "label": "Turns of a spiral or a cone, a whole number: a part of a turn counts as a whole one", "min": 1, "unit": "count", "position": "none" }, { "address": "Q", "label": "Change of the radius with every turn of a spiral or a cone; negative makes it smaller", "unit": "length", "position": "none", "lengthAlong": "plane" }, { "address": ",C", "label": "Chamfer between this move and the next: the distance from the corner to each end of the chamfer, without sign", "min": 0, "unit": "length" }, { "address": ",R", "label": "Corner rounding between this move and the next: its radius, without sign", "min": 0, "unit": "length" }]
+      "description": "Arc to the target in the active plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. R is a size in the plane: a move or a turn keeps it, a scale would have to change it.",
+      "params": [{ "address": "R", "label": "Arc radius, written instead of I, J and K; negative for an arc over 180 degrees", "lengthAlong": "plane" }, { "address": ",C", "label": "Chamfer between this move and the next: the distance from the corner to each end of the chamfer, without sign", "min": 0, "unit": "length" }, { "address": ",R", "label": "Corner rounding between this move and the next: its radius, without sign", "min": 0, "unit": "length" }]
     },
     {
       "code": "G3",
       "group": "motion",
       "modal": true,
-      "frame": "close",
       "sets": { "motion": "feed", "path": "arc", "arcDirection": "ccw" },
       "review": "pending",
       "label": "Circular move, counter-clockwise",
-      "description": "Arc to the target in the active plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. R is a size in the plane: a move or a turn keeps it, a scale would have to change it. On a 30i-B, by option, L or Q makes it a spiral, in the plane or down a cone: the end point may then lie on another radius than the start, and for a cone the letter of the tool axis (K in G17) is the height of one turn. Q counts when the two do not fit.",
-      "params": [{ "address": "R", "label": "Arc radius, written instead of I, J and K; negative for an arc over 180 degrees", "lengthAlong": "plane" }, { "address": "L", "label": "Turns of a spiral or a cone, a whole number: a part of a turn counts as a whole one", "min": 1, "unit": "count", "position": "none" }, { "address": "Q", "label": "Change of the radius with every turn of a spiral or a cone; negative makes it smaller", "unit": "length", "position": "none", "lengthAlong": "plane" }, { "address": ",C", "label": "Chamfer between this move and the next: the distance from the corner to each end of the chamfer, without sign", "min": 0, "unit": "length" }, { "address": ",R", "label": "Corner rounding between this move and the next: its radius, without sign", "min": 0, "unit": "length" }]
+      "description": "Arc to the target in the active plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. R is a size in the plane: a move or a turn keeps it, a scale would have to change it.",
+      "params": [{ "address": "R", "label": "Arc radius, written instead of I, J and K; negative for an arc over 180 degrees", "lengthAlong": "plane" }, { "address": ",C", "label": "Chamfer between this move and the next: the distance from the corner to each end of the chamfer, without sign", "min": 0, "unit": "length" }, { "address": ",R", "label": "Corner rounding between this move and the next: its radius, without sign", "min": 0, "unit": "length" }]
     },
     {
       "code": "G2.1",

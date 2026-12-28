@@ -79,7 +79,6 @@ const FEED_MARKED: Record<string, string[]> = {
 
 /** 5h-06: the units of the words the mill set got on 2026-12-28, by code and address. */
 const MILL_5H06: Record<string, Unit> = {
-  'G2 L': 'count', 'G2 Q': 'length', 'G3 L': 'count', 'G3 Q': 'length',
   'G2.3 Q': 'feed', 'G3.3 Q': 'feed',
   'G10 Q': 'count',
   'G72.1 L': 'count', 'G72.1 R': 'angle', 'G72.2 L': 'count', 'G72.2 I': 'length', 'G72.2 J': 'length', 'G72.2 K': 'length',
@@ -422,7 +421,7 @@ describe('the lathe database of G-code system A (§8.2)', () => {
       for (const code of ['G2', 'G3']) {
         // Wave Y (FZ-8): followed by the corner words ,C and ,R, which are no radius of the arc.
         expect(entry(dialect, code)?.params?.[0], `${dialect} ${code}`).toEqual(expect.objectContaining({ address: 'R', lengthAlong: 'plane' }));
-        expect(entry(dialect, code)?.params?.slice(1).map((p) => p.address), `${dialect} ${code}`).toEqual(['L', 'Q', ',C', ',R']);
+        expect(entry(dialect, code)?.params?.slice(1).map((p) => p.address), `${dialect} ${code}`).toEqual([',C', ',R']);
         expect((entry(dialect, code) as (CodeEntry & { review?: string }) | undefined)?.review, `${dialect} ${code}`).toBe('pending');
       }
     }

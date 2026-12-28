@@ -81,7 +81,7 @@ B-64484EN-2), 30i-A (B-63944GE-2), and the 16i/18i/21i manuals for cross-checks.
 | Cylindrical interpolation `G7.1`, hole circle by polar command `G16` | yes | yes (new) |
 | Polar interpolation `G12.1` | yes | no: a mill hardly uses it, and the 0i-F Plus milling control does not have it |
 | Reference point check `G27`, tool measuring `G37`, moves with the offset `G45`–`G48`, positioning from one side `G60` | yes (new) | no: set-up functions or old programs, the hover text is enough |
-| Spiral and cone (`L`, `Q` in `G2`/`G3`), curves `G2.1`–`G2.4`, tool square to the path `G41.1`, figure copy `G72.1`/`G72.2` | yes (new) | no: options, written by CAM or once per machine |
+| Curves `G2.1`–`G2.4`, tool square to the path `G41.1`, figure copy `G72.1`/`G72.2` | yes (new) | no: options, written by CAM or once per machine |
 | Grinding `G75`, `G77`–`G79`, `G81.1`, `G160`/`G161`; gear box `G81.4`, `G81.5` | yes (new) | no: options of special machines |
 
 Gaps: the slot by circling, `G12.4`/`G13.4`, is waiting for a manual: the page that shows its

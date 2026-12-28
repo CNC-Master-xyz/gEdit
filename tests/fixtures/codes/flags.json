@@ -11,8 +11,6 @@
     "fanuc": [
       { "code": "G0", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
       { "code": "G1", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
-      { "code": "G2", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
-      { "code": "G3", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
       { "code": "G2.1", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G3.1", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G2.2", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
@@ -850,8 +848,6 @@
     "haas": [
       {"code": "G50", "why": "By design. The Haas G50 only ends the scaling of G51; the control's sources give it no spindle speed limit, so no S word in its block is a clamp. It still closes the scaling."},
       {"code": "G92", "why": "By design. The Haas G92 sets or shifts the coordinate system (setting 33); the sources describe no spindle speed limit with S, so the Fanuc clamp is not carried over (syntax-haas.md, marked verify)."},
-      { "code": "G2", "why": "By design. The curves and grinding cycles of the Fanuc motion group are taken out of the Haas set, so there is no frame an arc could end." },
-      { "code": "G3", "why": "By design, for the reason given at G2: no frame of the motion group is left in this set." },
       { "code": "G77", "why": "By design. The Haas G77 is the back boring cycle, no grinding cycle." },
       { "code": "G161", "why": "By design. The Haas G161 is the five-axis drilling cycle, not the infeed of a grinding machine." }
     ],

@@ -105,7 +105,7 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     const drilling = ['G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89'];
     // The way of waiting of G4.1 and the spindle speed check G26: modes, distances to go, times and
     // percentages, no positions. The lathes inherit both.
-    // 5h-06: the spiral words of an arc, and the codes whose words are not the place the tool ends at.
+    // 5h-06: the codes whose words are not the place the tool ends at.
     const NEW = ['G2.1', 'G3.1', 'G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4', 'G27', 'G37', 'G45', 'G46', 'G47', 'G48', 'G60', 'G75', 'G77', 'G78', 'G79', 'G81.1'];
     expect(GOLDEN.databases.fanuc.map((row) => row.code).filter((code) => !NEW.includes(code))).toEqual(['G2', 'G3', 'G4.1', 'G26', ...drilling]);
     for (const code of NEW) expect(withRole('fanuc', 'other').some((name) => name.startsWith(`${code} `)), code).toBe(true);

@@ -504,19 +504,10 @@ fn a_fanuc_spiral_is_no_plain_arc() {
     let program = [
         "G90 G21 G17 G54",
         "G0 X10. Y0. Z0.",
-        "G3 X0. Y10. I-10. J0. F100. M98 P1000",
-    ];
-    let extents = fanuc.run("extents", &[], &program, None);
-    assert!(!extents.findings().contains(&"3 arc".to_string()));
-    // Since 5h-06 the entry of the arc describes `L` itself, so an `L` in its block may be the
-    // turns of a spiral or the repeats of the call: the arc is reported, its end point is known.
-    let program = [
-        "G90 G21 G17 G54",
-        "G0 X10. Y0. Z0.",
         "G3 X0. Y10. I-10. J0. F100. M98 P1000 L3",
     ];
     let extents = fanuc.run("extents", &[], &program, None);
-    assert!(extents.findings().contains(&"3 arc".to_string()));
+    assert!(!extents.findings().contains(&"3 arc".to_string()));
 }
 
 /// `TURN=` on a Sinumerik counts whole circles before the arc to the end point (840D sl, NC
@@ -1475,37 +1466,12 @@ fn a_new_code_inside_a_drilling_cycle_stops_the_expansion() {
     }
 }
 
-/// The spiral words of an arc (B-64484EN p. 84-89) and the peck of a tap (B-64694EN-2
-/// p. 81-88) are lengths and counts: a turn and a mirror keep them, and a calculation does not
-/// scale half of the block.
+/// The peck `Q` and the way back `,D` of a tap (B-64694EN-2 p.81-88) are lengths along the tool
+/// axis: the hole is turned and they stay. Before, `G74` with `Q` was refused.
 #[test]
-fn the_spiral_and_the_peck_of_a_tap_are_moved_with_their_block() {
+fn the_peck_of_a_tap_is_kept_when_its_hole_is_turned() {
     let fanuc = Dialect::new(FANUC);
-    let program = [
-        "G90 G21 G17",
-        "G0 X10. Y10. Z5.",
-        "G2 X40. Y10. Z-9. I10. J0. K-3. Q5. F100.",
-    ];
-    let mirror = [("about", Json::from("y-axis"))];
-    fanuc.run("mirror", &mirror, &program, None).wrote(&[
-        "G90 G21 G17",
-        "G0 X-10. Y10. Z5.",
-        "G3 X-40. Y10. Z-9. I-10. J0. K-3. Q5. F100.",
-    ]);
     let quarter = [("angle", Json::Int(90))];
-    fanuc.run("rotate", &quarter, &program, None).wrote(&[
-        "G90 G21 G17",
-        "G0 X-10. Y10. Z5.",
-        "G2 X-10. Y40. Z-9. I0. J10. K-3. Q5. F100.",
-    ]);
-    let (block, kept) = doubled(
-        FANUC,
-        "G2 X40. Y10. I10. J0. Q5. F100.",
-        &["X", "Y", "I", "J"],
-    );
-    assert_eq!(block, "G2 X40. Y10. I10. J0. Q5. F100.");
-    assert_eq!(kept, ["not-scaled G2 X40. Y10. I10. J0. Q5. F100."]);
-
     for cycle in ["G74", "G84"] {
         let tap = format!("G98 {} X10. Y0. Z-9. R2. Q3. ,D0.5 F100.", cycle);
         let turned = format!("G98 {} X0. Y10. Z-9. R2. Q3. ,D0.5 F100.", cycle);

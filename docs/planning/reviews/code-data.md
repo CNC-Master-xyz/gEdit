@@ -372,13 +372,12 @@ File `fanuc.json` (roadmap 5h-06). The new codes were unknown before, so every c
 | [ ] | `G80.5`, `G81.5` | Electronic gear box for two axes | B-64694EN p.653-657 | The words name the axes that are coupled; they are no positions. |
 | [ ] | `G81.1` | Continuous stroke | B-64694EN p.671-675 | The axis goes on moving until `G80`; `F` belongs to the stroke. |
 | [ ] | `G160`, `G161` | Infeed on a signal | B-64694EN-2 p.97-100 | On grinding machines with the option only. |
-| [ ] | `G2`, `G3` | Spiral words `L` and `Q` | B-64484EN p.84-89 | Read for the 30i-B only: `L` turns, `Q` change of the radius per turn, and for a cone the third centre letter as the height of a turn. Translate, Rotate and Mirror now take such an arc; before, they refused it or left the words with a note. |
 | [ ] | `G10` | Tool offset words `R` and `Q` | B-64694EN-2 p.197-199; B-64484EN-2 p.262-264 | That a value is added under `G91` and replaces under `G90`. |
 | [ ] | `G51` | Scaling | B-64694EN p.372-379; B-64700EN p.325 | `P`, `I`, `J` and `K` are whole numbers without a decimal point, and parameter 5400 says whether 1000 or 100000 is full size. |
 | [ ] | `G74`, `G84` | Peck depth `Q` and distance back `,D` | B-64694EN-2 p.81-88 | `Q` was missing on `G74`, `,D` on both. Parameter 5200 bit 5 says how far the tap goes back. |
 | [ ] | `G81`, `G87` | Drilling; back boring | B-64694EN p.637-641; B-64694EN-2 p.62-63; B-63614EN p.183-184 | `G81` with `T` and `L` can switch a gear box on. In `G87`, `Z` lies above `R`: the text of both manuals says so, the example of B-64694EN-2 p.63 does not. |
 | [ ] | `G12.1`, `G43.5` | Polar interpolation; tool centre point by vector | B-64484EN-2 p.24-28; B-64694EN-2 p.27-29; B-64484EN p.783-784 | That the 0i-F Plus milling control has no `G12.1`, and that a machine with a turning table takes the direction only behind the block with `G43.5`. |
-| [ ] | `G0` to `G3`, `G33` | They end the curves and grinding cycles of their group | B-64694EN-2 p.27-29; B-64484EN-2 p.24-28 | Nothing else changed in these entries. |
+| [ ] | `G0`, `G1`, `G33` | They end the curves and grinding cycles of their group | B-64694EN-2 p.27-29; B-64484EN-2 p.24-28 | Nothing else changed in these entries. |
 
 ### Fanuc lathe: added on 2026-12-28 (6), with the entries that changed
 

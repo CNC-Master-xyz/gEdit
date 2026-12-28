@@ -49,11 +49,11 @@ describe('5h-06: the new codes of the Fanuc mill', () => {
     }
   });
 
-  it('a curve or a grinding cycle of group 01 is closed by G0 to G3 and G33', () => {
+  it('a curve or a grinding cycle of group 01 is closed by G0, G1 and G33', () => {
     for (const code of ['G2.1', 'G2.2', 'G2.3', 'G2.4', 'G75', 'G77', 'G78', 'G79']) {
       expect([entry(code).group, entry(code).frame, entry(code).frameUnread], code).toEqual(['motion', 'open', true]);
     }
-    for (const code of ['G0', 'G1', 'G2', 'G3', 'G33']) expect([entry(code).group, entry(code).frame], code).toEqual(['motion', 'close']);
+    for (const code of ['G0', 'G1', 'G33']) expect([entry(code).group, entry(code).frame], code).toEqual(['motion', 'close']);
   });
 });
 
@@ -85,13 +85,6 @@ describe('5h-06: the words that were missing or wrong', () => {
     expect(param('G10', 'R')).toBeDefined();
     expect(param('G10', 'Q')).toMatchObject({ min: 0, max: 9 });
     expect(entry('G10').description).toMatch(/under G91 it is added/);
-  });
-
-  it('G2 and G3 explain the spiral words L and Q (B-64484EN p. 84-89)', () => {
-    for (const code of ['G2', 'G3']) {
-      expect(param(code, 'L'), code).toMatchObject({ unit: 'count', position: 'none', min: 1 });
-      expect(param(code, 'Q'), code).toMatchObject({ unit: 'length', position: 'none', lengthAlong: 'plane' });
-    }
   });
 });
 

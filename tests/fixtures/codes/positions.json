@@ -9,8 +9,6 @@
   ],
   "databases": {
     "fanuc": [
-      { "code": "G2", "params": [["R", null], ["L", "none"], ["Q", "none"], [",C", null], [",R", null]] },
-      { "code": "G3", "params": [["R", null], ["L", "none"], ["Q", "none"], [",C", null], [",R", null]] },
       { "code": "G2.1", "params": [["X", "other"], ["Y", "other"], ["Z", "other"], ["A", "other"], ["B", "other"], ["C", "other"], ["I", "other"], ["J", "other"], ["K", "other"], ["R", "other"]] },
       { "code": "G3.1", "params": [["X", "other"], ["Y", "other"], ["Z", "other"], ["A", "other"], ["B", "other"], ["C", "other"], ["I", "other"], ["J", "other"], ["K", "other"], ["R", "other"]] },
       { "code": "G2.2", "params": [["X", "other"], ["Y", "other"], ["Z", "other"], ["I", "other"], ["J", "other"], ["K", "other"], ["R", "other"]] },

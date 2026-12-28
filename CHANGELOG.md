@@ -57,7 +57,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
-- **Fanuc mill, wrong words in the help:** the scale factors of `G51` are whole numbers without a decimal point, a peck depth `Q` in left-hand tapping `G74` is known now, and Rotate, Mirror and Address Arithmetic no longer stop at it. A spiral with `L` or `Q` in `G2` and `G3` is moved, turned and mirrored like any arc.
+- **Fanuc mill, wrong words in the help:** the scale factors of `G51` are whole numbers without a decimal point, a peck depth `Q` in left-hand tapping `G74` is known now, and Rotate, Mirror and Address Arithmetic no longer stop at it.
 - **Fanuc lathe, commands behind a contour on a cylinder (`G7.1`):** `G7.1 C0` now ends it for gEdit too, so Translate, Mirror and Address Arithmetic work again behind it. Before, they refused or left every block to the end of the program.
 - **New Template from Selection, Klartext `CONTOUR DEF`:** a label that the contour list names (`P1=LBL1`, written without blanks) became a field while the list kept the old number, so an inserted template could point at the wrong subprogram, silently. Every label a `CONTOUR DEF` names now stays as written, and the draft says so, also when the list or cycle 14.1 names a label outside the selection. Check templates you made from such lines before.
 - **New Template from Selection, a milling `G73`:** the peck depth `Q` and the dwell `P` were said to point at blocks outside the selection. They are now numbers like any other, which you can tick. When both name a selected block, or a `U` or `W` stands beside them, they stay as written and the draft says so: the program may be a turning program opened as Fanuc milling.
