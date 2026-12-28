@@ -467,6 +467,7 @@ pub fn find<'a>(
         positions.extend(["R", "H"].map(str::to_string));
     }
     let reading = Reading::new(codes);
+    let feed = feed_address(&cp.profile);
 
     let mut taps: Vec<Tap> = Vec::new();
     let mut effects: [HashMap<usize, Vec<Effect>>; SLOTS.len()] = Default::default();
@@ -594,6 +595,11 @@ pub fn find<'a>(
                         events.push((thread, begun, conditional));
                     }
                     None => {}
+                }
+                if threads && thread_words::arc_without_lead(entry, codes, &line.tokens, &feed) {
+                    let begun = tap(&mut taps, &mut own);
+                    taps[begun].thread = true;
+                    alone.push((node, begun));
                 }
                 if matches!(cycle, Some("start") | Some("define")) {
                     let is = (*kind == Kind::Keyword || cycle == Some("define"))
@@ -738,7 +744,6 @@ pub fn find<'a>(
                 tap.source = entry.and_then(|e| feed_of(e, codes, &cp.profile, automatic));
                 let thread = tap.thread;
                 if thread {
-                    let feed = feed_address(&cp.profile);
                     tap.source = entry.and_then(|entry| thread_words::lead_source(entry, &feed));
                 }
                 // The first block of a peck cycle (`G74 R1.`) writes no feed and drills nothing.
@@ -2354,7 +2359,9 @@ fn tapping_spelling(codes: &CodeEntries, threads: bool) -> Vec<Vec<Piece>> {
     spelling_of(codes, &|entry| {
         let read = codes.of(entry);
         let taps = read.tapping || read.tapping_elsewhere;
-        taps || threads && thread_words::is_thread(entry, codes)
+        let thread =
+            || thread_words::is_thread(entry, codes) || thread_words::may_cut_an_arc(entry, codes);
+        taps || threads && thread()
     })
 }
 

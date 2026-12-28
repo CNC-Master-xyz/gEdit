@@ -6328,3 +6328,39 @@ fn a_tapping_cycle_beside_a_defined_thread_keeps_its_speed() {
         &[(1, "S500 is the speed in force when the tapping block")],
     );
 }
+
+/// `G36` of a Fanuc lathe measures a tool or cuts a thread along an arc: a setting of the control
+/// decides. With an arc and without an `F` the feed in force can be the lead of the thread, so it
+/// stays. Before, it was scaled without a word (5b-83).
+#[test]
+fn the_lead_in_force_at_a_thread_along_an_arc_is_left() {
+    for entry in ["fanuc-lathe/defaults", "fanuc-lathe/variant-gcodeSystem-B"] {
+        for command in [FEED, ARITHMETIC] {
+            let left = |program: &[&str]| {
+                let program = lines_of(program);
+                let answer = run(command, &dialect(entry), &halving(command), &program, None);
+                let (lines, _, found) = answer.unwrap_or_else(|e| panic!("{entry} {command}: {e}"));
+                (lines[0] == program[0], found)
+            };
+            for arc in ["R4.", "I2. K0.", "U1. I2."] {
+                let block = format!("G36 X10. Z-5. {arc}");
+                let (stays, found) = left(&["G1 X1. F1.5", &block, "M30"]);
+                assert!(stays, "{entry} {command} {block}: {found:?}");
+                let said = found
+                    .iter()
+                    .any(|(line, said)| *line == 1 && said.contains("G36"));
+                assert!(said, "{entry} {command} {block}: {found:?}");
+            }
+            // The measuring of a tool, and a thread with its lead.
+            for block in [
+                "G36 X10.",
+                "G36 X10. Z-5. R4. F2.",
+                "G37 Z10.",
+                "G37.1 X10.",
+            ] {
+                let (stays, found) = left(&["G1 X1. F1.5", block, "M30"]);
+                assert!(!stays, "{entry} {command} {block}: {found:?}");
+            }
+        }
+    }
+}

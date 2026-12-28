@@ -42,6 +42,25 @@ pub fn is_thread(entry: &Json, codes: &CodeEntries) -> bool {
         && read.sets.text("cycle") != Some("define")
 }
 
+/// Whether a setting of the control makes the code a thread along an arc or something else (Fanuc
+/// lathe `G36`: parameter 3405 bit 3, 16/18-TB operator's manual B-63524EN-01, p. 103).
+pub fn may_cut_an_arc(entry: &Json, codes: &CodeEntries) -> bool {
+    let read = codes.of(entry);
+    read.pitch_feed_ambiguous && read.words_are_data
+}
+
+/// Whether the line writes such a code with an arc (`I`, `K` or `R`, which the measuring of a tool
+/// does not have) and without its lead.
+pub fn arc_without_lead(entry: &Json, codes: &CodeEntries, tokens: &[Token], feed: &str) -> bool {
+    let writes = |address: &str| {
+        tokens.iter().any(|token| {
+            let written = token.address.as_deref().unwrap_or("");
+            token.kind == Kind::Word && written.eq_ignore_ascii_case(address)
+        })
+    };
+    may_cut_an_arc(entry, codes) && ["I", "K", "R"].into_iter().any(writes) && !writes(feed)
+}
+
 /// What the feed in force can be for a thread whose block writes no `F`; `None` where it is nothing.
 ///
 /// * Fanuc `G32`: the example of continuous threading writes the lead in its first block only, and

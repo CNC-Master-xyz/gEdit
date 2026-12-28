@@ -429,7 +429,8 @@ covers the threading moves and cycles whose `F` is the lead (`G32`, `G33`, `G76`
 lathe, the Okuma `G31` to `G35`, `G71` and `G72`, Brother `G392`). A Mazak thread with its lead
 under `E` and a Sinumerik `G33` with its lead under `I`, `J` or `K` take nothing from the feed in
 force, so it is scaled. The `F` of a Sinumerik `G34` or `G35` is the change of the lead: at such a
-block without an `F` the feed in force is left too.
+block without an `F` the feed in force is left too. So is the one at a `G36` of a Fanuc lathe with an
+arc (`I`, `K` or `R`) and no `F`: a setting of the control makes this code a thread.
 
 The way to the tap or the thread is the one described [under the speeds](#scale-spindle-speeds):
 jumps, calls and the active cycle are followed.
