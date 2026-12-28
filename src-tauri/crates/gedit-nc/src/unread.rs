@@ -121,9 +121,129 @@ impl Names {
     }
 }
 
-/// The words under `address` that a name behind an `=` runs into (5d-58): the `F0.2` of
-/// `X=DIA1F0.2`. The tokenizer cannot cut such a value, so the word is not read; it is said where
-/// the letters and digits together can be no name of the dialect ([`Names`]).
+/// A word that stands inside the value of another one, where the tokenizer cannot tell the two
+/// apart (5d-58, 5d-67): the `F0.2` of `X=DIA1F0.2`, the `Z=5` of `X=DIA1Z=5F300`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Swallowed<'a> {
+    /// The letters in front of the value, as they are written.
+    pub address: &'a str,
+    pub text: &'a str,
+}
+
+/// The words the value of `token` runs into. The word is not read; it is said where the letters and
+/// digits in front of it can be no name of the dialect ([`Names`]).
+pub fn swallowed<'a>(token: &'a Token, names: Option<&Names>) -> Vec<Swallowed<'a>> {
+    let value = token
+        .value_text
+        .as_deref()
+        .filter(|_| token.kind == Kind::Word && token.value.is_none() && token.text.contains('='));
+    match (value, names) {
+        (Some(value), Some(names)) if value.is_ascii() => swallowed_in(value, names),
+        _ => Vec::new(),
+    }
+}
+
+fn swallowed_in<'a>(value: &'a str, names: &Names) -> Vec<Swallowed<'a>> {
+    let bytes = value.as_bytes();
+    let is_letter = |c: u8| c.is_ascii_alphabetic() || c == b'_';
+    let is_number = |c: u8| c.is_ascii_digit() || c == b'.';
+    let is_sign = |c: u8| matches!(c, b'+' | b'-');
+    let end_of = |from: usize, of: &dyn Fn(u8) -> bool| {
+        from + bytes[from..].iter().take_while(|c| of(**c)).count()
+    };
+    let byte = |at: usize| bytes.get(at).copied().unwrap_or(b' ');
+    let mut out = Vec::new();
+    let mut at = 0;
+    // Where the letters and numbers begin that touch each other: a name, and the words behind it.
+    let mut run = 0;
+    while at < bytes.len() {
+        let letters = end_of(at, &is_letter);
+        let number = end_of(letters, &is_number);
+        if number == at {
+            at = match bytes[at] {
+                b'[' | b'(' => close_of(bytes, at),
+                b'"' => return out,
+                _ => at + 1,
+            };
+            run = at;
+            continue;
+        }
+        let assigned = letters > at && byte(number) == b'=' && byte(number + 1) != b'=';
+        let end = if assigned {
+            // No formula has an `=`, so a word stands in front of it: `Y=5`, `X1=5`.
+            let from = end_of(number + 1, &is_sign);
+            match byte(from) {
+                b'[' | b'(' => close_of(bytes, from),
+                c if is_number(c) => end_of(from, &is_number),
+                _ => end_of(from, &|c| is_letter(c) || is_number(c)),
+            }
+        } else if number > letters {
+            // `ATAN2[`: a function.
+            if matches!(byte(number), b'[' | b'(') {
+                letters
+            } else {
+                number
+            }
+        } else if is_sign(byte(letters)) {
+            let from = end_of(letters, &is_sign);
+            Some(end_of(from, &is_number))
+                .filter(|end| *end > from)
+                .unwrap_or(letters)
+        } else if at > run && byte(letters) == b'[' {
+            close_of(bytes, letters)
+        } else {
+            letters
+        };
+        // Behind a number, more letters than one are an address in front of `=` only (`SB=800`);
+        // any other are an operator (`DIA1MOD3`).
+        let address = if assigned && at > run {
+            at
+        } else {
+            letters.saturating_sub(1)
+        };
+        let one_letter = letters == at + 1;
+        let behind_name = if at > run {
+            one_letter
+        } else {
+            address >= run + 2
+        };
+        let is_word = letters > at
+            && end > letters
+            && (assigned || behind_name && !names.has(&value[run..number]));
+        if is_word {
+            out.push(Swallowed {
+                address: &value[address..letters],
+                text: &value[address..end],
+            });
+        }
+        at = number;
+        if assigned {
+            at += 1;
+            run = at;
+        }
+    }
+    out
+}
+
+/// Behind the bracket that opens at `at`, or the end of the value.
+fn close_of(bytes: &[u8], at: usize) -> usize {
+    let open = bytes[at];
+    let close = if open == b'[' { b']' } else { b')' };
+    let mut depth = 0usize;
+    for (i, c) in bytes.iter().enumerate().skip(at) {
+        if *c == open {
+            depth += 1;
+        } else if *c == close {
+            depth -= 1;
+            if depth == 0 {
+                return i + 1;
+            }
+        }
+    }
+    bytes.len()
+}
+
+/// The words of [`swallowed`] under `address`.
 pub fn swallowed_words<'a>(
     tokens: &'a [Token],
     address: &'a str,
@@ -131,26 +251,9 @@ pub fn swallowed_words<'a>(
 ) -> impl Iterator<Item = &'a str> {
     tokens
         .iter()
-        .filter(|token| token.kind == Kind::Word && token.value.is_none())
-        .filter(|token| token.text.contains('='))
-        .filter_map(move |token| swallowed(token.value_text.as_deref()?, address, names?))
-}
-
-fn swallowed<'a>(value: &'a str, address: &str, names: &Names) -> Option<&'a str> {
-    let run = value
-        .rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '.'))
-        .next()?;
-    if address.is_empty() || !run.is_ascii() {
-        return None;
-    }
-    // The value of the word is the number the run ends in.
-    let letters = run.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
-    let at = letters.len().checked_sub(address.len())?;
-    let is_word = at >= 2
-        && letters.len() < run.len()
-        && letters[at..].eq_ignore_ascii_case(address)
-        && run[..2].bytes().all(|c| c.is_ascii_alphabetic());
-    (is_word && !names.has(run)).then_some(&run[at..])
+        .flat_map(move |token| swallowed(token, names))
+        .filter(move |word| !address.is_empty() && word.address.eq_ignore_ascii_case(address))
+        .map(|word| word.text)
 }
 
 /// Does the profile leave the words of such a block (`syntax.blockStartWords`)?
@@ -214,4 +317,70 @@ pub fn is_behind_operator(tokens: &[Token], at: usize) -> bool {
         .rev()
         .find(|token| token.kind != Kind::Whitespace)
         .is_some_and(|token| token.kind == Kind::Operator)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lex::{compile_profile, tokenize_chars, CompiledProfile};
+
+    fn dialect(id: &str) -> CompiledProfile {
+        let path = format!(
+            "{}/../../../tests/fixtures/resolved/profiles/{id}.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        compile_profile(&Json::parse(&text).unwrap()).unwrap()
+    }
+
+    fn words_in(line: &str, cp: &CompiledProfile) -> Vec<String> {
+        let chars: Vec<char> = line.chars().collect();
+        let (tokens, _) = tokenize_chars(&chars, cp, None);
+        let names = Names::of(cp);
+        tokens
+            .iter()
+            .flat_map(|token| swallowed(token, names.as_ref()))
+            .map(|word| format!("{} {}", word.address, word.text))
+            .collect()
+    }
+
+    /// 5d-67: every word that a value the tokenizer cannot cut runs into, and no part of a formula.
+    #[test]
+    fn a_value_that_cannot_be_cut_gives_the_words_in_it() {
+        let lathe = dialect("okuma-osp");
+        for (line, want) in [
+            ("X=DIA1F0.2", &["F F0.2"][..]),
+            ("X=DIAF0.2", &["F F0.2"]),
+            ("X=DIA1Z5F0.2", &["Z Z5", "F F0.2"]),
+            ("X=DIA1Z-5", &["Z Z-5"]),
+            ("X=DIA1Z=5F300", &["Z Z=5", "F F300"]),
+            ("X=VC1Y=5F300", &["Y Y=5", "F F300"]),
+            ("X=VC1Y=DIA2Z=5", &["Y Y=DIA2Z", "Z Z=5"]),
+            ("X=DIA1SB=800", &["SB SB=800"]),
+            ("X=DIA1F[V5]", &["F F[V5]"]),
+            ("X=V1+DIA1F5", &["F F5"]),
+            // Names, functions, operators and what stands in brackets.
+            ("X=DIA1", &[]),
+            ("X=ABF1-5", &[]),
+            ("X=VZOFX-5", &[]),
+            ("X=ATAN2[V1]", &[]),
+            ("X=DIA1MOD3", &[]),
+            ("X=10MOD3", &[]),
+            ("X=AB[DIA1F5]", &[]),
+            ("X=V1", &[]),
+        ] {
+            assert_eq!(words_in(line, &lathe), want, "{line}");
+        }
+        let siemens = dialect("sinumerik-mill");
+        for (line, want) in [
+            // One name on that control, however it reads.
+            ("X=LAENGEF300", &[][..]),
+            ("X=$AC_TIMERF300", &[]),
+            ("X=2*1EX3", &[]),
+            ("X=LAENGEF300.5", &["F F300.5"]),
+            ("X=LAENGEY=5F300", &["Y Y=5", "F F300"]),
+        ] {
+            assert_eq!(words_in(line, &siemens), want, "{line}");
+        }
+    }
 }

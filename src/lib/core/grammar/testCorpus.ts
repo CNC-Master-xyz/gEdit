@@ -167,12 +167,13 @@ export const DIALECTS: Dialect[] = (
         'G1X=V1+3Z5F0.2',
         'X=SIN[30]M8',
         'X=DIA1F0.2',
+        'X=DIA1Z=5F300',
       ],
     ],
     [
       'okuma-osp-mill',
       ['nc/okuma-osp-mill', 'nc/owner-public/okuma-osp-mill'],
-      ['T1', 'T01 M06', 'T1234', 'T12345', 'BHC X0 Y0 I25. J0 K6', 'VC1=VC2+1', '& X10.', '/2 G0 X1.', 'NCYL G81 X1.', 'OMIT R3', 'GOTO NLOOP', 'TD=010005M423', 'F9FA=300M54', 'VC1=5M8', 'G1X=VC1+3Z5', 'X=DIA1F0.2'],
+      ['T1', 'T01 M06', 'T1234', 'T12345', 'BHC X0 Y0 I25. J0 K6', 'VC1=VC2+1', '& X10.', '/2 G0 X1.', 'NCYL G81 X1.', 'OMIT R3', 'GOTO NLOOP', 'TD=010005M423', 'F9FA=300M54', 'VC1=5M8', 'G1X=VC1+3Z5', 'X=DIA1F0.2', 'G1X=VC1Y5F200', 'X=VC1Y=5'],
     ],
     [
       'haas',
@@ -231,6 +232,14 @@ export const DIALECTS: Dialect[] = (
         'G1X10FA[Z]=100',
         'AB12=5',
         'X1=100Y2=3',
+        // 5d-67: a word behind a variable, a closed bracket or a function.
+        'G1X=R1F300',
+        'G1 X=R1+R2Y5F300',
+        'G1 X=(R1+5)S500',
+        'G1 X=2*R1Y=R2',
+        'G1 X=10*SIN(30)F300',
+        'G1 X=$AA_IM[X]F300',
+        'G1 X=LAENGEF300',
       ],
     ],
     [

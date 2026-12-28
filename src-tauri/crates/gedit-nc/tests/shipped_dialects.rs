@@ -85,7 +85,7 @@ fn run(
     selection: Option<(usize, usize)>,
 ) -> Answer {
     // An Okuma number is not read without the unit system of its machine.
-    let machine = if dialect == OKUMA {
+    let machine = if dialect.starts_with(OKUMA) {
         "preset-okuma-1mm"
     } else {
         "defaults"
@@ -1969,5 +1969,86 @@ fn a_block_of_packed_words_that_ends_in_an_equals_word_is_read() {
     for line in ["AB12=5", "MA1=3", "R1=5", "X1=100"] {
         let answer = run("translate", SINUMERIK, &up, &["G90", line], None);
         assert_eq!(answer.text(), format!("G90\n{line}"));
+    }
+}
+
+/// A word behind a variable, a closed bracket or a function is a word of its own without a blank
+/// too: a parameter of this control is `R` with a number, and no name begins with one letter.
+#[test]
+fn a_word_behind_a_variable_or_a_closed_bracket_is_read() {
+    let half = [("percent", Json::Int(50))];
+    let up = [("dy", Json::Int(1))];
+    for value in ["R1", "R1+R2", "(R1+5)", "2*R1", "10*SIN(30)", "$AA_IM[X]"] {
+        let feed = |feed: u32| format!("G1 X={value}F{feed}");
+        let answer = run("scale_feed", SINUMERIK, &half, &["G94", &feed(300)], None);
+        answer.wrote(&["G94", &feed(150)]);
+        let answer = add(SINUMERIK, &["F"], &["G94", &feed(300)], None);
+        answer.wrote(&["G94", &feed(305)]);
+        let speed = |speed: u32| format!("G97 X={value}S{speed}");
+        let answer = run("scale_speed", SINUMERIK, &half, &[&speed(500)], None);
+        answer.wrote(&[&speed(250)]);
+
+        let packed = |y: u32| format!("G1 X={value}Y{y}F300");
+        let program = ["G90 G17", "G0 X0 Y0 Z10", &packed(5), "X50 Y60"];
+        let answer = run("translate", SINUMERIK, &up, &program, None);
+        answer.wrote(&["G90 G17", "G0 X0 Y1 Z10", &packed(6), "X50 Y61"]);
+    }
+    let mill = ["G90 G17", "G0 X0. Y0.", "G1 X=VC1Y5."];
+    let answer = run("translate", "okuma-osp-mill", &up, &mill, None);
+    answer.wrote(&["G90 G17", "G0 X0. Y1.", "G1 X=VC1Y6."]);
+    // One name of the control and of the program, however it reads.
+    let name = ["G94", "G1 X=LAENGEF300"];
+    let answer = run("scale_feed", SINUMERIK, &half, &name, None);
+    assert_eq!(answer.payload.get("findings").dump(), "[]");
+}
+
+/// Where the name in front of a word cannot be told from it (`X=DIA1Z5`), the word is not read:
+/// every command that would change it says so or refuses the block.
+#[test]
+fn an_okuma_position_lost_behind_a_name_is_named_by_every_command() {
+    let half = [("percent", Json::Int(50))];
+    for line in ["G1 X=VC1Y=5F300", "G1 X=DIA1Z=5F300"] {
+        let answer = run("scale_feed", OKUMA, &half, &["G94", line], None);
+        let said = answer.payload.get("findings").dump();
+        assert!(said.contains("F300 is left as written"), "{line}: {said}");
+        let program = ["G50 S2000", "T010101", line, "G0 X200"];
+        let list = run("tool_list", OKUMA, &[], &program, None).payload.dump();
+        assert!(list.contains("F300"), "{line}: {list}");
+    }
+    let z = [("dz", Json::Int(1))];
+    for line in ["G1 X=DIA1Z5", "G1 X=DIA1Z=5F300", "G1 X=DIA1Z-5"] {
+        let program = ["G90", "G0 X100. Z50.", line, "G1 X20. Z10."];
+        let answer = run("translate", OKUMA, &z, &program, None);
+        answer.refused(&["3 word-unknown"]);
+        let mirrored = run("mirror", OKUMA, &[], &program, None);
+        assert_eq!(mirrored.text(), program.join("\n"));
+        assert!(mirrored.findings().contains(&"3 word-unknown".to_string()));
+        // Address Arithmetic changes the other blocks and says which word it left.
+        let moved = add(OKUMA, &["Z"], &program, None);
+        moved.wrote(&["G90", "G0 X100. Z55.", line, "G1 X20. Z15."]);
+        assert_eq!(moved.findings(), ["3 word-unread"], "{line}");
+        // Extents does not know where Z stands behind the block.
+        let range = run("extents", OKUMA, &[], &program, None).payload.dump();
+        assert!(range.contains("expression"), "{line}: {range}");
+    }
+    let program = ["G90 G17", "G0 X0. Y0.", "G1 X=DIA1Y5.", "G1 X20. Y10."];
+    for (command, params) in [
+        ("translate", vec![("dy", Json::Int(1))]),
+        ("rotate", vec![("angle", Json::Int(90))]),
+        ("mirror", vec![]),
+    ] {
+        let answer = run(command, "okuma-osp-mill", &params, &program, None);
+        assert_eq!(answer.text(), program.join("\n"), "{command}");
+        let said = answer.findings();
+        // The Y of the block, or its X, which is a variable.
+        let words = ["3 word-unknown", "3 expression"];
+        assert!(
+            words.iter().any(|word| said.contains(&word.to_string())),
+            "{command}: {said:?}"
+        );
+    }
+    for (axis, line) in [("F", "G1 X=DIA1F0.2"), ("S", "G97 X=DIA1S500")] {
+        let answer = add(OKUMA, &[axis], &["DIA1=50", line], None);
+        answer.refused(&["2 word-unread"]);
     }
 }

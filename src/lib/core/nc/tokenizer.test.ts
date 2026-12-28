@@ -159,15 +159,31 @@ describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
   const texts = (line: string, cp: CompiledProfile): string[] => tokenizeLine(line, cp).tokens.map((t) => t.text);
 
   it('is no second word where all of it could be one name of the dialect', () => {
-    // `R1Y` is no name on Sinumerik, `LAENGEY` is one.
-    expect(texts('X=R1Y=R2', sinumerik)).toEqual(['X=R1', 'Y=R2']);
-    expect(texts('X=R1Y50', sinumerik)).toEqual(['X=R1', 'Y50']);
-    expect(texts('X=LAENGEY50', sinumerik)).toEqual(['X=LAENGEY50']);
-    expect(texts('X=V1Y=V2', okuma)).toEqual(['X=V1', 'Y=V2']);
+    for (const [line, cp] of [['X=DIA1Z5', okuma], ['X=DIA1Z=5F300', okuma], ['X=VC1Y=5F300', okuma], ['X=DIA1F0.2', okumaMill], ['X=LAENGEF300', sinumerik], ['X=$AC_TIMERF300', sinumerik]] as const) {
+      expect(texts(line, cp), line).toEqual([line]);
+      expect(tokenizeLine(line, cp).tokens[0].value ?? null, line).toBeNull();
+    }
+  });
+
+  // 5d-67: a parameter is `R` with a number (840D sl, SW 4.94 p. 392), and no name of the program
+  // begins like a variable of the control (SW 4.92 p. 406; Okuma mill p. 208, lathe p. 427).
+  it.each([
+    ['X=R1F300', sinumerik, ['X=R1', 'F300']],
+    ['X=R1Y=R2', sinumerik, ['X=R1', 'Y=R2']],
+    ['X=R1+R2Y5F300', sinumerik, ['X=R1+R2', 'Y5', 'F300']],
+    ['X=(R1+5)F300', sinumerik, ['X=(R1+5)', 'F300']],
+    ['X=2*R1S500', sinumerik, ['X=2*R1', 'S500']],
+    ['X=10*SIN(30)F300', sinumerik, ['X=10*SIN(30)', 'F300']],
+    ['X=$AA_IM[X]F300', sinumerikMill, ['X=$AA_IM[X]', 'F300']],
+    ['X=V1Y=V2', okuma, ['X=V1', 'Y=V2']],
+    ['X=VC1Y5', okumaMill, ['X=VC1', 'Y5']],
+    ['X=VC1Y=5F300', okumaMill, ['X=VC1', 'Y=5', 'F300']],
+  ] as const)('%s ends its value where the variable or the bracket ends', (line, cp, want) => {
+    expect(texts(line, cp)).toEqual(want);
   });
 
   it('is no second word where the letters are an operator of the formula', () => {
-    for (const [line, cp] of [['X=10DIV3', sinumerik], ['X=(10)MOD3', sinumerik], ['X=10B_AND3', sinumerik], ['X=10MOD3', okuma], ['X=10AND3', okumaMill], ['X1=10MOD3', fagor]] as const) {
+    for (const [line, cp] of [['X=10DIV3', sinumerik], ['X=R1DIV3', sinumerik], ['X=2*(R1)MOD3', sinumerik], ['X=(10)MOD3', sinumerik], ['X=10B_AND3', sinumerik], ['X=10MOD3', okuma], ['X=10AND3', okumaMill], ['X1=10MOD3', fagor]] as const) {
       expect(texts(line, cp), line).toEqual([line]);
       expect(tokenizeLine(line, cp).tokens[0].value ?? null, line).toBeNull();
     }

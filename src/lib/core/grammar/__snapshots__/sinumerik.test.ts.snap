@@ -109,7 +109,7 @@ exports[`the sinumerik grammar > is stable 1`] = `
     "variable",
   ],
   [
-    "(?:R\\d+)(?![\\w\\.])",
+    "(?:R\\d+)(?![\\d_\\.])",
     "variable",
   ],
   [

@@ -444,12 +444,13 @@ function build(p: Profile, db: CodeDb): { rules: GrammarRule[]; states: Record<s
 
   // Rules 6 and 7: system variables and R parameters, including the indirect `R[R2]`
   // (§3.6). Both are the `variable` role: which of them a program may write to is the
-  // linter's business. A name that merely begins like one (`R1_SUB`) is a name.
+  // linter's business. A name that merely begins like one (`R1_SUB`) is a name; a letter
+  // behind the number begins the next word (`X=R1F300`, 5d-67).
   const system = p.syntax?.systemVariables;
   if (typeof system === 'string' && system !== '') rules.push([`(?:${system})`, 'variable']);
   const variables = variablePattern(p);
   const sigil = variableSigil(p);
-  if (variables !== null) rules.push([`${variables}(?![\\w${point}])`, 'variable']);
+  if (variables !== null) rules.push([`${variables}(?![\\d_${point}])`, 'variable']);
   if (sigil !== null) rules.push([`${escapeLiteral(sigil)}${gap}(?=\\[)`, 'variable']);
 
   // Rules 8 to 10: the code letters and the subprogram call by number. A code carries no

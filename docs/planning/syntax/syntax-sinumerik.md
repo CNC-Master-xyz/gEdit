@@ -202,7 +202,7 @@ A tokenizer cannot tell a global variable from a subprogram called by name. Colo
 
 ### 3.7 Whitespace
 
-- Spaces or tabs separate words, and so does `&` [P §2.3.2, p.56]. A separator is needed where two words would otherwise merge into one identifier (`RND` behind a name). `G1X10` is no identifier, because a name begins with two letters or underscores [P 2019 p. 406]. Packed output such as `G1X10Y20` is accepted by the control for single-letter addresses **[GK: verify on real posts]**. The tokenizer should accept both forms.
+- Spaces or tabs separate words, and so does `&` [P §2.3.2, p.56]. A separator is needed where two words would otherwise merge into one identifier (`RND` behind a name). `G1X10` is no identifier, because a name begins with two letters or underscores [P 2019 p. 406]. Behind `=` the next word begins where a number, an R parameter (`R` and a whole number [P 2020 EN p. 392]), a closed bracket or a function ends: `X=R1F300`, `X=(R1+5)F300`. A name runs on as far as it can: `X=LAENGEF300` holds no `F`. Packed output such as `G1X10Y20` is accepted by the control for single-letter addresses **[GK: verify on real posts]**. The tokenizer should accept both forms.
 - A space after `N123` is conventional but not required **[GK: verify]**.
 
 ### 3.8 Monarch rule order (proposal)

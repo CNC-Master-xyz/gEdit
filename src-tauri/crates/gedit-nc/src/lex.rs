@@ -1582,16 +1582,6 @@ fn starts_packed_word(line: &[char], at: usize, limit: usize) -> bool {
     equals < limit && line[equals] == '=' && line.get(equals + 1) != Some(&'=')
 }
 
-/// Could all of `text` stand in front of an `=` as one name (`syntax.assignment`)?
-fn is_assignment_name(text: &[char], spec: &LexSpec) -> bool {
-    let written = [text, &['=']].concat();
-    let found = spec
-        .assignment
-        .as_ref()
-        .and_then(|a| a.match_at(&written, 0));
-    found.is_some_and(|name| name.end() == text.len())
-}
-
 /// End of the value at `r`, behind an `=`, where another word follows it without a blank (5d-09,
 /// 5d-58): the `010005` of `TD=010005M423`. Nothing when no word follows, or when this cannot tell.
 /// `packedValueEndAt` in the TypeScript tokenizer has the reasons.
@@ -1607,32 +1597,34 @@ fn packed_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) ->
         let mut end = number_end_at(line, i, limit, spec);
         let mut closed = true;
         let mut bracket = (end == i).then_some(i);
-        if end == i && line[i] != '[' {
+        if end == i && line[i] != '[' && !(spec.calls && line[i] == '(') {
+            let ends = |pattern: &Option<Regex>| {
+                let found = pattern.as_ref().and_then(|p| p.match_at(line, i));
+                found.map(|found| found.end()).filter(|end| *end > i)
+            };
             let name = identifier_end_at(line, i, limit);
             if name == i {
-                return None;
-            }
-            match spec
-                .variables
-                .as_ref()
-                .and_then(|v| v.match_at(line, i))
-                .map(|found| found.end())
-                .filter(|variable| {
-                    *variable > i
-                        && *variable <= name
-                        && name_end_at(line, i, limit, spec) < name
-                        && !is_assignment_name(&line[i..name], spec)
-                }) {
-                Some(variable) => end = variable,
-                None => {
-                    end = name;
-                    closed = false;
-                }
+                // `$AA_IM`: a name of the control that begins with a sign.
+                end = ends(&spec.system_variables)?;
+                closed = false;
+            } else {
+                let variable = ends(&spec.variables).filter(|variable| *variable <= name);
+                end = variable.unwrap_or(name);
+                closed = variable.is_some();
             }
             bracket = Some(end);
         }
-        if let Some(open) = bracket.filter(|at| *at < limit && line[*at] == '[') {
-            end = expression_end_at(line, open, limit, spec);
+        // The arguments of a function and a bracket of the formula: `SIN(30)`, `(R1+5)`.
+        let group = bracket.filter(|at| *at < limit).and_then(|open| {
+            let close = match line[open] {
+                '[' => expression_end_at(line, open, limit, spec),
+                '(' if spec.calls => arguments_end_at(line, open, limit, spec),
+                _ => return None,
+            };
+            Some((open, close))
+        });
+        if let Some((open, close)) = group {
+            end = close;
             closed = true;
             // Blanks in a bracket end the value (`chunk_end_at`), and then nothing here is packed.
             if line[open..end].iter().any(|c| is_space(*c)) {
@@ -3704,11 +3696,34 @@ mod tests {
         assert_eq!(texts("sinumerik", "X=R1Y50"), ["X=R1", "Y50"]);
         assert_eq!(texts("sinumerik", "X=LAENGEY50"), ["X=LAENGEY50"]);
         assert_eq!(texts("okuma-osp", "X=V1Y=V2"), ["X=V1", "Y=V2"]);
+        for (dialect, line) in [
+            ("okuma-osp", "X=DIA1Z=5F300"),
+            ("okuma-osp", "X=VC1Y=5F300"),
+            ("okuma-osp-mill", "X=DIA1F0.2"),
+            ("sinumerik", "X=$AC_TIMERF300"),
+        ] {
+            assert_eq!(texts(dialect, line), [line]);
+        }
+        // A variable of the control, a closed bracket and a function end the value (5d-67).
+        for (dialect, value) in [
+            ("sinumerik", "X=R1"),
+            ("sinumerik", "X=R1+R2"),
+            ("sinumerik", "X=(R1+5)"),
+            ("sinumerik", "X=2*R1"),
+            ("sinumerik", "X=10*SIN(30)"),
+            ("sinumerik-mill", "X=$AA_IM[X]"),
+            ("okuma-osp-mill", "X=VC1"),
+        ] {
+            let line = format!("{value}Y5F300");
+            assert_eq!(texts(dialect, &line), [value, "Y5", "F300"]);
+        }
         // An operator of the formula starts no word.
         for (dialect, line) in [
             ("sinumerik", "X=10DIV3"),
             ("sinumerik", "X=(10)MOD3"),
             ("sinumerik", "X=10B_AND3"),
+            ("sinumerik", "X=R1DIV3"),
+            ("sinumerik", "X=2*(R1)MOD3"),
             ("okuma-osp", "X=10MOD3"),
             ("okuma-osp-mill", "X=10AND3"),
             ("fagor-8065", "X1=10MOD3"),

@@ -67,8 +67,9 @@ const BLOCK_REASONS: [&str; 17] = [
     "arc-geometry",
     "not-scaled",
 ];
-const WORD_REASONS: [&str; 11] = [
+const WORD_REASONS: [&str; 12] = [
     "unreadable",
+    "word-unread",
     "data",
     "tap-feed",
     "thread-lead",
@@ -195,6 +196,7 @@ fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
             Some("words that cannot be read"),
         ),
         "stored-feed" => ("stored feed number", Some("stored feed numbers")),
+        "word-unread" => ("word gEdit cannot place", Some("words gEdit cannot place")),
         "data" => ("data word", Some("data words")),
         "thread-lead" => ("lead of a thread", Some("leads of threads")),
         "tap-feed" => ("feed a tap runs at", Some("feeds a tap runs at")),
@@ -600,6 +602,8 @@ struct Setup<'a> {
     twins: Vec<(String, String)>,
     /// `syntax.blockStartWords`, as [`unread::leaves_words`] reads it.
     leaves_words: bool,
+    /// For [`unread::swallowed`].
+    names: Option<unread::Names>,
     /// Words of a cycle block that are not arguments of the cycle.
     not_arguments: BTreeSet<String>,
     chosen: BTreeSet<String>,
@@ -634,7 +638,13 @@ impl<'a> Setup<'a> {
         has(&self.chosen, address) && !self.chosen.iter().any(|a| a != address && position(a))
     }
 
-    fn new(context: &'a Json, profile: &'a Json, codes: &'a [Json], params: Params) -> Setup<'a> {
+    fn new(
+        context: &'a Json,
+        profile: &'a Json,
+        codes: &'a [Json],
+        params: Params,
+        names: Option<unread::Names>,
+    ) -> Setup<'a> {
         let addresses = profile.get("addresses");
         let upper_list = |key: &str| -> BTreeSet<String> {
             addresses
@@ -742,6 +752,7 @@ impl<'a> Setup<'a> {
             machine,
             stored_feed_max: stored_feed_max(profile),
             leaves_words: unread::leaves_words(profile),
+            names,
             power_on_units,
             presets,
             resolved: RefCell::new(HashMap::new()),
@@ -1593,7 +1604,10 @@ impl Out {
     /// A skip that keeps a cycle or an arc from moving in one piece.
     fn blocks_piece(&self) -> bool {
         self.skipped().is_some_and(|(reason, _, _)| {
-            matches!(reason, "expression" | "machine-dependent" | "unreadable")
+            matches!(
+                reason,
+                "expression" | "machine-dependent" | "unreadable" | "word-unread"
+            )
         })
     }
 }
@@ -2762,6 +2776,26 @@ impl<'a> Run<'a> {
         })
     }
 
+    /// The chosen words that a value of the block runs into (`X=DIA1Z5`, 5d-67), each with the line
+    /// of the block it stands in.
+    fn swallowed<'b>(&'b self, block: &'b Block<'a>) -> impl Iterator<Item = (usize, &'b str)> {
+        let names = self.setup.names.as_ref();
+        let lines = block.lines.iter().enumerate();
+        lines
+            .flat_map(|(at, line)| line.tokens.iter().map(move |token| (at, token)))
+            .flat_map(move |(at, token)| {
+                let words = unread::swallowed(token, names).into_iter();
+                words.map(move |word| (at, word))
+            })
+            .filter(|(_, word)| {
+                let address = upper(word.address);
+                has(&self.setup.words, &address)
+                    || has(&self.setup.arc_addresses, &address)
+                        && arc_axis(&address).is_some_and(|axis| has(&self.setup.chosen, axis))
+            })
+            .map(|(at, word)| (at, word.text))
+    }
+
     /// A block this run would change, a frame it opens, or a cycle whose positions it moves.
     fn relevant(&self, block: &Block<'a>, group: Option<usize>) -> bool {
         let setup = &self.setup;
@@ -2774,6 +2808,9 @@ impl<'a> Run<'a> {
                 // `DEF1 X+10`: a chosen word in a block that is not read is left, and said.
                 return true;
             }
+        }
+        if self.swallowed(block).next().is_some() {
+            return true;
         }
         let pointed: Vec<&Json> = block
             .codes()
@@ -3181,6 +3218,11 @@ impl<'a> Run<'a> {
                 outcome = Out::skip(id.0, reason, text, &written);
             }
             outcomes.push(outcome);
+        }
+        for (line, word) in self.swallowed(block) {
+            let text = unread::left_text(word);
+            let text = text.trim_end_matches('.').to_string();
+            outcomes.push(Out::skip(line, "word-unread", text, &quote(word)));
         }
         for (arg, class) in &cycle_args {
             outcomes.push(self.arg_outcome(block, arg, class.as_deref())?);
@@ -6355,7 +6397,12 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
             // scale and a feed a tap runs at are warnings.
             let severity = if matches!(
                 *reason,
-                "unreadable" | "fk-point" | "process-value" | "tap-feed" | "thread-lead"
+                "unreadable"
+                    | "word-unread"
+                    | "fk-point"
+                    | "process-value"
+                    | "tap-feed"
+                    | "thread-lead"
             ) {
                 "warning"
             } else {
@@ -6503,7 +6550,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     let entries = codes;
     let codes = entries.json();
 
-    let setup = Setup::new(context, profile, codes, params);
+    let setup = Setup::new(context, profile, codes, params, unread::Names::of(&cp));
     let mut findings = Findings::new(MAX_FINDINGS);
     if codes.is_empty() {
         findings.push((

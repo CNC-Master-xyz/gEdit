@@ -3732,7 +3732,7 @@ exports[`generateGrammar > sinumerik: is stable 1`] = `
         "variable",
       ],
       [
-        "(?:R\\d+)(?![\\w\\.])",
+        "(?:R\\d+)(?![\\d_\\.])",
         "variable",
       ],
       [
@@ -4054,7 +4054,7 @@ exports[`generateGrammar > sinumerik-mill: is stable 1`] = `
         "variable",
       ],
       [
-        "(?:R\\d+)(?![\\w\\.])",
+        "(?:R\\d+)(?![\\d_\\.])",
         "variable",
       ],
       [
