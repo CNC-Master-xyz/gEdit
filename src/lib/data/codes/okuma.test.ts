@@ -1063,6 +1063,15 @@ describe('5h-03: a cycle word takes 0 only where 0 means something', () => {
     // F is the feed of a groove, and a feed stays in force: a block without it may be right.
     expect(required('G73')).toEqual(['X', 'Z', 'D']);
     expect(required('G74')).toEqual(['X', 'Z', 'D']);
+    // LAP: D and H have to stand in the block of the call (LG33-019-R22 p. 304, 306, 307, 309, 311;
+    // alarms 2376 and 2378). An F left out is the feed in force (p. 307, 309).
+    expect(required('G85')).toEqual(['D']);
+    expect(required('G86')).toEqual(['D']);
+    expect(required('G87')).toEqual([]);
+    expect(required('G88')).toEqual(['D', 'H']);
+    // Alarm 2421 (D). Alarm 2419 names a missing F, but no page says whether an F in force counts.
+    expect(required('G183')).toEqual(['D']);
+    for (const code of ['G181', 'G182', 'G189']) expect(required(code), code).toEqual([]);
   });
 
   it('says what 0 or a missing word does where that is not plain', () => {

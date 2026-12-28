@@ -1368,6 +1368,7 @@
           "address": "D",
           "label": "Depth of cut, as a diameter and incremental",
           "min": 0.0001,
+          "required": true,
           "unit": "length"
         },
         {
@@ -1401,6 +1402,7 @@
           "address": "D",
           "label": "Depth of cut, as a diameter and incremental",
           "min": 0.0001,
+          "required": true,
           "unit": "length"
         },
         {
@@ -1455,12 +1457,14 @@
           "address": "D",
           "label": "Depth of the first cut, as a diameter and incremental",
           "min": 0.0001,
+          "required": true,
           "unit": "length"
         },
         {
           "address": "H",
           "label": "Thread height, as a diameter and incremental",
           "min": 0.0001,
+          "required": true,
           "unit": "length"
         },
         {
@@ -2410,6 +2414,7 @@
           "address": "D",
           "label": "Peck depth",
           "min": 0.0001,
+          "required": true,
           "unit": "length"
         },
         {

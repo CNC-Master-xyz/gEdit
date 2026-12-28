@@ -660,6 +660,27 @@ describe('P3b fix NC', () => {
     if (!cleared.ok) expect(keyed(cleared.errors)).toEqual({ D: 'cycleForm.refused.required' });
   });
 
+  it('5h-03: the D of the Okuma LAP and of G183 cannot be cleared, and it is read on a line with $ too', () => {
+    const view = viewOf('okuma-osp', { numberInput: 'okuma-1mm' });
+    const cases: [string[], string[]][] = [
+      [['G85 NLAP1 D4 F0.3 U0.4 W0.1'], ['D']],
+      [['G85 NLAP1 U0.4 W0.1', '$ D4 F0.3'], ['D']],
+      [['G86 NLAP1 D3 F0.25'], ['D']],
+      [['G88 NLAP1 D0.8 H2.6 B60'], ['D', 'H']],
+      [['G183 X30 Z-24 C0 K3 D6 F120'], ['D']],
+    ];
+    for (const [block, required] of cases) {
+      const { form, doc } = formAt(view, ['G95 G1 X60 Z5 F0.1', ...block], 2);
+      expect(form.fields.filter((f) => f.required).map((f) => f.id), block[0]).toEqual(required);
+      for (const id of required) {
+        expect(form.values[id], `${block[0]} ${id}`).not.toBe('');
+        const cleared = applyCycleForm(form, { [id]: '' }, doc.input, view, doc.after);
+        expect(cleared.ok, `${block[0]} ${id}`).toBe(false);
+        if (!cleared.ok) expect(keyed(cleared.errors)).toEqual({ [id]: 'cycleForm.refused.required' });
+      }
+    }
+  });
+
   it('NC-16: a value written as a variable is refused when it is changed, in every layout', () => {
     const view = viewOf('sinumerik');
     const { form, doc } = formAt(view, ['N10 G0 X0 Z5', 'N30 CYCLE81(R1,0,2,-35)'], 2);

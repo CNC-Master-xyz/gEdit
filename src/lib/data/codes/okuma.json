@@ -747,7 +747,7 @@
       "label": "LAP roughing",
       "description": "Roughs along the shape whose sequence name follows the code, leaving U and W for finishing. No S, T or M word may stand in the block except M85, which keeps the tool from going back to the start point afterwards, and a change of cutting conditions (G84) goes on the lines after it that start with $.",
       "params": [
-        { "address": "D", "label": "Depth of cut, as a diameter and incremental", "min": 0.0001, "unit": "length" },
+        { "address": "D", "label": "Depth of cut, as a diameter and incremental", "required": true, "min": 0.0001, "unit": "length" },
         { "address": "F", "label": "Roughing feed", "min": 0.0001, "unit": "feed" },
         { "address": "U", "label": "Finish allowance on X, as a diameter (0 or left out: none)", "min": 0, "unit": "length" },
         { "address": "W", "label": "Finish allowance on Z (0 or left out: none)", "min": 0, "unit": "length" }
@@ -760,7 +760,7 @@
       "label": "LAP copy roughing",
       "description": "Roughs by copying the shape whose sequence name follows the code, which suits a cast or forged blank. No S, T or M word may stand in the block except M85, which keeps the tool from going back to the start point afterwards.",
       "params": [
-        { "address": "D", "label": "Depth of cut, as a diameter and incremental", "min": 0.0001, "unit": "length" },
+        { "address": "D", "label": "Depth of cut, as a diameter and incremental", "required": true, "min": 0.0001, "unit": "length" },
         { "address": "F", "label": "Roughing feed, until the shape sets one with E", "min": 0.0001, "unit": "feed" },
         { "address": "U", "label": "Finish allowance on X, as a diameter (0 or left out: none)", "min": 0, "unit": "length" },
         { "address": "W", "label": "Finish allowance on Z (0 or left out: none)", "min": 0, "unit": "length" }
@@ -786,8 +786,8 @@
       "label": "LAP continuous threading",
       "description": "Cuts a thread along the shape whose sequence name follows the code; the leads are written in that shape. The same number is a tapping cycle on other lathe controls, so gEdit scales neither the F of such a block nor the spindle speed it runs at.",
       "params": [
-        { "address": "D", "label": "Depth of the first cut, as a diameter and incremental", "min": 0.0001, "unit": "length" },
-        { "address": "H", "label": "Thread height, as a diameter and incremental", "min": 0.0001, "unit": "length" },
+        { "address": "D", "label": "Depth of the first cut, as a diameter and incremental", "required": true, "min": 0.0001, "unit": "length" },
+        { "address": "H", "label": "Thread height, as a diameter and incremental", "required": true, "min": 0.0001, "unit": "length" },
         { "address": "B", "label": "Angle of the insert tip", "unit": "angle" },
         { "address": "U", "label": "Finish allowance on X, as a diameter (0 or left out: none)", "min": 0, "unit": "length" },
         { "address": "W", "label": "Finish allowance on Z (0 or left out: none)", "min": 0, "unit": "length" }
@@ -1397,7 +1397,7 @@
         { "address": "R", "label": "Infeed from the cutting start, instead of the depth" },
         { "address": "I", "label": "Rapid approach for a hole across the turning axis" },
         { "address": "K", "label": "Rapid approach for a hole in the face" },
-        { "address": "D", "label": "Peck depth", "min": 0.0001, "unit": "length" },
+        { "address": "D", "label": "Peck depth", "required": true, "min": 0.0001, "unit": "length" },
         { "address": "L", "label": "Depth after which the drill comes right out, as a diameter", "min": 0.0001, "unit": "length" },
         { "address": "F", "label": "Drilling feed per minute", "min": 0.0001, "unit": "feedPerMin" },
         { "address": "Q", "label": "Number of holes spaced evenly around C", "min": 1, "unit": "count" },
