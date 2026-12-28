@@ -114,7 +114,7 @@ The runtime harness has a workflow of its own, `.github/workflows/harness.yml`: 
 
 ### Trying a workflow on a branch
 
-`ci.yml`, `harness.yml` and `release.yml` can be started by hand (`workflow_dispatch`), and a run uses the workflow file of the branch it is started on. From the Actions tab pick the branch in *Run workflow*, or from a terminal: `gh workflow run ci.yml --ref <branch>`, `gh workflow run harness.yml --ref <branch>`, `gh workflow run release.yml --ref <branch>`. The release run is a dry run (below). The harness takes the macOS runner for about 40 minutes, so start it only for a change that needs it. A run of part of it takes the scenarios (or suite names) as a field: `gh workflow run harness.yml --ref <branch> -f scenarios="p4-compare"`, in the Actions tab the *scenarios* box; empty runs everything. The branch has to be pushed to GitHub first.
+`ci.yml`, `harness.yml` and `release.yml` can be started by hand (`workflow_dispatch`), and a run uses the workflow file of the branch it is started on. From the Actions tab pick the branch in *Run workflow*, or from a terminal: `gh workflow run ci.yml --ref <branch>`, `gh workflow run harness.yml --ref <branch>`, `gh workflow run release.yml --ref <branch>`. The release run is a dry run (below). The harness takes the macOS runner for about an hour, so start it only for a change that needs it. A run of part of it takes the scenarios (or suite names) as a field: `gh workflow run harness.yml --ref <branch> -f scenarios="p4-compare"`, in the Actions tab the *scenarios* box; empty runs everything. The branch has to be pushed to GitHub first.
 
 ## Releases
 

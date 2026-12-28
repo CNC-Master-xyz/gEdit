@@ -124,6 +124,12 @@ describe('harness.yml', () => {
     expect(clippy).toBeGreaterThan(sync);
     expect(suite).toBeGreaterThan(clippy);
   });
+
+  it('runs the Rust tests of harness.rs after the build and before the suite, which relies on their guard', () => {
+    const tests = HARNESS.indexOf('tests/runtime/rust-tests.sh');
+    expect(tests).toBeGreaterThan(HARNESS.indexOf('tests/runtime/sync.sh'));
+    expect(HARNESS.indexOf('tests/runtime/suite.sh')).toBeGreaterThan(tests);
+  });
 });
 
 describe('what the workflows run exists', () => {
@@ -132,7 +138,7 @@ describe('what the workflows run exists', () => {
 
   it('names at least the new scripts', () => {
     expect(commands).toEqual(expect.arrayContaining(['scripts/check-bundle.mjs', 'scripts/check-license-list.mjs', 'scripts/check-control-bytes.mjs']));
-    expect(shells).toEqual(expect.arrayContaining(['tests/runtime/clippy.sh', 'tests/runtime/sync.sh']));
+    expect(shells).toEqual(expect.arrayContaining(['tests/runtime/clippy.sh', 'tests/runtime/rust-tests.sh', 'tests/runtime/sync.sh']));
   });
 
   it.each([...new Set([...commands, ...shells])])('%s is a file', (path) => {
