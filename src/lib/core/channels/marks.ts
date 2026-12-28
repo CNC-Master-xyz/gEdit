@@ -810,10 +810,19 @@ export function patternStoppedProblem(path: string, pattern: string, budgetMs: n
   };
 }
 
+/**
+ * The engine gave up on a line of the program (5f-09): what the pattern finds is not all of it,
+ * so sections or waits could be missing without a word. `line` counts from 1 in the lines read.
+ */
+export function patternGaveUpProblem(path: string, pattern: string, line: number): ChannelProblem {
+  const shown = pattern.length > 60 ? `${pattern.slice(0, 57)}...` : pattern;
+  return { path, message: { key: 'channels.problems.patternGaveUp', params: { pattern: shown, line } } };
+}
+
 export type PatternGuard =
   /** `guarded: false` when nothing was checked (no pattern to check, no worker, or the worker broke). */
   | { ok: true; guarded: boolean }
-  /** The pattern that ran out of its budget, and the problem that says so. */
+  /** The pattern that ran out of its budget, or on which the engine gave up, and the problem that says so. */
   | { ok: false; problem: ChannelProblem };
 
 /**
@@ -852,6 +861,12 @@ export async function guardChannelPatterns(
     if (!verdict.ok) {
       const stopped = job.patterns.find((u) => u.path === verdict.probe) ?? job.patterns[0];
       return { ok: false, problem: patternStoppedProblem(stopped.path, stopped.pattern, verdict.budgetMs) };
+    }
+    if (verdict.gaveUp !== undefined) {
+      // A reading that may miss waits or sections is refused like a stopped one.
+      const { probe: path, line } = verdict.gaveUp;
+      const missed = job.patterns.find((u) => u.path === path) ?? job.patterns[0];
+      return { ok: false, problem: patternGaveUpProblem(missed.path, missed.pattern, line) };
     }
     guarded ||= verdict.guarded;
   }

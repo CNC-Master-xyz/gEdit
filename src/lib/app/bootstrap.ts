@@ -4,7 +4,8 @@
 // The order is fixed:
 //   1. set the command context provider
 //   2. read settings.json, state.json, the user's own profiles and code files (P13) and
-//      machines.json (P2, P6): the contributions build
+//      machines.json (P2, P6). The folders of the user files are asked for at once, beside the
+//      settings, and applied in this order afterwards (CODE-4): the contributions build
 //      their commands and panels from the effective settings and restore the saved
 //      layout, so both have to be in memory first, and the machines have to be there
 //      before the first document opens — otherwise its effective view would be built
@@ -56,7 +57,7 @@ import { isTauriRuntime } from '$lib/utils/platform';
 import { files } from '$lib/app/fileOps';
 import { userConfig } from '$lib/app/userConfig';
 import { activateLanguage } from '$lib/app/language';
-import { loadUserKeys } from '$lib/app/keys/userKeys';
+import { loadUserKeys, userKeys } from '$lib/app/keys/userKeys';
 import { scripts } from '$lib/app/scripts';
 import { isScriptRunning, runningScript } from '$lib/stores/scripts';
 import type { CommandContext, Disposable } from '$lib/app/types';
@@ -154,6 +155,12 @@ export function buildTestHook(readyPromise: Promise<void>): GeditTestHook {
 export interface BootstrapDeps {
   setContextProvider: (fn: () => CommandContext) => void;
   commandContext: () => CommandContext;
+  /**
+   * Starts the reads that need neither the settings nor the language (the folders of the user
+   * files, the packages, `keybindings.json`), so they overlap `config_load`. It applies and says
+   * nothing; `loadUserConfig` and `loadUserKeys` take the answers at their own places in the order.
+   */
+  readAhead: () => void;
   /** `settings.load()` (WP2.6); the result is the store's to report, not ours. */
   loadSettings: () => Promise<unknown>;
   /**
@@ -212,9 +219,14 @@ const EMPTY_CONTEXT: CommandContext = {
 async function loadPersisted(
   deps: Pick<
     BootstrapDeps,
-    'loadSettings' | 'activateLanguage' | 'loadUiState' | 'loadUserConfig' | 'loadMachines' | 'loadUserKeys'
+    'readAhead' | 'loadSettings' | 'activateLanguage' | 'loadUiState' | 'loadUserConfig' | 'loadMachines' | 'loadUserKeys'
   >,
 ): Promise<void> {
+  try {
+    deps.readAhead();
+  } catch (err) {
+    console.error('the user files could not be asked for early; they are read in their turn', err);
+  }
   try {
     await deps.loadSettings();
   } catch (err) {
@@ -337,6 +349,10 @@ export function createStartApp(deps: BootstrapDeps): () => Promise<Disposable> {
 export const startApp: () => Promise<Disposable> = createStartApp({
   setContextProvider,
   commandContext,
+  readAhead: () => {
+    userConfig.readAhead();
+    userKeys.readAhead();
+  },
   loadSettings: () => settings.load(),
   activateLanguage,
   loadUiState: () => uiState.load(),

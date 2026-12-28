@@ -9,7 +9,7 @@ import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import { MV, motionToValues } from '$lib/core/machines/motion';
 import { t } from '$lib/i18n';
-import MachineMotionForm, { motionErrors, motionFieldGroups } from './MachineMotionForm.svelte';
+import MachineMotionForm, { motionErrors, motionFieldGroups, motionViewOf } from './MachineMotionForm.svelte';
 
 const MILL = { axes: ['X', 'Y', 'Z', 'A', 'B', 'C'], angular: ['A', 'B', 'C'] };
 const LATHE = { axes: ['X', 'Z', 'C', 'Y'], angular: ['C'] };
@@ -208,5 +208,34 @@ describe('MachineMotionForm: the X travel of a lathe is a diameter', () => {
     expect(lathe).toContain('Travel X (diameter), lowest');
     expect(lathe).toContain('enter the travel as a diameter');
     expect(markup(EMPTY)).not.toContain('(diameter)');
+  });
+});
+
+describe('MachineMotionForm: two halves, one shown (5f-04)', () => {
+  const half = (html: string, section: string): string => html.match(new RegExp(`<section[^>]*data-section="${section}"[^>]*>`))?.[0] ?? '';
+  const button = (html: string, view: string): string => html.match(new RegExp(`<button[^>]*data-view="${view}"[^>]*>`))?.[0] ?? '';
+
+  it('shows Motion and keeps Limits on the page, hidden', () => {
+    const html = markup(EMPTY);
+    expect(half(html, 'motion')).not.toBe('');
+    expect(half(html, 'motion')).not.toContain('hidden');
+    expect(half(html, 'limits')).toContain('hidden');
+    expect(button(html, 'motion')).toContain('aria-pressed="true"');
+    expect(button(html, 'limits')).toContain('aria-pressed="false"');
+    expect(html).toContain('data-field="travel.X.min"');
+  });
+
+  it('marks the button of a half with a value that cannot be saved, so it is not out of sight', () => {
+    const html = markup({ ...EMPTY, units: 'mm', 'spindle.main': '-1' });
+    expect(button(html, 'limits')).toContain('data-invalid="1"');
+    expect(button(html, 'motion')).toContain('data-invalid="0"');
+  });
+
+  it('knows the half of every field, and the unit is above both', () => {
+    const groups = motionFieldGroups(EMPTY, MILL);
+    for (const [name, fields] of Object.entries(groups)) {
+      const want = name === 'units' ? null : ['spindle', 'ratings', 'travel'].includes(name) ? 'limits' : 'motion';
+      for (const field of fields) expect([field.id, motionViewOf(field.id)]).toEqual([field.id, want]);
+    }
   });
 });

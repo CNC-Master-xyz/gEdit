@@ -19,6 +19,7 @@
 // through `ProfileFormDeps`, so the tests drive it with fakes. `contrib/profileForm.ts` wires the
 // real services.
 
+import { mergeProfile } from '$lib/core/profiles/resolve';
 import { get, writable, type Readable } from 'svelte/store';
 import profileSchemaJson from '../../../schemas/profile.schema.json';
 import { t } from '$lib/i18n';
@@ -227,7 +228,7 @@ function fieldOf(path: string, raw: unknown, root: Node, file: Node, resolved: N
     advanced: node['x-gedit-advanced'] === true,
   };
   if (kind === 'choice') {
-    if (Array.isArray(node.enum)) field.choices = node.enum.map(String);
+    if (Array.isArray(node.enum)) field.choices = node.enum.filter((entry) => entry !== null).map(String);
     else if ('const' in node) field.choices = [String(node.const)];
     else if (Array.isArray(node.anyOf)) {
       const choices: string[] = [];
@@ -661,21 +662,6 @@ function memberPath(path: string): string {
   return path.replace(/\[\d+\]/g, '');
 }
 
-/** Merge helper: the file over its parent's resolved object, as `resolveProfiles` does (objects merge, anything else replaces). */
-export function mergeOver(parent: Node, child: Node): Node {
-  const out: Node = {};
-  for (const [key, value] of Object.entries(parent)) {
-    if (key === '$schema' || FORBIDDEN.has(key)) continue;
-    out[key] = value;
-  }
-  for (const [key, value] of Object.entries(child)) {
-    if (key === '$schema' || FORBIDDEN.has(key)) continue;
-    const mine = out[key];
-    out[key] = isNode(mine) && isNode(value) ? mergeOver(mine, value) : value;
-  }
-  return out;
-}
-
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -700,7 +686,15 @@ export function createProfileForm(deps: ProfileFormDeps): ProfileFormModel {
     let preview = lastGood;
 
     // The inherited values come from the parent chain: the file over it, resolved.
-    const resolved = builtinResolved ?? (parent === undefined ? file : mergeOver(parent, file));
+    // The registry's own merge: a `null` in the file takes the inherited member away (5f-01).
+    let resolved = builtinResolved ?? file;
+    if (builtinResolved === undefined && parent !== undefined) {
+      try {
+        resolved = mergeProfile(parent, file);
+      } catch (error) {
+        loose.push(errorText(error));
+      }
+    }
     const sections = formSections({ schema: deps.schema, file, resolved, builtin: readOnly });
     const fieldPaths = sections.flatMap((s) => s.fields.map((f) => f.path));
 

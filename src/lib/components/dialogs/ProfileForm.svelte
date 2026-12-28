@@ -30,9 +30,9 @@
     return section.fields.length === 1 && section.fields[0].path === section.id;
   }
 
-  /** The value a `<select>` shows for a choice field: the file's value as text, or '' when the file writes none. */
+  /** The value a `<select>` shows for a choice field: the file's value as text, or '' when the file writes none (a `null`, which takes the inherited value away, is none). */
   export function choiceValue(field: ProfileFormField): string {
-    return field.own === undefined ? '' : String(field.own);
+    return field.own === undefined || field.own === null ? '' : String(field.own);
   }
 
   /** The value a choice field writes for the text selected; '' is "not set". */
@@ -267,7 +267,7 @@
     {:else if field.kind === 'bool'}
       <select
         aria-label={field.title}
-        value={field.own === undefined ? '' : String(field.own)}
+        value={choiceValue(field)}
         disabled={field.readOnly}
         onchange={(e) => model.set(field.path, e.currentTarget.value === '' ? undefined : e.currentTarget.value === 'true')}
       >

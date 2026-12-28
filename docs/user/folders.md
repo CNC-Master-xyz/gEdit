@@ -13,8 +13,8 @@ in [Machines](machines.md#folders-of-a-machine). The folders of a machine belong
 
 - **Edit ▸ Search ▸ Find in Folder…** searches the programs of a folder, open or not. Every file is read with its own dialect, so a word is not found in a comment.
 - A click on a row of the result opens that file at the line. Only the rows of the latest search open.
-- It only reads. What it leaves out (files that are not text, files over 16 MB, links, hidden files) is counted under the list, and a search stops by itself at a limit and says why.
-- Double-click on an NC file opens it in gEdit on Windows and macOS. On Linux there is no such association: use **File ▸ Open**, drop the file, or start `gedit-nc` with the file name.
+- It only reads. What it leaves out (files that are not text, files over 16 MB, links, hidden files, cloud files that are online only) is counted under the list, and a search stops by itself at a limit and says why.
+- Double-click on an NC file opens it in gEdit once gEdit is the program for it. On Linux the `.deb` and `.rpm` packages offer gEdit for NC files; an AppImage does not register itself.
 - Starting gEdit a second time on Windows and Linux hands its files to the running window.
 
 | On this page | |
@@ -44,7 +44,9 @@ Every file is read **with its own dialect**, the way Find All reads a program: a
 never found in a comment or a string, and `G1` finds `G01`. A value is compared as written,
 as in Find All. A regular expression is the editor's own flavour ([Regular
 expressions](regex.md)) and is stopped when it runs away; the message then names the file it
-stopped on, and the hits before it stay in the list.
+stopped on, and the hits before it stay in the list. Where the pattern engine gives up on a
+line (see [When a pattern is slow](regex.md#when-a-pattern-is-slow)), the other files are
+still searched, the heading says *At least* and the message names the file and the line.
 
 ### The result
 
@@ -76,18 +78,18 @@ drops anything silently; the message under the list counts what was left out:
 | **Files that are not text** | A file with a zero byte in its first 8,192 bytes (a picture, a zip, a data file). UTF-16 text with its byte-order mark is text |
 | **Files over 16 MB** | The editor itself opens 50 MB, but a search reads no file over 16 MB. The names are listed (the first 20) |
 | **Files that could not be read** | A file another program holds, or that the system does not let you read |
-| **Links** | A symbolic link is not followed, neither to a file nor to a folder, so a link cannot pull a program from outside the folder into the list. It is counted as *1 link was not followed* |
+| **Links** | A symbolic link is not followed, neither to a file nor to a folder, so a link cannot pull a program from outside the folder into the list. On Windows the same holds for junctions and mounted folders. It is counted as *1 link was not followed* |
+| **Files that are online only** (Windows) | A file that OneDrive or a similar service shows but has not stored on this computer. Reading it would download it, so it is not searched and is counted |
 | **Hidden files and folders** | Names that start with a dot; on Windows also the hidden and system files |
 | **Folders deeper than 16 levels**, and **folders with more than 50,000 entries** | Counted |
 | **Files for which the query does not fit** | A word such as `S>12000` is asked in the dialect of each file. A file whose dialect cannot read it is listed with that dialect's message and the search goes on |
 
 On **Windows** a folder that is shared as a network drive, mapped to a letter or a
-`SUBST` letter is searched like any other. Windows also has links of its own besides the
-symbolic one (junctions, and the placeholder files of OneDrive and similar services). They
-are skipped and counted as links too. **If your programs are in a folder that OneDrive
-keeps, the count of links may be high** and files are missing from the list; search a copy
-of the folder that is not synchronised. (This has not been tried on a real
-Windows machine yet.)
+`SUBST` letter is searched like any other. **In a folder that OneDrive keeps**, the files
+that are stored on this computer are searched. Files that are online only are left out, so
+that a search does not download your whole folder; the message says how many. Choose
+*Always keep on this device* for the folder in Explorer and search again to have all of
+them. (This has not been tried on a real Windows machine yet.)
 
 A search also **stops by itself**, and says why, when it meets a limit:
 
@@ -132,10 +134,12 @@ always.
 program already owns them on your computer, choose gEdit under *Open With* (and your system's
 *Always use this app*).
 
-**On Linux, there is no double-click association.** The package does not make
-gEdit the program for NC files. Open files with **File ▸ Open** or drop them on the window;
-both work as everywhere. You can start it from a terminal with the file names
-(`gedit-nc part.mpf`).
+**On Linux**, the `.deb` and `.rpm` packages add the file type *NC program* for these
+extensions and offer gEdit for it; if another program opens them on your computer, choose
+gEdit under *Open With* and make it the default there. `.nc` is also the extension of netCDF
+data files: with gEdit installed, such a file counts as an NC program. An **AppImage**
+registers nothing by itself; use **File ▸ Open**, drop the files on the window, or start it
+with the file names (`gedit-nc part.mpf`).
 
 ### One window
 

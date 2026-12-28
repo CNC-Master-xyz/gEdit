@@ -39,10 +39,13 @@ export const CONFIG_REFUSAL_REASONS: readonly ConfigRefusalReason[] = [
   'no-manifest',
   'bad-manifest',
   'newer-format',
+  'more',
 ];
 
 /** The i18n key of a refusal's message: the kebab-case id in camel case (`parent-dir` → `parentDir`), because a key segment is an identifier. */
 export function refusalKey(reason: ConfigRefusalReason): string {
+  // Not a reason: the last row of a list Rust cut.
+  if (reason === 'more') return 'configuration.preview.moreRefusals';
   const camel = reason.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
   return `configuration.refusal.${camel}`;
 }

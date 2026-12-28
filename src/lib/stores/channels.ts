@@ -33,6 +33,11 @@
 // a guard, the first answer for a program is "none" until the reader has finished (the
 // revision bumps then), and `fresh` answers from the last set instead of reading at once until the first reading is in (after it, `fresh` reads a pending change in place again: the channel view needs the sections right after its own edit).
 // Without `deps.guard` (the unit tests, a machine with only generated matchers) nothing changes.
+// The other readings of a whole text go through the reader too (5f-05): Check Wait Codes
+// (`checkGuarded`, this program and the other open channels) and any caller with lines of its
+// own (`guardLines`: merge back, a saved version cut to a channel). The one exception is the
+// reading of a pending change in place (`fresh`, and the channel view's test of an edited line,
+// `core/channels/touch.ts`): the view needs the answer within its own edit.
 //
 // `createChannelService(deps)` plus the singleton wired to the real modules (AD-2), so a
 // unit test drives it with fakes.
@@ -129,6 +134,18 @@ export type ChannelServiceInternals = ChannelService & {
   useJumpLines(fn: JumpLinesProvider | null): void;
   /** P4.32: `contrib/channels.ts` hands the check its flow provider (`computeFlow`); without one the check reads the jump lines only. */
   useFlow(fn: FlowProvider | null): void;
+  /**
+   * 5f-05: the user's patterns of the document's machine over `lines` (any text read with that
+   * machine) in the background reader. `null`: they came through (or there was nothing to
+   * check); else the problem that names the pattern, and the caller reads nothing.
+   */
+  guardLines(id: DocId, lines: readonly string[]): Promise<ChannelProblem | null>;
+  /**
+   * `check` after the background reader has read every text the check will read (5f-05): this
+   * program and, for one file per channel, the other open channels. `stopped`: a pattern did
+   * not come through, and nothing was checked.
+   */
+  checkGuarded(id: DocId): Promise<{ result: ReturnType<ChannelService['check']> } | { stopped: ChannelProblem }>;
 };
 
 interface Base {
@@ -780,6 +797,12 @@ export function createChannelService(deps: ChannelServiceDeps): ChannelServiceIn
       const count = deps.editor.getLineCount(id);
       const edited = count < 1 ? [] : deps.editor.getLines(id, Math.min(span.startLine, count), Math.min(span.endLineNew, count));
       verdict = await guardChannelPatterns(runner, edited, view.cp, p, { budgetMs: deps.guardMs?.edit ?? EDIT_GUARD_MS });
+      // The reader counted the lines it was given; the message names the line of the program.
+      const at = verdict.ok ? undefined : verdict.problem.message.params?.line;
+      if (!verdict.ok && typeof at === 'number') {
+        const problem = { ...verdict.problem, message: { ...verdict.problem.message, params: { ...verdict.problem.message.params, line: at + span.startLine - 1 } } };
+        verdict = { ok: false, problem };
+      }
     } else {
       const lines = linesOf(id);
       const cache: (string | undefined)[] = new Array(lines.length);
@@ -906,6 +929,120 @@ export function createChannelService(deps: ChannelServiceDeps): ChannelServiceIn
     return found !== null && found.block.state === 'valid' && found.block.params.layout !== 'none' ? found.block.params : null;
   }
 
+  // --- the check --------------------------------------------------------------------
+
+  /** The user's patterns of `p` over `lines` in the background reader; null when they came through or nothing needed it. */
+  async function stoppedOn(lines: readonly string[], cp: CompiledProfile, p: ChannelParams): Promise<ChannelProblem | null> {
+    if (deps.guard === undefined || userPatterns(p).length === 0) return null;
+    let runner: GuardRunner | null = null;
+    try {
+      runner = await deps.guard();
+    } catch {
+      runner = null; // no reader: read in place, as without a guard
+    }
+    const verdict = await guardChannelPatterns(runner, lines, cp, p, { budgetMs: deps.guardMs?.full ?? GUARD_BUDGET_MS });
+    return verdict.ok ? null : verdict.problem;
+  }
+
+  /**
+   * The wait-code check over this document and the other open channels. `read`: the texts to
+   * read, as the background reader saw them (`checkGuarded`); a document that is not in it is
+   * not read at all and counts as not checked.
+   */
+  function check(id: DocId, read?: ReadonlyMap<DocId, readonly string[]>): ReturnType<ChannelService['check']> {
+    const empty = { truncated: false, findings: [] as SyncFinding[], checked: [] as string[], notChecked: [] as ChannelRef[], otherMachines: [] as { channel: string; docId: DocId; machineName: string | null }[] };
+    const textOf = (of: DocId): string[] | undefined => (read === undefined ? linesOf(of) : (read.get(of) as string[] | undefined));
+    const entry = entryOf(id);
+    const base = entry?.base;
+    const doc = deps.docs.get(id);
+    const ownLines = textOf(id);
+    if (!entry || !base || doc === undefined || ownLines === undefined) return empty;
+    const { params: p, cp } = base;
+    const set = entry.set;
+    const perChannel: Record<string, SyncHit[]> = {};
+    const jumpLines: Record<string, number[]> = {};
+    const flow: Record<string, ChannelFlow> = {};
+    const checked: string[] = [];
+    const otherMachines = empty.otherMachines;
+    const documents: Record<string, string> = {};
+    let siblingsLate = false;
+    const longLines: { channel: string; count: number }[] = [];
+    // One budget for reading every other open channel (the pattern is the user's own).
+    const siblingDeadline = deps.now() + CHANNEL_CAPS.resolveMs;
+    const initiating = deps.effective(id)?.machineId ?? null;
+    const calls = deps.effective(id)?.calls;
+
+    // This document is read afresh (the cached marks may be one debounce old).
+    const own = resolveDocument(doc.path !== null ? baseName(doc.path) : '', ownLines, cp, p, {
+      deadline: deps.now() + CHANNEL_CAPS.resolveMs,
+      now: deps.now,
+      assigned: assignedOf(doc),
+      calls,
+    });
+    if (own.abandoned) return { ...empty, truncated: true, abandoned: true };
+    if (p.layout === 'single-file') {
+      for (const hit of own.marks) (perChannel[hit.channel] ??= []).push(hit);
+      documents[''] = doc.title;
+      for (const s of own.sections) {
+        documents[s.channel.id] = doc.title;
+        checked.push(s.channel.id);
+        perChannel[s.channel.id] ??= [];
+      }
+      // A line of a shared section is in each of its channels' lists.
+      if (jumpProvider !== null) Object.assign(jumpLines, jumpProvider(id, cp, sectionOwners(own.sections)));
+      if (flowProvider !== null) Object.assign(flow, flowProvider(id, cp, sectionOwners(own.sections)));
+    } else {
+      for (const m of set.members) {
+        if (m.kind !== 'file' || m.docId === null) continue;
+        const ch = m.channel.id;
+        if (m.docId === id) perChannel[ch] = own.marks;
+        else {
+          const lines = textOf(m.docId);
+          if (lines === undefined) continue;
+          const found = findMarks(lines, cp, p, { channelOf: () => ch, deadline: siblingDeadline, now: deps.now, calls });
+          perChannel[ch] = found.marks;
+          if (found.abandoned) siblingsLate = true;
+          if ((found.longLines ?? 0) > 0) longLines.push({ channel: ch, count: found.longLines ?? 0 });
+        }
+        checked.push(ch);
+        documents[ch] = m.name;
+        if (jumpProvider !== null) {
+          const found = jumpProvider(m.docId, cp, () => ch)[ch];
+          if (found) jumpLines[ch] = found;
+        }
+        if (flowProvider !== null) flow[ch] = flowProvider(m.docId, cp, () => ch)[ch] ?? { jumps: [], loops: [], opaque: [] };
+        if (m.docId !== id) {
+          const view = deps.effective(m.docId);
+          if ((view?.machineId ?? null) !== initiating) otherMachines.push({ channel: ch, docId: m.docId, machineName: view?.machineName ?? null });
+        }
+      }
+    }
+    const notChecked = channelRefs(p).filter((r) => !checked.includes(r.id));
+    const report = checkSyncMarksReport(perChannel, p, { jumpLines, ...(flowProvider !== null ? { flow } : {}), documents, deadline: deps.now() + CHANNEL_CAPS.checkMs, now: deps.now });
+    return { findings: report.findings, truncated: report.truncated || own.dropped > 0 || siblingsLate, checked, notChecked, otherMachines, longLines };
+  }
+
+  async function checkGuarded(id: DocId): Promise<{ result: ReturnType<ChannelService['check']> } | { stopped: ChannelProblem }> {
+    const entry = entryOf(id);
+    const base = entry?.base;
+    const doc = deps.docs.get(id);
+    if (!entry || !base || doc === undefined) return { result: check(id, new Map()) };
+    const key = baseKey(id, doc);
+    // What the check reads: this program, and each other open channel of one file per channel.
+    const read = new Map<DocId, string[]>([[id, linesOf(id)]]);
+    if (base.params.layout === 'multi-file') {
+      for (const m of entry.set.members) if (m.kind === 'file' && m.docId !== null && !read.has(m.docId)) read.set(m.docId, linesOf(m.docId));
+    }
+    for (const lines of read.values()) {
+      const stopped = await stoppedOn(lines, base.cp, base.params);
+      if (stopped !== null) return { stopped };
+    }
+    // The machine, its rules or the file name changed while the reader worked: the other rules have not been read.
+    const now = deps.docs.get(id);
+    if (now !== undefined && baseKey(id, now) !== key) return checkGuarded(id);
+    return { result: check(id, read) };
+  }
+
   return {
     revision: derived(revision, (r) => r),
 
@@ -975,73 +1112,14 @@ export function createChannelService(deps: ChannelServiceDeps): ChannelServiceIn
       bump();
     },
 
-    check(id: DocId) {
-      const empty = { truncated: false, findings: [] as SyncFinding[], checked: [] as string[], notChecked: [] as ChannelRef[], otherMachines: [] as { channel: string; docId: DocId; machineName: string | null }[] };
-      const entry = entryOf(id);
-      const base = entry?.base;
-      const doc = deps.docs.get(id);
-      if (!entry || !base || doc === undefined) return empty;
-      const { params: p, cp } = base;
-      const set = entry.set;
-      const perChannel: Record<string, SyncHit[]> = {};
-      const jumpLines: Record<string, number[]> = {};
-      const flow: Record<string, ChannelFlow> = {};
-      const checked: string[] = [];
-      const otherMachines = empty.otherMachines;
-      const documents: Record<string, string> = {};
-      let siblingsLate = false;
-      const longLines: { channel: string; count: number }[] = [];
-      // One budget for reading every other open channel (the pattern is the user's own).
-      const siblingDeadline = deps.now() + CHANNEL_CAPS.resolveMs;
-      const initiating = deps.effective(id)?.machineId ?? null;
-      const calls = deps.effective(id)?.calls;
+    check: (id: DocId) => check(id),
 
-      // This document is read afresh (the cached marks may be one debounce old).
-      const own = resolveDocument(doc.path !== null ? baseName(doc.path) : '', linesOf(id), cp, p, {
-        deadline: deps.now() + CHANNEL_CAPS.resolveMs,
-        now: deps.now,
-        assigned: assignedOf(doc),
-        calls,
-      });
-      if (own.abandoned) return { ...empty, truncated: true, abandoned: true };
-      if (p.layout === 'single-file') {
-        for (const hit of own.marks) (perChannel[hit.channel] ??= []).push(hit);
-        documents[''] = doc.title;
-        for (const s of own.sections) {
-          documents[s.channel.id] = doc.title;
-          checked.push(s.channel.id);
-          perChannel[s.channel.id] ??= [];
-        }
-        // A line of a shared section is in each of its channels' lists.
-        if (jumpProvider !== null) Object.assign(jumpLines, jumpProvider(id, cp, sectionOwners(own.sections)));
-        if (flowProvider !== null) Object.assign(flow, flowProvider(id, cp, sectionOwners(own.sections)));
-      } else {
-        for (const m of set.members) {
-          if (m.kind !== 'file' || m.docId === null) continue;
-          const ch = m.channel.id;
-          if (m.docId === id) perChannel[ch] = own.marks;
-          else {
-            const read = findMarks(linesOf(m.docId), cp, p, { channelOf: () => ch, deadline: siblingDeadline, now: deps.now, calls });
-            perChannel[ch] = read.marks;
-            if (read.abandoned) siblingsLate = true;
-            if ((read.longLines ?? 0) > 0) longLines.push({ channel: ch, count: read.longLines ?? 0 });
-          }
-          checked.push(ch);
-          documents[ch] = m.name;
-          if (jumpProvider !== null) {
-            const found = jumpProvider(m.docId, cp, () => ch)[ch];
-            if (found) jumpLines[ch] = found;
-          }
-          if (flowProvider !== null) flow[ch] = flowProvider(m.docId, cp, () => ch)[ch] ?? { jumps: [], loops: [], opaque: [] };
-          if (m.docId !== id) {
-            const view = deps.effective(m.docId);
-            if ((view?.machineId ?? null) !== initiating) otherMachines.push({ channel: ch, docId: m.docId, machineName: view?.machineName ?? null });
-          }
-        }
-      }
-      const notChecked = channelRefs(p).filter((r) => !checked.includes(r.id));
-      const report = checkSyncMarksReport(perChannel, p, { jumpLines, ...(flowProvider !== null ? { flow } : {}), documents, deadline: deps.now() + CHANNEL_CAPS.checkMs, now: deps.now });
-      return { findings: report.findings, truncated: report.truncated || own.dropped > 0 || siblingsLate, checked, notChecked, otherMachines, longLines };
+    checkGuarded,
+
+    async guardLines(id: DocId, lines: readonly string[]): Promise<ChannelProblem | null> {
+      const found = blockOf(id);
+      if (found === null || found.block.state !== 'valid' || found.block.params.layout === 'none') return null;
+      return stoppedOn(lines, found.view.cp, found.block.params);
     },
 
     params: paramsOf,

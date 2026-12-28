@@ -109,6 +109,15 @@
     };
   }
 
+  /** The two halves of the page. One is shown at a time; the other stays on it, hidden. */
+  export type MotionView = 'motion' | 'limits';
+
+  /** The half that holds the field `id`; null for the unit, which stands above both. */
+  export function motionViewOf(id: string): MotionView | null {
+    if (id === MV.units) return null;
+    return /^(spindle|travel)\./.test(id) ? 'limits' : 'motion';
+  }
+
   /** The messages of `blockIssues` in the shape `FormRenderer` shows. */
   export function motionErrors(values: Record<string, unknown>, o: AxisSets): Record<string, Msg> {
     return blockIssues(values, o);
@@ -143,6 +152,11 @@
   const change = (id: string, value: unknown): void => {
     if (!disabled) onChange(id, value);
   };
+  let view = $state<MotionView>('motion');
+  const views: readonly MotionView[] = ['motion', 'limits'];
+  /** A half with a value that cannot be saved says so on its button: it may be out of sight. */
+  const invalid = $derived(new Set(Object.keys(errors).map(motionViewOf)));
+  const viewLabel = (which: MotionView): string => (which === 'motion' ? t('machines.motion.motionTitle') : t('machines.motion.limitsTitle'));
 </script>
 
 <div class="motion" data-testid="machine-motion-form" aria-disabled={disabled ? 'true' : undefined}>
@@ -168,7 +182,22 @@
     <FormRenderer layout="rows" fields={groups.units} {values} {errors} onChange={change} idPrefix="motion-" />
   </div>
 
-  <section class="group" data-testid="motion-section" data-section="motion">
+  <div class="views" role="group" aria-label={t('machines.motion.viewLabel')} data-testid="motion-views">
+    {#each views as which (which)}
+      <button
+        type="button"
+        class="view"
+        class:selected={which === view}
+        data-testid="motion-view"
+        data-view={which}
+        data-invalid={invalid.has(which) ? '1' : '0'}
+        aria-pressed={which === view}
+        onclick={() => (view = which)}>{viewLabel(which)}</button
+      >
+    {/each}
+  </div>
+
+  <section class="group" data-testid="motion-section" data-section="motion" hidden={view !== 'motion'}>
     <h4 class="section">{t('machines.motion.motionTitle')}</h4>
     <h5 class="sub">{t('machines.motion.rapidTitle')}</h5>
     <div class="grid" data-testid="motion-rapid">
@@ -177,12 +206,16 @@
     <FormRenderer layout="rows" fields={groups.motion} {values} {errors} onChange={change} idPrefix="motion-" />
   </section>
 
-  <section class="group" data-testid="motion-section" data-section="limits">
+  <section class="group" data-testid="motion-section" data-section="limits" hidden={view !== 'limits'}>
     <h4 class="section">{t('machines.motion.limitsTitle')}</h4>
     <h5 class="sub">{t('machines.motion.spindleTitle')}</h5>
-    <FormRenderer layout="rows" fields={groups.spindle} {values} {errors} onChange={change} idPrefix="motion-" />
+    <div class="grid" data-testid="motion-spindle">
+      <FormRenderer fields={groups.spindle} {values} {errors} onChange={change} idPrefix="motion-" />
+    </div>
     <h5 class="sub">{t('machines.motion.ratingsTitle')}</h5>
-    <FormRenderer layout="rows" fields={groups.ratings} {values} {errors} onChange={change} idPrefix="motion-" />
+    <div class="grid" data-testid="motion-ratings">
+      <FormRenderer fields={groups.ratings} {values} {errors} onChange={change} idPrefix="motion-" />
+    </div>
     <h5 class="sub">{t('machines.motion.travelTitle')}</h5>
     <div class="grid" data-testid="motion-travel">
       <FormRenderer fields={groups.travel} {values} {errors} onChange={change} idPrefix="motion-" />
@@ -234,10 +267,53 @@
     border: 0;
   }
 
+  /* `display` on a half would otherwise undo `hidden`. */
+  .group[hidden] {
+    display: none;
+  }
+
+  .views {
+    display: flex;
+    gap: 2px;
+  }
+
+  .view {
+    padding: 3px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text-main);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .view:hover {
+    background: var(--surface-hover);
+  }
+
+  .view.selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text-active);
+  }
+
+  .view[data-invalid='1']::after {
+    content: '!';
+    margin-left: 6px;
+    color: var(--danger-text);
+    font-weight: 700;
+  }
+
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
     column-gap: 12px;
+    align-items: start;
+  }
+
+  .grid :global(.form-field) {
+    margin-bottom: 8px;
   }
 
   .broken {

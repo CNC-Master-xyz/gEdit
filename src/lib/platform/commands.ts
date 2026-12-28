@@ -864,7 +864,8 @@ export type ConfigRefusalReason =
   | 'corrupt'
   | 'no-manifest'
   | 'bad-manifest'
-  | 'newer-format';
+  | 'newer-format'
+  | 'more';
 
 export interface ConfigRefusal {
   /** The entry; empty for the archive as a whole. */
@@ -1011,6 +1012,8 @@ export interface FolderSkipped {
   tooLarge: number;
   unreadable: number;
   links: number;
+  /** Windows: cloud files whose content is not on this computer; not opened. */
+  online: number;
   hidden: number;
   tooDeep: number;
   bigFolders: number;

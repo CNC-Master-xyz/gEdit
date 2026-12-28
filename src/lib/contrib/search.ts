@@ -168,6 +168,8 @@ async function findAll(context: CommandContext): Promise<void> {
   const rows: Record<string, unknown>[] = [];
   let dropped = 0;
   let skipped = 0;
+  // 5f-09: where the engine gave up; the list is then not complete and says so.
+  const gaveUp: { line: number; document: string }[] = [];
   for (const target of targets) {
     const scope = scopeFor(target, channelId);
     if (scope.skipped) {
@@ -185,12 +187,23 @@ async function findAll(context: CommandContext): Promise<void> {
       say(found.refused, true);
       return;
     }
+    if (found.gaveUp !== undefined) gaveUp.push({ line: found.gaveUp, document: target.title });
     for (const hit of found.hits) rows.push(rowOf(hit, target));
     if (found.truncated) dropped += countHits(lines, view.cp, query, { codes: view.codes, ranges: scope.ranges }) - found.hits.length;
   }
 
+  const complete = gaveUp.length === 0;
+  const notes = [
+    ...gaveUp.map((g) => (answers.scope === 'open' ? t('search.gaveUpIn', { line: g.line, document: g.document }) : t('search.gaveUp', { line: g.line }))),
+    ...(channelId === null ? [] : [scopeMessage(channelId, offered, skipped)]),
+  ];
+  const count = rows.length + dropped;
+  const title =
+    rows.length === 0
+      ? t(complete ? 'search.titleNone' : 'search.titleIncomplete', { query: text })
+      : t(complete ? 'search.title' : 'search.titleAtLeast', { count, query: text });
   const report: ReportData = {
-    title: rows.length === 0 ? t('search.titleNone', { query: text }) : t('search.title', { count: rows.length + dropped, query: text }),
+    title,
     columns: [
       ...(answers.scope === 'open' ? [{ key: 'document', label: t('search.columnDocument') }] : []),
       { key: 'line', label: t('search.columnLine') },
@@ -199,10 +212,11 @@ async function findAll(context: CommandContext): Promise<void> {
     rows,
     docId: activeId,
     ...(dropped > 0 ? { dropped } : {}),
-    ...(channelId === null ? {} : { message: scopeMessage(channelId, offered, skipped) }),
+    ...(notes.length === 0 ? {} : { message: notes.join(' ') }),
   };
   results.show(report);
-  status.show(rows.length === 0 ? t('search.foundNone') : t('search.found', { count: rows.length + dropped }));
+  if (!complete) status.show(t('search.foundIncomplete'), { warning: true });
+  else status.show(rows.length === 0 ? t('search.foundNone') : t('search.found', { count }));
 }
 
 /** The Results message of a search limited to a channel: which one, and the documents that had none of it. */

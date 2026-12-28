@@ -384,7 +384,9 @@ const BROKEN: BrokenCase[] = [
   { name: 'no tool number place', base: mill, patch: (p) => delete obj(p, 'toolCall').toolFrom },
   { name: 'a tool change trigger that does not compile', base: mill, patch: (p) => (obj(p, 'toolCall').trigger = 'M6('), vo: 'pattern-compiles' },
   { name: 'a pattern of a perhaps tool change that does not compile', base: mill, patch: (p) => (obj(p, 'toolCall').unsettled = 'G('), vo: 'pattern-compiles' },
-  { name: 'a pattern switched off in a file that builds on nothing', base: mill, patch: (p) => (obj(p, 'toolCall').unsettled = null), vo: 'nothing-to-switch-off' },
+  { name: 'a pattern switched off in a file that builds on nothing', base: mill, patch: (p) => (obj(p, 'toolCall').unsettled = null) },
+  { name: 'a colour theme switched off where the parent has no colours', base: child, patch: (p) => (p.colors = { dark: null }), vo: 'nothing-to-switch-off' },
+  { name: 'a null in a variant overlay, which switches nothing off', base: lathe, patch: (p) => (choicesOf(p)[0].overlay = { toolCall: { ignore: null } }) },
   { name: 'a needed pattern switched off', base: child, patch: (p) => (p.toolCall = { trigger: null }) },
   { name: 'a next tool pattern without the group tool', base: mill, patch: (p) => (obj(p, 'toolCall').next = 'L(\\d+)') },
   { name: 'a next tool as a number', base: mill, patch: (p) => (obj(p, 'toolCall').next = 5) },
@@ -1064,5 +1066,64 @@ describe('schemas/profile.schema.json (P4.39a)', () => {
     expect(DEFS.roleColors.propertyNames).toEqual({ enum: [...ROLES] });
     expect((DEFS.roleColors.additionalProperties as Json).pattern).toBe(HEX_COLOR.source);
     expect(JSON.stringify(at('files.extensions'))).toContain(JSON.stringify({ enum: [...NON_NC_EXTENSIONS] }));
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// `null` (5f-01): in a file with extends it takes an inherited member away (resolve.ts)
+// ---------------------------------------------------------------------------------------------
+
+/** The path of every member below plain objects; a list is one member (inside it `null` is a value). */
+function memberPaths(value: unknown, at: string[] = [], out = new Map<string, string[]>()): Map<string, string[]> {
+  if (!isRecord(value)) return out;
+  for (const [key, member] of Object.entries(value)) {
+    if (at.length === 0 && ['$schema', 'id', 'name', 'shortName', 'extends'].includes(key)) continue;
+    const path = [...at, key];
+    out.set(JSON.stringify(path), path);
+    memberPaths(member, path, out);
+  }
+  return out;
+}
+
+/** Every member a built-in profile or `every-member.json` writes. */
+const MEMBER_PATHS = [...[...RESOLVED_BUILTINS.map((entry) => entry.profile), EVERY_MEMBER].reduce((all, p) => memberPaths(p, [], all), new Map<string, string[]>()).values()];
+
+const reach = (value: unknown, path: string[]): unknown => path.reduce<unknown>((node, key) => (isRecord(node) ? node[key] : undefined), value);
+
+describe('null in a profile (5f-01)', () => {
+  it('is allowed by the schema in a file with extends wherever gEdit takes it', () => {
+    const wrong: string[] = [];
+    let taken = 0;
+    for (const path of MEMBER_PATHS) {
+      // A parent that has the section the member is in, and if one does, the member too.
+      const has = RESOLVED_BUILTINS.filter((entry) => isRecord(reach(entry.profile, path.slice(0, -1))));
+      const parents = [...has.filter((entry) => reach(entry.profile, path) !== undefined), ...has].slice(0, 1);
+      for (const { profile } of parents) {
+        const nested = path.reduceRight<unknown>((inner, key) => ({ [key]: inner }), null) as Json;
+        const file = { ...child(), extends: profile.id, ...nested };
+        if (codeProblems(file).length > 0) continue;
+        taken++;
+        if (schemaProblems(file).length > 0) wrong.push(`${String(profile.id)}: ${path.join('.')}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(taken).toBeGreaterThan(100);
+  });
+
+  it('is refused by both in a file without extends', () => {
+    const takenByCode: string[] = [];
+    const missedBySchema: string[] = [];
+    let checked = 0;
+    for (const path of MEMBER_PATHS) {
+      const entry = RESOLVED_BUILTINS.find((r) => reach(r.profile, path) !== undefined);
+      if (entry === undefined) continue;
+      const file = completeFrom(entry.profile.id as string);
+      (reach(file, path.slice(0, -1)) as Json)[path[path.length - 1]] = null;
+      checked++;
+      if (codeProblems(file).length === 0) takenByCode.push(path.join('.'));
+      if (schemaProblems(file).length === 0) missedBySchema.push(path.join('.'));
+    }
+    expect({ takenByCode, missedBySchema }).toEqual({ takenByCode: [], missedBySchema: [] });
+    expect(checked).toBeGreaterThan(100);
   });
 });

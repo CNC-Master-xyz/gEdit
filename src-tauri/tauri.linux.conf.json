@@ -1,3 +1,24 @@
 {
-  "mainBinaryName": "gedit-nc"
+  "mainBinaryName": "gedit-nc",
+  "bundle": {
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/gEdit.desktop",
+        "files": {
+          "/usr/share/mime/packages/com.pburg.gedit.xml": "linux/com.pburg.gedit.xml"
+        }
+      },
+      "rpm": {
+        "desktopTemplate": "linux/gEdit.desktop",
+        "files": {
+          "/usr/share/mime/packages/com.pburg.gedit.xml": "linux/com.pburg.gedit.xml"
+        }
+      },
+      "appimage": {
+        "files": {
+          "/usr/share/mime/packages/com.pburg.gedit.xml": "linux/com.pburg.gedit.xml"
+        }
+      }
+    }
+  }
 }
