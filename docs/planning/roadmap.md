@@ -290,7 +290,7 @@ Dialect `okuma-osp-mill` ([D7.1](more-dialects.md#d71-okuma-osp-machining-centre
 - [ ] 5d-02 **A program without `G15`** is read as work coordinates, although the control restores the last choice: `G0 X0 Y0 Z300` on a machine left in `H0`.
 - [ ] 5d-03 **Cycles under `G18` or `G19` are refused:** `G18` / `G81 X10 Z10 Y-10 R2 F100`.
 - [ ] 5d-04 **A `G71` with `X` or `Y` is refused:** `G71 X50` / `X5 Y5`.
-- [ ] 5d-05 **Statistics and Time does not time feed per revolution:** `S1000 M3` / `G95 G1 X10 F0.1`; the unit of the spindle speed is not set.
+- [x] 5d-05 **Statistics and Time does not time feed per revolution:** `S1000 M3` / `G95 G1 X10 F0.1`; the unit of the spindle speed is not set. *Done 2026-12-28:* on the Okuma machining centre `S` counts as 1/min until the program says otherwise (OSP-P200M MG33-018-R11, p. 274 and 276; `G96` and `G97` have another meaning there). Still not estimated: after `G196` until a new `S` in 1/min, after `G297`, with `S` from a variable, without an `S`, and `F0` to `F9` under `G95`.
 - [ ] 5d-06 **`T1 M6 T2`** gets no report, although the control takes `T2` and ignores `T1`.
 - [ ] 5d-07 **Extents under an unknown system:** `G15 H=VC1` / `G0 X10`; the row says "coordinate frame of G15".
 

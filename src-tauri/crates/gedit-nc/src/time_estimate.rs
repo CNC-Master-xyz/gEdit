@@ -160,6 +160,13 @@ const MAX_LINES_SHOWN: usize = 20;
 const NO_TOOL: &str = "No tool";
 const TOTAL: &str = "Total";
 
+/// The milling profiles whose `S` is in 1/min until the program writes the code for constant
+/// cutting speed. Okuma machining centre: `G95` gives the feed for one turn of the spindle and the
+/// feed per minute is that times the speed in 1/min; `G96` and `G97` are coordinate-system codes
+/// there (OSP-P200M programming manual MG33-018-R11, p. 16, 35, 36 and 274), and only `G196`
+/// switches to a cutting speed (p. 276).
+const RPM_UNTIL_WRITTEN: [&str; 1] = ["okuma-osp-mill"];
+
 /// The tool axis of the drilling plane (`_nc_path.PLANE_NORMAL["XY"]`).
 const TOOL_AXIS: &str = "Z";
 
@@ -699,6 +706,10 @@ struct Walk<'a, 'p> {
     rapid_read_straight: Option<i64>,
     dwell_increment: Option<(Option<Decimal>, String)>,
     report_units: String,
+    /// `S` is in 1/min until the program says otherwise ([`RPM_UNTIL_WRITTEN`]).
+    rpm_until_written: bool,
+    /// There, why the number of the last `S` is no speed in 1/min; it holds until an `S` that is.
+    no_speed: Option<&'static str>,
     /// Which spindle the speed belongs to; `None` where the database knows one spindle only.
     spindles: Option<Spindles>,
 }
@@ -775,6 +786,11 @@ impl<'a, 'p> Walk<'a, 'p> {
             rapid_read_straight: None,
             dwell_increment: None,
             report_units: "mm".to_string(),
+            rpm_until_written: profile
+                .get("id")
+                .as_str()
+                .is_some_and(|id| RPM_UNTIL_WRITTEN.contains(&id)),
+            no_speed: None,
             spindles: Spindles::of(tracker.codes),
             tracker,
         }
@@ -885,6 +901,16 @@ impl<'a, 'p> Walk<'a, 'p> {
     }
 
     fn read_spindles(&mut self, step: &Step<'a>) {
+        if self.rpm_until_written {
+            let interp = &self.tracker.interp;
+            if interp.spindle_position().is_some() {
+                self.no_speed = Some("the S in force is a position of the spindle (G297)");
+            } else if interp.speed_unit() == "surface" {
+                self.no_speed = Some("the S in force is a cutting speed (G196)");
+            } else if interp.speed().is_some_and(|speed| speed.line == step.line) {
+                self.no_speed = None;
+            }
+        }
         if let Some(spindles) = &mut self.spindles {
             let speed = self.tracker.interp.speed();
             let written = speed.is_some_and(|speed| speed.line == step.line);
@@ -1826,8 +1852,19 @@ impl<'a, 'p> Walk<'a, 'p> {
         Ok((k, clamp.map(|clamp| clamp.to_f64())))
     }
 
+    /// The unit of the speed in force: `rpm`, `surface` or `unknown`.
+    fn speed_unit(&self) -> &str {
+        match self.tracker.interp.speed_unit() {
+            "unknown" if self.rpm_until_written => "rpm",
+            unit => unit,
+        }
+    }
+
     fn rpm_here(&self, step: &Step) -> R<Option<Decimal>> {
-        let unit = self.tracker.interp.speed_unit();
+        let unit = self.speed_unit();
+        if self.no_speed.is_some() {
+            return Ok(None);
+        }
         if unit == "rpm" {
             return Ok(self.speed_value());
         }
@@ -1977,7 +2014,10 @@ impl<'a, 'p> Walk<'a, 'p> {
                 format!("{} per revolution, and it is not sure that the S in force belongs to the spindle that turns", shown),
             );
         }
-        match self.tracker.interp.speed_unit() {
+        if let Some(why) = self.no_speed {
+            return skip("feed-unknown", format!("{} per revolution: {}", shown, why));
+        }
+        match self.speed_unit() {
             "rpm" => match self.speed_value() {
                 Some(speed) if speed > zero() => Ok(Feed::Rate(mul(&value, &speed))),
                 _ => skip(

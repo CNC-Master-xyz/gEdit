@@ -169,6 +169,7 @@ Wrong reports of the built-in commands, fixed:
 - **Statistics and Time, a Sinumerik full circle with `TURN=`** (`G3 X10 Y0 I-10 J0 TURN=2`): one turn was missing. `TURN=` counts the circles beside the programmed one, so this block makes three, as the Backplot draws it; the length and the time now count all three.
 - **Haas, `L` on a straight move** (`G91 G1 X10. L3`): gEdit read one move and said nothing about the `L`. Whether the control repeats the block is not known, so the end of such an incremental move now counts as unknown: Extents, Statistics and Time and the Backplot name the block, and Translate, Rotate, Mirror and Expand Drilling Cycles refuse where they need that position. `L1` and a move to an absolute position are read as before.
 - **Brother, a cone written with the third centre letter** (`G2 X20. Y0. Z-6. I5. J0. K2.`): the `K` is the height of one turn, so this block makes three turns; Extents, Statistics and Time and the Backplot took it for a half turn. They now call it not resolved, as they do for a spiral with `L` or `Q`.
+- **Statistics and Time on the Okuma machining centre, feed per revolution** (`S1000 M3`, `G95 G1 X10 F0.1`): the move is timed now, because `S` is in 1/min there without a `G97`. After `G196` (cutting speed) and `G297` (`S` is an angle) such a move is not estimated until an `S` in 1/min follows, and Results says why. Before, `G196 S120` with a `G197` behind it was timed as 120 1/min.
 
 ## v1.2.0 (2026-12-08)
 

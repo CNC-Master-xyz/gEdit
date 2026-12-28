@@ -1838,8 +1838,10 @@ arithmetic changes the rest and lists the blocks it left. The text you see is in
   choice made last, so a machine left in `H0` reads it differently.
 - Extents calls the positions under a `G15 H=…` with a variable a coordinate frame of `G15`. They
   are positions in a system gEdit cannot name.
-- Statistics and Time does not time a move at feed per revolution (`G95`) on this dialect: the
-  unit of the spindle speed is not set.
+- Statistics and Time takes `S` as 1/min and times a move at feed per revolution (`G95`) with it.
+  It does not estimate such a move without an `S`, with an `S` from a variable, with a stored feed
+  (`F0` to `F9`), after `G196` (cutting speed) or after `G297` (`S` is an angle). After `G197` or
+  `G296` write a new `S`.
 
 ## Milling on Sinumerik
 
