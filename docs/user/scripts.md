@@ -1595,7 +1595,9 @@ per refused block, with the block as written and the reason in plain words.
   ([Machines](machines.md#the-power-on-distance-mode)).
 - **A code the database does not know** under the move letter (a `G` code), in a block it
   would otherwise change: it may be a machine position or a frame. A code it does not know
-  in a block with nothing to change is listed once, as a note, with the number of blocks.
+  in a block with nothing to change is listed once, as a note, with the number of blocks. A
+  Klartext keyword it does not know (`FUNCTION PARAXMODE`) is listed too, when a block behind it
+  is changed.
   A code it does not know above a selection does not stop the run; the first changed block then
   carries the same warning as for [Translate, rotate and mirror](#selections).
 

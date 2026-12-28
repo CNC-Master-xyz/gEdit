@@ -1708,6 +1708,8 @@ struct Run<'a> {
     /// Codes the database lacks, met in blocks the run had nothing to change in: (code,
     /// first line, blocks).
     unknown_seen: Vec<(String, i64, i64)>,
+    /// The first lines of the blocks with a code the database lacks.
+    unknown_lines: HashSet<i64>,
     /// The blocks inside the run that call a program or a program part.
     calls_seen: Vec<(i64, String)>,
     call_rules: Vec<Regex>,
@@ -1770,6 +1772,7 @@ impl<'a> Run<'a> {
             level_group: None,
             rotary,
             unknown_seen: Vec::new(),
+            unknown_lines: HashSet::new(),
             calls_seen: Vec::new(),
             call_rules: geom::call_rules(&cp.patterns),
             pass_entry: None,
@@ -2103,6 +2106,9 @@ impl<'a> Run<'a> {
             .is_some_and(|frame| block.lines.iter().any(|line| line.number == frame.line));
         if block.inside && self.calls_program(&block) {
             self.calls_seen.push((block.number(), block.as_written()));
+        }
+        if block.unknown.is_some() {
+            self.unknown_lines.insert(block.number());
         }
         if !block.inside {
             if let Some(unknown) = &block.unknown {
@@ -6738,7 +6744,8 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
     if let Some((line, message)) = &run.starts_again {
         rows.push((*line, 0, "warning", message.clone(), "program-again"));
     }
-    let unknown = run.unknown_seen.iter();
+    let seen = with_keywords(run);
+    let unknown = seen.iter();
     for (code, line, count) in unknown.filter(|seen| told.as_ref() != Some(&seen.0)) {
         // NC-5: a code nobody described, in a block with nothing to change, may still change
         // how the blocks after it are read.
@@ -6758,6 +6765,31 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
     for (number, _, severity, message, reason) in rows {
         findings.push((number, severity, message, reason));
     }
+}
+
+/// The codes of the run that gEdit does not know, in blocks with nothing to change: those of
+/// [`Run::unknown_seen`], and the keywords the lexer has no code for (Klartext `FUNCTION PARAXMODE`),
+/// where the run changes a block that can come behind them (5a-06).
+fn with_keywords(run: &Run) -> Vec<(String, i64, i64)> {
+    let mut seen = run.unknown_seen.clone();
+    let open = |block: &&Block| block.inside && block.refusal.is_none();
+    let changed = run.blocks.iter().filter(open);
+    let changed = changed.filter(|block| !block.edits.is_empty());
+    let last = changed.map(Block::number).max();
+    let (from, to) = run.selected;
+    for (word, line) in run.in_force.unknown_codes() {
+        let line = *line;
+        let behind = last.is_some_and(|last| last > line || !run.in_force.is_plain());
+        let told = run.unknown_lines.contains(&line);
+        if !(from..=to).contains(&line) || !behind || told {
+            continue;
+        }
+        match seen.iter_mut().find(|(code, _, _)| code == word) {
+            Some(known) => known.2 += 1,
+            None => seen.push((word.clone(), line, 1)),
+        }
+    }
+    seen
 }
 
 fn apply_edits(lines: &[String], run: &Run) -> Vec<String> {
@@ -6843,9 +6875,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     let in_force = {
         let program = run::whole_program(context, &scope, lines, following.as_deref());
         let mut in_force = InForce::read(&cp, &codes, &program.lines, program.first);
-        if scope.selection {
-            in_force.read_keywords(context, &cp, &codes, &program.lines);
-        }
+        in_force.read_keywords(context, &cp, &codes, &program.lines);
         in_force
     };
     let base_line = scope.first;

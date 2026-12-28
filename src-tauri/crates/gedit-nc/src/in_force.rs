@@ -353,6 +353,11 @@ impl<'a> InForce<'a> {
         }
     }
 
+    /// The codes the database does not know, with their lines.
+    pub fn unknown_codes(&self) -> &[Unknown] {
+        &self.codes
+    }
+
     /// The first code outside the selection `from` to `to` that the database does not know and that
     /// is read before one of the changed `lines`: gEdit cannot tell when such a code ends. One
     /// above a program end does not count, nor one in another program, unless a call or a jump

@@ -1,6 +1,6 @@
 //! Address Arithmetic, what stays with the words a run changes and what is said: the lead of a
-//! thread (5a-18), the surface of a Klartext `PATTERN DEF` (5a-68), its distances (5a-69). Every
-//! program is synthetic.
+//! thread (5a-18), the surface of a Klartext `PATTERN DEF` (5a-68), its distances (5a-69), a
+//! keyword gEdit does not know (5a-06). Every program is synthetic.
 
 use std::path::PathBuf;
 
@@ -401,4 +401,43 @@ fn a_distance_at_the_bracket_stops_the_scaling() {
     let answer = run(KLARTEXT, "*2", &["X", "Y"], &program, Some((9, 9)));
     assert!(answer.changed.is_empty(), "{:?}", answer.changed);
     assert_eq!(answer.found.len(), 1, "{:?}", answer.found);
+}
+
+// A keyword gEdit does not know ----------------------------------------------------------------
+
+/// A run over the whole program says what a run over a selection says.
+#[test]
+fn a_keyword_nobody_described_is_named_in_the_whole_program() {
+    let program = [
+        "0 BEGIN PGM T MM",
+        "1 TOOL CALL 5 Z S2000 F200",
+        "2 FUNCTION PARAXMODE X Y W",
+        "3 L X+10 Y+10 R0 FMAX",
+        "4 FUNCTION PARAXMODE X Y Z",
+        "5 L X+20",
+        "6 STOP",
+        "7 END PGM T MM",
+    ];
+    for selected in [None, Some((2, 8))] {
+        let answer = run(KLARTEXT, "+5", &["X"], &program, selected);
+        assert_eq!(answer.changed.len(), 2, "{selected:?}");
+        assert_eq!(answer.found, ["3 unknown-code-note"], "{selected:?}");
+        assert!(
+            answer
+                .messages
+                .starts_with("FUNCTION: a code the database does not know, in 2 blocks"),
+            "{}",
+            answer.messages
+        );
+    }
+    // Nothing is changed behind it, or nothing at all.
+    let answer = run(KLARTEXT, "+5", &["X"], &program, Some((2, 3)));
+    assert!(answer.found.is_empty(), "{:?}", answer.found);
+    let answer = run(KLARTEXT, "+5", &["Z"], &program, None);
+    assert!(answer.found.is_empty(), "{:?}", answer.found);
+    // A letter with a number is counted once.
+    let program = ["G17 G90", "G777", "G0 X1.", "G777", "G0 X2."];
+    let answer = run("fanuc-gcode/defaults", "+5", &["X"], &program, None);
+    assert_eq!(answer.found, ["2 unknown-code-note"]);
+    assert!(answer.messages.contains("in 2 blocks"));
 }
