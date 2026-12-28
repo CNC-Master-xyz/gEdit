@@ -50,6 +50,13 @@ function tokensOf(selector: string): Map<string, string> {
 
 const TOKENS: Record<Mode, Map<string, string>> = { dark: tokensOf(':root {'), light: tokensOf(":root[data-theme='light'] {") };
 
+// The program map's code colours are not in the sheet: `app/theme.ts` sets them from the
+// role palette. They are text on the app surfaces all the same, so they are measured here.
+for (const mode of MODES) {
+  TOKENS[mode].set('--nc-tool', ROLE_COLORS[mode].tool);
+  TOKENS[mode].set('--nc-comment', ROLE_COLORS[mode].comment);
+}
+
 /** `#rrggbb`, `#rrggbbaa` or `rgb(r g b / p%)` as 0..255 channels and an alpha of 0..1. */
 function parse(value: string): Rgba {
   const hex = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(value);
@@ -128,6 +135,11 @@ describe('the palette of peterbuilds.dev', () => {
 
   it.each(MODES)('%s: the surfaces, the line and the text are the chosen ones', (mode) => {
     for (const [token, value] of Object.entries(PALETTE[mode])) expect(TOKENS[mode].get(token), `${mode} ${token}`).toBe(value);
+  });
+
+  it('leaves the program map colours to the role palette', () => {
+    // Written once, in `core/grammar/roles.ts`: a copy in the sheet could drift from it.
+    expect(css).not.toMatch(/--nc-(tool|comment)\s*:/);
   });
 
   it('has one orange, the same in both themes', () => {
