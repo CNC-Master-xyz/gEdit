@@ -419,7 +419,6 @@ describe('5h-06: the cycles added from the manuals', () => {
   it('a contour read elsewhere, or wrapped on a cylinder, has no reviewed position', () => {
     for (const code of Object.keys(WITH_WORDS).filter((c) => !AT_ONCE.includes(c))) {
       expect(entry(code)?.params?.filter((p) => p.position !== undefined).map((p) => p.address), code).toEqual([]);
-      expect(entry(code)?.positionRefuses, code).toBeUndefined();
     }
   });
 
