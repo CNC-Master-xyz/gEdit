@@ -896,6 +896,9 @@ function checkNameList(value: unknown, path: string, allow: RegExp, cap: number,
   });
 }
 
+/** 5h-41: a name that takes words in brackets, `POS`: letters only, its number is not part of it. */
+const LETTERS_ONLY = /^[A-Za-z]+$/;
+
 /** M12.5: a colon word's name, `VCONST`, `HSC-MODE` — letters, digits, `_` and `-`, starting with a letter. */
 const COLON_WORD = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
@@ -933,6 +936,7 @@ function checkTextFields(syntax: Record<string, unknown>, caseSensitive: boolean
     });
   }
   optStrArr(syntax.colonWords, 'syntax.colonWords', p, { min: 1, allow: COLON_WORD });
+  optStrArr(syntax.bracketNames, 'syntax.bracketNames', p, { min: 1, allow: LETTERS_ONLY });
   const callTargets = optObj(syntax.callTargets, 'syntax.callTargets', p);
   if (callTargets) {
     keywordList(callTargets.after ?? [], 'syntax.callTargets.after');

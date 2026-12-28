@@ -108,6 +108,9 @@ pub struct LineState {
     /// D7.7 (`syntax.blockComment`): the line stands in a comment over several lines (Fagor
     /// `#COMMENT BEGIN` ... `#COMMENT END`).
     pub comment: bool,
+    /// 5h-41 (`syntax.bracketNames`): the line before ended with the continuation marker between
+    /// the brackets of a pattern (Klartext `POS1 (X+25 ~`), so a `)` ends a word here.
+    pub in_brackets: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -238,6 +241,8 @@ struct LexSpec {
     mask_leads: Option<HashSet<char>>,
     free_text: Vec<Regex>,
     colon_words: Vec<Vec<char>>,
+    /// 5h-41 `syntax.bracketNames`: the names of a pattern (`POS1 (X+25 …)`).
+    bracket_names: HashSet<String>,
     call_after: HashSet<String>,
     call_pattern: Option<Regex>,
     label_after: HashSet<String>,
@@ -756,6 +761,15 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
         .collect();
     colon_words.sort_by_key(|name: &Vec<char>| std::cmp::Reverse(name.len()));
 
+    // 5h-41.
+    let bracket_names: HashSet<String> = syntax
+        .get("bracketNames")
+        .items()
+        .iter()
+        .filter_map(|name| name.as_str())
+        .map(|name| fold(name.to_string(), case_sensitive))
+        .collect();
+
     let call_targets = syntax.get("callTargets");
     let call_after = canonical_keywords(call_targets.get("after"));
     let call_pattern = patterns.call_targets.clone();
@@ -892,6 +906,7 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
         mask_leads,
         free_text: patterns.free_text.clone(),
         colon_words,
+        bracket_names,
         call_pattern: if call_after.is_empty() {
             None
         } else {
@@ -2239,6 +2254,73 @@ fn push_label(
     push_space(tokens, line, end, limit)
 }
 
+/// The word that fills the text from `p` to `end` where words are separated by blanks: its value,
+/// and where that begins. `None` when that text is no word with a value.
+fn filled_word_at(
+    line: &[char],
+    p: usize,
+    end: usize,
+    spec: &LexSpec,
+) -> Option<(ValueRead, usize)> {
+    let count =
+        |from: usize, is: fn(char) -> bool| line[from..end].iter().take_while(|c| is(**c)).count();
+    let letters = p + count(p, is_letter);
+    // The shortest address whose value fills the rest of the text wins, so `FQ50` is the feed
+    // from Q50 while `DR-0.02` is a delta radius. Past the letters the address may take digits
+    // with it, but only in front of a signed value.
+    let digits = letters + count(letters, is_digit);
+    let signed = |at: usize| at < end && matches!(line[at], '+' | '-');
+    for s in (p + 1)..=digits {
+        if s > letters && !signed(s) {
+            continue;
+        }
+        if let Some(value) = read_value(line, s, end, spec, true) {
+            if value.end == end {
+                return Some((value, s));
+            }
+        }
+    }
+    // B1: the points of `PLANE POINTS` and of the FK helper points carry their number inside the
+    // address, in front of one axis letter: `P1X+0`, `P3Z+27.5`.
+    if digits > letters && digits < end && is_letter(line[digits]) && signed(digits + 1) {
+        let value = read_value(line, digits + 1, end, spec, false)?;
+        return (value.end == end).then_some((value, digits + 1));
+    }
+    None
+}
+
+/// Where the name at `p` that takes words in brackets ends when its bracket stands directly
+/// behind it (`syntax.bracketNames`: the `POS1` of `POS1(X+10`).
+fn bracket_name_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> Option<usize> {
+    if spec.bracket_names.is_empty() {
+        return None;
+    }
+    let count = |from: usize, is: fn(char) -> bool| {
+        line[from..limit].iter().take_while(|c| is(**c)).count()
+    };
+    let letters = p + count(p, is_letter);
+    let end = letters + count(letters, is_digit);
+    let name = fold(text_of(line, p, letters), spec.case_sensitive);
+    (end > letters && end < limit && line[end] == '(' && spec.bracket_names.contains(&name))
+        .then_some(end)
+}
+
+/// True when the last token is a name with its number that takes words in brackets (`POS1 (`).
+fn ends_bracket_name(tokens: &[Token], spec: &LexSpec) -> bool {
+    tokens
+        .iter()
+        .rev()
+        .find(|token| token.kind != Kind::Whitespace)
+        .is_some_and(|token| {
+            token.kind == Kind::Word
+                && token.value.is_some()
+                && token
+                    .address
+                    .as_ref()
+                    .is_some_and(|name| spec.bracket_names.contains(name))
+        })
+}
+
 /// The tokens of one block, and the state for the line after it.
 ///
 /// The same algorithm as `tokenize_line` in `_nc_lex.py` and `tokenizeLine` in
@@ -2289,10 +2371,13 @@ pub fn tokenize_chars(
             LineState {
                 continuation: false,
                 comment: true,
+                in_brackets: false,
             },
         );
     }
     let mut opens_comment = false;
+    // 5h-41 `syntax.bracketNames`: the bracket behind a name of a pattern is open (`POS1 (X+25 ~`).
+    let mut in_brackets = prev_state.is_some_and(|state| state.continuation && state.in_brackets);
 
     let mut p = push_space(&mut tokens, line, 0, limit);
     // A line that continues the one above carries no block number and no program marker.
@@ -2922,54 +3007,37 @@ pub fn tokenize_chars(
                 p = chunk_end;
                 continue;
             }
-            // The shortest address whose value fills the rest of the chunk wins, so `FQ50`
-            // is the feed from Q50 while `DR-0.02` is a delta radius. Past the letters the
-            // address may take digits with it, but only in front of a signed value.
-            let mut digits = letters;
-            while digits < chunk_end && is_digit(line[digits]) {
-                digits += 1;
-            }
-            let mut found: Option<(ValueRead, usize)> = None;
-            for s in (p + 1)..=digits {
-                if s > letters {
-                    // `s <= digits <= chunk_end`; at `chunk_end` there is no sign to read.
-                    if s >= chunk_end || (line[s] != '+' && line[s] != '-') {
-                        continue;
-                    }
-                }
-                if let Some(value) = read_value(line, s, chunk_end, spec, true) {
-                    if value.end == chunk_end {
-                        found = Some((value, s));
-                        break;
-                    }
+            // 5h-41: the bracket behind the name of a pattern ends the name (`POS1(X+10`), the
+            // closing one the last word between them (`Z+0)`). A block that begins with the name
+            // is not read.
+            let mut end = chunk_end;
+            if !starts {
+                if let Some(name) = bracket_name_end_at(line, p, chunk_end, spec) {
+                    end = name;
+                } else if in_brackets {
+                    end = (p..chunk_end)
+                        .find(|at| line[*at] == ')')
+                        .unwrap_or(chunk_end);
                 }
             }
-            // B1: the points of `PLANE POINTS` and of the FK helper points carry their number
-            // inside the address, in front of one axis letter: `P1X+0`, `P3Z+27.5`.
-            if found.is_none()
-                && digits > letters
-                && digits + 1 < chunk_end
-                && is_letter(line[digits])
-            {
-                let sign = line[digits + 1];
-                if sign == '+' || sign == '-' {
-                    if let Some(value) = read_value(line, digits + 1, chunk_end, spec, false) {
-                        if value.end == chunk_end {
-                            found = Some((value, digits + 1));
-                        }
-                    }
-                }
+            let mut found = filled_word_at(line, p, end, spec);
+            if found.is_none() && end < chunk_end {
+                end = chunk_end;
+                found = filled_word_at(line, p, end, spec);
             }
             if let Some((value, split)) = found {
-                let at = push(&mut tokens, Kind::Word, line, p, chunk_end);
+                let at = push(&mut tokens, Kind::Word, line, p, end);
                 describe_word(&mut tokens[at], text_of(line, p, split), spec, Some(value));
                 if starts && unknown_start_end_at(line, p, chunk_end, spec) > p {
                     unread_from = Some(tokens.len());
                 }
-                p = chunk_end;
+                p = end;
                 continue;
             }
             // Not a word at all: a program name, a path. One token, on to the next chunk.
+            if line[p..chunk_end].contains(&')') {
+                in_brackets = false;
+            }
             push_unknown(&mut tokens, line, p, chunk_end);
             if starts && unknown_start_end_at(line, p, chunk_end, spec) > p {
                 unread_from = Some(tokens.len());
@@ -3005,6 +3073,11 @@ pub fn tokenize_chars(
         }
 
         if spec.operators.contains(&code) {
+            if code == '(' && unread_from.is_none() && ends_bracket_name(&tokens, spec) {
+                in_brackets = true;
+            } else if code == ')' {
+                in_brackets = false;
+            }
             push(&mut tokens, Kind::Operator, line, p, p + 1);
             p += 1;
             continue;
@@ -3031,6 +3104,7 @@ pub fn tokenize_chars(
         LineState {
             continuation: continuation_start.is_some(),
             comment: opens_comment,
+            in_brackets: in_brackets && continuation_start.is_some(),
         },
     )
 }
@@ -3231,6 +3305,7 @@ fn mask_by_tokens(line: &[char], cp: &CompiledProfile, limit: usize, in_comment:
     let state = in_comment.then_some(LineState {
         continuation: false,
         comment: true,
+        in_brackets: false,
     });
     for token in tokenize_chars(line, cp, state).0 {
         if token.kind == Kind::Comment {
@@ -3864,6 +3939,57 @@ mod tests {
             texts("okuma-osp", "X=[1 + 2]M8")[0],
             texts("okuma-osp", "X=[1 + 2]")[0]
         );
+    }
+
+    /// The same lines as "the words between the brackets of a pattern" in tokenizer.test.ts.
+    #[test]
+    fn the_words_of_a_pattern_end_at_its_bracket() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../tests/fixtures/resolved/profiles/heidenhain-klartext.json"
+        );
+        let profile = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let cp = compile_profile(&profile).unwrap();
+        let read = |line: &str, state: Option<LineState>| {
+            let (tokens, next) = tokenize_line(line, &cp, state);
+            let texts: Vec<String> = tokens
+                .into_iter()
+                .filter(|token| !matches!(token.kind, Kind::Whitespace | Kind::BlockNumber))
+                .map(|token| token.text)
+                .collect();
+            (texts.join("|"), next)
+        };
+        for (line, texts) in [
+            (
+                "4 PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 Y+3 Z+0)",
+                "PATTERN DEF|POS1|(|X+25|Y+33.5|)|POS2|(|X+15|Y+3|Z+0|)",
+            ),
+            (
+                "4 PATTERN DEF POS1(X+25 IY+33,5)POS2( X+15 Y+3 Z+Q5)",
+                "PATTERN DEF|POS1|(|X+25|IY+33,5|)|POS2|(|X+15|Y+3|Z+Q5|)",
+            ),
+            (
+                "4 PATTERN DEF PITCHCIRC1 (X+25 D80 NUM8 Z +0)",
+                "PATTERN DEF|PITCHCIRC1|(|X+25|D80|NUM8|Z|+|0|)",
+            ),
+            (
+                "4 PATTERN DEF POS1 (X+25 Y+3A) L Y+1)",
+                "PATTERN DEF|POS1|(|X+25|Y+3A)|L|Y+1)",
+            ),
+            ("4 CALL PGM POS1(X+1).H", "CALL PGM|POS1(X+1).H"),
+            ("4 Q1 = (Q2 + X5) * SIN(Q3)", "Q1|=|(|Q2|+|X5)|*|SIN(Q3)"),
+            ("4 L X+1 (Y+2)", "L|X+1|(|Y+2)"),
+            ("4 L X+1 ABC1(Y+2)", "L|X+1|ABC1(Y+2)"),
+            ("4 POS1(X+10 Y+2 Z+0)", "POS1(X+10|Y+2|Z+0)"),
+        ] {
+            assert_eq!(read(line, None).0, texts, "{line}");
+        }
+        let (_, open) = read("4 PATTERN DEF POS1 (X+25 ~", None);
+        let (texts, open) = read("  Y+33,5) POS2(X+1 ~", Some(open));
+        assert_eq!(texts, "Y+33,5|)|POS2|(|X+1|~");
+        let (texts, closed) = read("  Z+0) ~", Some(open));
+        assert_eq!(texts, "Z+0|)|~");
+        assert_eq!(read("  Z+0) ~", Some(closed)).0, "Z+0)|~");
     }
 
     #[test]

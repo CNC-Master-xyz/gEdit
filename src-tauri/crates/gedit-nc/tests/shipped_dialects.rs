@@ -1394,6 +1394,55 @@ fn a_position_behind_an_unknown_klartext_word_is_refused_and_named() {
     assert!(!said.contains("\"90\""), "{said}");
 }
 
+/// Every hole of a pattern moves, also the last word in front of the bracket and the one behind a
+/// name with the bracket directly behind it. Translate, Mirror and Rotate go on refusing it.
+#[test]
+fn address_arithmetic_changes_every_point_of_a_klartext_pattern() {
+    for (point, changed) in [
+        (
+            "PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 Y+3 Z+0)",
+            "PATTERN DEF POS1 (X+25 Y+38.5) POS2 (X+15 Y+8 Z+0)",
+        ),
+        (
+            "PATTERN DEF POS1(Y+33,5 X+25) POS2( X+15 IY+3 Z+Q5)",
+            "PATTERN DEF POS1(Y+38,5 X+25) POS2( X+15 IY+3 Z+Q5)",
+        ),
+        (
+            "PATTERN DEF ~\n  POS1(X+25 ~\n  Y+33) ~\n  POS2 (Y+3)",
+            "PATTERN DEF ~\n  POS1(X+25 ~\n  Y+38) ~\n  POS2 (Y+8)",
+        ),
+    ] {
+        let body = format!("1 {point}");
+        let mut program = vec!["0 BEGIN PGM T MM"];
+        program.extend(body.split('\n'));
+        program.push("2 END PGM T MM");
+        let answer = run(
+            "address_arithmetic",
+            KLARTEXT,
+            &[
+                ("operation", Json::from("add")),
+                ("operand", Json::Int(5)),
+                ("addresses", Json::Arr(vec![Json::from("Y")])),
+            ],
+            &program,
+            None,
+        );
+        assert_eq!(
+            answer.text(),
+            format!("0 BEGIN PGM T MM\n1 {changed}\n2 END PGM T MM")
+        );
+        for (command, params) in [
+            ("translate", vec![("dy", Json::Int(1))]),
+            ("mirror", vec![]),
+            ("rotate", vec![("angle", Json::Int(90))]),
+        ] {
+            let answer = run(command, KLARTEXT, &params, &program, None);
+            assert_eq!(answer.text(), program.join("\n"), "{command}: {point}");
+            assert!(!answer.payload.get("findings").items().is_empty());
+        }
+    }
+}
+
 /// The points of a pattern in the lines behind `PATTERN DEF ~` start no block of their own.
 #[test]
 fn a_point_of_a_klartext_pattern_is_no_unknown_block() {
