@@ -2755,7 +2755,8 @@ fn a_macro_call_switched_on_with_every_pass_comes_back() {
                 let start = std::time::Instant::now();
                 run(entry, name, &program, selection);
                 let took = start.elapsed();
-                assert!(took.as_secs() < 5, "{entry} {name} {program:?}: {took:?}");
+                // Milliseconds; without an end of the walk it is minutes, also on a slow machine.
+                assert!(took.as_secs() < 60, "{entry} {name} {program:?}: {took:?}");
             }
         }
     }
