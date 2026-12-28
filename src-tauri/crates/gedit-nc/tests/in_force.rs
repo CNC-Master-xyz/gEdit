@@ -4053,7 +4053,7 @@ fn not_silent(entry: &str, lines: &[&str], selection: (usize, usize)) {
         let answer = run(entry, name, lines, Some(selection));
         let mut findings = answer.findings.iter();
         let said = findings.any(|(_, reason, _)| {
-            ["selection-start", "start-unwritten", "position-unknown"].contains(&reason.as_str())
+            ["selection-start", "start-unwritten"].contains(&reason.as_str())
         });
         assert!(said, "{entry} {name} {lines:?}: {:?}", answer.findings);
     }
@@ -4608,9 +4608,14 @@ fn two_offsets_in_one_block_are_not_known() {
 /// The R point of a cycle that runs counts in the units and in the mode it was written in (5a-43).
 #[test]
 fn an_r_point_in_other_units_or_under_g91_does_not_count() {
-    let lines = |between: &'static str| {
+    let lines = |entry: &str, between: &'static str| {
+        // The Brother data has no `G20` and `G21`.
+        let start = match entry {
+            BROTHER => "G17 G90 G54 G0 X30. Y7. Z50.",
+            _ => "G17 G21 G90 G54 G0 X30. Y7. Z50.",
+        };
         [
-            "G17 G21 G90 G54 G0 X30. Y7. Z50.",
+            start,
             "G98 G81 X30. Z-10. R-5. F100.",
             between,
             "G90 G80",
@@ -4620,11 +4625,12 @@ fn an_r_point_in_other_units_or_under_g91_does_not_count() {
         ]
     };
     for entry in [MILL, HAAS, MAZAK, BROTHER] {
-        for between in ["G20 X1.5", "G91 X10."] {
-            not_silent(entry, &lines(between), (5, 6));
+        not_silent(entry, &lines(entry, "G91 X10."), (5, 6));
+        if entry != BROTHER {
+            not_silent(entry, &lines(entry, "G20 X1.5"), (5, 6));
         }
-        both_change(entry, &lines("X40."), (5, 6));
-        both_change(entry, &lines("G90 X40."), (5, 6));
+        both_change(entry, &lines(entry, "X40."), (5, 6));
+        both_change(entry, &lines(entry, "G90 X40."), (5, 6));
     }
 }
 
