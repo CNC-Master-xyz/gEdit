@@ -1530,6 +1530,13 @@ fn a_slash_in_the_middle_of_a_block_is_refused() {
         (vec!["G81 X5. Y5. /Z-5. R2. F100.", "G80"], "3 block-skip"),
         (vec![drill, "X10. /M8", "X30.", "G80"], "4 block-skip"),
         (vec![drill, "(A) /X10.", "G80"], "4 block-skip"),
+        // With nothing behind it the slash skips nothing, and must not move to the start.
+        (vec![drill, "X10. /", "X30.", "G80"], "4 block-skip"),
+        (vec![drill, "X10. /2", "X30.", "G80"], "4 block-skip"),
+        (
+            vec!["G81 X5. Y5. Z-5. R2. F100. /(TEXT)", "G80"],
+            "3 block-skip",
+        ),
     ] {
         let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3"];
         program.extend(&body);
@@ -1602,6 +1609,7 @@ fn a_slash_that_changes_no_written_move_is_no_reason_to_refuse() {
     let drill = "G81 X5. Y5. Z-5. R2. F100.";
     for line in [
         "G0 X3. /M8",
+        "G0 X3. /",
         "G0 X3. /Y3.",
         "T1 /M6",
         "M8 /M88",
@@ -1637,7 +1645,7 @@ fn a_slash_that_changes_no_written_move_is_no_reason_to_refuse() {
     }
     // Nothing is written on the line that ends the cycle, and what is written back behind a
     // cycle needs no place in a block that has it.
-    for line in ["G80 /M9", "G80 G0 X9. F100. /M9"] {
+    for line in ["G80 /M9", "G80 G0 X9. F100. /M9", "G1 X9. F100. /"] {
         let program = [HEAD, "G0 X0. Y0. Z10. S1000 M3", drill, line, drill, "G80"];
         let answer = expand(FANUC, &program, None);
         assert_eq!(answer.findings(), [""; 0], "{}", line);

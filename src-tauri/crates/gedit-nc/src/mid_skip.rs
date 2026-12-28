@@ -12,6 +12,8 @@ use crate::lex::{self, Kind, Token};
 /// What stands behind the mark.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Behind {
+    /// Nothing, or a comment: the mark leaves out nothing.
+    Nothing,
     /// Only stops and coolant codes, which no written move depends on.
     Stops,
     /// Words that hold with the switch off only.
@@ -44,6 +46,7 @@ fn mark(tokens: &[Token]) -> Option<(usize, Behind)> {
         return None;
     }
     let mut depth = 0;
+    let mut bare = None;
     let mut at = 0;
     while let Some(token) = word(at) {
         at += 1;
@@ -77,7 +80,8 @@ fn mark(tokens: &[Token]) -> Option<(usize, Behind)> {
             next += 1; // the level of the switch
         }
         if next == words.len() {
-            break; // nothing to leave out
+            bare = bare.or(Some((tokens.len(), Behind::Nothing)));
+            continue;
         }
         if operand && next == at && is_value(tokens, &words, next) {
             continue;
@@ -86,7 +90,7 @@ fn mark(tokens: &[Token]) -> Option<(usize, Behind)> {
         let stops = tokens[from..].iter().all(is_stop);
         return Some((from, if stops { Behind::Stops } else { Behind::Words }));
     }
-    None
+    bare
 }
 
 /// What stands behind a skip mark in the middle of the block, or `None` without one.

@@ -1054,7 +1054,7 @@ Left empty, the values are read in the units of the program.
   *A hole that can be skipped* below.
 - **A `/` in the middle of a block** (`X10. /Y20.`) that runs a cycle. Only what stands behind the
   slash is skipped, and the written lines would be skipped whole. Write the part with the `/` on a
-  line of its own. Above a cycle such a part counts like a line that can be skipped
+  line of its own; take a `/` out that has nothing behind it. Above a cycle such a part counts like a line that can be skipped
   (`start-unknown`): the cycle is refused when it needs the position, the feed or the mode written
   there, until the program writes it again.
 - **A position under a new `MCALL` while the one before is still on** (Sinumerik): when no hole
