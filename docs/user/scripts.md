@@ -337,7 +337,8 @@ second `G10` with its `G11`: what the lines before it set, a `G91` for example, 
 the `G11`, or select only lines above the `G10` or in the next program.
 
 A selection above such a `G10` can be changed, but gEdit does not see what the program does behind
-the `G10`. A warning at that line says so. A move that waits on these lines (a rotary axis may turn
+the `G10`. A warning at that line says so. The scale commands say it too when such a `G10` stands in
+another program of the file that the changed value comes to, and name the value that is in force there. A move that waits on these lines (a rotary axis may turn
 there) is refused by Translate and left by Address arithmetic, as when the lines below a selection
 are not known. Extents, Statistics and Time and the Backplot leave the data lines out and list the
 same reason as a warning. With more than 50,000 lines or about 4 MB of text below the selection,

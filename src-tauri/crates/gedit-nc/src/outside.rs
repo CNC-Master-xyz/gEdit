@@ -21,6 +21,9 @@ pub enum Leaves {
     Interrupt,
     /// The block comes back to it, and the modal tap of this line may still be on.
     Back(i64),
+    /// No program of another file: the block starts data without an end code in a program that is
+    /// called, so gEdit does not know what runs behind it. The text of the exit says it.
+    Data,
 }
 
 /// A block where a program of another file takes over.
@@ -142,6 +145,7 @@ impl Outside {
                     Leaves::Call | Leaves::CallAfterMoves => 0,
                     Leaves::Interrupt => 1,
                     Leaves::Back(_) => 2,
+                    Leaves::Data => 3,
                 };
                 kind(found.leaves) == kind(exit.leaves) && found.cycle == exit.cycle
             });
@@ -353,6 +357,11 @@ fn text(found: &Found, changed: &Changed, named: Named) -> String {
              {line} still on. {values}: a tap at the next position there runs at the new {what}. \
              Check it by hand.{}",
             more("return")
+        ),
+        Leaves::Data => format!(
+            "T{}, so gEdit cannot see what the program does behind it. {values}. Behind it, {runs}{}",
+            &found.text[1..],
+            more("line")
         ),
     }
 }

@@ -20,6 +20,7 @@ use std::rc::Rc;
 use crate::block::{self, BlockFlags, BlockLine, BlockReader};
 use crate::code_entry::{params_of, CodeEntries};
 use crate::control_names::{control_name, ControlName};
+use crate::data_entry::{self, DataEntry, Unclosed};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
@@ -1255,6 +1256,15 @@ pub fn find<'a>(
             });
         }
     }
+    for open in data_without_end(program, cp) {
+        let line = (open.line - program.first) as usize;
+        exits.push(Exit {
+            node: lines.partition_point(|first| *first <= line).max(1) - 1,
+            leaves: Leaves::Data,
+            text: open.clause(),
+            cycle: false,
+        });
+    }
     exits.sort_by_key(|exit| exit.node);
     out.outside = Outside {
         lines: lines.iter().map(|line| program.number(*line)).collect(),
@@ -1264,6 +1274,24 @@ pub fn find<'a>(
         standing,
     };
     out
+}
+
+/// The data without its end code in the programs a selection has no line of. The command itself
+/// speaks of the one in the program of the selection (`run::say_open_ahead`).
+fn data_without_end(program: &Program, cp: &CompiledProfile) -> Vec<Unclosed> {
+    let input = program.input.clone();
+    if (input.start == 0 && input.end == program.lines.len()) || DataEntry::of(cp).is_none() {
+        return Vec::new();
+    }
+    let lines: Vec<String> = program.lines.iter().map(|line| line.to_string()).collect();
+    data_entry::unclosed(
+        cp,
+        &lines[..input.start],
+        &lines[input.clone()],
+        (!program.below_missing).then_some(&lines[input.end..]),
+        program.number(input.start),
+    )
+    .elsewhere
 }
 
 // -- Mazak series T ----------------------------------------------------------------------

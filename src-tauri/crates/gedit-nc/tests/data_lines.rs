@@ -873,3 +873,84 @@ fn a_roughing_cycle_above_an_open_data_entry_is_left_with_its_reason() {
     assert_ne!(text, closed[3..10], "{}", answer.dump());
     assert_eq!(open_rows(&answer), []);
 }
+
+/// 5b-77: the open data may stand in another program of the file, which the selected lines call or
+/// which stands behind their `M30`, where a tap runs at their speed too. The commands said nothing there, though the speed and the feed are in force where the data starts.
+#[test]
+fn an_open_data_entry_of_a_called_program_is_named_where_the_value_is_in_force() {
+    let program = [
+        "O1",
+        "S500 M3",
+        "G1 X1. F500.",
+        "M98 P2",
+        "M30",
+        "O2",
+        "G10 L52",
+        "N1 R2",
+        "G84 X1. Z-10. R2. F100.",
+        "G80",
+        "M99",
+    ];
+    // The called program may stand above the selected lines as well.
+    let above = [
+        "O2",
+        "G10 L52",
+        "N1 R2",
+        "G84 X1. Z-10. R2. F100.",
+        "M99",
+        "O1",
+        "S500 M3",
+        "G1 X1. F500.",
+        "M98 P2",
+        "M30",
+    ];
+    let half = ("percent", Json::Int(50));
+    let times = [
+        ("operation", Json::from("multiply")),
+        ("operand", Json::from("0.5")),
+        ("addresses", Json::Arr(vec![Json::from("F")])),
+    ];
+    let runs: [(&str, &[(&str, Json)], &str); 3] = [
+        ("scale_speed", std::slice::from_ref(&half), "S500"),
+        ("scale_feed", std::slice::from_ref(&half), "F500."),
+        ("address_arithmetic", &times, "F500."),
+    ];
+    let said = |answer: &Json| -> Vec<(i64, String)> {
+        let rows = answer.get("findings").items().iter();
+        rows.filter(|row| row.dump().contains("has no G11"))
+            .map(|row| {
+                let text = row.get("message").as_str().unwrap_or("");
+                (row.get("line").as_int().unwrap_or(0), text.to_string())
+            })
+            .collect()
+    };
+    for id in [MILL, LATHE] {
+        for (command, params, word) in runs {
+            for (program, lines, open) in [(&program[..], (2, 4), 7), (&above[..], (7, 9), 2)] {
+                let (text, answer) = on_lines_of(id, command, params, program, lines);
+                let what = format!("{id} {command}: {}", answer.dump());
+                assert_ne!(text, program[lines.0 - 1..lines.1], "{what}");
+                let rows = said(&answer);
+                assert_eq!(rows.len(), 1, "{what}");
+                assert_eq!(rows[0].0, open, "{what}");
+                assert!(rows[0].1.contains(&format!("{word} (line ")), "{what}");
+                assert!(rows[0].1.contains("is in force there"), "{what}");
+            }
+            let mut alone = program;
+            alone[3] = "G4 P1";
+            let (_, answer) = on_lines_of(id, command, params, &alone, (2, 4));
+            assert_eq!(said(&answer).len(), 1, "{id} {command}: {}", answer.dump());
+            // Closed, or with a value of its own in front: nothing to say.
+            let mut closed = program;
+            closed[8] = "G11";
+            let mut own = program;
+            own[5] = "O2 S300 F300.";
+            for (program, lines) in [(&closed, (2, 4)), (&own, (2, 4))] {
+                let (text, answer) = on_lines_of(id, command, params, program, lines);
+                let what = format!("{id} {command}: {}", answer.dump());
+                assert_ne!(text, program[lines.0 - 1..lines.1], "{what}");
+                assert_eq!(said(&answer), [], "{what}");
+            }
+        }
+    }
+}
