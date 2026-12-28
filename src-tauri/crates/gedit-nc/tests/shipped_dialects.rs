@@ -1862,3 +1862,55 @@ fn the_percentage_of_m103_and_the_angle_of_m19_are_no_rates() {
     let list = run("tool_list", FANUC, &[], &program, None).payload.dump();
     assert!(list.contains("\"800\"") && !list.contains("90"), "{list}");
 }
+
+/// 5b-72: Address Arithmetic halved the percentage behind `M103`, the feed of `M128` and the angle
+/// beside `M19`. A word that belongs to a code of its block stays, and the run lists it.
+#[test]
+fn address_arithmetic_leaves_the_words_of_a_code() {
+    let half = |address: &str| {
+        [
+            ("operation", Json::from("multiply")),
+            ("operand", Json::Float(0.5)),
+            ("addresses", Json::Arr(vec![Json::from(address)])),
+        ]
+    };
+    let says = |answer: &Answer, line: i64, text: &str| {
+        let said = answer
+            .payload
+            .get("findings")
+            .items()
+            .iter()
+            .any(|finding| {
+                finding.get("line").as_int() == Some(line)
+                    && finding
+                        .get("message")
+                        .as_str()
+                        .is_some_and(|said| said.contains(text))
+            });
+        assert!(said, "{text}: {}", answer.payload.dump());
+    };
+    let program = [
+        "TOOL CALL 1 Z S3000 F400",
+        "L X+5 F800 M103 F20",
+        "M128 F1000",
+        "L X+9 F600",
+    ];
+    let answer = run("address_arithmetic", KLARTEXT, &half("F"), &program, None);
+    answer.wrote(&[
+        "TOOL CALL 1 Z S3000 F200",
+        "L X+5 F400 M103 F20",
+        "M128 F1000",
+        "L X+9 F300",
+    ]);
+    says(&answer, 2, "F20: a value of M103, so it is left as written");
+    says(
+        &answer,
+        3,
+        "F1000: a value of M128, so it is left as written",
+    );
+    let program = ["G21 G90 S800 M3", "M19 S90.", "S45. M19"];
+    let answer = run("address_arithmetic", FANUC, &half("S"), &program, None);
+    answer.wrote(&program);
+    says(&answer, 2, "S90.: a value of M19, so it is left as written");
+    says(&answer, 3, "S45.: a value of M19, so it is left as written");
+}

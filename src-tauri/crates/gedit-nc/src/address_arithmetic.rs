@@ -981,6 +981,9 @@ struct Line {
     inside: bool,
     /// The line stands in a data entry (Fanuc `G10 L52` … `G11`): its words are data.
     data: bool,
+    /// The words that belong to a code of the block (`ownWords`, Klartext `M103 F20`), by their
+    /// place, with the code.
+    owners: HashMap<usize, String>,
 }
 
 impl Line {
@@ -1400,6 +1403,7 @@ fn blocks_of<'a>(
             tokens,
             inside: true,
             data: false,
+            owners: HashMap::new(),
         });
     }
     if !pending.is_empty() {
@@ -1820,6 +1824,8 @@ impl<'a> Run<'a> {
             }
             self.interp.update(&tokens, number, "", Some(head));
             let data = self.is_data(&tokens);
+            let owner = |place| Some((place, self.interp.owner_of(place)?.to_string()));
+            let owners = (0..tokens.len()).filter_map(owner).collect();
             pending.push(Line {
                 index,
                 number,
@@ -1827,6 +1833,7 @@ impl<'a> Run<'a> {
                 tokens,
                 inside: index >= inside_from,
                 data,
+                owners,
             });
         }
         if !pending.is_empty() {
@@ -1933,6 +1940,7 @@ impl<'a> Run<'a> {
                 tokens,
                 inside: false,
                 data,
+                owners: HashMap::new(),
             });
         }
         if !pending.is_empty() {
@@ -3152,7 +3160,13 @@ impl<'a> Run<'a> {
                 cycle_block,
             )?;
             // A word that stays as written for another reason keeps that reason.
-            if let Some((reason, why)) = self.tap_feed(block, id).filter(|_| outcome.is_edit()) {
+            let owner = block.lines[id.0].owners.get(&id.1);
+            let owned = owner.map(|code| {
+                let why = format!("a value of {code}, so it is left as written");
+                ("data", why)
+            });
+            let kept = owned.or_else(|| self.tap_feed(block, id));
+            if let Some((reason, why)) = kept.filter(|_| outcome.is_edit()) {
                 let written = quote(&token.text);
                 let text = format!("{written}: {why}");
                 outcome = Out::skip(id.0, reason, text, &written);
