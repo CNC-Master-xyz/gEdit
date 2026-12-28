@@ -173,6 +173,36 @@
       "description": "1, 2 or 3: which offset of the tools of a group TG= takes. It is always written with an equals sign.",
       "review": "pending"
     },
+    "TP": {
+      "label": "Cutting position of the turret, beside T",
+      "description": "0 or 1, beside a T word. 0 is the basic cutting position, 1 the one at right angles to it; left out, it is 0. For a machine that works with TL (a setting of the machine); the manuals disagree on whether a machine that works with TD takes it. It is always written with an equals sign.",
+      "review": "pending"
+    },
+    "BT": {
+      "label": "Cutting position of the turret, beside TL, TG, TS or TSG",
+      "description": "0 or 1, beside TL=, TG=, TS= or TSG=. 0 is the basic cutting position, 1 the one at right angles to it; left out, it is 0. The turret turns to it with the tool call. It is always written with an equals sign.",
+      "review": "pending"
+    },
+    "BA": {
+      "label": "Angle of the B axis",
+      "description": "Turns the B axis to this angle, from -359.999 to 359.999 degrees, counted from the cutting position of the tool. It stands beside a tool call (T, TL=, TG=, TS=, TSG=) or alone in a block; a tool call without it takes 0. The machine moves, and the tool points another way behind it. The smallest step is 1 or 0.001 degrees, by the machine. It is always written with an equals sign.",
+      "review": "pending"
+    },
+    "OF": {
+      "label": "Another offset number for the tool in use",
+      "description": "Takes this offset number for the tool in use: tool offset, nose radius and tool radius. The turret does not turn. Two digits, three on a machine with 200 or more offsets. Not in one block with T, TL= or OG=. For a machine that works with TL (a setting of the machine). It is always written with an equals sign.",
+      "review": "pending"
+    },
+    "OS": {
+      "label": "Edge of a grooving tool",
+      "description": "1 or 2: which edge of a grooving tool the offset is for. 1 is the offset as it is set, 2 adds the width of the insert. It stands with TD= or TDG=, in a G73 or G74 block, or alone; TD= without it takes 1. For a machine that works with TD (a setting of the machine). It is always written with an equals sign.",
+      "review": "pending"
+    },
+    "TDS": {
+      "label": "Posture for the offset of the tool in use",
+      "description": "0 to 20: takes the offset of the tool in use for this posture, a stored tool angle; 0 cancels the offset. It changes no tool and turns nothing, so the posture has to be the one the turret stands in. For a machine that works with TD (a setting of the machine). It is always written with an equals sign.",
+      "review": "pending"
+    },
     "HP": {
       "label": "Number of a machine position",
       "description": "In a block with G20, G21 or G24: which of the positions set in the machine's parameters the axes move to. It is always written with an equals sign.",

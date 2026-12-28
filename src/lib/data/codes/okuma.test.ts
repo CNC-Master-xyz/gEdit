@@ -1104,3 +1104,29 @@ describe('5h-07: the blank for the graphic (DEF WORK to END)', () => {
     expect(tokens('CL=2')[0]).toMatchObject({ kind: 'word', address: 'CL' });
   });
 });
+
+describe('5d-11: the words that go with a tool call (OSP-P300S)', () => {
+  const c = ctx('okuma-osp');
+  const help = (line: string, at: string) => hoverAt(line, line.indexOf(at), c.cp, c.db, t)?.markdown ?? '';
+
+  it('explains each of them, and calls none a variable of the program', () => {
+    for (const [line, at, text] of [
+      ['TL=010101 BT=1', 'BT', /Cutting position of the turret/],
+      ['T0101 TP=1', 'TP', /Cutting position of the turret/],
+      ['TL=010101 BA=45', 'BA', /Angle of the B axis/],
+      ['OF=12', 'OF', /Another offset number/],
+      ['G73 X50 Z-20 K3 D2 F0.1 OS=2', 'OS', /Edge of a grooving tool/],
+      ['TDS=2', 'TDS', /Posture for the offset/],
+    ] as const) {
+      expect(help(line, at), line).toMatch(text);
+      expect(help(line, at), line).not.toMatch(/variable/i);
+    }
+    for (const word of ['BT', 'BA', 'OF', 'OS', 'TDS', 'TP']) expect(db.addresses[word].review, word).toBe('pending');
+  });
+
+  it('says that BA turns an axis and that the others change no tool', () => {
+    expect(db.addresses.BA.description).toMatch(/The machine moves/);
+    expect(db.addresses.OF.description).toMatch(/The turret does not turn/);
+    expect(db.addresses.TDS.description).toMatch(/It changes no tool and turns nothing/);
+  });
+});

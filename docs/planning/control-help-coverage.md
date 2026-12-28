@@ -237,6 +237,7 @@ Manuals read: OSP-P300 programming manual (LG33-019-R22, 2020), OSP-P200 lathe p
 | Subprograms `CALL`, `RTS`; modal call `MODIN`, `MODOUT` | yes | call and frame (new) |
 | Waits, overrides, barriers and cycle options (M codes) | most (17 new) | not applicable |
 | The blank for the graphic, `DEF WORK` to `END` | yes (new) | no |
+| Words beside a tool call: `BA=`, `BT=`, `TP=`, `OF=`, `OS=`, `TDS=` | yes (new) | not applicable |
 | Frame shift and rotation `G10`, `G11`, mirror `G62` | no | no |
 
 Gaps: LAP on the face as a template (the contour direction is only in the manual's figures), the

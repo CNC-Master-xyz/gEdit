@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-428 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 533 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+434 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 533 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -17,7 +17,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 25 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
 | Heidenhain Klartext | `heidenhain.json` | 75 |
-| Okuma | `okuma.json` | 71 |
+| Okuma | `okuma.json` | 77 |
 | Sinumerik (turning and milling) | `sinumerik.json` | 192 |
 | Okuma machining centre | `okuma-mill.json` | 533 |
 | Haas milling | `haas.json` | 148 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2409** |
+| **Total** | | **2415** |
 
 The 257 templates have their own page: [templates.md](templates.md).
 
@@ -330,7 +330,7 @@ Files `fanuc-lathe.json` and `fanuc-lathe-b.json`. The hover text and Edit Cycle
 | [ ] | `G90`, `G92`, `G94` (system A); `G77`, `G78`, `G79` | Single passes | B-64694EN p.1607; B-63604EN-01 p.77-78 | The feed or lead must be above 0. |
 | [ ] | `G83` to `G85`, `G87` to `G89`, `G83.5`, `G83.6`, `G87.5`, `G87.6` | Drilling, tapping and boring | B-64694EN p.1607; B-64694EN-1 p.96-100; B-64610EN p.281-282 | The feed must be above 0. `K0` only stores the cycle, or drills once where bit 4 of parameter 5105 is 1. A peck `Q` left out: one go. **Open question:** no page says what `Q0` does, so it is still taken. |
 
-### Okuma: added on 2026-12-28 (11)
+### Okuma: added on 2026-12-28 (17)
 
 File `okuma.json`: the words of the deep synchronized tapping (roadmap 5h-02), the commands that draw the blank for the graphic (5h-07) and the words beside a tool call (5d-11). A row with "(word)" is an address, not a code.
 
@@ -347,6 +347,12 @@ File `okuma.json`: the words of the deep synchronized tapping (roadmap 5h-02), t
 | [ ] | `PAINTT`, `PT` | Tapered or rounded piece of the blank | LG32-164-R8 p.140, p.146 | The shapes `SS`, `LS`, `SD` and `LF`. |
 | [ ] | `DRAW` | Show the blank in the graphic | LG32-164-R8 p.142; LG32-163-R10 p.433 | The entry was there without a mark; the text is new. |
 | [ ] | `END` | End of a schedule program, or of the blank for the graphic | LG32-164-R8 p.142; LG37-005-R4 p.257 | The entry was there without a mark; the second meaning is new. |
+| [ ] | `BA` (word) | Angle of the B axis | LG32-163-R10 p.25-26, p.46, p.56-59, p.432 | That it turns the axis in a block of its own too, and from which position it counts. gEdit does not follow the angle. |
+| [ ] | `BT` (word) | Cutting position of the turret, beside TL, TG, TS or TSG | LG32-163-R10 p.28, p.46, p.48, p.50-51, p.431 | 0 and 1. **Open question:** the table on p.431 gives an alarm on a machine that works with TD, p.46 and p.48 use it there with `TS=` and `TSG=`. |
+| [ ] | `TP` (word) | Cutting position of the turret, beside T | LG32-163-R10 p.28, p.51-53, p.432 | **Open question:** whether a machine that works with TD takes it: p.432 gives an alarm, p.56-57 name it for both. |
+| [ ] | `OF` (word) | Another offset number for the tool in use | LG32-163-R10 p.53, p.432 | That it is not allowed in one block with `T`, `TL=` or `OG=`. |
+| [ ] | `OS` (word) | Edge of a grooving tool | LG32-163-R10 p.30, p.34, p.36-37, p.432; LG33-019-R22 p.200, p.203 | 1 is the offset as set, 2 adds the width of the insert. |
+| [ ] | `TDS` (word) | Posture for the offset of the tool in use | LG32-163-R10 p.28, p.45 | 0 to 20; 0 cancels the offset. |
 
 ### Sinumerik: added in the control help round (16)
 
@@ -567,7 +573,7 @@ File `heidenhain.json`, 75 entries (4 in [the section above](#older-klartext-tap
 
 ## Okuma
 
-File `okuma.json`, 71 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 11 [added on 2026-12-28](#okuma-added-on-2026-12-28-11)).
+File `okuma.json`, 77 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 17 [added on 2026-12-28](#okuma-added-on-2026-12-28-17)).
 
 ### Okuma: G codes (15)
 

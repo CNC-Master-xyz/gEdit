@@ -37,6 +37,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 - **Profiles of your own:** new members for comments over several lines, `#NAME` and `$NAME` words, a spindle behind an `M` code, jump targets with a mark, stored texts, and programs whose spindle speeds gEdit cannot tell ([list](docs/user/profiles.md#statements-jump-marks-and-stored-texts)).
 - **Okuma lathe, deep synchronized tapping:** `LD` (the depth of one cut) and `LK` (how far the tap backs off) of `G178` and `G179` are now words of the program, written `LD5` and `LK1`. They have a colour and a help text, and Edit Cycle shows and writes them. Taken from the manual, not tried on a machine.
 - **Okuma lathe, the blank for the graphic:** `DEF WORK`, `DEF WORKF`, `PAINTS` and the other drawing commands, with their short forms (`PS LC`), have a colour and a help text. Their numbers are sizes of the picture: no command moves, scales or measures them.
+- **Okuma lathe with a tool changer, six more words explained:** `BA=` (angle of the B axis), `BT=` and `TP=` (cutting position of the turret), `OF=` (another offset number), `OS=` (edge of a grooving tool) and `TDS=` (posture for the offset). gEdit does not follow the B axis: the text of `BA=` says that the machine moves.
 
 ### Changed
 

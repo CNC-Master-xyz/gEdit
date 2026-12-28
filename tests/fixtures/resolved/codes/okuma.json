@@ -8,6 +8,16 @@
       "description": "Angle at which a thread cycle feeds in along the flank, usually the angle of the insert tip.",
       "label": "Infeed angle"
     },
+    "BA": {
+      "description": "Turns the B axis to this angle, from -359.999 to 359.999 degrees, counted from the cutting position of the tool. It stands beside a tool call (T, TL=, TG=, TS=, TSG=) or alone in a block; a tool call without it takes 0. The machine moves, and the tool points another way behind it. The smallest step is 1 or 0.001 degrees, by the machine. It is always written with an equals sign.",
+      "label": "Angle of the B axis",
+      "review": "pending"
+    },
+    "BT": {
+      "description": "0 or 1, beside TL=, TG=, TS= or TSG=. 0 is the basic cutting position, 1 the one at right angles to it; left out, it is 0. The turret turns to it with the tool call. It is always written with an equals sign.",
+      "label": "Cutting position of the turret, beside TL, TG, TS or TSG",
+      "review": "pending"
+    },
     "C": {
       "description": "Angle of the spindle while it works as the C axis, used to place holes and flats for driven tools. In a thread cycle it sets the start angle of the thread instead.",
       "label": "C axis"
@@ -104,9 +114,19 @@
       "description": "Name of the program, up to four characters. Names are compared as text, so O0123 and O123 are two different programs.",
       "label": "Program name"
     },
+    "OF": {
+      "description": "Takes this offset number for the tool in use: tool offset, nose radius and tool radius. The turret does not turn. Two digits, three on a machine with 200 or more offsets. Not in one block with T, TL= or OG=. For a machine that works with TL (a setting of the machine). It is always written with an equals sign.",
+      "label": "Another offset number for the tool in use",
+      "review": "pending"
+    },
     "OG": {
       "description": "1, 2 or 3: which offset of the tools of a group TG= takes. It is always written with an equals sign.",
       "label": "Offset group",
+      "review": "pending"
+    },
+    "OS": {
+      "description": "1 or 2: which edge of a grooving tool the offset is for. 1 is the offset as it is set, 2 adds the width of the insert. It stands with TD= or TDG=, in a G73 or G74 block, or alone; TD= without it takes 1. For a machine that works with TD (a setting of the machine). It is always written with an equals sign.",
+      "label": "Edge of a grooving tool",
       "review": "pending"
     },
     "P": {
@@ -152,6 +172,11 @@
       "label": "Tool change and call, by tool group",
       "review": "pending"
     },
+    "TDS": {
+      "description": "0 to 20: takes the offset of the tool in use for this posture, a stored tool angle; 0 cancels the offset. It changes no tool and turns nothing, so the posture has to be the one the turret stands in. For a machine that works with TD (a setting of the machine). It is always written with an equals sign.",
+      "label": "Posture for the offset of the tool in use",
+      "review": "pending"
+    },
     "TG": {
       "description": "Like TL=, with a group of tool life management: the control takes a tool of that group. Which one is not in the program. OG= says which offset. TG= with MT=1 only prepares the tool. It is always written with an equals sign.",
       "label": "Tool call with offset, by tool group",
@@ -160,6 +185,11 @@
     "TL": {
       "description": "Turns the turret to the cutting position of the tool and takes its offset, on a lathe with a tool changer that works with TL (a setting of the machine). Six digits are nose radius number, tool and offset with two digits each; on a machine with 200 or more offsets they are tool and offset with three digits each. MT= and M06 or M321/M421 in front of it bring the tool. It is always written with an equals sign.",
       "label": "Tool call with offset, by tool number",
+      "review": "pending"
+    },
+    "TP": {
+      "description": "0 or 1, beside a T word. 0 is the basic cutting position, 1 the one at right angles to it; left out, it is 0. For a machine that works with TL (a setting of the machine); the manuals disagree on whether a machine that works with TD takes it. It is always written with an equals sign.",
+      "label": "Cutting position of the turret, beside T",
       "review": "pending"
     },
     "TS": {
