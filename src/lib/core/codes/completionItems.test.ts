@@ -117,6 +117,8 @@ describe('completion: what is offered', () => {
   it('keeps finding a multi-word code while it is half typed', () => {
     const cycles = klartextAt('14 CYCL DEF 20|');
     expect(cycles?.items.map((item) => item.label)).toContain('CYCL DEF 200');
+    // The probing cycles (5h-34).
+    expect(klartextAt('14 TCH PROBE 41|')?.items.map((item) => item.label)).toContain('TCH PROBE 410');
     // The whole code is replaced, not only the digits.
     expect(cycles?.start).toBe(3);
     expect(cycles?.end).toBe(14);

@@ -1034,7 +1034,15 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
       'CYCL DEF 27', 'CYCL DEF 28', 'CYCL DEF 29', 'CYCL DEF 39', 'CYCL DEF 275', 'CYCL DEF 276', 'CYCL DEF 271', 'CYCL DEF 272', 'CYCL DEF 273', 'CYCL DEF 274',
       'PLANE SPATIAL', 'PLANE PROJECTED', 'PLANE EULER', 'PLANE VECTOR', 'PLANE POINTS', 'PLANE RELATIV',
-      'PLANE AXIAL', 'PLANE RESET', 'FUNCTION TCPM', 'M103', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
+      'PLANE AXIAL', 'PLANE RESET', 'FUNCTION TCPM',
+      // 5h-34: the probing cycles.
+      'TCH PROBE',
+      ...[
+        0, 1, 2, 3, 4, 9, 30, 31, 32, 33, 400, 401, 402, 403, 404, 405, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422,
+        423, 424, 425, 426, 427, 430, 431, 440, 441, 444, 450, 451, 452, 453, 460, 461, 462, 463, 480, 481, 482, 483, 484, 485, 600, 601, 1410, 1411,
+        1420,
+      ].map((n) => `TCH PROBE ${n}`),
+      'M103', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
       // v1.2.0 manual-check fix round (D6-8): the words that choose between the two rotary solutions.
       'SEQ+', 'SEQ-', 'SYM+', 'SYM-',
     ]);

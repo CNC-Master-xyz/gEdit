@@ -1192,6 +1192,8 @@ function plainRows(s: ModalState, view: InspectView): Row[] {
   // the motion row shows it, and the cycle row is the cycle group's (`G80`).
   const activeIsMove = s.activeCycle !== null && lookupCode(db, s.activeCycle.code)?.group === 'motion';
   if (s.activeCycle && !activeIsMove) add({ key: 'cycle', value: s.activeCycle.code, line: s.activeCycle.line, assumed: false });
+  // A probing cycle has run where it stands (`effectUnread`, 5h-34): nothing of it is in force.
+  else if (g.cycle && typeof g.cycle.code === 'string' && lookupCode(db, g.cycle.code)?.effectUnread === true) add(null);
   else add(g.cycle ? fromValue('cycle', g.cycle) : null);
   if (s.definedCycle) {
     const value = s.modalCall ? `${s.definedCycle.code} · ${s.modalCall.code}` : s.definedCycle.code;

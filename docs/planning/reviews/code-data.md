@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-710 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 617 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+711 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 617 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -16,7 +16,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc mill | `fanuc.json` | 104 |
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 41 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
-| Heidenhain Klartext | `heidenhain.json` | 199 |
+| Heidenhain Klartext | `heidenhain.json` | 200 |
 | Okuma | `okuma.json` | 143 (120 codes and 23 address words) |
 | Sinumerik (turning and milling) | `sinumerik.json` | 208 |
 | Okuma machining centre | `okuma-mill.json` | 617 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2779** |
+| **Total** | | **2780** |
 
 The 337 templates have their own page: [templates.md](templates.md).
 
@@ -656,7 +656,7 @@ File `fanuc-lathe-b.json`, 15 entries (1 in [the section of the cycle words](#fa
 
 ## Heidenhain Klartext
 
-File `heidenhain.json`, 199 entries (60 in [the section of the probing cycles](#heidenhain-klartext-the-probing-cycles-60), 49 in [the 5h-06 section](#heidenhain-klartext-added-with-roadmap-5h-06-and-5h-33-49), 15 [that had no row](#heidenhain-klartext-marked-entries-that-had-no-row-15), 4 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
+File `heidenhain.json`, 200 entries (61 in [the section of the probing cycles](#heidenhain-klartext-the-probing-cycles-61), 49 in [the 5h-06 section](#heidenhain-klartext-added-with-roadmap-5h-06-and-5h-33-49), 15 [that had no row](#heidenhain-klartext-marked-entries-that-had-no-row-15), 4 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
 
 ### Heidenhain Klartext: Program, stock and radius compensation (5)
 
@@ -761,13 +761,13 @@ File `heidenhain.json`, 199 entries (60 in [the section of the probing cycles](#
 | [ ] | `CYCL CALL PAT` | Cycle call at a pattern | 892905-18 p.81-82 | The `F` of the block is the feed between the points. |
 | [ ] | `FUNCTION TCPM` | Tool centre point control | 892903-18 p.449-451 | That an `F` with a value is the highest feed of the compensating moves: Scale Feed leaves it now, as it leaves the one of `M128`. |
 
-### Heidenhain Klartext: the probing cycles (60)
+### Heidenhain Klartext: the probing cycles (61)
 
 Added on 2026-12-28 with roadmap 5h-34. gEdit reads none of the positions, datums and rotations of these cycles: the entry carries the mark `effectUnread`, so the commands treat the block as one with a code they do not know, as they did before. The DIN/ISO entries carry the same mark (5h-37), and both sides leave out only 441.
 
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
-| [ ] | `TCH PROBE 400` to `485`, `600`, `601`, `1410`, `1411`, `1420` | The probing cycles of DIN/ISO | as the [DIN/ISO rows](#heidenhain-diniso-added-with-d74); 441: 892905-18 p.789-790, 340590-11 p.231 | 50 entries with the words of the `G` cycles of the same number, where `G53`/`G54`, `G28`, `G73` and `G72` read as the cycles 7, 8, 10, and 11 and 26. That 441 moves nothing and sets no datum: it is the only one the commands pass. |
+| [ ] | `TCH PROBE 400` to `485`, `600`, `601`, `1410`, `1411`, `1420` | The probing cycles of DIN/ISO | as the [DIN/ISO rows](#heidenhain-diniso-added-with-d74); 441: 892905-18 p.789-790, 340590-11 p.231 | 50 entries, and one for `TCH PROBE` by itself, which the hover shows at a number gEdit does not have. The words of the `G` cycles of the same number, where `G53`/`G54`, `G28`, `G73` and `G72` read as the cycles 7, 8, 10, and 11 and 26. That 441 moves nothing and sets no datum: it is the only one the commands pass. |
 | [ ] | `TCH PROBE 0`, `1`, `3`, `4` | Reference plane, straight and polar; measure; measure in 3-D | 892905-18 p.736-737, p.779-783 | The text says what the numbered sub-blocks hold. That 3 and 4 write four Q parameters, with -1 in the fourth when no point was found, and that the program goes on. |
 | [ ] | `TCH PROBE 2`, `9` | Calibrate the radius and the length of the touch probe | 670388-12 p.461-462 | iTNC 530 only. |
 | [ ] | `TCH PROBE 30` to `33` | Calibrate the tool touch probe; measure length, radius, both | 892905-18 p.872-873, p.878-891 | The old forms of 480 to 483, with the state in a Q parameter of your choice instead of `Q199`. |

@@ -316,8 +316,8 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // A probing cycle of the 4xx and 14xx, the camera 600 and 601, and G55, the old cycle 0. G441 sets how the probe moves and moves nothing.
     const probing = LOADED['heidenhain-iso'].codes.map((e) => e.code).filter((c) => /^G(4\d\d|14\d\d|60[01]|55)$/.test(c));
     expect(unread('heidenhain-iso')).toEqual(probing.filter((c) => c !== 'G441'));
-    const klartext = LOADED.heidenhain.codes.map((e) => e.code).filter((c) => c.startsWith('TCH PROBE '));
-    expect(klartext).toHaveLength(60);
+    const klartext = LOADED.heidenhain.codes.map((e) => e.code).filter((c) => c.startsWith('TCH PROBE'));
+    expect(klartext).toHaveLength(61);
     expect(unread('heidenhain')).toEqual(klartext.filter((c) => c !== 'TCH PROBE 441'));
   });
 
@@ -325,7 +325,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // TNC 640 cycles p. 64: 14, 20, 32, 220, 221, the coordinate cycles and the touch probe cycles; 270, 271, 285 at the cycle.
     const actsAtDefinition = (dialect: string) =>
       LOADED[dialect as keyof typeof LOADED].codes.filter((e) => e.actsAtDefinition === true).map((e) => e.code);
-    expect(actsAtDefinition('heidenhain').filter((c) => !c.startsWith('TCH PROBE ')).sort()).toEqual(['CYCL DEF 13', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 271', 'CYCL DEF 285', 'CYCL DEF 32']);
+    expect(actsAtDefinition('heidenhain').filter((c) => !c.startsWith('TCH PROBE')).sort()).toEqual(['CYCL DEF 13', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 271', 'CYCL DEF 285', 'CYCL DEF 32']);
     const iso = actsAtDefinition('heidenhain-iso');
     // 5h-06: the table of all cycles (TNC 640 cycles p. 897-901) marks 239, 600, 601, 800, 801 and the grinding cycles as DEF-active; 892 stands there too, but its chapter says nothing.
     expect(iso.filter((c) => !/^G(4\d\d|14\d\d)$/.test(c)).sort()).toEqual([

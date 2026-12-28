@@ -642,6 +642,19 @@ describe('a value of a code whose axis words are data is no move and no diameter
   });
 });
 
+describe('a probing cycle runs where it stands (5h-34)', () => {
+  const text = '1 TCH PROBE 417 DATUM IN TS AXIS ~\n   Q263=+25 ~\n   Q264=+30\n2 L X+0 Y+0 R0 F300';
+
+  it('shows its words in its own block, and nothing of it behind it', () => {
+    const at = inspectReal('heidenhain-klartext', text, 1);
+    expect(at.cycle).toMatchObject({ code: 'TCH PROBE 417', role: 'runs', line: 1 });
+    expect(at.cycle?.params.find((p) => p.param.address === 'Q264')).toMatchObject({ written: '+30', line: 3 });
+    const behind = inspectReal('heidenhain-klartext', text, 4);
+    expect(behind.cycle).toBeNull();
+    expect(behind.state.find((s) => s.key === 'cycle')).toBeUndefined();
+  });
+});
+
 describe('a cycle made modal by MCALL', () => {
   const text = 'G0 X0 Y0 Z5\nMCALL CYCLE83(5,0,2,-18,,-5,,2,0,0.5,1,0)\nX20 Y20\nMCALL';
 

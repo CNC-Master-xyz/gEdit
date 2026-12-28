@@ -100,6 +100,11 @@ describe('T093: Klartext cycle 20 CONTOUR DATA', () => {
     expect(defActive.filter((key) => key.startsWith('fagor-8065 '))).toEqual(['G160', 'G161', 'G162', 'G163', 'G164', 'G165'].map((code) => `fagor-8065 ${code}`));
     expect(defActive.filter((key) => !key.startsWith('fagor-8065 '))).toEqual([
       'heidenhain CYCL DEF 285', 'heidenhain CYCL DEF 20', 'heidenhain CYCL DEF 271',
+      // 5h-34: the probing cycles, with the words of DIN/ISO.
+      ...[
+        400, 401, 402, 403, 404, 405, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 430, 431,
+        440, 441, 444, 450, 451, 452, 453, 460, 461, 462, 463, 480, 481, 482, 483, 484, 485, 600, 601, 1410, 1411, 1420,
+      ].map((n) => `heidenhain TCH PROBE ${n}`),
       ...[
         'G37', 'G55', 'G62', 'G120', 'G239', 'G270', 'G271', 'G285',
         // 5h-31: the probing cycles and the camera (p. 615: all of them run where they are defined).

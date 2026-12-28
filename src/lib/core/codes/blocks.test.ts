@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { FIXTURES_DIR } from '../../../../tests/unit/helpers/fixtures';
-import { cycleBlockOf, declaresBlocks, paramOfBlock, paramsOfBlock } from './blocks';
+import { cycleBlockOf, declaresBlocks, definesWhereItRuns, paramOfBlock, paramsOfBlock } from './blocks';
 import { lookupCode } from './lookup';
 import { resolveCodeDbs } from './resolve';
 import type { CodeEntry } from './types';
@@ -82,5 +82,18 @@ describe('cycleBlockOf on entries written by hand', () => {
     expect(cycleBlockOf(e, ['X'])).toBeNull();
     expect(paramsOfBlock(e, 1).map((p) => p.label)).toEqual(['a', 'both']);
     expect(paramsOfBlock(e, 2).map((p) => p.label)).toEqual(['both', 'p']);
+  });
+});
+
+describe('definesWhereItRuns', () => {
+  it('is a cycle that nothing calls and that writes Q parameters', () => {
+    const probe: CodeEntry = { code: 'TCH PROBE 410', group: 'cycle', actsAtDefinition: true, label: 'probe', params: [{ address: 'Q321', label: 'x' }, { address: 'QS600', label: 'name' }] };
+    expect(definesWhereItRuns(probe)).toBe(true);
+    // Called later, words of its own, no words, or no cycle at all.
+    expect(definesWhereItRuns({ ...probe, actsAtDefinition: undefined, sets: { cycle: 'define' } })).toBe(false);
+    expect(definesWhereItRuns({ ...probe, params: [...(probe.params ?? []), { address: 'T', label: 'tolerance' }] })).toBe(false);
+    expect(definesWhereItRuns({ ...probe, params: undefined })).toBe(false);
+    expect(definesWhereItRuns({ ...probe, group: 'offset' })).toBe(false);
+    expect(definesWhereItRuns(null)).toBe(false);
   });
 });

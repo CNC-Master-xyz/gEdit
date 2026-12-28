@@ -534,7 +534,7 @@ describe('5h-06: the cycles added from the manuals', () => {
 
   it('a probing cycle nobody could read a page of has no entry (5h-34)', () => {
     // 482 and the rest of the 4xx are there; a number of the machine builder is not.
-    for (const code of ['TCH PROBE', 'TCH PROBE 499', 'TCH PROBE 5']) expect(entry(code), code).toBeNull();
+    for (const code of ['TCH PROBE 499', 'TCH PROBE 5']) expect(entry(code), code).toBeNull();
   });
 });
 
@@ -557,7 +557,7 @@ describe('the probing cycles (5h-34)', () => {
       expect(e.effectUnread, e.code).toBe(e.code === 'TCH PROBE 441' ? undefined : true);
       expect([e.group, e.actsAtDefinition, e.review], e.code).toEqual(['cycle', true, 'pending']);
       expect(e.sets, e.code).toBeUndefined();
-      expect(e.positions, e.code).toBeUndefined();
+      expect(e, e.code).not.toHaveProperty('positions');
     }
   });
 

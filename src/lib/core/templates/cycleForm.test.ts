@@ -23,7 +23,7 @@ import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
 import { profileOf } from '../../../../tests/unit/helpers/profiles';
 import { paramsOfBlock } from '$lib/core/codes/blocks';
-import { applyCycleForm, CYCLE_FORM_REFUSALS, CYCLE_FORM_WHOLE, cycleEntries, cycleFormAt, cycleFormFor, cycleFormReadings } from './cycleForm';
+import { applyCycleForm, CYCLE_FORM_REFUSALS, CYCLE_FORM_WHOLE, cycleEntries, cycleFormAt, cycleFormFor, cycleFormReadings, isDefinition } from './cycleForm';
 import type { CycleForm, TemplateEnv } from './types';
 
 const ROOT = join(__dirname, '../../../../tests/fixtures/cycleforms');
@@ -808,7 +808,7 @@ describe('a new word whose address is written with = (5c-04)', () => {
       const view = viewOf(profile, preset ? { numberInput: preset } : null);
       for (const entry of cycleEntries(view.db, view.profile.machineType)) {
         // Klartext writes `Qnnn=` lines and Sinumerik a call by position: neither composes a word.
-        if (entry.sets?.cycle === 'define' || entry.blocks === 2 || entry.code.startsWith('CYCLE')) continue;
+        if (isDefinition(entry) || entry.blocks === 2 || entry.code.startsWith('CYCLE')) continue;
         for (const param of entry.params ?? []) {
           if (param.address.length < 2) continue;
           const form = cycleFormFor(entry, view);

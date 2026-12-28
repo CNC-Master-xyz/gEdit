@@ -32,13 +32,13 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
 | Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
-| Heidenhain Klartext | 270 | 116 | 155 (133) | 10 | 47 |
+| Heidenhain Klartext | 271 | 117 | 156 (133) | 10 | 47 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (167) | 0 | 7 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 233 | 55 | 34 (29) | 8 | 29 |
 | Okuma OSP machining centre | 617 | 617 | 39 (26) | 0 | 37 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (40) | 11, and 1 program start for milling | 37, and 1 |
-| **Together** | | **2315** | | **50** | **355** |
+| **Together** | | **2316** | | **50** | **355** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets

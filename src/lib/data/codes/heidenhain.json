@@ -9488,6 +9488,15 @@
       "description": "Ends the program at the end of the block, the same as M2."
     },
     {
+      "code": "TCH PROBE",
+      "group": "cycle",
+      "actsAtDefinition": true,
+      "effectUnread": true,
+      "review": "pending",
+      "label": "Touch probe cycle",
+      "description": "Runs a cycle of the touch probe where it is written; nothing calls it. An old cycle, up to number 33, is written as TCH PROBE <number>.<sub> over several numbered blocks; a cycle from 400 upwards is a header line plus one indented line per Q parameter, and every line but the last ends in a continuation mark. gEdit does not read what it does to the positions of the program."
+    },
+    {
       "code": "TCH PROBE 0",
       "group": "cycle",
       "actsAtDefinition": true,

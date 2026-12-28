@@ -10029,6 +10029,15 @@
     },
     {
       "actsAtDefinition": true,
+      "code": "TCH PROBE",
+      "description": "Runs a cycle of the touch probe where it is written; nothing calls it. An old cycle, up to number 33, is written as TCH PROBE <number>.<sub> over several numbered blocks; a cycle from 400 upwards is a header line plus one indented line per Q parameter, and every line but the last ends in a continuation mark. gEdit does not read what it does to the positions of the program.",
+      "effectUnread": true,
+      "group": "cycle",
+      "label": "Touch probe cycle",
+      "review": "pending"
+    },
+    {
+      "actsAtDefinition": true,
       "code": "TCH PROBE 0",
       "description": "Goes to a position at rapid, probes from there along one axis and stores the coordinate in a Q parameter. 0.0 names the parameter, the axis and the direction (Q5 X-), 0.1 the position to probe. Where the probe stood at the contact is in Q115 to Q119, without its length and radius. The way to the first position has to be free. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
       "effectUnread": true,
