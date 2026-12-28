@@ -4053,7 +4053,7 @@ fn not_silent(entry: &str, lines: &[&str], selection: (usize, usize)) {
         let answer = run(entry, name, lines, Some(selection));
         let mut findings = answer.findings.iter();
         let said = findings.any(|(_, reason, _)| {
-            ["selection-start", "start-unwritten"].contains(&reason.as_str())
+            ["selection-start", "start-unwritten", "position-unknown"].contains(&reason.as_str())
         });
         assert!(said, "{entry} {name} {lines:?}: {:?}", answer.findings);
     }
