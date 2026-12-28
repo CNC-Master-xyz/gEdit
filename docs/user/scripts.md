@@ -739,6 +739,8 @@ modal call. A condition is not worked out: both ways count. The limits:
   skipped (`/M98 P100`). A word of the control (`WORKPIECE`, `GROUP_BEGIN`) is no such call, and
   `SEL PGM` runs nothing yet. Radius and length compensation, frames, tool centre point control
   and a modal call (`MCALL`) are taken as the program left them.
+- A call that does not say which program it runs (`M98 P#1`) may run any program in the file. Such a
+  program is checked as one that is started by itself too, so a finding in it stays.
 - Some branches are not followed: `$IF`, `$GOTO` and the loops of a Fagor, and `IF … THEN` over
   several blocks with `ELSE` and `ENDIF`, `LGOTO` and `LBL[…]` of a Fanuc. A program with one of
   these is checked as it is written, from top to bottom. The same holds for a program with so many
