@@ -8,36 +8,35 @@
 // its row is added) gets the generic icon.
 
 import type { Component } from 'svelte';
-import Calculator from 'lucide-svelte/icons/calculator';
-import Drill from 'lucide-svelte/icons/drill';
-import FastForward from 'lucide-svelte/icons/fast-forward';
-import FlipHorizontal2 from 'lucide-svelte/icons/flip-horizontal-2';
-import Gauge from 'lucide-svelte/icons/gauge';
-import ListChecks from 'lucide-svelte/icons/list-checks';
-import Move from 'lucide-svelte/icons/move';
-import Play from 'lucide-svelte/icons/play';
-import RotateCw from 'lucide-svelte/icons/rotate-cw';
-import RulerDimensionLine from 'lucide-svelte/icons/ruler-dimension-line';
-import Timer from 'lucide-svelte/icons/timer';
-import Wrench from 'lucide-svelte/icons/wrench';
+import Calculator from '@lucide/svelte/icons/calculator';
+import Drill from '@lucide/svelte/icons/drill';
+import FastForward from '@lucide/svelte/icons/fast-forward';
+import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
+import Gauge from '@lucide/svelte/icons/gauge';
+import ListChecks from '@lucide/svelte/icons/list-checks';
+import Move from '@lucide/svelte/icons/move';
+import Play from '@lucide/svelte/icons/play';
+import RotateCw from '@lucide/svelte/icons/rotate-cw';
+import RulerDimensionLine from '@lucide/svelte/icons/ruler-dimension-line';
+import Timer from '@lucide/svelte/icons/timer';
+import Wrench from '@lucide/svelte/icons/wrench';
 
-import { asIcon } from '$lib/app/icons';
 
 const ICONS: Readonly<Record<string, Component>> = {
-  'address_arithmetic.py': asIcon(Calculator),
-  'expand_cycles.py': asIcon(Drill),
-  'extents.py': asIcon(RulerDimensionLine),
-  'mirror.py': asIcon(FlipHorizontal2),
-  'program_checks.py': asIcon(ListChecks),
-  'rotate.py': asIcon(RotateCw),
-  'scale_feed.py': asIcon(FastForward),
-  'scale_speed.py': asIcon(Gauge),
-  'time_estimate.py': asIcon(Timer),
-  'tool_list.py': asIcon(Wrench),
-  'translate.py': asIcon(Move),
+  'address_arithmetic.py': Calculator,
+  'expand_cycles.py': Drill,
+  'extents.py': RulerDimensionLine,
+  'mirror.py': FlipHorizontal2,
+  'program_checks.py': ListChecks,
+  'rotate.py': RotateCw,
+  'scale_feed.py': FastForward,
+  'scale_speed.py': Gauge,
+  'time_estimate.py': Timer,
+  'tool_list.py': Wrench,
+  'translate.py': Move,
 };
 
-const FALLBACK = asIcon(Play);
+const FALLBACK = Play;
 
 /** The file names that have an icon of their own (for the test that holds the table complete). */
 export const SCRIPT_ICON_FILES: readonly string[] = Object.keys(ICONS);

@@ -7,10 +7,9 @@
 // (Settings, Assistance, on by default). No key: it is a View-tab button and a palette entry,
 // and §7.13 lists every default binding.
 
-import Route from 'lucide-svelte/icons/route';
+import Route from '@lucide/svelte/icons/route';
 import { derived } from 'svelte/store';
 import { modal } from '$lib/app/modalService';
-import { asIcon } from '$lib/app/icons';
 import { effectiveTheme } from '$lib/app/theme';
 import { status } from '$lib/app/status';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
@@ -37,7 +36,7 @@ export default {
       id: 'view.toggleMotionColors',
       title: 'motionColors.toggle',
       category: 'motionColors.category',
-      icon: asIcon(Route),
+      icon: Route,
       global: true,
       run: () => toggle(),
     },

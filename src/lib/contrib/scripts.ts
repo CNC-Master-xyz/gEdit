@@ -48,20 +48,19 @@
 // registry itself instead of widening `CommandContext` (which `bootstrap.ts`, and not
 // WP5.2, owns).
 
-import CircleStop from 'lucide-svelte/icons/circle-stop';
-import Copy from 'lucide-svelte/icons/copy';
-import FileCode from 'lucide-svelte/icons/file-code';
-import FilePlus from 'lucide-svelte/icons/file-plus';
-import FileStack from 'lucide-svelte/icons/file-stack';
-import FolderPlus from 'lucide-svelte/icons/folder-plus';
-import Play from 'lucide-svelte/icons/play';
-import RefreshCw from 'lucide-svelte/icons/refresh-cw';
+import CircleStop from '@lucide/svelte/icons/circle-stop';
+import Copy from '@lucide/svelte/icons/copy';
+import FileCode from '@lucide/svelte/icons/file-code';
+import FilePlus from '@lucide/svelte/icons/file-plus';
+import FileStack from '@lucide/svelte/icons/file-stack';
+import FolderPlus from '@lucide/svelte/icons/folder-plus';
+import Play from '@lucide/svelte/icons/play';
+import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 import { get } from 'svelte/store';
 import BundledScriptsMenu from '$lib/components/menus/BundledScriptsMenu.svelte';
 import OwnScriptsMenu from '$lib/components/menus/OwnScriptsMenu.svelte';
 import ScriptOutputPanel from '$lib/components/panels/ScriptOutputPanel.svelte';
 import ScriptStatusItem from '$lib/components/status/ScriptStatusItem.svelte';
-import { asIcon } from '$lib/app/icons';
 import { dialogs } from '$lib/app/dialogs';
 import { files } from '$lib/app/fileOps';
 import { modals } from '$lib/app/modals';
@@ -516,7 +515,7 @@ export default {
       id: 'script.runPicker',
       title: 'scripts.runPicker',
       category: 'scripts.category',
-      icon: asIcon(Play),
+      icon: Play,
       keys: 'F9',
       global: true,
       enabled: (c) => canPick(c.activeDocId),
@@ -538,7 +537,7 @@ export default {
       id: 'script.cancel',
       title: 'scripts.cancel',
       category: 'scripts.category',
-      icon: asIcon(CircleStop),
+      icon: CircleStop,
       global: true,
       enabled: () => get(scripts.running) !== null,
       run: () => cancelRun(),
@@ -547,7 +546,7 @@ export default {
       id: 'script.new',
       title: 'scripts.newScript',
       category: 'scripts.category',
-      icon: asIcon(FilePlus),
+      icon: FilePlus,
       global: true,
       run: () => dialogs.exclusive(() => newScript()),
     },
@@ -555,7 +554,7 @@ export default {
       id: 'script.copyToUser',
       title: 'scripts.copyToUser',
       category: 'scripts.category',
-      icon: asIcon(Copy),
+      icon: Copy,
       global: true,
       enabled: () => copyable().length > 0,
       run: (_c, arg) => dialogs.exclusive(() => copyToUser(idArg(arg))),
@@ -564,7 +563,7 @@ export default {
       id: 'script.openSource',
       title: 'scripts.openSource',
       category: 'scripts.category',
-      icon: asIcon(FileCode),
+      icon: FileCode,
       global: true,
       enabled: () => visibleScripts().length > 0,
       run: (_c, arg) => dialogs.exclusive(() => openSource(idArg(arg))),
@@ -573,7 +572,7 @@ export default {
       id: 'script.rescan',
       title: 'scripts.rescan',
       category: 'scripts.category',
-      icon: asIcon(RefreshCw),
+      icon: RefreshCw,
       global: true,
       run: () => rescan(),
     },
@@ -581,7 +580,7 @@ export default {
       id: 'script.addFolder',
       title: 'scripts.addFolder',
       category: 'scripts.category',
-      icon: asIcon(FolderPlus),
+      icon: FolderPlus,
       global: true,
       run: () => dialogs.exclusive(() => addFolder()),
     },
@@ -589,7 +588,7 @@ export default {
       id: 'script.addDemos',
       title: 'scripts.addDemos',
       category: 'scripts.category',
-      icon: asIcon(FileStack),
+      icon: FileStack,
       global: true,
       run: () => dialogs.exclusive(() => addDemos()),
     },

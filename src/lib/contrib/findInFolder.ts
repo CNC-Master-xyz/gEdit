@@ -12,8 +12,7 @@
 // slow pattern (the rows found so far stay), and from the Stop button of the status bar. The
 // rows open their file on a click: `openRow` grants the one file, opens it and reveals the line.
 
-import Search from 'lucide-svelte/icons/folder-search';
-import { asIcon } from '$lib/app/icons';
+import Search from '@lucide/svelte/icons/folder-search';
 import { dialogs } from '$lib/app/dialogs';
 import { files } from '$lib/app/fileOps';
 import { modals } from '$lib/app/modals';
@@ -429,7 +428,7 @@ export default {
       id: 'search.findInFolder',
       title: 'findInFolder.command',
       category: 'search.category',
-      icon: asIcon(Search),
+      icon: Search,
       run: findInFolder,
     },
   ],

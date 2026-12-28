@@ -372,7 +372,7 @@ Tests: every fault is listed, a card never replaces another, and every table row
 
 ## Open points
 
-- **The source of the starter values.** Settled: every starter row is *verify*, and the file names the source (`STARTER_LIST` in `src/lib/core/calculator/materials.ts`): typical values for a chip thickness of 0.2 mm, calculated from the base value and the exponent given per material in a reference book for machining. **Decided on 2026-12-28 (the owner):** the source is not named. The name goes out of the file, its tests and the user guide with item 5f-19 of [the roadmap](roadmap.md#5f-app-settings-and-code-leftovers); the rows stay *verify*.
+- **The source of the starter values.** Settled on 2026-12-28 (the owner): the source is not named. Every starter row is *verify*, and the file says what the values are good for (`STARTER_LIST` in `src/lib/core/calculator/materials.ts`): typical values for a chip thickness of 0.2 mm, for roughing, without tool wear.
 - **Whether the page can be in a split view** beside a document. Settled for step 1: it cannot. It covers the editor area, and the panel is for calculating beside the program.
 - **The names of a user's own card files and their folder** in the configuration folder, and whether a package can carry cards. Open, step 3.
 
@@ -504,7 +504,7 @@ Paths are under `src/lib/` unless they start with another folder. A test file be
 - **Shell:** the page tab opens once, closes with Mod+W and by its button, and is part of next, previous and Switch Tab; the editors are not unmounted; Mod+W with a page on show never closes the document under it; with a second right panel, toggling the Backplot or the calculator hides the region.
 - **Card form:** the session with fakes: the mark moves and the old result becomes an input; the units follow the document until the switch is used; `fill` never writes into the result field; flags and "at the tool" with and without limits; the filter. The components with `render` of `svelte/server`.
 - **Program link:** each number reading (as written, increments, scaled), a diameter word, a variable, a partly selected word, a channel pane; Insert and Replace per dialect, with a machine that counts increments; one undo step; read-only; every `LINK_REASONS` entry is reached by a test; the links follow an edit above them and end with the document.
-- **Materials:** a missing file, a broken row that stays in the file, a file from a newer gEdit, a file that is no JSON; the first change writes the starter list; *verify* goes with a change or Confirm; export and import with a merge; every starter row names its source.
+- **Materials:** a missing file, a broken row that stays in the file, a file from a newer gEdit, a file that is no JSON; the first change writes the starter list; *verify* goes with a change or Confirm; export and import with a merge; the file says what the starter values are good for.
 - **Machine:** the three members valid, out of range and of the wrong type, in TypeScript, the schema and Rust alike; the form keeps them on a save of something else; a `limits` block with only these members changes nothing in Program checks.
 
 ### Test ids

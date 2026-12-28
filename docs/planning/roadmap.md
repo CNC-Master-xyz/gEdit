@@ -407,8 +407,8 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [ ] 5f-15 **Insert File and a conditional `RET`:** an end inside `IF` … `ENDIF` counts as the end of the program above.
 - [ ] 5f-16 **Completion writes every required word of an entry,** also the words that belong to another block of the cycle.
 - [ ] 5f-17 **Machines, an extra axis can be named like a reserved Siemens word** (`AP`, `RP`, `TURN`, `POS`, `POSA`): the clash list does not have them (NC-6 of P4h).
-- [ ] 5f-18 **`@lucide/svelte`:** the icons still come from `lucide-svelte`. The dependency may be downloaded and the imports moved (the owner's answer 5.0-12).
-- [ ] 5f-19 **Calculator, the materials table does not name its source** (the owner's answer 5.0-10): the name of the book goes out of `STARTER_LIST` in `src/lib/core/calculator/materials.ts`, out of the tests that expect it and out of the user guide ([calculator.md](../user/calculator.md)). The rows stay *verify*, as typical values to check against the user's own data.
+- [x] 5f-18 **`@lucide/svelte`:** the icons still come from `lucide-svelte`. The dependency may be downloaded and the imports moved (the owner's answer 5.0-12). *Done 2026-12-28:* Every icon comes from `@lucide/svelte` 1.96.0, `lucide-svelte` and the `asIcon()` cast are gone, and the licence list is written again.
+- [x] 5f-19 **Calculator, the materials table does not name its source** (the owner's answer 5.0-10): the name of the book goes out of `STARTER_LIST` in `src/lib/core/calculator/materials.ts`, out of the tests that expect it and out of the user guide ([calculator.md](../user/calculator.md)). The rows stay *verify*, as typical values to check against the user's own data. *Done 2026-12-28:* The note under the table says what the values are good for and names no source.
 
 ### 5g Tests, CI and checks in the app window
 
