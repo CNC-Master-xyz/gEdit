@@ -270,6 +270,7 @@
         {
           "address": "M",
           "position": "none",
+          "unit": "count",
           "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
@@ -338,6 +339,7 @@
         {
           "address": "M",
           "position": "none",
+          "unit": "count",
           "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
@@ -406,6 +408,7 @@
         {
           "address": "M",
           "position": "none",
+          "unit": "count",
           "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
@@ -474,6 +477,7 @@
         {
           "address": "M",
           "position": "none",
+          "unit": "count",
           "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
@@ -535,6 +539,7 @@
         {
           "address": "M",
           "position": "none",
+          "unit": "count",
           "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         }
       ]
@@ -596,6 +601,7 @@
         {
           "address": "M",
           "position": "none",
+          "unit": "count",
           "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
@@ -664,6 +670,7 @@
         {
           "address": "M",
           "position": "none",
+          "unit": "count",
           "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
@@ -732,6 +739,7 @@
         {
           "address": "M",
           "position": "none",
+          "unit": "count",
           "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
@@ -800,6 +808,7 @@
         {
           "address": "M",
           "position": "none",
+          "unit": "count",
           "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         },
         {
@@ -861,6 +870,7 @@
         {
           "address": "M",
           "position": "none",
+          "unit": "count",
           "label": "Clamp code of the C axis from the machine manual; the control releases the axis by itself after the hole. Written once, it holds for every hole up to G80"
         }
       ]
