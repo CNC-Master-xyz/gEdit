@@ -131,7 +131,9 @@ describe('the feed marker (T210)', () => {
       'fagor-8065': 7,
       'fanuc-lathe': 17,
       'fanuc-lathe-b': 10,
-      heidenhain: 91,
+      // 5h-06: the feeds of 27, 28, 29, 39, 272 to 276 and the F of FUNCTION TCPM.
+      // 5h-31, 5h-33: those of the gear cycles 286 and 287, of 292 and of the turning cycles.
+      heidenhain: 182,
       // Owner 2026-10-30: G181, G182, G183 and G189 moved to feedPerMin (LG33-019-R22 p.210).
       // Control help round: the F of G178, G179 and G298, the driven-tool tapping cycles.
       // D7.2: the Haas and Mazak cycle feeds, in their own files.
@@ -144,8 +146,8 @@ describe('the feed marker (T210)', () => {
       brother: 45,
       // D7.4: the cycle feeds, the feeds of G24, G25 and G26, and the approach feeds. G60 names
       // its feeds in the text only: the manuals number its words in two ways.
-      // 5h-06: with the feeds of the turning, dressing and grinding cycles.
-      'heidenhain-iso': 207,
+      // 5h-06: with the feeds of the turning, dressing and grinding cycles. 5h-31: of G272 to G276, G286, G287 and G292.
+      'heidenhain-iso': 231,
       // 5h-06: the F of G107 and G108.
       okuma: 14,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).

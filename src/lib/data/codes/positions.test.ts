@@ -191,11 +191,20 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
       'CYCL DEF 232 Q386',
       'CYCL DEF 233 Q227',
       'CYCL DEF 233 Q386',
+      // 5h-33: 670388-12 p. 264, 267. Their start points in the plane are `other`, so no command moves these.
+      'CYCL DEF 230 Q227',
+      'CYCL DEF 231 Q227',
+      'CYCL DEF 231 Q230',
+      'CYCL DEF 231 Q233',
+      'CYCL DEF 231 Q236',
       'CYCL DEF 225 Q203',
       'CYCL DEF 20 Q5',
       'CYCL DEF 20 Q7',
       'CYCL DEF 25 Q5',
       'CYCL DEF 25 Q7',
+      // 5h-06: the surface and the clearance height of the OCM cycles (892905-18 p. 315, 316).
+      'CYCL DEF 271 Q203',
+      'CYCL DEF 271 Q260',
     ]);
     for (const n of cycles) {
       const roles = rolesOf('heidenhain', `CYCL DEF ${n}`);

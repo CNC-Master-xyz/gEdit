@@ -904,7 +904,10 @@ fn a_cycle_that_works_where_it_is_defined_is_none_to_call() {
     let klartext = Control::new(KLARTEXT, "defaults");
     let iso = Control::new(DIN_ISO, "defaults");
     let check = "cycleUndefined";
-    for cycle in ["7.0", "9.0", "10.0", "13.0", "14.0", "20", "32.0", "247"] {
+    // 271 and 285 hold the data of other cycles (TNC 640 cycles p. 315, 406).
+    for cycle in [
+        "7.0", "9.0", "10.0", "13.0", "14.0", "20", "32.0", "247", "271", "285",
+    ] {
         let define = format!("CYCL DEF {cycle} NAME");
         assert_eq!(
             klartext.in_body(check, &[&define, "CYCL CALL"]),

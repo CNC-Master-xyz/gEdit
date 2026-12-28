@@ -146,7 +146,8 @@ describe('built-in code databases', () => {
     expect(fanuc.db.codes.find((e) => e.code === 'G76')?.pitchFeed).toBeUndefined();
 
     const klartextPitch = heidenhain.db.codes.filter((e) => e.pitchFeed).map((e) => e.code);
-    expect(klartextPitch.sort()).toEqual(['CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 2', 'CYCL DEF 206', 'CYCL DEF 207', 'CYCL DEF 209']);
+    // 5h-33: 830 to 832 turn a thread (892905-18 p. 547-567).
+    expect(klartextPitch.sort()).toEqual(['CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 2', 'CYCL DEF 206', 'CYCL DEF 207', 'CYCL DEF 209', 'CYCL DEF 830', 'CYCL DEF 831', 'CYCL DEF 832']);
   });
 
   // Owner decision of 2026-09-27: the speed of a tap is not scaled. `tapping` is what
@@ -277,8 +278,22 @@ describe('built-in code databases', () => {
       'CYCL DEF 252': ['Q439'],
       'CYCL DEF 253': ['Q439'],
       'CYCL DEF 254': ['Q439'],
-      'CYCL DEF 256': ['Q215', 'Q369', 'Q338', 'Q385'],
-      'CYCL DEF 257': ['Q215', 'Q369', 'Q338', 'Q385'],
+      // 5h-06: Q437 and Q376 too: the iTNC 530 (670388-12, p. 164-171) has neither.
+      'CYCL DEF 256': ['Q437', 'Q215', 'Q369', 'Q338', 'Q385'],
+      'CYCL DEF 257': ['Q376', 'Q215', 'Q369', 'Q338', 'Q385'],
+      // 5h-06: the coarse tool, by number or by name; the later words of 275 and 276; Q21 of 28.
+      'CYCL DEF 24': ['Q438', 'QS438'],
+      'CYCL DEF 28': ['Q21'],
+      'CYCL DEF 272': ['QS438'],
+      'CYCL DEF 273': ['QS438'],
+      'CYCL DEF 274': ['QS438'],
+      'CYCL DEF 275': ['Q369', 'Q439'],
+      'CYCL DEF 276': ['Q18', 'QS18', 'Q446', 'Q447', 'Q448'],
+      // 5h-33: the manual says what holds without them (892905-18 p. 473, 512, 524).
+      ...Object.fromEntries([810, 820, 840, 841, 850, 851].map((n) => [`CYCL DEF ${n}`, ['Q488']])),
+      ...Object.fromEntries([812, 814, 822, 824, 862, 872].map((n) => [`CYCL DEF ${n}`, ['Q500']])),
+      'CYCL DEF 842': ['Q488', 'Q500'],
+      'CYCL DEF 852': ['Q488', 'Q500'],
       // Control help: not in the iTNC 530 cycle manual of 2011, but in the TNC 640 one of 2019.
       'CYCL DEF 225': ['Q367', 'Q574'],
       'CYCL DEF 241': ['Q401', 'Q202', 'Q212', 'Q205'],
@@ -1013,11 +1028,20 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       'CYCL DEF 2', 'CYCL DEF 7', 'CYCL DEF 8', 'CYCL DEF 9', 'CYCL DEF 10', 'CYCL DEF 11', 'CYCL DEF 12', 'CYCL DEF 13', 'CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 19',
       // v1.2 NC fix round (NCF-A follow-up): the bore and thread milling diameters, the centring diameter.
       // P4b fix batch 3 (NC-6): CYCL CALL POS, whose feed counts for its own block only.
-      'CYCL DEF 26', 'PATTERN DEF', 'CYCL CALL POS', 'CYCL DEF 200', 'CYCL DEF 201', 'CYCL DEF 204', 'CYCL DEF 208', 'CYCL DEF 240', 'CYCL DEF 241', 'CYCL DEF 262', 'CYCL DEF 263', 'CYCL DEF 264', 'CYCL DEF 265', 'CYCL DEF 267', 'CYCL DEF 251', 'CYCL DEF 252', 'CYCL DEF 253', 'CYCL DEF 254', 'CYCL DEF 256',
+      // 5h-06: 32 (the unit of the tolerance), CYCL CALL PAT (its F), 209 (the way back is a factor).
+      'CYCL DEF 26', 'CYCL DEF 32', 'PATTERN DEF', 'CYCL CALL PAT', 'CYCL CALL POS', 'CYCL DEF 200', 'CYCL DEF 201', 'CYCL DEF 204', 'CYCL DEF 208', 'CYCL DEF 209', 'CYCL DEF 240', 'CYCL DEF 241', 'CYCL DEF 262', 'CYCL DEF 263', 'CYCL DEF 264', 'CYCL DEF 265', 'CYCL DEF 267', 'CYCL DEF 251', 'CYCL DEF 252', 'CYCL DEF 253', 'CYCL DEF 254', 'CYCL DEF 256',
       // Wave Y (T093-T095): the pattern calls 220 and 221 (224 since: it runs a tap as they do), face milling 233 and the contour data of cycle 20.
-      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 291', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
+      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233',
+      // 5h-33: the 3-D data and the older face milling of the iTNC 530.
+      'CYCL DEF 30', 'CYCL DEF 230', 'CYCL DEF 231', 'CYCL DEF 225', 'CYCL DEF 291',
+      // 5h-06: gears and turning; then the cylinder surface, the trochoidal slot, the 3-D contour train and the OCM cycles.
+      'CYCL DEF 292', 'CYCL DEF 285', 'CYCL DEF 286', 'CYCL DEF 287', 'CYCL DEF 810', 'CYCL DEF 811', 'CYCL DEF 812', 'CYCL DEF 813', 'CYCL DEF 814', 'CYCL DEF 815',
+      'CYCL DEF 820', 'CYCL DEF 821', 'CYCL DEF 822', 'CYCL DEF 823', 'CYCL DEF 824', 'CYCL DEF 830', 'CYCL DEF 831', 'CYCL DEF 832', 'CYCL DEF 840', 'CYCL DEF 841', 'CYCL DEF 842', 'CYCL DEF 850',
+      'CYCL DEF 851', 'CYCL DEF 852', 'CYCL DEF 860', 'CYCL DEF 861', 'CYCL DEF 862', 'CYCL DEF 870', 'CYCL DEF 871', 'CYCL DEF 872', 'CYCL DEF 880', 'CYCL DEF 883',
+      'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
+      'CYCL DEF 27', 'CYCL DEF 28', 'CYCL DEF 29', 'CYCL DEF 39', 'CYCL DEF 275', 'CYCL DEF 276', 'CYCL DEF 271', 'CYCL DEF 272', 'CYCL DEF 273', 'CYCL DEF 274',
       'PLANE SPATIAL', 'PLANE PROJECTED', 'PLANE EULER', 'PLANE VECTOR', 'PLANE POINTS', 'PLANE RELATIV',
-      'PLANE AXIAL', 'PLANE RESET', 'M103', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
+      'PLANE AXIAL', 'PLANE RESET', 'FUNCTION TCPM', 'M103', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
       // v1.2.0 manual-check fix round (D6-8): the words that choose between the two rotary solutions.
       'SEQ+', 'SEQ-', 'SYM+', 'SYM-',
     ]);
@@ -1045,12 +1069,12 @@ describe('B1: the words a code owns (`ownWords`, package A6)', () => {
     // the loaded entries, would read every one of these F words as a path feed.
     const owning = heidenhain.db.codes.filter((e) => e.ownWords !== undefined).map((e) => e.code).sort();
     expect(owning).toEqual([
-      'CYCL DEF 19', 'M103', 'M128', 'M140', 'PLANE AXIAL', 'PLANE EULER', 'PLANE POINTS', 'PLANE PROJECTED',
+      'CYCL DEF 19', 'FUNCTION TCPM', 'M103', 'M128', 'M140', 'PLANE AXIAL', 'PLANE EULER', 'PLANE POINTS', 'PLANE PROJECTED',
       'PLANE RELATIV', 'PLANE RESET', 'PLANE SPATIAL', 'PLANE VECTOR',
     ]);
     for (const code of owning) expect(lookupCode(heidenhain.db, code)?.ownWords, code).toEqual(['F']);
-    // FUNCTION TCPM's `F TCP` is a keyword, not a value: it owns nothing.
-    expect(lookupCode(heidenhain.db, 'FUNCTION TCPM')?.ownWords).toBeUndefined();
+    // 5h-06: `F TCP` of FUNCTION TCPM is a keyword, but an F with a value in the block is the
+    // highest feed of the compensating moves (TNC 640 Klartext manual 892903-18, p. 450, 451).
   });
 });
 
