@@ -2448,7 +2448,10 @@ impl<'a> Run<'a> {
             return self.level_group;
         }
 
-        // A modal macro call (`G66`), until another modal code of its group (`G67`).
+        // A modal macro call (`G66`), until another modal code of its group (`G67`). The calls nest,
+        // and each `G67` ends the last one (Fanuc 0i-F Plus, B-64694EN, p. 483-484 and 487), so the
+        // group goes on until the interpreter has no call left.
+        let ended = self.interp.macro_call().is_none();
         for (entry, _) in &entries {
             let group = match entry.get("group").as_str() {
                 Some(group) if self.interp.entries.of(entry).modal => group,
@@ -2456,7 +2459,8 @@ impl<'a> Run<'a> {
             };
             let calls = sets_of(&self.interp.entries, entry).text("callAfterMoves");
             if calls.is_some() {
-                if calls == Some("off") && self.macro_modal_group.as_deref() == Some(group) {
+                if calls == Some("off") && ended && self.macro_modal_group.as_deref() == Some(group)
+                {
                     // The Mazak `G67`, which ends a `G66` as well.
                     self.macro_group = None;
                     self.macro_modal_group = None;
@@ -2469,7 +2473,10 @@ impl<'a> Run<'a> {
                 self.macro_modal_group = Some(group.to_string());
                 return self.macro_group;
             }
-            if self.macro_group.is_some() && self.macro_modal_group.as_deref() == Some(group) {
+            if self.macro_group.is_some()
+                && ended
+                && self.macro_modal_group.as_deref() == Some(group)
+            {
                 self.macro_group = None;
                 self.macro_modal_group = None;
             }

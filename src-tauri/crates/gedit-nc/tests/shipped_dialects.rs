@@ -1914,3 +1914,67 @@ fn address_arithmetic_leaves_the_words_of_a_code() {
     says(&answer, 2, "S90.: a value of M19, so it is left as written");
     says(&answer, 3, "S45.: a value of M19, so it is left as written");
 }
+
+/// 5b-06: `G66.1 P1`, `G66.1 P2` and one `G67`: the first call is still on, so the words behind it
+/// are values for its macro. One `G67` ended both, and Address Arithmetic changed them.
+#[test]
+fn address_arithmetic_knows_that_macro_calls_nest() {
+    let add = [
+        ("operation", Json::from("add")),
+        ("operand", Json::Float(5.0)),
+        (
+            "addresses",
+            Json::Arr(vec![Json::from("X"), Json::from("F")]),
+        ),
+    ];
+    const HEAD: &str = "G17 G21 G90 G0 X10. F100.";
+    const HEAD_ADDED: &str = "G17 G21 G90 G0 X15. F105.";
+    for profile in [FANUC, "haas", "mazak"] {
+        for call in ["G66.1", "G66"] {
+            let (outer, inner) = (format!("{call} P1"), format!("{call} P2"));
+            let program = [
+                HEAD,
+                &outer,
+                &inner,
+                "G67",
+                "X20. F30.",
+                "G67",
+                "X40.",
+                "M30",
+            ];
+            let answer = run("address_arithmetic", profile, &add, &program, None);
+            let mut want = program;
+            (want[0], want[6]) = (HEAD_ADDED, "X45.");
+            answer.wrote(&want);
+            let left = answer.findings();
+            assert!(
+                left.contains(&"5 cycle-not-reviewed".to_string()),
+                "{profile} {call}: {left:?}"
+            );
+            let answer = run("address_arithmetic", profile, &add, &program, Some((5, 5)));
+            assert_eq!(answer.text(), "X20. F30.", "{profile} {call}");
+        }
+        // An end without a call ends nothing.
+        let answer = run(
+            "address_arithmetic",
+            profile,
+            &add,
+            &[HEAD, "G67", "X20."],
+            None,
+        );
+        answer.wrote(&[HEAD_ADDED, "G67", "X25."]);
+    }
+    // `G67` ends the `G130`, and the `G66.1` above it goes on.
+    let program = [
+        HEAD,
+        "G66.1 P1",
+        "G130 X5. Y1.",
+        "G67",
+        "G0 X10. Y3.",
+        "G67",
+        "X40.",
+    ];
+    let answer = run("address_arithmetic", "mazak", &add, &program, None);
+    let text = answer.text();
+    assert!(text.contains("\nG0 X10. Y3.\nG67\nX45."), "{text}");
+}
