@@ -1983,6 +1983,7 @@ fn walk(
     fragment: bool,
 ) -> Result<(String, Counts, Findings), String> {
     let leaves_words = unread::leaves_words(&cp.profile);
+    let names = unread::Names::of(cp);
     let input = &program.input;
     let base_line = program.number(input.start);
     let primed = fragment && input.start > 0;
@@ -2093,7 +2094,12 @@ fn walk(
             };
 
             let mut edits: Vec<(usize, usize, String)> = Vec::new();
-            for word in unread::left_words(tokens, &params.feed_address, leaves_words) {
+            let left = unread::left_words(tokens, &params.feed_address, leaves_words);
+            for word in left.chain(unread::swallowed_words(
+                tokens,
+                &params.feed_address,
+                names.as_ref(),
+            )) {
                 counts.unread += 1;
                 findings.add(number, "warning", unread::left_text(word));
             }

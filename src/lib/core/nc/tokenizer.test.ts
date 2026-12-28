@@ -155,6 +155,20 @@ describe.each([
   });
 });
 
+describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
+  const texts = (line: string, cp: CompiledProfile): string[] => tokenizeLine(line, cp).tokens.map((t) => t.text);
+
+  it('is no second word where all of it could be one name of the dialect', () => {
+    expect(texts('X=R1Y=R2', sinumerik)).toEqual(['X=R1Y=R2']);
+    expect(texts('X=R1Y50', sinumerik)).toEqual(['X=R1Y50']);
+    expect(texts('X=V1Y=V2', okuma)).toEqual(['X=V1', 'Y=V2']);
+  });
+
+  it('keeps a value with blanks in its bracket as it was', () => {
+    expect(texts('X=[1 + 2]M8', okuma)[0]).toBe(texts('X=[1 + 2]', okuma)[0]);
+  });
+});
+
 describe('block numbers', () => {
   it('reads the N-prefix form, with or without a space and with leading zeros', () => {
     expect(blockNumberOf('N10G0', fanuc)).toEqual({ value: 10, text: '10', start: 0, end: 3 });

@@ -223,6 +223,7 @@ const NINE = 0x39;
 const COLON = 0x3a;
 const EQUALS = 0x3d;
 const STAR = 0x2a;
+const SLASH = 0x2f;
 const BRACKET_OPEN = 0x5b;
 const BRACKET_CLOSE = 0x5d;
 const UNDERSCORE = 0x5f;
@@ -1194,13 +1195,73 @@ function chunkEndAt(line: string, p: number, limit: number, spec: LexSpec): numb
 }
 
 /**
+ * End of the value at `r`, behind an `=`, where another word follows it without a blank (5d-09,
+ * 5d-58): the `010005` of `TD=010005M423`, the `V1+3` of `X=V1+3Z5`. -1 when no word follows, or
+ * when this cannot tell.
+ *
+ * A number holds digits, a sign and a decimal point, and no letter (Okuma OSP-P200, LG33-013-R4
+ * p. 314; Sinumerik 840D sl, SW 4.92 p. 48), so a letter behind it begins the next word. The same
+ * holds behind a closing bracket and behind a variable whose name cannot go on: `V1Z5` is no name
+ * of the Okuma lathe, by `syntax.names` and by `syntax.assignment`, but `R1Y50` could be one on a
+ * Sinumerik. What could be one name is never cut: `X=DIA1Z5` keeps its text and has no value.
+ *
+ * It reads no further than the value, so a long line of `X=1X=1` stays linear.
+ */
+function packedValueEndAt(line: string, r: number, limit: number, spec: LexSpec): number {
+  let i = r;
+  for (;;) {
+    while (i < limit && (line.charCodeAt(i) === PLUS || line.charCodeAt(i) === MINUS)) i++;
+    if (i >= limit) return -1;
+    let end = numberEndAt(line, i, limit, spec);
+    let closed = true;
+    let bracket = end === i ? i : -1;
+    if (end === i && line.charCodeAt(i) !== BRACKET_OPEN) {
+      const name = identifierEndAt(line, i, limit);
+      if (name === i) return -1;
+      const variable = matchEndAt(spec.variables, line, i);
+      end = Math.min(variable, name);
+      if (variable <= i || variable > name || nameEndAt(line, i, limit, spec) >= name || isAssignmentName(line.slice(i, name), spec)) {
+        end = name;
+        closed = false;
+      }
+      bracket = end;
+    }
+    if (bracket >= 0 && bracket < limit && line.charCodeAt(bracket) === BRACKET_OPEN) {
+      end = expressionEndAt(line, bracket, limit, spec);
+      closed = true;
+      // Blanks in a bracket end the value (`chunkEndAt`), and then nothing here is packed.
+      for (let k = bracket; k < end; k++) if (isSpace(line.charCodeAt(k))) return -1;
+    }
+    if (end >= limit) return -1;
+    const code = line.charCodeAt(end);
+    if (closed && isLetter(code)) return end;
+    if (code !== PLUS && code !== MINUS && code !== STAR && code !== SLASH) return -1;
+    i = end + 1;
+  }
+}
+
+/** Could all of `text` stand in front of an `=` as one name (`syntax.assignment`)? */
+function isAssignmentName(text: string, spec: LexSpec): boolean {
+  return matchEndAt(spec.assignment, `${text}=`, 0) === text.length;
+}
+
+/** Where `pattern` ends when it matches at `at`, else -1. */
+function matchEndAt(pattern: RegExp | null | undefined, line: string, at: number): number {
+  if (!pattern) return -1;
+  pattern.lastIndex = at;
+  const match = pattern.exec(line);
+  return match && match.index === at ? at + match[0].length : -1;
+}
+
+/**
  * End of the value behind an `=` (exclusive), or `r` when the address takes none.
  *
  * A string, a bracket expression and a call are taken whole, because none of them may be
  * cut at a space; anything else runs to the end of the word, so `X=V1+V2` keeps its
  * expression together while `SB=1200 M13` stops in front of `M13`. A comment behind the
  * `=` ends the value, so `X= (SET LATER)` is an address without one. A call is read here
- * as everywhere else, blanks in front of its bracket included (`X=AC (10)`).
+ * as everywhere else, blanks in front of its bracket included (`X=AC (10)`). Where words are
+ * packed, the value also ends where the next word begins (`packedValueEndAt`).
  */
 function assignedValueEndAt(line: string, r: number, limit: number, spec: LexSpec): number {
   if (r >= limit) return r;
@@ -1212,7 +1273,8 @@ function assignedValueEndAt(line: string, r: number, limit: number, spec: LexSpe
     const open = nameEnd > r ? argumentListAt(line, r, nameEnd, skipSpace(line, nameEnd, limit), limit, spec) : -1;
     if (open >= 0) return argumentsEndAt(line, open, limit, spec);
   }
-  return chunkEndAt(line, r, limit, spec);
+  const packed = spec.packed ? packedValueEndAt(line, r, limit, spec) : -1;
+  return packed >= 0 ? packed : chunkEndAt(line, r, limit, spec);
 }
 
 interface BlockNumberScan {

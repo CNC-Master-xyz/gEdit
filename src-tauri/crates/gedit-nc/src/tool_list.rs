@@ -140,6 +140,8 @@ pub struct Spec {
     unread_axes: Option<HashSet<String>>,
     /// `syntax.blockStartWords`, as [`unread::leaves_words`] reads it.
     leaves_words: bool,
+    /// For [`unread::swallowed_words`].
+    names: Option<unread::Names>,
     feed_speed: bool,
     /// Addresses whose value is an angle (`SF=`): never a speed of another spindle.
     angular: HashSet<String>,
@@ -257,6 +259,7 @@ impl Spec {
             unread_axes: unread::axes_of(&cp.profile)
                 .filter(|_| cp.profile.get("syntax").get("statements").is_null()),
             leaves_words: unread::leaves_words(&cp.profile),
+            names: unread::Names::of(cp),
             feed_speed: !params.get("feedSpeed").is_false(),
             angular,
             axes,
@@ -1667,7 +1670,12 @@ fn collect(
 
     // 5d-31: the block begins with letters gEdit does not know.
     for address in [&spec.spindle_address, &spec.feed_address] {
-        for word in unread::left_words(tokens, address, spec.leaves_words) {
+        let left = unread::left_words(tokens, address, spec.leaves_words);
+        for word in left.chain(unread::swallowed_words(
+            tokens,
+            address,
+            spec.names.as_ref(),
+        )) {
             row.skip(&format!("unread:{word}"), line);
         }
     }

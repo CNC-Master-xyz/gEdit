@@ -10,7 +10,8 @@
 use std::collections::HashSet;
 
 use crate::json::Json;
-use crate::lex::{Kind, Token};
+use crate::lex::{CompiledProfile, Kind, Token};
+use crate::re::Regex;
 
 fn address_of(token: &Token) -> &str {
     token.address.as_deref().unwrap_or("")
@@ -94,6 +95,62 @@ pub fn left_words<'a>(
                             .all(|c| c.is_ascii_digit() || "+-.,".contains(c))
                 })
         })
+}
+
+/// The names a dialect can have behind an `=`: a name of the program, and a variable of the control.
+#[derive(Clone)]
+pub struct Names(Vec<Regex>);
+
+impl Names {
+    /// Nothing for a dialect that has no such names (`syntax.assignment`).
+    pub fn of(cp: &CompiledProfile) -> Option<Names> {
+        let patterns = &cp.patterns;
+        let names = patterns.assignment.clone()?;
+        let others = [&patterns.variables, &patterns.system_variables];
+        let others = others.into_iter().flatten().cloned();
+        Some(Names(std::iter::once(names).chain(others).collect()))
+    }
+
+    fn has(&self, run: &str) -> bool {
+        // `syntax.assignment` looks for the `=` behind the name.
+        let written: Vec<char> = format!("{run}=").chars().collect();
+        self.0.iter().any(|name| {
+            name.match_at(&written, 0)
+                .is_some_and(|found| found.end() == run.len())
+        })
+    }
+}
+
+/// The words under `address` that a name behind an `=` runs into (5d-58): the `F0.2` of
+/// `X=DIA1F0.2`. The tokenizer cannot cut such a value, so the word is not read; it is said where
+/// the letters and digits together can be no name of the dialect ([`Names`]).
+pub fn swallowed_words<'a>(
+    tokens: &'a [Token],
+    address: &'a str,
+    names: Option<&'a Names>,
+) -> impl Iterator<Item = &'a str> {
+    tokens
+        .iter()
+        .filter(|token| token.kind == Kind::Word && token.value.is_none())
+        .filter(|token| token.text.contains('='))
+        .filter_map(move |token| swallowed(token.value_text.as_deref()?, address, names?))
+}
+
+fn swallowed<'a>(value: &'a str, address: &str, names: &Names) -> Option<&'a str> {
+    let run = value
+        .rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+        .next()?;
+    if address.is_empty() || !run.is_ascii() {
+        return None;
+    }
+    // The value of the word is the number the run ends in.
+    let letters = run.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    let at = letters.len().checked_sub(address.len())?;
+    let is_word = at >= 2
+        && letters.len() < run.len()
+        && letters[at..].eq_ignore_ascii_case(address)
+        && run[..2].bytes().all(|c| c.is_ascii_alphabetic());
+    (is_word && !names.has(run)).then_some(&run[at..])
 }
 
 /// Does the profile leave the words of such a block (`syntax.blockStartWords`)?

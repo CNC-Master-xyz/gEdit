@@ -84,7 +84,7 @@ The owner asked on 2026-12-28 for the phase to be done as fast as possible, with
 | feeds | The two scale commands, the taps and threads, the Tool List, the feed and speed in force, the inspector | 5b-01 to 5b-23; 5d-08, 5d-10, 5d-23, 5d-34, 5d-35, 5d-37, 5d-41, 5d-47, 5d-51, 5d-57 |
 | cycles | Expand Drilling Cycles, Extents, Statistics and Time, Edit Cycle, the Backplot | 5c-01, 5c-02, 5c-04, 5c-14 to 5c-18, 5c-22 to 5c-26; 5d-03, 5d-04, 5d-05, 5d-07, 5d-13, 5d-17, 5d-18, 5d-19, 5d-21, 5d-27, 5d-28 |
 | checks | Check Program, Check Wait Codes, Renumber, the Fanuc data lines, the program map | 5c-03, 5c-05 to 5c-12, 5c-19 to 5c-21; 5d-06, 5d-20, 5d-29, 5d-30, 5d-32, 5d-36, 5d-44, 5d-45, 5d-48, 5d-50, 5d-53 |
-| dialects | How a program is read, coloured, searched and recognised | 5d-09, 5d-16, 5d-22, 5d-24, 5d-31, 5d-33, 5d-38, 5d-39, 5d-40, 5d-42, 5d-43, 5d-46, 5d-49, 5d-52, 5d-54, 5d-55, 5d-56 |
+| dialects | How a program is read, coloured, searched and recognised | 5d-09, 5d-16, 5d-22, 5d-24, 5d-31, 5d-33, 5d-38, 5d-39, 5d-40, 5d-42, 5d-43, 5d-46, 5d-49, 5d-52, 5d-54, 5d-55, 5d-56, 5d-58 |
 | app | The app window, the settings dialog and code leftovers | 5f-01 to 5f-19 |
 | help | Code entries and templates | 5h-01 to 5h-10; 5d-01, 5d-11 |
 | ci | Tests, CI and the runtime suite on GitHub | 5g-01 to 5g-05; of 5g-10 and 5g-11 what a hosted runner can answer |
@@ -291,10 +291,11 @@ Dialect `okuma-osp-mill` ([D7.1](more-dialects.md#d71-okuma-osp-machining-centre
 The tool words of a lathe with a tool changer, in `okuma-osp` ([the paper](syntax/okuma-p300s-additions.md#6-what-was-built)).
 
 - [ ] 5d-08 **Two words of the tool changer in one block** (`TL=050607 TDG=010012`): the first number counts, without a warning. No page shows such a block.
-- [ ] 5d-09 **`TD=010005M423` without a space:** the tool is read, the `M423` has no colour and no help.
+- [x] 5d-09 **`TD=010005M423` without a space:** the tool is read, the `M423` has no colour and no help. *Done 2026-12-28:* the value of `TD=`, `TL=`, `TDG=`, `TG=` and every other `=` word ends where its number ends, so the word behind it has its colour and its help, and every command reads it.
 - [ ] 5d-10 **`TD=0`:** feeds behind it, before the next call, stay with the tool before, as after a plain `T0000`.
 - [ ] 5d-11 **Words without a help text:** `BT=`, `BA=`, `OF=`, `OS=`, `TDS=`, `TP=`.
 - [ ] 5d-57 **`TL=` read without a machine:** the tool list says once that it assumed two-digit offsets (`TL=012112` is tool 21 then, and tool 12 on a machine with 200 or more offsets). The owner's answer 5.0-04.
+- [x] 5d-58 **Packed blocks:** `F9FA=300` and `P1FA=300` were read as one word named `F9FA` or `P1FA`, `FA=300M54` as `FA` with the value `300M54`, and the scale commands, Tool List and Address Arithmetic passed such a word without a message. *Done 2026-12-28:* an address in front of `=` is letters or one letter with digits, and a number, a closed bracket or a variable ends where the next letter stands. A name that runs on (`X=DIA1F0.2`) cannot be told apart: it stays unread, and the scale commands and Tool List name the lost speed or feed. No manual says that blanks may be left out in general; the one for the tool changer prints `TD=010005M423`.
 
 #### Haas and Mazak
 

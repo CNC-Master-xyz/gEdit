@@ -400,6 +400,9 @@ function paintFree(text: string, at: number, roles: (Role | null)[], ctx: RoleCo
       else if (ctx.grammar === 'okuma' && (local = /^[A-Za-z]{2}[A-Za-z0-9]{0,2}(?![0-9A-Za-z])/.exec(text.slice(i))) !== null) {
         role = 'variable';
         length = local[0].length;
+      } else {
+        // The digits of a name are part of it (`DIA1F0`), no number.
+        length = (/^[A-Za-z_][A-Za-z_0-9]*/.exec(text.slice(i)) as RegExpExecArray)[0].length;
       }
       fill(roles, at + i, at + i + length, role);
       i += length;

@@ -159,12 +159,20 @@ export const DIALECTS: Dialect[] = (
         'IF [V1 EQ 5] NLAP1',
         'CALRG',
         'DIA1=50',
+        // 5d-09, 5d-58: a word behind an `=` word without a blank.
+        'TD=010005M423',
+        'TG=5OG=3M8',
+        'P1FA=300M54',
+        'X100Z50SB=800M13',
+        'G1X=V1+3Z5F0.2',
+        'X=SIN[30]M8',
+        'X=DIA1F0.2',
       ],
     ],
     [
       'okuma-osp-mill',
       ['nc/okuma-osp-mill', 'nc/owner-public/okuma-osp-mill'],
-      ['T1', 'T01 M06', 'T1234', 'T12345', 'BHC X0 Y0 I25. J0 K6', 'VC1=VC2+1', '& X10.', '/2 G0 X1.', 'NCYL G81 X1.', 'OMIT R3', 'GOTO NLOOP'],
+      ['T1', 'T01 M06', 'T1234', 'T12345', 'BHC X0 Y0 I25. J0 K6', 'VC1=VC2+1', '& X10.', '/2 G0 X1.', 'NCYL G81 X1.', 'OMIT R3', 'GOTO NLOOP', 'TD=010005M423', 'F9FA=300M54', 'VC1=5M8', 'G1X=VC1+3Z5', 'X=DIA1F0.2'],
     ],
     [
       'haas',

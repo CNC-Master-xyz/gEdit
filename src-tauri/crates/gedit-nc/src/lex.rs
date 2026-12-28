@@ -1568,6 +1568,76 @@ fn chunk_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> usize 
     i
 }
 
+/// Could all of `text` stand in front of an `=` as one name (`syntax.assignment`)?
+fn is_assignment_name(text: &[char], spec: &LexSpec) -> bool {
+    let written = [text, &['=']].concat();
+    let found = spec
+        .assignment
+        .as_ref()
+        .and_then(|a| a.match_at(&written, 0));
+    found.is_some_and(|name| name.end() == text.len())
+}
+
+/// End of the value at `r`, behind an `=`, where another word follows it without a blank (5d-09,
+/// 5d-58): the `010005` of `TD=010005M423`. Nothing when no word follows, or when this cannot tell.
+/// `packedValueEndAt` in the TypeScript tokenizer has the reasons.
+fn packed_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) -> Option<usize> {
+    let mut i = r;
+    loop {
+        while i < limit && matches!(line[i], '+' | '-') {
+            i += 1;
+        }
+        if i >= limit {
+            return None;
+        }
+        let mut end = number_end_at(line, i, limit, spec);
+        let mut closed = true;
+        let mut bracket = (end == i).then_some(i);
+        if end == i && line[i] != '[' {
+            let name = identifier_end_at(line, i, limit);
+            if name == i {
+                return None;
+            }
+            match spec
+                .variables
+                .as_ref()
+                .and_then(|v| v.match_at(line, i))
+                .map(|found| found.end())
+                .filter(|variable| {
+                    *variable > i
+                        && *variable <= name
+                        && name_end_at(line, i, limit, spec) < name
+                        && !is_assignment_name(&line[i..name], spec)
+                }) {
+                Some(variable) => end = variable,
+                None => {
+                    end = name;
+                    closed = false;
+                }
+            }
+            bracket = Some(end);
+        }
+        if let Some(open) = bracket.filter(|at| *at < limit && line[*at] == '[') {
+            end = expression_end_at(line, open, limit, spec);
+            closed = true;
+            // Blanks in a bracket end the value (`chunk_end_at`), and then nothing here is packed.
+            if line[open..end].iter().any(|c| is_space(*c)) {
+                return None;
+            }
+        }
+        if end >= limit {
+            return None;
+        }
+        if closed && is_letter(line[end]) {
+            return Some(end);
+        }
+        if !matches!(line[end], '+' | '-' | '*' | '/') {
+            return None;
+        }
+        i = end + 1;
+    }
+}
+
 /// End of the value behind an `=` (exclusive), or `r` when the address takes none.
 fn assigned_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) -> usize {
     if r >= limit {
@@ -1595,7 +1665,11 @@ fn assigned_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) 
             }
         }
     }
-    chunk_end_at(line, r, limit, spec)
+    let packed = spec
+        .packed
+        .then(|| packed_value_end_at(line, r, limit, spec))
+        .flatten();
+    packed.unwrap_or_else(|| chunk_end_at(line, r, limit, spec))
 }
 
 struct BlockNumberScan {
@@ -3598,6 +3672,26 @@ mod tests {
         assert_eq!(scale_decimal(".5", "12.5").unwrap(), "0.0625");
         assert_eq!(scale_decimal("007", "100").unwrap(), "7");
         assert!(scale_decimal("X", "100").is_err());
+    }
+
+    /// 5d-09, 5d-58: the twin of the test in `tokenizer.test.ts`.
+    #[test]
+    fn a_packed_word_behind_an_equals_word_is_no_word_where_it_could_be_a_name() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures");
+        let texts = |dialect: &str, line: &str| -> Vec<String> {
+            let path = format!("{root}/resolved/profiles/{dialect}.json");
+            let profile = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let cp = compile_profile(&profile).unwrap();
+            let (tokens, _) = tokenize_line(line, &cp, None);
+            tokens.into_iter().map(|token| token.text).collect()
+        };
+        assert_eq!(texts("sinumerik", "X=R1Y=R2"), ["X=R1Y=R2"]);
+        assert_eq!(texts("sinumerik", "X=R1Y50"), ["X=R1Y50"]);
+        assert_eq!(texts("okuma-osp", "X=V1Y=V2"), ["X=V1", "Y=V2"]);
+        assert_eq!(
+            texts("okuma-osp", "X=[1 + 2]M8")[0],
+            texts("okuma-osp", "X=[1 + 2]")[0]
+        );
     }
 
     #[test]

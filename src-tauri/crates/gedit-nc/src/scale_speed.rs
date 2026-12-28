@@ -1392,6 +1392,7 @@ fn walk(
 ) -> Result<(String, Counts, Findings), String> {
     params.use_codes(codes);
     let leaves_words = unread::leaves_words(&cp.profile);
+    let names = unread::Names::of(cp);
     let input = &program.input;
     let base_line = program.number(input.start);
     let primed = fragment && input.start > 0;
@@ -1558,7 +1559,12 @@ fn walk(
                 .as_ref()
                 .is_some_and(|axes| unread::has_unread_text(tokens, axes));
             // 5d-31: the block begins with letters gEdit does not know.
-            for word in unread::left_words(tokens, &params.spindle_address, leaves_words) {
+            let left = unread::left_words(tokens, &params.spindle_address, leaves_words);
+            for word in left.chain(unread::swallowed_words(
+                tokens,
+                &params.spindle_address,
+                names.as_ref(),
+            )) {
                 counts.unread += 1;
                 findings.add(number, "warning", unread::left_text(word));
             }
