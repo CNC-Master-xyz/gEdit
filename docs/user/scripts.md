@@ -1032,6 +1032,9 @@ Left empty, the values are read in the units of the program.
 - **A selection that cuts a cycle** (its values above the selection, or blocks that run it
   below), a cycle whose mode would have to be restored below the selection, and a Klartext
   selection that does not reach `END PGM` (the blocks below would need new numbers).
+  A selection may end while a `K0` block still holds its cycle, because that block stays as
+  written; it is refused when a line written out before or after it held one of the cycle's
+  values, or ended the cycle.
 
 **Turning programs** are refused whole: the drilling cycles are written out on milling
 programs only.

@@ -373,6 +373,9 @@ struct Writer<'a> {
     /// repeat count as written.
     kept_data: Vec<(usize, String)>,
     cycle_kept: Option<usize>,
+    /// The lines the kept cycle was read from: the earliest line with one of its values or its
+    /// code, and the line of the feed in force.
+    kept_from: (i64, Option<i64>),
     numbering_step: Json,
     renumbers: bool,
     before_motion: Option<String>,
@@ -464,6 +467,7 @@ impl<'a> Writer<'a> {
             definitions: Vec::new(),
             kept_data: Vec::new(),
             cycle_kept: None,
+            kept_from: (0, None),
             numbering_step: numbering.get("step").clone(),
             renumbers,
             before_motion: None,
@@ -1041,6 +1045,12 @@ impl<'a> Writer<'a> {
             .unwrap_or_default();
         self.kept_data.push((li, repeat));
         self.cycle_kept = Some(li);
+        let interp = &self.tracker.interp;
+        let start = interp.active_cycle_at().map(|cycle| cycle.line);
+        self.kept_from = (
+            start.map_or(read.first_line, |line| line.min(read.first_line)),
+            interp.feed().map(|feed| feed.line),
+        );
         self.follow(step);
     }
 
@@ -1663,6 +1673,20 @@ impl<'a> Writer<'a> {
 
     // -- the selection ------------------------------------------------------------------
 
+    /// The cycle in force is one a block left as written stores (`K0`), and the control still
+    /// has it with every value: no line written out ended it or held one of its values. The
+    /// blocks below the selection then run the same cycle as before. (Fanuc 0i-F Plus
+    /// B-64694EN-2, p. 39-41: `K0` stores the data and drills no hole, and the data stays until
+    /// `G80` or a code of group 01.)
+    fn stored_cycle_stays(&self) -> bool {
+        let (from, feed) = self.kept_from;
+        self.cycle_kept.is_some()
+            && !self
+                .lines
+                .iter()
+                .any(|line| line.expanded && (line.number >= from || Some(line.number) == feed))
+    }
+
     /// A modal cycle still in force at the selection's end (its blocks below would not be
     /// written out), a mode to restore below it, a renumbering past it.
     fn selection_end(&mut self) {
@@ -1684,6 +1708,7 @@ impl<'a> Writer<'a> {
         if let Some((code, start)) = active {
             let start_place = self.lines.iter().position(|line| line.number == start);
             if !code.is_empty()
+                && !(start_place.is_some() && self.stored_cycle_stays())
                 && (self.lines.iter().any(|line| line.expanded) || start_place.is_some())
             {
                 let target = start_place.unwrap_or(last);

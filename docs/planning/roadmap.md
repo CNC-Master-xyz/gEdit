@@ -251,7 +251,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [ ] 5c-11 **Check Wait Codes, the flow forms it does not read:** `GOTOS`, `LGOTO`, `CALL BLOCK`, `M99` without `P` as a jump back, and Okuma `WHILE` and `DO`, which are never counted.
 - [ ] 5c-12 **Check Wait Codes, a wait on a block-skip line whose partner has none** is not reported (NC-6).
 - [ ] 5c-13 **Okuma lathe, the plane:** `M109` and a reset do not put `G18` back. Under `G17` or `G19` the Z mirror refuses only arcs; straight moves are mirrored as before.
-- [ ] 5c-14 **Expand Drilling Cycles, a kept `K0` block at the end of a selection** is refused as `selection-inside`.
+- [x] 5c-14 **Expand Drilling Cycles, a kept `K0` block at the end of a selection** is refused as `selection-inside`. *Done 2026-12-28:* the block stays as written and the selection is accepted; still refused when a line written out in the selection ended the stored cycle or held one of its values.
 - [ ] 5c-15 **Expand Drilling Cycles refuses a cycle on a block-skip line** (`block-skip`).
 - [ ] 5c-16 **Expand Drilling Cycles writes out `G86` only under `M3`,** not under another spindle code.
 - [ ] 5c-17 **Expand Drilling Cycles refuses the Fanuc `,D`** of `G73` and `G83`.
