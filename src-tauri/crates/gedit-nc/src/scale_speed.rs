@@ -2026,7 +2026,6 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     if let Some(refused) = setup.unclosed_refusal("") {
         return Outcome::ok(&refused);
     }
-    let ahead = setup.unclosed_ahead("speed");
     let scope = &setup.scope;
     let below = run::following_lines(context);
     let program = run::whole_program(context, scope, lines, below.as_deref());
@@ -2037,20 +2036,18 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         &mut setup.params,
         scope.fragment,
     ) {
-        Ok((text, counts, mut findings)) => {
-            if let Some((line, text)) = ahead.filter(|_| counts.changed > 0) {
-                findings.add(line, "warning", text);
-            }
+        Ok((text, counts, findings)) => {
             let listed: Vec<Json> = findings
                 .in_line_order()
                 .iter()
                 .map(Finding::to_json)
                 .collect();
-            Outcome::ok(&script::envelope(
+            let payload = script::envelope(
                 &text,
                 Some(&summary(&counts, &findings, &setup.params)),
                 Some(&listed),
-            ))
+            );
+            Outcome::ok(&run::say_open_ahead(setup.unclosed_data(), lines, payload))
         }
         Err(error) => Outcome::refused(&format!("{}: {}", SCRIPT, error)),
     }

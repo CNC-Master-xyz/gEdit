@@ -320,14 +320,19 @@ because the block may write an offset. [Transformations](transformations.md#line
 says which `G10` this holds for.
 
 **The `G11` is missing.** gEdit then reads every line below the `G10` as data, up to the next
-program (`O2000`, `%`) or the end of the file, and cannot tell where the program goes on.
-Translate, Rotate, Mirror, Expand Drilling Cycles, Address arithmetic and the two scale commands
-change nothing when the selection or the program holds such lines: one row, `data-entry-open`,
-stands at the line of the `G10`. Add the `G11`, or select only lines above the `G10` or in the
-next program. A selection above the `G10` is changed; the scale commands, and Address arithmetic
-with a feed, then warn that a tap or a thread below the data may run at a changed speed or feed.
-Extents, Statistics and Time and the Backplot leave the lines out and list the same reason as a
-warning.
+`G11`, the next program (`O2000`, `%`) or the end of the file, and cannot tell where the program
+goes on. A second `G10 L52` before a `G11` shows it too: the first one has no end. Translate,
+Rotate, Mirror, Expand Drilling Cycles, Address arithmetic and the two scale commands change
+nothing when the selection or the program holds such lines: one row, `data-entry-open`, stands at
+the line of the `G10`. Add the `G11`, or select only lines above the `G10` or in the next program.
+
+A selection above such a `G10` can be changed, but gEdit does not see what the program does behind
+the `G10`. A warning at that line says so. A move that waits on these lines (a rotary axis may turn
+there) is refused by Translate and left by Address arithmetic, as when the lines below a selection
+are not known. Extents, Statistics and Time and the Backplot leave the data lines out and list the
+same reason as a warning. With more than 50,000 lines or about 4 MB of text below the selection,
+only Address arithmetic and the two scale commands read those lines; the others do not notice then
+that a `G11` is missing.
 
 **A function's own `F` is not a path feed.** In Klartext the `F` behind `M128` (the feed of the
 compensating moves), behind `M140` (the retract), in a `PLANE … MOVE` or `TURN` line (the

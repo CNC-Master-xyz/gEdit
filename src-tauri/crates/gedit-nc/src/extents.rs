@@ -1410,7 +1410,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             Extras::default(),
         );
     }
-    for open in setup.unclosed_data().inside {
+    for open in &setup.unclosed_data().inside {
         walk.findings.add(
             data_entry::UNCLOSED,
             open.line,

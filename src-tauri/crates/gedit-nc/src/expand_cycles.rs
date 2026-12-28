@@ -2197,6 +2197,7 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
     if let Some(refused) = setup.unclosed_refusal(&note) {
         return Ok(refused);
     }
+    // Read for the jumps back into the selection only; a line of the data is none.
     let following = run::following_lines(context).unwrap_or_default();
     let mut entered = BTreeMap::new();
     let mut writer = loop {
@@ -2264,9 +2265,14 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
         item.insert("reason", Json::from("data-kept"));
         collected.findings.items.push(Json::Obj(item));
     }
-    Ok(script::envelope(
+    let payload = script::envelope(
         &out.join("\n"),
         Some(&message(&writer, &collected, &note)),
         Some(&collected.findings.items),
+    );
+    Ok(run::say_open_ahead(
+        setup.unclosed_data(),
+        setup.lines,
+        payload,
     ))
 }

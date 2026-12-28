@@ -235,8 +235,9 @@ impl DataEntry {
     }
 }
 
-/// A data entry without its end code: no `G11` before the next program or the end of the
-/// document. How far its data goes cannot be told, all below the opening block reads as data.
+/// A data entry without its end code: no `G11` before the next opening block, the next program or
+/// the end of the document. How far its data goes cannot be told, all below the opening block
+/// reads as data.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unclosed {
     /// The document line of the opening block.
@@ -273,21 +274,23 @@ impl Unclosed {
     /// not do with the lines behind the opening block (`counted`, `drawn`, `changed`).
     pub fn warning(&self, left: &str) -> String {
         format!(
-            "T{}, so gEdit reads every line below it, up to the next program or the end of the file, as data: nothing there is {}. Check whether the {} is missing.",
+            "T{}, so gEdit reads every line below it, up to the next {}, the next program or the end of the file, as data: nothing there is {}. Check whether the {} is missing.",
             &self.clause()[1..],
+            self.end,
             left,
             self.end
         )
     }
 
-    /// The entry stands below the changed lines ([`Open::ahead`]): a tap or a thread behind it
-    /// may run at a changed `value` (`speed`, `feed`).
-    pub fn ahead(&self, value: &str) -> String {
+    /// The entry stands below the scope ([`Open::ahead`]), and lines of the scope were `changed`
+    /// or left because nobody knows what the program does further down.
+    pub fn ahead(&self, changed: bool) -> String {
+        let check = ", or check the moves, taps and threads below it: they may go on from a position, a feed or a speed changed here";
         format!(
-            "T{}, so gEdit cannot tell where the program goes on. If a tapping or threading block below it runs at a {} changed here, its thread is wrong: add the {} and run the command again, or check those blocks by hand.",
+            "T{}, so gEdit cannot see what the program does behind it. Add the {} and run the command again{}.",
             &self.clause()[1..],
-            value,
-            self.end
+            self.end,
+            if changed { check } else { "" }
         )
     }
 }
@@ -306,6 +309,10 @@ pub struct Open {
 /// The data entries without their end code in and right below `lines`, which start at document
 /// line `first`; `above` and `below` are the lines around them: the end code may stand below the
 /// scope. Without `below` (`None`: not known) an entry open at the last line is not listed.
+///
+/// A line of the data that opens a data entry again proves that the one above has no end code: the
+/// control takes no other block in this mode (Fanuc B-63684EN-01, p. 336). [`DataEntry`] reads on
+/// as before, the lines between the two are data for every command.
 pub fn unclosed(
     cp: &CompiledProfile,
     above: &[String],
@@ -324,6 +331,13 @@ pub fn unclosed(
     }
     let scope = first..first + lines.len() as i64;
     let mut open: Option<Unclosed> = None;
+    let opened = |number: i64, tokens: &[Token], rule: &Rule| {
+        rule.opening(tokens).map(|(code, word)| Unclosed {
+            line: number,
+            opening: format!("{} {}", code.text.trim(), word.text.trim()),
+            end: rule.end_code.clone(),
+        })
+    };
     let mut in_scope = false;
     // The scope is behind, and no program has started since.
     let mut same_program = true;
@@ -347,13 +361,15 @@ pub fn unclosed(
                     same_program = false;
                 }
                 in_scope = scope.contains(&number);
-                open = entry.rule.opening(&tokens).map(|(code, word)| Unclosed {
-                    line: number,
-                    opening: format!("{} {}", code.text.trim(), word.text.trim()),
-                    end: entry.rule.end_code.clone(),
-                });
+                open = opened(number, &tokens, &entry.rule);
             }
             Place::Data => {
+                if let Some(again) = opened(number, &tokens, &entry.rule) {
+                    if let Some(open) = open.replace(again) {
+                        keep(open, in_scope, same_program);
+                    }
+                    in_scope = false;
+                }
                 let written = |t: &Token| !matches!(t.kind, Kind::Whitespace | Kind::Comment);
                 in_scope |= scope.contains(&number) && tokens.iter().any(written);
             }
@@ -533,6 +549,23 @@ mod tests {
         assert_eq!(ahead(8, 9), None);
         assert_eq!(ahead(10, 11), Some(12));
         assert_eq!(ahead(1, 13), None);
+        // An opening block inside the data: the entry above has no end, and a new one starts.
+        let text = [
+            "G10 L52", "N1 R1", "G0 X1.", "G10 L50", "N2 R1", "G11", "G0 X1.",
+        ];
+        let twice: Vec<String> = text.iter().map(|line| line.to_string()).collect();
+        let open = |from: usize, to: usize| {
+            let (above, below) = (&twice[..from - 1], &twice[to..]);
+            let open = unclosed(&cp, above, &twice[from - 1..to], Some(below), from as i64);
+            let inside: Vec<i64> = open.inside.iter().map(|open| open.line).collect();
+            (inside, open.ahead.map(|open| open.line))
+        };
+        for (from, to) in [(1, 7), (1, 1), (3, 3), (3, 7), (2, 4)] {
+            assert_eq!(open(from, to), (vec![1], None), "lines {from} to {to}");
+        }
+        for (from, to) in [(4, 4), (4, 7), (5, 5), (7, 7)] {
+            assert_eq!(open(from, to), (vec![], None), "lines {from} to {to}");
+        }
         // A control without a data entry has none.
         let brother = lex::compile_profile(&load("resolved/profiles/brother.json"));
         let brother = brother.expect("a profile");

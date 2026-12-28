@@ -217,7 +217,7 @@ A click on a row goes to that line. Nothing is guessed.
 | A move whose start is not known | For example the first moves of a program, before every axis has been written. |
 | A move with one axis not known | An axis is known at only one end of the move, for example the first Z move after `G28`, or `G43 Z25.` at the start of a program. |
 | A move whose kind is not known | The program does not say whether it is a rapid or a feed move. |
-| Data without its end code | A Fanuc `G10 L52` (or another data block) has no `G11`. Everything below it, up to the next program, reads as data and is not drawn. Check whether the `G11` is missing. |
+| Data without its end code | A Fanuc `G10 L52` (or another data block) has no `G11`. Everything below it, up to the next `G11` or the next program, reads as data and is not drawn. Check whether the `G11` is missing. |
 | A cycle gEdit cannot write out | Not a drilling cycle of a milling program, or one that Expand Drilling Cycles refuses too. |
 
 ---

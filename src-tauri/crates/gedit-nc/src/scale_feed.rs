@@ -2444,7 +2444,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     let mut reading = Reading::new(context, profile, codes);
     let below = run::following_lines(context);
     let program = run::whole_program(context, scope, lines, below.as_deref());
-    let (text, counts, mut findings) = match walk(
+    let (text, counts, findings) = match walk(
         &program,
         &setup.cp,
         codes,
@@ -2456,14 +2456,12 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         // Where Python raises (a number format the profile got wrong), this run refuses.
         Err(error) => return Outcome::refused(&format!("{}: {}", SCRIPT, error)),
     };
-    if let Some((line, text)) = setup.unclosed_ahead("feed").filter(|_| counts.changed > 0) {
-        findings.add(line, "warning", text);
-    }
     let message = summary(&counts, &findings, params, &reading);
     let listed: Vec<Json> = findings
         .in_line_order()
         .iter()
         .map(Finding::to_json)
         .collect();
-    Outcome::ok(&script::envelope(&text, Some(&message), Some(&listed)))
+    let payload = script::envelope(&text, Some(&message), Some(&listed));
+    Outcome::ok(&run::say_open_ahead(setup.unclosed_data(), lines, payload))
 }
