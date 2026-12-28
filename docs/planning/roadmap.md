@@ -12,9 +12,8 @@ Legend: size **S** a day or two, **M** one to two weeks, **L** several weeks, fo
 
 - **Released:** v1.2.0 (2026-12-08), the first public 1.x release. It holds Phases 0 to 4, the eleven built-in commands written in Rust, the Backplot and the Insert panel. It is on `main`.
 - **On `dev`, not released:** the control help round, seven more dialects (thirteen in all), the settings dialog in its new form, step 1 of the calculator and the fault fixes in the built-in commands of 2026-12-25 to 2026-12-28. The [CHANGELOG](../../CHANGELOG.md) lists them under *Unreleased*.
-- **Now: [Phase 5, Clean table](#phase-5-clean-table).** Every open item and every backlog item is done or closed in one phase, on `dev` (the owner, 2026-12-28).
-- **Next: [Phase 6, UI improvement and optimisation](#phase-6-ui-improvement-and-optimisation-next).** It starts from an empty list when Phase 5 has met its exit.
-- **Proposed, not scheduled:** [the views of the program and steps 2 and 3 of the calculator](#proposed-features-not-scheduled).
+- **Now: [Phase 5, Clean table](#phase-5-clean-table).** Every open item and every backlog item is done or closed in one phase, on `dev` (the owner, 2026-12-28). The owner's answers of the same day put the views of the program and steps 2 and 3 of the calculator into the phase too ([5k](#5k-views-of-the-program-and-the-calculator)).
+- **Next: [Phase 6, UI improvement and optimisation](#phase-6-ui-improvement-and-optimisation-next).** It starts from an empty list when Phase 5 has met its exit. `dev` is released together with it, not before (the owner, 2026-12-28).
 - **Not planned** ([list below](#not-planned)): simulation, removal of material, DNC, program management, conversational formats and native menus on Windows and Linux.
 
 ## What is built
@@ -37,11 +36,11 @@ Decided by the owner on 2026-12-28: all open positions and all backlog items are
 
 ### Rules
 
-- **Where the work goes.** Each piece is built on a branch from `dev` and merged into `dev`. Nothing of Phase 5 goes to `main`, and no release is cut inside the phase.
+- **Where the work goes.** Each piece is built on a branch from `dev` and merged into `dev`. Nothing of Phase 5 goes to `main`, and no release is cut inside the phase or at its end: `dev` is released together with Phase 6 (the owner, 2026-12-28).
 - **An item leaves this page in one of three ways.** *Done:* the box is ticked in the commit that does the work. *Closed:* the owner decides against it, and it moves to [Not planned](#not-planned) with the reason. *Parked:* it moves to [Waiting on a fact](#waiting-on-a-fact-not-open-work), and only when the missing thing is a fact nobody here has (a machine, a real program, a manual page) and gEdit is on the safe side until then: it refuses, or leaves the text as written and says so, or shows the value as *verify*.
 - **A fault that changes a program wrongly without a word comes first** in its package. "Without a word" means no refusal, no row and no note.
 - **Every fix has a test that fails without it.** The built-in commands are in `src-tauri/crates/gedit-nc/src/`. A change of code data or of the modal state is a change of its own, with every reader of the changed member listed ([CODING_STANDARDS.md](../../CODING_STANDARDS.md)).
-- **No new feature** beyond the ones listed in [5i](#5i-backlog-features).
+- **No new feature** beyond the ones listed in [5i](#5i-backlog-features) and [5k](#5k-views-of-the-program-and-the-calculator).
 - **What the work finds on the way.** A new fault that changes a program wrongly without a word is added to its package and fixed in the phase. Any other finding is added at the end of its package; at the exit the owner says for each: fix it now, close it or park it.
 - **An item has a number** (`5a-07`). A commit, a test and a pull request name the number of the item they close. A new item gets the next free number of its package; numbers are not used twice.
 
@@ -59,39 +58,42 @@ Phase 5 is done when all of this holds:
 
 | Package | What | Open items | Size |
 |---|---|---|---|
-| [5.0](#50-prelude-the-owners-answers) | The owner's answers to the collected questions | 14 | S |
+| [5.0](#50-prelude-the-owners-answers) | The owner's answers to the collected questions | 0 (all 14 answered on 2026-12-28) | S |
 | [5a](#5a-position-commands) | Translate, Rotate, Mirror and Address Arithmetic | 33 | L |
 | [5b](#5b-feeds-speeds-taps-and-the-tool-list) | The two scale commands, the taps, the tool list and what the modal state reads as a feed or a speed | 23 | L |
 | [5c](#5c-cycles-reports-checks-and-the-backplot) | Expand Drilling Cycles, Extents, Statistics and Time, Check Program, Renumber, the Fanuc data lines and the Backplot | 26 | L |
 | [5d](#5d-the-dialects-added-since-v120) | What is left in each dialect added since v1.2.0 | 56 | L |
 | [5e](#5e-speed) | Timings and the slow paths | 9 | M |
-| [5f](#5f-app-settings-and-code-leftovers) | The app window, the settings dialog and code leftovers | 18 | M |
+| [5f](#5f-app-settings-and-code-leftovers) | The app window, the settings dialog and code leftovers | 19 | M |
 | [5g](#5g-tests-ci-and-checks-in-the-app-window) | Tests, CI, the runtime suite and the checks nobody has made in a real window | 11 | M |
 | [5h](#5h-control-help) | Code entries and templates: the known faults and the gaps per control | 10 | L |
 | [5i](#5i-backlog-features) | The eleven backlog features | 11 | L, several times |
 | [5j](#5j-docs-and-the-exit) | The user guide, the screenshots, the records and the exit gates | 5 | M |
-| | **Together** | **216** | |
+| [5k](#5k-views-of-the-program-and-the-calculator) | The five views of the program and steps 2 and 3 of the calculator | 7 | L, several times |
+| | **Together** | **210** | |
 
-The order: 5.0 first, because some answers decide what an item becomes. Then 5a, 5b and 5c, one after the other: they are the faults that can spoil a part, and they share the modal reader and the path tracker, so two of them at a time would change the same files. 5d follows them for the same reason. 5f, 5g and 5h touch other files and run beside them from the start. 5e comes after 5a to 5d, so that the code it measures is the code that stays. 5i is the largest part of the phase and comes after 5a to 5c: each feature gets a short design note first, and the owner reads it before it is built. 5j is last.
+The counts are those of 2026-12-28, after the owner's answers. The number of today: `grep -c '^- \[ \] 5' docs/planning/roadmap.md`.
+
+The order: 5.0 first, because some answers decide what an item becomes. Then 5a, 5b and 5c, one after the other: they are the faults that can spoil a part, and they share the modal reader and the path tracker, so two of them at a time would change the same files. 5d follows them for the same reason. 5f, 5g and 5h touch other files and run beside them from the start. 5e comes after 5a to 5d, so that the code it measures is the code that stays. 5i and 5k are the largest part of the phase and come after 5a to 5c: each feature gets a short design note first, and the owner reads it before it is built. 5k follows 5i, because two of its views build on features of 5i. 5j is last.
 
 ### 5.0 Prelude: the owner's answers
 
 Questions collected from the items below and from the design notes. Each is asked once; the answer is written here, and the item it belongs to is then done, closed or parked.
 
-- [ ] 5.0-01 **The decisions of bug-fix round 1 you may veto**: the defaults are in [the record, section 2](archive/bugfix-round-1.md#2-owner-decisions-and-the-defaults-taken).
-- [ ] 5.0-02 **The Linux package name** (optional): the `.deb` is called `g-edit` (from the product name) and installs `/usr/bin/gedit-nc`. A change needs a decision on the product name, not on the code.
-- [ ] 5.0-03 Settings dialog: **The list of machines or profiles beside the form** was left out on purpose (the form keeps the whole width). Say so if you want it after all.
-- [ ] 5.0-04 Okuma OSP-P300S: **`TL=` on a machine with 200 or more offsets:** without a machine `TL=012112` is read as tool 21, not tool 12. The program does not show which is meant. Should the tool list say once that it assumed two-digit offsets?
-- [ ] 5.0-05 Heidenhain DIN/ISO: **D7 line:** which of the rest of D7 are wanted, and whether a first release with every position command refusing is worth shipping.
-- [ ] 5.0-06 Fagor: **Decided in the working session, for you to confirm:** the name "Fagor CNC 8065/8070, milling"; milling before turning; no file extension; Scale Spindle Speeds refuses. The 8060 is not named, because no manual proves it.
-- [ ] 5.0-07 Fagor: **A plain program cannot be told from Fanuc or Sinumerik.** Is a question wanted when a program has the cycle form with `Z` and `I` and no `R` (`G81 Z2 I-10`)?
-- [ ] 5.0-08 **WFL:** is a warning wanted for the diameter switch inside `TLCH1` and `TLCH4`, or is the paragraph in the guide enough?
-- [ ] 5.0-09 **Mazak, the second feed `E`** ([5d](#haas-and-mazak)): does Scale Feed Rates scale it with the feeds, or leave it as written with a note, as now?
-- [ ] 5.0-10 **Calculator, the source of the starter values:** may the materials table name the book its ten starter rows were calculated from ([calculator.md](calculator.md#open-points))?
-- [ ] 5.0-11 **More dialects, the three working decisions of the prelude**, taken as proposed on 2026-12-25 and never confirmed ([more-dialects.md](more-dialects.md#questions-for-the-owner)): a Fanuc-like control is chosen automatically only on a decisive marker; a control is a child profile or a preset as the plan proposes; a dialect ships without a real program, marked "not tried on real output".
-- [ ] 5.0-12 **`@lucide/svelte`:** may the dependency be downloaded, so that the icons move from `lucide-svelte` to it ([5f](#5f-app-settings-and-code-leftovers))?
-- [ ] 5.0-13 **The proposed features:** do [the views of the program and steps 2 and 3 of the calculator](#proposed-features-not-scheduled) stay outside Phase 5, as this page has them, or are they part of it?
-- [ ] 5.0-14 **The release after Phase 5:** is `dev` released when the phase has met its exit, or together with Phase 6? This page plans no release.
+- [x] 5.0-01 **The decisions of bug-fix round 1 you may veto**: the defaults are in [the record, section 2](archive/bugfix-round-1.md#2-owner-decisions-and-the-defaults-taken). **Answered on 2026-12-28:** All stand.
+- [x] 5.0-02 **The Linux package name** (optional): the `.deb` is called `g-edit` (from the product name) and installs `/usr/bin/gedit-nc`. A change needs a decision on the product name, not on the code. **Answered on 2026-12-28:** The package keeps the name `g-edit` and the command `gedit-nc`.
+- [x] 5.0-03 Settings dialog: **The list of machines or profiles beside the form** was left out on purpose (the form keeps the whole width). Say so if you want it after all. **Answered on 2026-12-28:** It stays as it is, without the list ([Not planned](#not-planned)).
+- [x] 5.0-04 Okuma OSP-P300S: **`TL=` on a machine with 200 or more offsets:** without a machine `TL=012112` is read as tool 21, not tool 12. The program does not show which is meant. Should the tool list say once that it assumed two-digit offsets? **Answered on 2026-12-28:** Yes: the tool list says once that it assumed two-digit offsets (5d-57).
+- [x] 5.0-05 Heidenhain DIN/ISO: **D7 line:** which of the rest of D7 are wanted, and whether a first release with every position command refusing is worth shipping. **Answered on 2026-12-28:** It ships as a first version, marked so, with the position commands refusing. What else of D7 was wanted is settled by what was built and what was dropped on 2026-12-26.
+- [x] 5.0-06 Fagor: **Decided in the working session, for you to confirm:** the name "Fagor CNC 8065/8070, milling"; milling before turning; no file extension; Scale Spindle Speeds refuses. The 8060 is not named, because no manual proves it. **Answered on 2026-12-28:** All four stand.
+- [x] 5.0-07 Fagor: **A plain program cannot be told from Fanuc or Sinumerik.** Is a question wanted when a program has the cycle form with `Z` and `I` and no `R` (`G81 Z2 I-10`)? **Answered on 2026-12-28:** No question: the program opens as Fanuc or Sinumerik, and the user sets Fagor by hand or through the machine ([Not planned](#not-planned)).
+- [x] 5.0-08 **WFL:** is a warning wanted for the diameter switch inside `TLCH1` and `TLCH4`, or is the paragraph in the guide enough? **Answered on 2026-12-28:** The paragraph in the guide is enough ([Not planned](#not-planned)).
+- [x] 5.0-09 **Mazak, the second feed `E`** ([5d](#haas-and-mazak)): does Scale Feed Rates scale it with the feeds, or leave it as written with a note, as now? **Answered on 2026-12-28:** `E` is left as written, with the note, as now. The item 5d-14 is closed ([Not planned](#not-planned)).
+- [x] 5.0-10 **Calculator, the source of the starter values:** may the materials table name the book its ten starter rows were calculated from ([calculator.md](calculator.md#open-points))? **Answered on 2026-12-28:** No: the source is not named. The name goes out of the app and the user guide (5f-19).
+- [x] 5.0-11 **More dialects, the three working decisions of the prelude**, taken as proposed on 2026-12-25 and never confirmed ([more-dialects.md](more-dialects.md#questions-for-the-owner)): a Fanuc-like control is chosen automatically only on a decisive marker; a control is a child profile or a preset as the plan proposes; a dialect ships without a real program, marked "not tried on real output". **Answered on 2026-12-28:** All three stand.
+- [x] 5.0-12 **`@lucide/svelte`:** may the dependency be downloaded, so that the icons move from `lucide-svelte` to it ([5f](#5f-app-settings-and-code-leftovers))? **Answered on 2026-12-28:** Yes (5f-18).
+- [x] 5.0-13 **The proposed features:** do the views of the program and steps 2 and 3 of the calculator stay outside Phase 5, or are they part of it? **Answered on 2026-12-28:** They are part of Phase 5, all of them: package [5k](#5k-views-of-the-program-and-the-calculator).
+- [x] 5.0-14 **The release after Phase 5:** is `dev` released when the phase has met its exit, or together with Phase 6? This page plans no release. **Answered on 2026-12-28:** Together with Phase 6. No release at the end of Phase 5.
 
 ### 5a Position commands
 
@@ -243,6 +245,7 @@ The tool words of a lathe with a tool changer, in `okuma-osp` ([the paper](synta
 - [ ] 5d-09 **`TD=010005M423` without a space:** the tool is read, the `M423` has no colour and no help.
 - [ ] 5d-10 **`TD=0`:** feeds behind it, before the next call, stay with the tool before, as after a plain `T0000`.
 - [ ] 5d-11 **Words without a help text:** `BT=`, `BA=`, `OF=`, `OS=`, `TDS=`, `TP=`.
+- [ ] 5d-57 **`TL=` read without a machine:** the tool list says once that it assumed two-digit offsets (`TL=012112` is tool 21 then, and tool 12 on a machine with 200 or more offsets). The owner's answer 5.0-04.
 
 #### Haas and Mazak
 
@@ -250,7 +253,6 @@ Dialects `haas` and `mazak` ([D7.2](more-dialects.md#d72-haas-milling-and-mazak-
 
 - [ ] 5d-12 **`G91` is read as modal** (Haas): `G0 X0. Y0. Z50.` / `G91 X10.` / `X20.`; with setting 29 on it holds for one block. Needs a variant of the machine settings and a "for one block" distance mode in both modal readers.
 - [ ] 5d-13 **`L` on a straight move is not read** (Haas): `G91 G1 X10. L3` / `M30` counts one move.
-- [ ] 5d-14 **Second feed `E`** (Mazak): `G98 G77 X5. Y5. R-22. Z-20. Q40. F100. E500. J1`, feeds 50 %: `E` left as written, with a note. `E` left out or 0 means 0.5 mm per turn, so scaling it needs its own data mark and the owner's decision.
 - [ ] 5d-15 **Spiral follow-up is refused only through the frame mark** (Mazak, optional): `X30. Y0. I-20. J0. P1` under `G2.1`; a pattern or cycle behind it with no `G0` or `G1` is left out too.
 - [ ] 5d-16 **Mazak spirals are coloured as a straight feed move:** `G2.1 X30. Y0. I-20. J0. P1`.
 
@@ -355,7 +357,8 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [ ] 5f-15 **Insert File and a conditional `RET`:** an end inside `IF` … `ENDIF` counts as the end of the program above.
 - [ ] 5f-16 **Completion writes every required word of an entry,** also the words that belong to another block of the cycle.
 - [ ] 5f-17 **Machines, an extra axis can be named like a reserved Siemens word** (`AP`, `RP`, `TURN`, `POS`, `POSA`): the clash list does not have them (NC-6 of P4h).
-- [ ] 5f-18 **`@lucide/svelte`:** the icons still come from `lucide-svelte`. The move needs a dependency download, which waits for the owner's yes ([5.0](#50-prelude-the-owners-answers)).
+- [ ] 5f-18 **`@lucide/svelte`:** the icons still come from `lucide-svelte`. The dependency may be downloaded and the imports moved (the owner's answer 5.0-12).
+- [ ] 5f-19 **Calculator, the materials table does not name its source** (the owner's answer 5.0-10): the name of the book goes out of `STARTER_LIST` in `src/lib/core/calculator/materials.ts`, out of the tests that expect it and out of the user guide ([calculator.md](../user/calculator.md)). The rows stay *verify*, as typical values to check against the user's own data.
 
 ### 5g Tests, CI and checks in the app window
 
@@ -400,7 +403,7 @@ The backlog of the old roadmap, all of it. Each feature gets a short design note
 - [ ] 5i-03 **Load and save formatting per profile** ([design](dialect-profiles.md#load-and-save-formatting)). M.
 - [ ] 5i-04 **Commands over several documents:** a combined tool list over several channel files ([design](nc-transformations.md#combined-tool-list)), split a program by tool ([design](nc-transformations.md#split-program-by-tool)) and join programs ([design](nc-transformations.md#join-programs)). They need a command that takes more than one document, which no command does today. L.
 - [ ] 5i-05 **A multi-level outline from keywords in comments** (tool, operation, step) in the program map. M.
-- [ ] 5i-06 **A tool list and a setup sheet written through a template** (HTML), to print. The picture of the path on the sheet is [view 5](#views-of-the-program) and not part of this item. M.
+- [ ] 5i-06 **A tool list and a setup sheet written through a template** (HTML), to print. The picture of the path on the sheet is view 5 (5k-05) and not part of this item. M.
 - [ ] 5i-07 **A chart of axis positions and feed over the program.** M.
 - [ ] 5i-08 **Live lint:** the findings of Check Program shown as editor markers while typing. L.
 - [ ] 5i-09 **A tool radius offset applied to the path.** Geometrically hard, and the CAM system already does it; the design note says first what is refused. L.
@@ -414,6 +417,32 @@ The backlog of the old roadmap, all of it. Each feature gets a short design note
 - [ ] 5j-03 **The status lines of the design notes** checked against the code, and the planning index brought up to date (it still calls some of the built dialects "not built yet").
 - [ ] 5j-04 **The changelog and the user guide** read against what Phase 5 changed (exit, point 4).
 - [ ] 5j-05 **The exit gates** on `dev` (exit, point 3), and this page with no open box (exit, point 1).
+
+### 5k Views of the program and the calculator
+
+New features the owner proposed on 2026-12-25 and 26 and put into Phase 5 on 2026-12-28 (answer 5.0-13). As in 5i, each gets a short design note that the owner reads before it is built.
+
+The views of the program are five features that show a program as a picture. They build on what exists: the segments of the [Backplot](backplot.md), the compare, and the lengths and times of [Statistics and Time](nc-transformations.md#statistics-and-time-estimate). The items are in build order: view 2 is the smallest, views 1 and 2 both change only how the segments are coloured, and views 3 and 4 use the time that view 2 adds to a segment.
+
+- [ ] 5k-01 **View 2, path coloured by a value:** the path coloured by tool, feed, spindle speed or time, with a legend. A feed that is out of line shows as one line of another colour. M. Builds on: the Backplot. A segment carries its tool today; feed, speed and time are new fields of [the data contract](backplot.md#the-data-contract-in-brief).
+- [ ] 5k-02 **View 1, path compare:** two versions of a program overlaid in the Backplot, the unchanged path grey, the removed path red, the added path green. A click on a difference jumps to that place in the compare. For a program that was posted again, where the text diff is thousands of lines and the picture shows that one pocket moved. L. Builds on: the Backplot, [the aligned diff](file-compare.md#aligned-nc-aware-diff-with-merge).
+- [ ] 5k-03 **View 3, operation cards:** a panel with one card per tool: a small picture of that tool's path, its time and its feed range. A click shows only that tool in the Backplot and moves the editor to it. M. Builds on: the Backplot, Statistics and Time, the [tool list](nc-transformations.md#tool-list).
+- [ ] 5k-04 **View 4, time strip:** a bar over the whole program where width is machining time, not the number of lines, coloured by tool. A click jumps to that place in the program. M. Builds on: Statistics and Time, which gives the times per tool today.
+- [ ] 5k-05 **View 5, setup sheet with a picture:** one page to print, with the picture of the path, the tool list, the extents and the time per tool. M. Builds on: the Backplot, the tool list, [Extents](../user/scripts.md#extents), Statistics and Time, [printing](editor-core.md#printing).
+
+Open points, for the design notes:
+
+- **How two programs are matched for the path compare:** by geometry with a tolerance, by the lines the aligned diff pairs, or both.
+- **Time without machine data:** a time needs the machine's Motion data. Where it is not set, there is no colour by time, no time on a card and no time strip, and a note says which value is missing. gEdit never makes a number up.
+- **The limits of the Backplot apply to all five:** one channel at a time, subprogram calls are not followed, and what is not drawn is listed and not guessed.
+- **A tool moving along the path** is not part of this. Animation stays in [Not planned](#not-planned).
+
+Two features of [5i](#5i-backlog-features) come first: the operation cards (5k-03) give an outline by tool beside the outline from keywords in comments (5i-05), and the setup sheet with a picture (5k-05) is the sheet written through a template (5i-06) plus the picture.
+
+The calculator is designed in [calculator.md](calculator.md). Step 1 (the engine and the tape, the page and the panel, values from the program and results back as NC words, 17 cards, power and torque with a materials table) is on `dev` since 2026-12-27 (pull request #19).
+
+- [ ] 5k-06 **Calculator, step 2:** the check of a block and a table per tool, the geometry cards, arcs and two blocks from the selection, the caliper link, a factor handed to the scale commands. L. Builds on: the [tool list](nc-transformations.md#tool-list), the path tracker, the [Backplot](backplot.md).
+- [ ] 5k-07 **Calculator, step 3:** an editor for a user's own cards, and the first standard tables (ISO fits, thread series). M. Builds on: the card format of step 1c. The design note settles first the names of a user's own card files and their folder, and whether a package can carry cards.
 
 ### Found done when the lists were merged
 
@@ -510,51 +539,13 @@ Each was looked for in the manuals knowledge base and not found, or the pages co
 - **Klartext `CYCL CALL PAT`:** the feed of the call is not read, because no manual page states it.
 - **A Fanuc mill program read as Okuma** is refused only when it uses `#` variables or a lathe cycle with `P` and `Q`: the guard needs evidence that tells the two controls apart ([the user guide](../user/dialects.md)).
 
-## Proposed features (not scheduled)
-
-New features the owner has proposed. They are not part of Phase 5 unless the owner says so ([5.0](#50-prelude-the-owners-answers)); the owner sets their place.
-
-### Views of the program
-
-Status: **on the roadmap since 2026-12-25 (the owner); not designed, not scheduled, not started.** Five features that show a program as a picture. They build on what exists: the segments of the [Backplot](backplot.md), the compare, and the lengths and times of [Statistics and Time](nc-transformations.md#statistics-and-time-estimate). No design note is written yet; each row gets one before it is built. The sizes are first guesses.
-
-| # | Area | Item | Size | Delivery | Builds on |
-|---|---|---|---|---|---|
-| 1 | Backplot, Compare | **Path compare:** two versions of a program overlaid in the Backplot, the unchanged path grey, the removed path red, the added path green. A click on a difference jumps to that place in the compare. For a program that was posted again, where the text diff is thousands of lines and the picture shows that one pocket moved | L | Core | The Backplot, [the aligned diff](file-compare.md#aligned-nc-aware-diff-with-merge) |
-| 2 | Backplot | **Path coloured by a value:** the path coloured by tool, feed, spindle speed or time, with a legend. A feed that is out of line shows as one line of another colour | M | Core | The Backplot. A segment carries its tool today; feed, speed and time are new fields of [the data contract](backplot.md#the-data-contract-in-brief) |
-| 3 | Panels | **Operation cards:** a panel with one card per tool: a small picture of that tool's path, its time and its feed range. A click shows only that tool in the Backplot and moves the editor to it | M | Core | The Backplot, Statistics and Time, the [tool list](nc-transformations.md#tool-list) |
-| 4 | Editor | **Time strip:** a bar over the whole program where width is machining time, not the number of lines, coloured by tool. A click jumps to that place in the program | M | Core | Statistics and Time, which gives the times per tool today |
-| 5 | Output | **Setup sheet with a picture:** one page to print, with the picture of the path, the tool list, the extents and the time per tool | M | Core | The Backplot, the tool list, [Extents](../user/scripts.md#extents), Statistics and Time, [printing](editor-core.md#printing) |
-
-The numbers are those the items had when they were proposed, not a build order. A sensible order starts with 2: it is the smaller one, and 1 and 2 both change only how the segments are coloured. 3 and 4 use the time that 2 adds to a segment.
-
-Open points, for the design notes:
-
-- **How two programs are matched for the path compare:** by geometry with a tolerance, by the lines the aligned diff pairs, or both.
-- **Time without machine data:** a time needs the machine's Motion data. Where it is not set, there is no colour by time, no time on a card and no time strip, and a note says which value is missing. gEdit never makes a number up.
-- **The limits of the Backplot apply to all five:** one channel at a time, subprogram calls are not followed, and what is not drawn is listed and not guessed.
-- **A tool moving along the path** is not part of this. Animation stays in [Not planned](#not-planned).
-
-Two features of [5i](#5i-backlog-features) overlap with these: the outline from keywords in comments (the operation cards give an outline by tool without keywords), and the tool list and setup sheet written through a template (the setup sheet with a picture is that sheet plus the picture). Phase 5 builds the two without the pictures.
-
-### Calculator, steps 2 and 3
-
-Designed in [calculator.md](calculator.md). Step 1 (1a to 1d: the engine and the tape, the page and the panel, values from the program and results back as NC words, 17 cards, power and torque with a materials table) is on `dev` since 2026-12-27 (pull request #19).
-
-| Step | Item | Size | Builds on |
-|---|---|---|---|
-| 2 | The check of a block and a table per tool, the geometry cards, arcs and two blocks from the selection, the caliper link, a factor handed to the scale commands | L | The [tool list](nc-transformations.md#tool-list), the path tracker, the [Backplot](backplot.md) |
-| 3 | An editor for a user's own cards, and the first standard tables (ISO fits, thread series) | M | The card format of step 1c |
-
-Open for step 3: the names of a user's own card files and their folder, and whether a package can carry cards.
-
-### More controls
+## More controls (none proposed)
 
 The manuals knowledge base holds enough for more controls and presets; which ones, and what each would need, is on [the control help coverage page](control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for). None is proposed.
 
 ## Phase 6: UI improvement and optimisation (next)
 
-Not planned in detail. The owner named it on 2026-12-28 as what follows the clean table: improvement of the user interface, and optimisation. Its plan is written when Phase 5 has met its exit, and its items are added here then. Phase 5 does the measurements of [5e](#5e-speed) and the leftovers of the window and the settings dialog in [5f](#5f-app-settings-and-code-leftovers), so that Phase 6 starts with numbers and without old faults.
+Not planned in detail. The owner named it on 2026-12-28 as what follows the clean table: improvement of the user interface, and optimisation. Its plan is written when Phase 5 has met its exit, and its items are added here then. `dev` is released to `main` together with this phase (the owner, 2026-12-28): the next release holds Phase 5 and Phase 6. Phase 5 does the measurements of [5e](#5e-speed) and the leftovers of the window and the settings dialog in [5f](#5f-app-settings-and-code-leftovers), so that Phase 6 starts with numbers and without old faults.
 
 ## Not planned
 
@@ -591,6 +582,12 @@ Out of scope for gEdit for now. We may revisit them later, but no design work is
   - Philips MillPlus IT (D7.5).
   - An Okuma OSP-P300 machining-centre profile, a newer Haas control generation and the Haas lathes: no manual.
   - A preset for Citizen, and Traub as a preset on the Fanuc lathe: the user guide gives the channel patterns ([D7.6](more-dialects.md#d76-presets-and-small-profiles)).
+- **Closed by the owner's answers of 2026-12-28** ([5.0](#50-prelude-the-owners-answers)):
+  - A list of the machines or the profiles beside the form in the settings dialog (5.0-03): the form keeps the whole width.
+  - A question at open for a plain Fagor program (5.0-07): it cannot be told from Fanuc or Sinumerik, so the user sets the dialect by hand or through the machine, as for Haas, Mazak and Brother.
+  - A warning for the diameter switch inside `TLCH1` and `TLCH4` on a WFL Millturn (5.0-08): the paragraph in the user guide is enough.
+  - Scaling the second feed `E` of Mazak (5.0-09, item 5d-14): it stays as written, with the note. The item was: **Second feed `E`** (Mazak): `G98 G77 X5. Y5. R-22. Z-20. Q40. F100. E500. J1`, feeds 50 %: `E` left as written, with a note. `E` left out or 0 means 0.5 mm per turn, so scaling it needs its own data mark and the owner's decision.
+  - Another name for the Linux package (5.0-02): it stays `g-edit`, with the command `gedit-nc`.
 - **Closed when the lists were merged into this page (2026-12-28):**
   - "Manuals that have arrived: Citizen, Traub and WFL" (the control help round): answered by step D7.6, which built the WFL channel preset and decided against the other two.
   - "The Backplot draws lines only": a statement, not an item; arcs as arcs, a stock block and a simulation are in the list above.
