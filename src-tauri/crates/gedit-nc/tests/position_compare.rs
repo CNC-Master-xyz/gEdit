@@ -2384,6 +2384,33 @@ impl Gen {
     }
 
     fn retract(&mut self) {
+        let mill = !self.d.lathe();
+        if mill && self.r.chance(30) {
+            let z = self.r.pick(&DOWN);
+            self.go(1, &[(2, z)], false);
+        }
+        let from = self.lines.len();
+        self.way_out();
+        let klartext = self.d == D::Klartext;
+        if self.has("skip") && self.r.chance(40) && (!klartext || self.lines[from].1) {
+            self.lines[from].0.insert(0, '/');
+        }
+        if self.r.chance(50) {
+            // Back to the part: the plane first, then down.
+            let words = vec![self.x(), self.y()];
+            let count = 1 + self.r.below(2);
+            self.go(0, &words[..count], false);
+            if mill {
+                let z = self.r.pick(&[2.0, -3.0, -5.0, -10.0]);
+                let motion = u8::from(self.r.chance(60));
+                self.go(motion, &[(2, z)], false);
+            }
+            let words = self.plane();
+            self.go(1, &words, false);
+        }
+    }
+
+    fn way_out(&mut self) {
         let d = self.d;
         let both = self.r.chance(30);
         match d {
@@ -2516,7 +2543,7 @@ impl Gen {
             }
             for _ in 0..1 + self.r.below(3) {
                 let words = point(self);
-                let motion = u8::from(self.r.chance(30));
+                let motion = u8::from(self.r.chance(40));
                 let inc = self.has("inc") && self.r.chance(30);
                 let text = self.text_of(motion, &words, inc, " M99");
                 self.put(text, true);
@@ -2526,6 +2553,9 @@ impl Gen {
         }
         if d.siemens() {
             let depth = self.r.pick(&DOWN);
+            if self.r.chance(30) && !d.lathe() {
+                self.go(0, &[(2, depth)], false);
+            }
             if self.r.chance(20) {
                 self.put(format!("CYCLE81(50,0,2,{depth})"), true);
                 return;
@@ -2533,7 +2563,7 @@ impl Gen {
             self.put(format!("MCALL CYCLE81(50,0,2,{depth})"), true);
             for _ in 0..1 + self.r.below(3) {
                 let words = point(self);
-                let motion = u8::from(self.r.chance(30));
+                let motion = u8::from(self.r.chance(40));
                 let inc = self.has("inc") && self.r.chance(30);
                 let text = self.text_of(motion, &words, inc, "");
                 self.put(text, true);
@@ -2853,6 +2883,10 @@ impl Gen {
     }
 
     fn step(&mut self) {
+        let switch = !self.d.lathe() && self.d != D::Klartext && self.abs;
+        if switch && (self.has("skip") || self.has("jumps")) && self.r.chance(30) {
+            return self.mode_one_way();
+        }
         let motion = u8::from(self.r.chance(50));
         let words = match self.r.below(5) {
             0 if !self.d.lathe() => vec![(2, self.r.pick(&[5.0, -5.0, 20.0, -20.0]))],
@@ -2863,6 +2897,26 @@ impl Gen {
             self.put("G90", true);
             self.abs = true;
         }
+    }
+
+    /// A `G91` that one way to the next move does not pass, and a move along Z behind it.
+    fn mode_one_way(&mut self) {
+        if self.has("jumps") && (!self.has("skip") || self.r.chance(50)) {
+            let label = self.new_label();
+            let test = self.test(1, "EQ", 1);
+            let line = self.jump_to(&test, "EQ", label, false);
+            self.put(line, false);
+            self.put("G91", false);
+            self.label = Some(label);
+        } else {
+            self.put("/G91", false);
+        }
+        let z = self.number(5.0);
+        self.put(format!("G1 Z{z} F{}", self.number(100.0)), true);
+        self.motion = Some(1);
+        self.abs = false;
+        let words = vec![self.x(), self.y()];
+        self.go(0, &words, false);
     }
 
     fn with_variable(&mut self) {
