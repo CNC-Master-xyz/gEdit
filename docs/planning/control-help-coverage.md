@@ -32,8 +32,8 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
 | Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
-| Heidenhain Klartext | 207 | 53 | 92 (49) | 10 | 47 |
-| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (106) | 0 | 7 |
+| Heidenhain Klartext | 207 | 53 | 92 (53) | 10 | 47 |
+| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (117) | 0 | 7 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 233 | 55 | 34 (29) | 8 | 29 |
 | Okuma OSP machining centre | 617 | 617 | 39 (26) | 0 | 37 |
@@ -245,8 +245,8 @@ cycle 256, `Q376` of cycle 257, and cycle 233 itself on an iTNC 530, where cycle
 | Tool tip control | `M128`, `FUNCTION TCPM` | all | both, on and off (new) |
 | Special cycles | 9, 12, 13, 18, 32, 225, 238, 239 | all but 238 and 239 | 9, 32 on and off, 225 (new) |
 | Program parts | `LBL`, `CALL LBL`, `REP` | yes | subprogram, call, repeat (new) |
-| Turning by interpolation | 291, 292 | both by name only (292 new) | none |
-| Turning, gear cutting | 8xx, 285–287 | 28 turning cycles and 285–287 (new), all but 285 by name only | none |
+| Turning by interpolation | 291, 292 | both (292 new) | none |
+| Turning, gear cutting | 8xx, 285–287 | 28 turning cycles and 285–287 (new), the turning cycles by name only | none |
 | Probing | `TCH PROBE` 0 to 9, 30 to 33, 4xx and newer | none | none |
 
 Gaps, and why the entry is enough or missing. **No entry, because gEdit would become less careful:**
@@ -279,8 +279,8 @@ Sources: the German DIN/ISO programming manuals of the TNC 426/430, iTNC 530, TN
 TNC 640, with the TNC 640 cycle and probing manuals ([the syntax
 note](syntax/syntax-heidenhain-iso.md)). The dialect ships in a **first version**: gEdit reads
 the program and not its positions. 423 entries and 106 addresses in a code file of its own, and 7
-templates. 36 cycles are derived from the Klartext entries and checked against a page each;
-61 entries (mostly probing) have a name and one sentence only; 10 are
+templates. 47 cycles are derived from the Klartext entries and checked against a page each;
+50 entries (mostly probing) have a name and one sentence only; 10 are
 marked not verified. Everything is review pending; nothing was tried on a control or on a real
 program.
 
@@ -297,11 +297,12 @@ Gaps:
 
 - waiting for a manual or a real program: how a newer control writes a cycle definition over several
   lines in a file (so Edit Cycle only changes written values); anything for the TNC7;
-- open reading work, the manuals are there (roadmap 5h-31): the words of the contour cycles `G271` to `G276`, of the
-  probing cycles `G400` to `G485` and `G1410` to `G1420`, of the gears `G285` to `G287`, of `G291` and
-  `G292`, and of the camera cycles `G600` and `G601` (TNC 640 cycles p.817-824);
+- open reading work, the manuals are there (roadmap 5h-31): the words of the probing cycles `G400` to
+  `G485` and `G1410` to `G1420` and of the camera cycles `G600` and `G601` (TNC 640 cycles p.817-824);
 - a question the manual leaves open: whether `G238` needs a call (p.423 says yes, the table on p.897
-  no), and the same for `G270` and `G271` (p.897 against the pages of the cycles).
+  no). For `G270` and `G271` the table marks a call too, but their own pages (p.289, p.315) say that
+  they act from their definition, and the scheme on p.314 shows no call behind `G271`; gEdit goes by
+  the pages, in both languages. The same table also swaps the pages of 291 and 292.
 
 ## Fagor CNC 8065/8070 milling
 

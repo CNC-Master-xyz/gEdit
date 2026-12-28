@@ -172,8 +172,14 @@ const CALLED: [(&str, &str); 15] = [
         "CYCL DEF 276",
         "Q1=-20 Q3=+0 Q7=+50 Q10=-5 Q11=150 Q12=500 Q15=+1 Q18=0 Q446=0.01 Q447=10 Q448=2",
     ),
-    ("CYCL DEF 286", "Q215=0 Q200=2 Q260=+100"),
-    ("CYCL DEF 287", "Q240=0 Q200=2 Q260=+100"),
+    (
+        "CYCL DEF 286",
+        "Q215=0 Q200=2 Q260=+100 Q545=0 Q546=0 Q547=0 Q550=1 Q533=0 Q530=2 Q253=750 Q553=10 Q554=0 Q548=0 Q463=1 Q488=0.3 Q478=0.3 Q483=0.4 Q505=0.2 Q549=0",
+    ),
+    (
+        "CYCL DEF 287",
+        "Q240=0 Q584=+1 Q585=+999 Q200=2 Q260=+100 Q545=0 Q546=0 Q547=0 Q550=1 Q533=0 Q530=2 Q253=750 Q586=1 Q587=0.1 Q588=0.2 Q589=0.05 Q580=0.2",
+    ),
     (
         "CYCL DEF 292",
         "Q560=1 Q336=0 Q546=3 Q529=0 Q221=0 Q441=0.5 Q449=2000 Q491=+15 Q357=2 Q445=+50",
@@ -329,6 +335,26 @@ fn the_levels_of_the_ocm_data_move_with_z() {
             "{line} is not in\n{}",
             answer.text
         );
+    }
+}
+
+/// p. 377, 412, 418: the centre of cycle 291 and the clearance height of the gear cycles are absolute
+/// positions, but not ones the tool goes to as the program writes them (5h-31).
+#[test]
+fn address_arithmetic_leaves_the_gear_cycles_and_the_coupling() {
+    let klartext = Klartext::new();
+    let coupling = ("CYCL DEF 291", "Q560=1 Q336=0 Q216=50 Q217=50 Q561=1");
+    let gears = CALLED
+        .iter()
+        .filter(|c| c.0 == "CYCL DEF 286" || c.0 == "CYCL DEF 287");
+    for cycle in gears.chain([&coupling]) {
+        let (program, next) = program(*cycle, &CALLS);
+        for axis in ["X", "Y", "Z"] {
+            let answer = klartext.run("address_arithmetic", &add(axis, 5), &program, None);
+            let text: Vec<&str> = answer.text.split('\n').collect();
+            assert_eq!(text[FIRST - 1..next - 1], program[FIRST - 1..next - 1]);
+            assert!(blocks(&answer, next).contains(&FIRST), "{} {axis}", cycle.0);
+        }
     }
 }
 

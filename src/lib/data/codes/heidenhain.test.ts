@@ -389,8 +389,13 @@ describe('5h-06: the cycles added from the manuals', () => {
     'CYCL DEF 275': 'Q215 Q219 Q368 Q436 Q207 Q351 Q201 Q202 Q206 Q338 Q385 Q200 Q203 Q204 Q366 Q369 Q439',
     'CYCL DEF 276': 'Q1 Q3 Q7 Q10 Q11 Q12 Q15 Q18 QS18 Q446 Q447 Q448',
     'CYCL DEF 285': 'Q551 Q552 Q540 Q541 Q542 Q563 Q543 Q544',
+    // 5h-31: 892905-18 p. 412-414, 418-420, 377, 386.
+    'CYCL DEF 286': 'Q215 Q200 Q260 Q545 Q546 Q547 Q550 Q533 Q530 Q253 Q553 Q554 Q548 Q463 Q488 Q478 Q483 Q505 Q549',
+    'CYCL DEF 287': 'Q240 Q584 Q585 Q200 Q260 Q545 Q546 Q547 Q550 Q533 Q530 Q253 Q586 Q587 Q588 Q589 Q580',
+    'CYCL DEF 291': 'Q560 Q336 Q216 Q217 Q561',
+    'CYCL DEF 292': 'Q560 Q336 Q546 Q529 Q221 Q441 Q449 Q491 Q357 Q445',
   };
-  const NAMED = [...TURNING, 'CYCL DEF 286', 'CYCL DEF 287', 'CYCL DEF 292'];
+  const NAMED = TURNING;
   const AT_ONCE = ['CYCL DEF 271', 'CYCL DEF 285'];
 
   it('list their words in the order the control writes them', () => {
@@ -407,8 +412,8 @@ describe('5h-06: the cycles added from the manuals', () => {
     }
   });
 
-  it('the turning and gear milling cycles are named without their words, so every command leaves them', () => {
-    // No role is reviewed: their depths and levels stand in the X, Z plane or on the gear.
+  it('the turning cycles are named without their words, so every command leaves them', () => {
+    // No role is reviewed: their depths and levels stand in the X, Z plane.
     for (const code of NAMED) expect(entry(code)?.params, code).toBeUndefined();
   });
 
@@ -417,7 +422,7 @@ describe('5h-06: the cycles added from the manuals', () => {
   });
 
   it('a contour read elsewhere, or wrapped on a cylinder, has no reviewed position', () => {
-    for (const code of Object.keys(WITH_WORDS).filter((c) => !AT_ONCE.includes(c))) {
+    for (const code of Object.keys(WITH_WORDS).filter((c) => ![...AT_ONCE, 'CYCL DEF 286', 'CYCL DEF 287', 'CYCL DEF 291'].includes(c))) {
       expect(entry(code)?.params?.filter((p) => p.position !== undefined).map((p) => p.address), code).toEqual([]);
     }
   });
@@ -430,11 +435,31 @@ describe('5h-06: the cycles added from the manuals', () => {
     expect(entry('CYCL DEF 285')?.usedBy).toEqual(['CYCL DEF 286', 'CYCL DEF 287']);
   });
 
+  it('the gear cycles and the coupling hold absolute positions no shift may move alone (5h-31)', () => {
+    const at = (code: string, role: string) => entry(code)?.params?.filter((p) => p.position === role).map((p) => p.address);
+    for (const n of [286, 287]) expect(at(`CYCL DEF ${n}`, 'other'), `${n}`).toEqual(['Q260']);
+    expect(at('CYCL DEF 291', 'other')).toEqual(['Q216', 'Q217']);
+    // The rest is reviewed, so the reports name the reason and not a word nobody has read.
+    for (const n of [286, 287, 291]) expect(entry(`CYCL DEF ${n}`)?.params?.filter((p) => p.position === undefined), `${n}`).toEqual([]);
+  });
+
+  it('takes the distance between two areas of cycle 276 up to 999.9999 (892905-18 p. 324)', () => {
+    expect(entry('CYCL DEF 276')?.params?.find((p) => p.address === 'Q447')?.max).toBe(999.9999);
+  });
+
+  it('the feeds of the gear cycles say in which unit they count (892905-18 p. 412-414, 418-420)', () => {
+    const label = (code: string, address: string) => entry(code)?.params?.find((p) => p.address === address)?.label;
+    for (const address of ['Q488', 'Q478', 'Q505']) expect(label('CYCL DEF 286', address), address).toMatch(/always per turn/);
+    for (const address of ['Q588', 'Q589']) expect(label('CYCL DEF 287', address), address).toMatch(/always per turn/);
+    for (const n of [286, 287]) expect(label(`CYCL DEF ${n}`, 'Q253'), `${n}`).toMatch(/in mm\/min/);
+  });
+
   it('name their feeds, so Scale Feed finds them, and nothing else as a feed', () => {
     const FEEDS: Record<string, string> = {
       'CYCL DEF 27': 'Q11 Q12', 'CYCL DEF 28': 'Q11 Q12', 'CYCL DEF 29': 'Q11 Q12', 'CYCL DEF 39': 'Q11 Q12', 'CYCL DEF 271': '',
       'CYCL DEF 272': 'Q207 Q253', 'CYCL DEF 273': 'Q385 Q253', 'CYCL DEF 274': 'Q385 Q253', 'CYCL DEF 275': 'Q207 Q206 Q385',
       'CYCL DEF 276': 'Q11 Q12', 'CYCL DEF 285': '',
+      'CYCL DEF 286': 'Q253 Q488 Q478 Q505', 'CYCL DEF 287': 'Q253 Q588 Q589', 'CYCL DEF 291': '', 'CYCL DEF 292': 'Q449',
     };
     for (const [code, expected] of Object.entries(FEEDS)) {
       expect(feeds(code).join(' '), code).toBe(expected);

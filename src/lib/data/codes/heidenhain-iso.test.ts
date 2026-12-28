@@ -44,7 +44,9 @@ const sorted = (codes: string[]): string[] => [...codes].sort();
 const RAW = raw.codes as unknown as Record<string, unknown>[];
 
 /** Same number in both formats (640z: every heading prints "Zyklus n, DIN/ISO: Gn"). */
-const SAME = [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 220, 221, 224, 225, 232, 233, 240, 241, 247, 251, 252, 253, 254, 256, 257, 258, 262, 263, 264, 265, 267];
+const SAME = [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 220, 221, 224, 225, 232, 233, 240, 241, 247, 251, 252, 253, 254, 256, 257, 258, 262, 263, 264, 265, 267,
+  // 5h-31: the contour, gear and interpolation turning cycles (640z 298-324, 376-388, 406-420).
+  271, 272, 273, 274, 275, 276, 285, 286, 287, 291, 292];
 /** SL cycles with a new number: 20 is G120 (640z 273, 276, 277, 283, 284, 289; 426 217-222). */
 const MOVED: Record<number, string> = { 20: 'G120', 21: 'G121', 22: 'G122', 23: 'G123', 24: 'G124', 25: 'G125' };
 const DERIVED: [string, string][] = [...SAME.map((n): [string, string] => [`G${n}`, `CYCL DEF ${n}`]), ...Object.entries(MOVED).map(([n, g]): [string, string] => [g, `CYCL DEF ${n}`])];
@@ -210,15 +212,33 @@ describe('cycles taken over from the Klartext file', () => {
 
   it('takes every Klartext cycle from 200 up, and the ones written by hand are these', () => {
     const numbers = klartext.codes.flatMap((e) => /^CYCL DEF (\d+)$/.exec(e.code)?.[1] ?? []).map(Number);
-    // 5h-06: the words of 271 to 276 and 285 are described in the Klartext file only so far; the
-    // turning and gear milling cycles have none there either, so there is nothing to take over.
-    const NOT_TAKEN = [271, 272, 273, 274, 275, 276, 285];
     const described = numbers.filter((n) => n >= 200 && (n === 247 || (source(`CYCL DEF ${n}`).params?.length ?? 0) > 0));
-    expect(described.filter((n) => !NOT_TAKEN.includes(n)).sort((a, b) => a - b)).toEqual(SAME);
-    for (const n of NOT_TAKEN) expect(entry(`G${n}`).description, `G${n}`).toMatch(/gEdit has no help for its words yet/);
+    expect(described.sort((a, b) => a - b)).toEqual(SAME);
     const derived = new Set(DERIVED.map(([g]) => g));
     const others = codesWith((e) => e.group === 'cycle' && /^G\d/.test(e.code) && !derived.has(e.code) && (e.params?.length ?? 0) > 0);
     expect(sorted(others)).toEqual(sorted(BY_HAND));
+  });
+
+  it('says of the contour, gear and interpolation cycles what the Klartext file says (5h-31)', () => {
+    for (const n of [271, 272, 273, 274, 275, 276, 285, 286, 287, 291, 292]) {
+      expect(entry(`G${n}`).label, `G${n}`).toBe(source(`CYCL DEF ${n}`).label);
+      expect(entry(`G${n}`).description, `G${n}`).not.toMatch(/no help for its words/);
+    }
+    // 640z 298-313: the contour of this format comes from G37 or %:CNT:.
+    for (const n of [272, 273, 274, 292]) expect(entry(`G${n}`).description, `G${n}`).toContain('G37 or %:CNT:');
+    // 640z 377, 386: what the first word chooses.
+    expect(param('G291', 'Q560')?.label).toMatch(/0 off, 1 on/);
+    expect(param('G292', 'Q560')?.label).toMatch(/0 mills .*1 turns/);
+    expect(['min', 'max'].map((key) => param('G292', 'Q546')?.[key as 'min' | 'max'])).toEqual([3, 4]);
+  });
+
+  it('G271 and G285 act at their definition, as their own pages say (640z 315, 406)', () => {
+    // The table on p.897 marks G271, and G270 too, as called; the page of each cycle says otherwise.
+    for (const code of ['G270', 'G271', 'G285']) {
+      expect(entry(code).actsAtDefinition, code).toBe(true);
+      expect(entry(code).description, code).toMatch(/acts from its definition on and is never called/);
+    }
+    for (const n of [271, 285]) expect(source(`CYCL DEF ${n}`).actsAtDefinition, `${n}`).toBe(true);
   });
 
   it('has no entry that stands for the axis scaling of cycle 26, which this format does not have', () => {

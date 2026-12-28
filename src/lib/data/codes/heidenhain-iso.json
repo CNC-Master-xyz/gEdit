@@ -5926,7 +5926,52 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "OCM contour data",
-      "description": "Gives the OCM cycles that follow their depth, allowances and surface. It acts from its definition on and is never called. gEdit has no help for its words yet."
+      "description": "Gives the OCM cycles G272 to G274 their depth, allowances, surface and clearance height. It acts from its definition on and is never called: the cycles that follow use its values until G271 is defined again. The contour stands before it, in G37 or %:CNT:. Q203 and Q260 are absolute positions on the tool axis. Described for the TNC 640, with the OCM option.",
+      "params": [
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis, as an absolute position",
+          "required": true
+        },
+        {
+          "address": "Q201",
+          "label": "Depth, negative into the material",
+          "required": true,
+          "max": 0
+        },
+        {
+          "address": "Q368",
+          "label": "Finishing allowance on the side",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q369",
+          "label": "Finishing allowance on the floor",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the tool axis, as an absolute position, for moves in between and the retract at the end",
+          "required": true
+        },
+        {
+          "address": "Q578",
+          "label": "Inside corners: this factor times the tool radius is added to the tool radius",
+          "required": true,
+          "min": 0.05,
+          "max": 0.99
+        },
+        {
+          "address": "Q569",
+          "label": "First contour: 0 a pocket, 1 an open boundary",
+          "required": true,
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G272",
@@ -5936,7 +5981,73 @@
       },
       "review": "pending",
       "label": "OCM roughing",
-      "description": "Clears out a contour with an even cutter load. gEdit has no help for its words yet."
+      "description": "Clears out a contour with an even cutter load. The tool table needs the plunge angle (ANGLE) and the cutting length (LCUTS) of the tool. The depth, the allowances, the surface and the clearance height come from G271, defined before it; the contour from G37 or %:CNT:. It runs at the next G79, M99 or M89. Described for the TNC 640, with the OCM option.",
+      "params": [
+        {
+          "address": "Q202",
+          "label": "Infeed depth per cut",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q370",
+          "label": "Path overlap: this factor times the tool radius is the largest side step",
+          "required": true,
+          "min": 0.01,
+          "max": 1
+        },
+        {
+          "address": "Q207",
+          "label": "Milling feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q568",
+          "label": "Factor the milling rate is lowered by for plunging",
+          "required": true,
+          "min": 0.1,
+          "max": 1
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for prepositioning",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q438",
+          "label": "Tool that cleared before: its number, -1 the tool used last, 0 none",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "QS438",
+          "label": "Tool that cleared before, by its name: written instead of Q438",
+          "unit": "count"
+        },
+        {
+          "address": "Q577",
+          "label": "Approach and departure radius, as a factor of the tool radius",
+          "required": true,
+          "min": 0.15,
+          "max": 0.99
+        },
+        {
+          "address": "Q351",
+          "label": "Milling direction: +1 climb, -1 conventional",
+          "required": true,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G273",
@@ -5946,7 +6057,54 @@
       },
       "review": "pending",
       "label": "OCM floor finishing",
-      "description": "Finishes the floor behind OCM roughing. gEdit has no help for its words yet."
+      "description": "Finishes the floor allowance of G271, always in climb milling. Q438 has to name the tool that cleared before. The depth, the allowances, the surface and the clearance height come from G271, defined before it; the contour from G37 or %:CNT:. It runs at the next G79, M99 or M89. Described for the TNC 640, with the OCM option.",
+      "params": [
+        {
+          "address": "Q370",
+          "label": "Path overlap: this factor times the tool radius is the largest side step",
+          "required": true,
+          "min": 0.0001,
+          "max": 1.9999
+        },
+        {
+          "address": "Q385",
+          "label": "Finishing feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q568",
+          "label": "Factor the finishing rate is lowered by for plunging",
+          "required": true,
+          "min": 0.1,
+          "max": 1
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for prepositioning",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q438",
+          "label": "Tool that cleared before: its number, -1 the tool used last",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "QS438",
+          "label": "Tool that cleared before, by its name: written instead of Q438",
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G274",
@@ -5956,7 +6114,57 @@
       },
       "review": "pending",
       "label": "OCM side finishing",
-      "description": "Finishes the sides behind OCM roughing. gEdit has no help for its words yet."
+      "description": "Finishes the side allowance of G271, each part contour on its own. Q438 has to name the tool that cleared before. The depth, the allowances, the surface and the clearance height come from G271, defined before it; the contour from G37 or %:CNT:. It runs at the next G79, M99 or M89. Described for the TNC 640, with the OCM option.",
+      "params": [
+        {
+          "address": "Q338",
+          "label": "Infeed for finishing in the tool axis, 0 in one cut",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q385",
+          "label": "Finishing feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for prepositioning",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q14",
+          "label": "Side allowance left after finishing, smaller than Q368 of G271",
+          "required": true
+        },
+        {
+          "address": "Q438",
+          "label": "Tool that cleared before: its number, -1 the tool used last",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "QS438",
+          "label": "Tool that cleared before, by its name: written instead of Q438",
+          "unit": "count"
+        },
+        {
+          "address": "Q351",
+          "label": "Milling direction: +1 climb, -1 conventional",
+          "required": true,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G275",
@@ -5966,7 +6174,111 @@
       },
       "review": "pending",
       "label": "Contour slot, trochoidal",
-      "description": "Mills a slot along a contour in circling moves. gEdit has no help for its words yet."
+      "description": "Mills a slot along a contour in circling moves, with an even cutter load at a large depth too. The contour of G37 is the centre line of the slot and may name one subprogram only; G120 is not needed. A closed slot starts with a straight line and not in a corner, an open slot starts with an approach move. Q369 and Q439 are not written on an iTNC 530. It runs at the next G79, M99 or M89.",
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing only",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "Q219",
+          "label": "Slot width, at most twice the tool diameter; equal to the tool diameter, the slot is roughed only",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q368",
+          "label": "Finishing allowance on the side",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q436",
+          "label": "Advance along the slot with every turn",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q207",
+          "label": "Milling feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q351",
+          "label": "Milling direction: +1 climb, -1 conventional",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "Q201",
+          "label": "Depth, negative into the material; 0 the cycle does not run",
+          "required": true,
+          "max": 0
+        },
+        {
+          "address": "Q202",
+          "label": "Infeed depth per cut",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q206",
+          "label": "Plunging feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q338",
+          "label": "Infeed for finishing in the tool axis, 0 in one cut",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q385",
+          "label": "Finishing feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis, as an absolute position",
+          "required": true
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for retracting",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q366",
+          "label": "Plunging: 0 straight down, 1 does nothing here, 2 back and forth",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "Q369",
+          "label": "Finishing allowance on the floor",
+          "min": 0
+        },
+        {
+          "address": "Q439",
+          "label": "What the programmed rates refer to: 0 the tool centre path, 1 the cutting edge when finishing the side, 2 the cutting edge when finishing side and floor, 3 always the cutting edge",
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G276",
@@ -5976,7 +6288,77 @@
       },
       "review": "pending",
       "label": "Contour train 3-D",
-      "description": "Mills along a contour that also has moves in the tool axis. gEdit has no help for its words yet."
+      "description": "Mills along the contour of G37, open or closed, and also follows the tool axis coordinates written in its subprogram. The first block of the subprogram names X, Y and Z; G37 may name one subprogram only. G270 before it says how the contour is approached; G120 is not needed. On an iTNC 530 the cycle ends with Q15. It runs at the next G79, M99 or M89.",
+      "params": [
+        {
+          "address": "Q1",
+          "label": "Milling depth, measured from the surface; 0 the depths written in the subprogram",
+          "required": true
+        },
+        {
+          "address": "Q3",
+          "label": "Finishing allowance on the side",
+          "required": true
+        },
+        {
+          "address": "Q7",
+          "label": "Clearance height in the tool axis, as an absolute position, for moves in between and the retract at the end; the tool must not stand below it at the call",
+          "required": true
+        },
+        {
+          "address": "Q10",
+          "label": "Infeed depth per cut",
+          "required": true
+        },
+        {
+          "address": "Q11",
+          "label": "Plunging feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q12",
+          "label": "Milling feed in the plane",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q15",
+          "label": "Milling direction: +1 climb, -1 conventional, 0 alternating with several infeeds",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "Q18",
+          "label": "Tool that roughed before: its number, 0 none",
+          "unit": "count"
+        },
+        {
+          "address": "QS18",
+          "label": "Tool that roughed before, by its name: written instead of Q18",
+          "unit": "count"
+        },
+        {
+          "address": "Q446",
+          "label": "Residual material accepted, in mm",
+          "min": 0.001,
+          "max": 9.999
+        },
+        {
+          "address": "Q447",
+          "label": "Largest distance between two areas to rework that is travelled at depth without lifting",
+          "min": 0,
+          "max": 999.9999
+        },
+        {
+          "address": "Q448",
+          "label": "Extension of the tool path at the start and the end of the contour",
+          "min": 0,
+          "max": 99.999
+        }
+      ]
     },
     {
       "code": "G285",
@@ -5984,7 +6366,56 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Define a gear",
-      "description": "Gives the gear data for G286 and G287. It acts from its definition on and is never called. gEdit has no help for its words yet."
+      "description": "Gives the gear cycles G286 and G287 the data of the gear. It acts from its definition on and is never called; its values are read when the calling cycle runs. Described for the TNC 640, with the gear cutting option.",
+      "params": [
+        {
+          "address": "Q551",
+          "label": "Start point of the gear in Z, as an absolute position",
+          "required": true
+        },
+        {
+          "address": "Q552",
+          "label": "End point of the gear in Z, as an absolute position",
+          "required": true
+        },
+        {
+          "address": "Q540",
+          "label": "Module of the gear",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q541",
+          "label": "Number of teeth: positive for an external gear, negative for an internal one",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "Q542",
+          "label": "Tip diameter, with the sign of Q541; 0 with Q563 at 0 a standard gear",
+          "required": true
+        },
+        {
+          "address": "Q563",
+          "label": "Tooth height; 0 with Q542 at 0 a standard gear",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q543",
+          "label": "Clearance between the tip of this gear and the root of its mate",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q544",
+          "label": "Helix angle of the teeth; 0 straight teeth",
+          "required": true,
+          "min": -60,
+          "max": 60,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G286",
@@ -5994,7 +6425,148 @@
       },
       "review": "pending",
       "label": "Gear hobbing",
-      "description": "Cuts a gear with a hob. gEdit has no help for its words yet."
+      "description": "Cuts a gear with a hob while the part turns in step with the spindle. The gear comes from G285, defined before it. The direction of the spindle that turns the part is programmed before it, and in turning mode G801 too. The slave spindle goes on turning after the cycle. It runs at the next G79, M99 or M89. After a helical gear the rotary axes stay tilted: move the tool clear before they turn back. Described for the TNC 640, with the gear cutting option.",
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "required": true,
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance for the way back and the prepositioning",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the tool axis, as an absolute position, for moves in between and the retract at the end",
+          "required": true
+        },
+        {
+          "address": "Q545",
+          "label": "Lead angle of the hob, in decimal degrees",
+          "required": true,
+          "min": -60,
+          "max": 60,
+          "unit": "angle"
+        },
+        {
+          "address": "Q546",
+          "label": "Rotation of the slave spindle: 0 as it is, 1 reversed",
+          "required": true,
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q547",
+          "label": "Angle the part is turned by when the cycle starts",
+          "required": true,
+          "min": -180,
+          "max": 180,
+          "unit": "angle"
+        },
+        {
+          "address": "Q550",
+          "label": "Side of the part on the main axis the teeth are cut on: 0 the positive one, 1 the negative one",
+          "required": true,
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q533",
+          "label": "Which of the possible tilted positions is taken: 0 the nearest one, -1 between 0 and -180 degrees, +1 between 0 and +180, -2 between -90 and -180, +2 between +90 and +180",
+          "required": true,
+          "min": -2,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q530",
+          "label": "How the rotary axes are tilted: 1 the linear axes follow with the tool tip, 2 only the rotary axes turn",
+          "required": true,
+          "min": 1,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for tilting, for prepositioning and between the infeeds, in mm/min",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q553",
+          "label": "Length offset of the hob: from here on its cutting edges are used",
+          "required": true,
+          "min": 0,
+          "max": 999.9999
+        },
+        {
+          "address": "Q554",
+          "label": "Distance the hob is shifted along its axis while it cuts, to spread the wear; 0 no shift",
+          "required": true,
+          "min": -99.9999,
+          "max": 99.9999
+        },
+        {
+          "address": "Q548",
+          "label": "Shift of the hob along its axis for roughing, as a number of cutting edges, on top of Q553; 0 no shift",
+          "required": true,
+          "min": -99,
+          "max": 99,
+          "unit": "count"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "required": true,
+          "min": 0.001,
+          "max": 999.999
+        },
+        {
+          "address": "Q488",
+          "label": "Plunging feed, always per turn",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q478",
+          "label": "Roughing feed, always per turn",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "required": true,
+          "min": 0,
+          "max": 99.999
+        },
+        {
+          "address": "Q505",
+          "label": "Finishing feed, always per turn",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q549",
+          "label": "Shift of the hob along its axis for finishing, as a number of cutting edges, on top of Q553; 0 no shift",
+          "required": true,
+          "min": -99,
+          "max": 99,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G287",
@@ -6004,7 +6576,136 @@
       },
       "review": "pending",
       "label": "Gear skiving",
-      "description": "Cuts a gear by skiving. gEdit has no help for its words yet."
+      "description": "Cuts a gear by skiving while the part turns in step with the spindle. The tool table needs the number of cutting edges. The gear comes from G285, defined before it. The direction of the spindle that turns the part is programmed before it, and in turning mode G801 too. The slave spindle goes on turning after the cycle. It runs at the next G79, M99 or M89. After a helical gear the rotary axes stay tilted: move the tool clear before they turn back. Described for the TNC 640, with the gear cutting option.",
+      "params": [
+        {
+          "address": "Q240",
+          "label": "Number of cuts: 0 the smallest number that will do, 1 one cut, 2 two cuts where Q587 does not count, 3 or more as written",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "unit": "count"
+        },
+        {
+          "address": "Q584",
+          "label": "Number of the cut to begin with",
+          "required": true,
+          "min": 1,
+          "max": 999,
+          "unit": "count"
+        },
+        {
+          "address": "Q585",
+          "label": "Number of the cut to end with",
+          "required": true,
+          "min": 1,
+          "max": 999,
+          "unit": "count"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance for the way back and the prepositioning",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the tool axis, as an absolute position, for moves in between and the retract at the end",
+          "required": true
+        },
+        {
+          "address": "Q545",
+          "label": "Lead angle of the skiving tool, in decimal degrees",
+          "required": true,
+          "min": -60,
+          "max": 60,
+          "unit": "angle"
+        },
+        {
+          "address": "Q546",
+          "label": "Rotation of the slave spindle: 0 as it is, 1 reversed",
+          "required": true,
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q547",
+          "label": "Angle the part is turned by when the cycle starts",
+          "required": true,
+          "min": -180,
+          "max": 180,
+          "unit": "angle"
+        },
+        {
+          "address": "Q550",
+          "label": "Side of the part on the main axis the teeth are cut on: 0 the positive one, 1 the negative one",
+          "required": true,
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q533",
+          "label": "Which of the possible tilted positions is taken: 0 the nearest one, -1 between 0 and -180 degrees, +1 between 0 and +180, -2 between -90 and -180, +2 between +90 and +180",
+          "required": true,
+          "min": -2,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q530",
+          "label": "How the rotary axes are tilted: 1 the linear axes follow with the tool tip, 2 only the rotary axes turn",
+          "required": true,
+          "min": 1,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for tilting, for prepositioning and between the infeeds, in mm/min",
+          "required": true,
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q586",
+          "label": "Infeed of the first cut",
+          "required": true,
+          "min": 0.001,
+          "max": 99.999
+        },
+        {
+          "address": "Q587",
+          "label": "Infeed of the last cut",
+          "required": true,
+          "min": 0.001,
+          "max": 99.999
+        },
+        {
+          "address": "Q588",
+          "label": "Feed of the first cut, always per turn",
+          "required": true,
+          "min": 0.001,
+          "max": 99.999,
+          "unit": "feed"
+        },
+        {
+          "address": "Q589",
+          "label": "Feed of the last cut, always per turn",
+          "required": true,
+          "min": 0.001,
+          "max": 99.999,
+          "unit": "feed"
+        },
+        {
+          "address": "Q580",
+          "label": "How fast the cuts go over to the rate of the last cut, as a factor: a larger one gets there sooner, 0.2 is recommended",
+          "required": true,
+          "min": 0,
+          "max": 1
+        }
+      ]
     },
     {
       "code": "G291",
@@ -6015,7 +6716,43 @@
       "ownSpindle": "orients",
       "review": "pending",
       "label": "Turning by interpolation, coupling",
-      "description": "Couples the spindle to the movement of the axes for turning by interpolation, or takes the coupling back. It stops the spindle and turns it to the centre itself, so no M3 is written. gEdit has no help for its words yet."
+      "description": "Couples the spindle to the movement of the axes for turning by interpolation, or takes the coupling back. It stops the spindle and turns it to the centre itself, so no M3 is written. It runs at the next G79, M99 or M89; the contour is written behind the call. With Q560 at 0 the coupling ends, and Q336, Q216 and Q217 mean nothing. It works in milling mode only, and the control does not run it with mirroring or with a scaling factor per axis in force. Described for the TNC 640, with the option for turning by interpolation.",
+      "params": [
+        {
+          "address": "Q560",
+          "label": "Spindle coupling: 0 off, 1 on",
+          "required": true,
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q336",
+          "label": "Spindle angle the cutting edge points to the turning centre at",
+          "required": true,
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q216",
+          "label": "Turning centre on the main axis of the plane, as an absolute position",
+          "required": true
+        },
+        {
+          "address": "Q217",
+          "label": "Turning centre on the secondary axis of the plane, as an absolute position",
+          "required": true
+        },
+        {
+          "address": "Q561",
+          "label": "Turning tool read as a milling tool: 0 no, and then no radius compensation, 1 yes, with radius compensation allowed",
+          "required": true,
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G292",
@@ -6025,7 +6762,82 @@
       },
       "review": "pending",
       "label": "Turning by interpolation, contour finishing",
-      "description": "Finishes a turned contour while the axes move in a circle. gEdit has no help for its words yet."
+      "description": "Finishes a turned contour while the axes move in a circle. The centre is the point the tool stands over at the call. The contour comes from G37 or %:CNT:, with X as the radius, written without radius compensation. The tool goes to its start at rapid, so no material may stand there. It runs at the next G79, M99 or M89, and frees the spindle again at its end. With Q560 at 0 M3 or M4 is programmed before it. It works in milling mode only, and the control does not run it with mirroring or with a scaling factor per axis in force. Described for the TNC 640, with the option for turning by interpolation.",
+      "params": [
+        {
+          "address": "Q560",
+          "label": "What the cycle does: 0 mills the contour with a turning spindle, 1 turns it with the spindle coupled",
+          "required": true,
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q336",
+          "label": "Spindle angle the cutting edge points to the turning centre at; used when Q560 is 1",
+          "required": true,
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q546",
+          "label": "Rotation of the tool: 3 as M3, 4 as M4",
+          "required": true,
+          "min": 3,
+          "max": 4,
+          "unit": "count"
+        },
+        {
+          "address": "Q529",
+          "label": "Machining side: 0 outside, 1 inside",
+          "required": true,
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q221",
+          "label": "Allowance in the plane",
+          "required": true,
+          "min": 0,
+          "max": 99.9999
+        },
+        {
+          "address": "Q441",
+          "label": "Infeed per turn",
+          "required": true,
+          "min": 0.001,
+          "max": 99.999
+        },
+        {
+          "address": "Q449",
+          "label": "Feed at the radius Q491, in mm/min: the cutting speed there",
+          "required": true,
+          "min": 0.1,
+          "max": 99999.9,
+          "unit": "feed"
+        },
+        {
+          "address": "Q491",
+          "label": "Radius of the contour start, as an absolute position",
+          "required": true,
+          "min": 0.9999,
+          "max": 99999.9999
+        },
+        {
+          "address": "Q357",
+          "label": "Clearance on the side for the approach",
+          "required": true,
+          "min": 0,
+          "max": 99999.9
+        },
+        {
+          "address": "Q445",
+          "label": "Clearance height in the tool axis, as an absolute position, for the retract at the end",
+          "required": true
+        }
+      ]
     },
     {
       "code": "G400",
