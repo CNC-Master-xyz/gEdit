@@ -474,7 +474,10 @@ describe('the services the manager reads', () => {
         .map((r) => (r.def as { id: string }).id)
         .sort();
     };
-    expect(await noted('fanuc-lathe')).toEqual(['face-drill', 'face-tapping', 'program-start', 'side-drill', 'threading-passes', 'tool-start']);
+    expect(await noted('fanuc-lathe')).toEqual([
+      'cylindrical', 'face-boring', 'face-drill', 'face-passes', 'face-tapping', 'polar', 'program-start',
+      'side-boring', 'side-drill', 'side-tapping', 'single-passes', 'thread-pass', 'threading-passes', 'tool-start',
+    ]);
     expect(await noted('fanuc')).toEqual([]);
   });
 

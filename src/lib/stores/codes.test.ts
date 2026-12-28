@@ -44,9 +44,11 @@ describe('the built-in code database service', () => {
   });
 
   it('completes through the profile', () => {
-    // G80–G89 plus the older-format rigid taps G84.2 and G84.3 (2026-09), and G8 itself
-    // (look-ahead, added in the control help round).
-    expect(service.completions('fanuc-gcode', 'G8', false)).toHaveLength(13);
+    // In the order of the numbers, so a drilling cycle stands before its dotted relatives: G80–G89, G8 itself
+    // (look-ahead), the older-format rigid taps, and since 5h-06 the electronic gear box and the chopping.
+    expect(service.completions('fanuc-gcode', 'G8', false).map((c) => c.code)).toEqual([
+      'G8', 'G80', 'G80.4', 'G80.5', 'G81', 'G81.1', 'G81.4', 'G81.5', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89',
+    ]);
     expect(service.completions('heidenhain-klartext', 'CYCL DEF 2', true).length).toBeGreaterThan(0);
     expect(service.completions('no-such-profile', 'G', true)).toEqual([]);
   });

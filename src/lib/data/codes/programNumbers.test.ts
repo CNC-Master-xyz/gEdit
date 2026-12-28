@@ -20,6 +20,9 @@ const FANUC = [
   ['G65', 'P', 'plain'],
   ['G66', 'P', 'plain'],
   ['G66.1', 'P', 'plain'],
+  // 5h-06: the subprogram a figure copy runs.
+  ['G72.1', 'P', 'plain'],
+  ['G72.2', 'P', 'plain'],
   // The program an interrupt macro runs (M96).
   ['M96', 'P', 'plain'],
   ['M98', 'P', 'packed'],

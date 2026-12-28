@@ -107,6 +107,23 @@ describe('resolveCodeDbFiles', () => {
     expect((merged.codes as { code: string }[]).map((entry) => entry.code)).toEqual(['G0', 'G98']);
   });
 
+  it('5h-06: drops a parent template the child removes by id, also for a grandchild, and keeps its own', () => {
+    const template = (id: string, label = id) => ({ id, label, group: 'Drilling', body: 'G80' });
+    const files = {
+      parent: { ...PARENT, templates: [template('drill'), template('bore'), template('tap')] },
+      kid: { dialect: 'kid', version: 1, extends: 'parent', removeTemplates: ['drill', 'bore', 'other', 5], codes: [], templates: [template('bore', 'Own')] },
+      grandkid: { dialect: 'grandkid', version: 1, extends: 'kid', codes: [] },
+    };
+    const merged = resolveCodeDbFiles(files);
+    const seen = (db: string) => (merged[db].templates as { id: string; label: string }[]).map((t) => `${t.id}: ${t.label}`);
+    expect(seen('parent')).toEqual(['drill: drill', 'bore: bore', 'tap: tap']);
+    expect(seen('kid')).toEqual(['tap: tap', 'bore: Own']);
+    expect(seen('grandkid')).toEqual(['tap: tap', 'bore: Own']);
+    // The code list is another list, and the merged file has neither.
+    expect((merged.kid.codes as { code: string }[]).map((entry) => entry.code)).toEqual(['G0', 'G81', 'G98']);
+    expect(merged.kid.removeTemplates).toBeUndefined();
+  });
+
   it('overrides an address by letter and keeps the rest', () => {
     const files = {
       parent: PARENT,

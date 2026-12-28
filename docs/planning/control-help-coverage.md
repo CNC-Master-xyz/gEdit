@@ -25,26 +25,26 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 
 | Control | Code entries | of them new | Cycles (with a form) | Templates before | Templates now |
 |---|---|---|---|---|---|
-| Fanuc machining centre | 173 | 14 | 15 (14) | 10 | 20 |
-| Haas milling | 285 | 148 | 34 (32) | 0 | 35 of its own |
+| Fanuc machining centre | 204 | 45 | 15 (14) | 10 | 29 |
+| Haas milling | 285 | 149 | 34 (32) | 0 | 35 of its own |
 | Mazak EIA/ISO milling | 225 | 126 | 22 (21) | 0 | 38 of its own |
-| Brother CNC-C00 milling | 325 | 275 | 43 (42) | 0 | 29 of its own |
-| Fanuc lathe, system A | 175 | 6 | 19 (17) | 8 | 15 |
-| Fanuc lathe, system B | 177 | 4 | 19 (17) | 2 of its own | 6 of its own |
-| Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 13 of its own |
-| Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
+| Brother CNC-C00 milling | 325 | 276 | 43 (42) | 0 | 29 of its own |
+| Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
+| Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
+| Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
+| Heidenhain Klartext | 164 | 11 | 45 (37) | 10 | 29 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (67) | 0 | 0 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 0 |
 | Okuma OSP lathe | 211 | 33 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 613 | 613 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **2145** | | **50** | **257** |
+| **Together** | | **2182** | | **50** | **290** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
 inherit the mill set's codes, so their code counts include them (Haas, Mazak and Brother too: "of them
 new" counts the entries of their own files, those that replace a Fanuc entry included); system B uses the system A
-templates except the six it writes differently.
+templates except the fourteen it writes differently.
 
 How the round was done: one author per code file wrote the content from the manuals, a second
 reader who had not written it read every new template and entry against the manual pages, and
@@ -60,35 +60,40 @@ B-64484EN-2), 30i-A (B-63944GE-2), and the 16i/18i/21i manuals for cross-checks.
 | Family | Code entry | Template |
 |---|---|---|
 | Drilling `G81`, `G82`, `G83`, `G73` | yes | yes |
-| Rigid tapping `G84`, left-hand `G74` | yes | yes (`G74` new) |
+| Rigid tapping `G84`, left-hand `G74`, both with a peck depth `Q` | yes | yes (`G74` new) |
 | Boring `G85`, `G86`, `G89`, fine boring `G76` | yes | yes (`G86`, `G89`, `G76` new) |
-| Back boring `G87`, boring with manual retract `G88` | yes | no |
+| Back boring `G87`, boring with manual retract `G88` | yes | `G87` (new); not `G88`, whose retract is made by hand |
 | Work offsets `G54`–`G59`, `G54.1` | yes | in the program start |
 | Work offset by program `G10 L2`, `G10 L20` | yes | yes (new) |
-| Tool offsets by program `G10 L10`–`L13` | yes | no |
+| Tool offsets by program `G10 L10`–`L13` | yes | yes (new) |
 | Local zero point `G52` | yes | yes (new) |
 | Rotation `G68`/`G69` | yes | yes (new) |
-| Scaling and mirror `G51`, `G51.1` | yes | no |
+| Mirror `G51.1`/`G50.1` | yes | yes (new) |
+| Scaling `G51`/`G50` | yes | no: a machine setting decides whether 1000 or 100000 is full size, and whether `P` or `I`, `J`, `K` count |
 | Tilted working plane `G68.2` with `G53.1` | yes | yes (new; the angle form only) |
-| Tilted plane `G68.3`, `G68.4`, tool centre point control `G43.4`, `G43.5` | yes | no |
-| Look-ahead and smoothing `G5.1`, `G8`; exact stop `G9`, `G61`–`G64` | yes (`G8` new) | no |
-| Subprograms `M98`, `M99`, `M198` | yes | the call (new) |
-| Macro calls `G65`–`G67`, interrupt macro `M96`/`M97` | yes (`M96`/`M97` new) | no |
+| Tool centre point control `G43.4` | yes | yes (new, 30i and 31i) |
+| Tilted plane `G68.3`, `G68.4`, tool direction by vector `G43.5` | yes | no: hardly written by hand |
+| Look-ahead `G5.1 Q1` | yes | yes (new) |
+| Smoothing `G5.1`, `G8`; exact stop `G9`, `G61`–`G64` | yes (`G8` new) | no: single codes, the hover text is enough |
+| Subprograms `M98`, `M99`, `M198` | yes | the call and the frame (new) |
+| Macro calls `G65`–`G67`, interrupt macro `M96`/`M97` | yes (`M96`/`M97` new) | `G65` (new) |
 | Skip `G31`, protected area `G22`/`G23`, set-up error `G54.4`, `G53.2`, `G4.1`, `G11` | yes (new) | no |
-| Polar and cylindrical interpolation `G12.1`, `G7.1`, polar command `G16` | yes | no |
-| Grinding, gear and spiral functions | no | no |
+| Cylindrical interpolation `G7.1`, hole circle by polar command `G16` | yes | yes (new) |
+| Polar interpolation `G12.1` | yes | no: a mill hardly uses it, and the 0i-F Plus milling control does not have it |
+| Reference point check `G27`, tool measuring `G37`, moves with the offset `G45`–`G48`, positioning from one side `G60` | yes (new) | no: set-up functions or old programs, the hover text is enough |
+| Curves `G2.1`–`G2.4`, tool square to the path `G41.1`, figure copy `G72.1`/`G72.2` | yes (new) | no: options, written by CAM or once per machine |
+| Grinding `G75`, `G77`–`G79`, `G81.1`, `G160`/`G161`; gear box `G81.4`, `G81.5` | yes (new) | no: options of special machines |
 
-Gaps, most useful first: templates for look-ahead on and off (`G5.1 Q1`), tool centre point
-control (`G43.4` … `G49`), a hole circle by polar command (`G16`), a macro call (`G65`) and a
-subprogram frame; code entries for `G27`, `G60`, `G37`, `G45`–`G48`; the peck form of `G74` (its
-`Q`).
+Gaps: the slot by circling, `G12.4`/`G13.4`, is waiting for a manual: the page that shows its
+words is a picture that cannot be read (B-64484EN-2 p.36-38), so the commands go on reporting it
+as unknown.
 
 ## Haas milling
 
 Sources: the Haas VF series operating manual (96-0107, German, 2006), of which only pages 161
 to 192 and 206 to 211 are text in the knowledge base, and the training booklet for machining
 centres ([the syntax note](syntax/syntax-haas.md)). The dialect is a child of the Fanuc mill:
-115 new entries, 33 replaced, 3 removed. Everything is review pending; nothing was tried on a
+115 new entries, 33 replaced, 29 removed. Everything is review pending; nothing was tried on a
 control or on real output. The lathes and the newer control generation are not covered.
 
 Gaps: `G35`, `G36`, `G37`, `G136`, `G141`, `G143` and `G153` have a group and a short meaning
@@ -100,7 +105,7 @@ below `G154` rests on the booklet alone; Expand Drilling Cycles writes out `G73`
 
 Sources: the programming manuals for Fusion 640M, Matrix, Matrix 2 and SmoothG
 ([the syntax note](syntax/syntax-mazak.md)). The dialect is a child of the Fanuc mill: 67 new
-entries, 59 replaced, 15 removed. Everything is review pending; nothing was tried on a control
+entries, 59 replaced, 28 removed. Everything is review pending; nothing was tried on a control
 or on real output. Mazatrol and turning are not covered.
 
 Gaps: codes named but not described in the manuals (`G10.1`, `G61.4`, `G2.2`, `G3.2`), the
@@ -111,18 +116,20 @@ a cycle, the text sends the reader to the figure; no cycle is written out.
 
 Source: the EIA/ISO programming manual of the Matrix control, H740PB0031E ([the
 paper](syntax/mazak-integrex.md)). The dialect is a child of the Fanuc lathe: 65 new entries, 67
-replaced, 51 removed, 13 templates of its own. Everything is review pending; nothing was tried on a
+replaced, 70 removed, 19 templates of its own. Everything is review pending; nothing was tried on a
 control or on a real program.
 
 Gaps: the M code list of the machine; codes that the G list names and no page describes (`G41.2`,
-`G42.2`, `G43.4`, `G43.5`, `G10.1`); no cycle is written out.
+`G42.2`, `G43.4`, `G43.5`, `G10.1`); no cycle is written out. The template for a
+contour on a cylinder (`G7.1`) is not offered: the manual sets `G18` in milling mode in its example
+(p.97) and gives an alarm for it in the chapter of the planes (p.73).
 
 ## Brother milling
 
 Sources: the CNC-C00 programming manual of the S500X1 and S700X1 (English 2012, German 2014),
 with the operation manuals and the older CNC-A00 and B00 papers for single points ([the syntax
-note](syntax/syntax-brother.md)). The dialect is a child of the Fanuc mill: 204 new entries, 71
-replaced, 52 removed, 29 templates of its own. Everything is review pending; nothing was tried on
+note](syntax/syntax-brother.md)). The dialect is a child of the Fanuc mill: 204 new entries, 72
+replaced, 79 removed, 29 templates of its own. Everything is review pending; nothing was tried on
 a control or on output of a CAM system.
 
 Gaps: the A00 and B00 controls only as far as their mostly unreadable manuals agree; no
@@ -141,23 +148,38 @@ parameters.
 | Roughing and finishing `G71`, `G72`, `G73`, `G70` | yes | yes (`G72`, `G73` new) |
 | Grooving `G75`, face grooving or drilling `G74` | yes | yes (`G74` new) |
 | Threading `G76`; pass by pass `G92` (system B: `G78`) | yes | yes (pass by pass new, both systems) |
-| Single passes `G90`/`G94` (B: `G77`/`G79`), `G32`, `G34` | yes | no |
+| Single passes `G90`/`G94` (B: `G77`/`G79`) | yes | yes (new, both systems) |
+| One threading pass `G32` (B: `G33`), with the start angle `Q` | yes | yes (new, both systems) |
+| Thread with a changing lead `G34` | yes | no: rare |
 | Drilling on the face `G83`, on the side `G87` | yes | yes (`G87` new, both systems) |
-| Pecking with a fixed retract `G83.5`, `G83.6`, `G87.5`, `G87.6` | yes (new) | no |
-| Rigid tapping on the face `G84`, on the side `G88` | yes | the face (new, both systems) |
-| Boring `G85`, `G89` | yes | no |
+| Pecking with a fixed retract `G83.5`, `G83.6`, `G87.5`, `G87.6` | yes (new) | a choice in the two drilling templates (new) |
+| Rigid tapping on the face `G84`, on the side `G88`, both with a peck depth `Q` | yes | yes (new, both systems) |
+| Boring `G85`, `G89` | yes | yes (new, both systems) |
 | Speed limit and modes `G50 S`, `G96`, `G97`, `G98`/`G99` (B: `G92 S`, `G94`/`G95`) | yes | in the tool start |
 | Spindle speed check `G25`/`G26`, polygon turning `G50.2`/`G51.2`, `G28.2`, `G30.2` | yes (new) | no |
-| Subprograms `M98`, `M99` | yes | the call (new) |
-| Polar and cylindrical interpolation | yes | no |
-| Circular threading `G35`/`G36`, tool measuring `G37`, spindle indexing `G96.1`–`G96.4` | no | no |
+| Subprograms `M98`, `M99`, macro call `G65` | yes | the call, the frame and the macro call (new) |
+| Polar interpolation `G12.1`, contour on a cylinder `G7.1` | yes | yes (new, both systems) |
+| Tool measuring `G36`, `G37` (`G37.1`, `G37.2`) | yes (new) | no: it needs the sensor and parameters of the builder |
+| Circular threading `G35`; `G36` as a thread by parameter 3405 | only the second meaning of `G36` | no: rare |
+| Spindle indexing `G96.1`–`G96.4` | no | no: machines with a servo spindle only |
 
 System B differs where a cycle code is renumbered or a position is read differently; the system
 B set has its own version of every template where that matters (program start, tool start,
-threading pass by pass, face drilling, face tapping, side drilling).
+single passes, threading, drilling, tapping, boring, polar and cylindrical interpolation).
 
-Gaps: side tapping (`G88`), polar interpolation (`G12.1`), the single passes `G90`/`G94`, the
-hole position and clamp words of the drilling entries, the start angle `Q` of `G32`.
+Left open on purpose: `G35` and `G96.1` to `G96.4` have no entry, so the commands go on refusing a
+block with one of them as an unknown code. Nothing in the code data says "an arc that is a thread" or
+"an angle of the spindle", and with an entry Extents would leave out the bulge of the arc, and
+Translate and Mirror would take the angle without a word. The milling codes `G2.1`, `G3.1`, `G45` to
+`G48`, `G160` and `G161` are in neither list of lathe codes (B-64694EN-1 p.27-30, B-64484EN p.68-71)
+and are removed here. The figure copy `G72.1` and `G72.2` is there: only the G code lists of the
+lathe manuals leave it out (B-64484EN p.71, B-64484EN-1 p.417, B-64694EN-1 p.368). `G27`, `G60` and
+`G81.1` are lathe codes but stay unknown to the lathe: with the entry of the mill, Mirror for the
+counter spindle would leave their positions without a note.
+
+Waiting for a manual: whether a line with only a comment between two single passes (`G90`, `G94`)
+runs the pass once more. No page says so (B-64694EN-1 p.51-52 names blocks without a position), so the
+templates tell the reader to write nothing there.
 
 ## Heidenhain Klartext
 

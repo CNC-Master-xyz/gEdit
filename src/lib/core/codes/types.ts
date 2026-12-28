@@ -849,7 +849,10 @@ export interface CodeEntry {
    * frames of its `group` once all of them are zero. A word the block does not write keeps
    * its earlier value (the TNC manual: an angle that is not programmed stays unchanged), and
    * a value that is not a plain number (`SPB+Q5`) counts as not zero, so a frame stays open
-   * when in doubt. Read by the modal interpreter (the Rust crate's `modal.rs`).
+   * when in doubt. A code that stands in a block of its own (`alone`) opens the frame also when
+   * its block writes none of the words (`G7.1 H20.`, `G7.1`): no other block gives them, and only
+   * a written 0 closes it; not so with `frameWithoutValues: 'close'`. Read by the modal
+   * interpreter (`nc/modal.ts` and the Rust crate's `modal.rs`).
    */
   frameZeroWords?: string[];
   /**
@@ -1053,7 +1056,7 @@ export interface CodeEntry {
  * the files themselves are read as untyped JSON).
  *
  * A file may name a parent dialect with `extends` and list parent codes it does not have in
- * `remove`. The child's entries **replace** the parent's by normalized code — the whole entry,
+ * `remove`, and parent templates in `removeTemplates` by id. The child's entries **replace** the parent's by normalized code — the whole entry,
  * not a field merge, because a reviewer has to be able to read one entry and know what it says.
  * Addresses override by letter, and aliases are re-checked after the merge.
  */

@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "fanuc",
+  "profile": "fanuc-gcode",
+  "template": "hole-circle",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G52 X50. Y40.\nN120 G17 G90 G16\nN130 G98 G81 X30. Y0. Z-18. R2. F150.\nN140 Y60.\nN150 Y120.\nN160 Y180.\nN170 Y240.\nN180 Y300.\nN190 G15 G80\nN200 G52 X0. Y0."
+}

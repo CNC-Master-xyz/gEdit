@@ -1,0 +1,20 @@
+{
+  "$format": 1,
+  "codes": "fanuc",
+  "profile": "fanuc-gcode",
+  "template": "subprogram",
+  "values": {
+    "prog": "45"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "O0045 (SUBPROGRAM)\nN110 (MOVES OF THE SUBPROGRAM)\nN120 M99"
+}

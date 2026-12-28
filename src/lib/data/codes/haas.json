@@ -5,7 +5,40 @@
   "remove": [
     "G7.1",
     "G12.1",
-    "G13.1"
+    "G13.1",
+    "G27",
+    "G45",
+    "G46",
+    "G48",
+    "G2.1",
+    "G3.1",
+    "G2.2",
+    "G3.2",
+    "G2.3",
+    "G3.3",
+    "G2.4",
+    "G3.4",
+    "G40.1",
+    "G41.1",
+    "G42.1",
+    "G72.1",
+    "G72.2",
+    "G75",
+    "G78",
+    "G79",
+    "G80.4",
+    "G80.5",
+    "G81.1",
+    "G81.4",
+    "G81.5",
+    "G160"
+  ],
+  "removeTemplates": [
+    "look-ahead",
+    "tool-offset",
+    "tool-tip-rotary",
+    "cylindrical",
+    "macro-call"
   ],
   "addresses": {
     "M": {
@@ -444,6 +477,15 @@
           "position": "none"
         }
       ]
+    },
+    {
+      "code": "G49",
+      "group": "lengthComp",
+      "modal": true,
+      "sets": { "tcp": "off", "lengthComp": "off" },
+      "review": "pending",
+      "label": "Cancel tool length offset",
+      "description": "Drops the active tool length offset. M30 at the end of the program drops it too. It also ends tool centre point control (G43.4, G43.5) on a control that has it. It is part of the usual safe-start block."
     },
     {
       "code": "G50",
