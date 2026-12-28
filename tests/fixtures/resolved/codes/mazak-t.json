@@ -1024,6 +1024,7 @@
       "wordsAreData": true
     },
     {
+      "argumentsBehind": true,
       "call": true,
       "code": "G66.1",
       "description": "Runs the macro program in every following block until G67. P gives its number; its name in angle brackets may stand in place of P. The other words of the block are its arguments, not moves, feeds or speeds of this program.",
