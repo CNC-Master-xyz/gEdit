@@ -60,6 +60,8 @@ export function calculatorRig(o: RigOptions) {
     cursor: { line: 1, column: 1, selectedChars: 0, selections: 1 } as CursorInfo,
     selection: null as SelectionRange | null,
     statuses: [] as string[],
+    /** The messages said as warnings. */
+    warnings: [] as string[],
     reveals: [] as { docId: string; line: number }[],
     frames: [] as (() => void)[],
     listeners: { cursors, contents },
@@ -127,7 +129,12 @@ export function calculatorRig(o: RigOptions) {
       rig.edited();
       return result;
     },
-    status: { show: (text: string) => void rig.statuses.push(text) },
+    status: {
+      show: (text: string, o?: { warning?: boolean }) => {
+        rig.statuses.push(text);
+        if (o?.warning === true) rig.warnings.push(text);
+      },
+    },
     contextDeps(): CalculatorContextDeps {
       return {
         docs: rig.docs,

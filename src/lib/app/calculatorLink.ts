@@ -170,7 +170,7 @@ export function createCalculatorLink(deps: CalculatorLinkDeps): CalculatorLinkSe
     deps.showCalculator({ page: true });
     const left = why.map(text);
     if (emptied.length > 0) left.push(deps.t('calculatorLink.stateEmptied', { fields: labels(emptied) }));
-    if (left.length > 0) deps.status.show(left.join(' '), { error: true });
+    if (left.length > 0) deps.status.show(left.join(' '), { warning: true });
     return OK;
   }
 

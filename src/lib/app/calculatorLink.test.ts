@@ -240,7 +240,10 @@ describe('Use State at Cursor at a second block', () => {
     const use = (line: number) => {
       x.rig.moveTo(line);
       x.rig.statuses.length = 0;
+      x.rig.warnings.length = 0;
       expect(real.link.useState()).toEqual({ ok: true });
+      // What was left out of a filled card is a warning, not an error (5f-14).
+      expect(x.rig.warnings).toEqual(x.rig.statuses);
       return { values: get(real.cards.session).values, said: x.rig.statuses.join('|') };
     };
     return { ...real, use };

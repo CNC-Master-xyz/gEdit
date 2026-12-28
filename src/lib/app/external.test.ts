@@ -54,7 +54,7 @@ interface Harness {
   docs: DocumentStore;
   service: ExternalChangeService & ExternalChangeInternals;
   disk: Map<string, Disk>;
-  messages: { text: string; error: boolean }[];
+  messages: { text: string; error: boolean; warning?: boolean }[];
   reloaded: DocId[];
   stats: number;
   reads: number;
@@ -66,7 +66,7 @@ interface Harness {
 function harness(over: Partial<ExternalChangeDeps> = {}): Harness {
   const docs = createDocumentStore({ caseInsensitivePaths: false });
   const disk = new Map<string, Disk>();
-  const messages: { text: string; error: boolean }[] = [];
+  const messages: { text: string; error: boolean; warning?: boolean }[] = [];
   const reloaded: DocId[] = [];
   let onFocus: () => void = () => {};
 

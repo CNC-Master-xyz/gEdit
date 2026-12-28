@@ -14,7 +14,7 @@ const def = (id: string, keys?: CommandDef['keys']): CommandDef => ({ id, title:
 function setup(file: Partial<KeybindingsLoad> = {}, over: Partial<UserKeysDeps> = {}) {
   const applied: UserBindings[] = [];
   const saved: Record<string, unknown>[] = [];
-  const shown: { text: string; error: boolean; detail?: string }[] = [];
+  const shown: { text: string; error: boolean; warning?: boolean; detail?: string }[] = [];
   const deps: UserKeysDeps = {
     load: async () => ({ keybindings: {}, error: null, readOnly: false, ...file }),
     save: async (f) => {
@@ -49,6 +49,7 @@ describe('load', () => {
     expect(shown).toHaveLength(1);
     expect(shown[0].text).toBe('1 entry in the key file was ignored. It stays in the file unless you change that command.');
     expect(shown[0].detail).toContain('bindings.file');
+    expect(shown[0]).toMatchObject({ error: false, warning: true }); // 5f-14
   });
 
   it('a file from a newer gEdit is read, applied and not written', async () => {
@@ -56,6 +57,7 @@ describe('load', () => {
     await service.load();
     expect(applied).toEqual([{ misc: 'Mod+K' }]);
     expect(shown[0].text).toContain('newer gEdit');
+    expect(shown[0]).toMatchObject({ error: false, warning: true }); // 5f-14
     await expect(service.setKey('misc', 'Mod+J')).resolves.toBe(false);
     expect(saved).toEqual([]);
     expect(applied).toHaveLength(1);
@@ -143,6 +145,7 @@ describe('edits', () => {
     await expect(service.setKey('misc', 'Mod+S')).resolves.toBe(true);
     expect(saved).toHaveLength(1);
     expect(shown.at(-1)?.text).toMatch(/^Saved\. 1 key is used twice/);
+    expect(shown.at(-1)).toMatchObject({ error: false, warning: true }); // 5f-14
   });
 
   it('a clean save is quiet', async () => {

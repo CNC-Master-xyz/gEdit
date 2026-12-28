@@ -52,7 +52,7 @@ const fake = vi.hoisted(() => {
 
 vi.mock('$lib/app/status', () => ({
   status: {
-    show: (text: string, o?: { error?: boolean; detail?: string }) =>
+    show: (text: string, o?: { error?: boolean; warning?: boolean; detail?: string }) =>
       fake.shown.push({ text, error: o?.error === true, ...(o?.warning === true ? { warning: true } : {}), ...(o?.detail === undefined ? {} : { detail: o.detail }) }),
   },
 }));

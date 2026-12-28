@@ -236,12 +236,12 @@ function createFakeDialogs(): FakeDialogs {
 }
 
 interface FakeStatus extends StatusService {
-  messages: { text: string; error: boolean }[];
+  messages: { text: string; error: boolean; warning?: boolean }[];
   last(): string;
 }
 
 function createFakeStatus(): FakeStatus {
-  const messages: { text: string; error: boolean }[] = [];
+  const messages: { text: string; error: boolean; warning?: boolean }[] = [];
   return {
     messages,
     last: () => messages[messages.length - 1]?.text ?? '',
