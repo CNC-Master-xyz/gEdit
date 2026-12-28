@@ -9,9 +9,11 @@
 //! its lines, any other call leaves every axis not known. What the walk is for (the ranges
 //! of Extents, the segments of the Backplot) stays with the consumer.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
+use crate::brother_blocks::{self, Pattern};
 use crate::code_entry::{CodeEntries, CodeEntry};
 use crate::cycles::{self, CycleRefusal, Hole, PeckValues};
 use crate::decimal::Decimal;
@@ -91,6 +93,8 @@ pub struct PathWalker<'a> {
     programs: HashMap<String, Option<(i64, i64)>>,
     /// The offset code that waits for its number on a continuation line.
     unnumbered: Option<Unnumbered>,
+    /// The program is for the control of [`brother_blocks`].
+    brother: bool,
 }
 
 impl<'a> PathWalker<'a> {
@@ -120,8 +124,30 @@ impl<'a> PathWalker<'a> {
             document: HashMap::new(),
             programs: HashMap::new(),
             unnumbered: None,
+            brother: brother_blocks::applies(profile),
             tracker,
         }
+    }
+
+    /// The holes of a line that writes a hole pattern under a drilling cycle (Brother `G36` to
+    /// `G39`), as lines to walk in its place; `None` for any other line, and where a value or the
+    /// place it starts from is not known. After the last line of a pattern that is not `ordered`
+    /// the consumer calls [`PathWalker::lose_position`].
+    pub fn pattern(&mut self, text: &str, state: Option<LineState>) -> Option<Pattern> {
+        if !self.brother || !self.holes_on || !text.contains('3') {
+            return None;
+        }
+        let (tokens, _) = lex::tokenize_line(text, self.cp, state);
+        if !brother_blocks::is_pattern(&tokens, &self.tracker) {
+            return None;
+        }
+        brother_blocks::pattern_of(&tokens, &mut self.tracker)
+    }
+
+    /// Where the pattern on line `number` leaves the tool is not known.
+    pub fn lose_position(&mut self, number: i64) {
+        self.tracker
+            .forget_all(&format!("hole pattern (line {})", number));
     }
 
     /// One line: the tracker's step and, on a milling program, the holes of a drilling
@@ -134,7 +160,12 @@ impl<'a> PathWalker<'a> {
         state: Option<LineState>,
         record: bool,
     ) -> Walked<'a> {
-        let (state, step) = self.tracker.line(text, number, state, record);
+        let text = if self.brother {
+            brother_blocks::without_call_axes(text, self.cp, state)
+        } else {
+            Cow::Borrowed(text)
+        };
+        let (state, step) = self.tracker.line(&text, number, state, record);
         let (holes, refusals) = if self.holes_on {
             cycles::holes_of(&step, &mut self.tracker, &self.pecks, self.context)
         } else {

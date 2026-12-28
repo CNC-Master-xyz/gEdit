@@ -67,6 +67,16 @@ export default {
   /** T227: the expression ran past its time budget in the background reader and was stopped; nothing was found or changed. */
   errorRegexSlow: 'The regular expression took longer than {seconds} seconds and was stopped. Nothing was found or changed. Make it simpler: avoid a repeat inside a repeat, such as (a+)+.',
 
+  /** 5f-09: the engine answered "no match" because it gave up, so Replace All changes nothing. */
+  errorRegexGaveUp: 'The regular expression needs too many steps on line {line}, and the search gave up there. Nothing was changed. Make it simpler: avoid a repeat inside a repeat, such as (a+)+.',
+  /** 5f-09: Find All where the engine gave up: the list is not complete. */
+  titleAtLeast_one: 'At least 1 hit for {query}',
+  titleAtLeast_other: 'At least {count} hits for {query}',
+  titleIncomplete: '{query}: not searched completely',
+  gaveUp: 'The search gave up on line {line}: the regular expression needs too many steps there, so hits can be missing.',
+  gaveUpIn: 'The search gave up on line {line} of {document}: the regular expression needs too many steps there, so hits can be missing.',
+  foundIncomplete: 'Find All is not complete: the search gave up on a line.',
+
   // Find Whole Address
   wholeAddressTitle: 'Find Whole Address',
   wholeAddressNeedsValue: '"{query}" is a condition. The editor\'s find takes an address, or an address with a number: G, G1, T1, S12000.',

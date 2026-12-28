@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ChannelSet } from '$lib/core/channels/types';
-import { patternStoppedProblem } from '$lib/core/channels/marks';
+import { patternGaveUpProblem, patternStoppedProblem } from '$lib/core/channels/marks';
 import { channelStatusView } from './channelStatusView';
 
 const none = (problems: ChannelSet['problems']): ChannelSet => ({ layout: 'none', self: null, members: [], missing: [], outside: [], marks: [], problems, truncated: false });
@@ -17,6 +17,12 @@ describe('channelStatusView with a stopped pattern', () => {
     expect(shown?.slow).toBe(true);
     expect(shown?.tooltip).toContain('(a+)+$');
     expect(shown?.tooltip).toContain('2 seconds');
+  });
+
+  it('does the same for a pattern the engine gave up on (5f-09)', () => {
+    const shown = view(none([patternGaveUpProblem('sectionStart', '(a+)+$', 12)]));
+    expect(shown?.label).toBe('Channels: pattern stopped');
+    expect(shown?.tooltip).toContain('line 12');
   });
 
   it('still hides the item for a program without channels', () => {

@@ -185,6 +185,13 @@ const DETAILED: [&str; 14] = [
     "selection-inside",
 ];
 
+/// The profiles whose manual says what a block skip `/` does to a block that writes only a
+/// position ([`Writer::hole_can_be_skipped`]): everything from the mark on is ignored, by the
+/// state of the switch when the control reads the block. Fanuc 16/18-MB B-63534EN-02, p. 201 and
+/// 202; Brother S500X1/S700X1 programming, p. 19; Sinumerik 840D sl NC programming, 2019, p. 52
+/// and 53, and for `MCALL` job planning, 2013, p. 190 and 191. No page of Haas says it.
+const SKIP_PROFILES: [&str; 3] = ["fanuc-gcode", "brother", "sinumerik-mill"];
+
 /// The place of a reason in the order of [`cycles::REASONS`], then the run's own.
 fn reason_place(reason: &str) -> Option<usize> {
     if let Some(place) = cycles::reason_place(reason) {
@@ -283,6 +290,17 @@ fn stores_only(read: &CycleRead, holes: &[Hole]) -> bool {
     read.form == "word" && holes.is_empty() && read.words.contains_key("repeat")
 }
 
+/// The hole stands elsewhere on `axis` when the program comes to the block of `step` another way:
+/// past a block that can be skipped, or by a jump. A position the block writes itself holds on
+/// every way.
+fn place_varies(step: &Step, axis: &str) -> bool {
+    let written = step
+        .reads
+        .iter()
+        .any(|read| read.axis == axis && read.incremental == Some(false) && read.value.is_some());
+    step.unsure.contains(axis) && !written
+}
+
 fn significant(token: &Token) -> bool {
     !matches!(
         token.kind,
@@ -373,6 +391,16 @@ struct Writer<'a> {
     /// repeat count as written.
     kept_data: Vec<(usize, String)>,
     cycle_kept: Option<usize>,
+    /// The lines the kept cycle was read from: the earliest line with one of its values or its
+    /// code, and the line of the feed in force.
+    kept_from: (i64, Option<i64>),
+    /// The cycle the control runs at this place of the written program, with the line it was
+    /// started on: one from above the selection, or one a block left as written stores (`K0`).
+    /// A hole written out ends it.
+    cycle_on: Option<(String, i64)>,
+    /// The line that started the cycle in force, while the tool stands where a hole of it was
+    /// written out and nothing but a stop or a coolant code came since.
+    over_hole: Option<i64>,
     numbering_step: Json,
     renumbers: bool,
     before_motion: Option<String>,
@@ -464,6 +492,9 @@ impl<'a> Writer<'a> {
             definitions: Vec::new(),
             kept_data: Vec::new(),
             cycle_kept: None,
+            kept_from: (0, None),
+            cycle_on: None,
+            over_hole: None,
             numbering_step: numbering.get("step").clone(),
             renumbers,
             before_motion: None,
@@ -501,6 +532,7 @@ impl<'a> Writer<'a> {
             self.follow(&step);
             self.leave(&step);
         }
+        self.cycle_on = self.cycle_in_force();
         for (index, text) in lines.iter().enumerate() {
             let number = base_line + index as i64;
             // What the input has in force when the line starts (a block skipped by `/` leaves it).
@@ -540,7 +572,7 @@ impl<'a> Writer<'a> {
                 match read {
                     None => self.refuse_at(li, "no-schema", ""),
                     Some(read) => {
-                        if skips(&step) {
+                        if skips(&step) && !self.hole_can_be_skipped(&step, &read, &holes) {
                             // The moves written for the cycle would not carry the `/`.
                             self.refuse_at(li, "block-skip", "");
                             self.follow(&step);
@@ -562,11 +594,16 @@ impl<'a> Writer<'a> {
                     // the cycle the written moves were worked out from.
                     self.refuse_at(li, "block-skip", "");
                 }
+                let stands = |code: &str| ["M0", "M1", "M7", "M8", "M9"].contains(&code);
+                if !step.moves.is_empty() || !step.entries.iter().all(|(_, code, _)| stands(code)) {
+                    self.over_hole = None;
+                }
                 self.keep(li, &step);
             }
             if self.tracker.interp.active_cycle().is_none() {
                 // The input ends the cycle here (`G80`, a motion code), and the control with it.
                 self.cycle_kept = None;
+                self.cycle_on = None;
             }
             if end_pgm {
                 // Nothing after the end of a program needs what a cycle left.
@@ -593,6 +630,12 @@ impl<'a> Writer<'a> {
             cycles::holes_of(&step, &mut self.tracker, &pecks, self.context);
             self.leave(&step);
         }
+    }
+
+    /// The cycle in force in the program as it was read.
+    fn cycle_in_force(&self) -> Option<(String, i64)> {
+        let active = self.tracker.interp.active_cycle_at();
+        active.map(|cycle| (cycle.code.clone(), cycle.line))
     }
 
     /// A block further down goes back to the line `number`, which is read next.
@@ -635,6 +678,7 @@ impl<'a> Writer<'a> {
     /// written moves carry theirs.
     fn leave(&mut self, step: &Step<'a>) {
         if geom::forget_after_call(step, &mut self.tracker) {
+            self.over_hole = None;
             self.forget_modes();
         }
         if self.tracker.interp.block_flags().tool_change {
@@ -674,6 +718,79 @@ impl<'a> Writer<'a> {
             retract: convert(pecks.retract.as_ref(), Some(units), &block),
             clearance: convert(pecks.clearance.as_ref(), Some(units), &block),
         }
+    }
+
+    /// A block with a skip mark `/` that writes only the position of one more hole can be written
+    /// out: with the switch on or off, and with the switch turned at any line between them, the
+    /// tool ends at the return level under the same modes.
+    ///
+    /// The lines get the mark, the last one, the move up to the return level, does not: turned on
+    /// in the hole, the switch would take the way out away, and the next hole would be reached
+    /// sideways through the part. With the hole skipped that line moves nothing, because the tool
+    /// stands there already. So all of this has to hold:
+    /// * a hole of the same cycle was written out before, and the tool stands over it, at the
+    ///   return level, with the rapid code and the cycle's feed in force;
+    /// * the block writes X or Y as positions and nothing else;
+    /// * levels are written as positions: under `G91` the last line would move up once more;
+    /// * the hole is one feed move down, a dwell at most, and a rapid up. A peck cycle goes down
+    ///   at rapid between its pecks: with the switch turned on and off again in the hole, that
+    ///   rapid went into a hole that is not drilled. `G85` and `G89` come up at the feed, and
+    ///   `G86` has to start the spindle again.
+    fn hole_can_be_skipped(&self, step: &Step<'a>, read: &CycleRead, holes: &[Hole]) -> bool {
+        let id = self.tracker.profile.get("id");
+        if !id.as_str().is_some_and(|id| SKIP_PROFILES.contains(&id)) || skip_mark(step).is_none() {
+            return false;
+        }
+        let started = self
+            .tracker
+            .interp
+            .active_cycle_at()
+            .map(|cycle| cycle.line);
+        if started.is_none() || self.over_hole != started || self.cycle_kept.is_some() {
+            return false;
+        }
+        let axis = |name: &str| ["X", "Y"].contains(&name);
+        let words = step.tokens.iter().all(|token| match token.kind {
+            Kind::Whitespace | Kind::BlockNumber | Kind::Skip | Kind::Comment => true,
+            Kind::Word => axis(&token.address.as_deref().unwrap_or("").to_uppercase()),
+            _ => false,
+        });
+        let positions = !step.reads.is_empty()
+            && step.reads.iter().all(|read| {
+                axis(&read.axis) && read.value.is_some() && read.incremental != Some(true)
+            });
+        if !words
+            || !positions
+            || step.unsure.contains("Z")
+            || read.distance.as_deref() != Some("absolute")
+        {
+            return false;
+        }
+        let rapid =
+            cycles::straight_code(&self.tracker, "rapid").map(|entry| py_str(entry.get("code")));
+        let feed = read.feed.as_deref().and_then(lex::decimal_of_text);
+        if rapid.is_none() || self.out_motion != rapid || feed.is_none() || self.out_feed != feed {
+            return false;
+        }
+        let [hole] = holes else {
+            return false;
+        };
+        let back = hole.levels.get("return");
+        if back != Some(&hole.start) || back != hole.end.get("Z") {
+            return false;
+        }
+        let mut moves = hole.moves.iter().peekable();
+        // To the hole, and down to the level the feed starts at.
+        moves.next_if(|m| m.kind == "rapid" && !m.to.contains_key("Z"));
+        moves.next_if(|m| m.kind == "rapid" && m.to.len() == 1 && m.to.contains_key("Z"));
+        let down = moves.next().is_some_and(|m| {
+            m.kind == "feed" && m.to.len() == 1 && m.to.get("Z") == hole.levels.get("depth")
+        });
+        while moves.next_if(|m| m.kind == "dwell").is_some() {}
+        let up = moves
+            .next()
+            .is_some_and(|m| m.kind == "rapid" && m.to.len() == 1 && m.to.get("Z") == back);
+        down && up && moves.next().is_none()
     }
 
     /// A line that, skipped, changes a cycle the run writes out.
@@ -838,6 +955,14 @@ impl<'a> Writer<'a> {
                 }
             }
             if gone.iter().any(|at| step.tokens[*at].kind == Kind::Call) {
+                let above = self.mcall_lines.keys().next_back().copied();
+                if let (Some(code), Some(above)) = (&self.before_cycle, above) {
+                    if !self.mcall_used.contains(&above) {
+                        // No hole was written out under the `MCALL` above, so it stays in the
+                        // program, and the control has it on when this one leaves.
+                        self.cycle_on = Some((code.clone(), above));
+                    }
+                }
                 self.mcall_lines.insert(self.lines[li].number, gone);
             }
         }
@@ -1039,8 +1164,29 @@ impl<'a> Writer<'a> {
             .get("repeat")
             .map(|token| lex::py_strip(&token.text).to_string())
             .unwrap_or_default();
+        let starts = step.entries.iter().any(|(entry, _, _)| {
+            self.tracker.entries.of(entry).sets.text("cycle") == Some("start")
+        });
+        if !starts && self.cycle_on.is_none() {
+            // `Z-20. K0` behind a hole written out: its `G0` ended the cycle, and the line would
+            // be a rapid move down to Z-20.
+            let detail = format!(
+                "{} without a cycle code, below a hole that is written out: the line would move the tool",
+                repeat
+            );
+            self.refuse_at(li, "call-form", &detail);
+            self.follow(step);
+            return;
+        }
+        self.cycle_on = self.cycle_in_force();
         self.kept_data.push((li, repeat));
         self.cycle_kept = Some(li);
+        let interp = &self.tracker.interp;
+        let start = interp.active_cycle_at().map(|cycle| cycle.line);
+        self.kept_from = (
+            start.map_or(read.first_line, |line| line.min(read.first_line)),
+            interp.feed().map(|feed| feed.line),
+        );
         self.follow(step);
     }
 
@@ -1102,9 +1248,16 @@ impl<'a> Writer<'a> {
             .own
             .iter()
             .map(|at| &step.tokens[*at])
-            .filter(|t| t.kind != Kind::Comment)
+            .filter(|t| !matches!(t.kind, Kind::Comment | Kind::Skip))
             .map(|t| lex::py_strip(&t.text).to_string())
             .collect();
+        if let (Some((code, line)), true) = (&self.cycle_on, read.keep_block) {
+            // The position stays as written, and the control would run its own cycle there too.
+            let detail = format!("{} from line {} is still on here", code, line);
+            self.refuse_at(li, "call-form", &detail);
+            self.follow(step);
+            return;
+        }
         if read.keep_block {
             let inserts = self.restore(li, step, &read.removed);
             let mut edits = removal_edits(&step.tokens, &read.removed);
@@ -1125,9 +1278,9 @@ impl<'a> Writer<'a> {
             motion: self.out_motion.clone(),
             feed: self.out_feed.clone(),
         };
-        if self.cycle_kept.is_some() {
-            // A block left as written above (`K0`) keeps the cycle in force on the control. The
-            // first move written here carries its motion code, which ends the cycle there as
+        if self.cycle_on.is_some() {
+            // A cycle from above the selection, or a block left as written (`K0`), is in force on
+            // the control. The first move written here carries its motion code, which ends the cycle there as
             // `G80` does, and its feed, so it never runs the cycle or a cleared value.
             state = OutState {
                 motion: None,
@@ -1177,6 +1330,15 @@ impl<'a> Writer<'a> {
         self.out_motion_known = self.out_motion_known || state.motion.is_some();
         self.out_motion = state.motion;
         self.out_feed = state.feed;
+        // See `hole_can_be_skipped`: every line but the last has the mark of the block.
+        let mark = skip_mark(step).unwrap_or_default();
+        let marked = |at: usize, text: String, count: usize| {
+            if at + 1 < count {
+                format!("{}{}", mark, text)
+            } else {
+                text
+            }
+        };
         // The first written block: the block number, the block's own words and the first move.
         if !read.keep_block {
             let head: Vec<String> = bn
@@ -1197,12 +1359,14 @@ impl<'a> Writer<'a> {
                 lines_of_holes[0]
                     .extend(comments.iter().map(|c| lex::py_strip(&c.text).to_string()));
             }
-            for words in &lines_of_holes {
-                written.push(join_words(words, &sep));
+            let count = lines_of_holes.len();
+            for (at, words) in lines_of_holes.iter().enumerate() {
+                written.push(marked(at, join_words(words, &sep), count));
             }
         } else {
-            for words in &lines_of_holes {
-                written.push(join_words(words, &sep));
+            let count = lines_of_holes.len();
+            for (at, words) in lines_of_holes.iter().enumerate() {
+                written.push(marked(at, join_words(words, &sep), count));
             }
         }
         let line = &mut self.lines[li];
@@ -1210,6 +1374,11 @@ impl<'a> Writer<'a> {
         line.expanded = true;
         if !lines_of_holes.is_empty() {
             self.cycle_kept = None;
+            self.cycle_on = None;
+        }
+        if !holes.is_empty() {
+            let active = self.tracker.interp.active_cycle_at();
+            self.over_hole = active.map(|cycle| cycle.line);
         }
         self.cycles += 1;
         self.holes += holes.len() as i64;
@@ -1260,6 +1429,21 @@ impl<'a> Writer<'a> {
                 match self.plane_copy(hole_move, read, &plane, step) {
                     Some(copied) => words.extend(copied),
                     None => {
+                        let absolute = read.distance.as_deref() != Some("incremental");
+                        if let Some(axis) = plane
+                            .iter()
+                            .find(|axis| absolute && place_varies(step, axis))
+                        {
+                            // The lift-off of `CYCLE86` (RPA, RPO) is a distance from the hole:
+                            // written as a position it would move the tool to the hole of the
+                            // other way, or back to it, at the bottom.
+                            let detail = format!(
+                                "{} is not the same on every way to this block, and the lift-off is written from it",
+                                axis
+                            );
+                            self.refuse_at(li, "start-unknown", &detail);
+                            return None;
+                        }
                         for axis in &plane {
                             let target = hole_move.to.get(axis)?;
                             let here = cur.get(*axis).and_then(|v| v.as_ref());
@@ -1663,6 +1847,22 @@ impl<'a> Writer<'a> {
 
     // -- the selection ------------------------------------------------------------------
 
+    /// The cycle in force is one a block left as written stores (`K0`), and the control still
+    /// has it with every value: no line written out stands behind the line that started it, or
+    /// behind a line with a value the control holds. A value another cycle code left counts too
+    /// (`P` of `G82` under a stored `G85`), because a `G82` below may use it again. The blocks below the selection then run the same cycle as before. (Fanuc 0i-F Plus
+    /// B-64694EN-2, p. 39-41: `K0` stores the data and drills no hole, and the data stays until
+    /// `G80` or a code of group 01.)
+    fn stored_cycle_stays(&self) -> bool {
+        let (from, feed) = self.kept_from;
+        let from = cycles::held_lines(&self.tracker).fold(from, i64::min);
+        self.cycle_kept.is_some()
+            && !self
+                .lines
+                .iter()
+                .any(|line| line.expanded && (line.number >= from || Some(line.number) == feed))
+    }
+
     /// A modal cycle still in force at the selection's end (its blocks below would not be
     /// written out), a mode to restore below it, a renumbering past it.
     fn selection_end(&mut self) {
@@ -1684,6 +1884,7 @@ impl<'a> Writer<'a> {
         if let Some((code, start)) = active {
             let start_place = self.lines.iter().position(|line| line.number == start);
             if !code.is_empty()
+                && !(start_place.is_some() && self.stored_cycle_stays())
                 && (self.lines.iter().any(|line| line.expanded) || start_place.is_some())
             {
                 let target = start_place.unwrap_or(last);
@@ -1915,6 +2116,17 @@ fn form(token: &Token, address: &str, decimals: Option<usize>) -> Token {
 /// The block carries a block skip (`/`).
 fn skips(step: &Step) -> bool {
     step.tokens.iter().any(|t| t.kind == Kind::Skip)
+}
+
+/// The skip mark at the head of the block, as written (`/`, `/2`, `/1/3`, with the blanks around
+/// it); `None` without one, or where another one stands behind it.
+fn skip_mark(step: &Step) -> Option<String> {
+    let head = |token: &&Token| matches!(token.kind, Kind::Skip | Kind::Whitespace);
+    let count = step.tokens.iter().take_while(head).count();
+    let (head, rest) = step.tokens.split_at(count);
+    let marked = head.iter().any(|token| token.kind == Kind::Skip)
+        && rest.iter().all(|token| token.kind != Kind::Skip);
+    marked.then(|| head.iter().map(|token| token.text.as_str()).collect())
 }
 
 /// How the block separates its words: a blank, or nothing in a packed program.

@@ -22,7 +22,7 @@
     {
       "line": 16,
       "severity": "error",
-      "message": "N140 G98 G86 X30. Y10. Z-5. R2. F150.: this cycle runs in a way gEdit does not write out for this value (M4 in force).",
+      "message": "N140 G98 G86 X30. Y10. Z-5. R2. F150.: this cycle runs in a way gEdit does not write out for this value (G86 starts the spindle clockwise again; the program runs it counter-clockwise with M4).",
       "reason": "variant-unknown"
     }
   ]
