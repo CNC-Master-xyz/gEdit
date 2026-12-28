@@ -126,10 +126,11 @@ describe('Okuma WHILE … DO m and DO m (OSP-P300, user macro 3)', () => {
     const cp = cpOf('okuma-osp');
     const p = presetOf('okuma-osp', 'okuma-2turret');
     const lines = ['G13', 'WHILE [V1 LE 2] DO 1', 'M100', 'V1=V1+1', 'END 1', 'G14', 'M100', 'M100', 'M02'];
-    const owners = sectionOwners(findSections(lines, cp, p).sections);
+    // `sectionOwners` reads forward only: one for each reader.
+    const owners = () => sectionOwners(findSections(lines, cp, p).sections);
     const per: Record<string, SyncHit[]> = {};
-    for (const m of findMarks(lines, cp, p, { channelOf: owners }).marks) (per[m.channel] ??= []).push(m);
-    expect(checkSyncMarks(per, p, { flow: computeFlow(lines, cp, owners) }).map((f) => f.kind)).toEqual(['count-not-checked']);
+    for (const m of findMarks(lines, cp, p, { channelOf: owners() }).marks) (per[m.channel] ??= []).push(m);
+    expect(checkSyncMarks(per, p, { flow: computeFlow(lines, cp, owners()) }).map((f) => f.kind)).toEqual(['count-not-checked']);
   });
 });
 
