@@ -1,0 +1,21 @@
+{
+  "$format": 1,
+  "codes": "fagor-8065",
+  "profile": "fagor-8065",
+  "template": "circular-pocket",
+  "values": {
+    "c": "6",
+    "l": "0.3"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G98 X10 Y10 F150\nN120 G88 Z2 I-10 D2 J20 B5 C6 L0.3\nN130 G80"
+}

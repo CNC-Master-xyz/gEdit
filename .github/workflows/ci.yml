@@ -24,7 +24,17 @@ on:
   push:
     branches: [main, dev]
   pull_request:
+  # A run by hand. `macos` picks the image of the macOS leg; every push takes macos-15 (arm64).
+  # macos-15-intel is for when GitHub has no arm runner (seen 2026-12-28): the lane `ci`, or whoever
+  # looks after CI, starts it on `dev`, only when the macOS job of the newest `dev` run got no runner
+  # and no newer run waits; one at a time, once per batch of merges. It takes about 35 minutes.
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Image of the macOS leg
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
   # The release workflow runs the whole of this workflow on the tagged commit. It builds
   # the release bundles itself, so it asks for the debug bundles to be left out.
   workflow_call:
@@ -38,7 +48,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # A run by hand has a group of its own: in the group of the push runs it would cancel the run
+  # that is going on `dev`.
+  group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && '-manual' || '' }}
   # Not for a push to dev. The run in progress finishes, and of the runs that wait GitHub keeps
   # the newest one only: not every merge commit gets a run of its own, the newest one does.
   cancel-in-progress: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
@@ -195,10 +207,10 @@ jobs:
       fail-fast: false
       matrix:
         # pull request: no macOS; push to dev or main, by hand, release: all three
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest","ubuntu-22.04"]' || '["macos-15","windows-latest","ubuntu-22.04"]') }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest","ubuntu-22.04"]' || format('["{0}","windows-latest","ubuntu-22.04"]', inputs.macos || 'macos-15')) }}
     runs-on: ${{ matrix.os }}
     # macOS also builds the debug bundle: its limit is the two limits together
-    timeout-minutes: ${{ matrix.os == 'macos-15' && 105 || 45 }}
+    timeout-minutes: ${{ startsWith(matrix.os, 'macos') && 105 || 45 }}
     steps:
       - uses: actions/checkout@v7
 

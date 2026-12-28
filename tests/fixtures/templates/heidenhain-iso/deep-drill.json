@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain-iso",
+  "profile": "heidenhain-iso",
+  "template": "deep-drill",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G205 Q200=2 Q201=-80 Q206=250 Q202=15 Q203=0 Q204=50 Q212=0.2 Q205=3 Q258=0.5 Q259=1 Q257=5 Q256=0.2 Q211=0.25 *\nN120 G00 G40 G90 X+30 Y+20 M99 *"
+}

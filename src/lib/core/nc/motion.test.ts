@@ -140,6 +140,11 @@ describe('a call of a cycle the code data does not describe (5c-42)', () => {
     const lines = ['CYCL DEF 207 TAP', 'L X+1 R0 FMAX M99', cycle, 'L X+2 R0 FMAX M99', 'L X+3 R0 FMAX M89', 'L X+4 R0 FMAX', 'CYCL CALL', 'L X+5 R0 FMAX'];
     expect(kindsOf('heidenhain-klartext', lines)).toEqual([null, 'thread', null, 'cycle', 'cycle', 'cycle', 'cycle', 'rapid']);
   });
+
+  it('the call of a turned thread is a thread, that of a turned shoulder a cycle (5h-33)', () => {
+    const lines = ['CYCL DEF 831 THREAD', 'L X+60 Z+5 R0 FMAX M99', 'CYCL DEF 811 SHOULDER', 'L X+80 Z+2 R0 FMAX M99'];
+    expect(kindsOf('heidenhain-klartext', lines)).toEqual([null, 'thread', null, 'cycle']);
+  });
 });
 
 describe('the motion goldens', () => {
@@ -254,13 +259,13 @@ describe('the rules a golden cannot show', () => {
       }
     }
     expect(polar.sort()).toEqual(['G10', 'G11', 'G12', 'G13', 'G15', 'G16'].map((code) => `heidenhain-iso ${code}`));
-    // 5h-06: the Fanuc arcs with a rotary axis (G2.1, G3.1) and the involutes (G2.2, G3.2) name a centre too. The groove
+    // 5h-06: the Fanuc arcs with a rotary axis (G2.1, G3.1) and the involutes (G2.2, G3.2; on Mazak too) name a centre too. The groove
     // on a cone (G2.3, G3.3: two angles and a step) and the grinding cycles (G75, G77 to G79: infeeds) do not.
     expect(spirals.sort()).toEqual([
       'brother G102', 'brother G103', 'brother G202', 'brother G203',
       'fanuc G2.1', 'fanuc G2.2', 'fanuc G3.1', 'fanuc G3.2',
       'fanuc-lathe G2.2', 'fanuc-lathe G3.2', 'fanuc-lathe-b G2.2', 'fanuc-lathe-b G3.2',
-      'mazak G2.1', 'mazak G3.1', 'mazak-t G2.1', 'mazak-t G3.1',
+      'mazak G2.1', 'mazak G2.2', 'mazak G3.1', 'mazak G3.2', 'mazak-t G2.1', 'mazak-t G3.1',
     ]);
   });
 

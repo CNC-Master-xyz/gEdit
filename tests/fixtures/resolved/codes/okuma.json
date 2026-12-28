@@ -211,8 +211,9 @@
       "label": "Finish allowance on Z"
     },
     "X": {
-      "description": "Position across the turning axis, written as a diameter. It stays a diameter in incremental mode (G91).",
-      "label": "X axis, a diameter"
+      "description": "Position across the turning axis, written as a diameter. It stays a diameter in incremental mode (G91), but in the Y mode (G138, and after a G171 with ATP=) and under G137 it is a radius, until G136.",
+      "label": "X axis, a diameter",
+      "review": "pending"
     },
     "Y": {
       "description": "Position across the turning axis on machines that have a Y axis.",
@@ -335,6 +336,55 @@
           "unit": "dwell"
         }
       ]
+    },
+    {
+      "code": "G10",
+      "description": "Ends the shift and the rotation of G11. It takes no other words. An option of the control.",
+      "frame": "close",
+      "group": "frame",
+      "label": "Local shift and rotation off",
+      "review": "pending",
+      "shift": true,
+      "wordsAreData": true
+    },
+    {
+      "code": "G11",
+      "conflicts": [
+        "cycle",
+        "radiusComp",
+        "frame:copy",
+        "frame:tilt"
+      ],
+      "description": "Moves the zero point to the position in X, Y, Z and C, always absolute from the work zero whatever G90 or G91 says, and turns the XY plane by A. The block moves nothing. It stays on: a second G11 changes only what it writes. G10, a reset or switching off ends it. It needs the Y mode (G138) and the plane G17, and it is not allowed between COPY and COPYE, in a driven-tool cycle, in LAP, with radius compensation or under G127. gEdit cannot place the positions under a G11. An option of the control.",
+      "frame": "open",
+      "group": "frame",
+      "label": "Local shift and rotation on",
+      "params": [
+        {
+          "address": "X",
+          "label": "Local zero point in X, always absolute"
+        },
+        {
+          "address": "Y",
+          "label": "Local zero point in Y, always absolute"
+        },
+        {
+          "address": "Z",
+          "label": "Local zero point in Z, always absolute"
+        },
+        {
+          "address": "C",
+          "label": "Local zero point of the C axis, always absolute",
+          "unit": "angle"
+        },
+        {
+          "address": "A",
+          "label": "Rotation in the XY plane, plus is counter-clockwise from +X; 0 or left out in the first G11: none",
+          "unit": "angle"
+        }
+      ],
+      "review": "pending",
+      "wordsAreData": true
     },
     {
       "code": "G13",
@@ -483,7 +533,7 @@
     },
     {
       "code": "G31",
-      "description": "A fixed thread cycle written the same way as G33: each block cuts one threading pass to the diameter in X and goes back to the point it started from. A following block with only a new X cuts the next pass. F is the lead of the thread, never a feed rate. gEdit does not work out where a tapered pass starts.",
+      "description": "A fixed thread cycle written the same way as G33: each block cuts one threading pass to the diameter in X and goes back to the point it started from. A following block with only a new X cuts the next pass. F is the lead of the thread, never a feed rate. It does not work under G96: write G97 first and keep the speed for all passes. gEdit does not work out where a tapered pass starts.",
       "group": "motion",
       "label": "Thread pass along Z",
       "modal": true,
@@ -552,7 +602,7 @@
     },
     {
       "code": "G32",
-      "description": "A fixed thread cycle across the face: each block cuts one threading pass to the X in the block, at the Z of the pass, and goes back to the point it started from; the lead runs along X. F is the lead of the thread, never a feed rate. gEdit does not work out where a tapered pass starts.",
+      "description": "A fixed thread cycle across the face: each block cuts one threading pass to the X in the block, at the Z of the pass, and goes back to the point it started from; the lead runs along X. F is the lead of the thread, never a feed rate. It does not work under G96: write G97 first and keep the speed for all passes. gEdit does not work out where a tapered pass starts.",
       "group": "motion",
       "label": "Face thread pass",
       "modal": true,
@@ -621,7 +671,7 @@
     },
     {
       "code": "G33",
-      "description": "A fixed thread cycle along Z: each block cuts one threading pass to the diameter in X, ends at Z and goes back to the point it started from. A following block with only a new X cuts the next pass, which is how a post writes a list of passes. F is the lead of the thread, never a feed rate. gEdit does not work out where a tapered pass starts.",
+      "description": "A fixed thread cycle along Z: each block cuts one threading pass to the diameter in X, ends at Z and goes back to the point it started from. A following block with only a new X cuts the next pass, which is how a post writes a list of passes. F is the lead of the thread, never a feed rate. It does not work under G96: write G97 first and keep the speed for all passes. gEdit does not work out where a tapered pass starts.",
       "group": "motion",
       "label": "Thread pass along Z",
       "modal": true,
@@ -1288,9 +1338,10 @@
     {
       "code": "G82",
       "contour": "open",
-      "description": "Starts the definition of the finished shape for automatic roughing across the face. It is not a drilling cycle.",
+      "description": "Starts the definition of the finished shape for automatic roughing across the face. Its block carries the sequence name the LAP call refers to. The shape runs from the outside to the centre: its first point stands at the finished Z, a little above the stock in X. The cuts lie along Z. It is not a drilling cycle.",
       "group": "lap",
-      "label": "Start of a LAP shape on the face"
+      "label": "Start of a LAP shape on the face",
+      "review": "pending"
     },
     {
       "code": "G83",
@@ -1394,7 +1445,7 @@
     },
     {
       "code": "G86",
-      "description": "Roughs by copying the shape whose sequence name follows the code, which suits a cast or forged blank. No S, T or M word may stand in the block except M85, which keeps the tool from going back to the start point afterwards.",
+      "description": "Roughs by copying the shape whose sequence name follows the code, which suits a cast or forged blank. The start point decides how far outside the first pass lies. The last point of the shape has to be its largest diameter on an outside contour and its smallest in a bore, or the tool runs into the part on the way back. No S, T or M word may stand in the block except M85, which keeps the tool from going back to the start point afterwards.",
       "group": "lap",
       "label": "LAP copy roughing",
       "params": [
@@ -1672,12 +1723,50 @@
       }
     },
     {
+      "code": "G105",
+      "description": "gEdit leaves the positions alone from here to the end of the program: the end is G104, which the manual names too without saying what else its block may hold. The programming manual names it but does not describe its words.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "mirror",
+      "label": "Mirrored X coordinates on",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
       "code": "G107",
-      "description": "Taps with the feed tied to the spindle turn, so the feed carries the pitch and may never be scaled.",
+      "description": "Rigid tapping on the turning axis from one block, in place of G77: the control ties the feed to the turn of the spindle. The tool goes to X first without moving Z, so stand clear in Z; the spindle stops, then the cycle taps to Z, turns the spindle back and comes out. Set the speed with S before it; without one nothing turns. The C axis has to be off. F is the pitch under G95; under G94 it is the pitch times the speed. The feed carries the pitch, so it may never be scaled. The manual does not say whether the code stays on for the next block. gEdit takes it as staying on until G0, G1 or G180 and leaves a block with positions only behind it alone. An option of the control.",
       "group": "cycle",
-      "label": "Synchronized tapping, right-hand",
+      "label": "Synchronized tapping with the turning spindle, right-hand",
       "modal": true,
+      "params": [
+        {
+          "address": "X",
+          "label": "Tapping position, as a diameter; 0 on the turning axis"
+        },
+        {
+          "address": "Z",
+          "label": "Thread end; the depth cannot be written with R here",
+          "required": true
+        },
+        {
+          "address": "K",
+          "label": "Rapid approach along Z before the tap starts cutting"
+        },
+        {
+          "address": "F",
+          "label": "Tapping feed, tied to the pitch",
+          "min": 0.0001,
+          "required": true,
+          "unit": "feed"
+        },
+        {
+          "address": "D",
+          "label": "Spindle angle at which the thread starts",
+          "unit": "angle"
+        }
+      ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       },
@@ -1686,11 +1775,39 @@
     },
     {
       "code": "G108",
-      "description": "Taps a left-hand thread with the feed tied to the spindle turn, so the feed carries the pitch and may never be scaled.",
+      "description": "Rigid tapping on the turning axis from one block, in place of G78: the control ties the feed to the turn of the spindle. The tool goes to X first without moving Z, so stand clear in Z; the spindle stops, then the cycle taps to Z, turns the spindle back and comes out. Set the speed with S before it; without one nothing turns. The C axis has to be off. F is the pitch under G95; under G94 it is the pitch times the speed. The feed carries the pitch, so it may never be scaled. The manual heads the left-hand steps with G107 once; the format and the code list give G108. The manual does not say whether the code stays on for the next block. gEdit takes it as staying on until G0, G1 or G180 and leaves a block with positions only behind it alone. An option of the control.",
       "group": "cycle",
-      "label": "Synchronized tapping, left-hand",
+      "label": "Synchronized tapping with the turning spindle, left-hand",
       "modal": true,
+      "params": [
+        {
+          "address": "X",
+          "label": "Tapping position, as a diameter; 0 on the turning axis"
+        },
+        {
+          "address": "Z",
+          "label": "Thread end; the depth cannot be written with R here",
+          "required": true
+        },
+        {
+          "address": "K",
+          "label": "Rapid approach along Z before the tap starts cutting"
+        },
+        {
+          "address": "F",
+          "label": "Tapping feed, tied to the pitch",
+          "min": 0.0001,
+          "required": true,
+          "unit": "feed"
+        },
+        {
+          "address": "D",
+          "label": "Spindle angle at which the thread starts",
+          "unit": "angle"
+        }
+      ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       },
@@ -1755,6 +1872,44 @@
       "label": "Compensation plane C-X-Z, for driven-tool milling on the side",
       "modal": true,
       "review": "pending"
+    },
+    {
+      "code": "G126",
+      "conflicts": [
+        "cycle"
+      ],
+      "description": "Ends the turned coordinate system of G127. It may not stand in a driven-tool cycle. The manual shows no other words in its block.",
+      "frame": "close",
+      "group": "tilt",
+      "label": "Slant machining off",
+      "review": "pending",
+      "shift": true,
+      "wordsAreData": true
+    },
+    {
+      "code": "G127",
+      "conflicts": [
+        "cycle",
+        "radiusComp",
+        "frame:frame",
+        "frame:tilt"
+      ],
+      "description": "Turns the coordinate system around the Y axis by the angle in B, about the zero point, so that X, Y and Z are positions along the slant. B turns the coordinates; it does not move the B axis. G126, a reset or M2 ends it. It needs the Y mode (G138), and it is not allowed with radius compensation on, in LAP, in a driven-tool cycle, under G11 or while it is on already. gEdit cannot place the positions up to G126. For lathes that can swivel the turret or the tool spindle (B axis).",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "tilt",
+      "label": "Slant machining on",
+      "params": [
+        {
+          "address": "B",
+          "label": "Rotation of the coordinate system; left out: 0",
+          "max": 359.999,
+          "min": -359.999,
+          "unit": "angle"
+        }
+      ],
+      "review": "pending",
+      "wordsAreData": true
     },
     {
       "code": "G132",
@@ -1828,11 +1983,12 @@
     },
     {
       "code": "G136",
-      "description": "Ends G137 and G138: X is a diameter again. It stands in a block of its own.",
+      "description": "Ends G137 and G138, and the Y mode that G171 leaves on: X is a diameter again. It stands in a block of its own.",
       "frame": "close",
       "group": "diametermode",
       "label": "Coordinate conversion and Y-axis mode off",
       "modal": true,
+      "review": "pending",
       "sets": {
         "diameter": "on"
       }
@@ -1891,6 +2047,64 @@
       "group": "spindle",
       "label": "Machining with the pick-off spindle and the third turret",
       "verify": true
+    },
+    {
+      "code": "G148",
+      "description": "Ends G149. The B axis has to stand at 0 degrees before it, also when the second spindle is selected. The manual shows no other words in its block.",
+      "frame": "open",
+      "frameUnread": true,
+      "frameWithoutValues": "close",
+      "group": "bAxisMode",
+      "label": "B-axis mode off",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "code": "G149",
+      "description": "Lets G0 and G1 blocks turn the B axis with a B word, together with X, Y, Z and C. Turn the B axis to station 1 (T1) first, and release it (M625) before the first B word. G148 ends it. gEdit cannot place a position while the B axis can turn the tool, so it leaves the positions alone up to G148. For lathes with a B axis.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "bAxisMode",
+      "label": "B-axis mode on",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "code": "G158",
+      "description": "The whole offset of the tool turns with the B axis, so the programmed point is the tip of the tool. TD= gives the number of the offset. G160 ends it. gEdit cannot place a position while the B axis can turn the tool, so it leaves the positions alone up to G160. For lathes with a B axis.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "toolFrame",
+      "label": "Tool offset turned with the B axis, on",
+      "params": [
+        {
+          "address": "TD",
+          "label": "Number of the tool offset, for example TD=020002"
+        }
+      ],
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "code": "G159",
+      "description": "For programs whose positions belong to the pivot point of the B axis: the tool offset turns with the B axis, but the offset of the turret centre is not added. G160 ends it. gEdit cannot place a position while the B axis can turn the tool, so it leaves the positions alone up to G160. For lathes with a B axis.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "toolFrame",
+      "label": "Tool offset turned with the B axis, without the turret centre",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "code": "G160",
+      "description": "Ends G158 and G159: of the offsets only the one of the turret centre still turns with the B axis, not the one of the tool. This is the state after power-on and after a reset. The manual shows no other words in its block.",
+      "frame": "open",
+      "frameUnread": true,
+      "frameWithoutValues": "close",
+      "group": "toolFrame",
+      "label": "Tool offset turned with the B axis, off",
+      "review": "pending",
+      "wordsAreData": true
     },
     {
       "code": "G161",
@@ -2075,8 +2289,9 @@
     {
       "call": true,
       "code": "G171",
-      "description": "A macro of the machine builder on lathes with a tool changer. ATP=1 turns the turret and moves to the tool change position; AHP=4 moves to the return position. Where these places are, and what else the macro does, depends on the machine.",
-      "group": "nonmodal",
+      "description": "A macro of the machine builder on lathes with a tool changer. ATP=1 turns the turret and moves to the tool change position; AHP=4 moves to the return position. ATP= switches the Y mode on and leaves it on, and so do AHP=1 and AHP=2: from there X is a radius until G136. After AHP=4 the Y mode is off. gEdit does not tell the two apart, so it leaves the positions alone from here to the next G136. The turret has to stand at the upper limit of X before it. Where these places are, and what else the macro does, depends on the machine.",
+      "frame": "open",
+      "group": "diametermode",
       "label": "Turret to the tool change or return position",
       "params": [
         {
@@ -2103,10 +2318,11 @@
       "group": "cycle",
       "label": "Driven-tool synchronized tapping, forward",
       "modal": true,
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "X",
-          "label": "Hole position or depth across the turning axis, as a diameter"
+          "label": "Hole position or depth across the turning axis, as a diameter (a radius in the Y mode)"
         },
         {
           "address": "Z",
@@ -2118,7 +2334,7 @@
         },
         {
           "address": "R",
-          "label": "Infeed from the cutting start, instead of the depth"
+          "label": "Infeed from the cutting start, instead of the depth; a machine setting can make it the position where cutting starts"
         },
         {
           "address": "I",
@@ -2148,8 +2364,9 @@
         },
         {
           "address": "Q",
-          "label": "Number of holes spaced evenly around C",
-          "min": 1,
+          "label": "Number of holes spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
           "unit": "count"
         },
         {
@@ -2184,10 +2401,11 @@
       "group": "cycle",
       "label": "Driven-tool synchronized tapping, reverse",
       "modal": true,
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "X",
-          "label": "Hole position or depth across the turning axis, as a diameter"
+          "label": "Hole position or depth across the turning axis, as a diameter (a radius in the Y mode)"
         },
         {
           "address": "Z",
@@ -2199,7 +2417,7 @@
         },
         {
           "address": "R",
-          "label": "Infeed from the cutting start, instead of the depth"
+          "label": "Infeed from the cutting start, instead of the depth; a machine setting can make it the position where cutting starts"
         },
         {
           "address": "I",
@@ -2229,8 +2447,9 @@
         },
         {
           "address": "Q",
-          "label": "Number of holes spaced evenly around C",
-          "min": 1,
+          "label": "Number of holes spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
           "unit": "count"
         },
         {
@@ -2260,11 +2479,14 @@
       "tapping": true
     },
     {
+      "alone": true,
       "code": "G180",
-      "description": "Ends the driven-tool cycle that is active. It stands in a block of its own, and the block after it has to move both X and Z.",
+      "description": "Ends the driven-tool cycle that is active and takes the tool back to the start point of a thread that G187 or G188 left open. Afterwards the driven tool still turns and the C axis is released (M12 stops the tool, M147 clamps the axis). It stands in a block of its own, and the block after it has to move both X and Z.",
+      "frame": "close",
       "group": "cycle",
       "label": "Cancel the driven-tool cycle",
       "modal": true,
+      "review": "pending",
       "sets": {
         "cycle": "cancel"
       }
@@ -2275,10 +2497,11 @@
       "group": "cycle",
       "label": "Driven-tool drilling",
       "modal": true,
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "X",
-          "label": "Hole position or depth across the turning axis, as a diameter"
+          "label": "Hole position or depth across the turning axis, as a diameter (a radius in the Y mode)"
         },
         {
           "address": "Z",
@@ -2290,7 +2513,7 @@
         },
         {
           "address": "R",
-          "label": "Infeed from the cutting start, instead of the depth"
+          "label": "Infeed from the cutting start, instead of the depth; a machine setting can make it the position where cutting starts"
         },
         {
           "address": "I",
@@ -2308,8 +2531,9 @@
         },
         {
           "address": "Q",
-          "label": "Number of holes spaced evenly around C",
-          "min": 1,
+          "label": "Number of holes spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
           "unit": "count"
         },
         {
@@ -2326,14 +2550,15 @@
     },
     {
       "code": "G182",
-      "description": "Bores with the driven tool at the position of this block and of every following block that names a new position, until G180. The feed is per minute (G94).",
+      "description": "Feeds in, waits for E, stops the driven tool and goes back at rapid, at the position of this block and of every following block that names a new position, until G180. The feed is per minute (G94).",
       "group": "cycle",
       "label": "Driven-tool boring",
       "modal": true,
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "X",
-          "label": "Hole position or depth across the turning axis, as a diameter"
+          "label": "Hole position or depth across the turning axis, as a diameter (a radius in the Y mode)"
         },
         {
           "address": "Z",
@@ -2345,7 +2570,7 @@
         },
         {
           "address": "R",
-          "label": "Infeed from the cutting start, instead of the depth"
+          "label": "Infeed from the cutting start, instead of the depth; a machine setting can make it the position where cutting starts"
         },
         {
           "address": "I",
@@ -2363,8 +2588,9 @@
         },
         {
           "address": "Q",
-          "label": "Number of holes spaced evenly around C",
-          "min": 1,
+          "label": "Number of holes spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
           "unit": "count"
         },
         {
@@ -2385,10 +2611,11 @@
       "group": "cycle",
       "label": "Driven-tool deep-hole drilling",
       "modal": true,
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "X",
-          "label": "Hole position or depth across the turning axis, as a diameter"
+          "label": "Hole position or depth across the turning axis, as a diameter (a radius in the Y mode)"
         },
         {
           "address": "Z",
@@ -2400,7 +2627,7 @@
         },
         {
           "address": "R",
-          "label": "Infeed from the cutting start, instead of the depth"
+          "label": "Infeed from the cutting start, instead of the depth; a machine setting can make it the position where cutting starts"
         },
         {
           "address": "I",
@@ -2412,13 +2639,13 @@
         },
         {
           "address": "D",
-          "label": "Peck depth",
+          "label": "Peck depth; for a hole from the side a diameter value",
           "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "L",
-          "label": "Depth after which the drill comes right out, as a diameter",
+          "label": "Depth after which the drill comes right out; for a hole from the side a diameter value",
           "min": 0.0001,
           "unit": "length"
         },
@@ -2430,8 +2657,9 @@
         },
         {
           "address": "Q",
-          "label": "Number of holes spaced evenly around C",
-          "min": 1,
+          "label": "Number of holes spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
           "unit": "count"
         },
         {
@@ -2452,10 +2680,11 @@
       "group": "cycle",
       "label": "Driven-tool tapping",
       "modal": true,
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "X",
-          "label": "Hole position or depth across the turning axis, as a diameter"
+          "label": "Hole position or depth across the turning axis, as a diameter (a radius in the Y mode)"
         },
         {
           "address": "Z",
@@ -2467,7 +2696,7 @@
         },
         {
           "address": "R",
-          "label": "Infeed from the cutting start, instead of the depth"
+          "label": "Infeed from the cutting start, instead of the depth; a machine setting can make it the position where cutting starts"
         },
         {
           "address": "I",
@@ -2486,8 +2715,9 @@
         },
         {
           "address": "Q",
-          "label": "Number of holes spaced evenly around C",
-          "min": 1,
+          "label": "Number of holes spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
           "unit": "count"
         },
         {
@@ -2506,86 +2736,207 @@
     },
     {
       "code": "G185",
-      "description": "Cuts a thread with the driven tool while the C axis turns at SA=; F is the lead per turn of the C axis, never a feed rate.",
+      "description": "Cuts a thread along Z with the driven tool while the C axis turns. The tool goes back to the start point after every pass, and each following block with a new X cuts one more pass, until G180. SA= is the speed of the C axis and G95 has to be on: F is the lead per turn of the C axis, never a feed rate. X and Z are both needed.",
       "group": "cycle",
       "label": "Driven-tool thread along Z",
       "modal": true,
+      "ownSpindle": "starts",
       "params": [
+        {
+          "address": "X",
+          "label": "Diameter of this pass"
+        },
+        {
+          "address": "Z",
+          "label": "Thread end along Z"
+        },
+        {
+          "address": "C",
+          "label": "C-axis angle where the thread starts"
+        },
+        {
+          "address": "I",
+          "label": "Taper, as the difference from start to end, with its sign; the manual does not say whether it counts as a radius or a diameter"
+        },
+        {
+          "address": "K",
+          "label": "Shift of the thread start along Z, with its sign"
+        },
         {
           "address": "F",
           "label": "Lead per turn of the C axis",
+          "min": 0.0001,
+          "required": true,
           "unit": "feedPerRev"
+        },
+        {
+          "address": "SA",
+          "label": "Speed of the C axis in turns per minute, above 0",
+          "max": 20,
+          "min": 0.0001
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
     },
     {
       "code": "G186",
-      "description": "Cuts a face thread with the driven tool while the C axis turns at SA=; F is the lead per turn of the C axis, never a feed rate.",
+      "description": "Cuts a thread on the face with the driven tool while the C axis turns. The tool goes back to the start point after every pass, and each following block with a new Z cuts one more pass, until G180. SA= is the speed of the C axis and G95 has to be on: F is the lead per turn of the C axis, never a feed rate. X and Z are both needed.",
       "group": "cycle",
       "label": "Driven-tool thread on the face",
       "modal": true,
+      "ownSpindle": "starts",
       "params": [
+        {
+          "address": "X",
+          "label": "Thread end across the face"
+        },
+        {
+          "address": "Z",
+          "label": "Z of this pass"
+        },
+        {
+          "address": "C",
+          "label": "C-axis angle where the thread starts"
+        },
+        {
+          "address": "I",
+          "label": "Shift of the thread start along X, with its sign; the manual does not say whether it counts as a radius or a diameter"
+        },
+        {
+          "address": "K",
+          "label": "Taper, as the difference from start to end, with its sign"
+        },
         {
           "address": "F",
           "label": "Lead per turn of the C axis",
+          "min": 0.0001,
+          "required": true,
           "unit": "feedPerRev"
+        },
+        {
+          "address": "SA",
+          "label": "Speed of the C axis in turns per minute, above 0",
+          "max": 20,
+          "min": 0.0001
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
     },
     {
       "code": "G187",
-      "description": "Cuts a straight thread with the driven tool while the C axis turns at SA=; F is the lead, never a feed rate.",
+      "description": "Cuts one stretch of a thread along Z with the driven tool while the C axis turns. It only comes to the thread and cuts: the tool stays at the end, and the next block goes on with the same thread. G180 takes it back to the start point at rapid. SA= is the speed of the C axis and G95 has to be on: F is the lead per turn of the C axis, never a feed rate. X and Z are both needed.",
       "group": "cycle",
       "label": "Driven-tool straight thread along Z",
       "modal": true,
+      "ownSpindle": "starts",
       "params": [
         {
+          "address": "X",
+          "label": "Diameter of the thread"
+        },
+        {
+          "address": "Z",
+          "label": "End of this stretch along Z"
+        },
+        {
+          "address": "C",
+          "label": "C-axis angle where the thread starts"
+        },
+        {
+          "address": "I",
+          "label": "Taper, as the difference from start to end, with its sign; the manual does not say whether it counts as a radius or a diameter"
+        },
+        {
+          "address": "K",
+          "label": "Shift of the thread start along Z, with its sign"
+        },
+        {
           "address": "F",
-          "label": "Thread lead",
+          "label": "Lead per turn of the C axis",
+          "min": 0.0001,
+          "required": true,
           "unit": "feedPerRev"
+        },
+        {
+          "address": "SA",
+          "label": "Speed of the C axis in turns per minute, above 0",
+          "max": 20,
+          "min": 0.0001
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
     },
     {
       "code": "G188",
-      "description": "Cuts a straight face thread with the driven tool while the C axis turns at SA=; F is the lead, never a feed rate.",
+      "description": "Cuts one stretch of a thread on the face with the driven tool while the C axis turns. It only comes to the thread and cuts: the tool stays at the end, and the next block goes on with the same thread. G180 takes it back to the start point at rapid. SA= is the speed of the C axis and G95 has to be on: F is the lead per turn of the C axis, never a feed rate. X and Z are both needed.",
       "group": "cycle",
       "label": "Driven-tool straight thread on the face",
       "modal": true,
+      "ownSpindle": "starts",
       "params": [
         {
+          "address": "X",
+          "label": "End of this stretch across the face"
+        },
+        {
+          "address": "Z",
+          "label": "Z of the thread"
+        },
+        {
+          "address": "C",
+          "label": "C-axis angle where the thread starts"
+        },
+        {
+          "address": "I",
+          "label": "Shift of the thread start along X, with its sign; the manual does not say whether it counts as a radius or a diameter"
+        },
+        {
+          "address": "K",
+          "label": "Taper, as the difference from start to end, with its sign"
+        },
+        {
           "address": "F",
-          "label": "Thread lead",
+          "label": "Lead per turn of the C axis",
+          "min": 0.0001,
+          "required": true,
           "unit": "feedPerRev"
+        },
+        {
+          "address": "SA",
+          "label": "Speed of the C axis in turns per minute, above 0",
+          "max": 20,
+          "min": 0.0001
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
     },
     {
       "code": "G189",
-      "description": "Reams or bores with the driven tool at every following position until G180. The feed is per minute (G94).",
+      "description": "Feeds in, waits for E and goes back out at the feed with the tool turning, at every following position until G180. The feed is per minute (G94).",
       "group": "cycle",
       "label": "Driven-tool reaming",
       "modal": true,
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "X",
-          "label": "Hole position or depth across the turning axis, as a diameter"
+          "label": "Hole position or depth across the turning axis, as a diameter (a radius in the Y mode)"
         },
         {
           "address": "Z",
@@ -2597,7 +2948,7 @@
         },
         {
           "address": "R",
-          "label": "Infeed from the cutting start, instead of the depth"
+          "label": "Infeed from the cutting start, instead of the depth; a machine setting can make it the position where cutting starts"
         },
         {
           "address": "I",
@@ -2615,8 +2966,9 @@
         },
         {
           "address": "Q",
-          "label": "Number of holes spaced evenly around C",
-          "min": 1,
+          "label": "Number of holes spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
           "unit": "count"
         },
         {
@@ -2633,9 +2985,72 @@
     },
     {
       "code": "G190",
+      "description": "Cuts a straight keyway with the driven tool from the position before the cycle to X and Z, in layers of D. I in the block makes it a keyway on the side (X is the bottom, Z the far end), K one on the face (Z is the bottom, X the far end); write exactly one of the two. M211 cuts one way and M212 both ways; M213 takes D every time and M214 divides the depth into equal cuts. Without them it is M211 and M213. The feeds are per minute (G94). It stays on until G180, and a following block with a new C cuts the next keyway.",
       "group": "cycle",
-      "label": "Driven-tool keyway cutting on the face or the side",
+      "label": "Driven-tool keyway, on the side or the face",
       "modal": true,
+      "ownSpindle": "starts",
+      "params": [
+        {
+          "address": "X",
+          "label": "Side: bottom of the keyway, as a diameter (a radius in the Y mode). Face: its far end"
+        },
+        {
+          "address": "Z",
+          "label": "Side: far end of the keyway. Face: its bottom"
+        },
+        {
+          "address": "C",
+          "label": "C-axis angle of the keyway"
+        },
+        {
+          "address": "I",
+          "label": "Side: rapid approach along X, without a sign",
+          "min": 0
+        },
+        {
+          "address": "K",
+          "label": "Face: rapid approach along Z, without a sign",
+          "min": 0
+        },
+        {
+          "address": "D",
+          "label": "Depth of each cut; in the Y mode a radius value",
+          "min": 0.0001,
+          "unit": "length"
+        },
+        {
+          "address": "U",
+          "label": "Side: allowance at the bottom for a last cut (0 or left out: none); in the Y mode a radius value",
+          "min": 0,
+          "unit": "length"
+        },
+        {
+          "address": "W",
+          "label": "Face: allowance at the bottom for a last cut (0 or left out: none)",
+          "min": 0,
+          "unit": "length"
+        },
+        {
+          "address": "F",
+          "label": "Feed along the keyway, per minute",
+          "min": 0.0001,
+          "unit": "feedPerMin"
+        },
+        {
+          "address": "E",
+          "label": "Feed while going deeper, per minute; not a dwell here",
+          "min": 0.0001,
+          "unit": "feedPerMin"
+        },
+        {
+          "address": "Q",
+          "label": "Number of keyways spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
       "review": "pending",
       "sets": {
         "cycle": "start"
@@ -2643,9 +3058,54 @@
     },
     {
       "code": "G191",
+      "description": "Goes to X, Z and C at rapid, then to the start of the cut along Y, cuts along Y, moves out along X and goes back to the start point. It works only in the Y mode (G138), where X is a radius, and with turret A. The feed is per minute (G94). It stays on until G180.",
       "group": "cycle",
-      "label": "Driven-tool keyway cutting on the side",
+      "label": "Driven-tool keyway cut along Y",
       "modal": true,
+      "params": [
+        {
+          "address": "X",
+          "label": "Bottom of the keyway, as a radius"
+        },
+        {
+          "address": "Y",
+          "label": "End of the keyway along Y"
+        },
+        {
+          "address": "Z",
+          "label": "Position along Z"
+        },
+        {
+          "address": "C",
+          "label": "C-axis angle of the keyway"
+        },
+        {
+          "address": "R",
+          "label": "The manuals list it without saying what it means: check it on the machine"
+        },
+        {
+          "address": "J",
+          "label": "Rapid approach along Y"
+        },
+        {
+          "address": "I",
+          "label": "Retract along X after the cut"
+        },
+        {
+          "address": "F",
+          "label": "Feed per minute",
+          "min": 0.0001,
+          "unit": "feedPerMin"
+        },
+        {
+          "address": "Q",
+          "label": "Number of keyways spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
@@ -2661,15 +3121,95 @@
       }
     },
     {
-      "code": "G298",
-      "description": "Taps a left-hand thread with the driven tool at every following position until G180, on newer controls. The feed is the pitch times the driven-tool speed, so it may never be scaled on its own. The feed is per minute (G94). A machine setting can switch it to synchronized tapping, like G184.",
+      "code": "G254",
+      "description": "Ends G255. Write G90 and all axes in this block: it moves there, still counted on the workpiece that turns with the C axis. gEdit leaves its positions alone. An option of the control.",
+      "frame": "close",
+      "group": "tcpm",
+      "label": "Tool centre point control off",
+      "params": [
+        {
+          "address": "X",
+          "label": "Position in X on the workpiece, absolute"
+        },
+        {
+          "address": "Y",
+          "label": "Position in Y on the workpiece, absolute"
+        },
+        {
+          "address": "Z",
+          "label": "Position in Z on the workpiece, absolute"
+        },
+        {
+          "address": "C",
+          "label": "Position of the C axis, absolute",
+          "unit": "angle"
+        },
+        {
+          "address": "B",
+          "label": "Position of the B axis, absolute",
+          "unit": "angle"
+        }
+      ],
+      "review": "pending",
+      "shift": true,
+      "wordsAreData": true
+    },
+    {
+      "code": "G255",
+      "description": "The control keeps the tool tip on the path while the B and C axes turn: X, Y and Z are positions on a workpiece that turns with the C axis. Write G90 and all axes in this block; it moves there at G0 or G1. Not allowed under it: M6, another T number and a program restart. G254, a reset or switching off ends it. It needs the Y mode (G138), the C axis (M110) and the B-axis mode (G149), and works on the main spindle only. gEdit cannot place such positions, so it leaves them alone up to G254. An option of the control.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "tcpm",
+      "label": "Tool centre point control on",
+      "params": [
+        {
+          "address": "X",
+          "label": "Position in X on the workpiece, absolute"
+        },
+        {
+          "address": "Y",
+          "label": "Position in Y on the workpiece, absolute"
+        },
+        {
+          "address": "Z",
+          "label": "Position in Z on the workpiece, absolute"
+        },
+        {
+          "address": "C",
+          "label": "Position of the C axis, absolute",
+          "unit": "angle"
+        },
+        {
+          "address": "B",
+          "label": "Position of the B axis, absolute",
+          "unit": "angle"
+        },
+        {
+          "address": "T",
+          "label": "Tool offset number; left out: the one before"
+        },
+        {
+          "address": "TDS",
+          "label": "In place of T where the machine works with TD=: number of the tool posture; left out: the one before"
+        }
+      ],
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "code": "G296",
+      "description": "Bores with the driven tool, waits, stops the tool at a fixed angle, moves the tip off the wall by HS= (or HI=, HJ=, HK=) and leaves at rapid, at every following position until G180. The feed is per minute (G94). An option of the control.",
       "group": "cycle",
-      "label": "Driven-tool tapping, left-hand",
+      "label": "Driven-tool fine boring",
       "modal": true,
       "params": [
         {
           "address": "X",
-          "label": "Hole position or depth across the turning axis, as a diameter"
+          "label": "Hole position or depth across the turning axis, as a diameter (a radius in the Y mode)"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position along Y, in the Y mode"
         },
         {
           "address": "Z",
@@ -2681,7 +3221,158 @@
         },
         {
           "address": "R",
-          "label": "Infeed from the cutting start, instead of the depth"
+          "label": "Infeed from the cutting start, instead of the depth; a machine setting can make it the position where cutting starts"
+        },
+        {
+          "address": "I",
+          "label": "Rapid approach for a hole across the turning axis"
+        },
+        {
+          "address": "K",
+          "label": "Rapid approach for a hole in the face"
+        },
+        {
+          "address": "F",
+          "label": "Boring feed per minute",
+          "min": 0.0001,
+          "unit": "feedPerMin"
+        },
+        {
+          "address": "Q",
+          "label": "Number of holes spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "E",
+          "label": "Dwell at the bottom",
+          "min": 0,
+          "unit": "dwell"
+        },
+        {
+          "address": "HS",
+          "label": "How far the tip moves off the wall; the machine's settings give the direction. It wins over HI, HJ and HK"
+        },
+        {
+          "address": "HI",
+          "label": "The same along X, for a hole in the face: the tool goes to X minus HI"
+        },
+        {
+          "address": "HJ",
+          "label": "The same along Y: the tool goes to Y minus HJ; not while the Y mode is off"
+        },
+        {
+          "address": "HK",
+          "label": "The same along Z, for a hole across the turning axis"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "code": "G297",
+      "description": "Stops the driven tool at a fixed angle, moves its tip aside by HS= (or HI=, HJ=, HK=) and goes through the bore at rapid; behind the shoulder it moves back, turns and feeds towards the front. Then it moves aside again and leaves at rapid to the start point, at every following position until G180. The feed is per minute (G94). gEdit cannot place the points it cuts from, so it leaves the positions alone up to G180. An option of the control.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "cycle",
+      "label": "Driven-tool back boring",
+      "modal": true,
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position, or end of the cut for a hole across the turning axis, as a diameter (a radius in the Y mode)"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position along Y, in the Y mode"
+        },
+        {
+          "address": "Z",
+          "label": "End of the cut for a hole in the face, or hole position along Z"
+        },
+        {
+          "address": "C",
+          "label": "C-axis angle of the hole"
+        },
+        {
+          "address": "R",
+          "label": "Infeed from the cutting start, instead of the depth; a machine setting can make it the position where cutting starts"
+        },
+        {
+          "address": "I",
+          "label": "For a hole across the turning axis: rapid distance from the start point through the bore, to where the cut starts"
+        },
+        {
+          "address": "K",
+          "label": "For a hole in the face: rapid distance from the start point through the bore, to where the cut starts"
+        },
+        {
+          "address": "F",
+          "label": "Boring feed per minute",
+          "min": 0.0001,
+          "unit": "feedPerMin"
+        },
+        {
+          "address": "Q",
+          "label": "Number of holes spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "E",
+          "label": "Dwell at the bottom",
+          "min": 0,
+          "unit": "dwell"
+        },
+        {
+          "address": "HS",
+          "label": "How far the tip moves off the wall; the machine's settings give the direction. It wins over HI, HJ and HK"
+        },
+        {
+          "address": "HI",
+          "label": "The same along X, for a hole in the face: the tool goes to X minus HI"
+        },
+        {
+          "address": "HJ",
+          "label": "The same along Y: the tool goes to Y minus HJ; not while the Y mode is off"
+        },
+        {
+          "address": "HK",
+          "label": "The same along Z, for a hole across the turning axis"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "code": "G298",
+      "description": "Taps a left-hand thread with the driven tool at every following position until G180, on newer controls. The feed is the pitch times the driven-tool speed, so it may never be scaled on its own. The feed is per minute (G94). A machine setting can switch it to synchronized tapping, like G184.",
+      "group": "cycle",
+      "label": "Driven-tool tapping, left-hand",
+      "modal": true,
+      "ownSpindle": "starts",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position or depth across the turning axis, as a diameter (a radius in the Y mode)"
+        },
+        {
+          "address": "Z",
+          "label": "Hole depth or position along Z"
+        },
+        {
+          "address": "C",
+          "label": "C-axis angle of the hole"
+        },
+        {
+          "address": "R",
+          "label": "Infeed from the cutting start, instead of the depth; a machine setting can make it the position where cutting starts"
         },
         {
           "address": "I",
@@ -2700,8 +3391,9 @@
         },
         {
           "address": "Q",
-          "label": "Number of holes spaced evenly around C",
-          "min": 1,
+          "label": "Number of holes spaced evenly around C (0 or left out: 1)",
+          "max": 9999,
+          "min": 0,
           "unit": "count"
         },
         {
@@ -2717,6 +3409,68 @@
         "cycle": "start"
       },
       "tapping": true
+    },
+    {
+      "code": "G302",
+      "description": "Takes off the last step of G303 only. After several steps, or after G303 H1, the steps before it stay on until each has had its own G302. gEdit does not count the steps: from the first of these codes to the end of the program it leaves the positions alone. An option of the control.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "rotation",
+      "label": "3D coordinate conversion: one step back",
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "code": "G303",
+      "description": "Moves the zero point by X, Y and Z and then turns the coordinate system by CP=, CQ= or CR=, of which at least one is written. The block moves nothing. Written again it adds a step on top of the one before, up to three; a fourth takes the place of the third. G303 H1 sets all the steps from a parameter page of the control instead and clears the ones before. G302 takes one step off. It needs the Y mode (G138). gEdit does not count the steps: from the first of these codes to the end of the program it leaves the positions alone. An option of the control.",
+      "frame": "open",
+      "frameUnread": true,
+      "group": "rotation",
+      "label": "3D coordinate conversion on",
+      "params": [
+        {
+          "address": "X",
+          "label": "Shift of the zero point in X; left out: 0"
+        },
+        {
+          "address": "Y",
+          "label": "Shift of the zero point in Y; left out: 0"
+        },
+        {
+          "address": "Z",
+          "label": "Shift of the zero point in Z; left out: 0"
+        },
+        {
+          "address": "CP",
+          "label": "Rotation in the XY plane, about Z",
+          "max": 359.999,
+          "min": -359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "CQ",
+          "label": "Rotation in the ZX plane, about Y",
+          "max": 359.999,
+          "min": -359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "CR",
+          "label": "Rotation in the YZ plane, about X",
+          "max": 359.999,
+          "min": -359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "H",
+          "label": "H1: all steps from the parameter page of the control",
+          "max": 1,
+          "min": 1,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "wordsAreData": true
     },
     {
       "code": "G313",
@@ -3058,7 +3812,7 @@
     },
     {
       "code": "M136",
-      "description": "Written in the block of a driven-tool cycle: after the hole the tool goes back to the point where the cycle started, not only to the start of the cut. It works in that block only and wins over the machine setting.",
+      "description": "Written in the block of a driven-tool cycle or of G107 or G108: after the hole the tool goes back to the point where the cycle started, not only to the start of the cut. It works in that block only and wins over the machine setting.",
       "label": "Return to the cycle start point",
       "review": "pending"
     },
@@ -3120,6 +3874,30 @@
       "code": "M165",
       "description": "Feed hold and single block at the machine have no effect until M164. Do not leave it on longer than the few blocks that need it.",
       "label": "Feed hold and single block ignored",
+      "review": "pending"
+    },
+    {
+      "code": "M211",
+      "description": "Every layer is cut in the same direction. The cycle does this too when neither M211 nor M212 is written. Only in the block of G190.",
+      "label": "Keyway: cut one way",
+      "review": "pending"
+    },
+    {
+      "code": "M212",
+      "description": "The layers are cut to and fro. Only in the block of G190.",
+      "label": "Keyway: cut both ways",
+      "review": "pending"
+    },
+    {
+      "code": "M213",
+      "description": "Every cut takes the depth in D. The cycle does this too when neither M213 nor M214 is written. Only in the block of G190.",
+      "label": "Keyway: the written depth each time",
+      "review": "pending"
+    },
+    {
+      "code": "M214",
+      "description": "The depth is divided into equal cuts, none deeper than D. Only in the block of G190.",
+      "label": "Keyway: equal cuts",
       "review": "pending"
     },
     {
@@ -3212,6 +3990,85 @@
       "sets": {
         "callAfterMoves": "off"
       }
+    },
+    {
+      "code": "COPY",
+      "conflicts": [
+        "cycle",
+        "radiusComp",
+        "frame:copy",
+        "frame:tilt"
+      ],
+      "description": "Repeats the blocks down to COPYE, Q times. The words say where the first copy starts and how it is turned; the words of COPYE move and turn every further copy. The block itself moves nothing. It needs the Y mode (G138) and the plane G17. It may stand under a G11, but not between another COPY and its COPYE, under G127, in a driven-tool cycle, in LAP or with radius compensation. gEdit cannot place the positions between the two. An option of the control.",
+      "frame": "open",
+      "group": "copy",
+      "label": "Repeat the blocks up to COPYE, start",
+      "params": [
+        {
+          "address": "X",
+          "label": "Zero point of the first copy in X, always absolute"
+        },
+        {
+          "address": "Y",
+          "label": "Zero point of the first copy in Y, always absolute"
+        },
+        {
+          "address": "Z",
+          "label": "Zero point of the first copy in Z, always absolute"
+        },
+        {
+          "address": "C",
+          "label": "Shift of the first copy in C, always absolute",
+          "unit": "angle"
+        },
+        {
+          "address": "A",
+          "label": "Rotation of the first copy in the XY plane; left out: the angle of a G11 before it, otherwise 0",
+          "unit": "angle"
+        },
+        {
+          "address": "Q",
+          "label": "Number of copies; 0 or left out: 1",
+          "max": 9999,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "code": "COPYE",
+      "description": "Ends the blocks that COPY repeats and says how far each further copy is moved and turned. The block itself moves nothing. An option of the control.",
+      "frame": "close",
+      "group": "copy",
+      "label": "Repeat the blocks from COPY, end",
+      "params": [
+        {
+          "address": "X",
+          "label": "Step in X from copy to copy; left out: 0"
+        },
+        {
+          "address": "Y",
+          "label": "Step in Y from copy to copy; left out: 0"
+        },
+        {
+          "address": "Z",
+          "label": "Step in Z from copy to copy; left out: 0"
+        },
+        {
+          "address": "C",
+          "label": "Step in C from copy to copy; left out: 0",
+          "unit": "angle"
+        },
+        {
+          "address": "A",
+          "label": "Rotation from copy to copy; left out: 0",
+          "unit": "angle"
+        }
+      ],
+      "review": "pending",
+      "wordsAreData": true
     },
     {
       "code": "GOTO",
@@ -3820,6 +4677,138 @@
       "review": "pending"
     },
     {
+      "body": "{{N}}G97 S{{s}}\n{{N}}G95\n{{N}}G0 X{{x}} Z{{zs}} {{coolant}}\n{{N}}{{hand}} X{{x}} Z{{z}} K{{k}} F{{f}} {{d}} {{ret}}",
+      "description": "Rigid tapping on the turning axis from one block: the control ties the feed to the turn of the spindle. The cycle stops the spindle, taps, turns it back and comes out, so write M3 or M4 again before the next cut. Move the turret clear in Z first; the cycle goes to X without moving Z. The C axis has to be off (M109). Synchronized tapping is an option of the control. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Drilling",
+      "id": "sync-tapping",
+      "label": "Synchronized tapping with the turning spindle (G107, G108)",
+      "params": [
+        {
+          "default": 300,
+          "help": "The cycle takes this speed. Without one the spindle does not turn.",
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "max": 9999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "choices": [
+            {
+              "label": "Right-hand (G107)",
+              "value": "G107"
+            },
+            {
+              "label": "Left-hand (G108)",
+              "value": "G108"
+            }
+          ],
+          "default": "G107",
+          "id": "hand",
+          "label": "Thread",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "0 for a hole on the turning axis.",
+          "id": "x",
+          "label": "Hole position X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "10",
+          "id": "zs",
+          "label": "Start position (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "Coolant on (M8)",
+              "value": "M8"
+            },
+            {
+              "label": "No coolant",
+              "value": ""
+            }
+          ],
+          "default": "M8",
+          "id": "coolant",
+          "label": "Coolant",
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-18",
+          "id": "z",
+          "label": "Thread end (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "5",
+          "help": "Written without a sign. The tap starts to feed this far below the start position.",
+          "id": "k",
+          "label": "Rapid approach from the start position",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1.5",
+          "help": "Feed per revolution (G95), so F is the pitch.",
+          "id": "f",
+          "label": "Thread pitch (mm)",
+          "max": 999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "help": "Leave empty unless the thread has to start at a certain angle.",
+          "id": "d",
+          "label": "Spindle angle where the thread starts (°)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "D",
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "Back at the start position (M136)",
+              "value": "M136"
+            },
+            {
+              "label": "As a machine setting says",
+              "value": ""
+            }
+          ],
+          "default": "M136",
+          "id": "ret",
+          "label": "Where the tap ends",
+          "type": "choice"
+        }
+      ],
+      "review": "pending"
+    },
+    {
       "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}G95\n{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G71 X{{x}} Z{{z}} B{{b}} D{{d}} U{{u}} H{{h}} F{{f}} {{infeed}} {{pattern}}",
       "description": "The whole thread from one block: final diameter, end, infeed angle, first cut, allowance, height and lead, all diameters as diameters. F is the lead. The sample is an M20×1.5 outside thread. Sample values in mm and mm/rev (unit setting 1 mm).",
       "group": "Threading",
@@ -4166,11 +5155,379 @@
       "review": "pending"
     },
     {
-      "body": "{{name}} G81\nG0 X{{x_first}} Z{{z_first}}\nG1 X{{x_last}}\nG80\n{{N}}G95\n{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G85 {{name}} D{{d}} F{{f}} U{{u}} W{{w}}\n{{N}}G87 {{name}}",
-      "description": "The finished contour between G81 and G80 (fill in the blocks between the two contour points), the roughing call G85 and the finishing call G87. G95 stands before the calls because the feed mode cannot change inside the contour. No S, T or M word in the G85 and G87 blocks; change the tool before G87 if another one finishes. LAP is an option of the control. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}G95\n{{N}}G0 X{{xs}} Z{{zs}} {{runout}}\n{{N}}{{kind}} X{{x1}} Z{{z}} F{{f}}\n{{N}}{{x2}}\n{{N}}{{x3}}\n{{N}}{{x4}}\n{{N}}{{x5}}\n{{N}}{{x6}}\n{{N}}{{x7}}\n{{N}}{{x8}}\n{{N}}G0 X{{xs}} Z{{zs}}",
+      "description": "One block for each pass, so the depths are free: the first gives the end, the lead and the first diameter, the next ones only their diameter. The tool goes back to the start point after every pass. G97 is needed, and the speed may not change between the passes. G71 works the depths out by itself. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Threading",
+      "id": "thread-passes",
+      "label": "Thread pass by pass (G33, G31)",
+      "params": [
+        {
+          "default": 800,
+          "help": "The same for all passes.",
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "choices": [
+            {
+              "label": "Clockwise (M3)",
+              "value": "M3"
+            },
+            {
+              "label": "Counter-clockwise (M4)",
+              "value": "M4"
+            }
+          ],
+          "default": "M3",
+          "id": "dir",
+          "label": "Spindle direction",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "choices": [
+            {
+              "label": "G33",
+              "value": "G33"
+            },
+            {
+              "label": "G31",
+              "value": "G31"
+            }
+          ],
+          "default": "G33",
+          "help": "Both work the same way here.",
+          "id": "kind",
+          "label": "Code",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "24",
+          "help": "Clear of the stock.",
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "6",
+          "help": "Leave a few leads in front of the part; how much depends on the speed and the machine.",
+          "id": "zs",
+          "label": "Start point Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "Into an undercut (M22)",
+              "value": "M22"
+            },
+            {
+              "label": "Run out over one lead (M23)",
+              "value": "M23"
+            }
+          ],
+          "default": "M22",
+          "help": "M23 pulls the tool out of the thread before the end. The choice stays on for the threads after it.",
+          "id": "runout",
+          "label": "Thread end",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "19.4",
+          "id": "x1",
+          "label": "Pass 1: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-25",
+          "id": "z",
+          "label": "Thread end (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1.5",
+          "id": "f",
+          "label": "Thread lead (mm)",
+          "max": 999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "18.9",
+          "help": "Leave empty when fewer passes are enough.",
+          "id": "x2",
+          "label": "Pass 2: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "18.5",
+          "id": "x3",
+          "label": "Pass 3: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "18.25",
+          "id": "x4",
+          "label": "Pass 4: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "18.16",
+          "id": "x5",
+          "label": "Pass 5: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "id": "x6",
+          "label": "Pass 6: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "id": "x7",
+          "label": "Pass 7: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "id": "x8",
+          "label": "Pass 8: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}G95\n{{N}}G0 X{{xs}} Z{{zs}} {{runout}}\n{{N}}G32 X{{x}} Z{{z1}} F{{f}}\n{{N}}{{z2}}\n{{N}}{{z3}}\n{{N}}{{z4}}\n{{N}}{{z5}}\n{{N}}{{z6}}\n{{N}}{{z7}}\n{{N}}{{z8}}\n{{N}}G0 X{{xs}} Z{{zs}}",
+      "description": "One block for each pass, so the depths are free: the first gives the end, the lead and the first Z, the next ones only their Z. The tool goes back to the start point after every pass. G97 is needed, and the speed may not change between the passes. G72 works the depths out by itself. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Threading",
+      "id": "face-thread-passes",
+      "label": "Face thread pass by pass (G32)",
+      "params": [
+        {
+          "default": 400,
+          "help": "The same for all passes.",
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "choices": [
+            {
+              "label": "Clockwise (M3)",
+              "value": "M3"
+            },
+            {
+              "label": "Counter-clockwise (M4)",
+              "value": "M4"
+            }
+          ],
+          "default": "M3",
+          "id": "dir",
+          "label": "Spindle direction",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "84",
+          "help": "Leave a few leads beside the thread; how much depends on the speed and the machine.",
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "4",
+          "help": "In front of the face.",
+          "id": "zs",
+          "label": "Start point Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "Into an undercut (M22)",
+              "value": "M22"
+            },
+            {
+              "label": "Run out over one lead (M23)",
+              "value": "M23"
+            }
+          ],
+          "default": "M22",
+          "help": "M23 pulls the tool out of the thread before the end. The choice stays on for the threads after it.",
+          "id": "runout",
+          "label": "Thread end",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "40",
+          "id": "x",
+          "label": "Thread end X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-0.3",
+          "id": "z1",
+          "label": "Pass 1 (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "id": "f",
+          "label": "Thread lead (mm)",
+          "max": 999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-0.6",
+          "help": "Leave empty when fewer passes are enough.",
+          "id": "z2",
+          "label": "Pass 2: Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Z",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-0.9",
+          "id": "z3",
+          "label": "Pass 3: Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Z",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-1.1",
+          "id": "z4",
+          "label": "Pass 4: Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Z",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-1.2",
+          "id": "z5",
+          "label": "Pass 5: Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Z",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "id": "z6",
+          "label": "Pass 6: Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Z",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "id": "z7",
+          "label": "Pass 7: Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Z",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "id": "z8",
+          "label": "Pass 8: Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Z",
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{name}} G81\nG0 X{{x_first}} Z{{z_first}}\nG1 X{{x_last}}\nG80\n{{N}}G95\n{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}{{kind}} {{name}} D{{d}} F{{f}} U{{u}} W{{w}}\n{{N}}G87 {{name}}",
+      "description": "The finished contour between G81 and G80 (fill in the blocks between the two contour points), the roughing call and the finishing call G87. G85 roughs in cuts along Z; G86 copies the contour in passes, for a cast or forged blank. G95 stands before the calls because the feed mode cannot change inside the contour. No S, T or M word in the G85, G86 and G87 blocks; change the tool before G87 if another one finishes. LAP is an option. Sample values in mm and mm/rev (unit setting 1 mm).",
       "group": "Turning",
       "id": "lap-rough-finish",
-      "label": "LAP roughing and finishing (G85, G87)",
+      "label": "LAP roughing and finishing (G85 or G86, G87)",
       "params": [
         {
           "charset": "name",
@@ -4182,6 +5539,24 @@
           "required": true,
           "type": "text",
           "uppercase": true
+        },
+        {
+          "choices": [
+            {
+              "label": "Cuts along Z (G85)",
+              "value": "G85"
+            },
+            {
+              "label": "Copying the contour (G86)",
+              "value": "G86"
+            }
+          ],
+          "default": "G85",
+          "help": "With G86 the last contour point has to be the largest diameter outside, or the smallest in a bore, and the start point decides how far outside the first pass lies.",
+          "id": "kind",
+          "label": "Roughing",
+          "required": true,
+          "type": "choice"
         },
         {
           "decimals": "as-entered",
@@ -4257,6 +5632,124 @@
         {
           "decimals": "as-entered",
           "default": "0.4",
+          "id": "u",
+          "label": "Finishing allowance on X (diameter)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.2",
+          "id": "w",
+          "label": "Finishing allowance on Z",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{name}} G82\nG0 X{{x_first}} Z{{z_first}}\nG1 X{{x_last}}\nG80\n{{N}}G95\n{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G85 {{name}} D{{d}} F{{f}} U{{u}} W{{w}}\n{{N}}G87 {{name}}",
+      "description": "Faces a part in several cuts to a contour. The contour stands between G82 and G80 and runs from the outside to the centre: its first point is at the finished Z and a little above the stock in X (fill in the blocks between the two contour points). G95 stands before the calls because the feed mode cannot change inside the contour. No S, T or M word in the G85 and G87 blocks. LAP is an option of the control. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Turning",
+      "id": "lap-face",
+      "label": "LAP roughing and finishing on the face (G82, G85, G87)",
+      "params": [
+        {
+          "charset": "name",
+          "default": "NLAP1",
+          "help": "N followed by at most four letters or digits, for example NLAP1; the same in all three places. The form offers a name the program does not use yet.",
+          "id": "name",
+          "label": "Contour name",
+          "maxLength": 5,
+          "required": true,
+          "type": "text",
+          "uppercase": true
+        },
+        {
+          "decimals": "as-entered",
+          "default": "64",
+          "help": "A diameter larger than the stock.",
+          "id": "x_first",
+          "label": "First contour point (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "The finished face at the outside.",
+          "id": "z_first",
+          "label": "First contour point (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "0 to face down to the centre.",
+          "id": "x_last",
+          "label": "Last contour point (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "68",
+          "help": "Larger than the first contour point.",
+          "id": "xs",
+          "label": "LAP start point X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "8",
+          "help": "In front of the stock, further out than the contour.",
+          "id": "zs",
+          "label": "LAP start point Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "help": "On the face the cuts lie along Z. Check the depth of the first one on the machine.",
+          "id": "d",
+          "label": "Depth of cut",
+          "max": 99999.999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.25",
+          "id": "f",
+          "label": "Roughing feed (mm/rev)",
+          "max": 99,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "Use the allowance on Z for a face with steps, not this one.",
           "id": "u",
           "label": "Finishing allowance on X (diameter)",
           "max": 99999.999,
@@ -4633,7 +6126,7 @@
         },
         {
           "decimals": "as-entered",
-          "help": "Clears the chips each time this depth is drilled. Empty: the drill stays in the hole. The manual gives it as a diameter value; check it on the machine.",
+          "help": "Clears the chips each time this depth is drilled. Empty: the drill stays in the hole. A real length for a hole in the face.",
           "id": "l",
           "label": "Depth after which the drill comes right out",
           "max": 99999.999,
@@ -4927,6 +6420,1286 @@
           "id": "f",
           "label": "Feed (pitch × speed, mm/min)",
           "type": "formula"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "600",
+          "help": "The block after G180 has to move both X and Z.",
+          "id": "xr",
+          "label": "Retract position X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "400",
+          "id": "zr",
+          "label": "Retract position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}M5\n{{N}}M110\n{{N}}M146\n{{N}}G0 X{{xs}} Z{{z}} C{{c}}\n{{N}}SB={{sb}} M13\n{{N}}G94\n{{N}}G181 X{{x}} Z{{z}} C{{c}} I{{i}} F{{f}} {{e}}\n{{N}}G180\n{{N}}G0 X{{xr}} Z{{zr}}\n{{N}}M12\n{{N}}G95\n{{N}}M109",
+      "description": "Drills into the side of the part: Z and C are the position and X is the bottom. Add more C or Z positions after the cycle block, each with its C: without one the control takes C0. The tool has to stand clear above the part: from there it goes towards the turning axis. The turning spindle is stopped first (M5), or the C axis cannot be switched on; M146 releases the C axis. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Drilling",
+      "id": "live-side-drill",
+      "label": "Driven-tool drilling from the side (G181)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "70",
+          "help": "Clear of the part. I is measured from here.",
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-25",
+          "help": "The tool goes to it in front of the part already.",
+          "id": "z",
+          "label": "Hole position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "c",
+          "label": "C angle of the first hole (°)",
+          "max": 359.999,
+          "min": -359.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 1200,
+          "id": "sb",
+          "label": "Driven-tool speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "40",
+          "help": "As a diameter: a hole 10 mm deep in a part of 60 mm ends at 40. While the Y mode (G138) is on X is a radius; this template is for the normal mode.",
+          "id": "x",
+          "label": "Hole bottom X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "help": "Always positive. The feed starts this far below the start point. The manual does not say whether it counts as a radius or as a diameter: choose it so that both stay clear of the part.",
+          "id": "i",
+          "label": "Rapid approach from the start point (I)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "120",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 99999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "id": "e",
+          "label": "Dwell at the bottom",
+          "max": 9999,
+          "min": 0,
+          "prefix": "E",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "600",
+          "help": "The block after G180 has to move both X and Z.",
+          "id": "xr",
+          "label": "Retract position X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "400",
+          "id": "zr",
+          "label": "Retract position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}M5\n{{N}}M110\n{{N}}M146\n{{N}}G0 X{{xs}} Z{{z}} C{{c}}\n{{N}}SB={{sb}} M13\n{{N}}G94\n{{N}}G183 X{{x}} Z{{z}} C{{c}} I{{i}} D{{d}} {{l}} F{{f}} {{e}}\n{{N}}G180\n{{N}}G0 X{{xr}} Z{{zr}}\n{{N}}M12\n{{N}}G95\n{{N}}M109",
+      "description": "Drills into the side of the part in pecks of D, with a small pull-back after each one. Z and C are the position and X is the bottom. Add more C or Z positions after the cycle block, each with its C: without one the control takes C0. The tool has to stand clear above the part: from there it goes towards the turning axis. The turning spindle is stopped first (M5), because the C axis cannot be switched on while it turns; M146 releases the C axis. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Drilling",
+      "id": "live-side-peck-drill",
+      "label": "Driven-tool deep-hole drilling from the side (G183)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "70",
+          "help": "Clear of the part. I is measured from here.",
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-25",
+          "help": "The tool goes to it in front of the part already.",
+          "id": "z",
+          "label": "Hole position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "c",
+          "label": "C angle of the first hole (°)",
+          "max": 359.999,
+          "min": -359.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 1200,
+          "id": "sb",
+          "label": "Driven-tool speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "10",
+          "help": "As a diameter: a hole 10 mm deep in a part of 60 mm ends at 40. While the Y mode (G138) is on X is a radius; this template is for the normal mode.",
+          "id": "x",
+          "label": "Hole bottom X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "help": "Always positive. The feed starts this far below the start point. The manual does not say whether it counts as a radius or as a diameter: choose it so that both stay clear of the part.",
+          "id": "i",
+          "label": "Rapid approach from the start point (I)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "8",
+          "help": "As a diameter value, so 8 cuts 4 mm deep. The pull-back after each peck is a setting of the machine.",
+          "id": "d",
+          "label": "Peck depth (diameter)",
+          "max": 99999.999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "help": "Clears the chips each time this depth is drilled. Empty: the drill stays in the hole. As a diameter value, so twice the real depth.",
+          "id": "l",
+          "label": "Depth after which the drill comes right out",
+          "max": 99999.999,
+          "min": 0.0001,
+          "prefix": "L",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "120",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 99999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "id": "e",
+          "label": "Dwell at the bottom",
+          "max": 9999,
+          "min": 0,
+          "prefix": "E",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "600",
+          "help": "The block after G180 has to move both X and Z.",
+          "id": "xr",
+          "label": "Retract position X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "400",
+          "id": "zr",
+          "label": "Retract position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}M5\n{{N}}M110\n{{N}}M146\n{{N}}G0 X{{xs}} Z{{z}} C{{c}}\n{{N}}SB={{sb}}\n{{N}}G94\n{{N}}G184 X{{x}} Z{{z}} C{{c}} I{{i}} F{{f}} {{e}}\n{{N}}G180\n{{N}}G0 X{{xr}} Z{{zr}}\n{{N}}M12\n{{N}}G95\n{{N}}M109",
+      "description": "Taps a right-hand thread into the side of the part with the driven tool in a floating tap holder. The cycle turns the tool itself; F is the pitch times SB. A machine setting can switch G184 to synchronized tapping for a rigid holder. The tool has to stand clear above the part: from there it goes towards the turning axis. The turning spindle is stopped first (M5), or the C axis cannot be switched on; M146 releases the C axis. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Drilling",
+      "id": "live-side-tap",
+      "label": "Driven-tool tapping from the side (G184)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "70",
+          "help": "Clear of the part. I is measured from here.",
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-25",
+          "help": "The tool goes to it in front of the part already.",
+          "id": "z",
+          "label": "Hole position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "c",
+          "label": "C angle of the first hole (°)",
+          "max": 359.999,
+          "min": -359.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 400,
+          "id": "sb",
+          "label": "Driven-tool speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "40",
+          "help": "As a diameter: a hole 10 mm deep in a part of 60 mm ends at 40. While the Y mode (G138) is on X is a radius; this template is for the normal mode.",
+          "id": "x",
+          "label": "Thread end X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "help": "Always positive. The feed starts this far below the start point. The manual does not say whether it counts as a radius or as a diameter: choose it so that both stay clear of the part.",
+          "id": "i",
+          "label": "Rapid approach from the start point (I)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1.25",
+          "help": "Used for the feed only; it is not written into the program.",
+          "id": "pitch",
+          "label": "Thread pitch (mm)",
+          "max": 999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "formula": "pitch * sb",
+          "help": "Feed per minute (G94): the pitch times the driven-tool speed.",
+          "id": "f",
+          "label": "Feed (pitch × speed, mm/min)",
+          "type": "formula"
+        },
+        {
+          "decimals": "as-entered",
+          "id": "e",
+          "label": "Dwell at the bottom",
+          "max": 9999,
+          "min": 0,
+          "prefix": "E",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "600",
+          "help": "The block after G180 has to move both X and Z.",
+          "id": "xr",
+          "label": "Retract position X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "400",
+          "id": "zr",
+          "label": "Retract position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}M5\n{{N}}M110\n{{N}}M146\n{{N}}G0 X{{xs}} Z{{z}} C{{c}}\n{{N}}SB={{sb}}\n{{N}}G94\n{{N}}{{hand}} X{{x}} Z{{z}} C{{c}} I{{i}} F{{f}}\n{{N}}G180\n{{N}}G0 X{{xr}} Z{{zr}}\n{{N}}M12\n{{N}}G95\n{{N}}M109",
+      "description": "Taps into the side of the part with the driven tool in a rigid holder; the control ties the feed to the turn of the tool. The cycle turns the tool itself and stops it at the end. Synchronized tapping is an option. The tool has to stand clear above the part: from there it goes towards the turning axis. The turning spindle is stopped first (M5), or the C axis cannot be switched on; M146 releases the C axis. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Drilling",
+      "id": "live-side-sync-tap",
+      "label": "Driven-tool synchronized tapping from the side (G178, G179)",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "Right-hand (G178)",
+              "value": "G178"
+            },
+            {
+              "label": "Left-hand (G179)",
+              "value": "G179"
+            }
+          ],
+          "default": "G178",
+          "id": "hand",
+          "label": "Thread",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "70",
+          "help": "Clear of the part. I is measured from here.",
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-25",
+          "help": "The tool goes to it in front of the part already.",
+          "id": "z",
+          "label": "Hole position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "c",
+          "label": "C angle of the first hole (°)",
+          "max": 359.999,
+          "min": -359.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 600,
+          "id": "sb",
+          "label": "Driven-tool speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "40",
+          "help": "As a diameter: a hole 10 mm deep in a part of 60 mm ends at 40. While the Y mode (G138) is on X is a radius; this template is for the normal mode.",
+          "id": "x",
+          "label": "Thread end X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "help": "Always positive. The feed starts this far below the start point. The manual does not say whether it counts as a radius or as a diameter: choose it so that both stay clear of the part.",
+          "id": "i",
+          "label": "Rapid approach from the start point (I)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1.25",
+          "help": "Used for the feed only; it is not written into the program.",
+          "id": "pitch",
+          "label": "Thread pitch (mm)",
+          "max": 999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "formula": "pitch * sb",
+          "help": "Feed per minute (G94): the pitch times the driven-tool speed.",
+          "id": "f",
+          "label": "Feed (pitch × speed, mm/min)",
+          "type": "formula"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "600",
+          "help": "The block after G180 has to move both X and Z.",
+          "id": "xr",
+          "label": "Retract position X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "400",
+          "id": "zr",
+          "label": "Retract position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}M5\n{{N}}M110\n{{N}}M146\n{{N}}G0 X{{xs}} Z{{zs}} C{{c}}\n{{N}}SB={{sb}} M13\n{{N}}G94\n{{N}}{{kind}} X{{x}} Z{{z}} C{{c}} K{{k}} F{{f}} {{e}}\n{{N}}G180\n{{N}}G0 X{{xr}} Z{{zr}}\n{{N}}M12\n{{N}}G95\n{{N}}M109",
+      "description": "Finishes a drilled hole in the face with the driven tool, at the first hole (add more C positions after it). Around the cycle: C axis on, driven tool on, feed per minute, and back again. The turning spindle is stopped first (M5), because the C axis cannot be switched on while it turns; M146 releases the C axis. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Drilling",
+      "id": "live-ream",
+      "label": "Driven-tool reaming or boring (G189, G182)",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "Reaming, back out at the feed (G189)",
+              "value": "G189"
+            },
+            {
+              "label": "Boring, tool stops, back out at rapid (G182)",
+              "value": "G182"
+            }
+          ],
+          "default": "G189",
+          "help": "G182 leaves the bore with the tip at the wall, so it can leave a line there.",
+          "id": "kind",
+          "label": "Machining",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "60",
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "5",
+          "help": "The cycle's start level; K is measured from it.",
+          "id": "zs",
+          "label": "Start point Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "c",
+          "label": "C angle of the first hole (°)",
+          "max": 359.999,
+          "min": -359.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 300,
+          "id": "sb",
+          "label": "Driven-tool speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "60",
+          "id": "x",
+          "label": "Hole position X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-15",
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "help": "Always positive.",
+          "id": "k",
+          "label": "Rapid approach from the start point",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "60",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 99999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "id": "e",
+          "label": "Dwell at the bottom",
+          "max": 9999,
+          "min": 0,
+          "prefix": "E",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "600",
+          "help": "The block after G180 has to move both X and Z.",
+          "id": "xr",
+          "label": "Retract position X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "400",
+          "id": "zr",
+          "label": "Retract position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}M5\n{{N}}M110\n{{N}}M146\n{{N}}G0 X{{xs}} Z{{z}} C{{c}}\n{{N}}SB={{sb}} M13\n{{N}}G94\n{{N}}{{kind}} X{{x}} Z{{z}} C{{c}} I{{i}} F{{f}} {{e}}\n{{N}}G180\n{{N}}G0 X{{xr}} Z{{zr}}\n{{N}}M12\n{{N}}G95\n{{N}}M109",
+      "description": "Finishes a drilled hole in the side of the part with the driven tool: Z and C are the position and X is the bottom. Add more C or Z positions after the cycle block, each with its C: without one the control takes C0. The tool has to stand clear above the part: from there it goes towards the turning axis. The turning spindle is stopped first (M5), because the C axis cannot be switched on while it turns; M146 releases the C axis. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Drilling",
+      "id": "live-side-ream",
+      "label": "Driven-tool reaming or boring from the side (G189, G182)",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "Reaming, back out at the feed (G189)",
+              "value": "G189"
+            },
+            {
+              "label": "Boring, tool stops, back out at rapid (G182)",
+              "value": "G182"
+            }
+          ],
+          "default": "G189",
+          "help": "G182 leaves the bore with the tip at the wall, so it can leave a line there.",
+          "id": "kind",
+          "label": "Machining",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "70",
+          "help": "Clear of the part. I is measured from here.",
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-25",
+          "help": "The tool goes to it in front of the part already.",
+          "id": "z",
+          "label": "Hole position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "c",
+          "label": "C angle of the first hole (°)",
+          "max": 359.999,
+          "min": -359.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 300,
+          "id": "sb",
+          "label": "Driven-tool speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "44",
+          "help": "As a diameter: a hole 10 mm deep in a part of 60 mm ends at 40. While the Y mode (G138) is on X is a radius; this template is for the normal mode.",
+          "id": "x",
+          "label": "Hole bottom X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "help": "Always positive. The feed starts this far below the start point. The manual does not say whether it counts as a radius or as a diameter: choose it so that both stay clear of the part.",
+          "id": "i",
+          "label": "Rapid approach from the start point (I)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "60",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 99999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "id": "e",
+          "label": "Dwell at the bottom",
+          "max": 9999,
+          "min": 0,
+          "prefix": "E",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "600",
+          "help": "The block after G180 has to move both X and Z.",
+          "id": "xr",
+          "label": "Retract position X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "400",
+          "id": "zr",
+          "label": "Retract position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}M5\n{{N}}M110\n{{N}}M146\n{{N}}G0 X{{xs}} Z{{zs}} C{{c}}\n{{N}}SB={{sb}} M13\n{{N}}G94\n{{N}}G190 X{{x}} Z{{z}} C{{c}} I{{i}} D{{d}} {{u}} E{{e}} F{{f}} {{way}} {{depth}}\n{{N}}G180\n{{N}}G0 X{{xr}} Z{{zr}}\n{{N}}M12\n{{N}}G95\n{{N}}M109",
+      "description": "Mills a straight keyway along Z into the side of the part. The keyway is as wide as the tool. It runs from the start point of the cycle to the far end in the cycle block, in cuts of D. Add more C positions after the cycle block for more keyways. The turning spindle is stopped first (M5), because the C axis cannot be switched on while it turns; M146 releases the C axis. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Milling",
+      "id": "live-side-keyway",
+      "label": "Driven-tool keyway on the side (G190)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "70",
+          "help": "Clear of the part. I is measured from here.",
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-10",
+          "help": "The middle of the tool. The cycle starts here.",
+          "id": "zs",
+          "label": "Near end of the keyway (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "c",
+          "label": "C angle of the first keyway (°)",
+          "max": 359.999,
+          "min": -359.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 1500,
+          "id": "sb",
+          "label": "Driven-tool speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "help": "As a diameter: a keyway 5 mm deep in a part of 60 mm has its bottom at 50.",
+          "id": "x",
+          "label": "Bottom of the keyway X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-40",
+          "id": "z",
+          "label": "Far end of the keyway (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "help": "Always positive. The feed starts this far below the start point. The manual does not say whether it counts as a radius or as a diameter: choose it so that both stay clear of the part.",
+          "id": "i",
+          "label": "Rapid approach from the start point (I)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1",
+          "help": "The manual does not say whether it counts as a radius or as a diameter here: check the first cut.",
+          "id": "d",
+          "label": "Depth of each cut",
+          "max": 99999.999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "help": "Left at the bottom and taken off in one last cut. Not more than the depth. Empty: none.",
+          "id": "u",
+          "label": "Allowance for a last cut",
+          "max": 99999.999,
+          "min": 0.0001,
+          "prefix": "U",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "40",
+          "help": "E is a feed in this cycle, not a dwell.",
+          "id": "e",
+          "label": "Feed while going deeper (mm/min)",
+          "max": 99999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "120",
+          "id": "f",
+          "label": "Feed along the keyway (mm/min)",
+          "max": 99999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "One way (M211)",
+              "value": "M211"
+            },
+            {
+              "label": "Both ways (M212)",
+              "value": "M212"
+            }
+          ],
+          "default": "M211",
+          "id": "way",
+          "label": "Direction of the cuts",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "choices": [
+            {
+              "label": "D each time (M213)",
+              "value": "M213"
+            },
+            {
+              "label": "Divided into equal cuts (M214)",
+              "value": "M214"
+            }
+          ],
+          "default": "M213",
+          "id": "depth",
+          "label": "Depth of the cuts",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "600",
+          "help": "The block after G180 has to move both X and Z.",
+          "id": "xr",
+          "label": "Retract position X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "400",
+          "id": "zr",
+          "label": "Retract position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}M5\n{{N}}M110\n{{N}}M146\n{{N}}G0 X{{xs}} Z{{zs}} C{{c}}\n{{N}}SB={{sb}} M13\n{{N}}G94\n{{N}}G190 X{{x}} Z{{z}} C{{c}} K{{k}} D{{d}} {{w}} E{{e}} F{{f}} {{way}} {{depth}}\n{{N}}G180\n{{N}}G0 X{{xr}} Z{{zr}}\n{{N}}M12\n{{N}}G95\n{{N}}M109",
+      "description": "Mills a straight keyway along X into the face of the part. The keyway is as wide as the tool. It runs from the start point of the cycle to the far end in the cycle block, in cuts of D. Add more C positions after the cycle block for more keyways. The turning spindle is stopped first (M5), because the C axis cannot be switched on while it turns; M146 releases the C axis. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Milling",
+      "id": "live-face-keyway",
+      "label": "Driven-tool keyway on the face (G190)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "70",
+          "help": "The middle of the tool. The cycle starts here.",
+          "id": "xs",
+          "label": "Near end of the keyway X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "5",
+          "help": "In front of the face; K is measured from it.",
+          "id": "zs",
+          "label": "Start point Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "c",
+          "label": "C angle of the first keyway (°)",
+          "max": 359.999,
+          "min": -359.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 1500,
+          "id": "sb",
+          "label": "Driven-tool speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "id": "x",
+          "label": "Far end of the keyway X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-5",
+          "id": "z",
+          "label": "Bottom of the keyway (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "help": "Always positive.",
+          "id": "k",
+          "label": "Rapid approach from the start point",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1",
+          "id": "d",
+          "label": "Depth of each cut",
+          "max": 99999.999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "help": "Left at the bottom and taken off in one last cut. Not more than the depth. Empty: none.",
+          "id": "w",
+          "label": "Allowance for a last cut",
+          "max": 99999.999,
+          "min": 0.0001,
+          "prefix": "W",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "40",
+          "help": "E is a feed in this cycle, not a dwell.",
+          "id": "e",
+          "label": "Feed while going deeper (mm/min)",
+          "max": 99999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "120",
+          "id": "f",
+          "label": "Feed along the keyway (mm/min)",
+          "max": 99999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "One way (M211)",
+              "value": "M211"
+            },
+            {
+              "label": "Both ways (M212)",
+              "value": "M212"
+            }
+          ],
+          "default": "M211",
+          "id": "way",
+          "label": "Direction of the cuts",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "choices": [
+            {
+              "label": "D each time (M213)",
+              "value": "M213"
+            },
+            {
+              "label": "Divided into equal cuts (M214)",
+              "value": "M214"
+            }
+          ],
+          "default": "M213",
+          "id": "depth",
+          "label": "Depth of the cuts",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "600",
+          "help": "The block after G180 has to move both X and Z.",
+          "id": "xr",
+          "label": "Retract position X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "400",
+          "id": "zr",
+          "label": "Retract position Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}M5\n{{N}}M110\n{{N}}M146\n{{N}}G0 X{{xs}} Z{{zs}} C{{c}}\n{{N}}SB={{sb}} M13\n{{N}}G95\n{{N}}G185 X{{x1}} Z{{z}} C{{c}} K{{k}} F{{f}} SA={{sa}}\n{{N}}X{{x2}} Z{{z}} C{{c}} K{{k}} SA={{sa}}\n{{N}}X{{x3}} Z{{z}} C{{c}} K{{k}} SA={{sa}}\n{{N}}X{{x}} Z{{z}} C{{c}} K{{k}} SA={{sa}}\n{{N}}G180\n{{N}}G0 X{{xr}} Z{{zr}}\n{{N}}M12\n{{N}}M109",
+      "description": "Cuts an outside thread with the driven tool while the C axis turns: one block per pass, from the first diameter to the last. The tool goes back to the start point after each pass. F is the lead per turn of the C axis (G95). Try the hand of the thread on the machine first: the manual of the cycle does not give it. The turning spindle is stopped first (M5), or the C axis cannot be switched on; M146 releases the C axis. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "group": "Threading",
+      "id": "live-thread",
+      "label": "Driven-tool thread along Z (G185)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "help": "Clear of the part; the tool comes back here after every pass.",
+          "id": "xs",
+          "label": "Start point X (diameter)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "8",
+          "id": "zs",
+          "label": "Start point Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "Stands in every pass: a pass without C would start at C0.",
+          "id": "c",
+          "label": "C angle where the thread starts (°)",
+          "max": 359.999,
+          "min": -359.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 2000,
+          "id": "sb",
+          "label": "Driven-tool speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "39.2",
+          "id": "x1",
+          "label": "Pass 1: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-25",
+          "id": "z",
+          "label": "Thread end (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "help": "The cut starts this far from the start point towards the chuck; it still has to be in front of the part.",
+          "id": "k",
+          "label": "Start shift along Z (K)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "id": "f",
+          "label": "Thread lead (mm)",
+          "max": 999,
+          "min": 0.0001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 10,
+          "help": "At most 20.",
+          "id": "sa",
+          "label": "Speed of the C axis (turns per minute)",
+          "max": 20,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "38.4",
+          "id": "x2",
+          "label": "Pass 2: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "37.8",
+          "id": "x3",
+          "label": "Pass 3: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "37.4",
+          "id": "x",
+          "label": "Last pass: diameter (X)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
         },
         {
           "decimals": "as-entered",

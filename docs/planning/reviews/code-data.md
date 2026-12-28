@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-565 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+648 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 617 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -16,19 +16,19 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc mill | `fanuc.json` | 104 |
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 41 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
-| Heidenhain Klartext | `heidenhain.json` | 89 |
-| Okuma | `okuma.json` | 108 (86 codes and 22 address words) |
+| Heidenhain Klartext | `heidenhain.json` | 139 |
+| Okuma | `okuma.json` | 141 (118 codes and 23 address words) |
 | Sinumerik (turning and milling) | `sinumerik.json` | 208 |
-| Okuma machining centre | `okuma-mill.json` | 613 |
+| Okuma machining centre | `okuma-mill.json` | 617 |
 | Haas milling | `haas.json` | 149 |
-| Mazak EIA/ISO milling | `mazak.json` | 126 |
+| Mazak EIA/ISO milling | `mazak.json` | 128 |
 | Brother milling | `brother.json` | 276 |
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2628** |
+| **Total** | | **2717** |
 
-The 290 templates have their own page: [templates.md](templates.md).
+The 337 templates have their own page: [templates.md](templates.md).
 
 ## Added in the v1.2.0 NC fix round
 
@@ -71,9 +71,9 @@ File `heidenhain.json`.
 | [ ] | `CR` | Arc by radius | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the radius `R` (marked as a length in the plane: refused under a multiply unless `R` is chosen), the sign rule, the label and hover text. |
 | [ ] | `RND` | Corner rounding | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the radius `R` (a length in the plane), the label and hover text. |
 | [ ] | `CHF` | Chamfer | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the number written behind `CHF` (the length of the chamfer, a length in the plane), the label and hover text. |
-| [ ] | `APPR LT` | Approach on a tangential line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
-| [ ] | `APPR LN` | Approach on a perpendicular line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
-| [ ] | `APPR CT` | Approach on a tangential arc | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
+| [ ] | `APPR LT` | Approach on a tangential line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. **Changed 2026-12-28 (5h-06):** the feed of the way to the first point (892903-18 p.147-148). |
+| [ ] | `APPR LN` | Approach on a perpendicular line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. **Changed 2026-12-28 (5h-06):** the feed of the way to the first point (892903-18 p.147-148). |
+| [ ] | `APPR CT` | Approach on a tangential arc | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. **Changed 2026-12-28 (5h-06):** the feed of the way to the first point (892903-18 p.147-148). |
 | [ ] | `APPR LCT` | Approach on a line and a tangential arc | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
 | [ ] | `DEP LT` | Departure on a tangential line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
 | [ ] | `DEP LN` | Departure on a perpendicular line | TNC 640 Klartext programming manual (10/2017) (page for this entry not recorded) | Read the words `LEN`, `R` and `CCA` (lengths and an angle that keep their values under rotate and mirror), the label and hover text. |
@@ -156,10 +156,10 @@ File `sinumerik.json`.
 | [ ] | `CYCLE99` | Thread turning cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **New to the review:** the entry is marked as a turning cycle (`machineType: lathe`), so a milling machine's cycle list and the template filter leave it out. Tick if it is a turning cycle only. |
 | [ ] | `CYCLE92` | Parting-off cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **New to the review:** the entry is marked as a turning cycle (`machineType: lathe`), so a milling machine's cycle list and the template filter leave it out. Tick if it is a turning cycle only. |
 | [ ] | `CYCLE930` | Grooving cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **New to the review:** the entry is marked as a turning cycle (`machineType: lathe`), so a milling machine's cycle list and the template filter leave it out. Tick if it is a turning cycle only. |
-| [ ] | `CYCLE940` | Undercut cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **New to the review:** the entry is marked as a turning cycle (`machineType: lathe`), so a milling machine's cycle list and the template filter leave it out. Tick if it is a turning cycle only. |
-| [ ] | `CYCLE951` | Stock removal cycle for a corner | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **New to the review:** the entry is marked as a turning cycle (`machineType: lathe`), so a milling machine's cycle list and the template filter leave it out. Tick if it is a turning cycle only. |
-| [ ] | `CYCLE952` | Contour turning and grooving cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **New to the review:** the entry is marked as a turning cycle (`machineType: lathe`), so a milling machine's cycle list and the template filter leave it out. Tick if it is a turning cycle only. |
-| [ ] | `CYCLE98` | Thread chain cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **New to the review:** the entry is marked as a turning cycle (`machineType: lathe`), so a milling machine's cycle list and the template filter leave it out. Tick if it is a turning cycle only. |
+| [ ] | `CYCLE940` | Undercut cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **New to the review:** the entry is marked as a turning cycle (`machineType: lathe`), so a milling machine's cycle list and the template filter leave it out. Tick if it is a turning cycle only. **Changed 2026-12-28 (5h-06):** the 22 arguments (840D sl NC programming, SW 4.94 (2020) p.1123-1126). The sides of `_LAGE` stand only in a small drawing: check them. |
+| [ ] | `CYCLE951` | Stock removal cycle for a corner | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **New to the review:** the entry is marked as a turning cycle (`machineType: lathe`), so a milling machine's cycle list and the template filter leave it out. Tick if it is a turning cycle only. **Changed 2026-12-28 (5h-06):** `_NR`, `_DMODE`, `_AMODE` added (19 arguments), texts of the points, `_LAGE` and `_VARI` (840D sl NC programming, SW 4.94 (2020) p.1126-1128; 840D sl/828D Arbeitsvorbereitung (2013) p.692-694). |
+| [ ] | `CYCLE952` | Contour turning and grooving cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **New to the review:** the entry is marked as a turning cycle (`machineType: lathe`), so a milling machine's cycle list and the template filter leave it out. Tick if it is a turning cycle only. **Changed 2026-12-28 (5h-06):** the texts of `_VARI`, the depths, the blank and the modes, digit by digit (840D sl NC programming, SW 4.94 (2020) p.1129-1134). `_AMODE` ones 0: `_DX` and `_DZ`, for cuts parallel to the contour (p.1134). |
+| [ ] | `CYCLE98` | Thread chain cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **New to the review:** the entry is marked as a turning cycle (`machineType: lathe`), so a milling machine's cycle list and the template filter leave it out. Tick if it is a turning cycle only. **Changed 2026-12-28 (5h-06):** the 31 arguments (840D sl NC programming, SW 4.94 (2020) p.1084-1088). A pitch unit of 0 is the measuring system in force (840D sl NC programming, SW 4.94 (2020) p.1087; 840D sl/828D Arbeitsvorbereitung (2013) p.704), not mm. |
 
 ### Changed in P4b, already on this page (18)
 
@@ -274,11 +274,11 @@ File `okuma.json`.
 
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
-| [ ] | `G178` | Driven-tool synchronized tapping, forward | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** words `X Z C R I K F D J Q L` added and the description says how `F` is worked out. `D` as an angle is our reading. **Changed 2026-12-28 (5h-03):** `L` may be 0 or left out (p.238). **Changed 2026-12-28 (5h-02):** the words `LD` (one cut) and `LK` (back-off) are in the entry, written without an equals sign (p.237-238). `F` starts at 0.0001 now, as the smallest inch value (p.39). |
-| [ ] | `G179` | Driven-tool synchronized tapping, reverse | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** as `G178`. **Changed 2026-12-28 (5h-03):** as `G178`. **Changed 2026-12-28 (5h-02):** as `G178`. |
-| [ ] | `G183` | Driven-tool deep-hole drilling | LG33-019-R22 p.221-222, p.248-249 | **Changed in the control help round:** `L` is now the depth after which the drill comes right out, as a diameter value. Check it on the machine, also for a hole in the face. **Changed 2026-12-28 (5h-03):** `D` (alarm 2421), `L` (2420) and `F` (2419) must be above 0 (LG37-005-R4 p.293-294); `E` may be 0. `D` is not marked as required, although alarm 2421 comes without it: the blocks of the holes that follow have no `G183` and keep it (LG33-019-R22 p.282-285); **open question:** whether a second `G183` block may leave `D` out. `F` is not marked, see `G181`. |
-| [ ] | `G190` | Driven-tool keyway cutting on the face or the side | LG33-019-R22 p.215-216, p.230-232 | **Changed in the control help round:** the label now says on the face or the side. It has no words yet. |
-| [ ] | `G298` | Driven-tool tapping, left-hand | LG33-019-R22 p.209-210, p.245-247 | Its words and flags as `G184`; only with `G94`; whether a setting makes it synchronized. **Changed 2026-12-28 (5h-03):** `F` starts at 0.0001, the smallest inch value (p.39). |
+| [ ] | `G178` | Driven-tool synchronized tapping, forward | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** words `X Z C R I K F D J Q L` added and the description says how `F` is worked out. `D` as an angle is our reading. **Changed 2026-12-28 (5h-03):** `L` may be 0 or left out (p.238). **Changed 2026-12-28 (5h-02):** the words `LD` (one cut) and `LK` (back-off) are in the entry, written without an equals sign (p.237-238). `F` starts at 0.0001 now, as the smallest inch value (p.39). **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.235-236). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G179` | Driven-tool synchronized tapping, reverse | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** as `G178`. **Changed 2026-12-28 (5h-03):** as `G178`. **Changed 2026-12-28 (5h-02):** as `G178`. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.237). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G183` | Driven-tool deep-hole drilling | LG33-019-R22 p.221-222, p.248-249 | **Changed in the control help round:** `L` is now the depth after which the drill comes right out, as a diameter value. Check it on the machine, also for a hole in the face. **Changed 2026-12-28 (5h-03):** `D` (alarm 2421), `L` (2420) and `F` (2419) must be above 0 (LG37-005-R4 p.293-294); `E` may be 0. `D` is not marked as required, although alarm 2421 comes without it: the blocks of the holes that follow have no `G183` and keep it (LG33-019-R22 p.282-285); **open question:** whether a second `G183` block may leave `D` out. `F` is not marked, see `G181`. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.222). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G190` | Driven-tool keyway cutting on the face or the side | LG33-019-R22 p.215-216, p.230-232 | **Changed in the control help round:** the label now says on the face or the side. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.232). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G298` | Driven-tool tapping, left-hand | LG33-019-R22 p.209-210, p.245-247 | Its words and flags as `G184`; only with `G94`; whether a setting makes it synchronized. **Changed 2026-12-28 (5h-03):** `F` starts at 0.0001, the smallest inch value (p.39). **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.247). Check Program reads this mark on Okuma with item 5c-72. |
 | [ ] | `M20` | Tailstock barrier off | LG33-019-R22 p.77, p.525 | That your machine has the tailstock barrier. |
 | [ ] | `M21` | Tailstock barrier on | LG33-019-R22 p.77, p.525 | As `M20`. |
 | [ ] | `M57` | Wait for the spindle again | LG33-019-R22 p.78, p.526; LG32-164-R30 p.541-543 | That it waits for the spindle again after `M63`. |
@@ -314,10 +314,10 @@ File `okuma.json`. The hover text and Edit Cycle took 0 for words the control re
 | [ ] | `G84` | New depth and feed within LAP roughing | LG33-019-R22 p.304; LG37-005-R4 p.279-280 | `DA`, `DB`, `FA` and `FB` must be above 0 (p.304); alarm 2377 names `DA` and `DB` only. This entry was marked before and had no row here: read its change points `XA`, `ZA`, `XB`, `ZB` too. |
 | [ ] | `G87` | LAP finishing | LG33-019-R22 p.306, p.310; LG37-005-R4 p.280 | `U` and `W` may be 0 or left out: no allowance (alarm 2380 refuses only a negative one). |
 | [ ] | `G88` | LAP continuous threading | LG33-019-R22 p.306, p.311; LG37-005-R4 p.279-280 | `D` (alarm 2376) and `H` (2378) must be above 0 and are marked as required: the control gives the same alarms without them. `U` and `W` may be 0: no allowance. |
-| [ ] | `G181` | Driven-tool drilling | LG33-019-R22 p.219; LG37-005-R4 p.293 | `F` must be above 0 (alarm 2419). `E` may be 0. **Open question:** alarm 2419 names a missing `F` too, but no page says whether a feed in force from an earlier block counts, so `F` is not marked as required. |
-| [ ] | `G182` | Driven-tool boring | LG33-019-R22 p.220; LG37-005-R4 p.293 | As `G181`. |
-| [ ] | `G184` | Driven-tool tapping | LG33-019-R22 p.222-223; LG37-005-R4 p.293 | As `G181`. |
-| [ ] | `G189` | Driven-tool reaming | LG33-019-R22 p.229; LG37-005-R4 p.293 | As `G181`. |
+| [ ] | `G181` | Driven-tool drilling | LG33-019-R22 p.219; LG37-005-R4 p.293 | `F` must be above 0 (alarm 2419). `E` may be 0. **Open question:** alarm 2419 names a missing `F` too, but no page says whether a feed in force from an earlier block counts, so `F` is not marked as required. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.219). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G182` | Driven-tool boring | LG33-019-R22 p.220; LG37-005-R4 p.293 | As `G181`. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.220). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G184` | Driven-tool tapping | LG33-019-R22 p.222-223; LG37-005-R4 p.293 | As `G181`. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.223). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G189` | Driven-tool reaming | LG33-019-R22 p.229; LG37-005-R4 p.293 | As `G181`. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.229). Check Program reads this mark on Okuma with item 5c-72. |
 
 ### Fanuc lathe: limits of the cycle words, 2026-12-28 (2)
 
@@ -420,6 +420,31 @@ File `okuma.json`: the words of the deep synchronized tapping (roadmap 5h-02), t
 | [ ] | `OS` (word) | Edge of a grooving tool | LG32-163-R10 p.30, p.34, p.36-37, p.432; LG33-019-R22 p.200, p.203 | 1 is the offset as set, 2 adds the width of the insert. |
 | [ ] | `TDS` (word) | Posture for the offset of the tool in use | LG32-163-R10 p.28, p.45 | 0 to 20; 0 cancels the offset. |
 
+### Okuma: added or marked with the gaps of the control help (33)
+
+File `okuma.json` (roadmap 5h-06). The new codes were unknown before. Each was run through the commands before and after: the frame codes make them refuse the positions up to the end of the frame, where some of them changed the positions with one line about the unknown code. Left out, because an entry would make a command pass what it reports today, and no mark says what the code does: `G62` (it only checks which mirror system the program is written for), `G22`, `G28`, `G29`, `G69`, `G70` (taper turning: only the figures show where the taper sits), `G79` (gear hobbing: a macro that also switches the hobbing mode on and off, which no mark says; its pages do not say whether its feed is per minute or per revolution, LG32-164-R30 p.262-267), `G304`, `G305`, `G310`, `G322`, `G460`, `G461`, `G475`, `G476`, and `G467` to `G469` and `G275` to `G287`, which only the list of 2014 names, and the machine macros `G172` to `G176` and `G205` to `G214`, which the manual only names (LG33-019-R22 p.523): a macro can leave a mode on, as `G171` does.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G11`, `G10` | Local shift and rotation on, off | LG32-164-R30 p.311-316; LG33-019-R22 p.260, p.520 | The words are absolute from the work zero, whatever `G90` or `G91` says. |
+| [ ] | `COPY`, `COPYE` | Repeat the blocks between the two | LG32-164-R30 p.311-316; LG33-019-R22 p.260 | The words of `COPYE` move every further copy. A left-out `A` of `COPY` keeps the angle of a `G11` before it (p.313). New keywords of the dialect. |
+| [ ] | `G127`, `G126` | Slant machining on, off | LG32-163-R10 p.208-213; LG33-019-R22 p.522; LG37-005-R4 p.309-310 | `B` turns the coordinates and moves no axis. |
+| [ ] | `G303`, `G302` | 3D coordinate conversion on, one step back | LG32-164-R30 p.418-424; LG33-019-R22 p.524 | `G302` takes off the last of up to three steps, so gEdit leaves every position alone from the first of the two to the end of the program. |
+| [ ] | `G149`, `G148` | B-axis mode on, off | LG32-163-R10 p.376-377; LG32-164-R8 p.494 | `B` has to stand at 0 degrees before `G148`. The positions between the two are left alone. |
+| [ ] | `G158`, `G159`, `G160` | The tool offset turned with the B axis: on, on without the turret centre, off | LG32-163-R10 p.377-381; LG33-019-R22 p.521 | `G160` is the state after power-on. **Check the text of `G159`:** the page is short and the figure was not read. |
+| [ ] | `G255`, `G254` | Tool centre point control on, off | LG32-164-R8 p.489-494 | Both blocks name all axes under `G90`, on the workpiece that turns with the C axis; the block of `G254` is left alone and named. |
+| [ ] | `G105` | Mirrored X, named only | LG33-019-R22 p.521 | The positions behind it are left alone to the end of the program: nothing says what else may stand in the block of its end code `G104`, so that one has no entry. |
+| [ ] | `G107`, `G108` | Synchronized tapping with the turning spindle | LG32-164-R30 p.401-408 | **Open question:** does the code stay on for the next block? The manual does not say. It counts as staying on, as before, so a position alone behind it is left alone; `G77` and `G78` count for one block. The words are new and stay marked not verified with this question. |
+| [ ] | `G185`, `G186`, `G187`, `G188` | Driven-tool threads | LG33-019-R22 p.209, p.216-218, p.224-228; LG37-005-R4 p.293-296 | The words are new; `SA=` is at most 20. **Open question:** whether `I`, along X, is a radius or a diameter value; no page says it. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.224, p.225, p.226, p.228). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G191` | Driven-tool keyway cut along Y | LG61-094-R2 p.34, p.42-43; LG32-163-R10 p.197, p.206-207 | The manuals list an `R` and do not explain it; the entry says so. |
+| [ ] | `G296`, `G297` | Driven-tool fine boring, back boring | LG33-019-R22 p.210, p.239-245, p.262; LG32-164-R30 p.707 | Which way the tip moves off the wall: a machine setting. |
+| [ ] | `G82` | LAP shape on the face | LG32-162-R2 p.44; LG33-019-R22 p.364-369 | From the outside to the centre, first point at the finished Z. |
+| [ ] | `G136`, `G180` | Diameter programming; end of the driven-tool cycle | LG32-163-R10 p.123-124; LG33-019-R22 p.209 | `G136` ends the Y mode of `G171`; `G180` stands alone in its block. |
+| [ ] | `M211`, `M212`, `M213`, `M214` | How the keyway cycle cuts | LG33-019-R22 p.232; LG33-013-R4 p.168 | Without them: one way, depth `D` each time. |
+| [ ] | `X` (word) | X axis, a diameter | LG61-094-R2 p.34-43 | A radius in the Y mode and under `G137`. |
+
+Changed entries that were on this page: `G171` (it can leave the Y mode on, so the positions behind it are left alone up to `G136`; LG32-163-R10 p.123-124), the words `X` and `R` of the driven-tool holes, `D` and `L` of `G183` on the side (LG33-019-R22 p.249, p.254-257, p.283-284), the way out of `G182` and `G189` (p.220, p.229), the words of `G190` (p.215-218, p.230-233; LG32-113-R5 p.284 for its `E`), the end point of `G86` (p.368), `G97` before `G31` to `G33` (p.168) `Q` of all driven-tool cycles (0 or none is 1, up to 9999: LG33-019-R22 p.248, LG37-005-R4 p.293) and `M136` with `G107`.
+
 ### Okuma: marked entries that had no row (31)
 
 File `okuma.json`: these entries carried the mark, and this page did not list them. They came with the lathe with a tool changer ([the paper](../syntax/okuma-p300s-additions.md)), with v1.2.0 and with the fixes after it. A row with "(word)" is an address, not a code.
@@ -431,7 +456,7 @@ File `okuma.json`: these entries carried the mark, and this page did not list th
 | [ ] | `G19` | Compensation plane YZ, for driven-tool milling on the side | LG33-019-R22 p.520; LG32-163-R10 p.222 | As `G17`. |
 | [ ] | `G24` | Move to the tool-change home position, axes one by one | LG33-019-R22 p.520; 6226-E (LE61-621-R1) p.43, p.54, p.58 | That it moves at rapid with no straight line, and `HP=` 1 to 6. |
 | [ ] | `G25` | Move to the joint position, axes one by one | LG33-019-R22 p.520 | As `G24`, without `HP=`. The page is a list; it does not say more than the name. |
-| [ ] | `G171` | Turret to the tool change or return position | 6226-E (LE61-621-R1) p.46, p.55; LG32-163-R10 p.432; LG33-019-R22 p.522 | A macro of the machine builder: what `ATP=` and `AHP=` do on your machine. |
+| [ ] | `G171` | Turret to the tool change or return position | 6226-E (LE61-621-R1) p.46, p.55; LG32-163-R10 p.432; LG33-019-R22 p.522 | A macro of the machine builder: what `ATP=` and `AHP=` do on your machine. **Changed 2026-12-28 (5h-06):** the Y mode it leaves on. |
 | [ ] | `G224` | End the macro after every move | LG32-164-R30 p.161; LG32-110-R5 p.118 | That it ends `G161` to `G170`, as `MODOUT` ends `MODIN`. |
 | [ ] | `G314` | Turret D | Not recorded; the G code list (LG33-019-R22 p.520-524) has `G313` for turret C and no `G314` | **Open question:** only a machine with four turrets has it. Read the label if you have one. |
 | [ ] | `M6` | Tool change | 6226-E (LE61-621-R1) p.43 | A lathe with a tool changer; a turret needs no `M6`. |
@@ -468,7 +493,7 @@ File `sinumerik.json`.
 | [ ] | `HOLES2` | Circle of holes | 840D sl NC programming, SW 4.94 (2020) p.1031-1033; 840D cycles manual LY4401.10092 (2004) p.99-101 | As `HOLES1`; a step angle of 0 spreads evenly. |
 | [ ] | `CYCLE801` | Grid of holes | 840D sl NC programming, SW 4.94 (2020) p.1101-1102; 840D cycles manual LY4401.10092 (2004) p.102 | The argument order; the older form has 7 arguments. |
 | [ ] | `LONGHOLE` | Elongated hole cycle | 840D sl NC programming, SW 4.94 (2020) p.1043-1048; 840D cycles manual LY4401.10092 (2004) p.117-121 | The argument order; the older form puts the slots on a circle. |
-| [ ] | `CYCLE70` | Thread milling cycle | 840D sl NC programming, SW 4.94 (2020) p.1055-1056 | The argument order (current controls only). |
+| [ ] | `CYCLE70` | Thread milling cycle | 840D sl NC programming, SW 4.94 (2020) p.1055-1056 | The argument order (current controls only). **Changed 2026-12-28 (5h-06):** `_PITA` 0 is only called compatibility (840D sl NC programming, SW 4.94 (2020) p.1056; 840D sl/828D Arbeitsvorbereitung (2013) p.682), so the text no longer says mm for it. For `CYCLE84`, `CYCLE840` and `CYCLE99` the page does say mm (840D sl NC programming, SW 4.94 (2020) p.1075, p.1117, p.1091): unchanged. |
 | [ ] | `CYCLE71` | Face milling cycle (older cycle) | 840D cycles manual LY4401.10092 (2004) p.158-163 | The argument order; current controls use `CYCLE61`. |
 | [ ] | `CYCLE76` | Rectangular spigot milling cycle | 840D sl NC programming, SW 4.94 (2020) p.1059-1062; 840D cycles manual LY4401.10092 (2004) p.174 | The argument order and the tool-axis `_ZFS`. |
 | [ ] | `CYCLE77` | Circular spigot milling cycle | 840D sl NC programming, SW 4.94 (2020) p.1062-1064; 840D cycles manual LY4401.10092 (2004) p.180-183 | The argument order and the positions. |
@@ -490,7 +515,7 @@ These rows are on the page already (under their section above). Read the change;
 | [ ] | `G52` | Local coordinate system | B-64694EN p.164-165 | **Changed in the control help round:** the description now says it sets a local coordinate system inside every work offset (`G54` to `G59`). |
 | [ ] | `CYCL DEF 262` | Thread milling cycle | 892905-18 p.146-151 | **Changed in the control help round:** the label of `Q355` (threads per offset step) and of `Q512` (approach feed). |
 | [ ] | `CYCLE92` | Parting-off cycle | 840D sl NC programming, SW 4.94 (2020) p.1080-1082 | **Changed in the control help round:** `_DMODE` and `_AMODE` added (17 arguments). |
-| [ ] | `CYCLE930` | Grooving cycle | 840D sl NC programming, SW 4.94 (2020) p.1121-1123 | **Changed in the control help round:** `_NR`, `_FALX`, `_FALZ`, `_DMODE` and `_AMODE` added (26 arguments). |
+| [ ] | `CYCLE930` | Grooving cycle | 840D sl NC programming, SW 4.94 (2020) p.1121-1123 | **Changed in the control help round:** `_NR`, `_FALX`, `_FALZ`, `_DMODE` and `_AMODE` added (26 arguments). **Changed 2026-12-28 (5h-06):** the texts of the depth, `_VARI` and `_DN` (840D sl NC programming, SW 4.94 (2020) p.1121-1123). |
 
 ## Changed with the fixes of the built-in reports
 
@@ -630,7 +655,7 @@ File `fanuc-lathe-b.json`, 15 entries (1 in [the section of the cycle words](#fa
 
 ## Heidenhain Klartext
 
-File `heidenhain.json`, 89 entries (14 [that had no row](#heidenhain-klartext-marked-entries-that-had-no-row-14), 4 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
+File `heidenhain.json`, 139 entries (49 in [the 5h-06 section](#heidenhain-klartext-added-with-roadmap-5h-06-and-5h-33-49), 15 [that had no row](#heidenhain-klartext-marked-entries-that-had-no-row-15), 4 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
 
 ### Heidenhain Klartext: Program, stock and radius compensation (5)
 
@@ -666,14 +691,14 @@ File `heidenhain.json`, 89 entries (14 [that had no row](#heidenhain-klartext-ma
 | [ ] | `CYCL DEF 251` | Rectangular pocket | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
 | [ ] | `CYCL DEF 252` | Circular pocket | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
 | [ ] | `CYCL DEF 253` | Slot milling | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
-| [ ] | `CYCL DEF 254` | Circular slot | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
-| [ ] | `CYCL DEF 256` | Rectangular stud | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | **Open question:** `Q338` against `Q386` in this cycle. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
-| [ ] | `CYCL DEF 257` | Circular stud | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | **Open question:** `Q338` against `Q386` in this cycle. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). |
-| [ ] | `CYCL DEF 14` | Contour | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read the label and hover text against your control. |
+| [ ] | `CYCL DEF 254` | Circular slot | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). **Changed 2026-12-28 (5h-06):** `Q366` 1 is a helix on an iTNC 530 (670388-12 p.159-163). |
+| [ ] | `CYCL DEF 256` | Rectangular stud | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | **Open question:** `Q338` against `Q386` in this cycle. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). **Changed 2026-12-28 (5h-06):** `Q437` is no longer required; an iTNC 530 does not have it (670388-12 p.164-167). |
+| [ ] | `CYCL DEF 257` | Circular stud | TNC 640 cycle programming manual (10/2017), sections 5.2-5.7, pp. 161-193 | **Open question:** `Q338` against `Q386` in this cycle. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the side lengths, diameters, corner radii and stock sizes of the cycle are marked as lengths in the plane (a multiply or divide of X or Y refuses the cycle and its calls). **Changed 2026-12-28 (5h-06):** `Q376` is no longer required; an iTNC 530 does not have it (670388-12 p.168-171). |
+| [ ] | `CYCL DEF 14` | Contour | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read the label and hover text against your control. **Changed 2026-12-28 (5h-06):** the text lists the cycles that read the contour. |
 | [ ] | `CYCL DEF 21` | Pilot drilling (SL) | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
 | [ ] | `CYCL DEF 22` | Clearing out (SL) | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | **Open question:** That `Q208` is optional. Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
 | [ ] | `CYCL DEF 23` | Floor finishing (SL) | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | **Open question:** That `Q208` is optional. Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
-| [ ] | `CYCL DEF 24` | Side finishing (SL) | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
+| [ ] | `CYCL DEF 24` | Side finishing (SL) | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed 2026-12-28 (5h-06):** `Q438` and `QS438`, the tool that cleared before (892905-18 p.288). |
 | [ ] | `CYCL DEF 25` | Contour train | TNC 640 cycle programming manual (10/2017), sections 7.1-7.9 (SL cycles), pp. 222-246 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
 
 ### Heidenhain Klartext: Tilted plane, transformations and special M functions (13)
@@ -694,22 +719,50 @@ File `heidenhain.json`, 89 entries (14 [that had no row](#heidenhain-klartext-ma
 | [ ] | `MOVE` | Tilt with a compensating move | TNC 640 Klartext programming manual (10/2017) (TURNDATA SPIN, pp. 682-683, is the recorded turning source; this entry's page not recorded) | Read the label and hover text against your control. |
 | [ ] | `TURN` | Tilt the rotary axes only | TNC 640 Klartext programming manual (10/2017) (TURNDATA SPIN, pp. 682-683, is the recorded turning source; this entry's page not recorded) | Read the label and hover text against your control. |
 
-### Heidenhain Klartext: marked entries that had no row (14)
+### Heidenhain Klartext: marked entries that had no row (15)
 
-13 of these carried the mark since v1.2.0 and had no row; cycle 291 came on 2026-12-28.
+13 of these carried the mark since v1.2.0 and had no row; cycle 291 and `M103` came on 2026-12-28.
 
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
-| [ ] | `APPR PLT`, `APPR PLN`, `APPR PCT`, `APPR PLCT`, `DEP PLCT` | Approach and depart with a polar point | page for this entry not recorded | The words of each form, and that the point is polar round the last `CC`. |
+| [ ] | `APPR PLT`, `APPR PLN`, `APPR PCT`, `APPR PLCT`, `DEP PLCT` | Approach and depart with a polar point | page for this entry not recorded | The words of each form, and that the point is polar round the last `CC`. **Changed 2026-12-28 (5h-06):** the feed of the way to the first point of `PLT`, `PLN` and `PCT` (892903-18 p.147-148). |
 | [ ] | `CYCL DEF 20` | Contour data (SL) | page for this entry not recorded | The names of `Q1` to `Q9`. |
 | [ ] | `CYCL DEF 220`, `CYCL DEF 221` | Point patterns on a circle and on lines | page for this entry not recorded | That they run the cycle defined last at every point by themselves, and the words that replace those of that cycle. |
 | [ ] | `CYCL DEF 233` | Face milling | page for this entry not recorded | The parameters; an iTNC 530 does not know the cycle. |
-| [ ] | `CYCL DEF 291` | Turning by interpolation, coupling | page for this entry not recorded | That it acts at its definition. |
+| [ ] | `CYCL DEF 291`, words added 2026-12-28 (5h-31) | Turning by interpolation, coupling | 892905-18 p.374-381 | The five words, that `Q216` and `Q217` are absolute, and that it runs at the call (p.376). Also `G291`. |
+| [ ] | `M103` | Slower feed when plunging | TNC 128 Klartext 819494-15 (2018) p.158-159 | That the `F` behind it is a percentage of the feed, for downward moves only. |
 | [ ] | `SEQ+`, `SEQ-`, `SYM+`, `SYM-` | Which of the two solutions of a tilted plane | v1.2.0 manual check, finding D6-8 ([phase-4-implementation.md](../phase-4-implementation.md)) | Which position of the rotary axes your machine takes. |
+
+### Heidenhain Klartext: added with roadmap 5h-06 and 5h-33 (49)
+
+45 entries are new (the last three, 30, 230 and 231, with 5h-33) and 4 (`CYCL DEF 209`, `CYCL DEF 32`, `CYCL CALL PAT`, `FUNCTION TCPM`) are marked for the first time. The new cycles were unknown before. Each was run through the commands before and after, over the whole program and over selections that begin at the cycle and behind it: no answer became quieter, but for one that is now worked out: Address Arithmetic adds to the two levels of cycle 271 where it left the unknown cycle and said so (its row). `892905-18` is the cycle manual of the TNC 640 (2019), `892903-18` its Klartext manual, `670388-12` the cycle manual of the iTNC 530 (2011).
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `CYCL DEF 27` | Cylinder surface | 892905-18 p.333-335 | The eight parameters, and `Q17` 0 degrees or 1 mm. No position is reviewed: Translate, Rotate and Mirror refuse the cycle. |
+| [ ] | `CYCL DEF 28` | Slot on a cylinder surface | 892905-18 p.336-339 | As cycle 27, with `Q20` slot width and the optional `Q21`. |
+| [ ] | `CYCL DEF 29` | Ridge on a cylinder surface | 892905-18 p.340-342 | As cycle 27, with `Q20` ridge width. |
+| [ ] | `CYCL DEF 39` | Contour on a cylinder surface | 892905-18 p.343-345 | As cycle 27. |
+| [ ] | `CYCL DEF 271` | OCM contour data | 892905-18 p.315-316 | That `Q203` and `Q260` are absolute. Address Arithmetic moves them with Z only when the selection has cycle 271 without cycles 272 to 274; with one of these it leaves them and says so. |
+| [ ] | `CYCL DEF 272` | OCM roughing | 892905-18 p.317-320 | The parameters; the coarse tool `Q438` or `QS438`. |
+| [ ] | `CYCL DEF 273` | OCM floor finishing | 892905-18 p.321-322 | As cycle 272. |
+| [ ] | `CYCL DEF 274` | OCM side finishing | 892905-18 p.323-324 | As cycle 272. |
+| [ ] | `CYCL DEF 275` | Contour slot, trochoidal | 892905-18 p.294-299 | The parameters and `Q366`; `Q369`, `Q439` only in newer software. |
+| [ ] | `CYCL DEF 276` | Contour train 3-D | 892905-18 p.300-304 | The parameters, and that the contour also moves Z. |
+| [ ] | `CYCL DEF 285` | Define a gear | 892905-18 p.406-408 | That `Q551` and `Q552` are absolute positions of their own; no command moves them. |
+| [ ] | `CYCL DEF 286`, `CYCL DEF 287` | Gear hobbing; gear skiving | 892905-18 p.409-421 | Two entries with their words (5h-31): that they run at the call, that the rotary axes stay tilted after a helical gear (p.411, 417), that `Q260` is absolute, and that the cutting feeds always count per turn. Also `G286`, `G287`. |
+| [ ] | `CYCL DEF 292` | Turning by interpolation, contour finishing | 892905-18 p.382-387, p.897 | The ten words (5h-31), and that it runs at the call, with the centre where the tool stands. The example on p.386 writes `Q491=0`, the range on p.387 begins at 0.9999. Also `G292`. |
+| [ ] | `CYCL DEF 810` to `815`, `820` to `824`, `830` to `832`, `840` to `842`, `850` to `852`, `860` to `862`, `870` to `872`, `880`, `883` | The turning cycles that need a call | 892905-18 p.440-571, p.894-899 | 28 entries with the words of `G810` to `G883` (5h-33). That they run at the call; that the start and the end of the contour are absolute, with X as a diameter; that 830 to 832 follow the pitch `Q472`, so a scaled speed is said. The words of 810, 812, 815, 830 to 832, 840, 842, 860, 862, 880 and 883 were read again for Klartext; the others rest on the reading for DIN/ISO. |
+| [ ] | `CYCL DEF 30` | Run 3-D data | 670388-12 p.261-262, p.53 | The sub-blocks 30.1 to 30.6, and that it runs at the call. X, Y and Z of 30.2 and 30.3 are the area, not a move; Time still counts them as moves (roadmap 5h-36). |
+| [ ] | `CYCL DEF 230`, `CYCL DEF 231` | Multipass milling of a flat face; ruled surface | 670388-12 p.263-268, p.53 | Two entries with the words of `G230` and `G231`. That the start points and the corner points are absolute, and that the cycles position themselves from where the tool stands. |
+| [ ] | `CYCL DEF 209` | Rigid tapping with chip breaking | 892905-18 p.141-144; 670388-12 p.116-118 | **Corrected:** `Q256` is a factor of the pitch, not a distance; 0 in `Q257`; the range of `Q403`. Also `G209` of Heidenhain DIN/ISO. |
+| [ ] | `CYCL DEF 32` | Tolerance | 892905-18 p.370-373 | **Corrected:** `T` is in the unit of the program; it acts at once; what 0 means on a TNC 640. |
+| [ ] | `CYCL CALL PAT` | Cycle call at a pattern | 892905-18 p.81-82 | The `F` of the block is the feed between the points. |
+| [ ] | `FUNCTION TCPM` | Tool centre point control | 892903-18 p.449-451 | That an `F` with a value is the highest feed of the compensating moves: Scale Feed leaves it now, as it leaves the one of `M128`. |
 
 ## Okuma
 
-File `okuma.json`, 108 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 17 [added on 2026-12-28](#okuma-added-on-2026-12-28-17), 31 [that had no row](#okuma-marked-entries-that-had-no-row-31)).
+File `okuma.json`, 141 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 17 [added on 2026-12-28](#okuma-added-on-2026-12-28-17), 31 [that had no row](#okuma-marked-entries-that-had-no-row-31), 33 [with the gaps of the control help](#okuma-added-or-marked-with-the-gaps-of-the-control-help-33)).
 
 ### Okuma: G codes (15)
 
@@ -773,11 +826,11 @@ File `sinumerik.json`, 208 entries (16 [that had no row](#sinumerik-turning-and-
 | [ ] | `POCKET4` | Circular pocket milling cycle | Sinumerik cycles programming manual 01/2008, section 3.10 | **Open question:** Whether `_ZFS` is a tool-axis position. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the pocket radius, the pocket made before and the chamfer width `_FS` are marked as lengths in the plane. **Open question:** that `_FS` counts as a size of the part. |
 | [ ] | `SLOT1` | Slot milling cycle | Sinumerik cycles programming manual 01/2008, section 3.5 | **Open question:** Whether `_ZFS` is a tool-axis position. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the slot length and width, `RAD` and the chamfer width `_FS` are marked as lengths in the plane. **Open question:** that `_FS` counts as a size of the part. |
 | [ ] | `SLOT2` | Circular slot milling cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **Open question:** Which feed current it uses between the slots now that `_FFCP` is reserved. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the slot width, the circle radius and the chamfer width `_FS` are marked as lengths in the plane. **Open question:** that `_FS` counts as a size of the part. |
-| [ ] | `CYCLE72` | Path milling cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **Open question:** Which retraction it makes when the hundreds digit of `_VARI` is 0 (the 01/2008 manual says `_RTP`, newer ones the reference point; the label gives both). Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the chamfer width `_FS` is marked as a length in the plane. **Open question:** that `_FS` counts as a size of the part. |
+| [ ] | `CYCLE72` | Path milling cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | **Open question:** where it retracts to when the hundreds digit of `_VARI` is 0: `_RTP` in milling operating manual (2013) p.401 and 840D cycles manual LY4401.10092 (2004) p.164, the reference point in 840D sl NC programming, SW 4.94 (2020) p.1057 and 840D sl/828D Arbeitsvorbereitung (2013) p.686. The label says that the manuals differ (**Changed 2026-12-28, 5h-06**). Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the chamfer width `_FS` is marked as a length in the plane. **Open question:** that `_FS` counts as a size of the part. |
 | [ ] | `CYCLE93` | Grooving cycle | Sinumerik cycles programming manual 01/2008, section 4.3 | **Open question:** That `SPD` is not called a diameter. Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the groove width, depth and the radii or chamfers at the groove edge and bottom are marked as lengths in the plane. |
 | [ ] | `CYCLE95` | Stock removal cycle | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
 | [ ] | `CYCLE97` | Thread cutting cycle | Sinumerik cycles programming manual 01/2008, section 4.7 | Read parameter names, order and units, what it sets in force, the label and hover text against your control. |
-| [ ] | `CYCLE62` | Contour call | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | Read what it sets in force, the label and hover text against your control. |
+| [ ] | `CYCLE62` | Contour call | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | Read what it sets in force, the label and hover text against your control. **Changed 2026-12-28 (5h-06):** the four arguments (840D sl NC programming, SW 4.94 (2020) p.1050; milling operating manual (2013) p.397): `_KNAME` and the labels name points that stand elsewhere, so a call is refused as before, with another reason. `CYCLE95` can take its contour from it too (840D sl/828D Arbeitsvorbereitung (2013) p.707; 840D sl NC programming, SW 4.94 (2020) p.1084). |
 | [ ] | `CYCLE800` | Swivel the working plane | Sinumerik cycles programming manual 01/2008 (section for this cycle not recorded) | Read parameter names, order and units, how it shifts or frames the coordinates, the label and hover text against your control. |
 | [ ] | `CYCLE81` | Drilling or centring cycle | Sinumerik cycles programming manual 01/2008, drilling cycles (page not recorded) | Read parameter names, order and units, what it sets in force, the label and hover text against your control. Read the level and depth arguments (`RTP`, `RFP`, `SDIS`, `DP`, `DPR`) and the expansion description added in P4b. |
 | [ ] | `CYCLE82` | Drilling cycle with a dwell | Sinumerik cycles programming manual 01/2008, drilling cycles (page not recorded) | Read parameter names, order and units, what it sets in force, the label and hover text against your control. Read the dwell `DTB` and the expansion description added in P4b. |
@@ -850,7 +903,7 @@ These entries carried the mark since v1.2.0 and had no row.
 
 ## Okuma machining centre: added with D7.1
 
-File `okuma-mill.json`: 613 entries, every one `"review": "pending"` (counted in the file on
+File `okuma-mill.json`: 617 entries, every one `"review": "pending"` (counted in the file on
 2026-12-28). One row per code would be longer than it is useful, so the rows below take a group
 each. **No entry names its manual page:** the code file holds none, and this page does not add
 them. The manual pages are in [the syntax note](../syntax/syntax-okuma-mc.md), by section, in the
@@ -860,12 +913,12 @@ row when the whole group is read; write the codes that are wrong beside it.
 
 | Done | Entries | Count | Source | What to check |
 |---|---|---|---|---|
-| [ ] | G codes | 177 | syntax note §6 | Label, description, group and words. Many special functions are named in the manual's tables only and have no words. **Changed 2026-12-28 (5d-01):** an `F`, an `S` or a `T` beside the user's macros `G101` to `G120` hands over a value (MG33-018-R11 p.195). |
+| [ ] | G codes | 181 | syntax note §6 | Label, description, group and words. Many special functions are named in the manual's tables only and have no words. **Changed 2026-12-28 (5d-01):** an `F`, an `S` or a `T` beside the user's macros `G101` to `G120` hands over a value (MG33-018-R11 p.195). **Added 2026-12-28 (5h-06):** `G445`, `G453`, `G467`, `G469` from the last rows of the table (MG33-018-R11 p.277). The rows are broken, so the numbers are matched by elimination and by the lists of the lathe (LG33-019-R22 p.524, LG33-019-R6 p.442); the words of `G445` come from LG32-164-R8 p.659, a lathe manual: **look at the printed page 266 once.** `G442`, `G443` (chatter control), `G450` (highest speed in turning) and the end codes `G444`, `G452`, `G468` are left out: with an entry nothing would name them, or the words beside them, any more. The texts of `G87`, `PMIL`, `PMILR`, `RMILO`, `RMILI`, `MODIN` and `MODOUT` say more (p.123, p.144, p.171-183, p.190). |
 | [ ] | Macros of the machine builder: `G301` to `G335` and `G338` to `G349` (47), `G350` to `G399` (50) | 97 | MG33-018-R11 p.195, p.277; MG33-018-R1 p.176 | Added 2026-12-28 (5d-01). The first group runs a program after every move until `G300`, the second runs one once. What each does, and its words, is in your machine's documentation. `G336` and `G337` keep their entries as circle cycles. |
 | [ ] | Macros set on the machine: `G501` to `G580` | 80 | MG33-018-R11 p.277 (one line of the G code table), p.195 | Added 2026-12-28 (5h-17). The table calls them macros that change between `MODIN` and `CALL` and says nothing more. gEdit takes them as running after every move, so no position behind one is changed. **Open question:** which kind your machine runs, where that is set, and which code ends one: gEdit knows none, so the positions stay left alone to the end of the program. |
 | [ ] | M codes | 207 | syntax note §7 | Label and description. `M138` to `M141`, `M238`, `M239`, `M326`, `M327`: the manual's table and chapter say opposite things. |
 | [ ] | Words: subprograms, jumps, hole patterns, area milling and others | 52 | syntax note §3.2, §6.5, §9 | Words in order, and what each one does. |
-| [ ] | Entries marked not verified | 10 (of the above) | syntax note §6 | `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`. |
+| [ ] | Entries marked not verified | 14 (of the above) | syntax note §6 | `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`, and the four of 5h-06 above. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-not-do-on-this-dialect) | That none refuses or moves a block your programs need. |
 
 ## Haas milling: added with D7.2
@@ -880,6 +933,7 @@ whole group is read; write the codes that are wrong beside it.
 |---|---|---|---|---|
 | [ ] | G codes | 80 | syntax note §5, §7 | Label, description, group and words. `G49` has its own text since 2026-12-28: `M30` drops the length offset too (96-0107 p.169). `G89`: the booklet contradicts itself on the way out. |
 | [ ] | M codes | 69 | syntax note §6 | Label and description. |
+| [ ] | Changed 2026-12-28 (5h-06): `G31`, `G35`, `G36`, `G37`, `G136`, `G143`, `M75`, `M78`, `M79` | (of the above) | 96-0107 (2006) p.161-192, p.206-211, settings 59 to 63, 116 and 117 | Which setting each code reads, and that `M78` and `M79` may stand in a later block. |
 | [ ] | Address texts | 11 | syntax note §2 | The meaning of each letter; `E` is new. |
 | [ ] | Removed Fanuc codes: `G7.1`, `G12.1`, `G13.1` | 3 | syntax note §4, §5.2 | That your control writes these functions as `G107`, `G112`, `G113`. |
 | [ ] | Removed Fanuc codes, 2026-12-28 (roadmap 5h-06) | 26 | syntax note §4, §5.2 | That your control does not have them, or not with the Fanuc meaning: `G2.1` to `G2.4`, `G3.1` to `G3.4`, `G27`, `G40.1`, `G41.1`, `G42.1`, `G45`, `G46`, `G48`, `G72.1`, `G72.2`, `G75`, `G78`, `G79`, `G80.4`, `G80.5`, `G81.1`, `G81.4`, `G81.5`, `G160`. Neither readable source names them. |
@@ -887,18 +941,20 @@ whole group is read; write the codes that are wrong beside it.
 
 ## Mazak EIA/ISO milling: added with D7.2
 
-File `mazak.json`: 126 entries (67 new, 59 replacing a Fanuc entry), every one
+File `mazak.json`: 128 entries (67 new, 61 replacing a Fanuc entry), every one
 `"review": "pending"` (counted in the file). The manual pages are in
 [the syntax note](../syntax/syntax-mazak.md), by section; the code file names none. The manuals
 differ between control generations; where they do, the description says so.
 
 | Done | Entries | Count | Source | What to check |
 |---|---|---|---|---|
-| [ ] | G codes | 101 | syntax note §5, §7 | Label, description, group and words, and the generation it is said to hold for. |
+| [ ] | G codes | 103 | syntax note §5, §7 | Label, description, group and words, and the generation it is said to hold for. |
 | [ ] | M codes | 25 | syntax note §6 | Label and description. |
 | [ ] | Address texts | 11 | syntax note §2, §3 | The meaning of each letter; `E` is new. |
 | [ ] | Removed Fanuc codes (15) | 15 | syntax note §5.3 | That your control answers each with an alarm: `G4.1`, `G5.1`, `G5.4`, `G8`, `G25`, `G26`, `G28.2`, `G30.2`, `G41.3`, `G41.6`, `G42.6`, `G53.2`, `G53.6`, `G69.1`, `G92.1`. |
-| [ ] | Removed Fanuc codes, 2026-12-28 (roadmap 5h-06) | 13 | syntax note §3 to §5 | `G2.2`, `G3.2` (in the G list, but no page describes them), `G2.3`, `G3.3`, `G2.4`, `G3.4`, `G72.2`, `G80.4`, `G80.5`, `G81.4`, `G81.5`, `G160`, `G161`. |
+| [ ] | Added 2026-12-28 (5h-06): `G2.2`, `G3.2` | 2 (of the above) | SmoothG, H749PB0026E p.39, p.121-125 | On which machines the involute is there; that `I`, `J`, `K` point to the centre of the base circle and `R` is its radius. |
+| [ ] | Changed 2026-12-28 (5h-06): `G74`, `G84`, `G75`, `G76` | (of the above) | Fusion 640M parameter F94 bit 6; parameter I14 bits 3 and 4 | What a missing `H` does on a Fusion 640M; the direction of `Q`. |
+| [ ] | Removed Fanuc codes, 2026-12-28 (roadmap 5h-06) | 11 | syntax note §3 to §5 | `G2.3`, `G3.3`, `G2.4`, `G3.4`, `G72.2`, `G80.4`, `G80.5`, `G81.4`, `G81.5`, `G160`, `G161`. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-mazak) | That none refuses or moves a block your programs need. |
 
 ## Brother milling: added with D7.3
@@ -916,7 +972,8 @@ from the CNC-C00 manuals of 2012 to 2014. Registered on the branch of step D7.3,
 | [ ] | Removed Fanuc codes (52) | 52 | syntax note §3, §4 | That your control answers each with an alarm, among them `G20`, `G21`, `G43.4`, `G68.2`, `M29`. `M7` is removed because it does not switch coolant here, although the control accepts it. |
 | [ ] | Removed Fanuc codes, 2026-12-28 (roadmap 5h-06) | 27 | syntax note §3, §4 | That your control does not have them: `G2.1` to `G2.4`, `G3.1` to `G3.4`, `G27`, `G40.1`, `G41.1`, `G42.1`, `G45` to `G48`, `G72.1`, `G72.2`, `G75`, `G79`, `G80.4`, `G80.5`, `G81.1`, `G81.4`, `G81.5`, `G160`, `G161`. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-brother) | That none refuses or moves a block your programs need. |
-| [ ] | Entries marked not verified | 2 | syntax note §11 | `G376` (the letter of the start angle cannot be read) and `M497` (the manuals contradict each other). |
+| [ ] | Entries marked not verified | 1 | syntax note §11 | `G376`: the letter of the start angle cannot be read; it is probably `L`. |
+| [ ] | Changed 2026-12-28 (5h-06): `M497`, `G54.2` | (of the above) | tool washing: B09 p.236, B11 p.249, B08D p.240, C p.275 against the list C p.185 (short names of the syntax note) | `M497` is no longer marked: five papers say *off for the next tool change*, one list prints *on*. That X, Y and Z can move at `G54.2` at once, and that they stay at `P0` while the coordinates change (advanced operation 2015 p.601-605). |
 
 ## Mazak EIA/ISO, G-code series T: added with D7.7
 
@@ -932,40 +989,53 @@ H740PB0031E; the PDF page of each entry stands in the test `src/lib/data/codes/m
 | [ ] | M codes | 37 | `PAGES` in the test, mostly samples of the manual | Label and description against the M code list of your machine, which was not available. |
 | [ ] | Address texts | 18 | paper §2, §3 | The meaning of each letter. |
 | [ ] | Removed codes | 70 | the G list, pages 34 to 37 | That your control does not have them: 60 G codes (19 of them learned by the Fanuc files on 2026-12-28), `M7`, `M19`, `M29`, `M198` and six macro functions. |
+| [ ] | Changed 2026-12-28 (5h-06): `G43.4`, `G43.5` | (of the above) | H740PB0031E p.35; the alarm list of the Matrix p.482-483, alarms 970 to 975 | The words that are an alarm. How the function is ended on your machine: the alarm list names `G49`, the list of the turning codes has none. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-mazak-series-t) | That none refuses or moves a block your programs need. |
 
 ## Heidenhain DIN/ISO: added with D7.4
 
-File `heidenhain-iso.json`: 423 entries and 105 addresses, every entry `"review": "pending"`
-(counted in the file), 10 of them also marked not verified. No templates. The manual pages are
+File `heidenhain-iso.json`: 423 entries and 106 addresses, every entry `"review": "pending"`
+(counted in the file), 10 of them also marked not verified. Seven templates
+([their rows](templates.md#heidenhain-diniso)). The manual pages are
 in [the syntax note](../syntax/syntax-heidenhain-iso.md), by section; the code file names none.
 Written from the DIN/ISO manuals of the TNC 426/430 to TNC 640, not tried on a control or on a
 real program.
 
 | Done | Entries | Count | Source | What to check |
 |---|---|---|---|---|
-| [ ] | G codes | 217 | syntax note §4, §5 | Label, description, group and words. 102 of them have a name and one sentence only. |
+| [ ] | G codes | 217 | syntax note §4, §5 | Label, description, group and words. Every cycle has its words; `G801` and `G1001` have none in the manual. |
+| [ ] | `G271` to `G276`, `G285` to `G287`, `G291`, `G292`, words added 2026-12-28 (5h-31) | 11 (of the above) | 892905-18 p.294-304, p.315-324, p.374-388, p.406-421 | The words, the same as in the Klartext cycles with these numbers. That `G271` and `G285` act at their definition (p.315, 406): the table on p.897 marks `G271` as called. |
+| [ ] | Turning cycles `G810` to `G872`, `G880`, `G883`, changed 2026-12-28 (5h-06) | 28 (of the above) | TNC 640 cycles 892905-18 p.440-571, table p.898 | Every word with its text. That they wait for `G79` or `M99`. That `Q472` of `G830` to `G832` is the pitch, so Scale Feed leaves it. No word is marked as required. |
+| [ ] | `G800`, `G801`, `G892`, `G1000` to `G1033`, `G239`, changed 2026-12-28 (5h-06) | 12 (of the above) | 892905-18 p.446-455, p.464-466, p.585-603, p.424-425, tables p.897-901 | The words, and that each runs where it is written, without a call. Not marked so: `G892`, of which only the table on p.898 says it. **Open question:** `G238`: p.423 says that it needs a call, p.897 that it does not. |
+| [ ] | Probing, rotation: `G400` to `G405`, `G1410`, `G1411`, `G1420`, changed 2026-12-28 (5h-31) | 9 (of the above) | 892905-18 p.615-667 | The words, and what turns: the coordinate system or the table. That the 4xx cycles want `G53`, `G54`, `G28`, `G72` and `G73` off, and the 14xx only `G28` and `G72`; that the 4xx do not work in a tilted plane (p.645). `G403` with `Q312` at 4 to 6 changes the active line of the preset table (p.661-662). The example on p.643 is headed 1410 and belongs to 1411. |
+| [ ] | Probing, datum: `G408` to `G419`, changed 2026-12-28 (5h-31) | 12 (of the above) | 892905-18 p.671-724; 340590-11 p.112-119 | `Q303` and `Q305`: which table takes the datum, and when it becomes active. **Open questions:** `Q305` = 0 with `Q303` = 0: the example on p.725 sets the datum at once and says that `Q303` has no function, and the manual of the TNC 620 says so for every value of `Q303` (1096886-12 p.332), but p.672 names 0 only together with `Q303` = 1, and p.676 says that nothing becomes active by itself with `Q303` = 0; the text warns that it is set. p.672 lets a rotation (`G73`) stay on, the page of each cycle forbids it, so the text does not name it; `Q322` = 0 "turns" the hole to the Y axis (p.684, 689), which reads like a copy from 405, so it is left out; `Q305` goes to 9999 here and to 99999 in the rotation cycles; the examples on p.694 and p.699 carry each other's names. |
+| [ ] | Probing, measuring: `G420` to `G427`, `G430`, `G431`, changed 2026-12-28 (5h-31) | 10 (of the above) | 892905-18 p.725-783 | That none sets a datum, and that a tool in `Q330` is corrected inside the tolerance too (not by `G430`). **Open question:** p.730 wants every shift and rotation off, p.735 says that the results count in the shifted or rotated system. The page of `G425` says of `Q320` that it counts only for a datum in the probe axis, though the cycle sets none: left out. |
+| [ ] | Probe and tool: `G440`, `G441`, `G444`, `G460` to `G463`, `G480` to `G485`, changed 2026-12-28 (5h-31) | 13 (of the above) | 892905-18 p.784-805, p.872-894; `G440`: iTNC 530 cycles 606420-01 p.453-455; `G485`: 340590-11 p.312-317 | Where the probe or the tool stands before, and what is written into the tables. **Open questions:** `Q407` of `G462` ends at 9.9999 (p.795-797), of `G463` at 99.9999, where it is called a radius and described as a diameter: the text says radius, and `G462` has no upper limit; `Q199`: p.881 says that a program can read it only when breakage does not stop the control, 340590-11 p.299 that the control then does not evaluate it, so the text says only that the program has to stop by itself; `Q455` of `G460` has the range 1 to 30 and describes 0; its page has the same remark on `Q320` as `G425`. The table on p.900-901 names neither 440 nor 485. |
+| [ ] | Kinematics: `G450` to `G453`, changed 2026-12-28 (5h-31) | 4 (of the above) | 892905-18 p.831-870 | That the rotary axes turn by themselves, and that the datum has to be set anew. `Q408` has the range from 0.0001 and describes 0; the table on p.900-901 gives p.830 for 452, it stands on p.852. |
+| [ ] | Camera: `G600`, `G601`, changed 2026-12-28 (5h-31) | 2 (of the above) | 892905-18 p.817-826; 340590-11 p.330-334 | The words, and the results in `Q601`. The heading of 601 names no DIN/ISO code; the table on p.901 does. |
+| [ ] | `G124`, `G209`, `G257`, changed 2026-12-28 (5h-06) | 3 (of the above) | 892905-18 p.141-144, p.202-205, p.288; 670388-12 p.116-118, p.168-171 | As the Klartext cycles 24, 209 and 257: the tool `Q438` that cleared before; `Q256` is a factor of the pitch and not a distance; `Q376` is not required. |
 | [ ] | M codes | 67 | syntax note §4.9 | Label and description. |
 | [ ] | `D` functions | 29 | syntax note §6.3 | Label, description and words. |
 | [ ] | Klartext words and other entries | 110 | syntax note §4.6, §6 | Label, description and words. |
-| [ ] | Address texts | 105 | syntax note §3.1 | The meaning of each letter; many mean something else than on Fanuc. |
+| [ ] | Address texts | 106 | syntax note §3.1 | The meaning of each letter; many mean something else than on Fanuc. |
 | [ ] | Marks that make the commands read or leave a block | (of the above) | [what is read](../../user/dialects.md#heidenhain-diniso) | Tapping cycles (their speed is left), tool words that are no tool call, and cycle calls. |
 | [ ] | Entries marked not verified | 10 | syntax note §11 | `D25`, the polar `APPR` and `DEP` forms, `FMAXT`, `FUNCTION PROG PATH`, `SEL CORR-TABLE` and `FUNCTION CORRDATA`. |
 
 ## Fagor CNC 8065/8070 milling: added with D7.7
 
 File `fagor-8065.json`: 344 entries and 26 addresses, every entry `"review": "pending"`
-(counted in the file), 3 of them also marked not verified. No templates. The manual and the page of
+(counted in the file), 3 of them also marked not verified. Eight templates
+([their rows](templates.md#fagor-cnc-80658070-milling)). The manual and the page of
 every entry are in [the syntax note, section 12](../syntax/syntax-fagor.md#12-where-each-code-entry-comes-from).
 Written from the 8065 programming manual and, for the words of the cycles, the 8070 cycle manual;
 not tried on a control or on a real program.
 
 | Done | Entries | Count | What to check |
 |---|---|---|---|
-| [ ] | G codes | 146 | Label, description, group, and what is active at power-on. The words of `G81` to `G88` and `G160` to `G165` are those of the 8070: are they the same on an 8065? |
+| [ ] | G codes | 146 | Label, description, group, and what is active at power-on. The words of `G81` to `G88` and `G160` to `G165` are those of the 8070: are they the same on an 8065? **Changed 2026-12-28 (5h-06):** `X` and `Y` of `G163` to `G165` go from the first point **to** the centre (cycles manual p.57-65), the text had it the other way round; `A` of `G165` is the angle of the line that halves the chord, not of the chord (p.63-65); `G160` to `G162` have no `F` (p.47-56); the points to leave out are written `10.013`; better texts for `G81` to `G88` (p.13-46). |
 | [ ] | M codes | 17 | Label and description; `M8` and `M9` are named in the manual and not explained. |
 | [ ] | `#` statements | 139 | Label and description. |
 | [ ] | `$` words | 17 | Label and description. |
 | [ ] | Functions and the call word | 25 | Label and description. |
 | [ ] | Address texts | 26 | The meaning of each letter. |
-| [ ] | Not verified | 3 | `G210`, `G211` and `G212`: which words do they take? `#PROBE` is described from the 8070 quick guide |
+| [ ] | Not verified | 3 | `G210`, `G211` and `G212`: which words do they take? `#PROBE` is described from the 8070 quick guide (p.27-31), its words since 2026-12-28 cycle by cycle |
