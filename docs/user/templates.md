@@ -544,10 +544,12 @@ The manager opens on **New template from the selection**, with the lines in a bo
   (`KONTURLABEL1`, `KONTURLABEL1/2`, `CONTOUR LABEL1 /2`, `KONTURLABEL 1/2/3`), and
   `CONTOUR DEF P1 = LBL 1 I2 = LBL 2`, also over several lines. The draft says so, also when
   a list names a label that is not in the selection. A program named in `CONTOUR DEF`,
-  `SEL CONTOUR` or `DECLARE CONTOUR` is no label. If a contour list cannot be read (no
-  number in it, a label held in a parameter such as `LBL QS1`, a list that goes on past the
-  selection), the template keeps **all** labels of the selection as written, because none of
-  them can be told safe.
+  `SEL CONTOUR` or `DECLARE CONTOUR` is no label. The label that `BLK FORM ROTATION … LBL 1`
+  or a jump (`FN 9: … GOTO LBL 1`) names stays as written in the same way. If a contour list
+  cannot be read (no number in it, a list that goes on past the selection), or any block names
+  a label through a parameter (`CALL LBL QS1`), the template keeps **all** labels of the
+  selection as written, because none of them can be told safe. The number of a partial contour
+  or of a point (`P1 =`, `POS1 (`) is no value and cannot be ticked.
 - **The numbers in the lines are buttons you can tick** (*Click the numbers that should become
   values you fill in when you insert the template.*). Tick the `Z-5.` and it becomes a field,
   `{{z}}`, with `-5.` as its starting value and *Hole bottom (Z)* or the cycle's own parameter
