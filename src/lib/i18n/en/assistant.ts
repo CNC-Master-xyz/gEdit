@@ -20,6 +20,10 @@ export default {
   hover: {
     /** Shown instead of an explanation for a word the database does not describe. */
     unknown: 'The code database does not describe this word yet.',
+    /** 5d-54: a line of a Sinumerik program in the ISO dialect (`isoKeyOf`): below a `G291`, above the first `G290`, or a whole program. */
+    isoPart: 'This line is in the ISO part behind {code} in line {line}. gEdit does not explain it.',
+    isoPartAbove: 'This line is in the ISO part above {code} in line {line}. gEdit does not explain it.',
+    isoPartStart: 'The machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect. gEdit does not explain it.',
     /** Appended to the group line of a code that stays active until it is replaced. */
     modal: 'modal',
     pitchFeed: 'The feed carries the thread pitch here, so changing it changes the thread.',

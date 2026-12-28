@@ -47,7 +47,7 @@
   "detect": {
     "content": [
       {
-        "pattern": "^\\s*(?:N\\d+\\s*)?%\\s*(?!_N_)[^\\s;*(%]+\\s+G7[01](?!\\d)(?:\\s*G50)?\\s*\\*?\\s*(?:;.*)?$",
+        "pattern": "^\\s*(?:N\\d+\\s*)?%\\s*(?!_N_)(?!(?:MPF|SPF)\\d+\\s[^*]*$)[^\\s;*(%]+\\s+G7[01](?!\\d)(?:\\s*G50)?\\s*\\*?\\s*(?:;.*)?$",
         "weight": 200000
       },
       {
@@ -216,6 +216,10 @@
       "chars": "/",
       "position": "either"
     },
+    "blockStartWords": [
+      "TOOL",
+      "CALL"
+    ],
     "comments": [
       {
         "end": null,
@@ -297,13 +301,25 @@
       "FAUTO",
       "FMAXT",
       "FUNCTION FEED",
+      "FUNCTION FEED DWELL RESET",
+      "FUNCTION FEED DWELL",
       "FUNCTION DWELL",
       "FUNCTION S-PULSE",
+      "FUNCTION S-PULSE RESET",
       "FUNCTION LIFTOFF",
+      "FUNCTION LIFTOFF RESET",
+      "FUNCTION LIFTOFF ANGLE",
       "TCS",
       "FUNCTION COUNT",
+      "FUNCTION COUNT INC",
+      "FUNCTION COUNT RESET",
+      "FUNCTION COUNT TARGET",
+      "FUNCTION COUNT REPEAT",
       "FUNCTION PROG PATH",
+      "FUNCTION PROG PATH IS CONTOUR",
+      "FUNCTION PROG PATH OFF",
       "FUNCTION CORRDATA",
+      "FUNCTION CORRDATA RESET",
       "SEL CORR-TABLE",
       "DECLARE CONTOUR",
       "IS UNDEFINED",
@@ -485,7 +501,7 @@
   "toolCall": {
     "tool": "(?<![A-Z_:.\\\\])T(?:OOL\\s+CALL)?\\s*(?<tool>\\d+(?:[.,]\\d(?!\\d))?|\"[^\"]+\"|QS?\\d+)",
     "toolFrom": "same-line",
-    "trigger": "^(?!\\s*N9{6}(?:99)?(?!\\d))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*)?(?:/\\s*)?(?:%|D\\d|G\\s*:|G(?:39|60)(?!\\d)|G[1-9]\\d\\d(?!\\d)|Q[CLRS]?\\d+\\s*=|(?!TOOL\\s+CALL)[A-Z]{3,}|(?:FN|UDC)\\s))(?!.*(?<![A-Z_])(?:G(?:99|51|62)|M124)(?!\\d))[^\"]*?(?<![A-Z_:.\\\\])T(?:OOL\\s+CALL)?\\s*(?:\\d|\"|QS?\\d)"
+    "trigger": "^(?!\\s*N9{6}(?:99)?(?!\\d))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*)?(?:/\\s*)?(?:%|D\\d|G\\s*:|G(?:39|60)(?!\\d)|G[1-9]\\d\\d(?!\\d)|Q[CLRS]?\\d+\\s*=|(?!TOOL\\s+CALL)[A-Z]{3,}|[A-Z]{2}\\s|(?:FN|UDC)\\s))(?!.*(?<![A-Z_])(?:G(?:99|51|62)|M124)(?!\\d))[^\"]*?(?<![A-Z_:.\\\\])T(?:OOL\\s+CALL)?\\s*(?:\\d|\"|QS?\\d)"
   },
   "version": 1
 }

@@ -208,10 +208,10 @@ your own script: it is listed on the **Scripts** tab beside the built-in command
 ([Heidenhain DIN/ISO](dialects.md#heidenhain-diniso) and
 [Fagor](dialects.md#fagor-cnc-8065-and-8070), or a profile of yours that says `syntax.positionsUnread`), Scale feed rates, Expand Drilling Cycles, Extents, Statistics and
 Time, Address arithmetic, Translate, Rotate, Mirror and the Backplot refuse the whole program,
-before any form opens: *gEdit does not read the positions of Heidenhain DIN/ISO programs
-yet.* (The message names your dialect, and in the app also the command that did not run.) This
+before any form opens: *gEdit does not yet read the positions of programs for Heidenhain
+DIN/ISO.* (The message names your dialect, and in the app also the command that did not run.) This
 holds wherever the command is started from, and for `gedit-nc run`. On Fagor, Scale spindle speeds refuses
-in the same way (*gEdit does not read the spindle speeds of …*; `syntax.speedsUnread` in a profile).
+in the same way (*gEdit does not yet read the spindle speeds of programs for …*; `syntax.speedsUnread` in a profile).
 
 The same commands refuse a **Sinumerik program that switches to the ISO dialect**: *G291 in line 40
 switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language
@@ -223,7 +223,8 @@ a `G290` and the blocks above it show that the control started in ISO mode (a co
 brackets, `G04 X2.`, an arc with `R12.5` and other [marks](dialects.md#sinumerik-in-iso-mode)), the
 message says *the blocks above G290 in line 12 are written in the ISO dialect*, and a selection
 above or below that `G290` is refused too. Without a mark these blocks are Siemens code and the
-command runs. A `G291` with nothing but the program end behind it stops nothing. **Scale spindle
+command runs, unless the [machine](machines.md#sinumerik-diameter-programming-and-the-rest) says that
+the control starts in ISO mode. A `G291` with nothing but the program end behind it stops nothing. **Scale spindle
 speeds** refuses such a program in the same way, because it does not know the taps of the ISO part.
 The exact rules are under [Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode).
 
@@ -688,6 +689,9 @@ call line — and a numbered tool without one takes it from a tool list comment 
 the program (`(T5 D12 FLAT END MILL)`), the first such line for each number. Another
 parameter decides whether the list writes `T1` or `T01` (as the first call wrote it);
 `T01` and `T1` are always the same tool.
+
+The tools of an ISO part in a Sinumerik program are not read: one row names its lines
+([Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode)).
 
 If a program has `T` words but no tool change at all, the list says so rather than coming
 back silently empty. On a milling dialect that usually means the program is really a turning

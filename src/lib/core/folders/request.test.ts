@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { compileProfile } from '$lib/core/profiles/compile';
 import type { Profile } from '$lib/core/profiles/types';
 import fanucJson from '$lib/data/profiles/fanuc-gcode.json';
+import dinIsoJson from '$lib/data/profiles/heidenhain-iso.json';
 import { parseQuery } from '$lib/core/search';
 import type { SearchFlags, SearchQuery } from '$lib/core/search';
 import { FOLDER_LIMITS } from '$lib/platform/commands';
@@ -86,6 +87,13 @@ describe('folder request', () => {
   });
 
   describe('Q3: the prefilter', () => {
+    it('is the name without its % for a program name: a call may write it so (5d-39)', () => {
+      const dinIso = compileProfile(dinIsoJson as unknown as Profile);
+      const parsed = parseQuery('%TURN1', dinIso, { ...OFF, wholeAddress: true });
+      if ('error' in parsed) throw new Error(parsed.error.key);
+      expect(containsFor(parsed)).toEqual({ text: 'TURN1', caseSensitive: false });
+    });
+
     it('is the text of a literal query, with the case flag as asked', () => {
       expect(containsFor(query('G43 H1'))).toEqual({ text: 'G43 H1', caseSensitive: false });
       expect(containsFor(query('Ab', { caseSensitive: true }))).toEqual({ text: 'Ab', caseSensitive: true });

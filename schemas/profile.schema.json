@@ -786,6 +786,22 @@
           "x-gedit-kind": "text-list",
           "x-gedit-advanced": true
         },
+        "blockStartWords": {
+          "title": "Words a block may begin with",
+          "description": "Words of two letters or more that a block may begin with besides the keywords, for example FL or TRANS. When the list is there, a block that begins with other letters is not read: an S500 behind them may be part of a name, so no command takes it for a speed. Without the list gEdit reads the words of every block.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2,32}$"
+          },
+          "x-gedit-kind": "text-list",
+          "x-gedit-advanced": true
+        },
         "blockEnd": {
           "title": "End of block",
           "description": "The character that may close a block, for example \"*\" on Heidenhain DIN/ISO. At the end of a line it is then no part of the value before it.",
@@ -1296,6 +1312,15 @@
           "title": "Power-on codes",
           "description": "Modal group and the code in force at the start of a program, written as the code list writes it, for example { \"motion\": \"G0\", \"plane\": \"G17\" } (\"G0\", not \"G00\").",
           "$ref": "#/$defs/modalInitial"
+        },
+        "language": {
+          "title": "Language at the start",
+          "description": "The language the control reads a program in from its first line: \"iso\" its ISO dialect (Fanuc-style code), \"native\" its own. Left out: its own. Only for a control with codes that switch between the two (Sinumerik G290 and G291).",
+          "enum": [
+            "iso",
+            "native",
+            null
+          ]
         }
       },
       "not": {
@@ -2325,6 +2350,15 @@
               "title": "Power-on codes",
               "description": "Modal group and the code in force when the control is switched on, written as the code list writes it (\"G99\", not \"G099\").",
               "$ref": "#/$defs/modalInitial"
+            },
+            "language": {
+              "title": "Language at the start",
+              "description": "The language the control reads a program in from its first line: \"iso\" its ISO dialect (Fanuc-style code), \"native\" its own. Left out: its own. Only for a control with codes that switch between the two (Sinumerik G290 and G291).",
+              "type": "string",
+              "enum": [
+                "iso",
+                "native"
+              ]
             }
           }
         },

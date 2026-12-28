@@ -100,6 +100,35 @@ describe('Heidenhain DIN/ISO: what the hover says of a word', () => {
     expect(on('N20 T4 G17 SQ5 *', 'SQ5')).toMatch(/^\*\*S\*\* — Spindle speed/);
   });
 
+  it('knows the words behind FUNCTION, whole (5d-33)', () => {
+    // 892909-18 p. 353-354, 366-372, 422.
+    for (const [word, block, says] of [
+      ['INC', 'N20 FUNCTION COUNT INC *', 'Part counter'],
+      ['TARGET', 'N20 FUNCTION COUNT TARGET10 *', 'Part counter'],
+      ['REPEAT', 'N20 FUNCTION COUNT REPEAT LBL 11 *', 'Part counter'],
+      ['RESET', 'N20 FUNCTION S-PULSE RESET *', 'Pulsing spindle speed'],
+      ['RESET', 'N20 FUNCTION FEED DWELL RESET *', 'Repeated dwell while cutting'],
+      ['ANGLE', 'N20 FUNCTION LIFTOFF ANGLE TCS SPB+20 *', 'Lift off at a stop, with a direction'],
+      // Its entry is still to be confirmed (`verify`), so the hover names the words and no meaning.
+      ['CONTOUR', 'N20 FUNCTION PROG PATH IS CONTOUR *', '**FUNCTION PROG PATH IS CONTOUR**'],
+    ]) {
+      expect(on(block, word), block).toContain(says);
+    }
+  });
+
+  it('calls D a distance in a free contour and a diameter of the stock, not a Q parameter function (5d-33)', () => {
+    // 892909-18 p. 184: `N20 FLT AN-70 PDX+50 PDY+53 D10*`.
+    for (const d of ['D5', 'D10']) {
+      for (const block of [`N20 FLT AN-70 PDX+50 PDY+53 ${d} *`, `N20 FC DR- R10 PDX+50 PDY+53 ${d} *`]) {
+        const text = on(block, d);
+        expect(text, block).toContain('Distance of the reference point');
+        expect(text, block).not.toMatch(/root|jump/i);
+      }
+    }
+    expect(on('N20 BLK FORM CYLINDER Z D50 L50 *', 'D50')).toContain('Diameter of the stock');
+    expect(on('N20 D05 Q1 P01 +4 *', 'D05')).toMatch(/root/i);
+  });
+
   it('calls no axis word a target that is none', () => {
     // 426 244 (G28), 160 (M94), 184 and following (G74 to G76), 233 (G60).
     for (const [word, block] of [['X', 'N20 G28 X *'], ['C', 'N20 M94 C *'], ['A', 'N20 M138 A C *']]) {

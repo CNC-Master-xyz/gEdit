@@ -209,6 +209,25 @@
         "chars": "/",
         "position": "either"
       },
+      "blockStartWords": [
+        "FL",
+        "FLT",
+        "FC",
+        "FCT",
+        "FPOL",
+        "FSELECT",
+        "SPL",
+        "TCH",
+        "DECLARE",
+        "SQL",
+        "CONTOUR",
+        "POLARKIN",
+        "TABDATA",
+        "RESET",
+        "RL",
+        "RR",
+        "DR"
+      ],
       "colonWords": [
         "VCONST",
         "VC",

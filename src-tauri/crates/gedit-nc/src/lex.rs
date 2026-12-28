@@ -257,6 +257,10 @@ struct LexSpec {
     string_escape: Option<char>,
     /// D7.7 `syntax.blockNumber.targetMark`.
     target_mark: Option<char>,
+    /// 5d-31 `syntax.blockStartWords` and the first word of every keyword, upper case unless case
+    /// sensitive: the words a block may begin with. A block that begins with other letters is not
+    /// read. `None` when the profile has no such list.
+    block_start_words: Option<HashSet<String>>,
 }
 
 /// A name of more than one character a word may start with.
@@ -823,6 +827,18 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
             None
         },
         target_mark: single_char(block_number.get("targetMark")),
+        block_start_words: match syntax.get("blockStartWords") {
+            Json::Arr(words) => Some(
+                words
+                    .iter()
+                    .chain(syntax.get("keywords").items())
+                    .filter_map(Json::as_str)
+                    .filter_map(|word| word.split_whitespace().next())
+                    .map(|word| fold(word.to_string(), case_sensitive))
+                    .collect(),
+            ),
+            _ => None,
+        },
         packed,
         case_sensitive,
         strings,
@@ -1030,6 +1046,48 @@ fn letters_end_at(line: &[char], p: usize, limit: usize) -> usize {
         i += 1;
     }
     i
+}
+
+/// End of the letters at `p`, where a block begins, that make it a block gEdit does not read
+/// (`syntax.blockStartWords`, 5d-31), or `p` when they do not: two letters or more, no known
+/// word, and no address with its value (`FQ10` is `F` with Q10, `IX+5` an incremental X). Asked
+/// where no keyword, no long address and no other rule of the profile has read the letters.
+fn unknown_start_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> usize {
+    let Some(known) = &spec.block_start_words else {
+        return p;
+    };
+    let end = letters_end_at(line, p, limit);
+    if end - p < 2 {
+        return p;
+    }
+    let named = end < line.len() && line[end] == '_';
+    if !named && known.contains(&fold(text_of(line, p, end), spec.case_sensitive)) {
+        return p;
+    }
+    if read_value(line, p + 1, limit, spec, false).is_some() {
+        return p;
+    }
+    let incremental = end - p == 2 && Some(to_upper(line[p])) == spec.incremental;
+    if incremental && read_value(line, end, limit, spec, false).is_some() {
+        return p;
+    }
+    end
+}
+
+/// The words in `tokens`, in a block that is not read, are no words of it: `S500` there may be a
+/// name. Each keeps its place and its text; values without an address, variables, strings,
+/// keywords and the text of `syntax.freeText` stay what they are.
+fn unread_words(tokens: &mut [Token]) {
+    for token in tokens {
+        if token.kind == Kind::Word && token.address.is_some() {
+            token.kind = Kind::Unknown;
+            token.address = None;
+            token.value_text = None;
+            token.value = None;
+            token.incremental = false;
+            token.index = None;
+        }
+    }
 }
 
 struct LongNameRead<'s> {
@@ -1514,6 +1572,90 @@ fn chunk_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> usize 
     i
 }
 
+/// Is `at` the start of a word: one address letter (`M8`), or a longer address with its `=`
+/// (`SB=800`)? Other letters are an operator of the formula (`X=10DIV3`).
+fn starts_packed_word(line: &[char], at: usize, limit: usize) -> bool {
+    let run = |from: usize, of: fn(char) -> bool| {
+        from + line[from..limit].iter().take_while(|c| of(**c)).count()
+    };
+    let letters = run(at, |c| is_letter(c) || c == '_');
+    if letters == at + 1 {
+        return true;
+    }
+    let equals = skip_space(line, run(letters, |c| c.is_ascii_digit()), limit);
+    equals < limit && line[equals] == '=' && line.get(equals + 1) != Some(&'=')
+}
+
+/// Could all of `text` stand in front of an `=` as one name (`syntax.assignment`)?
+fn is_assignment_name(text: &[char], spec: &LexSpec) -> bool {
+    let written = [text, &['=']].concat();
+    let found = spec
+        .assignment
+        .as_ref()
+        .and_then(|a| a.match_at(&written, 0));
+    found.is_some_and(|name| name.end() == text.len())
+}
+
+/// End of the value at `r`, behind an `=`, where another word follows it without a blank (5d-09,
+/// 5d-58): the `010005` of `TD=010005M423`. Nothing when no word follows, or when this cannot tell.
+/// `packedValueEndAt` in the TypeScript tokenizer has the reasons.
+fn packed_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) -> Option<usize> {
+    let mut i = r;
+    loop {
+        while i < limit && matches!(line[i], '+' | '-') {
+            i += 1;
+        }
+        if i >= limit {
+            return None;
+        }
+        let mut end = number_end_at(line, i, limit, spec);
+        let mut closed = true;
+        let mut bracket = (end == i).then_some(i);
+        if end == i && line[i] != '[' {
+            let name = identifier_end_at(line, i, limit);
+            if name == i {
+                return None;
+            }
+            match spec
+                .variables
+                .as_ref()
+                .and_then(|v| v.match_at(line, i))
+                .map(|found| found.end())
+                .filter(|variable| {
+                    *variable > i
+                        && *variable <= name
+                        && name_end_at(line, i, limit, spec) < name
+                        && !is_assignment_name(&line[i..name], spec)
+                }) {
+                Some(variable) => end = variable,
+                None => {
+                    end = name;
+                    closed = false;
+                }
+            }
+            bracket = Some(end);
+        }
+        if let Some(open) = bracket.filter(|at| *at < limit && line[*at] == '[') {
+            end = expression_end_at(line, open, limit, spec);
+            closed = true;
+            // Blanks in a bracket end the value (`chunk_end_at`), and then nothing here is packed.
+            if line[open..end].iter().any(|c| is_space(*c)) {
+                return None;
+            }
+        }
+        if end >= limit {
+            return None;
+        }
+        if closed && is_letter(line[end]) {
+            return starts_packed_word(line, end, limit).then_some(end);
+        }
+        if !matches!(line[end], '+' | '-' | '*' | '/') {
+            return None;
+        }
+        i = end + 1;
+    }
+}
+
 /// End of the value behind an `=` (exclusive), or `r` when the address takes none.
 fn assigned_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) -> usize {
     if r >= limit {
@@ -1541,7 +1683,11 @@ fn assigned_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) 
             }
         }
     }
-    chunk_end_at(line, r, limit, spec)
+    let packed = spec
+        .packed
+        .then(|| packed_value_end_at(line, r, limit, spec))
+        .flatten();
+    packed.unwrap_or_else(|| chunk_end_at(line, r, limit, spec))
 }
 
 struct BlockNumberScan {
@@ -2200,6 +2346,13 @@ pub fn tokenize_chars(
     // `DEF INT COUNTER` (M12.5 `syntax.declareAfter`): set by the keyword that opens the block.
     let mut declaring = false;
 
+    // 5d-31 `syntax.blockStartWords`: true until the first word of the block is read, and the
+    // place behind the letters that make the block one gEdit does not read.
+    let mut at_start = spec.block_start_words.is_some()
+        && !prev_state.is_some_and(|state| state.continuation)
+        && tokens.iter().all(|token| is_block_head(token.kind));
+    let mut unread_from: Option<usize> = None;
+
     // One scan per chunk and per identifier run, not one per character (see `_nc_lex.py`).
     let mut cached_chunk_end: Option<usize> = None;
     let mut run: Option<(usize, usize)> = None;
@@ -2253,6 +2406,8 @@ pub fn tokenize_chars(
         }
         let head = at_head;
         at_head = false;
+        let starts = at_start;
+        at_start = false;
 
         if let Some(marker) = comment_at(line, p, spec) {
             let end = comment_end_at(line, p, limit, marker, spec).max(p + 1);
@@ -2566,6 +2721,19 @@ pub fn tokenize_chars(
         }
 
         if spec.packed {
+            if starts {
+                let mut end = unknown_start_end_at(line, p, limit, spec);
+                if end > p {
+                    // Free text in front stays one token (`SPATIAL SPAX`, `syntax.plainTextRun`).
+                    if spec.plain_text_run > 0 {
+                        end = end.max(plain_text_end_at(line, p, limit, spec));
+                    }
+                    push_unknown(&mut tokens, line, p, end);
+                    unread_from = Some(tokens.len());
+                    p = end;
+                    continue;
+                }
+            }
             // M12.5 `syntax.plainTextRun`: free text outside a comment is one unknown token.
             if spec.plain_text_run > 0 && is_letter(code) {
                 let end = plain_text_end_at(line, p, limit, spec);
@@ -2651,6 +2819,9 @@ pub fn tokenize_chars(
             if letters == chunk_end {
                 let at = push(&mut tokens, Kind::Word, line, p, chunk_end);
                 describe_word(&mut tokens[at], text_of(line, p, chunk_end), spec, None);
+                if starts && unknown_start_end_at(line, p, chunk_end, spec) > p {
+                    unread_from = Some(tokens.len());
+                }
                 p = chunk_end;
                 continue;
             }
@@ -2695,11 +2866,17 @@ pub fn tokenize_chars(
             if let Some((value, split)) = found {
                 let at = push(&mut tokens, Kind::Word, line, p, chunk_end);
                 describe_word(&mut tokens[at], text_of(line, p, split), spec, Some(value));
+                if starts && unknown_start_end_at(line, p, chunk_end, spec) > p {
+                    unread_from = Some(tokens.len());
+                }
                 p = chunk_end;
                 continue;
             }
             // Not a word at all: a program name, a path. One token, on to the next chunk.
             push_unknown(&mut tokens, line, p, chunk_end);
+            if starts && unknown_start_end_at(line, p, chunk_end, spec) > p {
+                unread_from = Some(tokens.len());
+            }
             p = chunk_end;
             continue;
         }
@@ -2738,6 +2915,9 @@ pub fn tokenize_chars(
 
         push_unknown(&mut tokens, line, p, p + 1);
         p += 1;
+    }
+    if let Some(from) = unread_from {
+        unread_words(&mut tokens[from..]);
     }
 
     if let Some(start) = continuation_start {
@@ -3510,6 +3690,37 @@ mod tests {
         assert_eq!(scale_decimal(".5", "12.5").unwrap(), "0.0625");
         assert_eq!(scale_decimal("007", "100").unwrap(), "7");
         assert!(scale_decimal("X", "100").is_err());
+    }
+
+    /// 5d-09, 5d-58: the twin of the test in `tokenizer.test.ts`.
+    #[test]
+    fn a_packed_word_behind_an_equals_word_is_no_word_where_it_could_be_a_name() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures");
+        let texts = |dialect: &str, line: &str| -> Vec<String> {
+            let path = format!("{root}/resolved/profiles/{dialect}.json");
+            let profile = Json::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let cp = compile_profile(&profile).unwrap();
+            let (tokens, _) = tokenize_line(line, &cp, None);
+            tokens.into_iter().map(|token| token.text).collect()
+        };
+        assert_eq!(texts("sinumerik", "X=R1Y=R2"), ["X=R1Y=R2"]);
+        assert_eq!(texts("sinumerik", "X=R1Y50"), ["X=R1Y50"]);
+        assert_eq!(texts("okuma-osp", "X=V1Y=V2"), ["X=V1", "Y=V2"]);
+        // An operator of the formula starts no word.
+        for (dialect, line) in [
+            ("sinumerik", "X=10DIV3"),
+            ("sinumerik", "X=(10)MOD3"),
+            ("sinumerik", "X=10B_AND3"),
+            ("okuma-osp", "X=10MOD3"),
+            ("okuma-osp-mill", "X=10AND3"),
+            ("fagor-8065", "X1=10MOD3"),
+        ] {
+            assert_eq!(texts(dialect, line), [line]);
+        }
+        assert_eq!(
+            texts("okuma-osp", "X=[1 + 2]M8")[0],
+            texts("okuma-osp", "X=[1 + 2]")[0]
+        );
     }
 
     #[test]

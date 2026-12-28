@@ -8,7 +8,9 @@
 //   1. Only a line whose block **moves** gets a mark: it writes an axis word with a value
 //      (`addresses.axes`, an incremental address of `addresses.incremental`, a Klartext
 //      `I`-prefixed axis) that no code of the block makes data (`axisWords: 'data'`: `G10`,
-//      a coordinate setting, `CYCL DEF 7.1 X+5`); or it carries a non-modal entry of group
+//      a coordinate setting, `CYCL DEF 7.1 X+5`); or it writes the end point of a polar move
+//      (`polarWords`: `G11 R+20 H+30`, and `H+60` alone in the next block); or it carries a
+//      non-modal entry of group
 //      `motion` (a Klartext path function such as `LP PR+10 PA+30`); or a cycle runs in it
 //      (`after.block.cycle`). Everything else — comments, `M8`, `T0101`, a `G0` alone — gets
 //      none.
@@ -23,6 +25,9 @@
 //      `CYCLE84`, whose lead is one of its own arguments and so has no pitch feed). **Asked
 //      before rule 2**: the interpreter makes a threading pass the block's cycle too
 //      (`after.block.cycle` is `G32`), so a lead has to win over "a cycle runs here".
+//      A thread code that is itself a motion code (`G32`, `G92` of a lathe) gives way to a
+//      one-shot motion code in the block: `G31 Z-5.` or `G28 U0` behind a `G32` cuts no thread,
+//      and the block after it does again.
 //      A tail line of a multi-line block (no move of its own)
 //      gets no mark, whatever flags the block above left in the state.
 //   4. Otherwise the motion code of the block itself (a non-modal one first: `G28`, `G30`
@@ -31,7 +36,8 @@
 //      is **not** assumed): `rapid` for `sets.motion: 'rapid'` or a block that carries the
 //      profile's rapid marker (`addresses.rapid`, Klartext `FMAX`, also written apart as the
 //      feed address with no value and the rest of the marker, `F MAX`); `arc` for
-//      `sets.path: 'arc'`; `cycle` for `sets.path: 'cycle'` (a lathe single-pass turning
+//      `sets.path: 'arc'`, and for a code whose own parameters name a centre (`namesCentre`: a
+//      spiral); `cycle` for `sets.path: 'cycle'` (a lathe single-pass turning
 //      cycle, `G90`, whose every block is a whole pass); `linear` for any other
 //      `sets.motion: 'feed'`.
 //   5. Nothing known (no motion code yet, an assumed one, a code without `sets.motion`):
@@ -99,6 +105,8 @@ export const MOTION_BUDGETS = {
 interface Spec {
   /** `addresses.axes` and the keys of `addresses.incremental`, upper case. */
   axes: ReadonlySet<string>;
+  /** `addresses.arcCenter` (`I`, `J`, `K`), upper case. */
+  centre: readonly string[];
   /** `addresses.rapid` (`FMAX`), upper case, or null. */
   rapid: string | null;
   /** The rest of `rapid` behind the feed address (`MAX` of `FMAX`), for `F MAX` written apart; null when `rapid` does not start with it. */
@@ -140,7 +148,7 @@ function specOf(cp: CompiledProfile, db: CodeDb): Spec {
       }
     }
     const rapidTail = rapid !== null && rapid.length > feed.length && rapid.startsWith(feed) ? rapid.slice(feed.length) : null;
-    spec = { axes, rapid, rapidTail, feed, heads, memo: new Map(), db };
+    spec = { axes, centre: upperList(addresses.arcCenter), rapid, rapidTail, feed, heads, memo: new Map(), db };
     byDb.set(db, spec);
   }
   return spec;
@@ -181,13 +189,36 @@ function keywordEntry(spec: Spec, tokens: readonly NcToken[], i: number): CodeEn
   return entryOf(spec, name);
 }
 
+/**
+ * Whether a code's own parameters name the centre of a curve: two or more centre letters that are
+ * positions the commands do not read (`position: 'other'`), as in the Mazak spiral `G2.1` and the
+ * Brother arcs `G102` and `G202`. The code data give these no `path: 'arc'`: the commands would
+ * then read them as the arcs of `G2`, which they are not.
+ */
+export function namesCentre(entry: CodeEntry, centre: readonly string[]): boolean {
+  if (entry.group !== 'motion' || entry.sets?.motion !== 'feed' || entry.sets.path !== undefined || entry.pitchFeed === true) return false;
+  return (entry.params ?? []).filter((p) => p.position === 'other' && centre.includes(p.address.toUpperCase())).length >= 2;
+}
+
 /** The kind a motion code gives, or null when it says nothing (`CC`, a code without `sets.motion`). */
-function kindOfEntry(entry: CodeEntry | null): MotionKind | null {
+function kindOfEntry(entry: CodeEntry | null, spec: Spec): MotionKind | null {
   const sets = entry?.sets;
   if (sets === undefined) return null;
   if (sets.motion === 'rapid') return 'rapid';
   if (sets.motion !== 'feed') return null;
-  return sets.path === 'arc' ? 'arc' : sets.path === 'cycle' ? 'cycle' : 'linear';
+  return sets.path === 'arc' || namesCentre(entry!, spec.centre) ? 'arc' : sets.path === 'cycle' ? 'cycle' : 'linear';
+}
+
+/**
+ * The words that give the end point of a polar move, by the entry of its motion code: a modal feed
+ * or rapid move with an angle among its own parameters (`G11` with `H`), its angle and its radius.
+ * Null for any other code. The angle of a thread (`G33 Q90`) is where it starts, not a position.
+ */
+export function polarWords(entry: CodeEntry | null): ReadonlySet<string> | null {
+  if (entry === null || entry.group !== 'motion' || entry.modal !== true || entry.pitchFeed === true || entry.sets?.motion === undefined) return null;
+  const own = (entry.params ?? []).filter((p) => p.position === undefined && p.lengthAlong === undefined && !p.address.startsWith(','));
+  if (!own.some((p) => p.unit === 'angle')) return null;
+  return new Set(own.filter((p) => p.unit === 'angle' || p.unit === 'length').map((p) => p.address.toUpperCase()));
 }
 
 /** The token after `i` that is not whitespace, or undefined. */
@@ -230,6 +261,8 @@ export function motionOfLine(
   let motion: CodeEntry | null = null; // the block's own modal motion code (the last one)
   let oneShot: CodeEntry | null = null; // the block's own non-modal motion code (`G28`, a path function)
   let rapidMarker = false;
+  const written: string[] = []; // the addresses of the words with a value that are no axis
+  const others: CodeEntry[] = []; // the codes of the block that are no modal motion code
 
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
@@ -252,7 +285,10 @@ export function motionOfLine(
         const next = nextContent(tokens, i);
         if (next !== undefined && (next.address || next.text).toUpperCase() === spec.rapidTail) rapidMarker = true;
       }
-      if (address !== spec.feed && (token.valueText ?? '') !== '') valueWord = true;
+      if (address !== spec.feed && (token.valueText ?? '') !== '') {
+        valueWord = true;
+        written.push(address.toUpperCase());
+      }
       if (isAssignmentWord(token)) continue;
       entry = entryOf(spec, address + (token.valueText ?? ''));
     } else if (token.kind === 'keyword') {
@@ -262,6 +298,7 @@ export function motionOfLine(
       entry = entryOf(spec, token.address ?? '');
     }
     if (entry === null) continue;
+    if (entry.group !== 'motion' || entry.modal !== true) others.push(entry);
     if (axisWordsOf(entry) === 'data') dataBlock = true;
     const sets = entry.sets;
     if (sets === undefined) continue;
@@ -277,7 +314,13 @@ export function motionOfLine(
   // line itself starts it, calls it or positions (the tail of a block continued over several
   // lines carries the flag of the line above, and has no move of its own).
   // A dwell (`G4 X1.`) writes its time in an axis letter: no move.
-  const positions = axisWord && !dataBlock && !after.block.fNotFeed;
+  // A polar move names its end point by an angle and a radius. A word that another code of the
+  // block has as its own (`G24 R5`, `G73 H+30`) is none of them.
+  const group = after.groups.motion;
+  const inForce = motion ?? (group === undefined || group.assumed ? null : entryOf(spec, group.code));
+  const polar = polarWords(inForce);
+  const polarMove = polar !== null && written.some((address) => polar.has(address) && !others.some((entry) => (entry.params ?? []).some((p) => p.address.toUpperCase() === address)));
+  const positions = (axisWord || polarMove) && !dataBlock && !after.block.fNotFeed;
   const running = after.block.cycle !== null && (cycleCode || positions);
   if (!positions && !(pathCode && valueWord) && !running) return null;
 
@@ -294,16 +337,16 @@ export function motionOfLine(
   if (ran !== null && defined !== null && defined.code === ran && defined.pitchFeed) return 'thread';
   if (ran !== null && active !== null && active.code === ran && active.pitchFeed) return 'thread';
   if (running && ran !== null && entryOf(spec, ran)?.tapping === true) return 'thread';
-  if (!running && active !== null && (active.pitchFeed || entryOf(spec, active.code)?.tapping === true)) return 'thread';
+  const activeEntry = active === null ? null : entryOf(spec, active.code);
+  if (oneShot !== null && !running && activeEntry?.group === 'motion') return kindOfEntry(oneShot, spec);
+  if (!running && active !== null && (active.pitchFeed || activeEntry?.tapping === true)) return 'thread';
 
   // Rule 2: a cycle runs in the block, or the block moves under one.
   if (running || (active !== null && !active.pitchFeed)) return 'cycle';
 
   // Rule 4: the block's own motion, else the motion in force when it is not assumed.
   if (rapidMarker) return 'rapid';
-  if (oneShot !== null) return kindOfEntry(oneShot);
-  if (motion !== null) return kindOfEntry(motion);
-  const group = after.groups.motion;
-  if (group === undefined || group.assumed) return null; // rule 5
-  return kindOfEntry(entryOf(spec, group.code));
+  if (oneShot !== null) return kindOfEntry(oneShot, spec);
+  if (motion !== null) return kindOfEntry(motion, spec);
+  return kindOfEntry(inForce, spec); // rule 5: null for no code yet and for an assumed one
 }

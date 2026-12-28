@@ -155,6 +155,29 @@ describe.each([
   });
 });
 
+describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
+  const texts = (line: string, cp: CompiledProfile): string[] => tokenizeLine(line, cp).tokens.map((t) => t.text);
+
+  it('is no second word where all of it could be one name of the dialect', () => {
+    expect(texts('X=R1Y=R2', sinumerik)).toEqual(['X=R1Y=R2']);
+    expect(texts('X=R1Y50', sinumerik)).toEqual(['X=R1Y50']);
+    expect(texts('X=V1Y=V2', okuma)).toEqual(['X=V1', 'Y=V2']);
+  });
+
+  it('is no second word where the letters are an operator of the formula', () => {
+    for (const [line, cp] of [['X=10DIV3', sinumerik], ['X=(10)MOD3', sinumerik], ['X=10B_AND3', sinumerik], ['X=10MOD3', okuma], ['X=10AND3', okumaMill], ['X1=10MOD3', fagor]] as const) {
+      expect(texts(line, cp), line).toEqual([line]);
+      expect(tokenizeLine(line, cp).tokens[0].value ?? null, line).toBeNull();
+    }
+    // A bracket ends its value, as before; it is no number.
+    expect(tokenizeLine('X=[1]AND3', okuma).tokens[0].value ?? null).toBeNull();
+  });
+
+  it('keeps a value with blanks in its bracket as it was', () => {
+    expect(texts('X=[1 + 2]M8', okuma)[0]).toBe(texts('X=[1 + 2]', okuma)[0]);
+  });
+});
+
 describe('block numbers', () => {
   it('reads the N-prefix form, with or without a space and with leading zeros', () => {
     expect(blockNumberOf('N10G0', fanuc)).toEqual({ value: 10, text: '10', start: 0, end: 3 });
@@ -1471,7 +1494,10 @@ describe('text the control keeps and shows (`freeText`, `text` tokens)', () => {
   });
 
   it('finds the text where its group is followed by more of the pattern, not only at its end', () => {
-    const middle = without(klartext, (syntax) => (syntax.freeText = ['FOO\\s+(?<text>[A-Z]+)\\s+BAR']));
+    const middle = without(klartext, (syntax) => {
+      syntax.freeText = ['FOO\\s+(?<text>[A-Z]+)\\s+BAR'];
+      delete syntax.blockStartWords; // `FOO` begins no block of the dialect
+    });
     expect(pairsOf('5 FOO ABC BAR', middle)).toEqual(['blockNumber:5', 'word:FOO', 'text:ABC', 'word:BAR']);
   });
 

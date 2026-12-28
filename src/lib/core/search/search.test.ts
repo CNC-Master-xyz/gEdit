@@ -6,11 +6,13 @@ import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { resolveCodeDbs } from '$lib/core/codes/resolve';
 import { compileProfile } from '$lib/core/profiles/compile';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
+import fagorJson from '$lib/data/profiles/fagor-8065.json';
 import fanucJson from '$lib/data/profiles/fanuc-gcode.json';
+import dinIsoJson from '$lib/data/profiles/heidenhain-iso.json';
 import heidenhainJson from '$lib/data/profiles/heidenhain-klartext.json';
 import okumaJson from '$lib/data/profiles/okuma-osp.json';
 import sinumerikJson from '$lib/data/profiles/sinumerik.json';
-import { findInLines, parseQuery, replaceInLines, wholeAddressRegex } from './index';
+import { findInLines, parseQuery, programNameRegex, replaceInLines, wholeAddressRegex } from './index';
 import type { SearchFlags, SearchQuery } from './types';
 
 const compile = (json: unknown): CompiledProfile => compileProfile(json as Profile);
@@ -18,6 +20,8 @@ const fanuc = compile(fanucJson);
 const klartext = compile(heidenhainJson);
 const okuma = compile(okumaJson);
 const sinumerik = compile(sinumerikJson);
+const dinIso = compile(dinIsoJson);
+const fagor = compile(fagorJson);
 const CODES = resolveCodeDbs(BUILTIN_CODE_DB_JSON);
 
 const WORD: SearchFlags = { wholeAddress: true, regex: false, caseSensitive: false, inComments: false };
@@ -320,5 +324,139 @@ describe('wholeAddressRegex', () => {
     expect(matches(wholeAddressRegex('G', '0'), 'G0 G00 G0. G10 G01')).toEqual(['G0', 'G00', 'G0.']);
     expect(matches(wholeAddressRegex('X', '-5'), 'X-5 X-5. X5 X-50')).toEqual(['X-5', 'X-5.']);
     expect(matches(wholeAddressRegex('S', ''), 'S1000 SB=5 S#3 S-2.5')).toEqual(['S1000', 'S#3', 'S-2.5']);
+  });
+});
+
+describe('Heidenhain DIN/ISO: a label call by its label (5d-39)', () => {
+  const lines = [
+    'N10 G98 L4 *',
+    'N20 L4,3 *',
+    'N30 L4,0 *',
+    'N40 G01 L4,3 M3 *',
+    'L 4 , 3',
+    'N50 L4 *',
+    'N60 L41,3 *',
+    'N70 L"L4",3 *',
+    '; L4,3',
+    'N80 %L4 *',
+    'N90 G04 F4.3 *',
+  ];
+
+  it('finds the call with its repeats as well as the call without, and no other label', () => {
+    const hits = findInLines(lines, dinIso, word('L4', dinIso)).hits;
+    expect(hits.map((h) => [h.line, h.text.slice(h.start, h.end)])).toEqual([
+      [1, 'L4'],
+      [2, 'L4'],
+      [3, 'L4'],
+      [4, 'L4'],
+      [5, 'L 4'],
+      [6, 'L4'],
+    ]);
+    expect(findInLines(lines, dinIso, word('L>4', dinIso)).hits.map((h) => h.line)).toEqual([7]);
+    // The count is no decimal of the label.
+    expect(found(lines, 'L4.3', dinIso)).toEqual([]);
+  });
+
+  it('keeps the count in a replace', () => {
+    const r = replaceInLines(lines, dinIso, word('L4', dinIso), 'L5');
+    expect(r.count).toBe(6);
+    expect(r.lines.slice(0, 6)).toEqual(['N10 G98 L5 *', 'N20 L5,3 *', 'N30 L5,0 *', 'N40 G01 L5,3 M3 *', 'L5 , 3', 'N50 L5 *']);
+    expect(r.lines.slice(6)).toEqual(lines.slice(6));
+  });
+});
+
+describe('Heidenhain DIN/ISO: a program name (5d-39)', () => {
+  const lines = [
+    '%PLATE G71 *',
+    'N10 %PLATE *',
+    'N20 %:PGM: PLATE *',
+    'N30 %:PGM: "plate" *',
+    'N40 %PLATE2 *',
+    'N50 %TNC:\\DIR\\PLATE.I *',
+    'N60 %:TAB: "PLATE" *',
+    'N70 G00 X+0 * ; %PLATE',
+    'N80 D01 Q1 P01 +5 *',
+    'N99999999 %PLATE G71 *',
+    'N999999 PLATE G71 *',
+  ];
+
+  it('finds the program lines and the calls that write exactly this name', () => {
+    const hits = findInLines(lines, dinIso, word('%PLATE', dinIso)).hits;
+    expect(hits.map((h) => [h.line, h.text.slice(h.start, h.end)])).toEqual([
+      [1, '%PLATE'],
+      [2, '%PLATE'],
+      [3, 'PLATE'],
+      [4, 'plate'],
+      [10, '%PLATE'],
+      [11, 'PLATE'],
+    ]);
+  });
+
+  it('renames the program lines only, and leaves every call', () => {
+    const r = replaceInLines(lines, dinIso, word('%PLATE', dinIso), '%COVER');
+    expect(r.count).toBe(3);
+    expect(r.lines[0]).toBe('%COVER G71 *');
+    expect(r.lines[9]).toBe('N99999999 %COVER G71 *');
+    // An end line that writes the name without its sign keeps that form.
+    expect(r.lines[10]).toBe('N999999 COVER G71 *');
+    expect(r.lines.slice(1, 9)).toEqual(lines.slice(1, 9));
+  });
+
+  it('is found by the find of the editor as well', () => {
+    const re = new RegExp(programNameRegex('PLATE'), 'gi');
+    expect(['%PLATE G71 *', '% PLATE *', 'N40 %PLATE2 *', 'N80 %PLATE.I *'].map((line) => line.match(re)?.[0] ?? null)).toEqual([
+      '%PLATE',
+      '% PLATE',
+      null,
+      null,
+    ]);
+  });
+});
+
+describe('Heidenhain DIN/ISO: a parameter of a function with its value (5d-39)', () => {
+  const lines = ['N10 D01 Q1 P01 +5 P02 -10 *', 'N20 D01 Q2 P01 -10 P02 -10.0 *', 'N30 D01 Q3 P02-10. *', 'N40 D01 Q4 P02 +10 *', 'N50 D01 Q5 P02 -100 *', 'N60 D02 Q6 P02 -Q3 *'];
+
+  it('finds the word with that value, compared as other values are', () => {
+    expect(found(lines, 'P02 -10', dinIso)).toEqual(['P02 -10', 'P02 -10.0', 'P02-10.']);
+    expect(found(lines, 'P02-10', dinIso)).toEqual(['P02 -10', 'P02 -10.0', 'P02-10.']);
+    expect(found(lines, 'P02 10', dinIso)).toEqual(['P02 +10']);
+    expect(found(lines, 'p02 +10', dinIso)).toEqual(['P02 +10']);
+    // A value is needed: a P02 alone is found by its address as before.
+    expect(found(lines, 'P02', dinIso)).toHaveLength(6);
+  });
+
+  it('replaces the whole word', () => {
+    expect(replaceInLines([lines[0]], dinIso, word('P02 -10', dinIso), 'P02 -12').lines).toEqual(['N10 D01 Q1 P01 +5 P02 -12 *']);
+  });
+
+  it('is found by the find of the editor as well', () => {
+    const re = new RegExp(wholeAddressRegex('P02', '-10', true), 'gi');
+    expect(lines.filter((line) => line.match(re) !== null)).toEqual(lines.slice(0, 3));
+  });
+});
+
+describe('the other dialects answer as before (5d-39)', () => {
+  const refused = (text: string, cp: CompiledProfile) => parseQuery(text, cp, WORD);
+
+  it('takes no program name where the dialect has no such call', () => {
+    for (const cp of [fanuc, klartext, sinumerik, okuma, fagor]) {
+      expect(refused('%NAME', cp)).toMatchObject({ error: { key: 'search.errorWord' } });
+    }
+    expect(refused('%1234', fanuc)).toMatchObject({ error: { key: 'search.errorWord' } });
+    expect(refused('%', dinIso)).toMatchObject({ error: { key: 'search.errorWord' } });
+  });
+
+  it('takes no address and value with a blank behind digits elsewhere', () => {
+    for (const cp of [fanuc, klartext, sinumerik, okuma, fagor]) {
+      expect(refused('P02 -10', cp)).toMatchObject({ error: { key: 'search.errorWord' } });
+    }
+    expect(found(['M98 P02', 'G04 P2', 'P20'], 'P02', fanuc)).toEqual(['P02', 'P2']);
+    expect(found(['%', 'O1 (P02)', 'G04 P2', '%'], 'P2', fanuc)).toEqual(['P2']);
+  });
+
+  it('reads L4 where L4,3 is no label call as it did', () => {
+    expect(found(['CALL LBL 4 REP3', 'LBL 4', 'L X+4', 'L4,3', 'L4'], 'L4', klartext)).toEqual(['L4']);
+    expect(found(['L4', 'L4 P3', 'L41', 'L4,3', 'L 4,3', '; L4'], 'L4', sinumerik)).toEqual(['L4', 'L4', 'L4', 'L 4']);
+    expect(found(['L 4,3', 'L4,3'], 'L4', fagor)).toEqual(['L4']);
   });
 });

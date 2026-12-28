@@ -682,8 +682,8 @@
    "ch": "X",
    "after": "",
    "previousLine": null,
-   "space": false,
-   "why": "after SB=1200: the tokenizer reads one word"
+   "space": true,
+   "why": "a letter after SB=1200: a number holds no letter"
   },
   {
    "profile": "sinumerik",

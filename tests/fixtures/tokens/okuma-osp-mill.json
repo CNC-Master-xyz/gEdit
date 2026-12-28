@@ -84,5 +84,21 @@
   {"line":"IF [VC1 LT 3] NSTART","tokens":[{"kind":"keyword","text":"IF","address":"IF"},{"kind":"expression","text":"[VC1 LT 3]"},{"kind":"label","text":"NSTART","address":"START"}]},
   {"line":"NSTARTS G0","tokens":[{"kind":"unknown","text":"NSTARTS"},{"kind":"word","text":"G0","address":"G","valueText":"0"}]},
   {"line":"%","tokens":[{"kind":"programMarker","text":"%","address":"%"}]},
-  {"line":"","tokens":[]}
+  {"line":"","tokens":[]},
+  {"line":"TD=010005M423","tokens":[{"kind":"word","text":"TD=010005","address":"TD","valueText":"010005"},{"kind":"word","text":"M423","address":"M","valueText":"423"}]},
+  {"line":"TL=050607M8","tokens":[{"kind":"word","text":"TL=050607","address":"TL","valueText":"050607"},{"kind":"word","text":"M8","address":"M","valueText":"8"}]},
+  {"line":"TDG=010012M423","tokens":[{"kind":"word","text":"TDG=010012","address":"TDG","valueText":"010012"},{"kind":"word","text":"M423","address":"M","valueText":"423"}]},
+  {"line":"TG=5OG=3","tokens":[{"kind":"word","text":"TG=5","address":"TG","valueText":"5"},{"kind":"word","text":"OG=3","address":"OG","valueText":"3"}]},
+  {"line":"F9FA=300","tokens":[{"kind":"word","text":"F9","address":"F","valueText":"9"},{"kind":"word","text":"FA=300","address":"FA","valueText":"300"}]},
+  {"line":"P1FA=300","tokens":[{"kind":"word","text":"P1","address":"P","valueText":"1"},{"kind":"word","text":"FA=300","address":"FA","valueText":"300"}]},
+  {"line":"FA=300M54","tokens":[{"kind":"word","text":"FA=300","address":"FA","valueText":"300"},{"kind":"word","text":"M54","address":"M","valueText":"54"}]},
+  {"line":"X100Z50SB=800M13","tokens":[{"kind":"word","text":"X100","address":"X","valueText":"100"},{"kind":"word","text":"Z50","address":"Z","valueText":"50"},{"kind":"word","text":"SB=800","address":"SB","valueText":"800"},{"kind":"word","text":"M13","address":"M","valueText":"13"}]},
+  {"line":"G96S200M4SB=300","tokens":[{"kind":"word","text":"G96","address":"G","valueText":"96"},{"kind":"word","text":"S200","address":"S","valueText":"200"},{"kind":"word","text":"M4","address":"M","valueText":"4"},{"kind":"word","text":"SB=300","address":"SB","valueText":"300"}]},
+  {"line":"X=-1.5F0.3","tokens":[{"kind":"word","text":"X=-1.5","address":"X","valueText":"-1.5"},{"kind":"word","text":"F0.3","address":"F","valueText":"0.3"}]},
+  {"line":"X=[1+2]*3M8","tokens":[{"kind":"word","text":"X=[1+2]","address":"X","valueText":"[1+2]"},{"kind":"operator","text":"*"},{"kind":"word","text":"3","valueText":"3"},{"kind":"word","text":"M8","address":"M","valueText":"8"}]},
+  {"line":"X=2*SIN[30]M8","tokens":[{"kind":"word","text":"X=2*SIN[30]","address":"X","valueText":"2*SIN[30]"},{"kind":"word","text":"M8","address":"M","valueText":"8"}]},
+  {"line":"DIA1=50 X=DIA1","tokens":[{"kind":"word","text":"DIA1=50","address":"DIA1","valueText":"50"},{"kind":"word","text":"X=DIA1","address":"X","valueText":"DIA1"}]},
+  {"line":"X=DIA1F0.2","tokens":[{"kind":"word","text":"X=DIA1F0.2","address":"X","valueText":"DIA1F0.2"}]},
+  {"line":"VC1=5M8","tokens":[{"kind":"variable","text":"VC1"},{"kind":"operator","text":"="},{"kind":"word","text":"5","valueText":"5"},{"kind":"word","text":"M8","address":"M","valueText":"8"}]},
+  {"line":"G1X=VC1+3Z5","tokens":[{"kind":"word","text":"G1","address":"G","valueText":"1"},{"kind":"word","text":"X=VC1+3","address":"X","valueText":"VC1+3"},{"kind":"word","text":"Z5","address":"Z","valueText":"5"}]}
 ]

@@ -37,6 +37,8 @@
     "decimalSeparatorAlt": ",",
     "decimalPointSignificant": false,
     "wordSeparatorRequired": true,
+    "blockStartWords": ["FL", "FLT", "FC", "FCT", "FPOL", "FSELECT", "SPL", "TCH", "DECLARE", "SQL", "CONTOUR", "POLARKIN", "TABDATA", "RESET",
+      "RL", "RR", "DR"],
     "incrementalPrefix": "I",
     "variables": "Q[LRS]?\\d+",
     "keywords": [

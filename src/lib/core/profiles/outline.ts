@@ -43,6 +43,9 @@
 //   - `endLine` closes a segment, which is what the folding provider ranges over. A tool
 //     segment ends before the next tool change or the next program start; a program ends
 //     before the next program; a section ends before the next section, tool or program.
+//   - Lines the map does not read (`unread`, 5d-54: the ISO part of a Sinumerik program) are one
+//     row with the first of them. The part may have changed the tool, so it closes the segment
+//     above it, and the tool in use below it is not known.
 
 import { dataEntryEffectOf, dataEntryOf, type DataEntryEffect, type DataEntryRule } from '$lib/core/nc/dataEntry';
 import { maskComments } from '$lib/core/nc/mask';
@@ -71,6 +74,13 @@ export interface OutlineItem {
    */
   count?: number;
   children?: OutlineItem[];
+}
+
+/** Lines the map shows as one row and does not read (1-based). */
+export interface UnreadLines {
+  first: number;
+  last: number;
+  text: string;
 }
 
 /** Between the tool label and its descriptive comment (`T1 — CONTOUR ROUGH`). */
@@ -507,8 +517,11 @@ export class OutlineIndex {
   /** An aggregation that `aggregateSome` has started and not finished (T136), or null. */
   private agg: Aggregation | null = null;
 
-  /** `macros`: the macro calls of the document's code database (`macroLinesOf`); null reads every `T` as a tool word. */
-  constructor(cp: CompiledProfile, macros: MacroLines | null = null) {
+  /**
+   * `macros`: the macro calls of the document's code database (`macroLinesOf`); null reads every `T` as a tool word.
+   * `unread` answers the lines of the text the marks were read from that the map leaves unread, in order.
+   */
+  constructor(cp: CompiledProfile, macros: MacroLines | null = null, private readonly unread?: () => readonly UnreadLines[]) {
     this.cp = cp;
     this.macros = macros;
     this.spec = specOf(cp);
@@ -673,7 +686,8 @@ export class OutlineIndex {
   private invalidate(start: number): void {
     this.tree = null;
     this.tools = null;
-    if (this.agg !== null && start < this.agg.at + LOOK_BELOW) this.agg = null;
+    // A `G290` further down can say that lines the walk has read are not to be read.
+    if (this.agg !== null && (this.unread !== undefined || start < this.agg.at + LOOK_BELOW)) this.agg = null;
   }
 
   /**
@@ -687,6 +701,7 @@ export class OutlineIndex {
     for (let i = 1; i <= count; i++) {
       const n = line + step * i;
       if (n < 1 || n > this.marks.length) return null;
+      if (this.agg?.unread.some(({ first, last }) => first <= n && n <= last)) return null;
       const mark = this.marks[n - 1];
       if (mark === null) continue;
       if (mark.kind === 'program' || mark.isTool) return null;
@@ -730,7 +745,7 @@ export class OutlineIndex {
    * stops, so a tree built in steps is the tree built at once.
    */
   private aggregate(): void {
-    const walk = this.agg ?? newAggregation();
+    const walk = this.agg ?? newAggregation(this.unread?.());
     this.agg = walk;
     this.walk(walk, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
   }
@@ -745,7 +760,7 @@ export class OutlineIndex {
    */
   aggregateSome(maxLines: number, maxMarks: number): boolean {
     if (this.tree !== null) return true;
-    const walk = this.agg ?? newAggregation();
+    const walk = this.agg ?? newAggregation(this.unread?.());
     this.agg = walk;
     this.walk(walk, maxLines, maxMarks);
     return this.tree !== null;
@@ -789,6 +804,16 @@ export class OutlineIndex {
     let said = 0;
     let i = walk.at;
     for (; i < end; i++) {
+      const skip = walk.unread[walk.passed];
+      if (skip !== undefined && skip.first === i + 1) {
+        closeSegment(skip.first);
+        items.push({ kind: 'section', line: skip.first, endLine: skip.last, text: skip.text });
+        lastTool = lastUnread = null;
+        lastUnload = false;
+        walk.passed++;
+        i = skip.last - 1;
+        continue;
+      }
       const mark = marks[i];
       if (mark === null) continue;
       if (said >= maxMarks) break;
@@ -926,10 +951,13 @@ interface Aggregation {
   calls: MacroLine[];
   /** Tool number → text of the header tool list, filled as the walk passes it. */
   fromList: Map<string, string>;
+  /** The lines that are not read, and how many of these parts it has passed. */
+  unread: readonly UnreadLines[];
+  passed: number;
 }
 
-function newAggregation(): Aggregation {
-  return { at: 0, items: [], tools: [], segment: null, program: null, section: null, lastTool: null, lastUnread: null, lastUnload: false, calls: [], fromList: new Map() };
+function newAggregation(unread: readonly UnreadLines[] = []): Aggregation {
+  return { unread, passed: 0, at: 0, items: [], tools: [], segment: null, program: null, section: null, lastTool: null, lastUnread: null, lastUnload: false, calls: [], fromList: new Map() };
 }
 
 /**
@@ -944,7 +972,7 @@ function readingOf(cp: CompiledProfile): string {
   let found = READINGS.get(cp);
   if (found === undefined) {
     const p = cp.profile;
-    found = JSON.stringify([cp.flags, cp.keywords, p.syntax, p.toolCall, p.toolList, p.outline, p.addresses?.tool, p.program?.start]);
+    found = JSON.stringify([cp.flags, cp.keywords, p.syntax, p.toolCall, p.toolList, p.outline, p.addresses?.tool, p.modal?.language, p.program?.start]);
     READINGS.set(cp, found);
   }
   return found;

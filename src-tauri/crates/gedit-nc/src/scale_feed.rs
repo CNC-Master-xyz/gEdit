@@ -26,6 +26,7 @@ use crate::run::{
 use crate::script::{self, Outcome};
 use crate::tap_words::{self, starts_like_a_name, Feeds, How, Mark, Source, FEED_UNIT_ADDRESSES};
 use crate::thread_words;
+use crate::unread;
 use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The command's name in its errors.
@@ -573,6 +574,8 @@ struct Counts {
     zero: i64,
     /// The value was already zero or negative.
     nonpositive: i64,
+    /// 5d-31: `F` words of a block that begins with letters gEdit does not know.
+    unread: i64,
     skipped: HashMap<String, i64>,
 }
 
@@ -965,12 +968,14 @@ fn report_before_iso(
         "warning",
         format!(
             "{} is the feed in force where a part in the ISO dialect starts below the selection \
-             ({} on line {}). gEdit reads feeds and taps in the Siemens language only, and a tap \
+             ({}). gEdit reads feeds and taps in the Siemens language only, and a tap \
              down there may run at this feed, so it is left as written. Check that part, and change \
              the feed by hand if no tap runs at it.",
             strip(&token.text),
-            iso.code,
-            iso.line
+            match &iso.code {
+                Some(code) => format!("{code} on line {}", iso.line),
+                None => iso.named(),
+            }
         ),
     );
 }
@@ -2018,6 +2023,8 @@ fn walk(
     reading: &mut Reading,
     fragment: bool,
 ) -> Result<(String, Counts, Findings), String> {
+    let leaves_words = unread::leaves_words(&cp.profile);
+    let names = unread::Names::of(cp);
     let input = &program.input;
     let base_line = program.number(input.start);
     let primed = fragment && input.start > 0;
@@ -2130,6 +2137,15 @@ fn walk(
             };
 
             let mut edits: Vec<(usize, usize, String)> = Vec::new();
+            let left = unread::left_words(tokens, &params.feed_address, leaves_words);
+            for word in left.chain(unread::swallowed_words(
+                tokens,
+                &params.feed_address,
+                names.as_ref(),
+            )) {
+                counts.unread += 1;
+                findings.add(number, "warning", unread::left_text(word));
+            }
             for (place, token) in tokens.iter().enumerate() {
                 if other_feed_word(token, params, &tracker, &flags.entries) {
                     report_other_feed(token, number, findings, counts);
@@ -2454,6 +2470,12 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params, reading: &Read
                 "feed of a function",
                 Some("feeds of functions")
             )
+        ));
+    }
+    if counts.unread > 0 {
+        parts.push(format!(
+            "{} left as written because gEdit does not read the whole block",
+            count_text(counts.unread, "word", None)
         ));
     }
     if counts.unresolved > 0 {

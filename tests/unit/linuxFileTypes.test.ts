@@ -33,6 +33,8 @@ describe('the NC file type of the Linux packages', () => {
     expect(globs).toEqual(config.bundle.fileAssociations.flatMap((a) => a.ext).sort());
     // `.nc` is netCDF's at the default weight of 50.
     expect(xml).toContain('<glob pattern="*.nc" weight="60"/>');
+    // `.i` is a second choice, as with the rank Alternate on macOS.
+    expect(xml).toContain('<glob pattern="*.i" weight="40"/>');
     expect(xml).toContain('<sub-class-of type="text/plain"/>');
   });
 

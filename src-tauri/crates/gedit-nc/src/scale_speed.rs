@@ -769,7 +769,7 @@ fn may_be_a_name(
 ) -> Option<&'static str> {
     let defines = |entry: &Json| codes.of(entry).sets.text("cycle") == Some("define");
     if unread_text {
-        Some("gEdit does not read every word of this block, so it may be part of a name")
+        Some(unread::MAYBE_A_NAME)
     } else if unread::is_behind_operator(&line.tokens, at) {
         Some("it stands in a formula")
     } else if code_with(&line.entries, defines).is_some() {
@@ -1304,16 +1304,13 @@ fn clamp(scaled: &str, params: &Params) -> Result<(String, Option<String>, &'sta
 /// The speed in force where an ISO part starts below a selection: left as written, because a tap
 /// of that part is no code of the Siemens language and may run at it.
 fn report_before_iso(word: &SpeedWord, iso: &IsoBelow, line: i64, findings: &mut Findings) {
-    let part = if iso.above {
-        format!(
-            "the blocks above {} in line {} start, which are written in the ISO dialect",
-            iso.code, iso.line
-        )
-    } else {
-        format!(
-            "{} in line {} switches this program to the ISO dialect",
-            iso.code, iso.line
-        )
+    let named = iso.named();
+    let part = match (&iso.code, iso.above) {
+        (None, _) => format!("a program in the ISO dialect starts ({named})"),
+        (_, true) => {
+            format!("the blocks above {named} start, which are written in the ISO dialect")
+        }
+        (_, false) => format!("{named} switches this program to the ISO dialect"),
     };
     findings.add(
         line,
@@ -1430,6 +1427,8 @@ fn walk(
     fragment: bool,
 ) -> Result<(String, Counts, Findings), String> {
     params.use_codes(codes);
+    let leaves_words = unread::leaves_words(&cp.profile);
+    let names = unread::Names::of(cp);
     let input = &program.input;
     let base_line = program.number(input.start);
     let primed = fragment && input.start > 0;
@@ -1594,6 +1593,16 @@ fn walk(
             };
             let mut edits: Vec<(usize, usize, String)> = Vec::new();
             let unread_text = params.has_unread_text(tokens);
+            // 5d-31: the block begins with letters gEdit does not know.
+            let left = unread::left_words(tokens, &params.spindle_address, leaves_words);
+            for word in left.chain(unread::swallowed_words(
+                tokens,
+                &params.spindle_address,
+                names.as_ref(),
+            )) {
+                counts.unread += 1;
+                findings.add(number, "warning", unread::left_text(word));
+            }
             for word in speed_words(tokens, params) {
                 // A dialect that is read in part: an `S` in text gEdit does not read, in a formula
                 // or behind the code of a cycle may be a piece of a name. It is left and said; a

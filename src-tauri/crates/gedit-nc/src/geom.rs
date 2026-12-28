@@ -25,6 +25,7 @@ use crate::modal::{self, RotaryState};
 use crate::path::{self, OrdMap, PathTracker, Step};
 use crate::re::Regex;
 use crate::thread_words;
+use crate::unread;
 use crate::ways;
 
 // ---------------------------------------------------------------------------
@@ -4455,14 +4456,15 @@ pub fn unknown_code(step: &Step, tracker: &PathTracker) -> Option<String> {
     unknown_head(&block_of(step, tracker))
 }
 
-/// Only a word of letters alone can be such a keyword; most blocks start with something else.
+/// Only a word of letters alone can be such a keyword, or the letters in front of words that are
+/// not read ([`unread::unread_head`]); most blocks start with something else.
 pub fn may_be_keyword(tokens: &[Token]) -> bool {
     let first = tokens
         .iter()
         .find(|token| !LEAD_KINDS.contains(&token.kind));
     first.is_some_and(|first| {
         first.kind == Kind::Word && first.value_text.as_deref().unwrap_or("").is_empty()
-    })
+    }) || unread::unread_head(tokens).is_some()
 }
 
 /// A block that starts with a keyword the database does not know (`_unknown_head`).

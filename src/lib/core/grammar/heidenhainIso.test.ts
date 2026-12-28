@@ -3,8 +3,8 @@
 // asks for. `differential.test.ts` holds the same grammar to the tokenizer, line by line.
 
 import { describe, expect, it } from 'vitest';
-import { HEIDENHAIN_ISO_CODE_LETTERS, heidenhainIsoRules, longAddressNames, longAddressRole } from './heidenhainIso';
-import { allRules, emittedRoles, monarchRun, monarchTokens } from './monarchSim';
+import { HEIDENHAIN_ISO_CODE_LETTERS, heidenhainIsoGrammar, longAddressNames, longAddressRole } from './heidenhainIso';
+import { allRules, emittedRoles, monarchRun, monarchTokens, rolePerChar } from './monarchSim';
 import { ROLES } from './roles';
 import { orderedKeywords, type GrammarRule } from './shared';
 import { DIALECTS } from './testCorpus';
@@ -27,7 +27,7 @@ const plain = (line: string): string[] =>
 
 describe('the rules', () => {
   it('are the ones generateGrammar builds, and not the iso ones', () => {
-    expect(grammar.tokenizer.root).toEqual(heidenhainIsoRules(profile, db));
+    expect(grammar.tokenizer).toEqual(heidenhainIsoGrammar(profile, db));
     const iso = generateGrammar({ ...profile, grammar: 'iso' }, db) as unknown as typeof grammar;
     expect(grammar.tokenizer.root).not.toEqual(iso.tokenizer.root);
   });
@@ -42,7 +42,7 @@ describe('the rules', () => {
   });
 
   it('are stable', () => {
-    expect(heidenhainIsoRules(profile, db)).toMatchSnapshot();
+    expect(heidenhainIsoGrammar(profile, db)).toMatchSnapshot();
   });
 
   it('emit known roles only, never one for an error', () => {
@@ -61,23 +61,23 @@ describe('the rules', () => {
 
 describe('the program frame', () => {
   it('paints the program name of the first and the last block', () => {
-    expect(at('%PLATE_T7 G71 *')).toEqual(['programMarker:%PLATE_T7', 'gcode:G71', 'operator:*']);
-    expect(at('N99999999 %PLATE_T7 G71 *')).toEqual(['blockNumber:N99999999', 'programMarker:%PLATE_T7', 'gcode:G71', 'operator:*']);
-    expect(at('N999999 %PLATE_T7 G70 *')).toEqual(['blockNumber:N999999', 'programMarker:%PLATE_T7', 'gcode:G70', 'operator:*']);
+    expect(at('%PLATE_T7 G71 *')).toEqual(['programMarker:%PLATE_T7', 'gcode:G71', 'blockNumber:*']);
+    expect(at('N99999999 %PLATE_T7 G71 *')).toEqual(['blockNumber:N99999999', 'programMarker:%PLATE_T7', 'gcode:G71', 'blockNumber:*']);
+    expect(at('N999999 %PLATE_T7 G70 *')).toEqual(['blockNumber:N999999', 'programMarker:%PLATE_T7', 'gcode:G70', 'blockNumber:*']);
   });
 
   it('leaves the name of a last block without % in one uncoloured piece: T7 is no tool there', () => {
-    expect(at('N99999999 PLATE_T7 G71 *')).toEqual(['blockNumber:N99999999', 'gcode:G71', 'operator:*']);
+    expect(at('N99999999 PLATE_T7 G71 *')).toEqual(['blockNumber:N99999999', 'gcode:G71', 'blockNumber:*']);
     expect(plain('N99999999 PLATE_T7 G71 *')).toEqual(['PLATE_T7']);
   });
 
   it('paints a program call where the block starts, and % as the remainder behind a value', () => {
-    expect(at('N120 %SUB_X5 *')).toEqual(['blockNumber:N120', 'programMarker:%SUB_X5', 'operator:*']);
-    expect(at('N120%200*')).toEqual(['blockNumber:N120', 'programMarker:%200', 'operator:*']);
-    expect(at('/N120 %SUB *')).toEqual(['skip:/', 'blockNumber:N120', 'programMarker:%SUB', 'operator:*']);
-    expect(at('N120 / %SUB *')).toEqual(['blockNumber:N120', 'skip:/', 'programMarker:%SUB', 'operator:*']);
-    expect(at('N120 %:PGM: "SUB.I" *')).toEqual(['blockNumber:N120', 'operator:%', 'operator::', 'keyword:PGM', 'operator::', 'string:"SUB.I"', 'operator:*']);
-    expect(at('N120 Q1 = Q2 %7 *')).toEqual(['blockNumber:N120', 'variable:Q1', 'operator:=', 'variable:Q2', 'operator:%', 'number:7', 'operator:*']);
+    expect(at('N120 %SUB_X5 *')).toEqual(['blockNumber:N120', 'programMarker:%SUB_X5', 'blockNumber:*']);
+    expect(at('N120%200*')).toEqual(['blockNumber:N120', 'programMarker:%200', 'blockNumber:*']);
+    expect(at('/N120 %SUB *')).toEqual(['skip:/', 'blockNumber:N120', 'programMarker:%SUB', 'blockNumber:*']);
+    expect(at('N120 / %SUB *')).toEqual(['blockNumber:N120', 'skip:/', 'programMarker:%SUB', 'blockNumber:*']);
+    expect(at('N120 %:PGM: "SUB.I" *')).toEqual(['blockNumber:N120', 'operator:%', 'operator::', 'keyword:PGM', 'operator::', 'string:"SUB.I"', 'blockNumber:*']);
+    expect(at('N120 Q1 = Q2 %7 *')).toEqual(['blockNumber:N120', 'variable:Q1', 'operator:=', 'variable:Q2', 'operator:%', 'number:7', 'blockNumber:*']);
   });
 });
 
@@ -85,7 +85,7 @@ describe('comments, brackets and the star', () => {
   it('opens a comment with ; and never with a bracket', () => {
     expect(at('N10 G01 X+5 ;SIDE (1)')).toEqual(['blockNumber:N10', 'gcode:G01', 'axis:X+5', 'comment:;SIDE (1)']);
     expect(at('N10 Q1 = (Q2 + 3,5) * 2 *')).toEqual([
-      'blockNumber:N10', 'variable:Q1', 'operator:=', 'operator:(', 'variable:Q2', 'operator:+', 'number:3,5', 'operator:)', 'operator:*', 'number:2', 'operator:*',
+      'blockNumber:N10', 'variable:Q1', 'operator:=', 'operator:(', 'variable:Q2', 'operator:+', 'number:3,5', 'operator:)', 'operator:*', 'number:2', 'blockNumber:*',
     ]);
   });
 
@@ -95,19 +95,47 @@ describe('comments, brackets and the star', () => {
 
   it('paints a structure block whole, and an empty block as its star', () => {
     expect(at('N20 * - ROUGH X5')).toEqual(['section:N20 * - ROUGH X5']);
-    expect(at('N20 *')).toEqual(['blockNumber:N20', 'operator:*']);
+    expect(at('N20 *')).toEqual(['blockNumber:N20', 'blockNumber:*']);
+  });
+});
+
+describe('what looks alike (5d-46)', () => {
+  it('gives the star that ends the block the colour of its number, and the one that multiplies that of an operator', () => {
+    expect(at('N10 Q1 = Q2*3 * ; HALF * WIDTH')).toEqual([
+      'blockNumber:N10', 'variable:Q1', 'operator:=', 'variable:Q2', 'operator:*', 'number:3', 'blockNumber:*', 'comment:; HALF * WIDTH',
+    ]);
+    expect(at('N10 Q1 = Q2 *')).toEqual(['blockNumber:N10', 'variable:Q1', 'operator:=', 'variable:Q2', 'blockNumber:*']);
+  });
+
+  it('tells the distance D10 of a free contour from the function D10', () => {
+    expect(at('N20 FLT AN-70 PDX+50 PDY+53 D10*')).toEqual(['blockNumber:N20', 'keyword:FLT', 'number:AN-70', 'number:PDX+50', 'number:PDY+53', 'number:D10', 'blockNumber:*']);
+    expect(at('N20 D10 P01 +Q5 P02 +3 P03 1 *')).toEqual(['blockNumber:N20', 'gcode:D10', 'number:P01 +Q5', 'number:P02 +3', 'number:P03 1', 'blockNumber:*']);
+    expect(at('N20 BLK FORM CYLINDER Z D50 L50 *')).toContain('number:D50');
+    // The state ends with its line.
+    const { stack } = monarchRun(grammar, 'N20 FL X+3 D10*');
+    expect(rolePerChar(grammar, 'N30 D10 Q1', stack)).toEqual(rolePerChar(grammar, 'N30 D10 Q1'));
+  });
+
+  it('knows no long address behind another letter, as the tokenizer does', () => {
+    expect(at('N10 G01XMB40*')).toEqual(['blockNumber:N10', 'gcode:G01', 'axis:B40', 'blockNumber:*']);
+    expect(at('N10 G01X+5MB40*')).toEqual(['blockNumber:N10', 'gcode:G01', 'axis:X+5', 'number:MB40', 'blockNumber:*']);
+    expect(at('N10 G28XYZ*')).toEqual(['blockNumber:N10', 'gcode:G28', 'axis:XYZ', 'blockNumber:*']);
+  });
+
+  it('paints the line of a table with its #', () => {
+    expect(at('N10 G53 #5 *')).toEqual(['blockNumber:N10', 'gcode:G53', 'number:#', 'number:5', 'blockNumber:*']);
   });
 });
 
 describe('words', () => {
   it('reads packed words, a decimal comma and a sign', () => {
-    expect(at('N10G01G41X+10Y-8,5F500M3*')).toEqual(['blockNumber:N10', 'gcode:G01', 'gcode:G41', 'axis:X+10', 'axis:Y-8,5', 'feed:F500', 'mcode:M3', 'operator:*']);
+    expect(at('N10G01G41X+10Y-8,5F500M3*')).toEqual(['blockNumber:N10', 'gcode:G01', 'gcode:G41', 'axis:X+10', 'axis:Y-8,5', 'feed:F500', 'mcode:M3', 'blockNumber:*']);
   });
 
   it('paints D01 as a code, and a long address as one word', () => {
     expect(HEIDENHAIN_ISO_CODE_LETTERS).toEqual(['G', 'M', 'D']);
-    expect(at('N10 D01 Q9 P01 +Q8 P02 +3 *')).toEqual(['blockNumber:N10', 'gcode:D01', 'variable:Q9', 'number:P01 +Q8', 'number:P02 +3', 'operator:*']);
-    expect(at('T4 G17 S900 DL+0,1 DR-0,1 DR2+0,05*')).toEqual(['tool:T4', 'gcode:G17', 'spindle:S900', 'number:DL+0,1', 'number:DR-0,1', 'number:DR2+0,05', 'operator:*']);
+    expect(at('N10 D01 Q9 P01 +Q8 P02 +3 *')).toEqual(['blockNumber:N10', 'gcode:D01', 'variable:Q9', 'number:P01 +Q8', 'number:P02 +3', 'blockNumber:*']);
+    expect(at('T4 G17 S900 DL+0,1 DR-0,1 DR2+0,05*')).toEqual(['tool:T4', 'gcode:G17', 'spindle:S900', 'number:DL+0,1', 'number:DR-0,1', 'number:DR2+0,05', 'blockNumber:*']);
     expect(at('G01 B+20 MB40')).toEqual(['gcode:G01', 'axis:B+20', 'number:MB40']);
     expect(at('M140 MB MAX')).toEqual(['mcode:M140', 'keyword:MB', 'keyword:MAX']);
     expect(at('G26 R5 DR20')).toEqual(['gcode:G26', 'number:R5', 'number:DR20']);
@@ -122,8 +150,8 @@ describe('words', () => {
   });
 
   it('paints a Q parameter as the value of its address, and alone as a variable', () => {
-    expect(at('N10 X+Q10 F Q12 *')).toEqual(['blockNumber:N10', 'axis:X+Q10', 'feed:F Q12', 'operator:*']);
-    expect(at('N10 QS5 = "A" *')).toEqual(['blockNumber:N10', 'variable:QS5', 'operator:=', 'string:"A"', 'operator:*']);
+    expect(at('N10 X+Q10 F Q12 *')).toEqual(['blockNumber:N10', 'axis:X+Q10', 'feed:F Q12', 'blockNumber:*']);
+    expect(at('N10 QS5 = "A" *')).toEqual(['blockNumber:N10', 'variable:QS5', 'operator:=', 'string:"A"', 'blockNumber:*']);
   });
 
   it('paints the Klartext words that stand in these programs', () => {
@@ -138,16 +166,16 @@ describe('words', () => {
 
 describe('labels, calls and cycles', () => {
   it('paints the label that is set and the call as labels, and no other L', () => {
-    expect(at('N10 G98 L4 *')).toEqual(['blockNumber:N10', 'gcode:G98', 'section:L4', 'operator:*']);
-    expect(at('N10 G98 L "SLOT" *')).toEqual(['blockNumber:N10', 'gcode:G98', 'section:L', 'string:"SLOT"', 'operator:*']);
-    expect(at('N10 L4,3*')).toEqual(['blockNumber:N10', 'section:L4,3', 'operator:*']);
-    expect(at('N10 L "SLOT",2 *')).toEqual(['blockNumber:N10', 'section:L "SLOT",2', 'operator:*']);
-    expect(at('N10 G99 T1 L+50,5 R+5 *')).toEqual(['blockNumber:N10', 'gcode:G99', 'tool:T1', 'number:L+50,5', 'number:R+5', 'operator:*']);
+    expect(at('N10 G98 L4 *')).toEqual(['blockNumber:N10', 'gcode:G98', 'section:L4', 'blockNumber:*']);
+    expect(at('N10 G98 L "SLOT" *')).toEqual(['blockNumber:N10', 'gcode:G98', 'section:L', 'string:"SLOT"', 'blockNumber:*']);
+    expect(at('N10 L4,3*')).toEqual(['blockNumber:N10', 'section:L4,3', 'blockNumber:*']);
+    expect(at('N10 L "SLOT",2 *')).toEqual(['blockNumber:N10', 'section:L "SLOT",2', 'blockNumber:*']);
+    expect(at('N10 G99 T1 L+50,5 R+5 *')).toEqual(['blockNumber:N10', 'gcode:G99', 'tool:T1', 'number:L+50,5', 'number:R+5', 'blockNumber:*']);
   });
 
   it('leaves the dialog name of a cycle in one piece', () => {
     expect(at('N10 G200 DRILLING Q200=2 Q201=-20 *')).toEqual([
-      'blockNumber:N10', 'gcode:G200', 'variable:Q200', 'operator:=', 'number:2', 'variable:Q201', 'operator:=', 'number:-20', 'operator:*',
+      'blockNumber:N10', 'gcode:G200', 'variable:Q200', 'operator:=', 'number:2', 'variable:Q201', 'operator:=', 'number:-20', 'blockNumber:*',
     ]);
     expect(plain('N10 G207 RIGID TAPPING NEW ~')).toEqual(['RIGID TAPPING NEW']);
     expect(at('N10 G79:G01 X+0')).toEqual(['blockNumber:N10', 'gcode:G79', 'operator::', 'gcode:G01', 'axis:X+0']);
@@ -159,7 +187,7 @@ describe('what the profile leaves out', () => {
   it('builds from a profile without the optional members', () => {
     const bare = { ...profile, syntax: { ...profile.syntax, longAddresses: undefined, programNames: undefined, freeText: undefined, keywords: [], blockSkip: undefined, sectionHeading: undefined, continuation: undefined } } as unknown as Profile;
     const built = generateGrammar(bare, db) as unknown as typeof grammar;
-    expect(monarchTokens(built, 'N10 G01 X+5 *').filter((t) => t.role !== '').map((t) => t.role)).toEqual(['blockNumber', 'gcode', 'axis', 'operator']);
+    expect(monarchTokens(built, 'N10 G01 X+5 *').filter((t) => t.role !== '').map((t) => t.role)).toEqual(['blockNumber', 'gcode', 'axis', 'blockNumber']);
   });
 });
 
@@ -177,6 +205,7 @@ describe('long lines', () => {
     ['packed words', (n) => 'G1X+1'.repeat(n / 5)],
     ['signs', (n) => '=-'.repeat(n / 2)],
     ['quotes', (n) => '"'.repeat(n + 1)],
+    ['stars and blanks', (n) => `${'* '.repeat(n / 2)}x`],
     ['percent signs', (n) => `N1 ${'%'.repeat(n)}`],
     ['a cycle name', (n) => `N1 G200 ${'AB '.repeat(n / 3)}`],
     ['a cycle name that never ends', (n) => `N1 G200 ${'AB-'.repeat(n / 3)}~`],
