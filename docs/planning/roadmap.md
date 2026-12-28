@@ -241,6 +241,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [ ] 5b-45 **Mazak mill `G130`:** its `F` is labelled a feed, and the entry has no `ratesFor: "macro"` as the one of the Mazak turning data has.
 - [ ] 5b-46 **Sinumerik `SETMS(2)`** changes the master spindle; the modal state goes on with spindle 1. Fagor `#MASTER` is read since 5d-51 (`namesMainSpindle`).
 - [ ] 5b-47 **Okuma lathe, an `S` beside `M19`** counts as the speed in force. The code data names no words for `M19` there, and no manual was found that says what the `S` is.
+- [x] 5b-50 **Okuma mill, the end of another kind of call ended a `MODIN` on the way of a jump.** `N10 G0 X20 Y5` / `MODIN O2` / `G300` / `IF[V1 LT 3]N10`: `in_force.rs` took the last call off the list whatever its group, `modal.rs` goes by the group. Translate, Mirror, Rotate and Address Arithmetic changed the block of `N10` without a word, though `O2` runs behind it in the second pass; `G100` (the end of `G101` to `G110`) did the same. *Done 2026-12-28:* a code ends the last call of its own group on both paths, and the block is refused (`jump`). The TypeScript interpreter does not follow these calls.
 
 ### 5c Cycles, reports, checks and the Backplot
 

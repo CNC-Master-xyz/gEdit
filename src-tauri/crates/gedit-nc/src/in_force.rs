@@ -1488,8 +1488,17 @@ impl<'a, 'l> Reader<'a, 'l> {
             match read.sets.text("callAfterMoves") {
                 Some("on") if state.called.len() >= self.deepest => {}
                 Some("on") => state.called.push(code()),
+                // The calls nest, and a code ends the last one of its own group: the `G100` and
+                // `G300` of Okuma end no `MODIN` (`end_modal_program` in `modal.rs`).
                 Some(_) => {
-                    state.called.pop();
+                    let group = entry.get("group").as_str();
+                    let last = state.called.iter().rposition(|code| {
+                        let call = state.interp.entry(code);
+                        call.is_some_and(|call| call.get("group").as_str() == group)
+                    });
+                    if let Some(last) = last {
+                        state.called.remove(last);
+                    }
                 }
                 // `G66 P9010`, and `G67`.
                 None if read.modal && entry.get("group").as_str() == Some("macro") => {
