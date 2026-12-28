@@ -1945,8 +1945,9 @@ label, a variable, a message. gEdit reads these as what they are, not as unknown
 - On the lathe, `LD5` and `LK1` in a `G178` or `G179` block are the depth of one cut and the
   back-off of the tap. A local variable with such a name needs its equals sign (`LD=5`).
 - On the lathe, the lines between `DEF WORK` and `END` draw the blank for the graphic of the
-  control. `PAINTS`, `PS LC` and the other drawing words are read as commands, and the numbers behind
-  them are data: no command moves or scales them.
+  control. `PAINTS`, `PS LC` and the other drawing words are read as commands, and the numbers in the
+  brackets are sizes of the picture: no command moves or scales them. The tool stands behind the
+  blank where it stood before it.
 
 **Fanuc.** Words of free text outside parentheses, such as a message a post writes in the
 program (`M797 SPINDLE ONE DONE`), are read as **one** unknown piece after the code, not as
@@ -1954,7 +1955,7 @@ a row of `S`, `P`, `I` words. They are still unknown: the program map and the cl
 treat them as codes, and the *Words in a block* check does not see tool words in them.
 
 What is still not read as a name, and shows as unknown: the machine data words of a Sinumerik
-(`GUD` qualifiers, `AA<n>`, `_N<n>`), `WORK`, `PS` and `LC` on Okuma, and the text behind
+(`GUD` qualifiers, `AA<n>`, `_N<n>`), `WORK`, `PS` and `LC` on the Okuma machining centre, and the text behind
 `//` on Siemens.
 
 **The colours follow the same reading.** The syntax colours agree with what gEdit reads
