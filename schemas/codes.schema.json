@@ -215,6 +215,24 @@
           "description": "A signal can end the move before the position the block writes, for example a probe move (Fanuc G31). The commands then do not know where the tool stands after it.",
           "type": "boolean"
         },
+        "ownSpindle": {
+          "title": "Spindle switched by the control",
+          "description": "\"starts\" on a cycle whose spindle the control switches on itself (Heidenhain cycle 18), so its call needs no M3 before it. \"orients\" on a code that stops the spindle at an angle. Check Program then reports no cut with a spindle that stands.",
+          "enum": [
+            "starts",
+            "orients"
+          ]
+        },
+        "actsAtDefinition": {
+          "title": "Works where it is defined",
+          "description": "true on a cycle that is never called because it works from its definition on (Heidenhain cycle 14, G37). Check Program reports a cycle call when only such cycles stand before it.",
+          "type": "boolean"
+        },
+        "builderDatum": {
+          "title": "Counts from the builder's point",
+          "description": "true on a code whose positions count from a point the machine builder sets, not from the machine datum (Heidenhain M92). Check Program does not compare them with the travel of the machine.",
+          "type": "boolean"
+        },
         "keepsCycle": {
           "title": "Does not end a drilling cycle",
           "description": "On a motion code: \"always\" when it never ends the drilling cycle in force (Okuma G60), \"start-block\" when it does not in the block that starts the cycle, wherever it stands there (Okuma G0 to G3). Left out: a motion code ends the cycle.",

@@ -261,7 +261,7 @@ type Flag = fn(&CodeEntry) -> bool;
 
 #[test]
 fn every_flag_counts_only_when_true() {
-    let flags: [(&str, Flag); 8] = [
+    let flags: [(&str, Flag); 10] = [
         ("modal", |read| read.modal),
         ("wordsAreData", |read| read.words_are_data),
         ("mayStopShort", |read| read.may_stop_short),
@@ -270,6 +270,8 @@ fn every_flag_counts_only_when_true() {
         ("pitchFeedAmbiguous", |read| read.pitch_feed_ambiguous),
         ("tapping", |read| read.tapping),
         ("tappingElsewhere", |read| read.tapping_elsewhere),
+        ("actsAtDefinition", |read| read.acts_at_definition),
+        ("builderDatum", |read| read.builder_datum),
     ];
     for (member, flag) in flags {
         assert!(flag(&CodeEntry::read(&with(member, "true"))), "{}", member);
@@ -286,6 +288,32 @@ fn every_flag_counts_only_when_true() {
                 odd
             );
         }
+    }
+}
+
+#[test]
+fn the_own_spindle_of_a_cycle_is_one_of_two_words() {
+    let own = |value: &str| {
+        let entry = with("ownSpindle", value);
+        CodeEntry::read(&entry).own_spindle.map(str::to_string)
+    };
+    assert_eq!(own("\"starts\"").as_deref(), Some("starts"));
+    assert_eq!(own("\"orients\"").as_deref(), Some("orients"));
+    assert_eq!(
+        CodeEntry::read(&json(r#"{"code": "G1"}"#)).own_spindle,
+        None
+    );
+    for odd in [
+        "\"\"",
+        "\"Starts\"",
+        "\"stops\"",
+        "true",
+        "1",
+        "null",
+        "[\"starts\"]",
+        "{}",
+    ] {
+        assert_eq!(own(odd), None, "{}", odd);
     }
 }
 
@@ -640,7 +668,7 @@ fn translate_latches_a_modal_macro_call_and_asks_nothing_in_force() {
 // -- the rule: commands read the code data here ---------------------------------------
 
 /// The data marks of an entry. Read in `src/code_entry.rs` only.
-const MARKS: [&str; 18] = [
+const MARKS: [&str; 21] = [
     "sets",
     "call",
     "programNumber",
@@ -657,6 +685,9 @@ const MARKS: [&str; 18] = [
     "pitchFeedAmbiguous",
     "tapping",
     "tappingElsewhere",
+    "ownSpindle",
+    "actsAtDefinition",
+    "builderDatum",
     "expand",
     "arcCount",
 ];

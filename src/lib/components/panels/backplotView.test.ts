@@ -309,6 +309,7 @@ describe('what the HTML shows', () => {
       'incremental-start',
       'unknown-code',
       'data',
+      'data-entry-open',
       'repeat',
       'start-unknown',
       'machine-position',

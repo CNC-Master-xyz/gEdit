@@ -67,6 +67,7 @@ import type { ChannelFlow, ChannelParams, ChannelSet, SyncRule } from '$lib/core
 import { FLOW_MAX_COUNT } from '$lib/core/channels/flow';
 import { labelsOf, referenceAddresses, referencesOn, blockKeyOf, comparesByText, maskedOf } from '$lib/core/transforms/references';
 import type { BlockKey } from '$lib/core/transforms/references';
+import { dataEntryWalk } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { IDLE_BUDGET_MS, runWhenIdle } from '$lib/app/modalService';
 import { CHAIN_MS, inputPending, nextTurn } from '$lib/app/scheduler';
@@ -391,8 +392,11 @@ export function computeJumpLines(
     else map.set(k, [line]);
   };
   const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+  // The `N` of a data entry (Fanuc `G10 L52` … `G11`) is a parameter number, no place a jump goes to.
+  const isData = dataEntryWalk(cp);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (isData(line)) continue;
     const tokens = tokenizeLine(line, cp).tokens;
     // A line of a shared section is in each of its channels; outside every section it is in ''.
     const channelsHere = channelsOf(i + 1);
@@ -558,8 +562,10 @@ export function computeFlow(
   const byText = comparesByText(cp);
   const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+  const isData = dataEntryWalk(cp);
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    // A line of a data entry says nothing about the way the program runs, as in `computeJumpLines`.
+    const line = isData(lines[i]) ? '' : lines[i];
     const n = i + 1;
     const tokens = tokenizeLine(line, cp).tokens;
     const owner = channelOf(n);

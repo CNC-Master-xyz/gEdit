@@ -113,7 +113,9 @@ so that is what the command writes, and the continuation lines of a `~` block ge
 **Which option wins on a line.** A line is looked at in this order, and the first reason
 that applies decides: it continues the block above, it is data between `G10 L52` and `G11`
 ([below](#lines-where-n-is-a-parameter-number-g10-l52--g11)), it is empty, it is a program marker,
-it is among the first or last lines to skip, it is above the start line, it starts with a
+it is among the first or last lines to skip, it is above the start line, it starts or ends a
+channel section on a machine whose [section lines take no block
+number](channels.md#section-lines-without-a-block-number), it starts with a
 skipped prefix, it contains a skipped text, it has a name instead of a number, it has no
 number and only numbered blocks are renumbered, numbering has stopped at the maximum,
 **Number every Nth block** passes over it. A line an option leaves alone keeps its number,
@@ -370,13 +372,15 @@ says so in one row. The `G10` block itself is an ordinary block and gets a numbe
 is never bound to a parameter number, and a parameter that stands there twice (once per axis)
 is not reported as a double block number.
 
-- This holds for `G10` with `L3`, `L25`, `L30`, `L50`, `L52`, `L75`, `L76` and `L77`. A `G10`
+- This holds for `G10` with `L3`, `L25`, `L30`, `L50`, `L51`, `L52`, `L53`, `L75`, `L76` and
+  `L77`. On Mazak it holds for `L50` only, and Brother has no such data. On Haas the Fanuc list
+  is used, but no Haas manual we have confirms it. A `G10`
   that writes one value in its own block (`G10 L2 P1 X0`, `G10 L10 P1 R5.`) needs no `G11` and
   changes nothing here.
 - **The `G11` is missing:** the lines stay as they are down to the next program (`O2000`, `%`)
   or to the end, and the row in Results is a warning.
 - A selection may start inside such data; gEdit looks at the lines above it.
-- The list comes from the Fanuc manuals and was not tried on a control. If yours has another
+- The lists come from the Fanuc and Mazak manuals and were not tried on a control. If yours has another
   code of this kind, add it to a [profile](profiles.md) of your own
   ([the setting](profiles.md#data-entry-where-n-is-not-a-block-number)).
 
