@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "engraving",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 225 ENGRAVING ~\n    QS500=\"PART 1\" ;TEXT ~\n    Q513=5 ;CHARACTER HEIGHT ~\n    Q514=0 ;SPACING FACTOR ~\n    Q515=0 ;FONT ~\n    Q516=0 ;TEXT LAYOUT ~\n    Q374=0 ;ROTATION ~\n    Q517=0 ;CIRCLE RADIUS ~\n    Q207=200 ;MILLING FEED ~\n    Q201=-0.2 ;DEPTH ~\n    Q206=100 ;PLUNGE FEED ~\n    Q200=2 ;CLEARANCE ~\n    Q203=0 ;SURFACE ~\n    Q204=50 ;2ND CLEARANCE\n6 L X+10 Y+10 R0 FMAX M99"
+}

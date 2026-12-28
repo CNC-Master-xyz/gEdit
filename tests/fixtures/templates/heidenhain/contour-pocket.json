@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "contour-pocket",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 14.0 CONTOUR\n6 CYCL DEF 14.1 CONTOUR LABEL11\n7 CYCL DEF 20 CONTOUR DATA ~\n    Q1=-10 ;DEPTH ~\n    Q2=1 ;PATH OVERLAP ~\n    Q3=0.3 ;SIDE ALLOWANCE ~\n    Q4=0.2 ;FLOOR ALLOWANCE ~\n    Q5=0 ;SURFACE ~\n    Q6=2 ;CLEARANCE ~\n    Q7=+50 ;CLEARANCE HEIGHT ~\n    Q8=0.1 ;CORNER RADIUS ~\n    Q9=+1 ;CLIMB OR CONVENTIONAL\n8 CYCL DEF 22 ROUGH-OUT ~\n    Q10=3 ;INFEED ~\n    Q11=150 ;PLUNGE FEED ~\n    Q12=500 ;MILLING FEED ~\n    Q18=0 ;COARSE TOOL ~\n    Q19=150 ;BACK AND FORTH FEED ~\n    Q208=5000 ;RETRACT FEED\n9 CYCL CALL\n10 CYCL DEF 23 FLOOR FINISHING ~\n    Q11=150 ;PLUNGE FEED ~\n    Q12=350 ;MILLING FEED ~\n    Q208=5000 ;RETRACT FEED\n11 CYCL CALL\n12 CYCL DEF 24 SIDE FINISHING ~\n    Q9=+1 ;DIRECTION ~\n    Q10=10 ;INFEED ~\n    Q11=150 ;PLUNGE FEED ~\n    Q12=350 ;MILLING FEED ~\n    Q14=+0 ;ALLOWANCE LEFT\n13 CYCL CALL"
+}

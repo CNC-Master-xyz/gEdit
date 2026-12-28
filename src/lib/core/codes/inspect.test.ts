@@ -383,10 +383,10 @@ describe('a Klartext cycle defined over several lines', () => {
   });
 
   it('shows no table at the call of a cycle without code data, and names it (5c-42)', () => {
-    const own = { code: 'CYCL DEF 272', line: 3, pitchFeed: false };
+    const own = { code: 'CYCL DEF 380', line: 3, pitchFeed: false };
     const r = inspectBlock(doc(text, 7), view, state({ definedCycle: own }), state({ definedCycle: own, block: { cycle: own.code } }));
     expect(r.cycle).toBeNull();
-    expect(r.state.find((s) => s.key === 'definedCycle')?.value).toBe('CYCL DEF 272');
+    expect(r.state.find((s) => s.key === 'definedCycle')?.value).toBe('CYCL DEF 380');
   });
 
   it('reads the incremental prefix and the rapid marker', () => {

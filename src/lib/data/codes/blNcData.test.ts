@@ -83,20 +83,33 @@ describe('T093: Klartext cycle 20 CONTOUR DATA', () => {
     expect(entry('heidenhain', 'CYCL DEF 20')?.usedBy).toEqual(['CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24']);
     // Cycle 25 has its own surface and clearance height and needs no cycle 20.
     expect(entry('heidenhain', 'CYCL DEF 20')?.usedBy).not.toContain('CYCL DEF 25');
-    // The only DEF-active cycle with parameters in any database but DIN/ISO: the schema is cycle 20's. The
+    // The DEF-active cycles with parameters in any database but DIN/ISO: cycle 20, and since 5h-06 the
+    // data of the OCM cycles (271) and of a gear (285), with the same schema. The
     // Sinumerik position patterns have the same shape but are calls, and nothing reads their values.
     const defActive = Object.entries(RAW).flatMap(([dialect, db]) =>
       db.codes.filter((e) => e.group === 'cycle' && !e.call && !e.sets?.cycle && (e.params ?? []).length > 0).map((e) => `${dialect} ${e.code}`),
     );
     // D7.4: the DIN/ISO cycles that act from their definition on and are never called, by their help
     // texts and the cycle manual of the TNC 640: G37 lists the contour labels, G62 sets the tolerance, G120
-    // holds the values of the SL cycles G121 to G124 (cycle 20 there), G270 those of G125. G55 probes where
+    // holds the values of the SL cycles G121 to G124 (cycle 20 there), G270 those of G125. 5h-31: G271 holds the data of
+    // the OCM cycles, G285 those of a gear (p. 315, 406). G55 probes where
     // it is written (TNC 426 DIN/ISO manual p. 325).
     // 5h-06: G239, G800, G892 and the dressing and grinding cycles G1000 to G1033 run where they are defined
     // (TNC 640 cycles manual 892905 p. 897-901).
     // D7.7: the Fagor blocks that run the active cycle at several points, and hold for their block only.
     expect(defActive.filter((key) => key.startsWith('fagor-8065 '))).toEqual(['G160', 'G161', 'G162', 'G163', 'G164', 'G165'].map((code) => `fagor-8065 ${code}`));
-    expect(defActive.filter((key) => !key.startsWith('fagor-8065 '))).toEqual(['heidenhain CYCL DEF 20', 'heidenhain-iso G37', 'heidenhain-iso G55', 'heidenhain-iso G62', 'heidenhain-iso G120', 'heidenhain-iso G239', 'heidenhain-iso G270', ...['G800', 'G892', 'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033'].map((code) => `heidenhain-iso ${code}`)]);
+    expect(defActive.filter((key) => !key.startsWith('fagor-8065 '))).toEqual([
+      'heidenhain CYCL DEF 285', 'heidenhain CYCL DEF 20', 'heidenhain CYCL DEF 271',
+      ...[
+        'G37', 'G55', 'G62', 'G120', 'G239', 'G270', 'G271', 'G285',
+        // 5h-31: the probing cycles and the camera (p. 615: all of them run where they are defined).
+        'G400', 'G401', 'G402', 'G403', 'G404', 'G405', 'G408', 'G409', 'G410', 'G411', 'G412', 'G413', 'G414', 'G415', 'G416', 'G417', 'G418',
+        'G419', 'G420', 'G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430', 'G431', 'G440', 'G441', 'G444', 'G450', 'G451', 'G452',
+        'G453', 'G460', 'G461', 'G462', 'G463', 'G480', 'G481', 'G482', 'G483', 'G484', 'G485', 'G600', 'G601',
+        'G800', 'G892', 'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
+        'G1410', 'G1411', 'G1420',
+      ].map((code) => `heidenhain-iso ${code}`),
+    ]);
   });
 });
 

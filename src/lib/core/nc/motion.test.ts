@@ -140,6 +140,11 @@ describe('a call of a cycle the code data does not describe (5c-42)', () => {
     const lines = ['CYCL DEF 207 TAP', 'L X+1 R0 FMAX M99', cycle, 'L X+2 R0 FMAX M99', 'L X+3 R0 FMAX M89', 'L X+4 R0 FMAX', 'CYCL CALL', 'L X+5 R0 FMAX'];
     expect(kindsOf('heidenhain-klartext', lines)).toEqual([null, 'thread', null, 'cycle', 'cycle', 'cycle', 'cycle', 'rapid']);
   });
+
+  it('the call of a turned thread is a thread, that of a turned shoulder a cycle (5h-33)', () => {
+    const lines = ['CYCL DEF 831 THREAD', 'L X+60 Z+5 R0 FMAX M99', 'CYCL DEF 811 SHOULDER', 'L X+80 Z+2 R0 FMAX M99'];
+    expect(kindsOf('heidenhain-klartext', lines)).toEqual([null, 'thread', null, 'cycle']);
+  });
 });
 
 describe('the motion goldens', () => {
