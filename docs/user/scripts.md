@@ -313,7 +313,10 @@ feeds.** They are reported and left, whatever letter they are written under.
 and no feed, speed, tool call or radius. Scale feed rates, Scale spindle speeds and Address
 arithmetic leave these lines as they are and list the words, Program checks does not take
 their `N` for a jump target and does not check their words, and the Tool list counts nothing
-in them. [Transformations](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)
+in them. Extents, Statistics and Time and the Backplot find no move there, Expand Drilling
+Cycles drills no hole there, and Translate, Rotate and Mirror leave the lines as they are
+without listing them. A selection that holds the `G10` itself is still refused by these three,
+because the block may write an offset. [Transformations](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)
 says which `G10` this holds for.
 
 **A function's own `F` is not a path feed.** In Klartext the `F` behind `M128` (the feed of the

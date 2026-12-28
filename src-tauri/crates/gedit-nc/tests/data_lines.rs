@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use gedit_nc::backplot;
 use gedit_nc::commands;
 use gedit_nc::json::{Json, Obj};
 use gedit_nc::{lex, run};
@@ -118,4 +119,210 @@ fn a_parameter_number_is_no_block_number() {
     assert_eq!(found.scope, [("100".to_string(), vec![5])]);
     assert_eq!(found.outside, ["10", "40"]);
     assert_eq!(found.carried.len(), 3);
+}
+
+/// The part of an answer that says what was read: the rows, the text and the findings.
+fn read_of(answer: &Json) -> String {
+    let of = |key: &str| answer.get(key).dump();
+    format!("{} {} {}", of("rows"), of("text"), of("findings"))
+}
+
+/// A program with a position word on its data lines, for the commands that follow the positions.
+const POSITIONS: [&str; 12] = [
+    "O1",
+    "G21 G90 G17 G54 G94",
+    "G0 X10. Y10. Z5.",
+    "G1 X20. F200.",
+    "G10 L75 P1",
+    "N1 X900. Y900. Z900.",
+    "G91 G2 X800. F9000.",
+    "N2 Z-700. R5",
+    "G11",
+    "G0 X30. Y20. Z50.",
+    "G1 X40. Y20. Z1.",
+    "M30",
+];
+
+/// Extents, Statistics and Time and the Backplot: a data line is no position and no motion.
+#[test]
+fn the_reports_find_no_position_on_a_data_line() {
+    let time = [
+        ("motionUnits", Json::from("mm")),
+        ("rapidX", Json::Int(30000)),
+        ("rapidY", Json::Int(30000)),
+        ("rapidZ", Json::Int(20000)),
+        ("rapidKind", Json::from("straight")),
+        ("toolChange", Json::Int(4)),
+    ];
+    let plain = emptied(&POSITIONS);
+    for (command, params) in [("extents", &[][..]), ("time_estimate", &time[..])] {
+        for from in [1, 4, 7, 10] {
+            let got = answer(MILL, command, params, &POSITIONS, from);
+            let want = answer(MILL, command, params, &plain, from);
+            assert_eq!(read_of(&got), read_of(&want), "{command} from {from}");
+            for value in ["900", "800", "700"] {
+                assert!(
+                    !read_of(&got).contains(value),
+                    "{command} from {from}: {value}"
+                );
+            }
+        }
+    }
+    let plot = |program: &[&str]| {
+        let lines: Vec<String> = program.iter().map(|line| line.to_string()).collect();
+        backplot::compute(&context(MILL, &[], program, 1), &lines).expect("a backplot")
+    };
+    assert_eq!(plot(&POSITIONS), plot(&plain));
+}
+
+/// Translate, Rotate and Mirror: the value of a data line stays, for the whole program and for a
+/// selection that starts inside the data, and the program below it is changed as without the data.
+#[test]
+fn no_command_moves_the_value_of_a_data_line() {
+    let shift = [
+        ("dx", Json::from("1")),
+        ("dy", Json::from("2")),
+        ("dz", Json::from("3")),
+    ];
+    let turn = [
+        ("cx", Json::from("0")),
+        ("cy", Json::from("0")),
+        ("angle", Json::from("90")),
+    ];
+    let flip = [
+        ("about", Json::from("auto")),
+        ("px", Json::from("0")),
+        ("py", Json::from("0")),
+        ("z0", Json::from("0")),
+        ("angle", Json::from("0")),
+    ];
+    let plain = emptied(&POSITIONS);
+    let commands = [
+        ("translate", &shift[..]),
+        ("rotate", &turn[..]),
+        ("mirror", &flip[..]),
+    ];
+    for (command, params) in commands {
+        // With the `G10` itself in the scope the command refuses: the block may set an offset.
+        for from in [1, 4, 6, 7, 8, 9] {
+            let changed = |program: &[&str]| -> (Vec<String>, String) {
+                let ran = answer(MILL, command, params, program, from);
+                let text = ran.get("text").as_str().expect("a text");
+                let lines = text.split('\n').map(str::to_string).collect();
+                (lines, ran.get("findings").dump())
+            };
+            let ((got, said), (want, plainly)) = (changed(&POSITIONS), changed(&plain));
+            let what = format!("{command} from {from}: {got:?} {said}");
+            assert_eq!(said, plainly, "{what}");
+            assert_eq!(got[..] != POSITIONS[from - 1..], from > 5, "{what}");
+            for (at, line) in got.iter().enumerate() {
+                let number = from + at;
+                if (6..=9).contains(&number) {
+                    assert_eq!(line, POSITIONS[number - 1], "{what}");
+                } else {
+                    assert_eq!(line, &want[at], "{what}");
+                }
+            }
+        }
+    }
+}
+
+/// Expand Cycles drills no hole on a data line, and leaves the line.
+#[test]
+fn a_cycle_drills_no_hole_on_a_data_line() {
+    let params = [
+        ("peckRetract", Json::from("0.25")),
+        ("peckClearance", Json::from("0.25")),
+        ("motionUnits", Json::from("mm")),
+    ];
+    let program = [
+        "O1",
+        "G21 G90 G17 G54 G94",
+        "G0 X10. Y10. Z5.",
+        "G98 G81 X20. Z-5. R2. F100.",
+        "G10 L75 P1",
+        "N1 X900. Y900.",
+        "G83 X800. Q3.",
+        "G11",
+        "X30.",
+        "G80",
+        "M30",
+    ];
+    let plain = emptied(&program);
+    for from in [1, 6] {
+        let got = answer(MILL, "expand_cycles", &params, &program, from);
+        let want = answer(MILL, "expand_cycles", &params, &plain, from);
+        let text = |answer: &Json| answer.get("text").as_str().expect("a text").to_string();
+        let kept = text(&got)
+            .replace("N1 X900. Y900.", "N9999 R1")
+            .replace("G83 X800. Q3.", "N9999 R1");
+        assert_eq!(kept, text(&want), "from {from}");
+        assert!(
+            text(&got).contains("N1 X900. Y900.") == (from <= 6),
+            "from {from}"
+        );
+        assert_eq!(
+            got.get("findings").dump(),
+            want.get("findings").dump(),
+            "from {from}"
+        );
+    }
+}
+
+/// A block a jump goes to and the contour a cycle names are blocks of the program: a parameter with
+/// the same number takes no part.
+#[test]
+fn a_parameter_number_is_no_target() {
+    let shift = [
+        ("dx", Json::from("1")),
+        ("dy", Json::from("")),
+        ("dz", Json::from("1")),
+    ];
+    let contour = [
+        "O1",
+        "G21 G18 G99 G97 S500 M3",
+        "G10 L52",
+        "N100 P1 R20000",
+        "N110 R1",
+        "G11",
+        "T0101",
+        "G0 X60. Z2.",
+        "G71 U2. R1.",
+        "G71 P100 Q110 U0.4 W0.1 F0.2",
+        "N100 G0 X20.",
+        "N110 G1 X50. Z-10. F0.1",
+        "G70 P100 Q110",
+        "M30",
+    ];
+    let jump = |to: &'static str| {
+        [
+            "O1",
+            "G21 G90 G17 G54 G94",
+            "G0 X10. Y10. Z5.",
+            to,
+            "G91",
+            "G10 L52",
+            "N100 P1 R1",
+            "N200 P1 R1",
+            "G11",
+            "G90 G1 X30. F100.",
+            "N100 G1 X40.",
+            "N200 G1 Y40.",
+            "M30",
+        ]
+    };
+    let known = jump("IF [#1 EQ 1] GOTO 100");
+    let unknown = jump("IF [#1 EQ 1] GOTO #2");
+    for (id, program) in [
+        (LATHE, &contour[..]),
+        (MILL, &known[..]),
+        (MILL, &unknown[..]),
+    ] {
+        for from in [1, 7, 10] {
+            let got = answer(id, "translate", &shift, program, from);
+            let want = answer(id, "translate", &shift, &emptied(program), from);
+            let same = |answer: &Json| answer.get("findings").dump();
+            assert_eq!(same(&got), same(&want), "{} from {from}", program[3]);
+        }
+    }
 }

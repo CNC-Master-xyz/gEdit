@@ -66,16 +66,20 @@ fn code_parts(code: &str) -> Option<(String, String)> {
     if letters.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    Some((letters.to_uppercase(), without_zeros(digits)))
+    Some((letters.to_uppercase(), without_zeros(digits).to_string()))
 }
 
-fn without_zeros(digits: &str) -> String {
+fn without_zeros(digits: &str) -> &str {
     let short = digits.trim_start_matches('0');
-    if short.is_empty() { "0" } else { short }.to_string()
+    if short.is_empty() {
+        "0"
+    } else {
+        short
+    }
 }
 
 /// The value of a word when it is a plain number (`52`, `052`, `52.`), without leading zeros.
-fn plain_value(token: &Token) -> Option<String> {
+fn plain_value(token: &Token) -> Option<&str> {
     let text = token.value_text.as_deref()?;
     let whole = match text.split_once('.') {
         Some((whole, rest)) if rest.bytes().all(|b| b == b'0') => whole,
@@ -89,15 +93,17 @@ fn plain_value(token: &Token) -> Option<String> {
 }
 
 impl Rule {
-    /// The line has a word `address` whose plain number `wanted` accepts.
+    /// The line has a word `address` whose plain number `wanted` accepts. Asked on every line, so
+    /// it copies no text.
     fn has(&self, tokens: &[Token], address: &str, wanted: impl Fn(&str) -> bool) -> bool {
+        let named = |written: &str| {
+            let upper = written.chars().flat_map(char::to_uppercase);
+            upper.eq(address.chars())
+        };
         tokens.iter().any(|token| {
             token.kind == Kind::Word
-                && token
-                    .address
-                    .as_deref()
-                    .is_some_and(|written| written.to_uppercase() == address)
-                && plain_value(token).is_some_and(|value| wanted(&value))
+                && token.address.as_deref().is_some_and(named)
+                && plain_value(token).is_some_and(&wanted)
         })
     }
 
@@ -178,15 +184,27 @@ impl DataEntry {
         self.on
     }
 
+    /// Where the next line stands, without going on to it. A line outside the data costs nothing:
+    /// the block that opens an entry is outside too.
+    pub fn place_of(&self, tokens: &[Token]) -> Place {
+        if !self.on || self.rule.starts_program(tokens) {
+            Place::Outside
+        } else if self.rule.ends(tokens) {
+            Place::End
+        } else {
+            Place::Data
+        }
+    }
+
     /// Takes the next line's tokens and says where the line stands.
     pub fn step(&mut self, tokens: &[Token]) -> Place {
-        if self.on && !self.rule.starts_program(tokens) {
-            let ends = self.rule.ends(tokens);
-            self.on = !ends;
-            return if ends { Place::End } else { Place::Data };
-        }
-        self.on = self.rule.opens(tokens);
-        Place::Outside
+        let place = self.place_of(tokens);
+        self.on = match place {
+            Place::Outside => self.rule.opens(tokens),
+            Place::Data => true,
+            Place::End => false,
+        };
+        place
     }
 
     /// Back to the state at the top of a program.
@@ -218,7 +236,13 @@ mod tests {
             .map(|line| {
                 let (tokens, next) = lex::tokenize_line(line, cp, state);
                 state = Some(next);
-                entry.as_mut().map_or(Place::Outside, |e| e.step(&tokens))
+                entry.as_mut().map_or(Place::Outside, |entry| {
+                    // The look ahead says what the step says, and leaves the entry as it was.
+                    let ahead = entry.place_of(&tokens);
+                    let place = entry.step(&tokens);
+                    assert_eq!(ahead, place, "{line}");
+                    place
+                })
             })
             .collect()
     }

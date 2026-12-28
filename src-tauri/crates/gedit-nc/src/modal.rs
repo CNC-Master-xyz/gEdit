@@ -1863,6 +1863,13 @@ impl<'a> ModalInterpreter<'a> {
         self.place.inside()
     }
 
+    /// Rule 18, asked before the line is applied: it stands in a data entry, so its `N` is no
+    /// block a jump goes to.
+    pub fn is_data_line(&self, tokens: &[Token]) -> bool {
+        let entry = self.data_entry.as_ref();
+        entry.is_some_and(|entry| entry.place_of(tokens).inside())
+    }
+
     /// Reads every line as a line of the program from here on: for a caller that asks
     /// [`DataEntry`] itself and does not give the data lines to this interpreter.
     pub fn ignore_data_entry(&mut self) {

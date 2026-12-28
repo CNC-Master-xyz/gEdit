@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::code_entry::{self, CallReading, CallSigns, CodeEntries};
+use crate::data_entry::DataEntry;
 use crate::decimal::{Context, Decimal};
 use crate::geom::{self, Op, Refusal, WordRole, Written, Wrote};
 use crate::in_force::InForce;
@@ -556,9 +557,18 @@ fn contour_pairs(
     let mut shapes: Vec<(String, Vec<i64>)> = Vec::new();
     let mut closes: Vec<i64> = Vec::new();
     let mut state: Option<LineState> = None;
+    let mut entry = DataEntry::of(cp);
     for (line, text) in numbered {
         let (tokens, next) = lex::tokenize_line(text, cp, state);
         state = Some(next);
+        // The `N` of a data entry (Fanuc `G10 L52` … `G11`) is a parameter number, no block a cycle
+        // names.
+        if entry
+            .as_mut()
+            .is_some_and(|entry| entry.step(&tokens).inside())
+        {
+            continue;
+        }
         let mut kinds: BTreeSet<&str> = BTreeSet::new();
         for token in &tokens {
             if token.kind == Kind::BlockNumber {
