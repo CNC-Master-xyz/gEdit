@@ -269,6 +269,9 @@ The Backplot, from the open points of [its design note](backplot.md#open-points)
 - [ ] 5c-26 **Backplot, turning very large programs:** a WebGL line layer, if the measurement of [5e](#5e-speed) shows that Canvas 2D is not smooth; otherwise this item is closed with the numbers.
 - [ ] 5c-60 **Replace All changes numbers in the Fanuc data lines** (`replaceInLines` in `src/lib/core/search/index.ts`): the word `N1420` replaced by `N50` also changes the `N1420 P1 R20000` between `G10 L52` and `G11`, where it is parameter 1420 (shown by a run). Renumber and Compare leave such a line alone. The user asked for the replace; whether it leaves the data lines out, warns or stays as it is, is a question to the owner.
 - [ ] 5c-61 **Select Tool Segment on the last tool** also takes the `M30`, the `%` and the labels behind the end of the program (the guide says "to the end of the program"). Deleting that selection deletes the program end (read in the code, not run).
+- [ ] 5c-65 **Renumber, a number kept on a section line is given out again** (a machine whose section lines take no number, 5d-53): `N5 G0 X0` / `N10 $1` / `N15 GOTO 10` becomes `N10 G0 X0` / `N10 $1` / `N20 GOTO 10`, so the jump finds another block first. The results warn about it.
+- [ ] 5c-66 **Renumber, the end pattern of a section is matched outside a section too** (5d-53): with an end pattern that finds `M99`, a line `IF [#1 EQ 1] M99` in front of the first `$1` gets no number, and the results call it a section line.
+- [ ] 5c-67 **Check Wait Codes, a false *Shares its block*:** Fanuc `/2 /3 M901 P3`, with a blank between two skip marks, gets this warning.
 
 ### 5d The dialects added since v1.2.0
 
