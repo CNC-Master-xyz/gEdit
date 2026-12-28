@@ -2346,8 +2346,15 @@ mod tests {
         let surrogate = |tag: u32| tag & 0x2000_0000 != 0;
         // Symbolic link, junction or mounted volume, WSL symbolic link.
         for tag in [0xA000_000C, 0xA000_0003, 0xA000_001D] {
-            assert_eq!(reach(REPARSE, surrogate(tag), false), Reach::Link, "{tag:#x}");
-            assert_eq!(reach(REPARSE | DIRECTORY, surrogate(tag), true), Reach::Link);
+            assert_eq!(
+                reach(REPARSE, surrogate(tag), false),
+                Reach::Link,
+                "{tag:#x}"
+            );
+            assert_eq!(
+                reach(REPARSE | DIRECTORY, surrogate(tag), true),
+                Reach::Link
+            );
         }
         // Cloud (with its numbered forms), deduplication, system compression, storage sync,
         // single-instance storage: the file itself.
@@ -2360,12 +2367,23 @@ mod tests {
             0x8000_001E,
             0x8000_0007,
         ] {
-            assert_eq!(reach(REPARSE, surrogate(tag), false), Reach::Plain, "{tag:#x}");
-            assert_eq!(reach(REPARSE | DIRECTORY, surrogate(tag), true), Reach::Plain);
+            assert_eq!(
+                reach(REPARSE, surrogate(tag), false),
+                Reach::Plain,
+                "{tag:#x}"
+            );
+            assert_eq!(
+                reach(REPARSE | DIRECTORY, surrogate(tag), true),
+                Reach::Plain
+            );
         }
         // A cloud file that is not here: RECALL_ON_DATA_ACCESS, RECALL_ON_OPEN, OFFLINE.
         for away in [0x0040_0000, 0x0004_0000, 0x0000_1000] {
-            assert_eq!(reach(REPARSE | away, false, false), Reach::Online, "{away:#x}");
+            assert_eq!(
+                reach(REPARSE | away, false, false),
+                Reach::Online,
+                "{away:#x}"
+            );
             assert_eq!(reach(away, false, false), Reach::Online);
             // A folder is listed all the same: listing it fetches no file.
             assert_eq!(reach(REPARSE | DIRECTORY | away, false, true), Reach::Plain);

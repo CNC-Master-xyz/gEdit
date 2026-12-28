@@ -3703,10 +3703,7 @@ mod tests {
         assert!(!p.ok);
         assert_eq!(p.refusals.len(), MAX_REFUSALS_LISTED + 1);
         let last = p.refusals.last().unwrap();
-        assert_eq!(
-            (last.path.as_str(), last.reason),
-            ("", RefusalReason::More)
-        );
+        assert_eq!((last.path.as_str(), last.reason), ("", RefusalReason::More));
     }
 
     // --- the preview ---
