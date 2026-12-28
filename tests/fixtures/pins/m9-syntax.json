@@ -14,7 +14,8 @@
     "Tool List faults (TODO.md, the first public review and DIN/ISO lists): freeText of heidenhain-klartext and heidenhain-iso gains the names behind FUNCTION FILE COPY, MOVE and DELETE (TNC 640 Klartext programming manual, NC-SW 340590-05, page 419): named pin change.",
     "Phase 5, 5h-02: okuma-osp gains longAddresses (LD, LK), the deep-hole words of G178 and G179 (OSP-P300 programming manual LG33-019-R22, p. 237-238); the machining centre keeps an empty list: named pin change.",
     "Phase 5, 5h-07 (Okuma lathe, the blank for the graphic): okuma-osp gains the keywords DEF WORK, DEF WORKF, PAINT, PAINTI, PAINTS, PAINTP, PAINTT and the short forms PS, PP and PT with the word that follows them (LG32-110-R5 p. 92-103): named pin change. The bare short forms stay names, because they can be local variables.",
-    "5c-19 (docs/planning/roadmap.md): the call rule of fanuc-gcode, and so of fanuc-lathe, finds the external call M198 P... and M198 <NAME> (Fanuc 30i-B B-64484EN, pages 1146 to 1148): named pin change."
+    "5c-19 (docs/planning/roadmap.md): the call rule of fanuc-gcode, and so of fanuc-lathe, finds the external call M198 P... and M198 <NAME> (Fanuc 30i-B B-64484EN, pages 1146 to 1148): named pin change.",
+    "5b-07 (docs/planning/roadmap.md): in freeText of heidenhain-klartext the name behind CYCL DEF 12.1 PGM, CALL PGM and SEL goes to the end of the block, so a blank in it no longer leaves words behind: named pin change."
   ],
   "milestone": "M9",
   "pinned": {
@@ -601,11 +602,12 @@
           "CYCL\\s+DEF\\s+9\\.1\\s+(?<text>[A-Z][A-Z.\\-]*)(?=\\s*[+-]?\\d)",
           "(?:BEGIN|END)\\s+PGM\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s+(?:MM|INCH)\\s*(?:;|$))",
           "(?:BEGIN|END)\\s+PGM\\s+(?<text>[^\\s;]+)(?=\\s*$)",
-          "CYCL\\s+DEF\\s+12\\.1\\s+PGM\\s+(?<text>[^\\s;~]+)",
+          "CYCL\\s+DEF\\s+12\\.1\\s+PGM\\s+(?<text>[^\\s;~](?:[^;~]*?[^\\s;~])?)(?=\\s*(?:[;~]|$))",
           "FN\\s*16\\s*:\\s*(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))",
-          "CALL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
-          "SEL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
-          "SEL\\s+(?:CYCLE|TABLE|PATTERN|CORR-TABLE)\\s+(?<text>[^\\s;~\"]+)",
+          "CALL\\s+PGM\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
+          "SEL\\s+PGM\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
+          "SEL\\s+(?:CYCLE|TABLE|PATTERN|CORR-TABLE)\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
+          "SEL\\s+CORR-TABLE\\s+(?<text>[^\\s;~\"]+)",
           "FUNCTION\\s+FILE\\s+(?:COPY|MOVE|DELETE)\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))"
         ],
         "incrementalPrefix": "I",
