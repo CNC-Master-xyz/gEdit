@@ -1029,6 +1029,9 @@ Left empty, the values are read in the units of the program.
   whether the program is meant that way. It is also refused under any other running-spindle
   code, and so it is when no spindle direction is known at the
   cycle (*value missing*, "the spindle direction in force").
+- **`G85` and `G89` under `G98` with the R point above the initial level** (`G91 G85 … R5.`, or
+  a high `R` under `G90`). The feed out ends at the R point, and the manuals do not show how the
+  control gets from there down to the initial level.
 - **`G43`, `G44` or `G49` in a cycle block.** A tool length offset in the block of the cycle
   is refused, because it changes the levels the cycle uses.
 - **Levels and depths that cannot be right.** A set-up clearance or a return distance below

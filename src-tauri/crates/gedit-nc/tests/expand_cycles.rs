@@ -434,6 +434,47 @@ fn a_position_under_mcall_that_runs_a_cycle_from_above_the_selection_too_is_refu
 }
 
 // ---------------------------------------------------------------------------
+// An R point above the initial level (5c-36)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_cycle_that_feeds_out_to_an_r_point_above_the_initial_level_is_refused() {
+    // Written out, the hole ended at Z15, and the next one started there.
+    for (dialect, cycle) in [
+        (FANUC, "G91 G98 G85 X5. Y5. Z-20. R5. F100."),
+        (FANUC, "G91 G98 G89 X5. Y5. Z-20. R5. P500 F100."),
+        (FANUC, "G90 G98 G85 X5. Y5. Z-5. R15. F100."),
+        (HAAS, "G91 G98 G85 X5. Y5. Z-20. R5. F100."),
+    ] {
+        let program = [
+            "G17 G90 G94 G98 G40 G80",
+            "G0 X0. Y0. Z10. S1000 M3",
+            cycle,
+            "G80",
+        ];
+        expand(dialect, &program, None).refused(&["3 variant-unknown"]);
+    }
+}
+
+#[test]
+fn an_r_point_above_the_initial_level_is_written_out_where_the_hole_ends_at_the_right_level() {
+    let program = |cycle: &str| {
+        let program = [HEAD, "G0 X0. Y0. Z10. S1000 M3", cycle, "G80"];
+        let answer = expand(FANUC, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        let written = answer.text().to_string();
+        written.split('\n').rev().nth(1).map(str::to_string)
+    };
+    // From the bottom straight to the initial level, and `G99` to the R point.
+    let end = program("G90 G98 G81 X5. Y5. Z-5. R15. F100.");
+    assert_eq!(end.as_deref(), Some("G0 Z10."));
+    let end = program("G90 G99 G85 X5. Y5. Z-5. R15. F100.");
+    assert_eq!(end.as_deref(), Some("Z15."));
+    let end = program("G90 G98 G85 X5. Y5. Z-5. R10. F100.");
+    assert_eq!(end.as_deref(), Some("Z10."));
+}
+
+// ---------------------------------------------------------------------------
 // A negative peck depth (5d-21)
 // ---------------------------------------------------------------------------
 
