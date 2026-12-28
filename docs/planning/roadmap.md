@@ -414,10 +414,10 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 
 Tests and CI:
 
-- [ ] 5g-01 A `cargo test` step for `harness.rs` in CI (its three scratch-path tests run only through `rustc --test`).
+- [x] 5g-01 A `cargo test` step for `harness.rs` in CI (its three scratch-path tests run only through `rustc --test`). *Done 2026-12-28:* the Harness workflow runs them after the build of the patched app and before the suite (`tests/runtime/rust-tests.sh`, which fails when fewer tests run than `harness.rs` declares). That workflow runs on a push to `main` and by hand, not on every pull request.
 - [ ] 5g-02 **Run the runtime scenario `m2-settings`** on GitHub (`gh workflow run harness.yml -f scenarios="m2-settings"`): it was changed for the new page order and the four group headings and has not run since. The last Harness run is of 2026-12-11.
 - [ ] 5g-03 **CI has not run on the Compare fix** (`cb98506`): a push to `dev` starts none. The run on `2958349`, which holds the settings steps and the first data line fix, passed; the slow Compare tests ran neither here nor there on the fix.
-- [ ] 5g-04 **The comments in `harness.yml`** still say that some scenarios never ran on a runner; they have (run 48685667519 on `dev`, 2026-12-11).
+- [x] 5g-04 **The comments in `harness.yml`** still say that some scenarios never ran on a runner; they have (run 48685667519 on `dev`, 2026-12-11). *Done 2026-12-28:* the comments give the measured times of run 48685667519 (190 passed, 58 minutes) in place of the estimates, and the runtime README no longer says that suites never ran on a runner.
 - [ ] 5g-05 **The runtime scenarios of the Backplot panel** are not written ([backplot.md](backplot.md#open-points)).
 
 Checks nobody has made in a real window. The macOS rows are made on the owner's Mac during the phase. The Windows and Linux rows need such a desktop: a hosted runner answers what a shell can answer, and a row that needs a person at the window is parked at the exit if nobody had one.
