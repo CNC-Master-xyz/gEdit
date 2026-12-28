@@ -43,6 +43,7 @@
 // writes it with `word.how`. Nothing is corrected silently: a value that does not fit is
 // refused with the reason.
 
+import { readingByKind } from '$lib/core/calculator/wordKinds';
 import type { Msg } from '$lib/app/types';
 import { valueOf } from '$lib/core/machines/numbers';
 import type { EffectiveMachine, ParamSource, Reading, ResolvedClass } from '$lib/core/machines/types';
@@ -912,10 +913,12 @@ export function inspectBlock(
 
   const words: InspectedWord[] = [];
   const push = (line: number, token: NcToken, kind: InspectedKind, meaning: string | null, param: CodeParam | null): void => {
-    const reading =
+    const asClass =
       after && (kind === 'address' || kind === 'cycleParam' || kind === 'assignment' || kind === 'variable')
         ? readWord(token, blockTokens, after, view)
         : null;
+    // The `Z` of `ROT Z45` is an angle and the `X` of `SCALE X2` a factor, no length (5b-18).
+    const reading = after && asClass ? readingByKind(token, asClass, blockTokens, after, view) : asClass;
     const word: InspectedWord = {
       line,
       token,

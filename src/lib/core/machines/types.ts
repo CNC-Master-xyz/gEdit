@@ -108,6 +108,13 @@ export interface NumberInput {
 export interface MachineParams {
   /** `null`: the profile declares no `numberInput`, so numbers are read as its JSON says. */
   numberInput: NumberInput | null;
+  /**
+   * 5b-14: the profile's `addresses.feedInchStep`, what a written "1" of the feed word is worth in
+   * inch/min in an inch program (Heidenhain `0.1`). Read only while `numberInput` is null. Never a
+   * member of a machine's own `params`, present only where the profile declares it, and no part of
+   * `effectiveKey`.
+   */
+  feedInchStep?: string;
   units: 'mm' | 'inch';
   /** `null`: not a lathe parameter of this profile. */
   diameter: 'on' | 'off' | null;

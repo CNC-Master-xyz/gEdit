@@ -173,7 +173,7 @@ Other points:
 | A dwell that the control counts in its smallest step (`G4 P1000`) | A row that says gEdit does not convert it |
 | A word whose step gEdit does not know, on a machine that counts in steps (`A45000`) | A row that says its value is not known here |
 | A Sinumerik feed after `G70` or `G71` while the program's units differ from those of the machine | A row that says it is not clear whether it is in mm or in inch |
-| A feed per minute in a Heidenhain inch program (`F`, `Q206`) | A row that says why, see below |
+| In a Heidenhain inch program, the feed of a cycle (`Q206`) or of a rotary axis alone (`L A+90 F100`) | A row that says why, see below |
 | The feed of a Heidenhain cycle (`Q206`) while `M136` is in force, where it is a variable or calculation | A row that says the unit is not clear |
 | `G` and `M` codes, block and program numbers, also where another word names one (`M98 P1000`), labels, comments | Nothing, without a row |
 
@@ -188,10 +188,16 @@ positions. After `G70` or `G71` it stays in the units of the machine, which gEdi
 A cutting speed under `G96` and the lead of a thread (`K` or `I` of `G33`, `G34`, `G331`, `G332`) follow
 all four codes.
 
-For a feed in a Heidenhain inch program you read *In an inch program this control may count a feed in
-tenths of an inch. gEdit does not read {word} reliably there yet, so the calculator takes no such feed
-and writes none.* No machine setting changes that. `FU`, `FZ` and positions are not affected, and
-**Calculate Selection** still works on a sum in such a feed.
+In a Heidenhain inch program the control counts `F` in tenths of an inch per minute. `F100` comes to the
+tape as 10 inch/min, and 12 inch/min is written as `F120`, 10.25 inch/min as `F102.5`. `FU`, `FZ` and
+positions are in inch. Behind a bare `F` the calculator writes no number: insert the result as a word.
+
+The feed of a cycle (`Q206`) and the feed of a block that moves only rotary axes are refused there: *In an
+inch program it is not certain what {word} counts here. This control counts the F of a path in tenths of
+an inch per minute, but the manuals do not say it for the feed of a cycle, and the F of a rotary axis is
+in degrees per minute. The calculator takes no such feed and writes none.* The same holds for an `F`
+behind an `M` function gEdit does not know. No machine setting changes that. **Calculate Selection** still
+works on a sum in such a feed.
 
 If there is nothing to take at all, you read *The selection has no value the calculator can take.*
 
@@ -662,9 +668,9 @@ Not fixed in this version.
 
 In the reading of the program that the calculator builds on:
 
-- **Heidenhain inch programs, `F`.** The control counts `F` there in tenths of an inch per minute, so
-  `F100` runs 10 inch/min. Elsewhere in gEdit it shows as 100 inch/min. The calculator **refuses** such
-  a feed, to the tape and into the program.
+- **Heidenhain inch programs, the feed of a cycle.** No manual we found says whether `Q206` and the
+  other feeds of a cycle count tenths of an inch there, as `F` does. The calculator **refuses** them, to
+  the tape and into the program.
 - **Sinumerik, `G70` and `G71`.** gEdit takes them as the unit of `F` too, but the control reads `F`
   in its basic system; only `G700` and `G710` switch the feed. The calculator **refuses** a feed after
   `G70` or `G71` while the program's units differ from those of the machine. It cannot know the basic

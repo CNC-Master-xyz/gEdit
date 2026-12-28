@@ -1646,6 +1646,13 @@
           "maximum": 9,
           "x-gedit-advanced": true
         },
+        "feedInchStep": {
+          "title": "Feed step in an inch program",
+          "description": "What F1 is worth in inch per minute in an inch program, where that is not 1 inch per minute: 0.1 on a Heidenhain control, where F100 is 10 inch per minute. It counts for a feed per minute only, and only on a control without a setting for how numbers are read. Left out: F1 is 1 inch per minute.",
+          "type": "string",
+          "pattern": "^(?=.*[1-9])[0-9]+([.][0-9]+)?$",
+          "x-gedit-advanced": true
+        },
         "mainSpindle": {
           "title": "Main spindle number",
           "description": "The number of the main spindle where spindles are numbered, for example \"1\" on Siemens (S1= is then the main spindle).",

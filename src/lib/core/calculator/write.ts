@@ -399,7 +399,8 @@ function placeNumber(place: Place, start: number, end: number, value: DecimalTex
   if (word !== undefined) {
     const factor = notTheFactor(word, next.block, row, source.view);
     if (factor !== null) return { ok: false, issue: factor };
-    const cls = word.value?.cls ?? null;
+    // The factor of `M103 F20` is no feed, so no step of a feed counts it.
+    const cls = factorOwner(word.token, next.block, source.view) === null ? (word.value?.cls ?? null) : null;
     const units = unitsAfter(place.after, source.view.machine);
     const writing = cls === 'increment' ? 'plain' : writingOf(cls, source.view, units);
     if (writing === 'scaled') return refuse('needsAddress');

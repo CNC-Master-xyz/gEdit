@@ -47,6 +47,13 @@ describe('the state at the cursor', () => {
     expect(reasons(c)).toEqual(['wrongMode']);
   });
 
+  it('has the feed of a Heidenhain inch program in inch per minute, not in tenths', () => {
+    const klartext = (line: string) => at(3, { profile: 'heidenhain-klartext', text: `BEGIN PGM A INCH\nTOOL CALL 1 Z S3000 F400\n${line}` });
+    expect(read(klartext('L X+1'))).toMatchObject({ speed: '3000', 'feed-per-min': '40' });
+    expect(read(klartext('L X+1 F100'))['feed-per-min']).toBe('10');
+    expect(reasons(klartext('L A+90 F100'))).toEqual(['inchFeed']);
+  });
+
   it('says a variable, and a feed that is stored on the machine', () => {
     expect(reasons(at(2, { text: 'G94 G97 S#101 M3\nG1 X1. F#102' }))).toEqual(['variable', 'variable']);
     const okuma = { profile: 'okuma-osp-mill', params: { numberInput: preset('okuma-osp-mill', 'okuma-1mm') } };

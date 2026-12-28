@@ -6,6 +6,7 @@
     "name": null,
     "params": {
       "diameter": null,
+      "feedInchStep": "0.1",
       "modalInitial": {},
       "numberInput": null,
       "units": "mm",
@@ -44,6 +45,7 @@
         "W"
       ],
       "feed": "F",
+      "feedInchStep": "0.1",
       "feedUnitWords": {
         "FU": "per-rev",
         "FZ": "per-tooth"

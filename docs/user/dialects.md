@@ -1208,8 +1208,13 @@ Check these by hand.
 - **Decimals of a scaled speed.** Half of `S3000,5` is written as `S1500,` with the comma but nothing
   behind it. Whether the control reads that is not known; run the command with two decimals, or
   correct it by hand.
-- **Feed in inch programs.** The inspector shows `F100` under `G70` as 100 inch/min. Most of the manuals
-  say tenths of an inch per minute, the one of the TNC 426 says inches per minute.
+- **Feed in inch programs.** The control counts `F` in tenths of an inch per minute, so the inspector, the
+  hover text and the calculator show `F100` under `G70` as 10 inch/min (Klartext programs in inch too).
+  `FU` and `FZ` are in inch. **Two commands still take `F100` as 100 inch/min there:** the time estimate
+  comes out too short, and the limits of Scale Feed Rates are compared with, and written as, the number
+  behind `F`. For a limit of 20 inch/min enter 200. No manual we found says what the feed of a cycle (`Q206`) counts in an
+  inch program, so it has no unit. A block that moves only rotary axes has a feed in degrees per minute,
+  which gEdit does not show.
 - **After `G79:G01 X+3 F500`** the inspector shows `G01` as still in force, and after `G73` it still shows the
   radius compensation, which `G73` ends. Check Program reads `G73` correctly.
 - **A tool call while `M128` is on** is not reported, although the control wants `M128` off first.
@@ -1360,11 +1365,9 @@ Check these by hand.
   followed. A missing `%L` part is not reported.
 - **Stored texts** (`#DEF "NAME"="…"`) are not put in place, so a tool, a stop or an end in one is not
   seen by the Tool List and Check Program.
-- **The state shown by the hover and the inspector.** After `#SCALE [1]` a scale is still shown as on.
-  `S1=1500` does not change the speed shown.
+- **The state shown by the hover and the inspector.** `S1=1500` does not change the speed shown.
 - **The spindle check** says nothing after `M3.S1`, `M5.S2` or a stored text, because gEdit does not
   know which spindle is meant.
-- **Colouring** gives a move to a variable (`G1 X=P1`) no motion colour.
 
 ## The Okuma OSP lathe profile
 

@@ -84,7 +84,12 @@ describe('defaultParams', () => {
       diameter: null,
       variants: {},
       modalInitial: {},
+      // 5b-14: a rule of the control, and no choice of the machine.
+      feedInchStep: '0.1',
     });
+    for (const profile of [LATHE, MILL]) expect(defaultParams(profile)).not.toHaveProperty('feedInchStep');
+    const { feedInchStep: _, ...rest } = defaultParams(KLARTEXT);
+    expect(effectiveKey(KLARTEXT.id, defaultParams(KLARTEXT))).toBe(effectiveKey(KLARTEXT.id, rest));
   });
 
   it('leaves the power-on state to the profile, so an overlay is not undone', () => {

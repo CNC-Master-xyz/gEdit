@@ -230,7 +230,7 @@ describe('every refusal', () => {
     needsMachine: [{ profile: 'okuma-osp-mill', text: 'G1 X50' }, replace('X50', '5')],
     unknownStep: [{ profile: 'fanuc-lathe', params: { numberInput: preset('fanuc-lathe', 'is-b') }, text: 'G1 A45000' }, replace('A45000', '30')],
     timeSteps: [{ text: 'G4 P1000' }, replace('P1000', '2')],
-    inchFeed: [{ profile: 'heidenhain-klartext', text: 'L X+1 F100 INCH' }, replace('F100', '20')],
+    inchFeed: [{ profile: 'heidenhain-klartext', text: 'L A+90 F100 INCH' }, replace('F100', '20')],
     mmOrInch: [{ profile: 'sinumerik-mill', text: 'G70 G94 F500' }, replace('F500', '20')],
     storedFeed: [{ ...okuma('okuma-1mm'), text: 'G94 G1 F5' }, replace('F5', '200')],
     notArithmetic: [{ text: 'G1 X1.' }, calculate('X1.')],

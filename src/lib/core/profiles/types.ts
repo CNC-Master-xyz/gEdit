@@ -865,6 +865,14 @@ export interface Profile {
      */
     storedFeedMax?: number;
     /**
+     * 5b-14. What a written "1" of the feed word (`feed`) is worth in inch per minute in an inch
+     * program, as decimal text, where that is not 1: `0.1` on Heidenhain, where `F100` is
+     * 10 inch/min. Only a feed per minute, only the feed word itself and only a control that
+     * declares no `machineParams.numberInput` (that one says it with `incrementInch`). A feed per
+     * revolution or per tooth and a feed in millimetres are as written.
+     */
+    feedInchStep?: string;
+    /**
      * Phase 4 (P4a prelude; Phase 4 plan §6.2, AD-42). The words that give an arc its
      * direction in a dialect that writes no `G2`/`G3` (Klartext `{ "DR+": "ccw", "DR-": "cw" }`):
      * the word as written, an address followed by its sign alone, mapped to the direction as

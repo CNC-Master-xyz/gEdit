@@ -137,6 +137,7 @@
     "axes": ["X", "Y", "Z", "A", "B", "C", "U", "V", "W"],
     "angular": ["A", "B", "C"],
     "feedUnitWords": { "FU": "per-rev", "FZ": "per-tooth" },
+    "feedInchStep": "0.1",
     "arcDirectionWords": { "DR+": "ccw", "DR-": "cw" }
   },
   "toolCall": {

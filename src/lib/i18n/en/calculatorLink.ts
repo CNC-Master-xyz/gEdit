@@ -32,7 +32,7 @@ export default {
     needsMachine: 'How the control reads {word} depends on the machine. Choose a machine for this program, or check its number settings.',
     unknownStep: 'This machine counts numbers in steps, and gEdit does not know which step it uses for {word}. The value of the word is not known here.',
     timeSteps: '{word} is a time counted in the smallest step of the control, which differs from machine to machine. gEdit does not convert it.',
-    inchFeed: 'In an inch program this control may count a feed in tenths of an inch. gEdit does not read {word} reliably there yet, so the calculator takes no such feed and writes none.',
+    inchFeed: 'In an inch program it is not certain what {word} counts here. This control counts the F of a path in tenths of an inch per minute, but the manuals do not say it for the feed of a cycle, and the F of a rotary axis is in degrees per minute. The calculator takes no such feed and writes none.',
     mmOrInch: 'It is not clear whether {word} is in mm or in inch here, because the program has changed the units.',
     storedFeed: '{word} picks a feed that is stored on the machine. Its value is not known here.',
     notArithmetic: 'The selection is not plain arithmetic that stands by itself. gEdit does not calculate addresses, variables or functions of the control.',

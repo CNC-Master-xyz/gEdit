@@ -425,6 +425,35 @@ export function unitsAfter(after: ModalState | null, machine: EffectiveMachine):
   return machine?.params?.units === 'inch' ? 'inch' : 'mm';
 }
 
+/**
+ * What a written "1" of a feed of class `cls` is worth in inch/min in an inch program, where the
+ * profile says so for the control (`addresses.feedInchStep`, Heidenhain `0.1`); null where the
+ * feed is as written or the machine's own number format decides.
+ */
+export function feedInchStepOf(cls: ResolvedClass, machine: EffectiveMachine, units: 'mm' | 'inch'): string | null {
+  const params = machine?.params;
+  return cls === 'feedPerMin' && units === 'inch' && params?.numberInput === null ? (params.feedInchStep ?? null) : null;
+}
+
+/**
+ * The block moves rotary axes alone (`L A+90 F100`). Their feed is in degrees per minute, in an
+ * inch program too (TNC 640 Klartext 892903-18, p. 96), so it is no count of tenths of an inch.
+ */
+function movesRotaryAxesOnly(blockTokens: readonly NcToken[], profile: Profile): boolean {
+  const angular = listOf(profile.addresses?.angular);
+  const axes = blockTokens.flatMap((t) => (t.kind === 'word' && t.valueText !== undefined && isAxisWord(profile, upper(t.address)) ? [upper(t.address)] : []));
+  return axes.length > 0 && axes.every((axis) => angular.includes(axis));
+}
+
+/**
+ * The feed word stands behind an M function the database does not describe, whose own word it may
+ * be (Klartext `M103 F20`, a percentage): read as tenths of an inch, an edit would write it times ten.
+ */
+function behindUnknownFunction(token: NcToken, blockTokens: readonly NcToken[], db: CodeDb): boolean {
+  const last = blockTokens.slice(0, blockTokens.indexOf(token)).findLast((t) => t.kind === 'word' && upper(t.address) === 'M' && !isAssignmentWord(t));
+  return last !== undefined && lookupCode(db, `M${last.valueText ?? ''}`) === null;
+}
+
 // ---------------------------------------------------------------------------
 // The contract
 // ---------------------------------------------------------------------------
@@ -456,6 +485,8 @@ export function readWord(
   if (feedWord && after.pitchFeedAmbiguous !== null && after.pitchFeedAmbiguous !== undefined) cls = null;
 
   const units = unitsAfter(after, machine);
+  // 5b-14: no count of tenths of an inch where the feed is no feed of a path in inches.
+  if (feedInchStepOf(cls, machine, units) !== null && (movesRotaryAxesOnly(blockTokens, profile) || behindUnknownFunction(token, blockTokens, db))) cls = null;
   const literal = token.value ?? null;
 
   // A one-digit feed without a point is the number of a feed stored on the machine, not a
