@@ -138,7 +138,7 @@
     },
     {
       "code": "G2",
-      "description": "Arc to the target in the active plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. L (number of turns) or Q (how much the radius changes with every turn) makes a spiral of it, by option; a third centre letter gives the height of one turn of a cone. gEdit does not work out spirals and cones and lists such a block as not resolved. R and Q are sizes in the plane: a move or a turn keeps them, a scale would have to change them.",
+      "description": "Arc to the target in the active plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. L (number of turns) or Q (how much the radius changes with every turn) makes a spiral of it, by option; a third centre letter gives the height of one turn of a cone. Where they do not fit together, Q counts first, then the height, then L. gEdit does not work out spirals and cones and lists such a block as not resolved. R and Q are sizes in the plane: a move or a turn keeps them, a scale would have to change them.",
       "group": "motion",
       "label": "Circular move, clockwise",
       "modal": true,
@@ -184,7 +184,7 @@
     },
     {
       "code": "G3",
-      "description": "Arc to the target in the active plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. L (number of turns) or Q (how much the radius changes with every turn) makes a spiral of it, by option; a third centre letter gives the height of one turn of a cone. gEdit does not work out spirals and cones and lists such a block as not resolved. R and Q are sizes in the plane: a move or a turn keeps them, a scale would have to change them.",
+      "description": "Arc to the target in the active plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. L (number of turns) or Q (how much the radius changes with every turn) makes a spiral of it, by option; a third centre letter gives the height of one turn of a cone. Where they do not fit together, Q counts first, then the height, then L. gEdit does not work out spirals and cones and lists such a block as not resolved. R and Q are sizes in the plane: a move or a turn keeps them, a scale would have to change them.",
       "group": "motion",
       "label": "Circular move, counter-clockwise",
       "modal": true,
