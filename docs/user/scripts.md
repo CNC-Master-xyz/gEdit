@@ -666,22 +666,36 @@ panel, one row per finding, in line order, with the line, the check, a severity 
 finding. Click a row to jump to the line.
 
 **Jumps, loops and calls.** Check Program reads the program from top to bottom. A finding that
-rests on something further up is then checked against the ways the program can run: jumps
-(`GOTO`, `IF`), loops, blocks with `/`, and calls of a program or a label in the same file. It
-stays only where a run brings that state to the block, and names the line the state comes from. So
+rests on something further up is then checked against the ways the program can run: jumps (`GOTO`,
+`IF`), loops, blocks with `/`, and calls of a program or a label in the same file. It goes only
+where it is sure that no run brings that state to the block; in doubt it stays as it was written.
+Where the state comes from another line than the last one written, the finding names that line. So
 an `M5` that a `GOTO` always jumps over gives no *cut while the spindle is stopped*, and a
-subprogram that starts the spindle counts at the place where it is called. This holds for the checks
-of the spindle, the tool change in a cycle, the offset cancel, the speed after tapping, the speed
-clamp, the thread under surface speed, the codes refused in a state, the cycle call and the modal
-call. A condition is not worked out: both ways count. Three limits:
+subprogram that starts the spindle counts at the place where it is called. This holds for the
+checks of the spindle, the tool change in a cycle, the offset cancel, the speed after tapping, the
+speed clamp, the thread under surface speed, the codes refused in a state, the cycle call and the
+modal call. A condition is not worked out: both ways count. The limits:
 
 - A problem that exists only on the way of a jump is not found: `G41`, a jump over the `G40`, and
   then a code the control refuses under compensation.
 - What a program in another file does is not known (`M98 P100` without `O100` in the file, `M198`,
-  `CALL PGM`). Behind such a call nothing is said about the spindle, the cancelled tool offset, the
-  modal cycle, the defined cycle and the speed clamp until the program sets them again, unless
-  the call itself can be skipped (`/M98 P100`). Radius and length compensation, frames and tool
-  centre point control are taken as the program left them.
+  `CALL PGM`, `CALL SELECTED PGM`, a Sinumerik `L100` or the name of a subprogram). Behind such a
+  call nothing is said about the spindle, the cancelled tool offset, the modal cycle, the defined
+  cycle and the speed clamp until the program sets them again, unless the call itself can be
+  skipped (`/M98 P100`). A word of the control (`WORKPIECE`, `GROUP_BEGIN`) is no such call, and
+  `SEL PGM` runs nothing yet. Radius and length compensation, frames, tool centre point control
+  and a modal call (`MCALL`) are taken as the program left them.
+- Some branches are not followed: `$IF`, `$GOTO` and the loops of a Fagor, and `IF … THEN` over
+  several blocks with `ELSE` and `ENDIF`, `LGOTO` and `LBL[…]` of a Fanuc. A program with one of
+  these is checked as it is written, from top to bottom. The same holds for a program with so many
+  calls that following them would take too long.
+- For a frame or a code in force it is only asked whether a run comes from a line that switches it
+  on. Whether another way cancels it in between is not checked, so such a finding may stay without
+  need.
+- After a tapping move that sets the speed to zero (`G331`, `G332`), a finding on the first cut
+  stays even where a jump leads to another cut.
+- Which cycle a cycle call runs is taken from the last definition written above it, also where a
+  jump leads past that definition.
 - For a selection the lines above and below it are read too. Where the document is too long for
   that, the selection is checked as it is written.
 
