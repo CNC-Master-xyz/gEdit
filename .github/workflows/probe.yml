@@ -1,0 +1,29 @@
+# Probe for roadmap items 5g-10 and 5g-11. Lives only on the branch `ci-probe`, never merged.
+# Which jobs run is chosen by a tag in the last commit message: [shell], [win], [linux], [all].
+name: Probe
+
+on:
+  push:
+    branches: [ci-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  win-shell:
+    if: contains(github.event.head_commit.message, '[shell]') || contains(github.event.head_commit.message, '[all]')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: (a) device names
+        shell: pwsh
+        run: ./probe/devices.ps1
+      - name: (b) Store python alias
+        shell: pwsh
+        run: ./probe/pyalias.ps1
