@@ -1086,3 +1086,47 @@ describe('sameOutlineReading (T136)', () => {
     expect(sameOutlineReading(fanuc, variant(FANUC, patch))).toBe(false);
   });
 });
+
+// 5d-54: the ISO part of a Sinumerik program is one row; nothing in it is a tool, a call or a label.
+describe('lines the map does not read', () => {
+  const cp = compiled('sinumerik-mill');
+  const LINES = ['T="A" M6', 'MSG("ONE")', 'G291', 'T5 M6 (DRILL 5)', 'M98 P2 L3', 'M1', 'G290', 'M6', 'T="B" M6', 'M30'];
+  const part = { first: 3, last: 6, text: 'ISO' };
+  const read = (lines: string[], unread: () => { first: number; last: number; text: string }[], step?: number): OutlineIndex => {
+    const outline = new OutlineIndex(cp, unread);
+    outline.reset(lines);
+    if (step !== undefined) while (!outline.aggregateSome(step, step));
+    return outline;
+  };
+
+  it('shows them as one row, closes the tool above and knows no tool below', () => {
+    const outline = read(LINES, () => [part]);
+    const items = outline.items();
+    expect(items.map(({ kind, line, endLine }) => [kind, line, endLine])).toEqual([
+      ['tool', 1, 2],
+      ['section', 3, 6],
+      ['tool', 8, 8],
+      ['tool', 9, 10],
+    ]);
+    expect(items[1].text).toBe('ISO');
+    expect(items[2].tool).toBeUndefined();
+    expect(outline.toolLines()).toEqual([1, 8, 9]);
+    // Without the part, its tool and its call are rows.
+    expect(index(LINES.join('\n'), cp).toolLines()).toContain(4);
+  });
+
+  it('gives the same tree in steps, and reads the lines again when the part changes', () => {
+    for (const step of [1, 2, 3, 5]) expect(read(LINES, () => [part], step).items(), `${step}`).toEqual(read(LINES, () => [part]).items());
+    let parts = [part];
+    const outline = read(LINES, () => parts);
+    outline.items();
+    parts = [];
+    outline.applyChange(3, 3, ['']);
+    expect(outline.items()).toEqual(index([...LINES.slice(0, 2), '', ...LINES.slice(3)].join('\n'), cp).items());
+  });
+
+  it('takes no description out of the part', () => {
+    const outline = read(['G291', '(FROM ISO)', 'G290', 'T="B" M6'], () => [{ first: 1, last: 2, text: 'ISO' }]);
+    expect(outline.items()[1].text).not.toContain('FROM ISO');
+  });
+});

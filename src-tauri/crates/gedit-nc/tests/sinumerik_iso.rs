@@ -670,3 +670,117 @@ fn what_is_in_force_above_a_program_in_iso_mode_is_left() {
         );
     }
 }
+
+// -- 5d-54: the tool list leaves the ISO part unread and says so ------------------------
+
+fn tool_rows(report: &Json) -> Vec<(i64, String, String, String)> {
+    let text = |row: &Json, key: &str| row.get(key).as_str().unwrap_or_default().to_string();
+    let rows = report.get("rows").items().iter();
+    rows.map(|row| {
+        (
+            row.get("line").as_int().expect("a line"),
+            text(row, "tool"),
+            text(row, "description"),
+            text(row, "reason"),
+        )
+    })
+    .collect()
+}
+
+const WITH_ISO_TOOLS: [&str; 11] = [
+    "N10 T1 M6",
+    "N20 S1000 M3",
+    "N30 G1 X10 F100",
+    "N40 G291",
+    "N50 T0202 M6 (DRILL 5)",
+    "N60 S800 M3 (S900)",
+    "N70 G290",
+    "N80 G1 X20 F150",
+    "N90 T3 M6",
+    "N100 G1 X30 F200",
+    "N110 M30",
+];
+
+#[test]
+fn the_tool_list_names_the_iso_part_and_reads_no_tool_out_of_it() {
+    let report = json(&outcome("tool_list", "{}", &WITH_ISO_TOOLS).stdout);
+    let not_read = "Not read: lines 4 to 6 in the ISO dialect (G291 in line 4)";
+    let row = |line, tool: &str, text: &str, reason: &str| {
+        (line, tool.to_string(), text.to_string(), reason.to_string())
+    };
+    assert_eq!(
+        tool_rows(&report),
+        [
+            row(1, "T1", "", ""),
+            row(4, "", not_read, "iso-part"),
+            row(9, "T3", "", ""),
+        ]
+    );
+    let feeds: Vec<_> = report
+        .get("rows")
+        .items()
+        .iter()
+        .map(|row| row.get("feed").as_str())
+        .collect();
+    assert_eq!(feeds, [Some("100"), None, Some("200")]);
+    let message = report.get("message").as_str().unwrap_or_default();
+    assert!(
+        message.ends_with("Not read: lines 4 to 6 in the ISO dialect."),
+        "{message}"
+    );
+    // The tool of `N80` may be another one: its feed is in no range, and the list says so.
+    let findings = report.get("findings").items();
+    assert_eq!(findings.len(), 1, "{}", report.get("findings").dump());
+    let text = findings[0].get("message").as_str().unwrap_or_default();
+    assert_eq!(findings[0].get("line").as_int(), Some(4));
+    assert!(
+        text.starts_with("1 feed (F150) stands beside or behind this ISO part"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_tool_list_reads_a_selection_beside_an_iso_part() {
+    let lines = lines_of(&WITH_ISO_TOOLS);
+    let rows = |from: usize, to: usize| {
+        let context = selection(&lines, from, to);
+        let ran = commands::run("tool_list", &context, &lines[from - 1..to]).expect("a command");
+        assert_eq!((ran.code, ran.stderr.as_str()), (0, ""));
+        let rows = tool_rows(&json(&ran.stdout));
+        rows.into_iter()
+            .map(|(line, tool, text, _)| (line, tool, text))
+            .collect::<Vec<_>>()
+    };
+    let not_read = |lines: &str| format!("Not read: {lines} in the ISO dialect (G291 in line 4)");
+    assert_eq!(rows(5, 5), [(5, String::new(), not_read("line 5"))]);
+    assert_eq!(
+        rows(6, 10),
+        [
+            (6, String::new(), not_read("line 6")),
+            (9, "T3".to_string(), String::new())
+        ]
+    );
+    assert_eq!(rows(8, 10), [(9, "T3".to_string(), String::new())]);
+}
+
+#[test]
+fn the_tool_list_of_a_program_that_is_iso_as_a_whole_names_no_tool() {
+    let program = lines_of(&["N10 T0202 M6", "N20 G1 X1. F200", "N30 M30"]);
+    let context = on_machine(context("{}", "{}", &[], program.len()), "iso");
+    let ran = commands::run("tool_list", &context, &program).expect("a command");
+    let report = json(&ran.stdout);
+    assert_eq!(
+        tool_rows(&report),
+        [(
+            1,
+            String::new(),
+            "Not read: lines 1 to 3 in the ISO dialect (the machine starts in ISO mode)"
+                .to_string(),
+            "iso-part".to_string()
+        )]
+    );
+    assert_eq!(
+        report.get("message").as_str(),
+        Some("No tool changes found. Not read: lines 1 to 3 in the ISO dialect.")
+    );
+}

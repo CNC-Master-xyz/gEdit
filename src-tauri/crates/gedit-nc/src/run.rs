@@ -655,9 +655,18 @@ struct IsoPart {
     code: Option<String>,
     line: i64,
     above: bool,
+    /// The lines of the part: from the `G291` on, or from the first line of the program on.
+    first: i64,
+    last: i64,
     /// The first line with a block or a comment of the ISO dialect; `None` when the part holds
     /// nothing but program ends.
     block: Option<i64>,
+}
+
+impl IsoPart {
+    fn until(self, last: i64) -> IsoPart {
+        IsoPart { last, ..self }
+    }
 }
 
 /// What a line of an ISO part holds.
@@ -964,6 +973,8 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
         code: None,
         line: at + 1,
         above: true,
+        first: at + 1,
+        last: 0,
         block: None,
     };
     let mut open: Option<IsoPart> = None;
@@ -980,7 +991,7 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
     let mut iso_above = false;
     for (line, at) in lines.iter().zip(1i64..) {
         if starts_program(line) {
-            parts.extend(open.take());
+            parts.extend(open.take().map(|part| part.until(at - 1)));
             programs.push(at);
             let block = block_text(line);
             unknown = !block.strip_prefix("PROC").is_some_and(|behind| {
@@ -1009,6 +1020,8 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
                             code: Some(text),
                             line: at,
                             above: false,
+                            first: at,
+                            last: 0,
                             block: None,
                         });
                     } else if skip != skipped_at {
@@ -1026,13 +1039,19 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
                             code: Some(text),
                             line: at,
                             above: true,
+                            // The first line behind the head of the program.
+                            first: programs
+                                .last()
+                                .filter(|_| programs.len() > 1)
+                                .map_or(1, |head| head + 1),
+                            last: 0,
                             block: first_block,
                         });
                     } else if open.is_none() && skip.is_some() {
                         continue;
                     }
                     if skip.is_none() || skip == skipped_at {
-                        parts.extend(open.take());
+                        parts.extend(open.take().map(|part| part.until(at - 1)));
                     }
                     unknown = false;
                 } else if let Some(part) = &mut open {
@@ -1052,7 +1071,7 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
             iso_above = iso_above || marked(line, &marks);
         }
     }
-    parts.extend(open);
+    parts.extend(open.map(|part| part.until(lines.len() as i64)));
     (parts, programs)
 }
 
@@ -1083,6 +1102,50 @@ fn iso_switch(context: &Json, lines: &[String]) -> Option<IsoPart> {
     part.line += scope.first - from;
     part.block = part.block.map(|block| block + scope.first - from);
     Some(part)
+}
+
+/// Lines of the input in the ISO dialect of a Siemens control, in document lines.
+pub struct IsoLines {
+    pub first: i64,
+    pub last: i64,
+    /// What says so: `G291 in line 6`.
+    pub why: String,
+}
+
+impl IsoLines {
+    pub fn holds(&self, line: i64) -> bool {
+        (self.first..=self.last).contains(&line)
+    }
+
+    /// `line 6`, `lines 6 to 9`.
+    pub fn text(&self) -> String {
+        if self.first == self.last {
+            format!("line {}", self.first)
+        } else {
+            format!("lines {} to {}", self.first, self.last)
+        }
+    }
+}
+
+/// For a command that only shows the program: the lines of its ISO parts ([`iso_parts`]) and of the
+/// lines above a selection, which it leaves unread. A part with nothing but a program end is none.
+pub fn iso_lines(context: &Json, scope: &Scope, lines: &[String]) -> Vec<IsoLines> {
+    let following = following_lines(context).unwrap_or_default();
+    let all = scope.preceding.iter().chain(lines).chain(&following);
+    let above = scope.first - 1 - scope.preceding.len() as i64;
+    let (parts, _) = iso_parts(context, &all.collect::<Vec<_>>());
+    let parts = parts.into_iter().filter(|part| part.block.is_some());
+    parts
+        .map(|part| IsoLines {
+            first: part.first + above,
+            last: part.last + above,
+            why: match part.code {
+                Some(code) if part.above => format!("above {code} in line {}", part.line + above),
+                Some(code) => format!("{code} in line {}", part.line + above),
+                None => "the machine starts in ISO mode".to_string(),
+            },
+        })
+        .collect()
 }
 
 /// For Check Program: the first line of the input that stands in an ISO part above the first

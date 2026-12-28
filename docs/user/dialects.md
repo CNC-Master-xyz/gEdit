@@ -2208,10 +2208,16 @@ there, because gEdit does not know how the ISO mode of your control reads a numb
 
 - **Check Program** warns at a `G291`, or at the first block of an ISO part above the first `G290`,
   and leaves out the comparison with the travel;
-- the **tool list** shows `T0202` as `T202`, does not take `(DRILL 5)` as its description, and
-  counts an `S800` inside a bracket comment as a speed;
-- the **program map** shows `M98 P2 L3` as a call of `L3`;
-- **hover and completion** explain and offer the codes of the Siemens language;
+- the **tool list** reads no tool, feed or speed there. A row *Not read: lines 40 to 62 in the ISO
+  dialect* stands in its place. The part may have changed the tool, so a feed or speed between it and
+  the next tool call is in no tool's range, and a line below the table names it;
+- the **program map** has one row for the part, *ISO part up to line 62, not read*. F7 passes over
+  its tools;
+- **hover** says that the line is in the ISO part and is not explained, and **completion** offers
+  nothing there. The `G291` and the `G290` themselves are explained;
+- the **inspector** reads the ISO part as Siemens code, and the codes, the feed and the speed it shows
+  as in force can be wrong there and behind the part;
+- **Upper-Case Typing** and **Auto Space** do not know the comments in round brackets while you type;
 - **Insert File** puts the text of the file in as it is, and the automatic block number behind Enter
   carries on in the ISO part as in a Fanuc program.
 

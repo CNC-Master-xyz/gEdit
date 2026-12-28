@@ -53,8 +53,10 @@
 // unit test drives it with a fake editor and a fake clock.
 
 import { writable, type Readable, type Writable } from 'svelte/store';
-import { OutlineIndex, sameOutlineReading, type OutlineItem } from '$lib/core/profiles/outline';
+import { switches } from '$lib/core/profiles/isoSwitch';
+import { OutlineIndex, sameOutlineReading, type OutlineItem, type UnreadLines } from '$lib/core/profiles/outline';
 import { editor as appEditor } from '$lib/monaco/editorService';
+import { isoPartsOfModel } from '$lib/monaco/isoParts';
 import { docs as appDocs } from '$lib/stores/documents';
 import { machines as appMachines } from '$lib/stores/machines';
 import { profiles as appProfiles } from '$lib/stores/profiles';
@@ -111,6 +113,8 @@ export interface OutlineServiceDeps {
    * so switching the machine has to rebuild the map exactly as switching the profile does.
    */
   effective(id: DocId): { cp: CompiledProfile; key: string } | null;
+  /** 5d-54: what finds the lines of the document the map leaves unread; undefined where the control has none. */
+  unread?(id: DocId): (() => UnreadLines[]) | undefined;
   /** Bumps whenever a machine or a document's choice changed, so the keys are re-read. */
   machineRevision?: Readable<number>;
   /**
@@ -930,7 +934,7 @@ export function createOutlineService(deps: OutlineServiceDeps): OutlineServiceIn
     entry.key = view.key;
     entry.cp = view.cp;
     if (same) return;
-    entry.index = new OutlineIndex(view.cp);
+    entry.index = new OutlineIndex(view.cp, deps.unread?.(id));
     rebuild(id, entry);
   }
 
@@ -1115,7 +1119,7 @@ export function createOutlineService(deps: OutlineServiceDeps): OutlineServiceIn
     const entry: Entry = {
       key: view?.key ?? '',
       cp: view?.cp ?? profileOf(id),
-      index: new OutlineIndex(view?.cp ?? profileOf(id)),
+      index: new OutlineIndex(view?.cp ?? profileOf(id), deps.unread?.(id)),
       store: writable<OutlineItem[]>([]),
       build: null,
       ready: Promise.resolve(),
@@ -1212,6 +1216,17 @@ export const outline: OutlineServiceInternals = createOutlineService({
     if (doc === undefined || appProfiles.get(doc.profileId) === undefined) return null;
     const view = appMachines.effective(id);
     return { cp: view.cp, key: view.machine.key };
+  },
+  unread: (id) => {
+    const doc = appDocs.get(id);
+    if (doc === undefined || appProfiles.get(doc.profileId) === undefined || !switches(appMachines.effective(id).codes)) return undefined;
+    return () => {
+      const model = appEditor.model(id);
+      const { cp, codes } = appMachines.effective(id);
+      // A part that holds nothing but the program end needs no row.
+      const parts = model === undefined ? [] : isoPartsOfModel(model, cp, codes).filter((part) => part.block !== null);
+      return parts.map(({ first, last }) => ({ first, last, text: t('programMap.isoPart', { last }) }));
+    };
   },
   machineRevision: appMachines.revision,
   profileRevision: appProfiles.revision,

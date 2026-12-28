@@ -623,6 +623,9 @@ the program (`(T5 D12 FLAT END MILL)`), the first such line for each number. Ano
 parameter decides whether the list writes `T1` or `T01` (as the first call wrote it);
 `T01` and `T1` are always the same tool.
 
+The tools of an ISO part in a Sinumerik program are not read: one row names its lines
+([Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode)).
+
 If a program has `T` words but no tool change at all, the list says so rather than coming
 back silently empty. On a milling dialect that usually means the program is really a turning
 program opened with a mill profile — switch the dialect in the status bar.

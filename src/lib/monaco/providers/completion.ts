@@ -24,6 +24,7 @@ import { t } from '$lib/i18n';
 import { settings } from '$lib/stores/settings';
 import { docs } from '$lib/stores/documents';
 import { editor } from '$lib/monaco/editorService';
+import { isoPartOfLine } from '$lib/monaco/isoParts';
 import { stateBefore, viewOf } from './hover';
 import type { Monaco } from '$lib/monaco/setup';
 import type { Disposable } from '$lib/app/types';
@@ -94,6 +95,8 @@ export function registerCompletion(monaco: Monaco, profileId: string): Disposabl
       // The document's effective view (AD-31): a system-B lathe document is offered the
       // codes of the database its machine selects, not the ones its profile id names.
       const { cp, db, docId } = viewOf(model, profileId);
+      // 5d-54: the ISO part of a Sinumerik program is offered nothing of the Siemens language.
+      if (isoPartOfLine(model, position.lineNumber, cp, db) !== null) return empty;
       const line = model.getLineContent(position.lineNumber);
       // P3.5: the document's templates (its effective database, its machine type), offered on a
       // line that is empty up to the word being typed. A model that is no document has none.

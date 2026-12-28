@@ -12,6 +12,9 @@
 //  - Edit Cycle and the templates, at a cursor in that part (`isoPartAt`).
 //
 // Compare refuses nothing: it reads the lines of that part as ISO mode does (`isoLinesOf`, `isoTokens`).
+// What only shows the program leaves the part unread and says so (5d-54): the hover and the
+// completion (`isoPartAtLine`), the program map (`OutlineIndex`, `unread`), and the tool list
+// (`iso_lines` in `run.rs`).
 //
 // The model, the same here and in `iso_parts` of `run.rs`; `tests/fixtures/iso-switch.json` holds
 // the two to each other. Pages: ISO turning and ISO milling, 840D sl / 828D (2012), and the 840D sl
@@ -245,7 +248,8 @@ function wordsOf(text: string, cp: CompiledProfile): NcToken[] {
 
 const codesTo = (codes: CodeDb, language: 'iso' | 'native'): string[] => codes.codes.filter((entry) => entry.sets?.language === language).map((entry) => normalizeCode(entry.code));
 
-const switches = (codes: CodeDb): boolean => codes.codes.some((entry) => entry.sets?.language === 'iso');
+/** Whether the control has a code that switches to the ISO dialect: Sinumerik. Asked before any line is read. */
+export const switches = (codes: CodeDb): boolean => codes.codes.some((entry) => entry.sets?.language === 'iso');
 
 /** The level of the block skip in `text`, the part of a block in front of a word: `/` is `/0` (ISO milling p. 11). */
 const skipLevel = (text: string): string | null => {
@@ -301,9 +305,17 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
     unknown = false;
   };
   if (startsIso && !starts.some((re) => lines[0].search(re) === 0)) startInIso(0);
-  let firstBlock: number | null = null;
   const marks = marksOf(codes);
-  let isoAbove = false;
+  // The lines above a `G290` are looked at when one comes: most programs have none, and this runs
+  // for every hover. `seen`: the first line (from 0) not looked at yet; `block`: the first code block.
+  const above: { seen: number; block: number | null; iso: boolean } = { seen: 0, block: null, iso: false };
+  const lookAbove = (end: number): void => {
+    for (; above.seen < end; above.seen++) {
+      const line = lines[above.seen];
+      if (above.block === null && holds(line) === 'block') above.block = above.seen + 1;
+      above.iso ||= marked(line, marks);
+    }
+  };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const at = i + 1;
@@ -311,8 +323,7 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
       close(i);
       programs.push(at);
       unknown = !PROC.test(line);
-      firstBlock = null;
-      isoAbove = false;
+      Object.assign(above, { seen: at, block: null, iso: false });
       if (startsIso && unknown && at < lines.length) startInIso(at);
       continue;
     }
@@ -332,10 +343,11 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
         } else if (to === 'native') {
           const part = open as IsoPart | null;
           if (part !== null && part.code === null) open = { ...part, code, line: at };
-          if (open === null && unknown && isoAbove && firstBlock !== null) {
+          if (open === null && unknown) lookAbove(i);
+          if (open === null && unknown && above.iso && above.block !== null) {
             // The first line behind the head of the program.
             const start = programs.length > 1 ? programs[programs.length - 1] + 1 : 1;
-            open = { code, line: at, above: true, first: start, last: i, block: firstBlock };
+            open = { code, line: at, above: true, first: start, last: i, block: above.block };
             skippedAt = null;
           } else if (open === null && skip !== null) continue;
           if (skip === null || skip === skippedAt) {
@@ -349,11 +361,7 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
       }
     } else if (open !== null) {
       if (open.block === null && holds(line) !== 'nothing') open.block = at;
-      continue;
     }
-    if (!unknown) continue;
-    if (firstBlock === null && holds(line) === 'block') firstBlock = at;
-    isoAbove ||= marked(line, marks);
   }
   close(lines.length);
   return { parts, programs, switched };
@@ -383,6 +391,11 @@ export function isoSwitch(lines: readonly string[], cp: CompiledProfile, codes: 
 export function isoPartAt(lines: () => readonly string[], at: number, cp: CompiledProfile, codes: CodeDb): IsoPart | null {
   if (!switches(codes)) return null;
   return isoParts(lines(), cp, codes).parts.find((part) => (part.above ? part.first - 1 : part.first) <= at && at <= part.last) ?? null;
+}
+
+/** The ISO part among `parts` that line `at` is written in. The `G291` and the `G290` themselves are read. */
+export function isoPartAtLine(parts: readonly IsoPart[], at: number): IsoPart | null {
+  return parts.find((part) => (part.above ? part.first : part.first + 1) <= at && at <= part.last) ?? null;
 }
 
 /**

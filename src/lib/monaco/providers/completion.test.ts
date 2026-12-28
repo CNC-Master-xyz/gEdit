@@ -18,6 +18,7 @@ const fake = vi.hoisted(() => ({
   runs: [] as string[],
   line: '',
   cursorLine: 1 as number | null,
+  view: null as { cp: unknown; db: unknown } | null,
 }));
 
 vi.mock('$lib/app/templateService', () => ({
@@ -39,7 +40,7 @@ vi.mock('$lib/monaco/editorService', () => ({
 }));
 vi.mock('$lib/stores/documents', () => ({ docs: { getActiveId: () => 'd1' } }));
 vi.mock('$lib/stores/settings', () => ({ settings: { get: () => 'auto' } }));
-vi.mock('./hover', () => ({ viewOf: () => ({ cp, db, docId: 'd1' }), stateBefore: () => undefined }));
+vi.mock('./hover', () => ({ viewOf: () => ({ cp, db, docId: 'd1', ...fake.view }), stateBefore: () => undefined }));
 
 const { acceptTemplateCompletion, registerCompletion, TEMPLATE_COMPLETION_COMMAND } = await import('./completion');
 
@@ -108,5 +109,17 @@ describe('accepting a form template (CODE-15)', () => {
     await acceptTemplateCompletion({ insert: async () => false, restorePrefix: (p) => restored.push(p) }, 'x', 'ab');
     await acceptTemplateCompletion({ insert: async () => true, restorePrefix: (p) => restored.push(p) }, 'x', 'cd');
     expect(restored).toEqual(['ab']);
+  });
+});
+
+// 5d-54: in the ISO part of a Sinumerik program the codes, cycles and templates of the Siemens language are wrong.
+describe('completion in the ISO part of a Sinumerik program', () => {
+  it('offers nothing there, and the Siemens codes above and below it', () => {
+    fake.view = { cp: cpOf('sinumerik-mill'), db: loadCodeDb(resolveCodeDbFiles(BUILTIN_CODE_DB_JSON)['sinumerik']) };
+    const lines = ['G', 'G291', 'G', 'G290', 'G'];
+    const model = { getLineContent: (n: number) => lines[n - 1], getVersionId: () => 1, getLinesContent: () => lines };
+    const offered = lines.map((line, i) => setup().provider().provideCompletionItems(model, { lineNumber: i + 1, column: line.length + 1 }).suggestions.length);
+    fake.view = null;
+    expect(offered.map((n) => n > 0)).toEqual([true, true, false, true, true]);
   });
 });
