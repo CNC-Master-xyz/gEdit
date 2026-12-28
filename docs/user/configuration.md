@@ -181,8 +181,8 @@ import made are removed again, and the message names the backup. When it works, 
 settings, keys, machines, materials, profiles, code files and scripts at once, without a restart, and says how many files
 were written and which backup holds the old ones.
 
-**Files that are refused.** A zip is refused as a whole, with every reason listed (up to 50),
-when it cannot be trusted:
+**Files that are refused.** A zip is refused as a whole, with every reason listed (up to 50;
+if there are more, the last row says *and more*), when it cannot be trusted:
 
 - it is not a zip, is damaged, is encrypted, or has no `gedit-config.json` (or was made by a
   newer gEdit);

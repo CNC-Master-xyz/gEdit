@@ -50,6 +50,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
+- **Import Configuration, more than 50 refused entries:** the last row of the list now says *and more*. Before, it looked like a refusal of the whole file.
 - **Find in Folder on Windows searches cloud folders:** OneDrive files that are stored on the computer, and files a server keeps deduplicated or compressed, are searched now; before, they were counted as links and skipped. Files that are online only are left out and counted, so a search downloads nothing. Not yet tried on a real Windows machine.
 - **A regular expression that needs too many steps** no longer looks like *nothing found* (macOS and Linux): **Find All** and **Find in Folder** say that the search is not complete and name the line, **Replace All** changes nothing, and a channel pattern turns channels off with a message.
 - **A slow pattern of the channel rules** no longer freezes gEdit in **Check Wait Codes**, **Merge Channels Back**, a comparison of one channel with the saved file or **Try these settings on a program**: it is run in the background first, stopped, and said. Typing in the channel view still applies the patterns at once.

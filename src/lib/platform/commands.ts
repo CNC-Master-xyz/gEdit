@@ -864,7 +864,8 @@ export type ConfigRefusalReason =
   | 'corrupt'
   | 'no-manifest'
   | 'bad-manifest'
-  | 'newer-format';
+  | 'newer-format'
+  | 'more';
 
 export interface ConfigRefusal {
   /** The entry; empty for the archive as a whole. */

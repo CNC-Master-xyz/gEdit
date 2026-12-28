@@ -139,6 +139,8 @@ pub enum RefusalReason {
     BadManifest,
     /// A manifest `format` higher than this build reads.
     NewerFormat,
+    /// Not a refusal of its own: the last row of a list that was cut at [`MAX_REFUSALS_LISTED`].
+    More,
 }
 
 /// One refusal: the entry (empty for the archive as a whole) and the reason.
@@ -535,8 +537,8 @@ impl Inventory {
 }
 
 /// Opens `bytes` as an archive and checks every entry. `Err` lists *every* refusal found (up to
-/// [`MAX_REFUSALS_LISTED`]; a last row with an empty path and the reason of the first one
-/// stands for "and more" when the list was cut), so the user sees all of them at once.
+/// [`MAX_REFUSALS_LISTED`]; a last row with an empty path and [`RefusalReason::More`] stands for
+/// "and more" when the list was cut), so the user sees all of them at once.
 pub fn inventory(bytes: &[u8]) -> Result<Inventory, Vec<Refusal>> {
     let archive_bytes = bytes.len() as u64;
     if archive_bytes > MAX_ARCHIVE_BYTES {
@@ -626,13 +628,7 @@ pub fn inventory(bytes: &[u8]) -> Result<Inventory, Vec<Refusal>> {
         refusals.push(Refusal::new("", RefusalReason::Ratio));
     }
     if !refusals.is_empty() {
-        let more = refusals.len() > MAX_REFUSALS_LISTED;
-        let first = refusals[0].reason;
-        refusals.truncate(MAX_REFUSALS_LISTED);
-        if more {
-            refusals.push(Refusal::new("", first));
-        }
-        return Err(refusals);
+        return Err(capped(refusals));
     }
     Ok(Inventory {
         entries,
@@ -964,9 +960,8 @@ fn refusal_text(refusals: &[Refusal]) -> String {
 /// Cuts a refusal list to [`MAX_REFUSALS_LISTED`], with the "and more" row of [`inventory`].
 fn capped(mut refusals: Vec<Refusal>) -> Vec<Refusal> {
     if refusals.len() > MAX_REFUSALS_LISTED {
-        let first = refusals[0].reason;
         refusals.truncate(MAX_REFUSALS_LISTED);
-        refusals.push(Refusal::new("", first));
+        refusals.push(Refusal::new("", RefusalReason::More));
     }
     refusals
 }
@@ -3673,7 +3668,11 @@ mod tests {
         let p = previewed(&scratch("fifty").1, &raw_zip(&entries));
         assert!(!p.ok);
         assert_eq!(p.refusals.len(), MAX_REFUSALS_LISTED + 1);
-        assert_eq!(p.refusals.last().unwrap().path, "");
+        let last = p.refusals.last().unwrap();
+        assert_eq!(
+            (last.path.as_str(), last.reason),
+            ("", RefusalReason::More)
+        );
     }
 
     // --- the preview ---
