@@ -2050,13 +2050,27 @@ fn a_program_with_a_pattern_is_not_moved_turned_or_mirrored() {
     for pattern in PATTERNS {
         let program = pattern_program(pattern, &["CYCL CALL PAT FMAX"]);
         let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        let at = |text: &str| {
+            let line = program.iter().position(|line| line.contains(text));
+            line.expect("a line of the program") + 1
+        };
         for (command, params) in [
-            ("translate", vec![("x", Json::Int(10))]),
+            ("translate", vec![("dx", Json::from("10"))]),
             ("rotate", vec![("angle", Json::Int(90))]),
-            ("mirror", vec![("mirrorX", Json::Bool(true))]),
+            ("mirror", vec![("about", Json::from("y-axis"))]),
         ] {
             let answer = run(command, KLARTEXT, &params, &program, None);
             assert_eq!(answer.text(), program.join("\n"), "{}", command);
+            let (first, call) = (at("PATTERN DEF"), at("CALL PAT"));
+            let named = |row: &String| {
+                let line = row.split(' ').next().and_then(|line| line.parse().ok());
+                line.is_some_and(|line: usize| (first..=call).contains(&line))
+            };
+            assert!(
+                answer.findings().iter().any(named),
+                "{:?}",
+                answer.findings()
+            );
         }
     }
 }
@@ -2119,7 +2133,7 @@ fn a_selection_behind_a_call_on_a_pattern_is_refused() {
         let call = call.expect("the call") + 1;
         for (command, param) in [
             ("rotate", ("angle", Json::Int(90))),
-            ("mirror", ("mirrorX", Json::Bool(true))),
+            ("mirror", ("about", Json::from("y-axis"))),
         ] {
             let selection = Some((call + 1, call + 2));
             let answer = run(command, KLARTEXT, &[param], &program, selection);
@@ -2154,8 +2168,8 @@ fn a_point_broken_over_two_lines_is_no_start_of_a_selection() {
         assert_eq!(ranges(&extents), ["X 5 50", "Y 2 40", "Z 100 100"]);
         for (command, param) in [
             ("rotate", ("angle", Json::Int(90))),
-            ("mirror", ("mirrorX", Json::Bool(true))),
-            ("translate", ("dx", Json::Int(1))),
+            ("mirror", ("about", Json::from("y-axis"))),
+            ("translate", ("dx", Json::from("1"))),
         ] {
             let param = [param];
             let answer = run(command, KLARTEXT, &param, &program, Some((7, 8)));
