@@ -272,7 +272,14 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 The Backplot, from the open points of [its design note](backplot.md#open-points):
 
 - [ ] 5c-22 **Backplot, subprogram calls inside the file** are not followed, as Extents follows them.
-- [ ] 5c-23 **Backplot, 5-axis kinematics:** a machine setting, so that the assumption behind the tool vectors drawn from angles can go.
+- [ ] 5c-23 **Backplot, 5-axis kinematics:** a machine setting, so that the assumption behind the tool vectors drawn from angles can go. *Design (2026-12-28):*
+  - A machine keeps a block `rotary`, stored beside `motion` and `limits` and like them only in the machine's own values: it does not change how a program is read, so it stays out of the effective key. `MACHINES_VERSION` stays 1. The Backplot command gets it as `context.machine.rotary`.
+  - The block is a list of one to three entries, in the order from the workpiece to the tool: `word` (`A`, `B` or `C`), `on` (`table` or `head`) and `about` (the direction the axis turns about at zero, three numbers in the workpiece system, so a swivel axis at 45° is `0 1 1` and an axis that turns the other way has the opposite sign). Example of a table with `A` that carries `C`: `C` table `0 0 1`, then `A` table `1 0 0`.
+  - One rule for the vector: the turns multiplied in the order of the list, a table axis with the negative angle and a head axis with the positive one, applied to the tool axis of the plane. With `C`, `B`, `A` all on the table this is the formula of today.
+  - With the block set, a vector from angles is drawn as a normal line, without the note `vector-from-angles`. A rotary word of the program that is not in the list makes the vector unknown, and the block is listed under `vector`. Without the block nothing changes.
+  - A broken block (a word twice, a table axis behind a head axis, a direction of length 0) costs the block and not the machine, as with `motion`.
+  - Machine page: one row per axis with presets (table `A`/`C`, table `B`/`C`, head `B` and table `C`, head `A`/`C`, head `B`/`C`), each marked *verify*: the sign and the zero position of the axes are the machine's.
+  - Not part of it: the travel of the pivot point without tool centre point control, the positions of the drawn points, and lathes.
 - [ ] 5c-24 **Backplot, lathe cycles other than the single passes** (`G70`, `G76`, drilling on a lathe profile) are listed, not drawn.
 - [x] 5c-25 **Backplot, a block that writes the position the tool already stands at** gives a segment of length zero. *Done 2026-12-28:* such a block has its programmed point and no segment, in a plain move, a hole under the tool and a single pass that starts at its cut diameter; a full circle keeps its segment. The next line still begins at the block that brought the tool there. A point without a segment now takes the channel of the point before it, else it would show in every channel.
 - [ ] 5c-26 **Backplot, turning very large programs:** a WebGL line layer, if the measurement of [5e](#5e-speed) shows that Canvas 2D is not smooth; otherwise this item is closed with the numbers.
