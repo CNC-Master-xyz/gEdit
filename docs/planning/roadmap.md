@@ -235,7 +235,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 
 Expand Drilling Cycles, Extents, Statistics and Time, Check Program, Check Wait Codes, Renumber, Edit Cycle, the Fanuc data lines and the Backplot.
 
-- [ ] 5c-01 **Sinumerik full circle with `TURN=`** (start = end): `G3 X10 Y0 I-10 J0 TURN=2`: Time counts 2 turns, the Backplot draws 3.
+- [x] 5c-01 **Sinumerik full circle with `TURN=`** (start = end): `G3 X10 Y0 I-10 J0 TURN=2`: Time counts 2 turns, the Backplot draws 3. *Done 2026-12-28:* Statistics and Time counts 3 turns too; the Backplot was right, because an arc that ends at its start is a full circle and `TURN=` counts the circles beside it (840D sl NC programming, 2020, p. 106, 189, 205 and 206).
 - [ ] 5c-02 **A stored Fanuc cycle without a position** (`G81 Z-15. R1. F100. K0`) on a machine with parameter K0D = 1: the hole at the present position is not reported.
 - [ ] 5c-03 **Check Program on Klartext cycle 18 without `M3`:** the control switches the spindle on itself for this cycle (340 135-17, p. 259), and "no spindle start between them" is reported at its call. The cycle became known as a tap with the second reading.
 - [ ] 5c-04 **Edit Cycle on the Okuma machining centre:** an `FA` value added to a `G85` block was refused ("could not be written into the block"). A refusal, not a wrong value; not checked whether it is older than the decimal-point fix.

@@ -2404,15 +2404,15 @@ impl<'a, 'p> Walk<'a, 'p> {
         let mut sweep = sweep_of(arc).abs();
         if let Some(literal) = step.word(path::TURNS_WORD).and_then(|t| t.value.as_ref()) {
             let extra = lex::decimal_of(literal);
-            if extra > zero() && arc.start != arc.end {
-                // The turns come on top of the arc to the end point (Sinumerik).
+            if extra > zero() {
+                // The turns come on top of the arc to the end point (Sinumerik), which is a
+                // full circle where it ends at its start (840D sl NC programming 2020, p. 106,
+                // 189, 205 and 206).
                 let part = Arc {
-                    full: false,
+                    full: arc.start == arc.end,
                     ..arc.clone()
                 };
                 sweep = sweep_of(&part).abs() + 2.0 * PI * extra.to_f64();
-            } else if extra > zero() {
-                sweep = 2.0 * PI * extra.to_f64() + if sweep < 2.0 * PI { sweep } else { 0.0 };
             }
         }
         if let Some(turns) = arc.turns {

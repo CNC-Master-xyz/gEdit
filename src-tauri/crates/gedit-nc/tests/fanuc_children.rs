@@ -523,6 +523,24 @@ fn the_arc_after_the_whole_turns_is_part_of_the_length() {
     assert_eq!(time.feed_length(), "141.46");
 }
 
+/// An arc that ends at its start is a full circle (840D sl, NC programming, 2020, p. 106 and
+/// 189), and `TURN=` counts circles beside it (p. 205): `TURN=2` makes three, as the Backplot
+/// draws them (`a_helix_with_extra_turns` in `tests/backplot.rs`).
+#[test]
+fn a_full_circle_and_its_extra_turns_are_all_part_of_the_length() {
+    let length = |arc: &str| {
+        let program = ["G90 G17 G54 G94", "G0 X10 Y0 Z0", arc];
+        time(&Dialect::new(SINUMERIK), &program)
+            .feed_length()
+            .to_string()
+    };
+    assert_eq!(length("G3 X10 Y0 I-10 J0 F100"), "62.83");
+    assert_eq!(length("G3 X10 Y0 I-10 J0 F100 TURN=0"), "62.83");
+    assert_eq!(length("G3 X10 Y0 I-10 J0 F100 TURN=1"), "125.66");
+    assert_eq!(length("G3 X10 Y0 I-10 J0 F100 TURN=2"), "188.50");
+    assert_eq!(length("G2 I-10 J0 F100 TURN=2"), "188.50");
+}
+
 // ---------------------------------------------------------------------------
 // A block the program jumps to by its number alone
 // ---------------------------------------------------------------------------

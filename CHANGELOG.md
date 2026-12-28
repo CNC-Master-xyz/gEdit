@@ -159,6 +159,7 @@ Wrong reports of the built-in commands, fixed:
 - **Expand Drilling Cycles after a repeat count of 0 with a position** (Fanuc and Haas, `G81 X10. Y5. … K0`): the row of the next block said only that Y is not known. It now names the `K0` and its line.
 - **Address Arithmetic and the stroke limit `G22`** (Fanuc, Haas, Mazak): the list called it a macro call that runs after every position. It now says that the code stays in force and its words may be positions.
 - **Edit Cycle and the decimal point:** a point typed into a value that is written without one was dropped where the machine counts such values in steps (a Fanuc IS-B machine that reads a value without a point in increments: `5.` typed over `Q4000` became `Q5`, which is 0.005 mm). The point is now written. A new feed also gets its point on a machine that counts feeds in steps but reads lengths as written (Haas with setting 162 on and 77 off: a typed `200` was written `F200`, which is 0.02 mm/min).
+- **Statistics and Time, a Sinumerik full circle with `TURN=`** (`G3 X10 Y0 I-10 J0 TURN=2`): one turn was missing. `TURN=` counts the circles beside the programmed one, so this block makes three, as the Backplot draws it; the length and the time now count all three.
 
 ## v1.2.0 (2026-12-08)
 
