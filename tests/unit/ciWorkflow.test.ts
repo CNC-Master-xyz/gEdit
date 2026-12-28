@@ -57,6 +57,55 @@ describe('ci.yml: the checks job', () => {
   });
 });
 
+describe('ci.yml: a pull request of documentation only needs no macOS runner', () => {
+  it('asks the script on the merge commit of the pull request and its parents', () => {
+    const changes = job(CI, 'changes');
+    expect(changes).toContain('run: node scripts/ci-docs-only.mjs');
+    expect(changes).toContain('fetch-depth: 2\n');
+    expect(changes).toContain('code: ${{ steps.paths.outputs.code }}');
+  });
+
+  it('leaves out the Rust and bundle jobs only when the script said so', () => {
+    // `!= 'false'`, never `== 'true'`: a job that failed says nothing, and then everything runs.
+    expect(job(CI, 'rust')).toContain("if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}");
+    expect(job(CI, 'bundle')).toContain("needs.changes.outputs.code != 'false'");
+    expect(job(CI, 'bundle')).toContain("needs.checks.result == 'success'");
+  });
+
+  it('never leaves out the checks, which hold the docs link and changelog checks', () => {
+    expect(job(CI, 'checks')).not.toContain('needs.changes');
+  });
+});
+
+describe('ci.yml: which debug bundles are built', () => {
+  /** The matrix expression of the bundle job, evaluated as GitHub does for strings with && and ||. */
+  function built(event: string, ref: string): string[] {
+    const expression = /os: \$\{\{ (fromJSON\(.*\)) \}\}\n/.exec(job(CI, 'bundle'))?.[1];
+    if (!expression) throw new Error('the bundle job has no matrix expression');
+    const run = new Function('github', 'fromJSON', `return ${expression.replaceAll('==', '===')};`) as (github: object, fromJSON: (text: string) => string[]) => string[];
+    return run({ event_name: event, ref }, (text) => JSON.parse(text) as string[]);
+  }
+
+  it('builds no macOS bundle on a pull request', () => {
+    expect(built('pull_request', 'refs/pull/1/merge')).toEqual(['windows-latest', 'ubuntu-22.04']);
+  });
+
+  it('builds the macOS bundle, and only that one, on a push to dev', () => {
+    expect(built('push', 'refs/heads/dev')).toEqual(['macos-15']);
+  });
+
+  it.each([
+    ['a push to main', 'push', 'refs/heads/main'],
+    ['a run by hand', 'workflow_dispatch', 'refs/heads/dev'],
+  ])('builds all three on %s', (_what, event, ref) => {
+    expect(built(event, ref)).toEqual(['macos-15', 'windows-latest', 'ubuntu-22.04']);
+  });
+
+  it('keeps the Rust job of macOS on every pull request with code', () => {
+    expect(job(CI, 'rust')).toContain('os: [macos-15, windows-latest, ubuntu-22.04]');
+  });
+});
+
 describe('ci.yml: the python job', () => {
   const python = job(CI, 'python');
 
@@ -104,6 +153,12 @@ describe('harness.yml', () => {
     expect(clippy).toBeGreaterThan(sync);
     expect(suite).toBeGreaterThan(clippy);
   });
+
+  it('runs the Rust tests of harness.rs after the build and before the suite, which relies on their guard', () => {
+    const tests = HARNESS.indexOf('tests/runtime/rust-tests.sh');
+    expect(tests).toBeGreaterThan(HARNESS.indexOf('tests/runtime/sync.sh'));
+    expect(HARNESS.indexOf('tests/runtime/suite.sh')).toBeGreaterThan(tests);
+  });
 });
 
 describe('what the workflows run exists', () => {
@@ -112,7 +167,7 @@ describe('what the workflows run exists', () => {
 
   it('names at least the new scripts', () => {
     expect(commands).toEqual(expect.arrayContaining(['scripts/check-bundle.mjs', 'scripts/check-license-list.mjs', 'scripts/check-control-bytes.mjs']));
-    expect(shells).toEqual(expect.arrayContaining(['tests/runtime/clippy.sh', 'tests/runtime/sync.sh']));
+    expect(shells).toEqual(expect.arrayContaining(['tests/runtime/clippy.sh', 'tests/runtime/rust-tests.sh', 'tests/runtime/sync.sh']));
   });
 
   it.each([...new Set([...commands, ...shells])])('%s is a file', (path) => {
