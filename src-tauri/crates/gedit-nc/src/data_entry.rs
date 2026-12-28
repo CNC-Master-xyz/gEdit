@@ -309,6 +309,9 @@ pub struct Open {
     /// The first one that opens below the scope, in the program the scope ends in: a value
     /// written in the scope may be in force where that program goes on.
     pub ahead: Option<Unclosed>,
+    /// The first one of every program the scope has no line of: a program of the scope may call
+    /// that one, and a value written in the scope is then in force where the data starts.
+    pub elsewhere: Vec<Unclosed>,
 }
 
 /// The data entries without their end code in and right below `lines`, which start at document
@@ -348,6 +351,10 @@ pub fn unclosed(
     let mut same_program = true;
     // Entries of the program so far that end in front of the scope.
     let mut above_scope: Vec<Unclosed> = Vec::new();
+    // The first entry of the program so far, and whether the scope has a line of that program.
+    let mut of_program: Option<Unclosed> = None;
+    let mut touched = false;
+    let mut elsewhere: Vec<Unclosed> = Vec::new();
     let mut state: Option<LineState> = None;
     let mut keep = |open: Unclosed, in_scope: bool, same_program: bool| {
         if in_scope {
@@ -367,10 +374,13 @@ pub fn unclosed(
                     above_scope.clear();
                 }
                 if let Some(open) = open.take() {
+                    of_program.get_or_insert_with(|| open.clone());
                     keep(open, in_scope, same_program);
                 }
-                if number >= scope.end && entry.rule.starts_program(&tokens) {
-                    same_program = false;
+                if entry.rule.starts_program(&tokens) {
+                    elsewhere.extend(of_program.take().filter(|_| !touched));
+                    touched = false;
+                    same_program = same_program && number < scope.end;
                 }
                 in_scope = scope.contains(&number);
                 open = opened(number, &tokens, &entry.rule);
@@ -378,6 +388,7 @@ pub fn unclosed(
             Place::Data => {
                 if let Some(again) = opened(number, &tokens, &entry.rule) {
                     if let Some(open) = open.replace(again) {
+                        of_program.get_or_insert_with(|| open.clone());
                         if !in_scope && open.line < scope.start {
                             above_scope.push(open);
                         } else {
@@ -390,6 +401,7 @@ pub fn unclosed(
             }
             Place::End => open = None,
         }
+        touched |= in_line;
         if in_line {
             for open in above_scope.drain(..) {
                 keep(open, true, same_program);
@@ -397,8 +409,11 @@ pub fn unclosed(
         }
     }
     if let Some(open) = open.filter(|_| below.is_some()) {
+        of_program.get_or_insert_with(|| open.clone());
         keep(open, in_scope, same_program);
     }
+    elsewhere.extend(of_program.filter(|_| !touched));
+    found.elsewhere = elsewhere;
     found
 }
 
@@ -569,6 +584,16 @@ mod tests {
         assert_eq!(ahead(8, 9), None);
         assert_eq!(ahead(10, 11), Some(12));
         assert_eq!(ahead(1, 13), None);
+        // The one of a program the scope has no line of.
+        let elsewhere = |from: usize, to: usize| -> Vec<i64> {
+            let (above, below) = (&all[..from - 1], &all[to..]);
+            let open = unclosed(&cp, above, &all[from - 1..to], Some(below), from as i64);
+            open.elsewhere.iter().map(|open| open.line).collect()
+        };
+        assert_eq!(elsewhere(1, 1), [12]);
+        assert_eq!(elsewhere(10, 11), [5]);
+        assert_eq!(elsewhere(7, 10), []);
+        assert_eq!(elsewhere(13, 13), [5, 12]);
         // An opening block inside the data: the entry above has no end, and a new one starts.
         let text = [
             "G10 L52", "N1 R1", "G0 X1.", "G10 L50", "N2 R1", "G11", "G0 X1.", "", "(NEXT)", "O2",
