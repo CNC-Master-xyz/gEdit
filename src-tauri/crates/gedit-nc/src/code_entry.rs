@@ -169,7 +169,8 @@ pub struct CodeEntry<'c> {
     pub tapping_truthy: bool,
     /// `ownSpindle`, what the control does with the spindle by itself: `"starts"` when it
     /// switches it on while this cycle runs (the call needs no spindle start before it, and is
-    /// none for what follows), `"orients"` when it stops it at an angle.
+    /// none for what follows; one that runs where it is written turns the driven
+    /// tool), `"orients"` when it stops it at an angle.
     pub own_spindle: Option<&'c str>,
     /// `actsAtDefinition`: the cycle works where it is defined and is never called.
     pub acts_at_definition: bool,

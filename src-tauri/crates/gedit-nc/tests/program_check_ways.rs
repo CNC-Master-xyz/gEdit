@@ -1,0 +1,1322 @@
+//! Check Program along the ways of a program: a finding that rests on something further up stays
+//! only where a run brings it there (`check_ways.rs`).
+
+use std::path::PathBuf;
+
+use gedit_nc::commands;
+use gedit_nc::json::Json;
+
+const MILL: &str = "fanuc-gcode";
+const LATHE: &str = "fanuc-lathe";
+const KLARTEXT: &str = "heidenhain-klartext";
+const SINUMERIK: &str = "sinumerik-mill";
+const NONE: [&str; 0] = [];
+
+fn load(path: &str) -> Json {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let text = std::fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+    Json::parse(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+/// `line checkId` of the findings of one of `checks` ([`report`]).
+fn found_in(
+    dialect: &str,
+    checks: &[&str],
+    program: &[&str],
+    selection: Option<(usize, usize)>,
+) -> Vec<String> {
+    let answer = report(dialect, program, selection);
+    let rows = answer.get("rows").items().iter();
+    rows.filter_map(|row| {
+        let check = row
+            .get("checkId")
+            .as_str()
+            .filter(|id| checks.contains(id))?;
+        Some(format!("{} {check}", row.get("line").as_int()?))
+    })
+    .collect()
+}
+
+/// The report on the lines `from` to `to` of a program. The lines around a selection are handed over
+/// as the app does.
+fn report(dialect: &str, program: &[&str], selection: Option<(usize, usize)>) -> Json {
+    let effective = load(&format!(
+        "tests/fixtures/resolved/effective/{dialect}/defaults.json"
+    ));
+    let codes = effective.get("codes").as_str().expect("a code database");
+    let codes = load(&format!("tests/fixtures/resolved/codes/{codes}.json"));
+    let list = |lines: &[&str]| Json::Arr(lines.iter().map(|l| Json::from(*l)).collect());
+    let (from, to) = selection.unwrap_or((1, program.len()));
+    let around = match selection {
+        None => r#""scope": "document""#.to_string(),
+        Some(_) => format!(
+            r#""scope": "selection", "precedingLines": {}, "followingLines": {}"#,
+            list(&program[..from - 1]).dump(),
+            list(&program[to..]).dump(),
+        ),
+    };
+    let context = format!(
+        r#"{{"contract": 2, "params": {{}}, "cursor": {{"line": 1, "column": 1}},
+            "document": {{"path": null, "name": "input", "encoding": "utf-8", "hasBom": false,
+                          "lineEnding": "lf", "modified": false, "profile": "{dialect}"}},
+            "input": {{{around}, "startLine": {from}, "endLine": {to}}},
+            "profile": {}, "codes": {}, "machine": {}}}"#,
+        effective.get("profile").dump(),
+        codes.get("codes").dump(),
+        effective.get("machine").dump(),
+    );
+    let context = Json::parse(&context).expect("a context");
+    let lines: Vec<String> = program[from - 1..to]
+        .iter()
+        .map(|l| l.to_string())
+        .collect();
+    let outcome = commands::run("program_checks", &context, &lines).expect("a command");
+    assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
+    Json::parse(&outcome.stdout).expect("a report")
+}
+
+const SPINDLE: [&str; 2] = ["spindleOff", "toolChangeSpindle"];
+
+fn spindle(dialect: &str, program: &[&str]) -> Vec<String> {
+    found_in(dialect, &SPINDLE, program, None)
+}
+
+fn conflicts(dialect: &str, program: &[&str]) -> Vec<String> {
+    found_in(dialect, &["stateConflicts"], program, None)
+}
+
+// -- findings no run comes to (5c-10) ---------------------------------------------
+
+#[test]
+fn a_stop_that_is_jumped_over_stops_nothing() {
+    let program = |jump: &'static str, stop: &'static str| {
+        [
+            "O0001",
+            "M3 S500",
+            "G1 X1. F100.",
+            jump,
+            stop,
+            "N100 G1 X10.",
+            "M30",
+        ]
+    };
+    // No run comes to line 5.
+    assert_eq!(spindle(MILL, &program("GOTO 100", "N50 M5")), NONE);
+    // With a condition one does, and without a jump every run.
+    for jump in ["IF [#1 EQ 1] GOTO 100", "G4 P100", "/GOTO 100"] {
+        assert_eq!(
+            spindle(MILL, &program(jump, "N50 M5")),
+            ["6 spindleOff"],
+            "{jump}"
+        );
+    }
+}
+
+#[test]
+fn a_cut_no_run_comes_to_gives_no_finding() {
+    let program = [
+        "O0001",
+        "M3 S500",
+        "G1 X1. F100.",
+        "GOTO 100",
+        "N50 M5",
+        "G1 X10.",
+        "N100 G0 Z100.",
+        "M30",
+    ];
+    assert_eq!(spindle(MILL, &program), NONE);
+    // A jump to the stop brings a run there.
+    let mut reached = program;
+    reached[2] = "IF [#1 EQ 1] GOTO 50";
+    assert_eq!(spindle(MILL, &reached), ["6 spindleOff"]);
+    // Nobody knows where this one goes.
+    reached[2] = "IF [#1 EQ 1] GOTO #2";
+    assert_eq!(spindle(MILL, &reached), ["6 spindleOff"]);
+}
+
+#[test]
+fn the_finding_goes_to_the_first_cut_a_run_comes_to() {
+    let program = [
+        "O0001",
+        "M3 S500",
+        "G1 X1. F100.",
+        "M5",
+        "GOTO 100",
+        "G1 X10.",
+        "N100 G1 X20.",
+        "M30",
+    ];
+    assert_eq!(spindle(MILL, &program), ["7 spindleOff"]);
+}
+
+#[test]
+fn another_cause_that_reaches_the_block_keeps_the_finding() {
+    let program = [
+        "O0001",
+        "M3 S500",
+        "G1 X1. F100.",
+        "M5",
+        "GOTO 100",
+        "N50 M5",
+        "N100 G1 X20.",
+        "M30",
+    ];
+    let messages = |dialect: &str, checks: &[&str], program: &[&str]| {
+        let answer = report(dialect, program, None);
+        let rows = answer.get("rows").items().iter();
+        let rows = rows.filter(|row| checks.contains(&row.get("checkId").as_str().unwrap_or("")));
+        rows.map(|row| {
+            let message = row.get("message").as_str().unwrap_or("");
+            format!("{} {message}", row.get("line").as_int().unwrap_or(0))
+        })
+        .collect::<Vec<String>>()
+    };
+    assert_eq!(
+        messages(MILL, &SPINDLE, &program),
+        ["7 N100 G1 X20.: a cut while the spindle is stopped (M5 on line 4)"]
+    );
+    // A tool change is another check.
+    let mut change = program;
+    change[3] = "T2 M6";
+    assert_eq!(spindle(MILL, &change), ["7 toolChangeSpindle"]);
+    // The spindle runs where the run comes from.
+    change[3] = "M3";
+    assert_eq!(spindle(MILL, &change), NONE);
+
+    // The start of the program is a cause too, where the program starts the spindle at all.
+    let mut first = [
+        "O0001",
+        "GOTO 100",
+        "N50 M5",
+        "N100 G1 X20. F100.",
+        "M3",
+        "M30",
+    ];
+    assert_eq!(
+        messages(MILL, &SPINDLE, &first),
+        ["4 N100 G1 X20. F100.: a cut before the program starts a spindle"]
+    );
+    first[4] = "G0 X0.";
+    assert_eq!(spindle(MILL, &first), NONE);
+
+    // The same for a state that a code is refused in.
+    let conflict = [
+        "O0001",
+        "G41 D1 G1 X5. F100.",
+        "GOTO 100",
+        "N50 G42 D1",
+        "N100 G31 Z-5. F50.",
+        "M30",
+    ];
+    assert_eq!(
+        messages(MILL, &["stateConflicts"], &conflict),
+        ["5 G31: the control refuses it while radius compensation is on (G41, line 2)"]
+    );
+    // A subprogram is cut into with the spindle its caller stopped.
+    let called = [
+        "O0001",
+        "M3 S500",
+        "M5",
+        "M98 P100",
+        "M30",
+        "O0100",
+        "G1 X10. F100.",
+        "M3",
+        "M99",
+    ];
+    assert_eq!(
+        messages(MILL, &SPINDLE, &called),
+        ["7 G1 X10. F100.: a cut while the spindle is stopped (M5 on line 3)"]
+    );
+}
+
+#[test]
+fn a_subprogram_runs_with_the_spindle_of_its_caller() {
+    let program = |start: &'static str, second: &'static str| {
+        [
+            "O0001",
+            start,
+            "M98 P100",
+            second,
+            "M30",
+            "O0100",
+            "G1 X10. F100.",
+            "M5",
+            "M3 S900",
+            "M99",
+        ]
+    };
+    // The subprogram starts the spindle again, so its first cut was reported.
+    assert_eq!(spindle(MILL, &program("M3 S500", "G0 Z100.")), NONE);
+    assert_eq!(
+        spindle(MILL, &program("G0 X0.", "G0 Z100.")),
+        ["7 spindleOff"]
+    );
+    // One of the two calls is enough.
+    let mut twice = program("G0 X0.", "M3 S500").to_vec();
+    twice.insert(4, "M98 P100");
+    assert_eq!(spindle(MILL, &twice), ["8 spindleOff"]);
+}
+
+#[test]
+fn a_state_that_does_not_reach_the_code_is_no_conflict() {
+    // Refused with the compensation on (`conflicts`).
+    let program = |jump: &'static str| {
+        [
+            "O0001",
+            "G0 X0. Y0.",
+            jump,
+            "N40 G41 D1 G1 X5. F100.",
+            "N100 G31 Z-5. F50.",
+            "M30",
+        ]
+    };
+    let before = conflicts(MILL, &program("G4 P1"));
+    assert_eq!(before.len(), 1, "{before:?}");
+    assert_eq!(conflicts(MILL, &program("IF [#1 EQ 1] GOTO 100")), before);
+    assert_eq!(conflicts(MILL, &program("GOTO 100")), NONE);
+}
+
+#[test]
+fn a_tool_change_behind_a_jumped_over_cycle() {
+    let program = |jump: &'static str| {
+        [
+            "O0001",
+            "M3 S500",
+            "G0 X0. Y0.",
+            jump,
+            "G81 X5. Z-5. R2. F100.",
+            "N100 T2 M6",
+            "M30",
+        ]
+    };
+    let found = |jump| found_in(MILL, &["toolChangeInCycle"], &program(jump), None);
+    assert_eq!(found("G4 P1"), ["6 toolChangeInCycle"]);
+    assert_eq!(found("GOTO 100"), NONE);
+}
+
+#[test]
+fn a_loop_and_a_branch_keep_the_finding() {
+    let program = [
+        "O0001",
+        "M3 S500",
+        "WHILE [#1 LT 5] DO1",
+        "M5",
+        "G1 X10. F100.",
+        "END1",
+        "M30",
+    ];
+    assert_eq!(spindle(MILL, &program), ["5 spindleOff"]);
+    // The stop stands in the other branch.
+    let branch = [
+        "%_N_PART_MPF",
+        "M3 S500",
+        "IF R1==1",
+        "M5",
+        "ELSE",
+        "G1 X10 F100",
+        "ENDIF",
+        "M30",
+    ];
+    assert_eq!(spindle(SINUMERIK, &branch), NONE);
+    let mut behind = branch;
+    behind.swap(5, 6);
+    behind[4] = "G0 Z100";
+    assert_eq!(spindle(SINUMERIK, &behind), ["7 spindleOff"]);
+}
+
+#[test]
+fn a_program_without_a_jump_is_read_as_it_is_written() {
+    // Behind the end nothing runs, but the finding was there before and stays.
+    let program = ["O0001", "M3 S500", "M30", "M5", "G1 X10. F100."];
+    assert_eq!(spindle(MILL, &program), ["5 spindleOff"]);
+}
+
+#[test]
+fn a_selection_asks_the_lines_around_it() {
+    let program = [
+        "O0001",
+        "M3 S500",
+        "GOTO 200",
+        "N50 M5",
+        "G1 X10. F100.",
+        "M30",
+        "N200 G0 X0.",
+        "GOTO 50",
+    ];
+    let of = |program: &[&str]| found_in(MILL, &SPINDLE, program, Some((4, 5)));
+    assert_eq!(of(&program), ["5 spindleOff"]);
+    let mut away = program;
+    away[7] = "M30";
+    assert_eq!(of(&away), NONE);
+}
+
+// -- a call of a program that is not in the file (5c-68) ----------------------------
+
+#[test]
+fn behind_a_program_of_another_file_the_spindle_is_not_known() {
+    for call in ["M98 P100", "M198 P100", "G65 P9010 A1.", "M98 P#1"] {
+        let program = ["O0001", "M3 S500", "M5", call, "G1 X10. F100.", "M30"];
+        assert_eq!(spindle(MILL, &program), NONE, "{call}");
+        let change = ["O0001", "T2 M6", call, "G1 X10. F100.", "M30"];
+        assert_eq!(spindle(MILL, &change), NONE, "{call}");
+        // Where the call is skipped, nobody started the spindle.
+        let skipped = format!("/{call}");
+        let program = ["O0001", "M3 S500", "M5", &skipped, "G1 X10. F100.", "M30"];
+        assert_eq!(spindle(MILL, &program), ["5 spindleOff"], "{call}");
+        // The program stops it again behind the call.
+        let again = ["O0001", "M3 S500", call, "M5", "G1 X10. F100.", "M30"];
+        assert_eq!(spindle(MILL, &again), ["5 spindleOff"], "{call}");
+    }
+    let klartext = [
+        "0 BEGIN PGM T MM",
+        "1 TOOL CALL 5 Z S1000",
+        "2 CALL PGM START",
+        "3 L X+10 F100",
+        "4 END PGM T MM",
+    ];
+    assert_eq!(spindle(KLARTEXT, &klartext), NONE);
+    let sinumerik = ["%_N_PART_MPF", "M5", "START_UP", "G1 X10 F100", "M3", "M30"];
+    assert_eq!(spindle(SINUMERIK, &sinumerik), NONE);
+}
+
+#[test]
+fn a_program_in_the_file_says_what_it_does_with_the_spindle() {
+    let program = |body: &'static str| {
+        [
+            "O0001",
+            "T2 M6",
+            "M98 P100",
+            "G1 X10. F100.",
+            "M30",
+            "O0100",
+            body,
+            "M99",
+        ]
+    };
+    assert_eq!(spindle(MILL, &program("M3 S500")), NONE);
+    assert_eq!(spindle(MILL, &program("G0 Z100.")), ["4 toolChangeSpindle"]);
+    // `/` may leave the start out.
+    assert_eq!(spindle(MILL, &program("/M3 S500")), ["4 toolChangeSpindle"]);
+    let klartext = |body: &'static str| {
+        [
+            "0 BEGIN PGM T MM",
+            "1 TOOL CALL 5 Z S1000",
+            "2 CALL LBL 1",
+            "3 L X+10 F100",
+            "4 M30",
+            "5 LBL 1",
+            body,
+            "7 LBL 0",
+            "8 END PGM T MM",
+        ]
+    };
+    assert_eq!(spindle(KLARTEXT, &klartext("6 L Z+10 FMAX M3")), NONE);
+    assert_eq!(
+        spindle(KLARTEXT, &klartext("6 L Z+10 FMAX")),
+        ["4 toolChangeSpindle"]
+    );
+}
+
+#[test]
+fn what_one_call_brings_does_not_come_back_to_another() {
+    // Both ways call O100: the one with the stop comes back to line 6, the other to line 8.
+    let program = [
+        "O0001",
+        "M3 S500",
+        "IF [#1 EQ 1] GOTO 50",
+        "M5",
+        "M98 P100",
+        "GOTO 90",
+        "N50 M98 P100",
+        "G1 X10. F100.",
+        "N90 M30",
+        "O0100",
+        "G0 X0.",
+        "M99",
+    ];
+    assert_eq!(spindle(MILL, &program), NONE);
+    // A jump from the first way into the second one.
+    let mut joined = program;
+    joined[5] = "GOTO 50";
+    assert_eq!(spindle(MILL, &joined), ["8 spindleOff"]);
+}
+
+#[test]
+fn a_repeated_part_is_no_program_of_another_file() {
+    let program = [
+        "0 BEGIN PGM T MM",
+        "1 TOOL CALL 5 Z S1000",
+        "2 LBL 1",
+        "3 L Z+10 FMAX",
+        "4 CALL LBL 1 REP 2",
+        "5 L X+10 F100",
+        "6 END PGM T MM",
+    ];
+    assert_eq!(spindle(KLARTEXT, &program), ["6 toolChangeSpindle"]);
+}
+
+#[test]
+fn the_cancelled_offset_and_the_speed_limit_behind_a_call() {
+    let cut = |call: &'static str| {
+        [
+            "O0001",
+            "T0101",
+            "M3 S500",
+            "T0100",
+            call,
+            "G1 X10. F0.2",
+            "M30",
+        ]
+    };
+    let offset = |call| found_in(LATHE, &["offsetCancelCut"], &cut(call), None);
+    assert_eq!(offset("G0 X50."), ["6 offsetCancelCut"]);
+    assert_eq!(offset("M98 P100"), NONE);
+
+    let speed = |call: &'static str| ["O0001", "T0101", call, "G96 S200 M3", "M30"];
+    let limit = |call| found_in(LATHE, &["cssClamp"], &speed(call), None);
+    assert_eq!(limit("G0 X50."), ["4 cssClamp"]);
+    assert_eq!(limit("M98 P100"), NONE);
+}
+
+#[test]
+fn the_compensation_stays_as_the_program_wrote_it_behind_a_call() {
+    let program = [
+        "O0001",
+        "G41 D1 G1 X5. F100.",
+        "M98 P100",
+        "G31 Z-5. F50.",
+        "M30",
+    ];
+    assert_eq!(conflicts(MILL, &program), ["4 stateConflicts"]);
+}
+
+// -- in doubt the finding stays -----------------------------------------------------
+
+/// The words the control has itself run no program, so nothing behind them is unknown.
+#[test]
+fn a_word_of_the_control_is_no_call() {
+    let blank = [
+        "%_N_WELLE_MPF",
+        r#"WORKPIECE(,,,"CYLINDER",192,0,-120,-90,50)"#,
+        "G18 G54 G71 G90 G95",
+        "T1 D1",
+        "G96 S200 M4",
+        "G0 X52 Z0",
+        "G1 X-1.6 F0.2",
+        "G0 X100 Z100",
+        "M5",
+        "M30",
+    ];
+    let clamp = |program: &[&str]| found_in("sinumerik", &["cssClamp"], program, None);
+    assert_eq!(clamp(&blank), ["5 cssClamp"]);
+    let group = [
+        "%_N_TASCHE_MPF",
+        r#"T="FRAESER" M6"#,
+        r#"GROUP_BEGIN(0,"TASCHE",0,0)"#,
+        "S3000",
+        "G0 X0 Y0 Z5",
+        "G1 Z-5 F200",
+        "GROUP_END(0,0)",
+        "G0 Z100",
+        "S3000 M3",
+        "M30",
+    ];
+    assert_eq!(spindle(SINUMERIK, &group), ["6 toolChangeSpindle"]);
+    let behind = |word: &str| {
+        let program = [
+            "M6 T1",
+            "S1000 M3",
+            "G1 X1 F100",
+            "M5",
+            word,
+            "G1 X20 F100",
+            "M30",
+        ];
+        spindle(SINUMERIK, &program)
+    };
+    for word in [
+        "SPCON",
+        "FGROUP(X,Y)",
+        "GETD(X)",
+        "PRESETON(X,0)",
+        "WHEN $AA_IM[X]>5 DO DELDTG",
+        "SETINT(1) PRIO=1 SUB1",
+        "G64 ADIS=1",
+        "TANGON(C,0)",
+        "UPATH",
+        "CYCLE9999(1)",
+        "MCALL CYCLE81(1,2,3)",
+        "MACHINE_A=1",
+        "EXTERN SUB1(REAL)",
+    ] {
+        assert!(behind(word).contains(&"6 spindleOff".to_string()), "{word}");
+    }
+    for call in [
+        "SPINDELEIN",
+        "SPINDELEIN P2",
+        "SUB1(1,2)",
+        "L10",
+        "L100 P2",
+        r#"CALL "SUB""#,
+        "PCALL SUB(1)",
+        r#"EXTCALL "A""#,
+        "MCALL SUB1",
+        // A label in front changes nothing.
+        "MARK1: SPINDELEIN",
+        "MARK1: L100",
+        "N50 MARK1: SUB1(1,2)",
+    ] {
+        assert_eq!(behind(call), NONE, "{call}");
+    }
+}
+
+/// A `%` in a text runs no program.
+#[test]
+fn a_percent_sign_in_a_text_is_no_call() {
+    for (text, found) in [
+        (r##"#MSG ["LOAD 100%"]"##, vec!["7 spindleOff"]),
+        (r##"#WRITE ["X %D",P1]"##, vec!["7 spindleOff"]),
+        ("L BOHRUNG", vec![]),
+    ] {
+        let program = [
+            "%TEIL",
+            "T1 M6",
+            "S1000 M3",
+            "G1 X1 F100",
+            "M5",
+            text,
+            "G1 X20 F100",
+            "M30",
+        ];
+        assert_eq!(spindle("fagor-8065", &program), found, "{text}");
+    }
+}
+
+/// Fagor 8065: a spindle with a name (`M3.S1`) is followed over a call like the plain one.
+#[test]
+fn a_named_spindle_is_not_known_behind_a_program_of_another_file() {
+    let cut = |blocks: &[&'static str]| {
+        let mut program = vec!["%TEIL", "S1=1000 M3.S1", "G1 X1 F100"];
+        program.extend(blocks);
+        program.extend(["G1 X20 F100", "M30"]);
+        spindle("fagor-8065", &program)
+    };
+    assert_eq!(cut(&["M5.S1"]), ["5 spindleOff"]);
+    assert_eq!(cut(&["M5.S1", "L BOHRUNG"]), NONE);
+    // The other program may have started another spindle, and this stops only one.
+    assert_eq!(cut(&["L BOHRUNG", "M5.S1"]), NONE);
+    // The other spindle still turns.
+    assert_eq!(cut(&["S2=500 M3.S2", "M5.S1"]), NONE);
+    assert_eq!(cut(&["S2=500 M3.S2", "M5.S1", "M5.S2"]), ["7 spindleOff"]);
+}
+
+/// A check that reports once names the first block a run comes to.
+#[test]
+fn a_check_that_reports_once_looks_at_the_later_blocks() {
+    let clamp = [
+        "O1000 (WELLE)",
+        "(OP 10 FERTIG, NUR OP 20)",
+        "GOTO 200",
+        "N100 T0101 (OP 10)",
+        "G96 S200 M3",
+        "G0 X52. Z2.",
+        "G1 Z-50. F0.2",
+        "G0 X100. Z100. M5",
+        "N200 T0202 (OP 20)",
+        "G96 S250 M3",
+        "G0 X52. Z2.",
+        "G1 X-1. F0.15",
+        "G0 X100. Z100. M5",
+        "M30",
+    ];
+    assert_eq!(
+        found_in(LATHE, &["cssClamp"], &clamp, None),
+        ["10 cssClamp"]
+    );
+    let answer = report(LATHE, &clamp, None).dump();
+    assert!(
+        answer.contains("G96: constant surface speed with no"),
+        "{answer}"
+    );
+    let thread = [
+        "O1000",
+        "G50 S2000",
+        "GOTO 200",
+        "N100 T0101",
+        "G96 S200 M3",
+        "G0 X52. Z2.",
+        "G76 P010060 Q100 R0.1",
+        "G0 X100. Z100.",
+        "N200 T0202",
+        "G96 S250 M3",
+        "G0 X52. Z2.",
+        "G0 Z3.",
+        "G76 P010060 Q100 R0.1",
+        "G0 X100. Z100. M5",
+        "M30",
+    ];
+    let found = found_in(LATHE, &["threadUnderCss"], &thread, None);
+    assert_eq!(found, ["13 threadUnderCss"]);
+    // The clamp that is written above the later one can be jumped over too.
+    let behind = [
+        "O1000",
+        "GOTO 10",
+        "G96 S200 M3",
+        "G50 S2000",
+        "N10 G96 S200 M3",
+        "M30",
+    ];
+    let found = found_in(LATHE, &["cssClamp"], &behind, None);
+    assert_eq!(found, ["5 cssClamp"]);
+    let behind = [
+        "O1000",
+        "G50 S2000",
+        "G96 S200 M3",
+        "GOTO 10",
+        "G92 X20. Z-10. F1.5",
+        "G97 S500 M3",
+        "N10 G92 X20. Z-10. F1.5",
+        "M30",
+    ];
+    let found = found_in(LATHE, &["threadUnderCss"], &behind, None);
+    assert_eq!(found, ["7 threadUnderCss"]);
+    // A loop comes back to a block above the finding, and another program of the file may start
+    // with no clamp although the one above it has one.
+    let behind = [
+        "O1000",
+        "N10 G92 X20. Z-10. F1.5",
+        "G96 S200 M3",
+        "GOTO 10",
+        "G96 S200 M3",
+        "G92 X20. Z-10. F1.5",
+        "M30",
+    ];
+    let found = found_in(LATHE, &["threadUnderCss"], &behind, None);
+    assert_eq!(found, ["2 threadUnderCss"]);
+    let behind = [
+        "O1000",
+        "M30",
+        "G96 S200 M3",
+        "M30",
+        "O2000",
+        "G50 S2000",
+        "M99",
+        "O3000",
+        "G96 S200 M3",
+        "M99",
+    ];
+    let found = found_in(LATHE, &["cssClamp"], &behind, None);
+    assert_eq!(found, ["9 cssClamp"]);
+    // Which move leaves the tapping is another one on every way: the finding stays as written.
+    let tap = [
+        "S500 M3",
+        "G331 Z-10 K1",
+        "G332 Z5 K1",
+        "GOTOF A1",
+        "G1 X5 F100",
+        "A1: G1 X10",
+        "M30",
+    ];
+    let found = found_in(SINUMERIK, &["speedAfterTapping"], &tap, None);
+    assert_eq!(found, ["5 speedAfterTapping"]);
+    // Without a tapping move a run comes to, it goes.
+    let mut dead = tap;
+    dead[0] = "GOTOF A1";
+    assert_eq!(
+        found_in(SINUMERIK, &["speedAfterTapping"], &dead, None),
+        NONE
+    );
+}
+
+/// Behind an end inside a branch nobody reads, the program goes on.
+#[test]
+fn a_program_with_a_branch_that_is_not_read_is_judged_as_written() {
+    let fagor = [
+        "%TEIL",
+        "T1 M6",
+        "S1000 M3",
+        "G1 X1 F100",
+        "L BOHRUNG",
+        "$IF [P1 EQ 1]",
+        "M30",
+        "$ENDIF",
+        "S1000 M3",
+        "G1 X10 F100",
+        "M5",
+        "G1 X20 F100",
+        "M30",
+    ];
+    assert_eq!(spindle("fagor-8065", &fagor), ["12 spindleOff"]);
+    let mut jump = fagor;
+    (jump[5], jump[7]) = ("$IF [P1 EQ 1] $GOTO N100", "N100:");
+    assert_eq!(spindle("fagor-8065", &jump), ["12 spindleOff"]);
+
+    let then = [
+        "O0001",
+        "T1 M6",
+        "G43 H1",
+        "S1000 M3",
+        "IF [#1 EQ 1] THEN",
+        "#2=5",
+        "GOTO 100",
+        "ELSE",
+        "#2=6",
+        "ENDIF",
+        "G41 D1",
+        "G1 X5. F100.",
+        "G31 X10. F10",
+        "G40",
+        "N100 M30",
+    ];
+    assert_eq!(conflicts(MILL, &then), ["13 stateConflicts"]);
+
+    let label = [
+        "O0001",
+        "T1 M6",
+        "S1000 M3",
+        "WHILE [#1 LT 5] DO1",
+        "#1=#1+1",
+        "END1",
+        "LGOTO[NACH]",
+        "M30",
+        "LBL[NACH]",
+        "M5",
+        "G1 X20. F100.",
+        "M30",
+    ];
+    assert_eq!(spindle(MILL, &label), ["11 spindleOff"]);
+}
+
+/// Fagor: what a part leaves in force that `LL` or `#CALL` runs is not read, also where another call
+/// in the file is.
+#[test]
+fn a_called_part_of_a_fagor_is_judged_as_written() {
+    for call in ["LL BOHREN", "#CALL BOHREN", "#PCALL BOHREN"] {
+        let program = [
+            "%L BOHREN",
+            "G99 G81 Z5 I-10",
+            "X10 Y10",
+            "#RET",
+            "%TEIL",
+            "T1 M6",
+            "S1000 M3",
+            call,
+            "T2 M6",
+            "S1000 M3",
+            "G80",
+            "L KONTUR",
+            "M30",
+        ];
+        let found = found_in("fagor-8065", &["toolChangeInCycle"], &program, None);
+        assert!(
+            found.contains(&"9 toolChangeInCycle".to_string()),
+            "{call}: {found:?}"
+        );
+    }
+}
+
+/// `CALL BLOCK` without a program runs a part of this one (840D sl NC programming, SW 4.94,
+/// p. 531-532). With the labels in variables nobody knows which.
+#[test]
+fn a_called_part_with_its_labels_in_variables_is_judged_as_written() {
+    let program = |call: &'static str| {
+        [
+            "DEF STRING[20] STARTLABEL, ENDLABEL",
+            "G97 S1000 M3",
+            "G1 X1 F100",
+            "STARTLABEL=\"LABEL_1\" ENDLABEL=\"LABEL_2\"",
+            call,
+            "M30",
+            "LABEL_1: G0 X5",
+            "M5",
+            "G1 X20 F100",
+            "S1000 M3",
+            "LABEL_2: G0 X7",
+            "M30",
+        ]
+    };
+    for call in [
+        "CALL BLOCK STARTLABEL TO ENDLABEL",
+        "CALL BLOCK LABEL_1 TO LABEL_2",
+    ] {
+        assert_eq!(
+            spindle(SINUMERIK, &program(call)),
+            ["9 spindleOff"],
+            "{call}"
+        );
+    }
+    let behind = |call: &'static str| ["M5", call, "G1 X5 F100", "S1000 M3", "M30"];
+    let part = behind("CALL BLOCK STARTLABEL TO ENDLABEL");
+    assert_eq!(spindle(SINUMERIK, &part), ["3 spindleOff"]);
+    // The part of another program.
+    let other = behind("CALL \"KONTUR\" BLOCK LABEL_1 TO LABEL_2");
+    assert_eq!(spindle(SINUMERIK, &other), NONE);
+}
+
+/// `Q` (Mazak: `H`) starts the called program at a block (30i-B, B-64484EN, p. 332-333).
+#[test]
+fn a_call_with_half_a_target_is_judged_as_written() {
+    let program = |call: &'static str| {
+        [
+            "O1",
+            "S1000 M3",
+            "G3 X10. R5. F100.",
+            "#1=100",
+            call,
+            "M30",
+            "O2",
+            "G0 X1.",
+            "M99",
+            "N100 M5",
+            "G1 X20. F100.",
+            "S1000 M3",
+            "M99",
+        ]
+    };
+    for (dialect, call) in [
+        (MILL, "M98 P2 Q#1"),
+        (MILL, "M98 P#1 Q100"),
+        (MILL, "M98 P2 Q100"),
+        ("mazak", "M98 P2 H#1"),
+        ("mazak", "M98 P2 H100"),
+    ] {
+        assert_eq!(
+            spindle(dialect, &program(call)),
+            ["11 spindleOff"],
+            "{dialect} {call}"
+        );
+    }
+    // No run comes to the block without the `Q`.
+    assert_eq!(spindle(MILL, &program("M98 P2")), NONE);
+}
+
+/// `WHILE [..] DO1` ... `END1` of an Okuma (OSP-P300, LG32-164-R30, p. 655-660).
+#[test]
+fn an_okuma_loop_is_judged_as_written() {
+    for dialect in ["okuma-osp", "okuma-osp-mill"] {
+        let program = [
+            "S1000 M3",
+            "G1 X10 F0.2",
+            "M5",
+            "WHILE [V1 LT 5] DO1",
+            "GOTO N90",
+            "END1",
+            "G1 X20 F0.2",
+            "N90 M02",
+        ];
+        assert_eq!(spindle(dialect, &program), ["7 spindleOff"], "{dialect}");
+    }
+}
+
+/// `L3` and `L3,0` run the part once, `L3,1` twice: only then the `M05` behind the cut of the part
+/// comes to that cut again.
+#[test]
+fn a_part_that_runs_once_is_not_entered_with_what_it_left() {
+    let of = |call: &str| {
+        let program = [
+            "%T G71 *",
+            "T1 G17 S1000 *",
+            "M03 *",
+            "L2,0 *",
+            call,
+            "M30 *",
+            "G98 L2 *",
+            "G01 X+9 F100 *",
+            "M05 *",
+            "%WECHSEL *",
+            "G01 X+10 F100 *",
+            "G98 L0 *",
+            "G98 L3 *",
+            "G01 X+13 F100 *",
+            "M05 *",
+            "G98 L0 *",
+            "N99999999 %T G71 *",
+        ];
+        spindle("heidenhain-iso", &program)
+    };
+    assert_eq!(of("L3,0 *"), NONE);
+    assert_eq!(of("L3 *"), NONE);
+    assert_eq!(of("L3,1 *"), ["14 spindleOff"]);
+    assert_eq!(of("L3,Q1 *"), ["14 spindleOff"]);
+}
+
+/// `RETB` and a target put together in the block lead to a block of the caller nobody reads here.
+#[test]
+fn a_return_to_a_block_that_is_not_read_keeps_the_finding() {
+    for back in [
+        "RET(\"ZIEL1\")",
+        "RETB(\"ZIEL1\")",
+        "RET(\"ZIEL\"<<R1)",
+        "RET(\"ZIEL\" << R1)",
+    ] {
+        let program = [
+            "%_N_A_MPF",
+            "S1000 M3",
+            "SUB1",
+            "G0 X3",
+            "M30",
+            "ZIEL1: M5",
+            "G1 X20 F100",
+            "M30",
+            "%_N_SUB1_SPF",
+            "G0 X1",
+            back,
+        ];
+        assert_eq!(spindle(SINUMERIK, &program), ["7 spindleOff"], "{back}");
+    }
+}
+
+/// A program nothing else comes to runs when it is chosen.
+#[test]
+fn a_program_that_only_calls_itself_is_a_start_too() {
+    let work = [
+        "%_N_TEIL_SPF",
+        ";$PATH=/_N_WKS_DIR/_N_TEIL_WPD",
+        "G91 G1 X5 F100",
+        "G90",
+        "M17",
+        "%_N_TEIL_MPF",
+        ";$PATH=/_N_WKS_DIR/_N_TEIL_WPD",
+        "T1 M6",
+        "S1000 M3",
+        "G1 X1 F100",
+        "M5",
+        "G1 X20 F100",
+        "S1000 M3",
+        "TEIL",
+        "G0 Z100",
+        "M30",
+    ];
+    assert_eq!(spindle(SINUMERIK, &work), ["12 spindleOff"]);
+    let itself = [
+        "O0001",
+        "G0 X0.",
+        "M30",
+        "O0002",
+        "T1 M6",
+        "S1000 M3",
+        "G1 X1. F100.",
+        "M5",
+        "G1 X20. F100.",
+        "S1000 M3",
+        "M98 P2",
+        "M30",
+    ];
+    assert_eq!(spindle(MILL, &itself), ["9 spindleOff"]);
+    // Called from a block no run comes to.
+    let dead = [
+        "O0001",
+        "GOTO 100",
+        "M98 P2",
+        "N100 M30",
+        "O0002",
+        "T1 M6",
+        "S1000 M3",
+        "G1 X1. F100.",
+        "M5",
+        "G1 X20. F100.",
+        "S1000 M3",
+        "M99",
+    ];
+    assert_eq!(spindle(MILL, &dead), ["10 spindleOff"]);
+}
+
+/// `M98 P#1` may run the next program with the spindle on. That one may be a program of its own too.
+#[test]
+fn a_program_only_an_unknown_call_can_run_is_a_start_too() {
+    let program = |calls: &[&'static str], first_end: &[&'static str], end: &'static str| {
+        let mut out = vec!["O0001", "G97 S1000 M3", "G1 X10. F100."];
+        out.extend(calls);
+        out.extend(first_end);
+        let cut = out.len() + 2;
+        out.extend(["O0002", "G1 X20. F100.", "S1000 M3", "G1 X30.", end]);
+        (out, format!("{cut} spindleOff"))
+    };
+    for dialect in [MILL, LATHE] {
+        for end in ["M30", "M99"] {
+            // The first program may have no end: then it leads into the second one.
+            for first_end in [vec!["M5", "M30"], vec!["M30"], vec!["M99"], vec![]] {
+                for call in ["M98 P#1", "M98 P500"] {
+                    let (lines, cut) = program(&[call], &first_end, end);
+                    assert_eq!(spindle(dialect, &lines), [cut], "{dialect} {lines:?}");
+                }
+            }
+        }
+        // A call that names the program runs it with the spindle on.
+        for calls in [
+            vec!["M98 P2"],
+            vec!["M98 P2", "M98 P#1"],
+            vec!["M98 P#1", "S1000 M3", "M98 P2"],
+        ] {
+            let (lines, _) = program(&calls, &["M30"], "M99");
+            assert_eq!(spindle(dialect, &lines), NONE, "{dialect} {lines:?}");
+        }
+    }
+}
+
+/// `G27` under a length offset goes to another place (B-64694EN, p. 145). The finding names the `G43`
+/// a run comes from.
+#[test]
+fn the_place_a_reference_check_goes_to_names_the_offset_of_its_way() {
+    let program = [
+        "O0001",
+        "G43 H1 Z50.",
+        "GOTO 10",
+        "G43 H2 Z50.",
+        "N10 G27 Z0.",
+        "G49",
+        "M30",
+    ];
+    let answer = report(MILL, &program, None);
+    let rows = answer.get("rows").items().iter();
+    let said = rows.filter(|row| row.get("checkId").as_str() == Some("stateConflicts"));
+    let said: Vec<&str> = said.filter_map(|row| row.get("message").as_str()).collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("a tool length offset is on (G43, line 2), and the control adds it"),
+        "{said:?}"
+    );
+}
+
+/// Another line that opens the same frame keeps the finding.
+#[test]
+fn a_frame_from_another_line_keeps_the_finding() {
+    let mirror = [
+        "O0001",
+        "T1 M6",
+        "IF [#1 EQ 1] GOTO 10",
+        "G51.1 X0",
+        "GOTO 20",
+        "N10 G51.1 Y0",
+        "GOTO 30",
+        "N20 G68.2 X0 Y0 Z0 I0 J0 K0",
+        "N30 M30",
+    ];
+    assert_eq!(conflicts(MILL, &mirror), ["8 stateConflicts"]);
+    let answer = report(MILL, &mirror, None).dump();
+    assert!(
+        answer.contains("the frame of G51.1 (line 4) is open"),
+        "{answer}"
+    );
+    let turned = [
+        "O0001",
+        "T1 M6",
+        "G17",
+        "G68 X0. Y0. R30.",
+        "GOTO 20",
+        "G68 X0. Y0. R60.",
+        "N20 G43.4 H1",
+        "M30",
+    ];
+    assert_eq!(conflicts(MILL, &turned), ["7 stateConflicts"]);
+    // With the only one jumped over there is none.
+    let mut none = turned;
+    none[3] = "G0 X0. Y0.";
+    assert_eq!(conflicts(MILL, &none), NONE);
+}
+
+/// More stops than are followed: the finding stays as it was written.
+#[test]
+fn a_cause_that_is_not_followed_keeps_the_finding() {
+    let mut program: Vec<String> = vec!["O0001".to_string()];
+    for tool in 1..=600 {
+        program.push(format!("T{} M6", tool % 90 + 1));
+        program.extend(["S1000 M3", "G1 X1. F100.", "M5"].map(str::to_string));
+    }
+    let end = ["M5", "GOTO 10", "T95 M6", "N10 G1 X20. F100.", "M30"];
+    program.extend(end.map(str::to_string));
+    let program: Vec<&str> = program.iter().map(String::as_str).collect();
+    assert_eq!(spindle(MILL, &program), ["2405 toolChangeSpindle"]);
+}
+
+/// A tool change on a Brother leaves the turning spindle as it is.
+#[test]
+fn a_tool_change_in_a_called_part_ends_no_stop() {
+    let program = [
+        "O0001",
+        "T1 M6",
+        "S1000 M3",
+        "G1 X1. F100",
+        "M5",
+        "M98 H903",
+        "G1 X4. F100",
+        "S1000 M3",
+        "G1 X5.",
+        "G0 Z100.",
+        "M30",
+        "N903",
+        "T22 M6",
+        "M99",
+    ];
+    assert_eq!(spindle("brother", &program), ["7 spindleOff"]);
+}
+
+/// So does an `M5` in it, behind the end of another program.
+#[test]
+fn a_stop_in_a_called_part_is_a_cause() {
+    let program = [
+        "O0001",
+        "S1000 M3",
+        "G1 X1. F100",
+        "T5 M6",
+        "M98 P2",
+        "G1 X8. F100",
+        "M30",
+        "O0002",
+        "S1000 M3",
+        "IF [#1 EQ 1] GOTO 30",
+        "M99",
+        "N30 M5",
+        "M99",
+    ];
+    assert_eq!(spindle("brother", &program), ["6 spindleOff"]);
+    assert_eq!(spindle(MILL, &program), ["6 spindleOff"]);
+}
+
+/// The second time a called program starts with what it left the first time.
+#[test]
+fn a_repeated_call_starts_with_what_it_left() {
+    let check = |call: &'static str| {
+        let program = [
+            "%_N_TEIL_MPF",
+            "S1000 M3",
+            call,
+            "M30",
+            "MCALL CYCLE81(5,0,2,-11)",
+            "M30",
+            "%_N_LOCH_SPF",
+            "T14 M6",
+            "MCALL CYCLE81(5,0,2,-16)",
+            "M17",
+        ];
+        found_in(SINUMERIK, &["toolChangeInCycle"], &program, None)
+    };
+    assert_eq!(check("LOCH P3"), ["8 toolChangeInCycle"]);
+    assert_eq!(check("LOCH"), NONE);
+}
+
+/// What names a program runs none yet, and a label is always one of this program.
+#[test]
+fn a_klartext_program_runs_where_it_is_called() {
+    let stopped = |call: &'static str| {
+        let program = [
+            "0 BEGIN PGM A MM",
+            "1 TOOL CALL 1 Z S1000",
+            "2 M3",
+            "3 L X+1 F100",
+            "4 M5",
+            call,
+            "6 L X+20 F100",
+            "7 M30",
+            "8 LBL 1",
+            "9 L Z+50 FMAX",
+            "10 LBL 0",
+            "11 END PGM A MM",
+        ];
+        spindle(KLARTEXT, &program)
+    };
+    assert_eq!(stopped(r#"5 SEL PGM "TNC:\WORK\B.H""#), ["7 spindleOff"]);
+    assert_eq!(stopped("5 CALL LBL Q5"), ["7 spindleOff"]);
+    assert_eq!(stopped("5 CALL SELECTED PGM"), NONE);
+    assert_eq!(stopped(r#"5 CALL PGM "TNC:\WORK\B.H""#), NONE);
+    // DIN/ISO: `%:PGM:` selects, `%<>%` runs.
+    let iso = |call: &'static str| {
+        let program = [
+            "%A G71 *",
+            "N10 T1 G17 S1000 *",
+            "N20 M3 *",
+            "N30 G01 X+1 F100 *",
+            "N40 M5 *",
+            call,
+            "N60 G01 X+20 F100 *",
+            "N70 M30 *",
+            "N80 G98 L1 *",
+            "N90 G00 Z+50 *",
+            "N95 G98 L0 *",
+            "N99 %A G71 *",
+        ];
+        spindle("heidenhain-iso", &program)
+    };
+    assert_eq!(iso(r#"N50 %:PGM: "TNC:\B.I" *"#), ["7 spindleOff"]);
+    assert_eq!(iso("N50 %<>% *"), NONE);
+    assert_eq!(iso("N50 L Q5 *"), ["7 spindleOff"]);
+}
+
+/// The modal call is in force behind a program of another file, wherever the tool change stands.
+#[test]
+fn a_modal_call_stays_in_force_behind_a_program_of_another_file() {
+    let check = |program: &[&str]| found_in(SINUMERIK, &["toolChangeInCycle"], program, None);
+    let below = [
+        "%_N_TEIL_MPF",
+        "T1 M6",
+        "S1000 M3",
+        "G1 X1 F100",
+        "MCALL CYCLE81(10,0,2,-20)",
+        "LOCHBILD",
+        "WERKZEUG2",
+        "M30",
+        "%_N_WERKZEUG2_SPF",
+        "T2 M6",
+        "M17",
+    ];
+    assert_eq!(check(&below), ["10 toolChangeInCycle"]);
+    let mut here = below;
+    here[6] = "T2 M6";
+    here[9] = "G0 Z100";
+    assert_eq!(check(&here), ["7 toolChangeInCycle"]);
+}
+
+/// Findings that go again leave the place to the ones that stay.
+#[test]
+fn a_finding_that_goes_takes_no_place_in_the_list() {
+    let mut program = vec!["O0001", "T1 M6", "S1000 M3", "G1 X1. F100.", "GOTO 10"];
+    for _ in 0..10_050 {
+        program.extend(["G41 D1", "G31 X10. F10", "G40"]);
+    }
+    let first = program.len() as i64;
+    program.extend(["N10 G41 D1", "G31 X10. F10", "G40", "M30"]);
+    let found = conflicts(MILL, &program);
+    assert_eq!(found, [format!("{} stateConflicts", first + 2)]);
+}
+
+/// A definition the code data does not describe replaces the cycle before it where a run comes to
+/// it, and one nobody knows says nothing.
+#[test]
+fn a_cycle_without_data_replaces_the_one_before_it() {
+    let program = |jump: &'static str, definition: &'static str, call: &'static str| {
+        [
+            "0 BEGIN PGM A MM",
+            "1 TOOL CALL 1 Z S1000",
+            "2 M3",
+            "3 L X+1 F100",
+            "4 M5",
+            // It starts the spindle itself.
+            "5 CYCL DEF 207 RIGID TAPPING NEW ~ Q200=+2 ~ Q201=-20 ~ Q239=+1",
+            jump,
+            definition,
+            "8 LBL 1",
+            call,
+            "10 M30",
+            "11 END PGM A MM",
+        ]
+    };
+    let turning = "7 CYCL DEF 272 OCM ROUGHING ~ Q202=+1";
+    for jump in ["6 FN 9: IF +Q1 EQU +0 GOTO LBL 1", "6 L Z+100 FMAX"] {
+        let calls = |definition| spindle(KLARTEXT, &program(jump, definition, "9 CYCL CALL"));
+        assert_eq!(calls(turning), ["10 spindleOff"], "{jump}");
+        assert_eq!(calls("7 CYCL DEF 892 CHECK IMBALANCE"), NONE, "{jump}");
+        assert_eq!(calls("7 L Z+99 FMAX"), NONE, "{jump}");
+    }
+    // With no cycle before it, 272 defines one, and a jump over it does not.
+    let undefined = |jump: &'static str, definition: &'static str| {
+        let mut program = program(jump, definition, "9 CYCL CALL M3");
+        program[5] = "5 L Z+98 FMAX";
+        found_in(KLARTEXT, &["cycleUndefined"], &program, None)
+    };
+    assert_eq!(undefined("6 L Z+100 FMAX", turning), NONE);
+    assert_eq!(
+        undefined("6 L Z+100 FMAX", "7 L Z+99 FMAX"),
+        ["10 cycleUndefined"]
+    );
+}

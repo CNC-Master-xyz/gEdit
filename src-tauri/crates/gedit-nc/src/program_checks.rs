@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::channels;
+use crate::check_ways::{self, Cause, Once, Rests, State, Trace, Verdict};
 use crate::code_entry::{CodeEntries, CodeEntry, OffsetInUse, WordConflict};
 use crate::cycles;
 use crate::data_entry::{DataEntry, Place};
@@ -124,6 +125,15 @@ const BRACKETS: usize = 31;
 const LOWER_CASE: usize = 32;
 const CHARACTERS: usize = 33;
 const STOPS: usize = 34;
+
+/// The place of a severity in the counts, and the most findings of it.
+fn budget_of(severity: &str) -> (usize, usize) {
+    match severity {
+        "info" => (0, MAX_ROWS),
+        "warning" => (1, 2 * MAX_ROWS),
+        _ => (2, 2 * MAX_ROWS),
+    }
+}
 
 /// How the finding on a condition that holds begins.
 const REFUSED_WHILE: &str = "the control refuses it while ";
@@ -808,7 +818,7 @@ struct Run<'a> {
     /// The program has an end that ends it (`M30`), so nothing calls it.
     main_program: bool,
     /// The cuts without a spindle where the turning spindle may run: kept for a main program.
-    turning_rows: Vec<(usize, i64, String)>,
+    turning_rows: Vec<(usize, i64, String, usize)>,
     /// The work offset the program wrote last: its code, and the number written with it
     /// (`G54.1 P2`). `None` where it is not known.
     offset_in_use: Option<(String, Option<String>)>,
@@ -827,6 +837,9 @@ struct Run<'a> {
     zero_speed: Option<(String, i64)>,
     clamp_reported: bool,
     css_thread_reported: bool,
+    /// The findings of these two checks, which later blocks are true for as well.
+    clamp_once: Once,
+    css_thread_once: Once,
     defined_seen: bool,
     defined_known: bool,
     /// What the cycle defined last does with the spindle at its call (a TNC); `None` before one.
@@ -836,7 +849,7 @@ struct Run<'a> {
     pass_live: Option<(String, i64)>,
     system_c_reported: bool,
     iso_reported: bool,
-    never_rows: Vec<(i64, String)>,
+    never_rows: Vec<(i64, String, usize)>,
     work_range: Vec<(String, WorkRange)>,
     /// The line whose `M128` or `FUNCTION TCPM` is on for certain ([`check_tool_under_tcp`]).
     tcp_sure: Option<i64>,
@@ -845,6 +858,20 @@ struct Run<'a> {
     /// What the program runs that does not stand where it runs (Fagor), and the number of the
     /// first line it was read from.
     unseen: Option<(Rc<Unseen>, i64)>,
+
+    // -- the ways of the program --
+    /// What the findings rest on that need a run to come to them.
+    trace: Trace,
+    /// The codes and the groups of frames that `conflicts` of the code database names, as `code:G68`
+    /// and `frame:mirror`.
+    places: HashSet<String>,
+    /// The finding for the spindle stop in force, and the one for the cancelled offset.
+    stop_gate: Option<usize>,
+    /// The first finding of the program being read, among those of `trace`.
+    program_gates: usize,
+    cancel_gate: Option<usize>,
+    /// The line that switched the constant surface speed on.
+    surface_from: Option<i64>,
 }
 
 /// What makes the state of `M128` uncertain in a TNC program, on the masked line.
@@ -1185,6 +1212,8 @@ impl<'a> Run<'a> {
             zero_speed: None,
             clamp_reported: false,
             css_thread_reported: false,
+            clamp_once: Once::default(),
+            css_thread_once: Once::default(),
             defined_seen: false,
             defined_known: false,
             called_cycle: None,
@@ -1193,6 +1222,12 @@ impl<'a> Run<'a> {
             system_c_reported: false,
             iso_reported: false,
             never_rows: Vec::new(),
+            trace: Trace::default(),
+            places: HashSet::new(),
+            stop_gate: None,
+            program_gates: 0,
+            cancel_gate: None,
+            surface_from: None,
             work_range: Vec::new(),
             tcp_sure: None,
             jumped: false,
@@ -1399,6 +1434,23 @@ impl<'a> Run<'a> {
                     Some("call" | "call-modal")
                 )
             });
+        let mut places: HashSet<String> = HashSet::new();
+        for entry in codes {
+            let read = entries.of(entry);
+            let rows = read.word_conflicts();
+            let own = entry.get("conflicts").items().iter();
+            let own = own.filter_map(Json::as_str);
+            let words = rows.iter().flat_map(|row| &row.conflicts);
+            for name in own.chain(words.map(String::as_str)) {
+                if let Some(raw) = name.strip_prefix("code:") {
+                    let code = upper(&code_of(self.interp.entry(raw), raw));
+                    places.insert(format!("code:{code}"));
+                } else if name.starts_with("frame:") {
+                    places.insert(name.to_string());
+                }
+            }
+        }
+        self.places = places;
         self.spindle_heads = codes
             .iter()
             .filter(|e| {
@@ -1554,6 +1606,7 @@ impl<'a> Run<'a> {
         self.system_c_reported = false;
         self.iso_reported = false;
         self.never_rows = Vec::new();
+        self.surface_from = None;
         self.tcp_sure = None;
         self.jumped = false;
         self.flush_work_travel();
@@ -1598,15 +1651,25 @@ impl<'a> Run<'a> {
 
     /// Reports the cuts before the first spindle start of a program that starts one.
     fn flush_never(&mut self) {
-        for (check, line, message) in std::mem::take(&mut self.turning_rows) {
+        for (check, line, message, gate) in std::mem::take(&mut self.turning_rows) {
             if self.main_program {
-                self.add(check, line, "warning", message);
+                self.add_gated(check, line, "warning", message, gate);
+            }
+        }
+        let gates = self.trace.gates.len();
+        let since = std::mem::replace(&mut self.program_gates, gates);
+        if self.spindle_ever && self.from_start {
+            for gate in &mut self.trace.gates[since..] {
+                gate.from_start = gate
+                    .rests
+                    .as_ref()
+                    .is_some_and(|r| r.state == State::Spindle);
             }
         }
         let rows = std::mem::take(&mut self.never_rows);
         if self.spindle_ever {
-            for (line, message) in rows {
-                self.add(SPINDLE_OFF, line, "warning", message);
+            for (line, message, gate) in rows {
+                self.add_gated(SPINDLE_OFF, line, "warning", message, gate);
             }
         }
     }
@@ -1643,20 +1706,21 @@ impl<'a> Run<'a> {
 
     // -- output ---------------------------------------------------------------
 
+    /// Adds a finding.
     fn add(&mut self, check: usize, line: i64, severity: &'static str, message: String) {
         if !self.enabled[check] || line < self.first {
             return;
         }
-        let (slot, budget) = match severity {
-            "info" => (0, MAX_ROWS),
-            "warning" => (1, 2 * MAX_ROWS),
-            _ => (2, 2 * MAX_ROWS),
-        };
+        let (slot, budget) = budget_of(severity);
         if self.kept[slot] >= budget {
             self.dropped += 1;
             return;
         }
         self.kept[slot] += 1;
+        self.push(check, line, severity, message);
+    }
+
+    fn push(&mut self, check: usize, line: i64, severity: &'static str, message: String) {
         self.rows.push((
             line,
             check,
@@ -1667,6 +1731,127 @@ impl<'a> Run<'a> {
                 message,
             },
         ));
+    }
+
+    /// Leaves out the findings above the budget, the later ones first. The findings that may go
+    /// again ([`Run::add_gated`]) are counted here, once it is known which of them stay.
+    fn keep_budget(&mut self) {
+        let mut kept = [0; 3];
+        let before = self.rows.len();
+        self.rows.retain(|(_, _, row)| {
+            let (slot, budget) = budget_of(row.severity);
+            kept[slot] += 1;
+            kept[slot] <= budget
+        });
+        self.dropped += before - self.rows.len();
+    }
+
+    /// A finding that stays only where a run comes to it with what it rests on
+    /// ([`check_ways`](crate::check_ways)).
+    fn add_gated(
+        &mut self,
+        check: usize,
+        line: i64,
+        severity: &'static str,
+        message: String,
+        gate: usize,
+    ) {
+        if self.enabled[check] && line >= self.first {
+            self.push(check, line, severity, message);
+            self.trace.gates[gate].row = Some(self.rows.len() - 1);
+        }
+    }
+
+    /// A warning that is reported once, for the block at `line`: what the block has `written`, and
+    /// the `tail` behind it. Answers its gate, for the later blocks it is true for.
+    fn add_once(
+        &mut self,
+        check: usize,
+        line: i64,
+        written: String,
+        tail: &str,
+        rests: Option<Rests>,
+    ) -> usize {
+        let gate = self.trace.gate(line, rests, tail.to_string());
+        self.add_gated(check, line, "warning", written + tail, gate);
+        gate
+    }
+
+    /// [`Run::add_gated`] for a finding of the block at `line` that is reported wherever it is true.
+    fn add_resting(
+        &mut self,
+        check: usize,
+        line: i64,
+        severity: &'static str,
+        message: String,
+        rests: Option<Rests>,
+    ) {
+        let gate = self.trace.gate(line, rests, String::new());
+        self.add_gated(check, line, severity, message, gate);
+    }
+
+    /// Takes the findings away that no run comes to, once the whole text is read. A selection whose
+    /// lines above or below are not known is judged as it is written.
+    fn follow_ways(&mut self, above: &[String], lines: &[String]) {
+        if self.trace.gates.iter().all(|gate| gate.row.is_none()) {
+            return;
+        }
+        let below = if self.selection {
+            match run::following_lines(self.context) {
+                Some(below) if self.from_start => below,
+                _ => return,
+            }
+        } else {
+            Vec::new()
+        };
+        let texts = above.iter().chain(lines).chain(&below);
+        let texts: Vec<&str> = texts.map(String::as_str).collect();
+        let first = self.first - above.len() as i64;
+        let trace = std::mem::take(&mut self.trace);
+        let codes = &self.interp.entries;
+        let Some(verdicts) = trace.verdicts(self.cp, codes, &self.axes, &texts, first) else {
+            return;
+        };
+        let mut gone: HashSet<usize> = HashSet::new();
+        for (gate, verdict) in trace.gates.iter().zip(verdicts) {
+            let Some(row) = gate.row else {
+                continue;
+            };
+            match verdict {
+                Verdict::Stays => {}
+                Verdict::Drops => {
+                    gone.insert(row);
+                }
+                Verdict::Changes { block, cause } => {
+                    let found = &mut self.rows[row];
+                    if let Some((line, text)) = block {
+                        found.0 = line;
+                        found.2.line = line;
+                        found.2.message = format!("{}{}", shown(&text), gate.tail);
+                    }
+                    let rests = gate.rests.as_ref();
+                    let (Some((cause, says)), Some(rests)) = (cause, rests) else {
+                        continue;
+                    };
+                    let message = &mut found.2.message;
+                    if let Some(at) = message.rfind(&rests.said) {
+                        message.replace_range(at..at + rests.said.len(), &says);
+                    }
+                    if rests.state == State::Spindle {
+                        let check = stop_check(&cause);
+                        (found.1, found.2.check) = (check, check);
+                        if !self.enabled[check] {
+                            gone.insert(row);
+                        }
+                    }
+                }
+            }
+        }
+        let mut place = 0;
+        self.rows.retain(|_| {
+            place += 1;
+            !gone.contains(&(place - 1))
+        });
     }
 
     fn note(&mut self, key: &'static str, line: i64, message: String, severity: &str) {
@@ -1841,6 +2026,7 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
     if let Some(done) = block.take() {
         finish_block(run, &done);
     }
+    run.above = above;
     if let Some(line) = comment_open.filter(|_| run.on(UNCLOSED_COMMENTS) && !run.selection) {
         run.add(
             UNCLOSED_COMMENTS,
@@ -2248,10 +2434,18 @@ struct Facts {
     calls: bool,
     /// Stops the spindle at an angle where it is written (`M19`). A cycle does so at its call.
     orients: bool,
+    /// A cycle that runs where it is written and turns the driven tool by itself (Okuma `G181`).
+    turns_tool: bool,
     /// Its positions count from a point the machine builder sets (`M92`).
     builder_datum: bool,
     tap_call: bool,
     tap_cycle: bool,
+    /// Switches the tool centre point control on or off.
+    tcp: Option<bool>,
+    /// Ends the cycle in force: a cancel, or a move of the motion group.
+    ends_cycle: bool,
+    /// Sets the unit of the speed.
+    speed_unit: bool,
     /// Anything at all for the block checks besides the motion and the cycle.
     busy: bool,
 }
@@ -2345,9 +2539,17 @@ impl Facts {
             calls,
             defines: group == Some("cycle") && !calls && !read.acts_at_definition,
             orients: read.own_spindle == Some("orients") && group != Some("cycle"),
+            turns_tool: read.own_spindle == Some("starts") && cycle == Some("start"),
             builder_datum: read.builder_datum,
             tap_call: tap_calls.contains(&upper_code),
             tap_cycle: tap_cycles.contains(&upper_code),
+            tcp: read.sets.tcp().map(|tcp| tcp == "on"),
+            ends_cycle: cycle == Some("cancel")
+                || group == Some("motion")
+                    && read.modal
+                    && read.keeps_cycle.is_none()
+                    && !read.pitch_feed,
+            speed_unit: sets.has("speedUnit"),
             busy: false,
             code,
         };
@@ -2367,8 +2569,11 @@ impl Facts {
             || facts.calls
             || facts.defines
             || facts.orients
+            || facts.turns_tool
             || facts.tap_call
-            || facts.tap_cycle;
+            || facts.tap_cycle
+            || facts.tcp.is_some()
+            || facts.speed_unit;
         facts
     }
 }
@@ -2432,10 +2637,15 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                     let entry = run.interp.entry(&previous);
                     let left = run.facts_of(entry);
                     if left.is_some_and(|left| left.exit_zero) && !f.exit_zero {
+                        let cause = Cause::new(w.line, &previous);
+                        run.trace.makes(State::ZeroSpeed, line, cause);
                         run.zero_speed = Some((previous, w.line));
                     }
                 }
             }
+        }
+        if f.exit_zero {
+            run.trace.taps(line);
         }
         if f.cycle.as_deref() == Some("start") {
             starts_cycle = true;
@@ -2562,10 +2772,16 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     if mcall_keyword {
         match block.written.iter().find(|w| w.kind == Kind::Call) {
             Some(call) => {
-                run.mcall = Some((code_of(call.entry, &call.code), line));
+                let code = code_of(call.entry, &call.code);
+                run.trace
+                    .makes(State::ModalCall, line, Cause::new(line, &code));
+                run.mcall = Some((code, line));
                 mcall_opened = true;
             }
-            None => run.mcall = None,
+            None => {
+                run.mcall = None;
+                run.trace.mark(State::ModalCall, line, false);
+            }
         }
     }
 
@@ -2604,6 +2820,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         spindle_cut_checks(run, block, &busy, needs_spindle, tool_change, emit);
         if matches!(called, CalledCycle::Orients | CalledCycle::Unread) {
             run.spindle_known = false;
+            run.trace.mark(State::Spindle, line, false);
         }
     }
 
@@ -2622,11 +2839,15 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             } else {
                 None
             };
+            let in_force = |cause: &Cause| format!("cycle {} (line {})", cause.name, cause.line);
+            let since = cycle_line
+                .filter(|at| *at > 0)
+                .map(|at| Rests::on(State::Cycle, &Cause::new(at, &cycle), in_force));
             let at = match cycle_line {
                 Some(cycle_line) if cycle_line > 0 => format!(" (line {})", cycle_line),
                 _ => String::new(),
             };
-            run.add(
+            run.add_resting(
                 TOOL_CHANGE_IN_CYCLE,
                 line,
                 "warning",
@@ -2636,10 +2857,11 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                     cycle,
                     at
                 ),
+                since,
             );
         } else if modal_call {
             if let Some((code, at)) = run.mcall.clone() {
-                run.add(
+                run.add_resting(
                     TOOL_CHANGE_IN_CYCLE,
                     line,
                     "warning",
@@ -2649,6 +2871,11 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                         code,
                         at
                     ),
+                    Some(Rests::on(
+                        State::ModalCall,
+                        &Cause::new(at, &code),
+                        call_and_line,
+                    )),
                 );
             }
         }
@@ -2656,19 +2883,28 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
 
     // -- an offset cancel followed by a cut (lathe) -------------------------
     if run.cancel_rule {
+        if cut && run.cancel_reported && run.cancelled.is_some() && emit {
+            if let Some(gate) = run.cancel_gate {
+                run.trace.later(gate, line, None);
+            }
+        }
         if cut && !run.cancel_reported && emit {
             if let Some((at, word)) = run.cancelled.clone() {
-                run.add(
-                    OFFSET_CANCEL_CUT,
-                    line,
-                    "warning",
-                    format!(
-                        "{}: a cut after {} cancelled the tool offset (line {}), with no tool call between",
-                        shown(&block.text()),
-                        word,
-                        at
-                    ),
+                let tail = format!(
+                    ": a cut after {} cancelled the tool offset (line {}), with no tool call between",
+                    word, at
                 );
+                let message = format!("{}{}", shown(&block.text()), tail);
+                let cancelled = |cause: &Cause| {
+                    format!(
+                        "{} cancelled the tool offset (line {})",
+                        cause.name, cause.line
+                    )
+                };
+                let rests = Rests::on(State::Offset, &Cause::new(at, &word), cancelled);
+                let gate = run.trace.gate(line, Some(rests), tail);
+                run.add_gated(OFFSET_CANCEL_CUT, line, "warning", message, gate);
+                run.cancel_gate = Some(gate);
                 run.cancel_reported = true;
             }
         }
@@ -2685,36 +2921,44 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                 .is_some_and(|ignore| search(ignore, &t.text))
                 && station_of(run, &t.text).is_some_and(|station| station != "0")
             {
-                run.cancelled = Some((block.token_lines[*i], t.text.clone()));
+                let at = block.token_lines[*i];
+                run.cancelled = Some((at, t.text.clone()));
+                run.trace
+                    .makes(State::Offset, line, Cause::new(at, &t.text));
                 run.cancel_reported = false;
             } else if run
                 .tool_trigger
                 .is_some_and(|trigger| search(trigger, &t.text))
             {
                 run.cancelled = None;
+                run.trace.mark(State::Offset, line, false);
             }
         }
     }
 
     // -- the speed after leaving a tapping move (`exitSpeed`) ---------------
-    if run.has_exit_speed && run.zero_speed.is_some() {
+    if run.has_exit_speed {
         if words.iter().any(|i| writes_speed(run, &tokens[*i])) {
             run.zero_speed = None;
+            run.trace.mark(State::ZeroSpeed, line, false);
         } else if cut {
             if let Some((code, at)) = run.zero_speed.take() {
                 if emit {
-                    run.add(
+                    let speed = run.speed_address.clone();
+                    let says = move |Cause { name, line, .. }: &Cause| {
+                        format!("a cut after {name} (left on line {line}) with no new {speed}; leaving {name} sets")
+                    };
+                    let message = format!(
+                        "{}: {} the spindle speed to zero",
+                        shown(&block.text()),
+                        says(&Cause::new(at, &code))
+                    );
+                    run.add_resting(
                         SPEED_AFTER_TAPPING,
                         line,
                         "error",
-                        format!(
-                            "{}: a cut after {} (left on line {}) with no new {}; leaving {} sets the spindle speed to zero",
-                            shown(&block.text()),
-                            code,
-                            at,
-                            run.speed_address,
-                            code
-                        ),
+                        message,
+                        Some(Rests::on(State::ZeroSpeed, &Cause::new(at, &code), says)),
                     );
                 }
             }
@@ -2722,42 +2966,55 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     }
 
     // -- constant surface speed: the clamp and threads ----------------------
-    let surface = busy.iter().find(|w| facts(w).surface);
-    if let Some(code) = surface {
-        if run.has_clamp
-            && run.from_start
-            && !run.clamp_reported
-            && run.interp.speed_limit().is_none()
-        {
-            if emit {
-                run.add(
-                    CSS_CLAMP,
-                    line,
-                    "warning",
-                    format!(
-                        "{}: constant surface speed with no spindle speed clamp before it; the spindle speeds up as the diameter shrinks",
-                        shown(&tokens[code.token].text)
-                    ),
-                );
-            }
-            run.clamp_reported = true;
+    let last = line + block.lines.len() as i64;
+    let limited = run.interp.speed_limit().map(|limit| limit.line);
+    if limited.is_some_and(|at| at >= line && at < last) {
+        run.trace.mark(State::Limit, line, false);
+    }
+    if busy.iter().any(|w| facts(w).speed_unit) {
+        let on = run.interp.speed_unit() == "surface";
+        run.surface_from = on.then_some(line);
+        if on {
+            run.trace
+                .makes(State::SpeedUnit, line, Cause::new(line, ""));
+        } else {
+            run.trace.mark(State::SpeedUnit, line, false);
         }
     }
-    if !busy.is_empty()
-        && run.interp.speed_unit() == "surface"
-        && !run.css_thread_reported
-        && busy.iter().any(|w| facts(w).thread)
-    {
+    let surface = busy.iter().find(|w| facts(w).surface);
+    if let Some(code) = surface {
+        if run.has_clamp && run.from_start {
+            let limited = run.interp.speed_limit().is_some();
+            let written = shown(&tokens[code.token].text);
+            if (limited || run.clamp_reported) && emit {
+                // The clamp written above it may be jumped over.
+                run.trace.quiet(&mut run.clamp_once, line, Some(written));
+            } else if emit {
+                let tail = ": constant surface speed with no spindle speed clamp before it; the spindle speeds up as the diameter shrinks";
+                let rests = Some(Rests::on_start(State::Limit));
+                let gate = run.add_once(CSS_CLAMP, line, written, tail, rests);
+                run.trace.reported(&mut run.clamp_once, gate);
+            }
+            run.clamp_reported |= !limited;
+        }
+    }
+    let surface_speed = run.interp.speed_unit() == "surface";
+    if busy.iter().any(|w| facts(w).thread) && !(surface_speed && !run.css_thread_reported) {
+        // The `G97` written above it may be jumped over.
         if emit {
-            run.add(
-                THREAD_UNDER_CSS,
-                line,
-                "warning",
-                format!(
-                    "{}: a thread cut under constant surface speed; the speed changes with the diameter and the lead may not follow",
-                    shown(&block.text())
-                ),
-            );
+            run.trace.quiet(&mut run.css_thread_once, line, None);
+        }
+    } else if busy.iter().any(|w| facts(w).thread) {
+        if emit {
+            let since = run.surface_from;
+            let tail = ": a thread cut under constant surface speed; the speed changes with the diameter and the lead may not follow";
+            let rests = since.map(|at| {
+                let cause = Cause::new(at, "");
+                Rests::on(State::SpeedUnit, &cause, |_| String::new())
+            });
+            let written = shown(&block.text());
+            let gate = run.add_once(THREAD_UNDER_CSS, line, written, tail, rests);
+            run.trace.reported(&mut run.css_thread_once, gate);
         }
         run.css_thread_reported = true;
     }
@@ -2778,6 +3035,34 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             Some(false) => run.length_comp = None,
             None => {}
         }
+        for (state, on) in [
+            (State::Radius, f.radius),
+            (State::Length, f.length),
+            (State::Tcp, f.tcp),
+        ] {
+            match on {
+                Some(true) => run.trace.makes(state, line, Cause::new(w.line, &f.code)),
+                Some(false) => run.trace.mark(state, line, false),
+                None => {}
+            }
+        }
+    }
+    note_opened(run, block);
+    let cycle = run.interp.active_cycle_at();
+    match cycle.map(|cycle| Cause::new(cycle.line, &cycle.code)) {
+        Some(cause) if cause.line >= line && cause.line < last => {
+            if mcall_opened {
+                run.trace.is_modal_call(line);
+            }
+            run.trace.makes(State::Cycle, line, cause);
+        }
+        Some(_) => {}
+        None => {
+            let mut written = block.written.iter().filter_map(|w| w.facts.as_ref());
+            if block.cycle_before.is_some() || written.any(|f| f.ends_cycle) {
+                run.trace.mark(State::Cycle, line, false);
+            }
+        }
     }
 
     for w in &busy {
@@ -2786,14 +3071,15 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         // The tool call of a TNC is judged by what it names (`check_tool_under_tcp`).
         let judged = run.tcp_signs.is_some() && f.group.as_deref() == Some("tool");
         if !f.conflicts.is_empty() && emit && !judged {
-            if let Some(reason) =
+            if let Some((reason, rests)) =
                 conflict_in_force(run, &code_of(w.entry, &w.code), w.line, &f.conflicts)
             {
-                run.add(
+                run.add_resting(
                     STATE_CONFLICTS,
                     w.line,
                     "warning",
                     format!("{}: {}", shown(&tokens[w.token].text), reason),
+                    rests,
                 );
             }
         }
@@ -2858,7 +3144,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             let f = facts(w);
             if f.calls {
                 if run.defined_known && !run.defined_seen && emit {
-                    run.add(
+                    run.add_resting(
                         CYCLE_UNDEFINED,
                         w.line,
                         "error",
@@ -2866,6 +3152,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                             "{}: a cycle call, and no cycle is defined before it",
                             shown(&tokens[w.token].text)
                         ),
+                        Some(Rests::on_start(State::Defined)),
                     );
                 }
             } else if f.defines {
@@ -2884,6 +3171,11 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         if run.interp.block_definition() == Some(Definition::Program) {
             run.defined_seen = true;
             run.defined_known = true;
+        }
+        // Whether one that nobody knows (`CYCL DEF 892`, `G300`) defines a cycle is not known.
+        let definition = run.interp.block_definition();
+        if definition.is_some_and(|definition| definition != Definition::Unread) {
+            run.trace.mark(State::Defined, line, false);
         }
         // A label or a program called here may define the cycle, and its blocks run before the
         // ones below: from here on nobody knows whether a cycle is defined.
@@ -2940,19 +3232,25 @@ fn check_tool_under_tcp(run: &mut Run, block: &Block, tool_called: bool, emit: b
     let now = run.interp.tcp();
     if let (Some(line), Some(tcp)) = (run.tcp_sure, &now) {
         if tcp.line == line && emit && (tool_called || names_unread_tool(run, block)) {
-            let off = if upper(&tcp.code).contains("TCPM") {
-                "FUNCTION RESET TCPM"
-            } else {
-                "M129"
+            let says = |cause: &Cause| {
+                let off = if upper(&cause.name).contains("TCPM") {
+                    "FUNCTION RESET TCPM"
+                } else {
+                    "M129"
+                };
+                format!(
+                    "({}, line {}); switch it off with {}",
+                    cause.name, cause.line, off
+                )
             };
+            let cause = Cause::new(tcp.line, &tcp.code);
             let message = format!(
-                "{}: the control refuses a tool call while tool centre point control is on ({}, line {}); switch it off with {} before the tool call",
+                "{}: the control refuses a tool call while tool centre point control is on {} before the tool call",
                 shown(&block.text()),
-                tcp.code,
-                tcp.line,
-                off
+                says(&cause)
             );
-            run.add(STATE_CONFLICTS, block.line, "warning", message);
+            let rests = Some(Rests::on(State::Tcp, &cause, says));
+            run.add_resting(STATE_CONFLICTS, block.line, "warning", message, rests);
         }
     }
 
@@ -4181,6 +4479,11 @@ fn spindle_cut_checks(
 ) {
     let running_before = run.turns();
     let known_before = run.spindle_known;
+    // Whether the block starts a spindle, or whether nobody can tell behind it. Else a stop from
+    // above it holds on: a tool change on a Brother leaves the turning spindle as it is.
+    let mut ends = false;
+    let mut stops = tool_change && !run.lathe;
+    let mut stopped = false;
     // A tool change on a machining centre takes the tool out of the spindle: the spindle
     // stops. A turret indexes while the spindle turns, so on a lathe it changes nothing.
     if tool_change && !run.lathe {
@@ -4206,14 +4509,28 @@ fn spindle_cut_checks(
             // of cycle 18, TNC 426 p. 283, iTNC 530 DIN/ISO p. 359). Nothing is said until the
             // next M3, M4, M5 or tool call.
             run.spindle_known = false;
+            ends = true;
+        }
+        if facts(w).turns_tool {
+            // The cycle starts the driven tool after the positioning. Behind `G180` it turns on, as
+            // after `M13` (OSP-P300 lathe, LG33-019-R22, p. 233). Behind a tap it may stand: the
+            // synchronized ones stop it (p. 236), and a parameter makes `G184` and `G298` such a
+            // one (p. 247). So behind a tap its state is not known, and an `M5` for the turning
+            // spindle says nothing of it. Both are "no standing tool" here, until `M12`.
+            run.running.insert("tool".to_string());
+            ends = true;
         }
         if let Some((key, on)) = facts(w).spindle {
             let token = &block.tokens[w.token];
-            if run.named.is_some() {
-                named_spindle_event(run, block, token, on, w.line);
+            let turned = if run.named.is_some() {
+                named_spindle_event(run, block, token, on, w.line)
             } else {
                 spindle_event(run, key.to_string(), on, w.line, &token.text);
-            }
+                true
+            };
+            ends = ends || turned && on;
+            stops = stops || turned;
+            stopped = stopped || turned && !on;
         }
     }
     // `M3.POS`: what stands behind the code is no spindle's name. A string that is a macro may
@@ -4228,6 +4545,7 @@ fn spindle_cut_checks(
         _ => false,
     }) {
         run.spindle_known = false;
+        ends = true;
     }
     if !run.spindle_heads.is_empty() {
         for w in &block.written {
@@ -4237,6 +4555,7 @@ fn spindle_cut_checks(
             {
                 // An M code the database does not know may start or stop a spindle.
                 run.spindle_known = false;
+                ends = true;
             }
         }
         // `M1=3`, `M2=4`: a spindle named by its number (an assignment of an `M` head).
@@ -4261,6 +4580,7 @@ fn spindle_cut_checks(
                 Some(found) => found,
                 None => {
                     run.spindle_known = false;
+                    ends = true;
                     continue;
                 }
             };
@@ -4278,7 +4598,18 @@ fn spindle_cut_checks(
                 format!("n{}", number)
             };
             spindle_event(run, key, on, block.token_lines[i], &t.text);
+            ends = ends || on;
+            stops = true;
+            stopped = stopped || !on;
         }
+    }
+    if ends {
+        run.trace.mark(State::Spindle, block.line, false);
+    } else if stops && !run.turns() && (run.spindle_known || stopped) {
+        // Behind `M30` nobody knows whether the turning spindle of a Brother runs, but a run that
+        // comes there from a call can stop here.
+        let cause = stop_cause(&run.stop);
+        run.trace.makes(State::Spindle, block.line, cause);
     }
     if !cut || !emit || run.in_part {
         return;
@@ -4286,36 +4617,65 @@ fn spindle_cut_checks(
     if running_before || run.turns() {
         return;
     }
-    if !(known_before && run.spindle_known) || run.stop_reported {
+    if !(known_before && run.spindle_known) {
         return;
     }
-    let (kind, stop_line, stop_text) = run.stop.clone();
-    let text = shown(&block.text());
-    let (check, message) = match kind {
-        StopKind::ToolChange => (
-            TOOL_CHANGE_SPINDLE,
-            format!(
-                "{}: the first cut after the tool change on line {} ({}), and no spindle start between them",
-                text, stop_line, stop_text
-            ),
-        ),
-        StopKind::Code => (
-            SPINDLE_OFF,
-            format!("{}: a cut while the spindle is stopped ({} on line {})", text, stop_text, stop_line),
-        ),
-        StopKind::Never => (
-            SPINDLE_OFF,
-            format!("{}: a cut before the program starts a spindle", text),
-        ),
-    };
+    if run.stop_reported {
+        if let Some(gate) = run.stop_gate {
+            run.trace.later(gate, block.line, None);
+        }
+        return;
+    }
+    let kind = run.stop.0;
+    let cause = stop_cause(&run.stop);
+    let check = stop_check(&cause);
+    let rests = Rests::on(State::Spindle, &cause, stop_text);
+    let tail = rests.said.clone();
+    let message = format!("{}{}", shown(&block.text()), tail);
+    let rests = Some(rests);
+    let gate = run.trace.gate(block.line, rests, tail);
+    run.stop_gate = Some(gate);
     if kind == StopKind::Never {
-        run.never_rows.push((block.line, message));
+        run.never_rows.push((block.line, message, gate));
     } else if run.turning_sure {
-        run.add(check, block.line, "warning", message);
+        run.add_gated(check, block.line, "warning", message, gate);
     } else {
-        run.turning_rows.push((check, block.line, message));
+        run.turning_rows.push((check, block.line, message, gate));
     }
     run.stop_reported = true;
+}
+
+/// The stop in force, as a finding names it.
+fn stop_cause((kind, line, text): &(StopKind, i64, String)) -> Cause {
+    Cause {
+        change: *kind == StopKind::ToolChange,
+        ..Cause::new(*line, text)
+    }
+}
+
+fn stop_check(cause: &Cause) -> usize {
+    if cause.change {
+        TOOL_CHANGE_SPINDLE
+    } else {
+        SPINDLE_OFF
+    }
+}
+
+/// What a finding says behind the text of the cut.
+fn stop_text(cause: &Cause) -> String {
+    let Cause { line, name, change } = cause;
+    if *line == 0 {
+        ": a cut before the program starts a spindle".to_string()
+    } else if *change {
+        format!(": the first cut after the tool change on line {line} ({name}), and no spindle start between them")
+    } else {
+        format!(": a cut while the spindle is stopped ({name} on line {line})")
+    }
+}
+
+/// How a finding names a modal call.
+fn call_and_line(cause: &Cause) -> String {
+    format!("modal call of {} (line {})", cause.name, cause.line)
 }
 
 /// The spindle an M function names behind a point (`M3.S1`, `M3.S`; Fagor 8065 programming
@@ -4369,22 +4729,25 @@ fn note_speeds(run: &mut Run, block: &Block) {
     }
 }
 
-/// `M3`, `M3.S1`, `M5` of a control whose M functions name a spindle.
-fn named_spindle_event(run: &mut Run, block: &Block, token: &Token, on: bool, line: i64) {
+/// `M3`, `M3.S1`, `M5` of a control whose M functions name a spindle. The answer: a spindle started,
+/// or one that turned may have stopped.
+fn named_spindle_event(run: &mut Run, block: &Block, token: &Token, on: bool, line: i64) -> bool {
     let suffix = named_spindle(token);
     run.spindle_ever |= on;
     if suffix.is_none() && token.index.is_some() {
-        return; // `M3.POS`: the check takes the state for not known.
+        return false; // `M3.POS`: the check takes the state for not known.
     }
     let target = suffix.as_deref().and_then(named_spindles::place);
     let speeds = speeds_in(run, block);
     let master_named = run.interp.named_main().is_some();
-    let Some(named) = &mut run.named else { return };
+    let Some(named) = &mut run.named else {
+        return false;
+    };
     if on {
         run.spindle_known = true;
         if let Some(target) = target {
             named.start(target);
-            return;
+            return true;
         }
         // The spindles whose speed stands in the block and that have no M function of their own.
         let own: Vec<u8> = block
@@ -4395,7 +4758,7 @@ fn named_spindle_event(run: &mut Run, block: &Block, token: &Token, on: bool, li
             .collect();
         let Some(mut speeds) = speeds else {
             run.spindle_known = false;
-            return;
+            return true;
         };
         speeds.retain(|spindle| !own.contains(spindle));
         for spindle in &speeds {
@@ -4407,11 +4770,11 @@ fn named_spindle_event(run: &mut Run, block: &Block, token: &Token, on: bool, li
         if speeds.is_empty() {
             named.start_master();
         }
-        return;
+        return true;
     }
     // A stop under a name says nothing of the others: it leaves open what was open.
     match target {
-        Some(target) if !named.stop(target) => return,
+        Some(target) if !named.stop(target) => return false,
         Some(_) => {}
         None => {
             named.stop_master();
@@ -4422,6 +4785,7 @@ fn named_spindle_event(run: &mut Run, block: &Block, token: &Token, on: bool, li
         run.stop = (StopKind::Code, line, token.text.clone());
         run.stop_reported = false;
     }
+    true
 }
 
 fn spindle_event(run: &mut Run, key: String, on: bool, line: i64, text: &str) {
@@ -4445,14 +4809,20 @@ fn spindle_event(run: &mut Run, key: String, on: bool, line: i64, text: &str) {
 
 // -- conflicts -----------------------------------------------------------------
 
-/// The first condition of `conflicts` that holds for this code, as a sentence, or `None`.
-fn conflict_in_force(run: &Run, own: &str, at: i64, conflicts: &[String]) -> Option<String> {
+/// The first condition of `conflicts` that holds for this code, as a sentence with what it rests
+/// on, or `None`.
+fn conflict_in_force(
+    run: &Run,
+    own: &str,
+    at: i64,
+    conflicts: &[String],
+) -> Option<(String, Option<Rests>)> {
     for raw in conflicts {
         let (negate, name) = match raw.strip_prefix('!') {
             Some(name) => (true, name),
             None => (false, raw.as_str()),
         };
-        let (holds, detail) = match condition(run, own, at, name) {
+        let (holds, detail, rests) = match condition(run, own, at, name) {
             Some(found) => found,
             None => continue,
         };
@@ -4460,31 +4830,63 @@ fn conflict_in_force(run: &Run, own: &str, at: i64, conflicts: &[String]) -> Opt
             continue;
         }
         if negate {
-            if let Some(group) = name.strip_prefix("frame:") {
-                return Some(format!(
+            let text = if let Some(group) = name.strip_prefix("frame:") {
+                format!(
                     "the control takes it only while a frame of the group '{}' is open, and none is",
                     group
-                ));
-            }
-            if let Some(code) = name.strip_prefix("code:") {
+                )
+            } else if let Some(code) = name.strip_prefix("code:") {
                 // CODE-10: one code by name (`!code:G68`), never the raw condition text.
-                return Some(format!(
+                format!(
                     "the control takes it only while {} is in force, and it is not",
                     code
-                ));
-            }
-            return Some(format!(
-                "the control takes it only while {}, and that is not so",
-                condition_text(name)
-            ));
+                )
+            } else {
+                format!(
+                    "the control takes it only while {}, and that is not so",
+                    condition_text(name)
+                )
+            };
+            return Some((text, None));
         }
         let text = match detail {
             Some(detail) if !detail.is_empty() => detail,
             _ => condition_text(name).to_string(),
         };
-        return Some(format!("{}{}", REFUSED_WHILE, text));
+        return Some((format!("{}{}", REFUSED_WHILE, text), rests));
     }
     None
+}
+
+/// The codes and the frames of the block that a condition `code:` or `frame:` of `conflicts` names.
+fn note_opened(run: &mut Run, block: &Block) {
+    if run.places.is_empty() {
+        return;
+    }
+    let mut frames = false;
+    for w in &block.written {
+        let Some(entry) = w.entry else {
+            continue;
+        };
+        let key = format!("code:{}", upper(&code_of(Some(entry), &w.code)));
+        if run.places.contains(&key) {
+            let code = code_of(Some(entry), &w.code);
+            run.trace.opens(key, Cause::new(w.line, &code));
+        }
+        let group = entry.get("group").as_str().unwrap_or("");
+        frames = frames || run.places.contains(&format!("frame:{group}"));
+    }
+    if !frames {
+        return;
+    }
+    for frame in run.interp.open_frames() {
+        let entry = run.interp.entry(&frame.code);
+        let group = entry.and_then(|entry| entry.get("group").as_str());
+        let key = format!("frame:{}", group.unwrap_or(""));
+        if frame.line >= block.line && run.places.contains(&key) {
+            run.trace.opens(key, Cause::new(frame.line, &frame.code));
+        }
+    }
 }
 
 /// The work offset the block selects, for `offsetInUse`. A program that is called may select
@@ -4537,7 +4939,7 @@ fn refused_words(run: &mut Run, block: &Block, moves: bool) {
                 .filter(|(k, _)| *k != i)
                 .any(|(_, (other, _))| other.params.contains(address))
         };
-        let refused = f.word_conflicts.iter().find_map(|row| {
+        let refused: Option<(String, Option<Rests>)> = f.word_conflicts.iter().find_map(|row| {
             let word = block.tokens.iter().find(|t| {
                 let address = upper(address_of(t));
                 t.kind == Kind::Word
@@ -4551,7 +4953,7 @@ fn refused_words(run: &mut Run, block: &Block, moves: bool) {
                 None => String::new(),
                 Some(named) => written_offset(run, block, named)?,
             };
-            let mut reason = conflict_in_force(run, &f.code, *line, &row.conflicts)?;
+            let (mut reason, rests) = conflict_in_force(run, &f.code, *line, &row.conflicts)?;
             // `G27` under a length offset (B-64694EN p.145): no refusal, another place is checked.
             if let Some(state) = reason
                 .strip_prefix(REFUSED_WHILE)
@@ -4562,16 +4964,11 @@ fn refused_words(run: &mut Run, block: &Block, moves: bool) {
                     state
                 );
             }
-            Some(format!(
-                "{} {}: {}{}",
-                f.code,
-                shown(&word.text),
-                reason,
-                offset
-            ))
+            let message = format!("{} {}: {}{}", f.code, shown(&word.text), reason, offset);
+            Some((message, rests))
         });
-        if let Some(message) = refused {
-            run.add(STATE_CONFLICTS, *line, "warning", message);
+        if let Some((message, rests)) = refused {
+            run.add_resting(STATE_CONFLICTS, *line, "warning", message, rests);
         }
     }
 }
@@ -4592,77 +4989,96 @@ fn written_offset(run: &Run, block: &Block, named: &OffsetInUse) -> Option<Strin
     same.then(|| format!("; {} is the work offset in use", shown(&word.text)))
 }
 
-/// Whether one condition of `conflicts` of the code `own` on line `at` holds after the block, and
-/// the words that say so.
+/// What one condition of `conflicts` says: whether it holds, the words that say so, and what it
+/// rests on.
+type Condition = (bool, Option<String>, Option<Rests>);
+
+/// Whether one condition of `conflicts` of the code `own` on line `at` holds after the block.
 /// `None` where nothing can be said.
-fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<String>)> {
+fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<Condition> {
     let interp = &run.interp;
+    const NOT: Option<Condition> = Some((false, None, None));
+    let on =
+        |text: String, rests: Rests| -> Option<Condition> { Some((true, Some(text), Some(rests))) };
+    let named = check_ways::code_and_line;
+    let opened = |key: &str, code: &str, line: i64, says: fn(&Cause) -> String| {
+        let cause = Cause::new(line, code);
+        let rests = (line > 0).then(|| Rests::on_open(key, &cause, says));
+        Some((true, Some(says(&cause)), rests))
+    };
+    let in_force = |cause: &Cause| match cause.line {
+        0 => format!("{} is in force", cause.name),
+        line => format!("{} (line {line}) is in force", cause.name),
+    };
     match name {
-        "tcp" => Some(match interp.tcp() {
-            None => (false, None),
-            Some(tcp) => (
-                true,
-                Some(format!(
+        "tcp" => match interp.tcp() {
+            None => NOT,
+            Some(tcp) => on(
+                format!(
                     "tool centre point control is on ({}, line {})",
                     tcp.code, tcp.line
-                )),
+                ),
+                Rests::on(State::Tcp, &Cause::new(tcp.line, &tcp.code), named),
             ),
-        }),
-        "radiusComp" => Some(match &run.radius_comp {
-            None => (false, None),
-            Some((code, line)) => (
-                true,
-                Some(format!(
-                    "radius compensation is on ({}, line {})",
-                    code, line
-                )),
+        },
+        "radiusComp" => match &run.radius_comp {
+            None => NOT,
+            Some((code, line)) => on(
+                format!("radius compensation is on ({}, line {})", code, line),
+                Rests::on(State::Radius, &Cause::new(*line, code), named),
             ),
-        }),
-        "lengthComp" => {
-            Some(match &run.length_comp {
-                None => (false, None),
-                // D6-3: an offset in force that is tool centre point control is judged by `tcp`.
-                Some((code, _))
-                    if interp
-                        .entry(code)
-                        .is_some_and(|e| interp.entries.of(e).sets.text("tcp") == Some("on")) =>
-                {
-                    (false, None)
-                }
-                Some((code, line)) => {
-                    // `G68.2`, not a check of the reference point (`G27`) or a grinding cycle.
-                    let plane = interp
-                        .entry(own)
-                        .is_some_and(|e| e.get("group").as_str() == Some("frame"));
-                    let unless = match plane {
-                    true => ", unless your control allows a tilted plane under tool length compensation",
-                    false => "",
+        },
+        "lengthComp" => match &run.length_comp {
+            None => NOT,
+            // D6-3: an offset in force that is tool centre point control is judged by `tcp`.
+            Some((code, _))
+                if interp
+                    .entry(code)
+                    .is_some_and(|e| interp.entries.of(e).sets.text("tcp") == Some("on")) =>
+            {
+                NOT
+            }
+            Some((code, line)) => {
+                // `G68.2`, not a check of the reference point (`G27`) or a grinding cycle.
+                let plane = interp
+                    .entry(own)
+                    .is_some_and(|e| e.get("group").as_str() == Some("frame"));
+                let unless = if plane {
+                    ", unless your control allows a tilted plane under tool length compensation"
+                } else {
+                    ""
                 };
-                    (
-                        true,
-                        Some(format!(
-                            "a tool length offset is on ({}, line {}){}",
-                            code, line, unless
-                        )),
+                on(
+                    format!(
+                        "a tool length offset is on ({}, line {}){}",
+                        code, line, unless
+                    ),
+                    Rests::on(State::Length, &Cause::new(*line, code), named),
+                )
+            }
+        },
+        "cycle" => {
+            if let Some(cycle) = interp.active_cycle_at().filter(|cycle| cycle.code != own) {
+                let text = format!("the cycle {} is in force", cycle.code);
+                let cause = Cause::new(cycle.line, &cycle.code);
+                let says = |cause: &Cause| format!("the cycle {} is", cause.name);
+                return on(text, Rests::on(State::Cycle, &cause, says));
+            }
+            match &run.mcall {
+                Some((code, line)) => {
+                    let text = format!("the modal call of {} is in force", code);
+                    let says = |cause: &Cause| format!("modal call of {} is", cause.name);
+                    on(
+                        text,
+                        Rests::on(State::ModalCall, &Cause::new(*line, code), says),
                     )
                 }
-            })
-        }
-        "cycle" => {
-            if let Some(cycle) = interp.active_cycle().filter(|cycle| *cycle != own) {
-                return Some((true, Some(format!("the cycle {} is in force", cycle))));
+                None => NOT,
             }
-            Some(match &run.mcall {
-                Some((code, _)) => (
-                    true,
-                    Some(format!("the modal call of {} is in force", code)),
-                ),
-                None => (false, None),
-            })
         }
         "surfaceSpeed" => match interp.speed_unit() {
             "unknown" => None,
-            unit => Some((unit == "surface", None)),
+            unit => Some((unit == "surface", None, None)),
         },
         "feedNotPerMinute" => match interp.feed_unit() {
             "unknown" => None,
@@ -4672,34 +5088,28 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<
                     "the feed is {}, not per minute",
                     unit.replace('-', " ")
                 )),
+                None,
             )),
         },
         _ => {
             if let Some(raw) = name.strip_prefix("code:") {
                 let wanted = upper(&code_of(interp.entry(raw), raw));
+                let key = format!("code:{wanted}");
                 for frame in interp.open_frames().iter().rev() {
                     if frame.code == own && frame.line == at {
                         continue;
                     }
                     if upper(&code_of(interp.entry(&frame.code), &frame.code)) == wanted {
-                        return Some((
-                            true,
-                            Some(format!("{} (line {}) is in force", frame.code, frame.line)),
-                        ));
+                        return opened(&key, &frame.code, frame.line, in_force);
                     }
                 }
                 for (_, value) in interp.groups() {
                     let code = &value.code;
                     if *code != own && upper(&code_of(interp.entry(code), code)) == wanted {
-                        let since = if value.line > 0 {
-                            format!(" (line {})", value.line)
-                        } else {
-                            String::new()
-                        };
-                        return Some((true, Some(format!("{}{} is in force", code, since))));
+                        return opened(&key, code, value.line.max(0), in_force);
                     }
                 }
-                return Some((false, None));
+                return NOT;
             }
             if let Some(group) = name.strip_prefix("frame:") {
                 // `G17 G68 X0 Y0 R30.` names the plane of the rotation it opens (Brother C p. 68).
@@ -4714,16 +5124,13 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<
                         .entry(&frame.code)
                         .is_some_and(|e| e.get("group").as_str() == Some(group))
                     {
-                        return Some((
-                            true,
-                            Some(format!(
-                                "the frame of {} (line {}) is open",
-                                frame.code, frame.line
-                            )),
-                        ));
+                        let open = |cause: &Cause| {
+                            format!("the frame of {} (line {}) is open", cause.name, cause.line)
+                        };
+                        return opened(name, &frame.code, frame.line, open);
                     }
                 }
-                return Some((false, None));
+                return NOT;
             }
             None
         }
@@ -5611,7 +6018,7 @@ impl<'l> Document<'l> {
                     let written = py_strip(&whole_match).to_string();
                     program.hard_end = Some((number, written.clone()));
                     if let Some((code, at)) = run.mcall.clone() {
-                        run.add(
+                        run.add_resting(
                             MODAL_CALL_OPEN,
                             number,
                             "warning",
@@ -5619,6 +6026,11 @@ impl<'l> Document<'l> {
                                 "{}: the modal call of {} (line {}) is still in force at the end of the program",
                                 written, code, at
                             ),
+                            Some(Rests::on(
+                                State::ModalCall,
+                                &Cause::new(at, &code),
+                                call_and_line,
+                            )),
                         );
                     }
                 }
@@ -6793,6 +7205,9 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         run.add(LANGUAGE_SWITCH, line, "warning", text);
     }
     walk(&mut run, lines);
+    let above = std::mem::take(&mut run.above);
+    run.follow_ways(&above, lines);
+    run.keep_budget();
 
     let mut found = std::mem::take(&mut run.rows);
     // The rows were added in order, so a stable sort keeps a line's findings of one check
