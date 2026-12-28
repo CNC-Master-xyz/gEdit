@@ -14,6 +14,7 @@ use gedit_nc::json::{Json, Obj};
 const FANUC: &str = "fanuc-gcode";
 const BROTHER: &str = "brother";
 const HAAS: &str = "haas";
+const SINUMERIK: &str = "sinumerik-mill";
 
 fn load(path: &Path) -> Json {
     let text =
@@ -54,6 +55,12 @@ impl Answer {
                 )
             })
             .collect()
+    }
+
+    /// The message of the first finding.
+    fn why(&self) -> &str {
+        let first = self.payload.get("findings").items().first();
+        first.map_or("", |finding| finding.get("message").as_str().unwrap_or(""))
     }
 
     /// The command changed nothing, for the reasons `findings` (`line reason` each).
@@ -531,4 +538,79 @@ fn a_control_without_the_word_refuses_it() {
         None,
     )
     .refused(&["4 param-unknown"]);
+}
+
+// ---------------------------------------------------------------------------
+// `CYCLE83` with `_DIS1` = 0: the control works the distance out (5c-18)
+// ---------------------------------------------------------------------------
+
+/// A Sinumerik program with one `CYCLE83` with full retracts, from Z0 to `depth` with a safety
+/// distance of 2 and a first peck of 15.
+fn cycle83(units: &str, depth: &str, dis1: &str, amode: &str) -> Vec<String> {
+    vec![
+        format!("G17 G90 G94 {} G40", units),
+        "S1000 M3 F100".to_string(),
+        "G0 X5 Y5 Z50".to_string(),
+        format!(
+            "CYCLE83(10,0,2,{},,-15,,0,,,1,1,,,,,{},,,{})",
+            depth, dis1, amode
+        ),
+        "M30".to_string(),
+    ]
+}
+
+fn expand_cycle83(units: &str, depth: &str, dis1: &str, amode: &str) -> Answer {
+    let program = cycle83(units, depth, dis1, amode);
+    let program: Vec<&str> = program.iter().map(String::as_str).collect();
+    expand(SINUMERIK, &program, None)
+}
+
+#[test]
+fn cycle83_with_an_advance_of_zero_starts_06_mm_above_the_last_bottom() {
+    // From the safety distance at Z2 to the bottom at Z-28 the hole is 30 mm deep.
+    let answer = expand_cycle83("G71", "-28", "0", "");
+    answer.wrote(&[
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X5 Y5 Z50",
+        "Z2",
+        "G1 Z-15",
+        "G0 Z2",
+        "Z-14.4",
+        "G1 Z-28",
+        "G0 Z10",
+        "M30",
+    ]);
+    assert_eq!(
+        answer.text(),
+        expand_cycle83("G71", "-28", "0.6", "").text()
+    );
+}
+
+#[test]
+fn cycle83_with_an_advance_of_zero_the_manuals_do_not_settle_is_refused() {
+    let deep = expand_cycle83("G71", "-28.1", "0", "");
+    deep.refused(&["4 value-missing"]);
+    assert!(deep.why().contains("deeper than 30 mm"), "{}", deep.why());
+    let inch = expand_cycle83("G70", "-28", "0", "");
+    inch.refused(&["4 value-missing"]);
+    assert!(inch.why().contains("in mm only"), "{}", inch.why());
+    // The millions digit of `_AMODE`: 1 the control's own value, 2 the 0 as written.
+    for amode in ["1000000", "2000000"] {
+        expand_cycle83("G71", "-28", "0", amode).refused(&["4 param-not-default"]);
+    }
+    // Below 0, and chip breaking, are not written out either.
+    expand_cycle83("G71", "-28", "-1", "").refused(&["4 value-missing"]);
+}
+
+#[test]
+fn cycle83_in_one_peck_asks_for_no_advance() {
+    // One peck to the bottom: the distance is never used, at any depth.
+    let program = [
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X5 Y5 Z50",
+        "CYCLE83(10,0,2,-40,,-40,,0,,,1,1,,,,,0)",
+    ];
+    assert_eq!(expand(SINUMERIK, &program, None).findings(), [""; 0]);
 }

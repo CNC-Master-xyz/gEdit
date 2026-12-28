@@ -1050,9 +1050,12 @@ programs only.
 
 **Undo.** The program is replaced in one step, so one undo takes it back.
 
-Under `CYCLE83` a further-peck reduction `_DAM` of 0 is read as no reduction. A
-`CYCLE83` whose first retract `_DIS1` is 0 (the control works the distance out itself) is
-refused. The newer arguments of `CYCLE82` (`_VARI`, `S_ZA`, `S_FA`, `S_ZD`, `S_FD`) are
+Under `CYCLE83` a further-peck reduction `_DAM` of 0 is read as no reduction. With
+`_DIS1` at 0 the control works out itself how far above the last bottom the feed starts
+again. In a metric program and a hole up to 30 mm deep, measured from the safety distance
+above the surface, that is 0.6 mm, and gEdit writes the moves with it. For a deeper hole the
+manuals do not agree, and for inch they give no value: such a `CYCLE83` is refused until you
+write the distance into `_DIS1`. The newer arguments of `CYCLE82` (`_VARI`, `S_ZA`, `S_FA`, `S_ZD`, `S_FD`) are
 accepted only when they are 0 or left out; any other value is refused until gEdit knows
 what they do.
 

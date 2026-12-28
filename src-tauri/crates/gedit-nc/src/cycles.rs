@@ -193,6 +193,19 @@ const PECK_SIGN_IGNORED: [&str; 1] = ["brother"];
 const PECK_VALUE: &str = ",D";
 const PECK_VALUE_PROFILES: [&str; 1] = ["fanuc-gcode"];
 
+/// The cycle whose re-entry distance of 0 the control works out itself, the deepest hole all
+/// readings of the manuals agree on, and what they give there, in mm.
+///
+/// `CYCLE83` with `VARI=1` and `_DIS1=0`: 0.6 mm up to a drilling depth of 30 mm, deeper a part
+/// of the depth (Index 840D cycles 2004, p. 62). That book takes the depth reached so far, the
+/// ISO dialect books of the 840D sl the depth of the hole (turning 2012, p. 104), so above 30 mm
+/// the distance is not known. The books of the 840D sl say only that the cycle works it out.
+/// The millions digit of `_AMODE` can say that a 0 is a real 0 (840D sl NC programming, 2020,
+/// p. 1074); any `_AMODE` but 0 is refused before.
+const OWN_ADVANCE_CYCLE: &str = "CYCLE83";
+const OWN_ADVANCE_DEPTH: &str = "30";
+const OWN_ADVANCE: &str = "0.6";
+
 /// The working plane the expansion knows, and its axes.
 const PLANE: &str = "XY";
 const PLANE_AXES: [&str; 2] = ["X", "Y"];
@@ -1713,6 +1726,8 @@ struct Block<'t, 'a> {
     call_point: OrdMap<usize>,
     /// How the levels of a cycle written as words are read.
     modes: LevelModes,
+    /// Why a re-entry distance the control works out itself is not known.
+    advance_unknown: Option<String>,
 }
 
 impl<'t, 'a> Block<'t, 'a> {
@@ -1753,6 +1768,7 @@ impl<'t, 'a> Block<'t, 'a> {
             call_shift: None,
             call_point: OrdMap::new(),
             modes: LevelModes::default(),
+            advance_unknown: None,
         }
     }
 
@@ -2178,6 +2194,7 @@ impl<'t, 'a> Block<'t, 'a> {
         if !self.found.is_empty() {
             return Ok(Vec::new());
         }
+        self.own_advance(&levels, &mut values);
         let mut holes = Vec::new();
         let mut z = Some(start_z);
         let mut here: OrdMap<Option<Decimal>> = OrdMap::new();
@@ -2676,6 +2693,38 @@ impl<'t, 'a> Block<'t, 'a> {
             }
         }
         values
+    }
+
+    /// The re-entry distance of 0 the control works out itself ([`OWN_ADVANCE_CYCLE`]): the value
+    /// in its place, or why it is not known.
+    fn own_advance(&mut self, levels: &OrdMap<Decimal>, values: &mut OrdMap<Decimal>) {
+        let own = self.entry.map(code_text).as_deref() == Some(OWN_ADVANCE_CYCLE);
+        if !own || !values.get("advance").is_some_and(Decimal::is_zero) {
+            return;
+        }
+        let (Some(top), Some(depth)) = (levels.get("clearance"), levels.get("depth")) else {
+            return;
+        };
+        let deepest = Decimal::parse(OWN_ADVANCE_DEPTH).expect("a number");
+        let why = if self.units != "mm" {
+            "the manuals give it in mm only".to_string()
+        } else if sub(top, depth) > deepest {
+            format!(
+                "for a hole deeper than {} mm the manuals do not agree on it",
+                OWN_ADVANCE_DEPTH
+            )
+        } else {
+            let value = Decimal::parse(OWN_ADVANCE).expect("a number");
+            values.insert("advance", value);
+            self.words
+                .insert("advance", synthetic("_DIS1", OWN_ADVANCE, None));
+            return;
+        };
+        self.advance_unknown = Some(format!(
+            "with _DIS1=0 the control works out itself how far above the last bottom the feed \
+             starts again, and {}; write the distance into _DIS1",
+            why
+        ));
     }
 
     /// The modal state the cycle runs in (plan §6.3 rule 9).
@@ -3509,7 +3558,9 @@ impl<'b, 't, 'a> HoleBuilder<'b, 't, 'a> {
                     if reentry <= zero() {
                         return Err(CycleError::new(
                             "value-missing",
-                            "a re-entry distance that is not above the last bottom",
+                            self.block.advance_unknown.clone().unwrap_or_else(|| {
+                                "a re-entry distance that is not above the last bottom".to_string()
+                            }),
                         ));
                     }
                     let level = add(previous, &reentry);

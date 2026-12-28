@@ -255,7 +255,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [ ] 5c-15 **Expand Drilling Cycles refuses a cycle on a block-skip line** (`block-skip`).
 - [ ] 5c-16 **Expand Drilling Cycles writes out `G86` only under `M3`,** not under another spindle code.
 - [x] 5c-17 **Expand Drilling Cycles refuses the Fanuc `,D`** of `G73` and `G83`. *Done 2026-12-28:* on the Fanuc mill `,D` counts in place of the form's peck value until the cycle ends, in Expand, Statistics and Time, Extents and the Backplot (0i-F Plus B-64694EN-2, p. 40, 42 and 51); refused at 0 or below, in a block that drills no hole, and when the cycle code changes without a new `,D`.
-- [ ] 5c-18 **Expand Drilling Cycles refuses `CYCLE83` with `_DIS1` = 0.**
+- [x] 5c-18 **Expand Drilling Cycles refuses `CYCLE83` with `_DIS1` = 0.** *Done 2026-12-28:* written out with the 0.6 mm of the control where all manuals agree: metric, up to 30 mm from the safety distance to the bottom. Deeper holes, inch and any `_AMODE` but 0 stay refused, and the reason now says why.
 - [ ] 5c-19 **Fanuc `M198`:** the code entry and the call rule are there; the pattern of the program map for subprogram calls has only `M98` and `G65` (WY-NC-8).
 - [ ] 5c-20 **Check Program, the rows on how the machine reads numbers** are built from the number presets only; the Point-less feeds choice of the machine is not in them.
 - [ ] 5c-21 **Renumber, what it does not know:** a caller without a name, `M198 P` as a file number (parameter 3404), `M96` given another meaning (parameter 6033), and a program that two open documents hold (nothing is listed then).
