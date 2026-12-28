@@ -13,7 +13,7 @@ in [Machines](machines.md#folders-of-a-machine). The folders of a machine belong
 
 - **Edit ▸ Search ▸ Find in Folder…** searches the programs of a folder, open or not. Every file is read with its own dialect, so a word is not found in a comment.
 - A click on a row of the result opens that file at the line. Only the rows of the latest search open.
-- It only reads. What it leaves out (files that are not text, files over 16 MB, links, hidden files) is counted under the list, and a search stops by itself at a limit and says why.
+- It only reads. What it leaves out (files that are not text, files over 16 MB, links, hidden files, cloud files that are online only) is counted under the list, and a search stops by itself at a limit and says why.
 - Double-click on an NC file opens it in gEdit once gEdit is the program for it. On Linux the `.deb` and `.rpm` packages offer gEdit for NC files; an AppImage does not register itself.
 - Starting gEdit a second time on Windows and Linux hands its files to the running window.
 
