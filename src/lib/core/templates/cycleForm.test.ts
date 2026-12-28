@@ -767,3 +767,28 @@ describe('a new word whose address is written with = (5c-04)', () => {
     expect(tried).toEqual(expect.arrayContaining(['okuma-osp-mill G85 FA', 'okuma-osp-mill PMIL FB', 'okuma-osp G73 DA']));
   });
 });
+
+describe('a D or H that is a length, not an offset number (5c-29)', () => {
+  function edit(view: InspectView, line: string, values: Record<string, string>): unknown {
+    const doc = docOf(view, ['G90 G0 X0 Y0 Z50.', line], 2);
+    const at = cycleFormAt(doc.input, view, doc.after);
+    if (!at?.ok) throw new Error(`${line}: no form`);
+    const out = applyCycleForm(at.form, { ...at.form.values, ...values }, doc.input, view, doc.after);
+    return out.ok ? out.lines : keyed(out.errors);
+  }
+
+  it('takes decimals on the Okuma lathe and in the Mazak cycles', () => {
+    const okuma = viewOf('okuma-osp', { numberInput: 'okuma-1mm' });
+    const thread = 'G71 X37.4 Z-30 B60 D0.4 U0.1 H1.84 F1.5';
+    expect(edit(okuma, thread, {})).toEqual([thread]);
+    expect(edit(okuma, thread, { D: '0.5', H: '1.92' })).toEqual(['G71 X37.4 Z-30 B60 D0.5 U0.1 H1.92 F1.5']);
+    expect(edit(okuma, 'G74 X40 Z-30 D3.5 F0.1', { F: '0.2' })).toEqual(['G74 X40 Z-30 D3.5 F0.2']);
+    const mazak = viewOf('mazak');
+    expect(edit(mazak, 'G83 X10. Y10. Z-20. R2. Q5. D0.5 F100.', { D: '0.8' })).toEqual(['G83 X10. Y10. Z-20. R2. Q5. D0.8 F100.']);
+  });
+
+  it('still wants a whole number where D is the number of an offset', () => {
+    const mill = viewOf('okuma-osp-mill', { numberInput: 'okuma-1mm' });
+    expect(edit(mill, 'PMIL X0 Y0 Z-5. I50. J30. Q2. R2. D1 F200.', { D: '1.5' })).toHaveProperty('D');
+  });
+});

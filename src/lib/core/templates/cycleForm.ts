@@ -328,6 +328,9 @@ function paramRows(words: readonly InspectedWord[], entry: CodeEntry, part?: Cyc
 function isWholeNumberWord(param: CodeParam, profile: Profile): boolean {
   // B1 (NC-06): a count with `decimals` is a real number read as written.
   if (param.unit === 'count') return param.decimals !== true;
+  // 5c-29: a `D` or `H` the code entry gives a unit is that amount, not an offset number (the
+  // Okuma lathe `G71 … D0.4 H1.84`, the depth `D` of the Mazak cycles).
+  if (param.unit !== undefined) return false;
   const address = upper(param.address);
   return address === upper(profile.addresses?.tool) || address === 'D' || address === 'H';
 }
