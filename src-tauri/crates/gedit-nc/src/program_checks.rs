@@ -3825,7 +3825,14 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
     let f = facts(w);
     let letter = head_of(&w.code);
     let mut others: Vec<&str> = Vec::new();
-    for (i, t) in block.tokens.iter().enumerate() {
+    // 5h-20: a written end of block (`G8 P1;`, a comment behind it or not) is no word of the block.
+    let written_end = |t: &Token| t.kind == Kind::Comment || t.text == ";";
+    let words = block
+        .tokens
+        .iter()
+        .rposition(|t| !written_end(t))
+        .map_or(0, |last| last + 1);
+    for (i, t) in block.tokens[..words].iter().enumerate() {
         if i == w.token
             || matches!(
                 t.kind,

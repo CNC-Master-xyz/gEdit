@@ -446,7 +446,15 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(codesWith('okuma-mill', (e) => e.frameUnread === true)).toEqual(rest.filter((c) => opens.includes(c)));
     expect(codesWith('okuma-mill', (e) => e.shift === true)).toEqual(['G92', 'G96']);
     // The macros and MODIN give every word to a program.
-    expect(codesWith('okuma-mill', (e) => e.wordsAreData === true)).toEqual(['G30', ...Array.from({ length: 20 }, (_, i) => `G${101 + i}`), 'MODIN']);
+    expect(codesWith('okuma-mill', (e) => e.wordsAreData === true)).toEqual([
+      'G30',
+      ...Array.from({ length: 20 }, (_, i) => `G${101 + i}`),
+      // 5d-01: the machine builder's, without the circle cycles G336 and G337.
+      ...Array.from({ length: 99 }, (_, i) => `G${301 + i}`).filter((code) => code !== 'G336' && code !== 'G337'),
+      // 5h-17: once or after every move, as the machine is set.
+      ...Array.from({ length: 80 }, (_, i) => `G${501 + i}`),
+      'MODIN',
+    ]);
   });
 
   it('Sinumerik (WP9.1): machine positions, shifts as data, the transformations and rotations as frames', () => {
