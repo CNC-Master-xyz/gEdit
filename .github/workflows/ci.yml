@@ -5,9 +5,11 @@
 # It runs for every pull request and again on every push to `dev` and `main`: two pull requests
 # that are green on their own can break `dev` together. A push to `dev` does not cancel the run
 # before it: with merges minutes apart no run would ever finish.
-# Debug bundles (the owner, 2026-12-28): a pull request builds the Windows and Linux ones and no
-# macOS one, because the macOS runners are what every pull request waits for. A push to `dev`
-# builds the macOS one only; a push to `main` and a run by hand build all three.
+# macOS (the owner, 2026-12-28): a pull request takes no macOS runner, because those are what
+# every pull request waited for. It runs Rust and builds the debug bundles on Windows and Linux.
+# A push to `dev` runs Rust on all three and builds the macOS bundle only; a push to `main` and a
+# run by hand do everything. What only fails on macOS is seen on `dev` after the merge: look at
+# the run there (`gh run list --branch dev --workflow ci.yml --limit 5`).
 # A pull request that changes documentation only (`docs/**`, `*.md` in the root) leaves out the
 # `rust` and `bundle` jobs: the job `changes` decides (scripts/ci-docs-only.mjs).
 # The runtime harness (tests/runtime) drives native macOS UI; it runs in its own workflow
@@ -187,7 +189,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-latest, ubuntu-22.04]
+        # pull request: no macOS; push to dev or main, by hand, release: all three
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest","ubuntu-22.04"]' || '["macos-15","windows-latest","ubuntu-22.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

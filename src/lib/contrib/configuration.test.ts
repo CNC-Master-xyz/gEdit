@@ -71,6 +71,7 @@ describe('export', () => {
     });
     await actions.exportConfiguration();
     expect(deps.status.show).toHaveBeenCalledWith(expect.stringContaining(t('configuration.exportSkipped', { count: 1 })), {
+      warning: true,
       detail: 'profiles/big.json: larger than 1 MiB',
     });
   });

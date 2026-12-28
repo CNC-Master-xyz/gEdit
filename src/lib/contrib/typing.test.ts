@@ -21,6 +21,8 @@ type Editing = { forceUppercase?: boolean; preventLineJoin?: boolean; autoSpace?
 
 const fake = vi.hoisted(() => ({
   messages: [] as string[],
+  /** The messages said as warnings. */
+  warned: [] as string[],
   activeId: 'd1' as string | null,
   readOnly: false,
   /** The path of the active document; null is an untitled one. */
@@ -33,7 +35,14 @@ const fake = vi.hoisted(() => ({
   listeners: { attach: [] as (() => void)[], focus: [] as ((id: string) => void)[] },
 }));
 
-vi.mock('$lib/app/status', () => ({ status: { show: (text: string) => fake.messages.push(text) } }));
+vi.mock('$lib/app/status', () => ({
+  status: {
+    show: (text: string, o?: { warning?: boolean }) => {
+      fake.messages.push(text);
+      if (o?.warning === true) fake.warned.push(text);
+    },
+  },
+}));
 vi.mock('$lib/monaco/setup', () => ({
   getMonaco: async () => ({
     editor: { EditorOption: { acceptSuggestionOnEnter: 1 } },
@@ -167,6 +176,7 @@ const deps = (selectionCtor = true) => ({
 
 beforeEach(() => {
   fake.messages = [];
+  fake.warned = [];
   fake.activeId = 'd1';
   fake.readOnly = false;
   fake.path = null;
@@ -579,6 +589,7 @@ describe('a pane of the aligned compare view (P4e FT)', () => {
     guarded.press(e);
     expect(log).toEqual(['preventDefault', 'stopPropagation']);
     expect(fake.messages).toEqual([t('typing.noJoin')]);
+    expect(fake.warned).toContain(t('typing.noJoin')); // the app's own hint is a warning (5f-14)
     const free = pane('p2', lines, [sel([2, 1])]);
     const second = keyEvent('Backspace');
     free.press(second.e);
@@ -1170,5 +1181,26 @@ describe('Klartext numbering on the editor’s own model (rule 3: one undo step)
     expect(model.getValue()).toBe(lines.join('\n'));
     expect(fake.messages).toEqual([t('typing.numberTooMany', { limit: '5,000' })]);
     expect(fake.messages[0]).toContain('Renumber Blocks');
+  });
+});
+
+describe('the pressed state of the three switches (5f-02)', () => {
+  const def = (id: string): CommandDef => (typing.commands as CommandDef[]).find((c) => c.id === id) as CommandDef;
+  const pressed = (id: string, docId: string | null = 'd1'): boolean | undefined => def(id).pressed?.({ activeDocId: docId } as never);
+
+  it('is what is in force for the active document, and each switch asks the ribbon to read again', async () => {
+    const { commands } = await import('$lib/app/registry/commands');
+    let bumps = 0;
+    const stop = commands.changed.subscribe(() => bumps++);
+    for (const id of ['edit.toggleForceUppercase', 'edit.toggleAutoSpace', 'edit.toggleAutoNumber']) {
+      const was = pressed(id);
+      expect(was, id).toBeTypeOf('boolean');
+      expect(pressed(id, null), id).toBe(false);
+      const before = bumps;
+      runCommand(id);
+      expect(pressed(id), id).toBe(!was);
+      expect(bumps, id).toBeGreaterThan(before);
+    }
+    stop();
   });
 });

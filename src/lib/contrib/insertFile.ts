@@ -89,10 +89,14 @@ function warningText(warning: InsertWarning): string {
   switch (warning.kind) {
     case 'afterProgramEnd':
       return t('insertFile.afterProgramEnd', { line: warning.line });
+    case 'afterPossibleEnd':
+      return t('insertFile.afterPossibleEnd', { line: warning.line });
     case 'afterTapeEnd':
       return t('insertFile.afterTapeEnd', { line: warning.line });
     case 'programFrame':
       return t(warning.end ? 'insertFile.programFrameEnd' : 'insertFile.programFrameStart', { line: warning.line, text: quoted(warning.text) });
+    case 'possibleEnd':
+      return t('insertFile.possibleEnd', { line: warning.line, text: quoted(warning.text) });
   }
 }
 
@@ -233,7 +237,7 @@ async function run(mode: Mode, context: CommandContext): Promise<void> {
 
   // What came in is what is selected, so it is plain to see.
   editor.selectLines(id, plan.beforeLine, plan.beforeLine + plan.lines.length - 1);
-  status.show(doneText(plan, name, { nulStripped: source.nulStripped }), { error: plan.warnings.length > 0 });
+  status.show(doneText(plan, name, { nulStripped: source.nulStripped }), { warning: plan.warnings.length > 0 });
 }
 
 export default {

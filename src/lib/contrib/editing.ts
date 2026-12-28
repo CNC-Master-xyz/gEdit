@@ -52,6 +52,8 @@ import Undo2 from '@lucide/svelte/icons/undo-2';
 import UnfoldVertical from '@lucide/svelte/icons/unfold-vertical';
 import ZoomIn from '@lucide/svelte/icons/zoom-in';
 import ZoomOut from '@lucide/svelte/icons/zoom-out';
+import { derived } from 'svelte/store';
+import { notifyContextChanged } from '$lib/app/registry/commands';
 import { status } from '$lib/app/status';
 import { editor } from '$lib/monaco/editorService';
 import { settings } from '$lib/stores/settings';
@@ -218,6 +220,7 @@ const TOGGLES: CommandDef[] = [
     category: 'editing.categoryView',
     icon: Pilcrow,
     // Three values, one button: anything but 'none' counts as on, and on means 'all'.
+    pressed: () => settings.get('editor.renderWhitespace') !== 'none',
     run: () => {
       const on = settings.get('editor.renderWhitespace') === 'none';
       return toggleSetting({ 'editor.renderWhitespace': on ? 'all' : 'none' }, t('editing.whitespace'), on);
@@ -228,6 +231,7 @@ const TOGGLES: CommandDef[] = [
     title: 'editing.toggleWordWrap',
     category: 'editing.categoryView',
     icon: CornerDownLeft,
+    pressed: () => settings.get('editor.wordWrap'),
     run: () => {
       const on = !settings.get('editor.wordWrap');
       return toggleSetting({ 'editor.wordWrap': on }, t('editing.wordWrap'), on);
@@ -238,6 +242,7 @@ const TOGGLES: CommandDef[] = [
     title: 'editing.toggleMinimap',
     category: 'editing.categoryView',
     icon: MapIcon,
+    pressed: () => settings.get('editor.minimap'),
     run: () => {
       const on = !settings.get('editor.minimap');
       return toggleSetting({ 'editor.minimap': on }, t('editing.minimap'), on);
@@ -248,6 +253,7 @@ const TOGGLES: CommandDef[] = [
     title: 'editing.toggleStickyScroll',
     category: 'editing.categoryView',
     icon: Pin,
+    pressed: () => settings.get('editor.stickyScroll'),
     run: () => {
       const on = !settings.get('editor.stickyScroll');
       return toggleSetting({ 'editor.stickyScroll': on }, t('editing.stickyScroll'), on);
@@ -281,4 +287,9 @@ export default {
     ...ribbonItems(TOGGLES, 'view', 'editing.groupDisplay', 50),
     ...ribbonItems(ZOOM, 'view', 'editing.groupZoom', 60),
   ],
+  // Also when the settings dialog changes one of the four: their ribbon buttons show them.
+  activate: () =>
+    derived(settings.values, (v) =>
+      [v['editor.renderWhitespace'], v['editor.wordWrap'], v['editor.minimap'], v['editor.stickyScroll']].join('|'),
+    ).subscribe(() => notifyContextChanged()),
 } satisfies Contribution;

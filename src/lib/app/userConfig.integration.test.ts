@@ -487,7 +487,8 @@ describe('a profile that vanishes while documents use it', () => {
     unsubscribe.push(profiles.revision.subscribe(ask), machines.revision.subscribe(ask));
     failures.length = 0;
     const messages: string[] = [];
-    unsubscribe.push(status.current.subscribe((m) => m !== null && messages.push(m.text)));
+    const warned: string[] = [];
+    unsubscribe.push(status.current.subscribe((m) => m !== null && (messages.push(m.text), m.warning === true && warned.push(m.text))));
 
     remove('profiles', 'shop-lathe.json');
     await userConfig.load();
@@ -496,6 +497,7 @@ describe('a profile that vanishes while documents use it', () => {
     expect(profiles.get(docs.get(id)?.profileId ?? '')).toBeDefined();
     expect(docs.get(id)?.profileId).not.toBe('shop-lathe');
     expect(messages.some((m) => m === t('userConfig.load.redetected', { count: 1 }))).toBe(true);
+    expect(warned).toContain(t('userConfig.load.redetected', { count: 1 })); // 5f-14
     expect(() => machines.effective(id)).not.toThrow();
   });
 });

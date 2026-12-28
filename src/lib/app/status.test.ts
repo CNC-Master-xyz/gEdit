@@ -1,9 +1,9 @@
-// The status service (plan §7.2): one message at a time, 4 s for a message and 8 s for an
-// error, `sticky` never clears itself.
+// The status service (plan §7.2): one message at a time, 4 s for a message and 8 s for a
+// warning or an error, `sticky` never clears itself.
 
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACTION_TIMEOUT_MS, ERROR_TIMEOUT_MS, MESSAGE_TIMEOUT_MS, status } from './status';
+import { ACTION_TIMEOUT_MS, ERROR_TIMEOUT_MS, MESSAGE_TIMEOUT_MS, status, WARNING_TIMEOUT_MS } from './status';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -32,6 +32,18 @@ describe('status.show', () => {
     expect(get(status.current)?.error).toBe(true);
     vi.advanceTimersByTime(ERROR_TIMEOUT_MS - MESSAGE_TIMEOUT_MS);
     expect(get(status.current)).toBeNull();
+  });
+
+  it('has a warning level, which stays as long as an error and is not one (5f-14)', () => {
+    status.show('Saved a.nc without a backup', { warning: true });
+    expect(get(status.current)).toEqual({ text: 'Saved a.nc without a backup', error: false, warning: true });
+    vi.advanceTimersByTime(MESSAGE_TIMEOUT_MS);
+    expect(get(status.current)).not.toBeNull();
+    vi.advanceTimersByTime(WARNING_TIMEOUT_MS - MESSAGE_TIMEOUT_MS);
+    expect(get(status.current)).toBeNull();
+    // An error is never a warning as well.
+    status.show('Could not save a.nc', { error: true, warning: true });
+    expect(get(status.current)).toEqual({ text: 'Could not save a.nc', error: true });
   });
 
   it('carries a button and keeps the message long enough to reach it (B1 A4)', () => {

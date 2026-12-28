@@ -164,7 +164,7 @@ function sessionHarness(o: { docs?: FakeDoc[]; active?: DocId | null } = {}): Se
     },
     notify: (text, o) => {
       state.notes.push(text);
-      state.noticed.push({ text, error: o?.error === true, detail: o?.detail });
+      state.noticed.push({ text, error: o?.error === true, ...(o?.warning === true ? { warning: true } : {}), detail: o?.detail });
       state.shown = { text, error: o?.error === true, detail: o?.detail };
     },
     shown: () => state.shown,
@@ -452,7 +452,7 @@ describe('the missing-files notice', () => {
     await h.session.restore();
 
     expect(h.noticed).toEqual([
-      { text: t('session.missing', { count: 1 }), error: false, detail: '/net/gone.nc' },
+      { text: t('session.missing', { count: 1 }), error: false, warning: true, detail: '/net/gone.nc' },
     ]);
   });
 

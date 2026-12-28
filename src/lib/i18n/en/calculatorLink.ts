@@ -17,6 +17,8 @@ export default {
     /** `calculator.useState` */
     useState: 'Use State at Cursor',
   },
+  /** Use State at Cursor filled the card and emptied fields that an earlier use had filled. */
+  stateEmptied: 'Emptied, because the value came from another block: {fields}.',
   refusal: {
     noDocument: 'No program is open.',
     notProgram: 'This document is not an NC program.',
@@ -57,6 +59,7 @@ export default {
     roundsToZero: 'The result is not 0, but rounded to the decimals it is written with it would be 0. Nothing was written.',
     noCard: 'Open a card in the calculator first.',
     nothingToFill: 'The open card has no field for the speed or the feed at the cursor.',
+    cardUnits: 'Not filled: {fields}. The card is in {card} and the program in {program}.',
     changed: 'The program changed in the meantime. Try again.',
   },
 } as const satisfies Messages;
