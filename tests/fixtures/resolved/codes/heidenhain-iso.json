@@ -7962,7 +7962,8 @@
       ],
       "review": "pending",
       "sets": {
-        "motion": "feed"
+        "motion": "feed",
+        "radiusComp": "off"
       }
     },
     {
@@ -7980,7 +7981,8 @@
       ],
       "review": "pending",
       "sets": {
-        "motion": "feed"
+        "motion": "feed",
+        "radiusComp": "off"
       }
     },
     {
@@ -8004,7 +8006,8 @@
       "review": "pending",
       "sets": {
         "motion": "feed",
-        "path": "arc"
+        "path": "arc",
+        "radiusComp": "off"
       }
     },
     {
@@ -8023,7 +8026,8 @@
       "review": "pending",
       "sets": {
         "motion": "feed",
-        "path": "arc"
+        "path": "arc",
+        "radiusComp": "off"
       }
     },
     {
@@ -8125,7 +8129,8 @@
       "review": "pending",
       "sets": {
         "motion": "feed",
-        "path": "arc"
+        "path": "arc",
+        "radiusComp": "off"
       },
       "verify": true
     },

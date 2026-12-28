@@ -78,6 +78,7 @@ const NOT_A_FEED: Record<string, string> = {
   'fagor-8065 G84 J': 'a factor, it follows the feed',
   // D7.4: after M103 the F is the share of the last feed used when plunging (TNC 640 DIN/ISO p. 231).
   'heidenhain-iso M103 F': 'a percentage, it follows the feed',
+  'heidenhain M103 F': 'a percentage, it follows the feed',
 };
 
 const FEED_LABEL = /\bfeed/i;

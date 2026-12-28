@@ -430,7 +430,7 @@
     {
       "code": "DEP LT",
       "group": "motion",
-      "sets": { "motion": "feed" },
+      "sets": { "motion": "feed", "radiusComp": "off" },
       "review": "pending",
       "label": "Depart on a tangential line",
       "description": "Leaves the last contour point along a straight line that continues the contour tangentially, and cancels the radius compensation.",
@@ -441,7 +441,7 @@
     {
       "code": "DEP LN",
       "group": "motion",
-      "sets": { "motion": "feed" },
+      "sets": { "motion": "feed", "radiusComp": "off" },
       "review": "pending",
       "label": "Depart on a normal line",
       "description": "Leaves the last contour point along a straight line at a right angle to the contour, and cancels the radius compensation.",
@@ -452,7 +452,7 @@
     {
       "code": "DEP CT",
       "group": "motion",
-      "sets": { "motion": "feed", "path": "arc" },
+      "sets": { "motion": "feed", "path": "arc", "radiusComp": "off" },
       "review": "pending",
       "label": "Depart on a tangential arc",
       "description": "Leaves the last contour point along an arc that continues the contour tangentially, and cancels the radius compensation.",
@@ -464,7 +464,7 @@
     {
       "code": "DEP LCT",
       "group": "motion",
-      "sets": { "motion": "feed", "path": "arc" },
+      "sets": { "motion": "feed", "path": "arc", "radiusComp": "off" },
       "review": "pending",
       "label": "Depart on an arc and a line",
       "description": "Leaves the last contour point along a tangential arc followed by a straight line, and cancels the radius compensation.",
@@ -525,7 +525,7 @@
       "code": "DEP PLCT",
       "group": "motion",
       "pole": "use",
-      "sets": { "motion": "feed", "path": "arc" },
+      "sets": { "motion": "feed", "path": "arc", "radiusComp": "off" },
       "review": "pending",
       "label": "Depart on an arc and a line, polar",
       "description": "Leaves the last contour point along a tangential arc followed by a straight line to the end point, and cancels the radius compensation. The end point is given in polar coordinates about the pole set with CC: PR is its distance from the pole, PA its angle.",
@@ -720,9 +720,10 @@
       "group": "rotation",
       "frame": "open",
       "frameZeroWords": ["ROT"],
+      "sets": { "radiusComp": "off" },
       "review": "pending",
       "label": "Rotation",
-      "description": "Turns the coordinate system in the working plane about the active zero point by the angle in sub-block 10.1. A zero angle ends it. It acts from its definition on and is never called; both axes of the plane have to be moved afterwards for it to show."
+      "description": "Turns the coordinate system in the working plane about the active zero point by the angle in sub-block 10.1. A zero angle ends it. It acts from its definition on and is never called; both axes of the plane have to be moved afterwards for it to show. Its definition cancels the radius compensation."
     },
     {
       "code": "CYCL DEF 11",
@@ -4659,6 +4660,14 @@
       "group": "program",
       "label": "Machine open contour corners completely",
       "description": "Where the contour is open at a corner, the tool runs on past or into the corner so that every point of the contour is really machined, instead of turning where the two tool paths meet. It counts only for the block it is written in and takes effect at the end of that block."
+    },
+    {
+      "code": "M103",
+      "ownWords": ["F"],
+      "review": "pending",
+      "label": "Slower feed when plunging",
+      "description": "Reduces the feed to F per cent when the tool moves down in its axis. F is a percentage here, not a feed. M103 without F takes it back.",
+      "params": [{ "address": "F", "label": "Percentage of the feed for downward moves", "min": 0, "max": 100, "unit": "count" }]
     },
     {
       "code": "TRANS DATUM",

@@ -507,7 +507,8 @@
       ],
       "review": "pending",
       "sets": {
-        "motion": "feed"
+        "motion": "feed",
+        "radiusComp": "off"
       }
     },
     {
@@ -525,7 +526,8 @@
       ],
       "review": "pending",
       "sets": {
-        "motion": "feed"
+        "motion": "feed",
+        "radiusComp": "off"
       }
     },
     {
@@ -549,7 +551,8 @@
       "review": "pending",
       "sets": {
         "motion": "feed",
-        "path": "arc"
+        "path": "arc",
+        "radiusComp": "off"
       }
     },
     {
@@ -568,7 +571,8 @@
       "review": "pending",
       "sets": {
         "motion": "feed",
-        "path": "arc"
+        "path": "arc",
+        "radiusComp": "off"
       }
     },
     {
@@ -671,7 +675,8 @@
       "review": "pending",
       "sets": {
         "motion": "feed",
-        "path": "arc"
+        "path": "arc",
+        "radiusComp": "off"
       }
     },
     {
@@ -883,14 +888,17 @@
     },
     {
       "code": "CYCL DEF 10",
-      "description": "Turns the coordinate system in the working plane about the active zero point by the angle in sub-block 10.1. A zero angle ends it. It acts from its definition on and is never called; both axes of the plane have to be moved afterwards for it to show.",
+      "description": "Turns the coordinate system in the working plane about the active zero point by the angle in sub-block 10.1. A zero angle ends it. It acts from its definition on and is never called; both axes of the plane have to be moved afterwards for it to show. Its definition cancels the radius compensation.",
       "frame": "open",
       "frameZeroWords": [
         "ROT"
       ],
       "group": "rotation",
       "label": "Rotation",
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "radiusComp": "off"
+      }
     },
     {
       "code": "CYCL DEF 11",
@@ -5111,6 +5119,24 @@
       "description": "Where the contour is open at a corner, the tool runs on past or into the corner so that every point of the contour is really machined, instead of turning where the two tool paths meet. It counts only for the block it is written in and takes effect at the end of that block.",
       "group": "program",
       "label": "Machine open contour corners completely"
+    },
+    {
+      "code": "M103",
+      "description": "Reduces the feed to F per cent when the tool moves down in its axis. F is a percentage here, not a feed. M103 without F takes it back.",
+      "label": "Slower feed when plunging",
+      "ownWords": [
+        "F"
+      ],
+      "params": [
+        {
+          "address": "F",
+          "label": "Percentage of the feed for downward moves",
+          "max": 100,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending"
     },
     {
       "axisWords": "data",
