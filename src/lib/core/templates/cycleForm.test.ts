@@ -23,7 +23,7 @@ import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
 import { profileOf } from '../../../../tests/unit/helpers/profiles';
 import { paramsOfBlock } from '$lib/core/codes/blocks';
-import { applyCycleForm, CYCLE_FORM_REFUSALS, CYCLE_FORM_WHOLE, cycleEntries, cycleFormAt, cycleFormFor, cycleFormReadings } from './cycleForm';
+import { applyCycleForm, CYCLE_FORM_REFUSALS, CYCLE_FORM_WHOLE, cycleEntries, cycleFormAt, cycleFormFor, cycleFormReadings, isDefinition } from './cycleForm';
 import type { CycleForm, TemplateEnv } from './types';
 
 const ROOT = join(__dirname, '../../../../tests/fixtures/cycleforms');
@@ -748,8 +748,8 @@ describe('a new word whose address is written with = (5c-04)', () => {
       const preset = profileOf(profile).machineParams?.numberInput?.presets[0]?.id;
       const view = viewOf(profile, preset ? { numberInput: preset } : null);
       for (const entry of cycleEntries(view.db, view.profile.machineType)) {
-        // Klartext writes `Qnnn=` lines and Sinumerik a call by position: neither composes a word.
-        if (entry.sets?.cycle === 'define' || entry.blocks === 2 || entry.code.startsWith('CYCLE')) continue;
+        // A definition is written as `Qnnn=` lines and Sinumerik as a call by position: neither composes a word.
+        if (isDefinition(entry) || entry.blocks === 2 || entry.code.startsWith('CYCLE')) continue;
         for (const param of entry.params ?? []) {
           if (param.address.length < 2) continue;
           const form = cycleFormFor(entry, view);
@@ -926,7 +926,7 @@ describe('5d-38: a cycle whose values are Q parameters, defined or not', () => {
 
   it.each([
     ['DIN/ISO', iso, ['%P G71 *', 'N10 G220 PATTERN', 'Q216=Q10 ;CENTRE', 'Q241=8', 'N20 M30 *'], 'G220', 'Q216', 'Q10'],
-    ['DIN/ISO, one line', iso, ['%P G71 *', 'N10 G200 DRILLING Q200=2 Q206=Q6 Q241=8 *', 'N20 M30 *'], 'G200', 'Q206', 'Q6'],
+    ['DIN/ISO, one line', iso, ['%P G71 *', 'N10 G200 DRILLING Q200=2 Q206=Q6 Q202=8 *', 'N20 M30 *'], 'G200', 'Q206', 'Q6'],
     ['Klartext', klartext, ['0 BEGIN PGM P MM', '1 CYCL DEF 200 DRILLING ~', '   Q206=+Q6 ;FEED ~', '   Q202=5', '2 END PGM P MM'], 'CYCL DEF 200', 'Q206', '+Q6'],
   ])('%s: a value given by a Q parameter is shown as written and kept', (_name, view, lines, code, address, written) => {
     const { form } = formOf(view, lines, 2);
