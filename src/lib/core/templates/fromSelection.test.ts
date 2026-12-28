@@ -611,6 +611,9 @@ describe('5h-11 to 5h-13: labels inside a block, and the numbers that count part
       ['6 CALL LBL QS1 REP3', 'CALL LBL QS1'],
       ['6 SEL CONTOUR LBL QS1', 'LBL QS1'],
       ['6 FN 11: IF +Q1 GT +10 GOTO LBL QS5', 'LBL QS5'],
+      ['6 BLK FORM ROTATION Z DIM_R LBLQS1', 'LBL QS1'],
+      ['6 CALL LBLQS1', 'CALL LBL QS1'],
+      ['6 FN 9: IF +Q1 EQU +Q2 GOTO LBLQ1', 'LBL Q1'],
     ]) {
       const d = klartext([line, ...SUB]);
       expect(d.body.split('\n')[1], line).toBe('{{N}}LBL 1');
@@ -620,9 +623,15 @@ describe('5h-11 to 5h-13: labels inside a block, and the numbers that count part
   });
 
   it('5h-13: a label name, a text and a comment keep none', () => {
-    for (const line of ['6 CALL LBL "A" REP2', '6 FN 9: IF +Q1 EQU +Q2 GOTO LBL "A"', '6 QS1 = "LBL 1"', '6 L X+5 ; CALL LBL QS1']) {
+    for (const line of ['6 CALL LBL "A" REP2', '6 FN 9: IF +Q1 EQU +Q2 GOTO LBL "A"', '6 QS1 = "LBL 1"', '6 QS1 = "LBL QS2"', '6 L X+5 ; CALL LBL QS1']) {
       expect(klartext([line, ...SUB]).body.split('\n')[1], line).toBe('{{N}}LBL {{lbl}}');
     }
+  });
+
+  it('5h-12: a label on the next line of the block may be any', () => {
+    const d = klartext(['6 BLK FORM ROTATION Z DIM_R LBL ~', '  QS1', ...SUB]);
+    expect(d.body.split('\n')[2]).toBe('{{N}}LBL 1');
+    expect(d.notes).toEqual(labelsKept('LBL ~, LBL 1'));
   });
 
   it('5h-11: the number of a contour or a point is no candidate, the values behind it are', () => {
@@ -630,7 +639,8 @@ describe('5h-11 to 5h-13: labels inside a block, and the numbers that count part
       [['6 CONTOUR DEF P1 = LBL 1 I2 = "ISLE.H" DEPTH5 I3 "HOLE.H"'], ['DEPTH=5→depth']],
       [['6 CONTOUR DEF ~', '  P1 = "A.H" ~', '  I2 = QS2 DEPTH5'], ['DEPTH=5→depth']],
       [['  I2 = LBL 2 DEPTH5'], ['DEPTH=5→depth']],
-      [['6 PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 Y+3)'], ['X=+25→x', 'Y=+33.5→y', 'X=+15→x_2', 'Y=+3→y_2']],
+      [['6 PATTERN DEF POS1 (X+25 Y+33.5 Z+0 ) POS2 (X+15 Y+3 Z+0 )'], ['X=+25→x', 'Y=+33.5→y', 'Z=+0→z', 'X=+15→x_2', 'Y=+3→y_2', 'Z=+0→z']],
+      [['6 FN 17: SYSWRITE ID50 IDX3 = +1.5'], ['D=50→d', 'DX=3→dx']],
       [['6 CYCL DEF 200 DRILLING ~', '  Q200=2 ~', '  Q201=-15'], ['Q200=2→q200', 'Q201=-15→q201']],
     ];
     for (const [lines, expected] of cases) expect(summary(klartext(lines)), lines[0]).toEqual(expected);

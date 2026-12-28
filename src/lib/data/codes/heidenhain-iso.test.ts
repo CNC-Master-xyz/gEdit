@@ -598,7 +598,9 @@ describe('5h-31: the probing cycles', () => {
     // 5h-39: p. 624 (a target with ?), p. 733-734 (limits of 0, corrections add up), p. 803, p. 835.
     for (const code of ['G1410', 'G1411', 'G1420']) expect(label(code, 'Q1125'), code).toMatch(/with a \? target 1 and 2 do nothing/);
     for (const code of ['G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430']) {
-      expect(entry(code).description, code).toMatch(/Limits of 0 switch the tolerance check off\..*adds its deviation to the value in the tool table/);
+      expect(entry(code).description, code).toContain('Limits of 0 switch the tolerance check off.');
+      // p. 769: 430 checks for breakage only.
+      expect(entry(code).description.includes('adds its deviation to the value in the tool table'), code).toBe(code !== 'G430');
     }
     expect(label('G460', 'Q455')).toContain('writes over the table');
     expect(label('G450', 'QS409')).toContain('the average');

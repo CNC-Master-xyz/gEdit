@@ -14,6 +14,7 @@
 use std::ops::Deref;
 
 use crate::json::{Json, Obj};
+use crate::modal;
 
 static NULL: Json = Json::Null;
 
@@ -175,7 +176,8 @@ pub struct CodeEntry<'c> {
     pub tapping_truthy: bool,
     /// `ownSpindle`, what the control does with the spindle by itself: `"starts"` when it
     /// switches it on while this cycle runs (the call needs no spindle start before it, and is
-    /// none for what follows), `"orients"` when it stops it at an angle.
+    /// none for what follows; one that runs where it is written turns the driven
+    /// tool), `"orients"` when it stops it at an angle.
     pub own_spindle: Option<&'c str>,
     /// `actsAtDefinition`: the cycle works where it is defined and is never called.
     pub acts_at_definition: bool,
@@ -396,7 +398,69 @@ impl<'c> CodeEntry<'c> {
     pub fn addressed_params(&self) -> impl Iterator<Item = &'c Json> {
         addressed_params_of(self.json)
     }
+
+    /// Whether the cycle this code starts, defines or calls may leave the tool somewhere else in
+    /// the working plane than at the point it was called at. A cycle ends there only where the
+    /// data or a manual says so; of any other one gEdit does not know where the tool stands.
+    pub fn leaves_point(&self) -> bool {
+        // The `R` of a drilling cycle can be a point on the tool axis.
+        let beside = self.addressed_params().any(|param| {
+            param.get("lengthAlong").as_str() == Some("plane")
+                || modal::position_of(param) == Some("other")
+                    && param.get("address").as_str() != Some("R")
+        });
+        let code = self.json.get("code").as_str().unwrap_or("");
+        let named = code.starts_with(|c: char| c.is_ascii_alphabetic())
+            && !code[1..].starts_with(|c: char| c.is_ascii_digit());
+        match self.sets.text("cycle") {
+            Some("define") => {
+                let number = code.strip_prefix("CYCL DEF ").or(code.strip_prefix('G'));
+                !number.is_some_and(|number| CENTRED_DEFINITIONS.contains(&number))
+            }
+            Some("start") if named => !CENTRED_CALLS.contains(&code),
+            Some("start") if self.json.get("params").items().is_empty() => {
+                !CENTRED_WORDS.contains(&code)
+            }
+            // An assumption for Mazak `G71.1` and `G72.1` (a chamfer round a hole): the manuals give the
+            // format and the sequence, but not where X and Y end (SmoothG H749PB0026E p. 256-257,
+            // Matrix H740PB0031E).
+            Some("start") => beside,
+            // A call on a pattern, a pattern of holes. The data of a contour moves nothing.
+            _ => self
+                .addressed_params()
+                .any(|param| modal::position_of(param) == Some("other")),
+        }
+    }
 }
+
+/// The Heidenhain cycles that end over the point they were called at: drilling, tapping and boring
+/// (202 and 204 say that they go back to the middle), bore milling (208), the circular pocket (252)
+/// and the inside threads (262 to 265, back to the start point): TNC 640, cycles, 892905-18,
+/// p. 92-93, 102, 114, 148, 152, 156, 160 and 179-180. The rectangular pocket (251) goes back to
+/// the start position: TNC 620, cycles, 1096886-12, p. 138; iTNC 530, cycles, 670388-12, p. 146.
+/// Not here, because the manual says that the tool may end somewhere else: the slots (253, TNC 640
+/// p. 187; 254, TNC 620 p. 151) and the rectangular stud (256, p. 197-198); the outside thread
+/// (267, p. 164) ends beside the stud, and about the circular stud (257) p. 202 and p. 203 say
+/// different things. The others do not say where the tool stands.
+const CENTRED_DEFINITIONS: &[&str] = &[
+    "2", "17", "18", "200", "201", "202", "203", "204", "205", "206", "207", "208", "209", "240",
+    "241", "251", "252", "262", "263", "264", "265",
+];
+
+/// The Sinumerik cycles that drill, bore or tap at the point they are called at (840D sl NC
+/// programming, SW 4.94, p. 1068-1088), and `CYCLE62`, which only names a contour (p. 1050). Every
+/// other one mills, turns or has positions of its own.
+const CENTRED_CALLS: &[&str] = &[
+    "CYCLE81", "CYCLE82", "CYCLE83", "CYCLE84", "CYCLE840", "CYCLE85", "CYCLE86", "CYCLE87",
+    "CYCLE88", "CYCLE89", "CYCLE62",
+];
+
+/// The drilling and tapping cycles written as a word whose own words the data does not describe:
+/// Sinumerik `G63`, Fanuc `G84.2`, and the fixed cycles of the Okuma mill that only its table of
+/// codes names (OSP-P200M, MG33-018-R11, p. 277).
+const CENTRED_WORDS: &[&str] = &[
+    "G63", "G84.2", "G88", "G107", "G108", "G272", "G273", "G274", "G281", "G282", "G283", "G284",
+];
 
 /// [`CodeEntry::axis_words`] of an entry that is not read into code entries (one a caller
 /// lends).

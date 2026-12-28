@@ -94,7 +94,7 @@
 //     `cycleFormReadings` gives the readings of the values as typed, for the form's live hook.
 
 import type { Msg } from '$lib/app/types';
-import { blockRange, checkEdit, checkValue, countedStep, inspectBlock, type InspectInput, type InspectView, type InspectedWord } from '$lib/core/codes/inspect';
+import { blockRange, checkEdit, checkValue, inspectBlock, lowestTaken, type InspectInput, type InspectView, type InspectedWord } from '$lib/core/codes/inspect';
 import { lookupCode } from '$lib/core/codes/lookup';
 import type { CodeDb, CodeEntry, CodeParam } from '$lib/core/codes/types';
 import { declaresBlocks, definesWhereItRuns, paramOfBlock, paramsOfBlock, type CycleBlock } from '$lib/core/codes/blocks';
@@ -557,11 +557,16 @@ function readingOf(row: InspectedWord): Msg | null {
  */
 function tooFine(how: RewriteHow | undefined, typed: string, view: InspectView): Msg | null {
   if (!how || view.machine?.source?.numberInput !== 'machine') return null;
-  if (how.cls !== 'length' && how.cls !== 'angle') return null;
+  const cls = how.cls;
+  if (cls !== 'length' && cls !== 'angle') return null;
   const lit = plainNumber(typed);
+  const one = parseNumber('1');
+  const pointed = parseNumber('1.');
+  if (!lit || !one || !pointed) return null;
   // Only where a point keeps the value as written and a point-less `1` is one increment.
-  const increment = countedStep(how);
-  if (!lit || increment === null) return null;
+  if (valueOf(pointed, cls, how.params, how.units) !== '1') return null;
+  const increment = valueOf(one, cls, how.params, how.units);
+  if (increment === null || increment === '1') return null;
   const decimals = (increment.split('.')[1] ?? '').replace(/0+$/, '').length;
   if ((lit.fracPart ?? '').replace(/0+$/, '').length <= decimals) return null;
   return { key: WRITE_BACK_ERRORS.rounded.key, params: { increment } };
@@ -583,21 +588,33 @@ function effectiveOf(literal: string, row: InspectedWord): string {
 }
 
 /**
- * The inspector's check of a word's literal on its reading. The form takes the value as it is written,
- * so a lower bound of one step is `1` for a word without a point (5h-21: `Q1`, not `Q0.001`).
+ * `why`, with a lower bound that can be typed here. The inspector names the value on the machine, the
+ * form takes the number as it is written (5h-21: `Q1`, which is 0.001 mm).
  */
-function checkWritten(literal: string, row: InspectedWord, view: InspectView): Msg | null {
-  const why = checkValue(row, effectiveOf(literal, row), view);
-  const step = countedStep(row.how);
-  if (why?.key !== 'inspector.why.min' || step === null || why.params?.min !== step || plainNumber(literal)?.hasPoint !== false) return why;
-  return { ...why, params: { min: '1' } };
+function namingLowest(why: Msg | null, row: InspectedWord, takes: (typed: string) => boolean): Msg | null {
+  const min = row.param?.min;
+  if (why?.key !== 'inspector.why.min' || typeof min !== 'number' || min <= 0) return why;
+  return { ...why, params: { min: lowestTaken(min, takes) } };
+}
+
+/** The inspector's checks on the reading of an added word; `null` when it may be written. */
+function checkAdded(row: InspectedWord, param: CodeParam, view: InspectView): Msg | null {
+  const check = (literal: string): Msg | null => checkValue(row, effectiveOf(literal, row), view) ?? tooFine(row.how, literal, view);
+  return namingLowest(check(row.token.valueText ?? ''), row, (typed) => check(newValueText(typed, param, row, view)) === null);
+}
+
+/** The new text of a written word for `typed`, or why not, with a lower bound that can be typed. */
+function rewriteRow(line: string, row: InspectedWord, typed: string, view: InspectView): { ok: true; text: string } | { ok: false; reason: Msg } {
+  const result = rewriteLiteral(line, row, typed, view);
+  if (result.ok) return result;
+  return { ok: false, reason: namingLowest(result.reason, row, (t) => rewriteLiteral(line, row, t, view).ok) ?? result.reason };
 }
 
 /**
  * The new text of a written word for `typed`, or why not: the inspector's checks, then
  * `rewriteWord` with the word's own number form; `typed` is the literal (rule 3).
  */
-function rewriteRow(line: string, row: InspectedWord, typed: string, view: InspectView): { ok: true; text: string } | { ok: false; reason: Msg } {
+function rewriteLiteral(line: string, row: InspectedWord, typed: string, view: InspectView): { ok: true; text: string } | { ok: false; reason: Msg } {
   if (row.token.value === null || row.token.value === undefined || row.kind === 'variable') return { ok: false, reason: CYCLE_FORM_REFUSALS.variable };
   if (!plainNumber(typed)) return { ok: false, reason: { key: 'inspector.why.notANumber' } };
   const edit = checkEdit(row);
@@ -618,7 +635,7 @@ function rewriteRow(line: string, row: InspectedWord, typed: string, view: Inspe
     const { cls, params, units } = row.how;
     if (pointChanges(valueText, cls, params, units) || (row.param && countedFeed(valueText, row.param, row, view))) valueText += '.';
   }
-  const why = checkWritten(valueText, row, view);
+  const why = checkValue(row, effectiveOf(valueText, row), view);
   if (why) return { ok: false, reason: why };
   return { ok: true, text: result.text.slice(0, head) + valueText };
 }
@@ -994,7 +1011,7 @@ function verify(r: Reading, changes: readonly Change[], next: InspectInput, view
       errors[c.param.address] = edit.reason;
       continue;
     }
-    const why = checkWritten(row.token.valueText ?? '', row, view) ?? tooFine(row.how, row.token.valueText ?? '', view);
+    const why = checkAdded(row, c.param, view);
     if (why) errors[c.param.address] = why;
   }
 }
@@ -1135,7 +1152,7 @@ function insertCycle(form: CycleForm, values: Record<string, unknown>, input: In
       errors[t.param.address] = edit.reason;
       continue;
     }
-    const why = checkWritten(row.token.valueText ?? '', row, view) ?? tooFine(row.how, row.token.valueText ?? '', view);
+    const why = checkAdded(row, t.param, view);
     if (why) errors[t.param.address] = why;
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };

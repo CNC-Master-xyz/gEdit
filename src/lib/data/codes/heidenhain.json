@@ -10363,7 +10363,7 @@
       "params": [
         { "address": "Q410", "label": "0 save, 1 restore, 2 show what is saved, 3 delete", "min": 0, "max": 3, "unit": "count" },
         { "address": "Q409", "label": "Number of the saved place", "min": 0, "max": 99999, "unit": "count" },
-        { "address": "QS409", "label": "Name of the saved place instead of Q409, as text of up to 16 characters; to restore or delete it may hold the wildcards ?, $, # and *. Where several places fit, 1 restores the average of them and 3 deletes them all" }
+        { "address": "QS409", "label": "Name of the saved place instead of Q409, as text of up to 16 characters; to restore or delete it may hold the wildcards ?, $, # and *. Where several places fit, Q410 at 1 restores the average of them, and at 3 deletes them all once that is confirmed" }
       ]
     },
     {

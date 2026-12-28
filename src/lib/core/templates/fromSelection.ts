@@ -404,13 +404,16 @@ function after(toks: readonly NcToken[], i: number): NcToken | undefined {
   return j < 0 ? undefined : toks[j];
 }
 
+/** The names of the parts that `CONTOUR DEF` and `PATTERN DEF` count. */
+const PART_NUMBER = /^(?:P|I|POS|ROW|PAT|FRAME|CIRC|PITCHCIRC)\d+$/i;
+
 /**
  * A word that counts parts of a Klartext statement and holds no value (5h-11): the partial contours of
  * `CONTOUR DEF` (`P1 = LBL 1`, `I2 "ISLE.H"`) and the entries of `PATTERN DEF` (`POS1 (X+25 …`). Another
- * number there would name another part, so it is no candidate. A Q parameter (`Q200=2`) holds a value.
+ * number there would name another part, so it is no candidate.
  */
 function isIndex(toks: readonly NcToken[], i: number): boolean {
-  return toks[i].kind === 'word' && /^[A-Z]+\d+$/i.test(toks[i].text) && !/^Q/i.test(toks[i].text) && /^[=("]/.test(after(toks, i)?.text ?? '');
+  return toks[i].kind === 'word' && PART_NUMBER.test(toks[i].text) && /^[=("]/.test(after(toks, i)?.text ?? '');
 }
 
 /** A label number as written behind `LBL`: a plain whole number from 1 to `LABEL_MAX`, or null (a name, `LBL 0`, a parameter). */
@@ -461,6 +464,12 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
     i = j + 1;
   }
   tokens.forEach((toks, n) => {
+    // Read from the text: the control takes `LBLQS1` too, which is one word for the tokenizer.
+    const held = IN_PARAMETER.exec(codeOf(n).replace(/"[^"]*"/g, '""'));
+    if (held !== null) {
+      unreadable = true;
+      keep(`${held[1] === undefined ? '' : 'CALL '}LBL ${upper(held[2])}`);
+    }
     const list = contourListOf(typeof lines[n] === 'string' ? lines[n] : '', toks);
     if (list === 'unreadable') unreadable = true;
     else if (list !== null) for (const number of list) listed.add(number);
@@ -473,7 +482,8 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
       if (number === null) {
         if (value !== undefined && value.kind !== 'whitespace' && !(word === 'LBL' && value.text === '0')) {
           keep(`${word} ${value.text}`);
-          if (IN_PARAMETER.test(value.text)) unreadable = true;
+          // The label stands on the next line of the block.
+          if (value.kind === 'continuation') unreadable = true;
         }
         continue;
       }
@@ -515,8 +525,8 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
   return { params, sites, kept };
 }
 
-/** A label held in a parameter (`LBL QS1`), whose name does not show. */
-const IN_PARAMETER = /^Q[LRS]?\d/i;
+/** A label held in a parameter (`LBL QS1`, `CALL LBLQS1`), whose name does not show. */
+const IN_PARAMETER = /(?<![A-Z0-9_])(CALL\s+)?LBL\s*(Q[LRS]?\d+)/i;
 
 /** What a contour list may hold behind `14.1`: the word for it in any spelling, label numbers, `/` (WX-NC-1). */
 const CONTOUR_LIST = /^[A-Za-z0-9\s/]*$/;

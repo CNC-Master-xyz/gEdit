@@ -9169,7 +9169,7 @@
     {
       "actsAtDefinition": true,
       "code": "G430",
-      "description": "Measures three holes of a hole circle and finds its centre and diameter: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 it checks for tool breakage only and corrects no tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures three holes of a hole circle and finds its centre and diameter: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 it checks for tool breakage only and corrects no tool. Limits of 0 switch the tolerance check off. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "group": "cycle",
       "label": "Measure a hole circle",
       "params": [
@@ -9485,7 +9485,7 @@
         },
         {
           "address": "QS409",
-          "label": "Name of the saved place instead of Q409, as text of up to 16 characters; to restore or delete it may hold the wildcards ?, $, # and *. Where several places fit, 1 restores the average of them and 3 deletes them all"
+          "label": "Name of the saved place instead of Q409, as text of up to 16 characters; to restore or delete it may hold the wildcards ?, $, # and *. Where several places fit, Q410 at 1 restores the average of them, and at 3 deletes them all once that is confirmed"
         }
       ],
       "review": "pending",

@@ -10031,96 +10031,97 @@
       "actsAtDefinition": true,
       "code": "TCH PROBE 0",
       "description": "Goes to a position at rapid, probes from there along one axis and stores the coordinate in a Q parameter. 0.0 names the parameter, the axis and the direction (Q5 X-), 0.1 the position to probe. Where the probe stood at the contact is in Q115 to Q119, without its length and radius. The way to the first position has to be free. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Touch probe: reference plane",
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 1",
       "description": "Goes to a position at rapid and probes from there at an angle, so that two axes move at once. 1.1 names the axis and the angle from it, 1.2 the position to probe. The axis also sets the plane: X is X/Y, Y is Y/Z, Z is Z/X. Where the probe stood at the contact is in Q115 to Q119. The way to the first position has to be free. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Touch probe: reference plane, polar",
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 2",
       "description": "Calibrates the radius of a touch trigger probe on a ring or a stud, whose centre is a setting of the machine. 2.1 holds the clearance height as an absolute position, the radius of the ring or stud, and whether it probes from inside (0) or outside (1). It runs where it is written and is never called. Described for the iTNC 530.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Calibrate the touch probe radius",
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 3",
       "description": "Probes from where the probe stands, at an angle from one axis, with a path and a feed of its own. 3.1 names the first of four Q parameters: X, Y and Z of the ball centre, and -1 in the fourth when no point was found; the program then goes on without a message. 3.2 is the axis and the angle, 3.3 the longest path (ABST), the feed in mm/min (F, 3000 at most), the way back (MB) and the coordinate system: 0 the active one, 1 the one of the machine. 3.4 decides on a probe that is deflected at the start: ERRORMODE0 stops with a message, ERRORMODE1 goes on. Length and radius of the probe are not allowed for. The machine builder sets how it works in detail. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Touch probe: measure",
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 4",
       "description": "Probes from where the probe stands along a direction given as distances in X, Y and Z, with any touch probe. 4.1 names the first of four Q parameters: X, Y and Z of the contact, and -1 in the fourth when no point was found; the program is not stopped then. 4.2 is the direction, 4.3 the longest path (ABST), the feed in mm/min (F, 3000 at most), the way back (MB) and the coordinate system of the result: 0 the active one, 1 the one of the machine. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Touch probe: measure in 3-D",
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 9",
       "description": "Calibrates the length of a touch trigger probe on a point: it probes in the negative tool axis from where it stands and goes back there. 9.1 holds the exact coordinate of the point and the coordinate system it counts in: 0 the active one, 1 the one of the machine. It runs where it is written and is never called. Described for the iTNC 530.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Calibrate the touch probe length",
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 30",
       "description": "The old form of cycle 480: calibrates the tool touch probe with an exact cylindrical pin as the tool. 30.1 is the clearance height in the spindle axis, as an absolute position; the control raises a value that is too low. The pin has to stand over the middle of the touch probe before it. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Calibrate the tool touch probe",
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 31",
       "description": "The old form of cycle 481. 31.1 is the kind of measurement: 0 write the length into the tool table, 1 write the deviation as DL and lock a worn or broken tool, 2 only compare; a Q parameter behind it takes the state: 0 good, 1 worn, 2 broken. 31.2 is the clearance height in the spindle axis, as an absolute position, 31.3 measures every tooth with 1, 20 at most. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure the tool length",
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 32",
       "description": "The old form of cycle 482. 32.1 is the kind of measurement: 0 write the radius into the tool table, 1 write the deviation as DR and lock a worn or broken tool, 2 only compare; a Q parameter behind it takes the state: 0 good, 1 worn, 2 broken. 32.2 is the clearance height in the spindle axis, as an absolute position, 32.3 measures every tooth with 1, 20 at most. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure the tool radius",
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 33",
       "description": "The old form of cycle 483. 33.1 is the kind of measurement: 0 write length and radius into the tool table, 1 write the deviations as DL and DR and lock a worn or broken tool, 2 only compare; a Q parameter behind it takes the state: 0 good, 1 worn, 2 broken. 33.2 is the clearance height in the spindle axis, as an absolute position, 33.3 measures every tooth with 1, 20 at most. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure tool length and radius",
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 400",
       "description": "Probes two points on a straight edge and sets the basic rotation from them, so that the part need not be aligned by hand. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It does not work in a tilted plane; cycles 1410, 1411 and 1420 do. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Basic rotation over two points",
       "params": [
@@ -10189,13 +10190,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 401",
       "description": "Probes two holes and takes the angle of the line through their centres. Q402 says whether it becomes the basic rotation or the rotary table turns: C with the tool axis Z, B with Y, A with X. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It does not work in a tilted plane; cycles 1410, 1411 and 1420 do. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Basic rotation over two holes",
       "params": [
@@ -10252,13 +10253,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 402",
       "description": "Probes two studs and takes the angle of the line through their centres. Q402 says whether it becomes the basic rotation or the rotary table turns: C with the tool axis Z, B with Y, A with X. A basic rotation that is on is cancelled first. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It does not work in a tilted plane; cycles 1410, 1411 and 1420 do. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Basic rotation over two studs",
       "params": [
@@ -10341,13 +10342,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 403",
       "description": "Probes two points on a straight edge and turns a rotary axis until the edge is aligned. The axis moves by itself behind the measurement, so nothing may stand in its way; check where it stands afterwards. With Q312 at 4 to 6 the offset goes into the active line of the preset table, whatever Q305 says. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It does not work in a tilted plane; cycles 1410, 1411 and 1420 do. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Basic rotation taken up by a rotary axis",
       "params": [
@@ -10437,13 +10438,13 @@
           "unit": "angle"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 404",
       "description": "Sets the basic rotation to an angle, without probing; with 0 it takes a basic rotation back. The coordinates behind it are turned when the line of Q305 is active. It runs where it is written and is never called. Cycles 7, 8, 10, 11 and 26 have to be off. It does not work in a tilted plane; cycles 1410, 1411 and 1420 do. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Set a basic rotation",
       "params": [
@@ -10462,13 +10463,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 405",
       "description": "Probes a hole and turns the C axis until its centre lies on the plus side of the Y axis, or at the place its written centre gives. The hole has to lie at a positive Y. The C axis moves by itself behind the measurement. The angle is also in Q150. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It does not work in a tilted plane; cycles 1410, 1411 and 1420 do. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Align by the C axis",
       "params": [
@@ -10526,13 +10527,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 408",
       "description": "Probes both sides of a slot and makes its middle the datum of the axis Q272 names. The width is also in Q166, the middle in Q157. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: centre of a slot",
       "params": [
@@ -10618,13 +10619,13 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 409",
       "description": "Probes both sides of a ridge and makes its middle the datum of the axis Q272 names. The width is also in Q166, the middle in Q157. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: centre of a ridge",
       "params": [
@@ -10703,13 +10704,13 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 410",
       "description": "Probes the four sides of a rectangular pocket and makes its centre the datum. The centre is also in Q151 and Q152, the side lengths in Q154 and Q155. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: inside a rectangle",
       "params": [
@@ -10797,13 +10798,13 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 411",
       "description": "Probes the four sides of a rectangular stud and makes its centre the datum. The centre is also in Q151 and Q152, the side lengths in Q154 and Q155. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: outside a rectangle",
       "params": [
@@ -10891,13 +10892,13 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 412",
       "description": "Probes a hole or round pocket at three or four points and makes its centre the datum. The centre is also in Q151 and Q152, the diameter in Q153. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: inside a circle",
       "params": [
@@ -11008,13 +11009,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 413",
       "description": "Probes a round stud at three or four points and makes its centre the datum. The centre is also in Q151 and Q152, the diameter in Q153. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: outside a circle",
       "params": [
@@ -11125,13 +11126,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 414",
       "description": "Probes two points on each of two outside edges and makes the corner they form the datum. Where point 1 lies against point 3 says which corner it is. The first edge is always probed along the second axis. The corner is also in Q151 and Q152. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: outside corner",
       "params": [
@@ -11234,13 +11235,13 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 415",
       "description": "Probes two points on each of two inside edges and makes the corner they form the datum. The first edge is always probed along the second axis. The corner is also in Q151 and Q152. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: inside corner",
       "params": [
@@ -11342,13 +11343,13 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 416",
       "description": "Probes three holes of a hole circle and makes the centre of the circle the datum. The centre is also in Q151 and Q152, the diameter of the circle in Q153. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: centre of a hole circle",
       "params": [
@@ -11445,13 +11446,13 @@
           "min": 0
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 417",
       "description": "Probes one point in the probe axis and makes it the datum of that axis. The value is also in Q160. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: probe axis",
       "params": [
@@ -11495,13 +11496,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 418",
       "description": "Probes four holes and makes the place where the lines through holes 1 and 3 and through holes 2 and 4 cross the datum. The place is also in Q151 and Q152. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: centre of four holes",
       "params": [
@@ -11591,13 +11592,13 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 419",
       "description": "Probes one point in the axis Q272 names and makes it the datum of that axis. For several axes in one line of the preset table that line has to be made active again after each cycle, except line 0. With Q305 at 0 the datum is active at once, with Q303 at 1 also when it goes into the active line of the preset table. Any other line of the preset table needs cycle 247, a line of the datum table cycle 7. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Datum: one axis",
       "params": [
@@ -11655,13 +11656,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 420",
       "description": "Probes two points on a straight edge and stores the angle between the edge and the main axis in Q150. With Q272 at 3 it measures the tilt about A, with the same main axis position in both points, or about B, with the same second axis position. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure an angle",
       "params": [
@@ -11723,13 +11724,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 421",
       "description": "Measures the centre and the diameter of a hole at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, a milling tool inside the tolerance too; over its break tolerance the program stops and the tool is locked. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure a hole",
       "params": [
@@ -11851,13 +11852,13 @@
           "unit": "angle"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 422",
       "description": "Measures the centre and the diameter of a round stud at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, a milling tool inside the tolerance too; over its break tolerance the program stops and the tool is locked. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure a circle from outside",
       "params": [
@@ -11979,13 +11980,13 @@
           "unit": "angle"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 423",
       "description": "Measures the centre and the side lengths of a rectangular pocket: values in Q151, Q152, Q154 and Q155, deviations in Q161, Q162, Q164 and Q165. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure a rectangle from inside",
       "params": [
@@ -12080,13 +12081,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 424",
       "description": "Measures the centre and the side lengths of a rectangular stud: values in Q151, Q152, Q154 and Q155, deviations in Q161, Q162, Q164 and Q165. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure a rectangle from outside",
       "params": [
@@ -12181,13 +12182,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 425",
       "description": "Measures the width of a slot or pocket and where its middle lies: width in Q156, middle in Q157, deviation in Q166. The first point is always probed in the plus direction. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure an inside width",
       "params": [
@@ -12268,13 +12269,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 426",
       "description": "Measures the width of a ridge and where its middle lies: width in Q156, middle in Q157, deviation in Q166. The first point is always probed in the minus direction. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure a ridge from outside",
       "params": [
@@ -12352,13 +12353,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 427",
       "description": "Measures one coordinate in the axis Q272 names and stores it in Q160. The status of the part in Q180 to Q182 is judged as for an outside dimension. With a tool in Q330 the deviation corrects its radius with Q272 at 1 or 2 and its length with Q272 at 3, for a turning tool DXL and DZL; over its break tolerance the program stops and the tool is locked. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure a coordinate",
       "params": [
@@ -12442,13 +12443,13 @@
           "unit": "angle"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 430",
       "description": "Measures three holes of a hole circle and finds its centre and diameter: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 it checks for tool breakage only and corrects no tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure a hole circle",
       "params": [
@@ -12537,13 +12538,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 431",
       "description": "Probes three points on a face and finds its angles: projected angles A and B in Q158 and Q159, the spatial angles A, B and C for tilting the plane in Q170 to Q172. The first two points give the direction of the main axis, the third should lie towards plus Y. The points may not lie on one line. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure a plane",
       "params": [
@@ -12600,13 +12601,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 440",
       "description": "Finds how far the axes of the machine have drifted: a calibrating tool of exactly known size touches the tool touch probe, first to calibrate and later to measure. The deviations are in Q185 to Q187. Calibrate and measure in the same directions; before that, cycle 480 has to have run. It runs where it is written and is never called. The tool call of the calibrating tool stands before it. Described for the iTNC 530; the TNC 640 manual does not have it.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure the axis shift",
       "params": [
@@ -12634,8 +12635,7 @@
           "label": "Clearance height in the probe axis, as an absolute position"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
@@ -12678,6 +12678,7 @@
       "actsAtDefinition": true,
       "code": "TCH PROBE 444",
       "description": "Probes one point on a free-form face and stores how far it lies from its target along the normal of the face, in Q164; minus means too small. The position is in Q151 to Q153, the state of the part in Q183: 0 good, 1 rework, 2 scrap. The normal points away from the face and comes from the CAM system. Cycles 7, 8, 10, 11 and 26 have to be off, or the probe may collide; only cycles 8, 11 and 26 stop the program with a message. It sets no datum. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Probing in 3-D",
       "params": [
@@ -12738,13 +12739,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 450",
       "description": "Saves the kinematics of the machine, restores a saved one, or lists or deletes the 16 places. Restoring changes the datum: set it anew. It runs where it is written and is never called. No axis is probed. It runs in milling and turning mode. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Save the kinematics",
       "params": [
@@ -12764,16 +12765,16 @@
         },
         {
           "address": "QS409",
-          "label": "Name of the saved place instead of Q409, as text of up to 16 characters; to restore or delete it may hold the wildcards ?, $, # and *. Where several places fit, 1 restores the average of them and 3 deletes them all"
+          "label": "Name of the saved place instead of Q409, as text of up to 16 characters; to restore or delete it may hold the wildcards ?, $, # and *. Where several places fit, Q410 at 1 restores the average of them, and at 3 deletes them all once that is confirmed"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 451",
       "description": "Measures the rotary axes on a calibration sphere on the table and, with Q406 at 1 to 3, corrects the kinematics of the machine. The rotary axes turn by themselves. Set the datum anew after a correction, or with Q431, and save the kinematics with cycle 450 first. The tilted plane is on afterwards, as the axes stand. The datum has to lie in the centre of the sphere before it, unless Q431 at 1 or 3 sets it there. It runs where it is written and is never called. Cycles 7, 8, 10, 11, 26 and M128 have to be off, and the tool axis is Z. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure the kinematics",
       "params": [
@@ -12919,13 +12920,13 @@
           "unit": "angle"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 452",
       "description": "Measures the rotary axes on a calibration sphere and corrects the kinematics so that the active datum lies in the centre of the sphere again, for changeable heads or against drift. The rotary axes turn by themselves. The datum has to be in the centre of the sphere before it; set it anew afterwards, and save the kinematics with cycle 450 first. The tilted plane is on afterwards, as the axes stand. It runs where it is written and is never called. Cycles 7, 8, 10, 11, 26 and M128 have to be off, and the tool axis is Z. No tilted plane before it. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Preset compensation",
       "params": [
@@ -13057,13 +13058,13 @@
           "unit": "angle"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 453",
       "description": "Probes a calibration sphere at the positions of the rotary axes the machine builder chose and, with Q406 at 1, writes the errors of the tool tip into the compensation table, in force at once. The rotary axes turn by themselves. The tilted plane is on afterwards, as the axes stand. The datum has to lie in the centre of the sphere before it, unless Q431 at 1 or 3 sets it there. It runs where it is written and is never called. Cycles 7, 8, 10, 11, 26 and M128 have to be off, and the tool axis is Z. It runs in milling mode only. The machine has to be prepared for it. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Kinematics grid",
       "params": [
@@ -13118,13 +13119,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 460",
       "description": "Calibrates the touch probe on an exact sphere: the radius, with Q433 also the length and with Q455 how the stylus bends in each direction. Before it the probe has to stand over the middle of the sphere, about the safety distance above it. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Calibrate the touch probe on a sphere",
       "params": [
@@ -13179,13 +13180,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 461",
       "description": "Calibrates the length of the touch probe: it probes down from where it stands and goes back there. Before it the probe has to stand over the ring or gauge, and the datum has to be set so that the machine table is Z0. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Calibrate the touch probe length",
       "params": [
@@ -13194,13 +13195,13 @@
           "label": "Height the length refers to, for example the top of the ring, as an absolute position"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 462",
       "description": "Calibrates the radius of the ball in a ring. When the probe can be turned, its centre offset too. Before it the probe has to stand in the middle of the ring at the height to measure at. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Calibrate the touch probe in a ring",
       "params": [
@@ -13229,13 +13230,13 @@
           "unit": "angle"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 463",
       "description": "Calibrates the radius of the ball on a stud or pin. When the probe can be turned, its centre offset too. Before it the probe has to stand over the middle of the pin, about the safety distance above it. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 7, 8, 10, 11 and 26 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Calibrate the touch probe on a stud",
       "params": [
@@ -13272,13 +13273,13 @@
           "unit": "angle"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 480",
       "description": "Calibrates the touch probe that measures tools, with an exact cylindrical pin as the tool. Its exact length and radius have to be in the tool table, and it has to stand over the middle of the touch probe. The spindle turns by 180 degrees halfway through. It runs where it is written and is never called. The tool call of the pin stands before it. Cycles 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Calibrate the tool touch probe",
       "params": [
@@ -13287,13 +13288,13 @@
           "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 481",
       "description": "Measures the length of the tool on the tool touch probe: rotating, standing still or tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. A machine setting decides whether a broken tool stops the program; where it does not, the program has to read Q199 and stop by itself. The deviation is in Q115. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. Cycles 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure the tool length",
       "params": [
@@ -13316,13 +13317,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 482",
       "description": "Measures the radius of the tool on the tool touch probe while it rotates, with Q341 also tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. A machine setting decides whether a broken tool stops the program; where it does not, the program has to read Q199 and stop by itself. The deviation is in Q116. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. Cycles 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure the tool radius",
       "params": [
@@ -13345,13 +13346,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 483",
       "description": "Measures the length and the radius of the tool on the tool touch probe, with Q341 also tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. A machine setting decides whether a broken tool stops the program; where it does not, the program has to read Q199 and stop by itself. The deviations are in Q115 and Q116. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. Cycles 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure tool length and radius",
       "params": [
@@ -13374,13 +13375,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 484",
       "description": "Calibrates the tool touch probe, for example a wireless one, with an exact cylindrical pin as the tool. Its exact length and radius have to be in the tool table. With Q536 at 1 it starts from where the pin stands, which has to be over the touch probe. The spindle turns by 180 degrees halfway through. It runs where it is written and is never called. The tool call of the pin stands before it. Cycles 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Calibrate the infrared tool touch probe",
       "params": [
@@ -13392,13 +13393,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 485",
       "description": "Measures the lengths ZL and XL of a turning tool on a tool touch probe with a square stylus. Q199 tells the state: 0 good, 1 worn, 2 broken. A machine setting decides whether a broken tool stops the program; where it does not, the program has to read Q199 and stop by itself. The lengths in the turning tool table have to be right to within 2 mm before it. It runs where it is written and is never called. The tool call with axis Z stands before it. Cycles 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640 from software 34059x-11 on.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Measure a turning tool",
       "params": [
@@ -13414,13 +13415,13 @@
           "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 600",
       "description": "Takes a picture of the working space with the camera in the spindle and compares it with the reference pictures. The spindle moves by itself to the place the machine builder set, so the way there has to be free. With Q309 at 1 the first runs stop at each picture until there are enough reference pictures; with 0 none stops. Q601 tells the result: 1 good, 2 error, 3 not enough pictures or no area, 10 fault. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Working space, global",
       "params": [
@@ -13449,13 +13450,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 601",
       "description": "Takes a picture of the working space with the camera from where the spindle stands and compares it with the reference pictures. With Q309 at 1 the first runs stop at each picture until there are enough reference pictures; with 0 none stops. Q601 tells the result: 1 good, 2 error, 3 not enough pictures or no area, 10 fault. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Working space, local",
       "params": [
@@ -13485,13 +13486,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 1410",
       "description": "Probes two points on an edge and finds how far the part is turned against its targets. Q1120 can correct the active datum, Q1121 set the basic rotation, and Q1126 turn the rotary axes. A target can be a text in QS1100 instead of Q1100: with a tolerance, with ? in front when the place of the part is unknown, or with @ and the actual position when nothing is probed. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Probe an edge",
       "params": [
@@ -13571,13 +13572,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 1411",
       "description": "Probes two holes or studs and finds how far the line through their centres is turned against the targets. Q1120 can correct the active datum, Q1121 set the basic rotation, and Q1126 turn the rotary axes. A target can be a text in QS1100 instead of Q1100: with a tolerance, with ? in front when the place of the part is unknown, or with @ and the actual position when nothing is probed. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Probe two circles",
       "params": [
@@ -13690,13 +13691,13 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "actsAtDefinition": true,
       "code": "TCH PROBE 1420",
       "description": "Probes three points on a face and finds how the face is tilted. Q1120 can correct the active datum, Q1121 take the difference as the basic rotation in space, and Q1126 turn the rotary axes; that needs two rotary axes in the table. The points may not lie on one line. A target can be a text in QS1100 instead of Q1100: with a tolerance, with ? in front when the place of the part is unknown, or with @ and the actual position when nothing is probed. It runs where it is written and is never called. The tool call of the touch probe stands before it, and cycles 8, 11 and 26 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "effectUnread": true,
       "group": "cycle",
       "label": "Probe a plane",
       "params": [
@@ -13788,8 +13789,7 @@
           "unit": "count"
         }
       ],
-      "review": "pending",
-      "effectUnread": true
+      "review": "pending"
     },
     {
       "code": "M3",

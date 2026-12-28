@@ -233,7 +233,7 @@
         },
         "ownSpindle": {
           "title": "Spindle switched by the control",
-          "description": "\"starts\" on a cycle whose spindle the control switches on itself (Heidenhain cycle 18), so its call needs no M3 before it. \"orients\" on a code that stops the spindle at an angle. Check Program then reports no cut with a spindle that stands.",
+          "description": "\"starts\" on a cycle whose spindle the control switches on itself, so no M3 or M13 is needed before it: at its call (Heidenhain cycle 18), or where it is written (the driven-tool cycles of an Okuma lathe). \"orients\" on a code that stops the spindle at an angle. Check Program then reports no cut with a spindle that stands.",
           "enum": [
             "starts",
             "orients"
