@@ -498,7 +498,7 @@ The program map lists what each profile calls worth listing:
   `G205`–`G214`), `M00`/`M01` stops and the ends (`M02`, `M30`, `RTS`). A line lists one
   item, and a named block that ends the program (`NEND M02`) is listed as the end, with
   the name in its text. On the **Okuma machining centre** the calls are `CALL O…`, `MODIN O…`,
-  the macro codes `G101`–`G120` and `G301`–`G399` and `M201`–`M210`;
+  the macro codes `G101`–`G120`, `G301`–`G399` and `G501`–`G580` and `M201`–`M210`;
 - for **Sinumerik**, the `%_N_…` header and `PROC`, labels, whole-line `;` comments (lines of
   `-`, `*`, `=` or `_` left out), the text of every `MSG("…")`, subprogram and cycle calls,
   `M0`/`M1` stops and the ends (`M30`, `M2`, `M17`, `RET`).
@@ -1065,12 +1065,12 @@ matters for Mirror, which turns the path about that zero.
 
 ### Mazak series T: check these by hand
 
-- **The speeds of different spindles.** Scale Spindle Speeds does not say which spindle an `S`
-  belongs to. Look at the list of changes when a program uses `M203` or `M303`. In a file with two
-  turrets, one tap or thread keeps every speed in the other turret's part.
+- **The speeds of different spindles.** Scale Spindle Speeds scales them together. When it has scaled
+  speeds of more than one spindle, a finding says which they are and names the first `S` of each. In a
+  file with two turrets, one tap or thread keeps every speed in the other turret's part.
 - **A `G31` without `F`** runs at the feed per minute in force above it, so Scale Feed Rates changes its
   speed together with that feed.
-- **The tool list** leaves out the `T` and `S` that `G112` sends to the other turret, the `S` and `F`
+- **The tool list** leaves out the `T` and `S` that `G112` sends to the other turret, the `S`, `F` and `T`
   of a macro call and the program number in `M998 S…`. It names each of these lines below the table.
   Look there for a tool that only a `G112` calls.
 - **The feed mode at power-on** is a parameter (`F93`). gEdit assumes `G99`, feed per revolution, so
@@ -1220,8 +1220,13 @@ Check these by hand.
 - **Decimals of a scaled speed.** Half of `S3000,5` is written as `S1500,` with the comma but nothing
   behind it. Whether the control reads that is not known; run the command with two decimals, or
   correct it by hand.
-- **Feed in inch programs.** The inspector shows `F100` under `G70` as 100 inch/min. Most of the manuals
-  say tenths of an inch per minute, the one of the TNC 426 says inches per minute.
+- **Feed in inch programs.** The control counts `F` in tenths of an inch per minute, so the inspector, the
+  hover text and the calculator show `F100` under `G70` as 10 inch/min (Klartext programs in inch too).
+  `FU` and `FZ` are in inch. **Two commands still take `F100` as 100 inch/min there:** the time estimate
+  comes out too short, and the limits of Scale Feed Rates are compared with, and written as, the number
+  behind `F`. For a limit of 20 inch/min enter 200. No manual we found says what the feed of a cycle (`Q206`) counts in an
+  inch program, so it has no unit. A block that moves only rotary axes has a feed in degrees per minute,
+  which gEdit does not show.
 - **After `G79:G01 X+3 F500`** the inspector shows `G01` as still in force, and after `G73` it still shows the
   radius compensation, which `G73` ends. Check Program reads `G73` correctly.
 - **A tool call while `M128` is on** is not reported, although the control wants `M128` off first.
@@ -1392,11 +1397,15 @@ Check these by hand.
   the call, so a finding on the moves below it can be wrong when the part starts the spindle.
 - **A drilling cycle that a called part switches off** (`G80` in the part) still counts as on behind the
   call.
-- **The state shown by the hover and the inspector.** After `#SCALE [1]` a scale is still shown as on.
-  `S1=1500` does not change the speed shown.
-- **The spindle check** says nothing after `M3.S1`, `M5.S2` or a stored text, because gEdit does not
-  know which spindle is meant.
-- **Colouring** gives a move to a variable (`G1 X=P1`) no motion colour.
+- **The speed shown by the hover and the inspector.** Which spindle is the main one at the start is a
+  setting of the machine that gEdit does not know. So `S1=1500` or a plain `S1500` is shown as the speed
+  as long as one spindle alone has a speed. As soon as a second one has (`S1=1500` and `S2=300`, or
+  `S800` and `S1=1500`), no speed is shown. After `#MASTER S2` only the words of that spindle count, and
+  no speed is shown until the next one.
+- **The spindle check** follows each spindle by its name. `M3` starts the spindle whose `S` stands in the
+  block (`S1=1500 M3`), else the main one. `M5` and a tool change count for the spindle that turns, also
+  when `M3.S1` started it. With two spindles that turn, a plain `M5` or a tool change stops one of them, and
+  gEdit does not know which: it says nothing while one of them may still turn, nor after a stored text.
 
 ## The Okuma OSP lathe profile
 
@@ -1449,17 +1458,22 @@ map, `F7`, the tool list, Check Program and the time estimate:
 | `TS=010005` | a call of tool 5, which is in the turret already |
 | `TDG=`, `TG=`, `TSG=` | a call of a tool **group**. The control chooses the tool, so the program map shows the word as written and the tool list warns that it cannot name the tool |
 | `MT=0501`, and `TG=` or `TDG=` beside `MT=1` | only prepares the next tool; no call |
-| `M06`, `M321`, `M421` alone, `MTM=`, `MTS=`, `MG=`, `MGS=`, `TC=1`, `TDS=`, `OF=`, `TD=0` | no call |
+| `TD=0` | gives the mounted tool back. What stands behind it, up to the next call, is in no tool's row, and the tool list says so |
+| `M06`, `M321`, `M421` alone, `MTM=`, `MTS=`, `MG=`, `MGS=`, `TC=1`, `TDS=`, `OF=` | no call |
 
 A blank beside the `=` changes nothing: `TD= 010005` and `TL = 050607` are the same calls. A
 value with a decimal point (`TD=12.5`) is a variable of your program and calls no tool.
 
-Five things to know:
+Six things to know:
 
 - **`TL=` has six digits on both kinds of machine**, so gEdit cannot see from the program how
   they are split. Without a machine it reads two digits each, as for a `T` word:
   `TL=012112` is then tool 21, not tool 12. If your machine has 200 or more offsets, choose
   *Three-digit offsets* in its [*Tool word* setting](machines.md#okuma-the-unit-system-scales-every-number).
+  The tool list says once, at the first `TL=`, that it assumed two digits; with the setting on the
+  machine it says nothing.
+- **Two of these words in one block** (`TL=050607 TDG=010012`): no manual says which one the control
+  takes. gEdit takes the first number, and the tool list says so.
 - **A number gEdit cannot split or read** (`TL=12012` with two-digit offsets, `TL=V5`) is a call
   of an unknown tool: the tool list warns, and no other tool gets its feeds and speeds. **Tool 0
   is no call and gets no warning**, as for a `T` word. With *Three-digit offsets* that is also a

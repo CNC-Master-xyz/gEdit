@@ -87,6 +87,14 @@ describe('defaultParams', () => {
     });
   });
 
+  it('takes the feed step of an inch program from the profile (5b-14)', () => {
+    // A rule of the control, and no choice of the machine.
+    expect(defaultParams(KLARTEXT).feedInchStep).toBe('0.1');
+    for (const profile of [LATHE, MILL]) expect(defaultParams(profile)).not.toHaveProperty('feedInchStep');
+    const { feedInchStep: _, ...rest } = defaultParams(KLARTEXT);
+    expect(effectiveKey(KLARTEXT.id, defaultParams(KLARTEXT))).toBe(effectiveKey(KLARTEXT.id, rest));
+  });
+
   it('leaves the power-on state to the profile, so an overlay is not undone', () => {
     // `modalInitial` holds only what a MACHINE sets. If it carried the profile's own
     // `modal.initial`, applying it after a variant overlay would put `G99` back over the

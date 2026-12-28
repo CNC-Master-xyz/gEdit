@@ -684,7 +684,17 @@ fn scale_spindle_speeds_leaves_every_name_as_written() {
             .filter(|row| row.get("line").as_int() == Some(3))
             .map(|row| row.get("message").as_str().unwrap_or("").to_string())
             .collect();
-        if known {
+        if ["program call", "%:PGM", "CALL PGM"]
+            .iter()
+            .any(|call| form.starts_with(call))
+        {
+            // The program with that name is not here, and a tap in it runs at the new speed (5b-01).
+            assert_eq!(said.len(), 1, "{form}: {said:?}");
+            assert!(
+                said[0].contains("S1000 (line 2) was scaled"),
+                "{form}: {said:?}"
+            );
+        } else if known {
             assert_eq!(said, Vec::<String>::new(), "{form}");
         } else {
             assert!(

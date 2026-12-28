@@ -132,6 +132,39 @@ describe('codes and words (rules 1-7, 9)', () => {
     expect(s.block.fNotFeed).toBe(true);
   });
 
+  it('5b-06: every word of the blocks between G66.1 and G67 is an argument, but the modal G codes', () => {
+    for (const id of ['fanuc-gcode', 'haas', 'mazak', 'fanuc-lathe', 'mazak-t']) {
+      const tool = id === 'fanuc-lathe' || id === 'mazak-t';
+      const lines = ['S500 M3 F100', 'G66.1 P9010 S1 F2', 'G1 X1. S600 F900', 'G19 T0909 M4', 'G67', 'X2. S700 F800'];
+      const s = walk(ctx(id), lines);
+      expect(s.map((x) => x.speed?.valueText), id).toEqual(['500', '500', '500', '500', '500', '700']);
+      expect(s.map((x) => x.feed?.valueText), id).toEqual(['100', '100', '100', '100', '100', '800']);
+      expect(s[3].plane, id).toBe('YZ');
+      if (tool) expect(s[3].tool, id).toBeNull();
+      // G66 runs its macro behind the moves only: the blocks under it are blocks of the program.
+      const plain = walk(ctx(id), ['S500', 'G66 P9010', 'S600', 'G67']);
+      expect(plain.map((x) => x.speed?.valueText), id).toEqual(['500', '500', '600', '600']);
+      // The calls nest; a program behind the first one starts without them.
+      const nested = walk(ctx(id), ['S500', 'G66.1 P1', 'G66 P2', 'G67', 'S600', 'G67', 'S700']);
+      expect(nested.map((x) => x.speed?.valueText), id).toEqual(['500', '500', '500', '500', '500', '500', '700']);
+      const next = walk(ctx(id), ['O1', 'G66.1 P1', 'M30', 'O2', 'S600']);
+      expect(next[4].speed?.valueText, id).toBe('600');
+    }
+  });
+
+  it('5b-12: the T of a macro call loads no tool', () => {
+    for (const id of ['fanuc-gcode', 'haas', 'brother', 'mazak']) {
+      const s = walk(ctx(id), ['T1 M6', 'G65 P9010 T5', 'M6', 'G65 P9010 T5 M6']);
+      expect(s.map((x) => x.tool?.station), id).toEqual(['1', '1', '1', '1']);
+    }
+    expect(walk(ctx('fanuc-lathe'), ['T0101', 'G65 P9010 T0505'])[1].tool?.station).toBe('01');
+  });
+
+  it('5d-10: TD=0 puts the tool of an Okuma lathe away', () => {
+    const s = walk(ctx('okuma-osp'), ['TD=010005 M423', 'TD=0 M423', 'MT=1 TD=0', 'TL=050607', 'MT=1 TD=0']);
+    expect(s.map((x) => x.tool?.station ?? null)).toEqual(['0005', null, null, '06', '06']);
+  });
+
   it('rule 7: a tool line sets the tool; a mill tool comes from the line before M6', () => {
     const lathe = walk(ctx('fanuc-lathe'), ['T0101', 'G0 X50.', 'T0202']);
     expect(lathe.map((s) => s.tool?.station ?? null)).toEqual(['01', '01', '02']);
@@ -247,6 +280,17 @@ describe('words that are values (P2 §7.16 #15, #94, #112)', () => {
     expect(last('sinumerik', ['S800', 'S[2]=500']).speed?.valueText).toBe('800');
     expect(last('sinumerik', ['S800', 'S1=900']).speed?.valueText).toBe('900');
     expect(last('sinumerik', ['S800', 'S[1]=950']).speed?.valueText).toBe('950');
+  });
+
+  it('a second spindle with a speed leaves the speed in force not known until #MASTER names one (5d-51)', () => {
+    const speed = (...lines: string[]) => last('fagor-8065', lines).speed?.valueText ?? null;
+    expect(speed('S1=1500 M3.S1')).toBe('1500');
+    expect(speed('S1=1500 M3.S1', 'S2=300')).toBeNull();
+    expect(speed('S1=500 S2=900')).toBeNull();
+    expect(speed('S800', 'S1=1500')).toBeNull();
+    expect(speed('S1=1500', 'S2=300', '#MASTER S1', 'S1=1600', 'S2=400')).toBe('1600');
+    // A speed in a clamp or a dwell block is none of a second spindle.
+    expect(speed('S1=1500', 'G192 S3000')).toBe('1500');
   });
 
   it('a call is the code of its identifier (CYCLE83 runs in its block)', () => {

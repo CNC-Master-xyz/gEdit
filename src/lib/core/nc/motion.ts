@@ -228,6 +228,14 @@ function nextContent(tokens: readonly NcToken[], i: number): NcToken | undefined
   return undefined;
 }
 
+/** Whether `=` and a value stand behind the token at `i`. */
+function isSetBehind(tokens: readonly NcToken[], i: number): boolean {
+  const equals = nextContent(tokens, i);
+  if (equals?.kind !== 'operator' || equals.text !== '=') return false;
+  const value = nextContent(tokens, tokens.indexOf(equals));
+  return value !== undefined && ['variable', 'expression', 'word', 'operator'].includes(value.kind);
+}
+
 /**
  * The kind of one line, or null for no mark (rules 1–5 above). `tokens` are the line's
  * tokens; `before` the state the block runs in (after the line before), `after` the state
@@ -264,6 +272,11 @@ export function motionOfLine(
       const address = token.address ?? '';
       if (address === '') continue;
       if (spec.axes.has(address) && (token.valueText ?? '') !== '') {
+        axisWord = true;
+        continue;
+      }
+      // An axis set to a parameter (Fagor `X=P1`): the word, the `=` and the value are tokens of their own.
+      if (spec.axes.has(address) && isSetBehind(tokens, i)) {
         axisWord = true;
         continue;
       }

@@ -406,7 +406,8 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     const defined = ['CYCL DEF 7', 'CYCL DEF 8', 'CYCL DEF 9', 'CYCL DEF 10', 'CYCL DEF 11', 'CYCL DEF 19', 'CYCL DEF 26', 'CYCL DEF 247'];
     for (const code of defined) {
       const entry = loadedEntry('heidenhain', code);
-      expect(entry.sets, code).toBeUndefined();
+      // 5b-24: the definition of a rotation ends the radius compensation.
+      expect(entry.sets, code).toEqual(code === 'CYCL DEF 10' ? { radiusComp: 'off' } : undefined);
       expect(entry.group, code).not.toBe('cycle');
     }
     for (const code of ['PLANE SPATIAL', 'PLANE PROJECTED', 'PLANE EULER', 'PLANE VECTOR', 'PLANE POINTS', 'PLANE RELATIV', 'PLANE AXIAL', 'PLANE RESET']) {

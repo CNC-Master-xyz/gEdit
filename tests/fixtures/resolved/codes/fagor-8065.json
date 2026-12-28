@@ -504,6 +504,8 @@
         {
           "address": "S",
           "decimals": true,
+          "frameCloses": "1",
+          "frameZero": "zero",
           "label": "Scaling factor",
           "unit": "count"
         }
@@ -2009,6 +2011,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G160",
       "description": "Runs the active canned cycle at points on a line; the first point is where the tool stands, and the tool goes from point to point at rapid. Of length, distance and number only two are written. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. P, Q, R, S, T, U and V, in this order and with rising numbers, name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -2082,6 +2085,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G161",
       "description": "Runs the active canned cycle at points on the sides of a rectangle; the first point is where the tool stands, and the tool goes from point to point at rapid. Of length, distance and number only two are written for each direction: X, I, K and Y, J, D. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. P, Q, R, S, T, U and V, in this order and with rising numbers, name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -2173,6 +2177,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G162",
       "description": "Runs the active canned cycle at points on a grid; the first point is where the tool stands, and the tool goes from point to point at rapid. Of length, distance and number only two are written for each direction: X, I, K and Y, J, D. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. P, Q, R, S, T, U and V, in this order and with rising numbers, name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -2264,6 +2269,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G163",
       "description": "Runs the active canned cycle at points on a full circle; the first point is where the tool stands. X and Y give the way from this first point to the centre, not the other way round. I or K is written, not both: K points, or a step of I that divides 360 degrees without a rest. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. P, Q, R, S, T, U and V, in this order and with rising numbers, name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -2347,6 +2353,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G164",
       "description": "Runs the active canned cycle at points on an arc; the first point is where the tool stands. X and Y give the way from this first point to the centre, not the other way round. B is the angle of the arc; I or K is written, not both, and a step of I has to divide B without a rest. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. P, Q, R, S, T, U and V, in this order and with rising numbers, name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -2434,6 +2441,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G165",
       "description": "Runs the active canned cycle at one more point, on the arc through the point where the tool stands. X and Y give the way from this point to the centre, not the other way round. A or I gives the new point, not both. It needs a cycle that is active and holds for this block only. Afterwards the tool stands at the last point and the cycle is still active. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -3235,6 +3243,16 @@
       "frame": "open",
       "group": "scaling",
       "label": "Scaling factor",
+      "params": [
+        {
+          "address": "FACTOR",
+          "decimals": true,
+          "frameCloses": "1",
+          "frameZero": "zero",
+          "label": "Scaling factor, in the brackets",
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
@@ -3402,6 +3420,7 @@
       "description": "Makes this spindle the master: words without a spindle name, G95 and G96 are for it.",
       "group": "nonmodal",
       "label": "Master spindle",
+      "namesMainSpindle": true,
       "review": "pending"
     },
     {
