@@ -527,6 +527,12 @@ that speed, it is left as written and listed with the line of the tap, exactly a
 whole program. When another `S` replaces it before the tap, it is scaled. When a thread below the
 selection is cut at a speed the run changed, the warning stands on the line of the thread.
 
+**A thread cycle that is defined first and called later** (Klartext `CYCL DEF 830` to `832`, DIN/ISO
+`G830` to `G832` and `G86`) is cut at the speed in force at the call. When that `S` stands behind the
+definition, the warning stands on the line of the call and names the cycle with its line. A cycle that
+is called at several speeds gets a row for each, and from four on one row for all of them. A cycle
+that the program never calls gets none, unless the program can come back to another one that may call it.
+
 **Jumps and subprogram calls are followed**, for the speeds and for the feeds. With `S500 M3` /
 `GOTO100` / `S900` and the tap at `N100`, the tap can run at `S500`, so `S500` is left as written.
 Both the value and the active cycle are followed along the ways the program can take:

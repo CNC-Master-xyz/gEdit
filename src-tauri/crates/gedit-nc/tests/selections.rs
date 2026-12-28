@@ -6081,3 +6081,250 @@ fn many_speeds_beside_unknown_codes_have_one_row() {
                 another spindle, gEdit does not know these codes). They share the word S";
     assert!(found[0].1.contains(said), "{found:?}");
 }
+
+/// A thread cycle that is defined first and called later cuts its thread at the speed in force at the
+/// call (5h-38). Before, Scale Spindle Speeds named the speed in force at the definition: one that no
+/// thread was cut at, and nothing at all for the right one.
+#[test]
+fn a_thread_cycle_is_cut_at_the_speed_of_its_call() {
+    type Rows = &'static [(i64, &'static str)];
+    const CUTS: &str = "The thread of CYCL DEF 830 (line";
+    let klartext = |program: &[&str], selection, rows: Rows| {
+        threads_said("heidenhain-klartext/defaults", program, selection, rows);
+    };
+    const DEFINED: &str = "CYCL DEF 830 Q471=0 Q460=2 Q472=+2";
+    // One speed for both: as before, on the line of the definition.
+    klartext(
+        &[
+            "TOOL CALL 5 Z S500",
+            DEFINED,
+            "L X+10 R0 FMAX M3",
+            "CYCL CALL",
+            "M30",
+        ],
+        None,
+        &[(
+            2,
+            "This thread block (CYCL DEF 830) runs at S500, which was scaled on line 1",
+        )],
+    );
+    // Another `S` between the definition and the call.
+    let between = [
+        "TOOL CALL 5 Z S500",
+        DEFINED,
+        "TOOL CALL 6 Z S800",
+        "L X+10 M99",
+        "M30",
+    ];
+    const AT_THE_CALL: Rows = &[(
+        4,
+        "The thread of CYCL DEF 830 (line 2) runs here at S800, which was scaled on line 3",
+    )];
+    klartext(&between, None, AT_THE_CALL);
+    // A selection of the `S` alone says it on the line of the call below, one of another `S` nothing.
+    klartext(&between, Some((3, 3)), AT_THE_CALL);
+    klartext(&between, Some((1, 1)), &[]);
+    // The definition called at two speeds: one row for each.
+    klartext(
+        &[
+            "TOOL CALL 5 Z S500",
+            DEFINED,
+            "L X+10 M99",
+            "TOOL CALL 5 Z S800",
+            "L X+20 M99",
+            "L X+30 M99",
+            "M30",
+        ],
+        None,
+        &[(2, "runs at S500"), (5, "runs here at S800")],
+    );
+    // Two cycles at one speed: one row for each cycle.
+    klartext(
+        &[
+            "TOOL CALL 5 Z S500",
+            DEFINED,
+            "L X+10 M99",
+            "CYCL DEF 831 Q471=0",
+            "L X+20 M99",
+            "M30",
+        ],
+        None,
+        &[
+            (2, "(CYCL DEF 830) runs at S500"),
+            (4, "(CYCL DEF 831) runs at S500"),
+        ],
+    );
+    // `M89` calls it at every position until `M99`.
+    klartext(
+        &[
+            DEFINED,
+            "TOOL CALL 5 Z S500",
+            "L X+10 M89",
+            "TOOL CALL 5 Z S800",
+            "L X+20",
+            "L X+30 M99",
+            "TOOL CALL 5 Z S900",
+            "L X+40",
+            "M30",
+        ],
+        None,
+        &[(3, CUTS), (5, CUTS)],
+    );
+    // Never called: nothing is cut. Where the program comes back to one that may call it, one row.
+    klartext(
+        &["TOOL CALL 5 Z S500", DEFINED, "L X+10 R0 F100", "M30"],
+        None,
+        &[],
+    );
+    klartext(
+        &["BEGIN PGM T MM", "TOOL CALL 5 Z S500", DEFINED, "L X+10 R0 F100", "END PGM T MM"],
+        None,
+        &[(3, "CYCL DEF 830 is still active where the program ends or comes back (line 5), and S500 is in force there, which was scaled on line 2")],
+    );
+    // Another cycle takes its place, and one that only sets something does not.
+    klartext(
+        &[
+            DEFINED,
+            "TOOL CALL 5 Z S500",
+            "CYCL DEF 200 Q200=2",
+            "L X+10 M99",
+            "M30",
+        ],
+        None,
+        &[],
+    );
+    klartext(
+        &[
+            DEFINED,
+            "TOOL CALL 5 Z S500",
+            "CYCL DEF 7.0 DATUM SHIFT",
+            "CYCL DEF 7.1 X+10",
+            "L X+10 M99",
+            "M30",
+        ],
+        None,
+        &[(5, "runs here at S500")],
+    );
+    // A pattern that two cycles share: only the speed of the thread counts.
+    klartext(
+        &[
+            "TOOL CALL 1 Z S500",
+            "CYCL DEF 200 Q200=2",
+            "CALL LBL 1",
+            "TOOL CALL 2 Z S800",
+            DEFINED,
+            "CALL LBL 1",
+            "M30",
+            "LBL 1",
+            "L X+10 M99",
+            "LBL 0",
+        ],
+        None,
+        &[(5, "S800")],
+    );
+    // The call may run at both.
+    klartext(
+        &[
+            DEFINED,
+            "TOOL CALL 5 Z S500",
+            "FN 9: IF +Q1 EQU +1 GOTO LBL 2",
+            "TOOL CALL 5 Z S800",
+            "LBL 2",
+            "L X+10 M99",
+            "M30",
+        ],
+        None,
+        &[(6, "can run here at S500"), (6, "runs here at S800")],
+    );
+    // Many speeds of one cycle share a row.
+    let mut many = vec![DEFINED.to_string()];
+    for at in 1..=6 {
+        many.push(format!("TOOL CALL 5 Z S{at}00"));
+        many.push(format!("L X+{at}0 M99"));
+    }
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    klartext(
+        &many,
+        None,
+        &[(1, "can run at 6 speeds that were scaled, S100 (line 2), S200 (line 4), S300 (line 6) and 3 more")],
+    );
+
+    for code in ["G830", "G831", "G832", "G86"] {
+        let defined = format!("N20 {code} P01 -10 P02 +1 *");
+        let said =
+            format!("The thread of {code} (line 2) runs here at S800, which was scaled on line 3");
+        for call in ["N40 G00 X+30 M99 *", "N40 G79 *"] {
+            threads_said(
+                "heidenhain-iso/defaults",
+                &[
+                    "N10 T1 G17 S500 *",
+                    &defined,
+                    "N30 T2 G17 S800 *",
+                    call,
+                    "N50 M30 *",
+                ],
+                None,
+                &[(4, &said)],
+            );
+        }
+    }
+}
+
+/// Runs Scale Spindle Speeds at half the speeds and holds the rows about threads against `rows`.
+fn threads_said(
+    entry: &str,
+    program: &[&str],
+    selection: Option<(usize, usize)>,
+    rows: &[(i64, &str)],
+) {
+    let dialect = dialect(entry);
+    let program = lines_of(program);
+    let (_, message, found) = run(SPEED, &dialect, &half(), &program, selection)
+        .unwrap_or_else(|e| panic!("{program:?}: {e}"));
+    let said: Vec<&(i64, String)> = found
+        .iter()
+        .filter(|(_, said)| said.contains("pitch"))
+        .collect();
+    let what = format!("{entry} {program:?} {selection:?}: {found:?}");
+    assert_eq!(said.len(), rows.len(), "{what}");
+    for ((line, text), (at, is)) in rows.iter().zip(&said) {
+        assert!(at == line && is.contains(text), "{text}: {what}");
+    }
+    if rows.iter().any(|(_, text)| !text.contains("tapping")) {
+        let count = format!("{} thread block", rows.len());
+        assert!(message.contains(&count), "{message}: {what}");
+    }
+}
+
+/// A tapping cycle that is defined first keeps the speed of its call, as before, also beside a thread
+/// cycle (5h-38).
+#[test]
+fn a_tapping_cycle_beside_a_defined_thread_keeps_its_speed() {
+    hold(&[Tap {
+        entry: "heidenhain-klartext/defaults",
+        command: SPEED,
+        program: &[
+            "TOOL CALL 5 Z S500",
+            "CYCL DEF 207 Q239=+1",
+            "TOOL CALL 5 Z S800",
+            "L X+10 M99",
+            "M30",
+        ],
+        changed: &[(1, "TOOL CALL 5 Z S250")],
+        says: &[(3, "is the speed in force when the tapping block on line 4")],
+    }]);
+    // The same `S` for the tap and the thread: it stays, and nothing is said of the thread.
+    threads_said(
+        "heidenhain-klartext/defaults",
+        &[
+            "TOOL CALL 5 Z S500",
+            "CYCL DEF 830 Q472=+2",
+            "L X+10 M99",
+            "CYCL DEF 207 Q239=+1",
+            "L X+10 M99",
+            "M30",
+        ],
+        None,
+        &[(1, "S500 is the speed in force when the tapping block")],
+    );
+}

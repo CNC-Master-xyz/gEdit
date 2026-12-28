@@ -13,6 +13,7 @@ use crate::block::{
 };
 use crate::code_entry::{params_of, CodeEntries};
 use crate::decimal::{Context, Decimal};
+use crate::defined_threads::ThreadRun;
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
@@ -855,6 +856,83 @@ impl<'a> tap_words::Reader<'a> for Speeds<'_, 'a> {
     }
 }
 
+/// From this many changed speeds of one thread cycle on they share a row.
+const MANY_THREAD_SPEEDS: usize = 4;
+
+/// The changed speeds that a thread cycle runs at which is defined first and called later. The number
+/// of rows.
+fn report_threads(
+    threads: &[ThreadRun],
+    scaled: &outside::Changed,
+    findings: &mut Findings,
+) -> i64 {
+    const CHECK: &str = "the feed follows from the speed and the pitch, so check";
+    // A cycle and its speeds, each with the word and its line.
+    type Speed<'t> = (&'t ThreadRun, &'t (String, i64));
+    let mut cycles: Vec<(&ThreadRun, Vec<Speed>)> = Vec::new();
+    for thread in threads {
+        let Some(speed) = scaled.get(&thread.place) else {
+            continue;
+        };
+        let same = |known: &ThreadRun| known.line == thread.line && known.code == thread.code;
+        match cycles.iter_mut().find(|(known, _)| same(known)) {
+            Some((_, speeds)) => speeds.push((thread, speed)),
+            None => cycles.push((thread, vec![(thread, speed)])),
+        }
+    }
+    let mut rows = 0;
+    for (cycle, speeds) in &mut cycles {
+        let (code, defined) = (&cycle.code, cycle.line);
+        speeds.sort_by_key(|(_, (_, line))| *line);
+        if speeds.len() >= MANY_THREAD_SPEEDS {
+            let shown = speeds.iter().take(MANY_THREAD_SPEEDS - 1);
+            let shown: Vec<String> = shown
+                .map(|(_, (word, line))| format!("{word} (line {line})"))
+                .collect();
+            let text = format!(
+                "The thread of {code} can run at {} speeds that were scaled, {} and {} more: {CHECK} \
+                 it by hand at each of them.",
+                speeds.len(),
+                shown.join(", "),
+                speeds.len() - shown.len()
+            );
+            findings.add_kept(defined, "warning", text);
+            rows += 1;
+            continue;
+        }
+        for (thread, (word, line)) in speeds {
+            let runs = if thread.sure { "runs" } else { "can run" };
+            let (at, text) = match (thread.back, thread.at) {
+                (Some(back), _) => (
+                    defined,
+                    format!(
+                        "{code} is still active where the program ends or comes back (line {back}), \
+                         and {word} is in force there, which was scaled on line {line}. If another \
+                         program calls this one and then the cycle, {CHECK} the thread by hand."
+                    ),
+                ),
+                (None, Some(at)) => (
+                    at,
+                    format!(
+                        "The thread of {code} (line {defined}) {runs} here at {word}, which was \
+                         scaled on line {line}: {CHECK} this block by hand."
+                    ),
+                ),
+                (None, None) => (
+                    defined,
+                    format!(
+                        "This thread block ({code}) {runs} at {word}, which was scaled on line \
+                         {line}: {CHECK} this block by hand."
+                    ),
+                ),
+            };
+            findings.add_kept(at, "warning", text);
+            rows += 1;
+        }
+    }
+    rows
+}
+
 /// A tap's speed: left exactly as written, and said why on its line. `elsewhere` is a code
 /// that taps on the other kind of machine (`tappingElsewhere`).
 fn report_tap(
@@ -1580,8 +1658,12 @@ fn walk(
         // point here. A block under a tapping code that runs no tap cuts no thread either.
         let tap_block = block.iter().any(|line| taps.blocks.contains(&line.index));
         let idle_tap = flags.tapping && !tap_block;
-        let thread_now =
-            (flags.pitch_feed || flags.pitch_feed_ambiguous) && !tap_block && !idle_tap;
+        // A cycle that is defined here cuts its thread where it is called ([`report_threads`]).
+        let defined = block
+            .iter()
+            .any(|line| taps.thread_definitions.contains(&line.index));
+        let pitch = (flags.pitch_feed || flags.pitch_feed_ambiguous) && !defined;
+        let thread_now = pitch && !tap_block && !idle_tap;
         if thread_now && !thread_block {
             if let Some((scaled_line, scaled_word)) = &last_speed {
                 counts.thread += 1;
@@ -1884,6 +1966,7 @@ fn walk(
         done: "scaled",
     };
     report_unknown_starts(&counts.unknown_codes, &mut findings);
+    counts.thread += report_threads(&taps.threads, &scaled, &mut findings);
     outside::report(&taps.outside, &scaled, named, &mut findings);
     let mut places: Vec<_> = scaled.iter().collect();
     places.sort_unstable();

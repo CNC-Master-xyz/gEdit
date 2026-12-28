@@ -21,6 +21,7 @@ use crate::block::{self, BlockFlags, BlockLine, BlockReader};
 use crate::code_entry::{params_of, CodeEntries};
 use crate::control_names::{control_name, ControlName};
 use crate::data_entry::{self, DataEntry, Unclosed};
+use crate::defined_threads::{self, DefinedThreads, Text, ThreadRun};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
@@ -212,6 +213,10 @@ pub struct Taps {
     pub spindles: HashMap<Place, Vec<String>>,
     /// For a speed with [`Unsettled::UnknownCode`] the `M` code that may start a spindle, as written.
     pub unknown_codes: HashMap<Place, String>,
+    /// The speeds the thread cycles run at that are defined first and called later.
+    pub threads: Vec<ThreadRun>,
+    /// The lines (places in [`Program::lines`]) that define one.
+    pub thread_definitions: HashSet<usize>,
 }
 
 // -- what a tap takes ------------------------------------------------------------------
@@ -427,9 +432,14 @@ pub fn find<'a>(
     let threads = feeds || series_t.is_some();
     // A tap is written with its code, so a program whose text names none cannot have one.
     let written = tapping_spelling(codes, threads);
-    let may_tap = !written.is_empty() && {
+    // A thread cycle that is defined and called keeps no speed; the run says which one it is cut at.
+    let defines = match feeds {
+        false => spelling_of(codes, &|entry| defined_threads::is_one(entry, codes)),
+        true => Vec::new(),
+    };
+    let may_tap = !(written.is_empty() && defines.is_empty()) && {
         let joined: Vec<char> = all.join("\n").chars().collect();
-        spelled_in(&written, &joined)
+        spelled_in(&written, &joined) || spelled_in(&defines, &joined)
     };
     let calls: Vec<&Regex> = cp
         .patterns
@@ -492,6 +502,7 @@ pub fn find<'a>(
     // whether the block may not run. And the blocks that call the cycle defined last.
     let mut definitions: BTreeMap<usize, (Option<String>, bool)> = BTreeMap::new();
     let mut called_here: Vec<usize> = Vec::new();
+    let mut defined_threads = DefinedThreads::default();
     // The code of the definition under a keyword (`CYCL DEF 207`) that is the last one written.
     let mut defined: Option<(String, usize)> = None;
 
@@ -521,6 +532,10 @@ pub fn find<'a>(
             }
             let conditional = optional.is_some();
             if let Some(unread) = tracker.defines_unread() {
+                if unread.is_some() {
+                    // Its call has a warning of its own.
+                    defined_threads.ends(node, conditional);
+                }
                 definitions.insert(node, (unread.map(str::to_string), conditional));
             }
             let repeats = line
@@ -602,6 +617,13 @@ pub fn find<'a>(
                             optional: conditional,
                         });
                     at_positions.insert(node, (false, conditional));
+                    if !feeds && defined_threads::is_one(entry, codes) {
+                        let number = program.number(line.index);
+                        defined_threads.begins(node, code, number, conditional);
+                        out.thread_definitions.insert(line.index);
+                    } else {
+                        defined_threads.ends(node, conditional);
+                    }
                 } else if entry.get("group").as_str() == Some("cycle") {
                     // Another definition under the keyword that defined the cycle is active on
                     // definition and calls nothing (`CYCL DEF 7`), but for the pattern cycles 220,
@@ -883,6 +905,16 @@ pub fn find<'a>(
             runs[Slot::Defined as usize].push(*node);
             called_here.push(*node);
         }
+    }
+    if !defined_threads.is_empty() {
+        out.threads = defined_threads.runs(&Text {
+            ways: &ways,
+            words: &words,
+            held: &held,
+            masters: chosen,
+            calls: &runs[Slot::Defined as usize],
+            number: &|node| program.number(lines[node]),
+        });
     }
     for node in &calling {
         if ways.bodies(*node).is_empty() || ways.open(*node) {
@@ -2319,14 +2351,19 @@ fn piece_match(pieces: &[Piece], text: &[char], at: usize) -> bool {
 /// Every way the text could write a tapping code, and with `threads` a threading code
 /// (`tapping_spelling`): a superset on purpose. Empty when the database has none.
 fn tapping_spelling(codes: &CodeEntries, threads: bool) -> Vec<Vec<Piece>> {
+    spelling_of(codes, &|entry| {
+        let read = codes.of(entry);
+        let taps = read.tapping || read.tapping_elsewhere;
+        taps || threads && thread_words::is_thread(entry, codes)
+    })
+}
+
+/// How a program writes the codes that `wanted` picks.
+fn spelling_of(codes: &CodeEntries, wanted: &dyn Fn(&Json) -> bool) -> Vec<Vec<Piece>> {
     let mut parts: Vec<Vec<Piece>> = Vec::new();
     for read in codes.iter() {
         let entry = read.json;
-        if entry.as_obj().is_none() {
-            continue;
-        }
-        let taps = read.tapping || read.tapping_elsewhere;
-        if !taps && !(threads && thread_words::is_thread(entry, codes)) {
+        if entry.as_obj().is_none() || !wanted(entry) {
             continue;
         }
         let mut spellings: Vec<&str> = Vec::new();
