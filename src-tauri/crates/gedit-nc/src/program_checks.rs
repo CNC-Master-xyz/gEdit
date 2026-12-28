@@ -3188,7 +3188,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                         Some(Rests::on_start(State::Defined)),
                     );
                 }
-            } else if f.defines {
+            } else if f.defines && !works_where_defined(run, w) {
                 run.defined_seen = true;
                 run.defined_known = true;
             }
@@ -3362,6 +3362,12 @@ fn note_cycle(run: &mut Run, block: &Block) {
         }
     };
     run.called_cycle = Some(defined);
+}
+
+/// A `CYCL DEF` the code data does not know, whose number says that no call runs it (cycle 270 and
+/// others, `numbered_cycle` of the interpreter has the pages).
+fn works_where_defined(run: &Run, w: &Written) -> bool {
+    is_unknown_cycle(w) && run.interp.block_definition().is_none()
 }
 
 /// A `CYCL DEF` with a number the code data does not know: only the entry of the keyword itself is
