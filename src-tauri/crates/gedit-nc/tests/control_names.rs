@@ -60,16 +60,22 @@ fn the_names_of_a_sinumerik_are_told_apart() {
 /// The code data says more about the names it has, so the lists must not answer for them.
 #[test]
 fn no_name_of_the_code_data_is_on_a_list() {
-    let codes = load("codes/sinumerik.json");
-    let names: HashSet<&str> = codes
-        .get("codes")
-        .items()
-        .iter()
-        .filter_map(|entry| entry.get("code").as_str())
-        .collect();
-    assert!(names.len() > 100);
-    let cp = compiled("sinumerik");
-    for name in names {
-        assert_eq!(control_name(name, &cp), ControlName::Unknown, "{name}");
+    for database in ["sinumerik", "sinumerik-mill"] {
+        let codes = load(&format!("codes/{database}.json"));
+        let names: HashSet<&str> = codes
+            .get("codes")
+            .items()
+            .iter()
+            .filter_map(|entry| entry.get("code").as_str())
+            .collect();
+        assert!(names.len() > 100);
+        let cp = compiled(database);
+        for name in names {
+            assert_eq!(
+                control_name(name, &cp),
+                ControlName::Unknown,
+                "{database} {name}"
+            );
+        }
     }
 }

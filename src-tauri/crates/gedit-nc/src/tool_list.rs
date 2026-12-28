@@ -9,6 +9,7 @@ use std::rc::Rc;
 use crate::block::{self, BlockFlags, BlockLine, BlockReader};
 use crate::channels;
 use crate::code_entry::CodeEntries;
+use crate::control_names::{control_name, ControlName};
 use crate::decimal::Decimal;
 use crate::geom;
 use crate::json::{Json, Obj};
@@ -586,6 +587,43 @@ enum Cuts {
     Yes,
 }
 
+/// A line that declares a program or a variable for later (Sinumerik `EXTERN L1`, `PROC PART1`).
+fn declares(line: &BlockLine) -> bool {
+    line.written.iter().any(|(entry, _)| {
+        ["EXTERN", "PROC"].contains(&entry.get("code").as_str().unwrap_or_default())
+    })
+}
+
+/// A name that stands alone (Sinumerik `DRILLING`, `HOME(1)`): a program, or a statement gEdit
+/// does not know. `L100` is a program and nothing else.
+fn is_a_bare_name(text: &str) -> bool {
+    let named = geom::call_name(text).is_some_and(|name| name == strip(text));
+    named
+        && !strip(text)
+            .chars()
+            .nth(1)
+            .is_some_and(|c| c.is_ascii_digit())
+}
+
+/// The block switches on a program that runs behind each of the next moves (Fanuc `G66`, Okuma
+/// `MODIN`), and runs nothing itself (B-64694EN, p. 484: no macro is called in a `G66` block).
+fn runs_later(line: &BlockLine, tracker: &FeedModeTracker) -> bool {
+    let entries = tracker.entries();
+    let mut calls = line
+        .written
+        .iter()
+        .map(|(entry, _)| entries.of(entry))
+        .filter(|read| {
+            read.calls() || read.modal_data() || read.sets.text("callAfterMoves") == Some("on")
+        })
+        .peekable();
+    calls.peek().is_some()
+        && calls.all(|read| {
+            read.sets.text("callAfterMoves") == Some("on")
+                || (read.modal_data() && read.calls() && !read.arguments_behind)
+        })
+}
+
 /// Whether a line moves the tool without an axis word, or runs what may cut with it: another
 /// program, a section of this one, a cycle. The code data says what calls, repeats and moves, the
 /// profile (`outline`) how a call of a program is written. Everything else only counts as a block
@@ -597,6 +635,9 @@ fn cuts(
     cp: &CompiledProfile,
     spec: &Spec,
 ) -> Cuts {
+    if declares(line) || runs_later(line, tracker) {
+        return Cuts::No;
+    }
     let entries = tracker.entries();
     let group = |entry: &Json, name: &str| entry.get("group").as_str() == Some(name);
     let runs = |entry: &Json| {
@@ -608,14 +649,12 @@ fn cuts(
                 Some("start" | "call" | "call-modal")
             )
     };
-    // A name the database does not know is a program of the user's.
     let by_name = |token: &Token| {
+        let entry = || tracker.entry(token.address.as_deref().unwrap_or(""));
         token.kind == Kind::Call
-            && tracker
-                .entry(token.address.as_deref().unwrap_or(""))
-                .is_none_or(|entry| {
-                    runs(entry) || group(entry, "cycle") || group(entry, "subprogram")
-                })
+            && entry().is_some_and(|entry| {
+                runs(entry) || group(entry, "cycle") || group(entry, "subprogram")
+            })
     };
     let written = || line.written.iter().map(|(entry, _)| *entry);
     // Okuma `G85 NLAP1`: a code of the bar turning that opens no shape and names one runs it.
@@ -637,15 +676,26 @@ fn cuts(
             .and_then(|name| tracker.entry(&name))
             .is_none_or(|entry| entries.of(entry).calls() || group(entry, "subprogram"))
     };
-    let found = geom::calls_in(&masked, &cp.patterns);
-    if found.iter().any(|found| calls(found)) {
+    // A name the database does not know: the control's own one, or a program of the user's.
+    let mut found = geom::calls_in(&masked, &cp.patterns);
+    let named = line.tokens.iter().filter(|t| t.kind == Kind::Call);
+    found.extend(named.map(|token| token.address.clone().unwrap_or_default()));
+    let known = |found: &str| control_name(found, cp);
+    found.retain(|found| calls(found) && known(found) != ControlName::Setting);
+    if found
+        .iter()
+        .any(|found| !is_a_bare_name(found) || known(found) == ControlName::Cycle)
+    {
         return Cuts::Yes;
+    }
+    if let Some(name) = found.into_iter().next() {
+        return Cuts::May(name);
     }
     // The words of a tool change are its own (Brother `M6 T5 L6`).
     if changes_tool {
         return Cuts::No;
     }
-    match moves_or_unknown(line, tracker, spec) {
+    match moves_or_unknown(line, tracker, cp, spec) {
         Cuts::No => names_a_block(&masked, cp).map_or(Cuts::No, Cuts::May),
         found => found,
     }
@@ -668,7 +718,12 @@ fn names_a_block(masked: &str, cp: &CompiledProfile) -> Option<String> {
 
 /// [`cuts`] for a line that runs nothing: a code that moves with a word that is no setting
 /// (Sinumerik `G1 AP=20 RP=30`, Klartext `LP PR+20`), or a word gEdit does not know.
-fn moves_or_unknown(line: &BlockLine, tracker: &FeedModeTracker, spec: &Spec) -> Cuts {
+fn moves_or_unknown(
+    line: &BlockLine,
+    tracker: &FeedModeTracker,
+    cp: &CompiledProfile,
+    spec: &Spec,
+) -> Cuts {
     let entries = tracker.entries();
     let text = |token: &Token| strip(&token.text).to_string();
     let motion = |entry: &Json| entries.of(entry).sets.has("motion");
@@ -689,12 +744,37 @@ fn moves_or_unknown(line: &BlockLine, tracker: &FeedModeTracker, spec: &Spec) ->
             || spec.feed_unit_words.contains_key(address)
             || ["G", "M", "N", "O", "T", "D", "H"].contains(&head)
     };
+    // A variable or a setting with a value (`LIMS=3000`, `FA[X]=100`, Okuma `V1=5`) moves nothing.
+    // A positioning axis and a polar position do, and one letter (`W=50`), except on Okuma also
+    // with a number (`V1=50`), can be an axis of the machine that the profile does not name.
+    let numbered = !cp
+        .profile
+        .get("grammar")
+        .as_str()
+        .is_some_and(|grammar| grammar.starts_with("okuma"));
+    let assigns = |token: &Token, address: &str| {
+        let head = address.trim_end_matches(|c: char| c.is_ascii_digit());
+        block::assignment_word(token)
+            && !["POS", "POSA", "POSP", "AP", "RP", "AX"].contains(&address)
+            && !(head.len() == 1 && head != "R" && (numbered || head == address))
+    };
+    // `POS[X]=100` moves the axis like an `X` word (Sinumerik programming manual, p. 113).
+    let positions = |token: &Token, address: &str| {
+        let axis = token.index.as_deref().map(|index| upper(strip(index)));
+        ["POS", "POSA", "POSP"].contains(&address)
+            && axis.is_some_and(|axis| spec.axes.contains(&axis))
+    };
     let moves = line.written.iter().any(|(entry, _)| motion(entry));
     // The words of a statement (`#CS ON`, `TRANS`, `CYCL DEF`) are its own.
     let statement = line
         .written
         .iter()
-        .any(|(_, kind)| matches!(kind, Kind::Keyword | Kind::Call));
+        .any(|(_, kind)| matches!(kind, Kind::Keyword | Kind::Call))
+        || line.tokens.iter().any(|token| {
+            matches!(token.kind, Kind::Call | Kind::Keyword | Kind::Unknown)
+                && control_name(token.address.as_deref().unwrap_or(&token.text), cp)
+                    == ControlName::Setting
+        });
     let mut unknown: Option<String> = None;
     let first = line.tokens.iter().find(|token| {
         !matches!(
@@ -715,11 +795,18 @@ fn moves_or_unknown(line: &BlockLine, tracker: &FeedModeTracker, spec: &Spec) ->
                 tracker.entry(&format!("{address}{value}")).is_none()
             }
             Kind::Word => {
+                if positions(token, &address) {
+                    return Cuts::Yes;
+                }
                 let set = own.contains(&address) || sets(&address);
                 if moves && valued && !sets(&address) && (moving.contains(&address) || !set) {
                     return Cuts::Yes;
                 }
-                let known = set || statement || moves || tracker.entry(&address).is_some();
+                let known = set
+                    || statement
+                    || moves
+                    || assigns(token, &address)
+                    || tracker.entry(&address).is_some();
                 valued && !known
             }
             // A statement or a name gEdit does not know (`POLY`, `ISOCALL PRG1`).
@@ -1677,7 +1764,13 @@ fn build(
                     &all,
                     &angle,
                 );
-                if moves_an_axis(&block_line.tokens, spec) {
+                // The axis words of `G66 P1 X5.` are values for the macro.
+                let values = runs_later(block_line, &tracker)
+                    && block_line
+                        .written
+                        .iter()
+                        .any(|(entry, _)| tracker.entries().of(entry).words_are_data);
+                if !values && moves_an_axis(&block_line.tokens, spec) {
                     pending.cut_with(row_of(&mut rows, &mut others, owner_of(current, called)));
                 }
             }

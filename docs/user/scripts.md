@@ -629,7 +629,7 @@ belongs to the new tool: a value counts for the tool that moves next. Only a too
 moved since its own call keeps what stands behind that call (`T5 M6`, `S500 M3`, then `T6 M6`:
 the 500 is the speed of T5). A call, a repeat and a cycle count as a move, because they may cut
 with the tool in use. Where gEdit cannot know that (a jump, a `G200` or `M200` of the machine
-builder), the list gives the value to neither tool, and a line under the table names it. A dwell is
+builder, a Sinumerik name such as `PART1` that may be a program or a statement), the list gives the value to neither tool, and a line under the table names it. A dwell is
 in no range,
 and neither is a driven tool's `SB=` or a numbered spindle's `S3=`: the speed column is the
 plain `S` of the main spindle, so a driven tool shows no speed of its own. On Sinumerik and
