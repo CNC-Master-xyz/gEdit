@@ -1382,7 +1382,14 @@ impl<'a, 'p> Walk<'a, 'p> {
             } else {
                 &running
             };
-            return skip("cycle", format!("{}: {}", name, why));
+            let open = match self.parameter_decides(step, entry) {
+                Some(count) => format!(
+                    "; with {} a parameter of the control (K0D, on older controls K0E) decides whether this block drills a hole or only stores the values",
+                    count
+                ),
+                None => String::new(),
+            };
+            return skip("cycle", format!("{}: {}{}", name, why, open));
         }
         if !refusals.is_empty() {
             let first = refusals
@@ -1476,6 +1483,20 @@ impl<'a, 'p> Walk<'a, 'p> {
             self.skip(text, &found, step.line, Some(out));
         }
         Ok(())
+    }
+
+    /// The repeat count of 0 of a cycle block (`G83 Z-15. R-3. F0.1 K0`) where only a parameter of
+    /// the control says whether it drills one hole: Fanuc turning, No. 5105 bit 4 K0D (0i-D
+    /// parameters B-64310EN-01, p. 218, 219) and, with the opposite sense, No. 5102 bit 5 K0E
+    /// (16/18-B parameters B-63530EN-03, p. 350, 351). Both stand for turning only.
+    fn parameter_decides<'s>(&self, step: &'s Step, entry: Option<&'a Json>) -> Option<&'s str> {
+        if self.profile.get("id").as_str() != Some("fanuc-lathe") {
+            return None;
+        }
+        let address = self.tracker.entries.of(entry?).repeat?;
+        let count = step.word(&address.to_uppercase())?;
+        let zero = lex::decimal_of(count.value.as_ref()?).is_zero();
+        zero.then(|| lex::py_strip(&count.text))
     }
 
     /// A call that runs the cycle at points kept elsewhere (`CYCL CALL PAT`).

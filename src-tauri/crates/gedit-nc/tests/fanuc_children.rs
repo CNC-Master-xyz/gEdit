@@ -1058,3 +1058,75 @@ fn a_cycle_is_never_written_out_with_a_spline() {
         expanded.wrote(&[before, &lines].concat());
     }
 }
+
+// ---------------------------------------------------------------------------
+// 5c-02: a cycle block with `K0` and no position
+// ---------------------------------------------------------------------------
+
+/// Milling: `K0` stores the values and drills nothing (0i-D machining center B-64304EN-2, p. 42;
+/// 0i-F Plus B-64694EN-2, p. 40), and the parameter K0D stands for turning only (0i-D parameters
+/// B-64310EN-01, p. 218). No report counts a hole at the present position.
+#[test]
+fn a_stored_cycle_on_a_mill_drills_no_hole_where_the_tool_stands() {
+    let program = [
+        "G90 G17 G21 G54 G98",
+        "G0 X10. Y5. Z50.",
+        "G81 Z-15. R1. F100. K0",
+        "G80",
+    ];
+    let mill = Dialect::new(FANUC);
+    let extents = mill.run("extents", &[], &program, None);
+    assert_eq!(extents.ranges(), ["X 10 10 0", "Y 5 5 0", "Z 50 50 0"]);
+    assert!(extents.findings().is_empty());
+    let estimate = time(&mill, &program);
+    assert!(estimate
+        .payload
+        .get("message")
+        .as_str()
+        .unwrap_or("")
+        .contains("feed 0:00.0"));
+    assert_eq!(estimate.findings(), ["2 position-unknown"]);
+    assert!(not_drawn(&mill, &program).is_empty());
+    // The next position drills with the values stored.
+    let next = [&program[..3], &["X20."], &program[3..]].concat();
+    let extents = mill.run("extents", &[], &next, None);
+    assert_eq!(extents.ranges(), ["X 10 20 0", "Y 5 5 0", "Z -15 50 0"]);
+}
+
+/// The lines the Backplot lists as a cycle it does not draw.
+fn not_drawn(dialect: &Dialect, program: &[&str]) -> Vec<i64> {
+    let lines: Vec<String> = program.iter().map(|line| line.to_string()).collect();
+    let context = dialect.context(&[], program, None);
+    let plot = backplot::compute(&context, &lines).expect("a backplot");
+    let plot = Json::parse(&plot).expect("a JSON answer");
+    let rows = plot.get("notDrawn").items().iter();
+    rows.filter(|row| row.get("reason").as_str() == Some("cycle"))
+        .filter_map(|row| row.get("line").as_int())
+        .collect()
+}
+
+/// Turning: a parameter decides whether such a block drills one hole, and its sense is the
+/// opposite on older controls (0i-D parameters B-64310EN-01, p. 218, 219; 16/18-B B-63530EN-03,
+/// p. 350, 351). The reports list the block as not worked out, and Statistics and Time says why.
+#[test]
+fn a_stored_cycle_on_a_fanuc_lathe_is_never_said_to_drill_nothing() {
+    let lathe = Dialect::new("fanuc-lathe");
+    let program = ["G0 X0. Z5.", "G83 Z-15. R-3. F0.1 K0", "G80"];
+    let extents = lathe.run("extents", &[], &program, None);
+    assert_eq!(extents.findings(), ["2 cycle"]);
+    assert_eq!(extents.ranges(), ["X 0 0 0", "Z 5 5 1"]);
+    assert_eq!(not_drawn(&lathe, &program), [2]);
+    let estimate = time(&lathe, &program);
+    let said = estimate.said(2);
+    assert!(
+        said.contains("with K0 a parameter of the control (K0D"),
+        "{said}"
+    );
+    // Without the count the block drills: no parameter to look up.
+    for count in ["", " K1", " K3"] {
+        let block = format!("G83 Z-15. R-3. F0.1{count}");
+        let said = time(&lathe, &["G0 X0. Z5.", &block, "G80"]).said(2);
+        assert!(said.contains("G83"), "{said}");
+        assert!(!said.contains("parameter of the control"), "{said}");
+    }
+}
