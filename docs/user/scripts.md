@@ -1367,6 +1367,8 @@ the feed in force at a tap that writes none, by the same rules as in [Scale feed
 rates](#scale-feed-rates), with a selection too. It is listed with the line of the tap (*1 feed a
 tap runs at*): multiplied on its own it would cut a different thread. The `F` that a thread writes as its lead
 (`G32 Z-10. F1.5`) and the feed in force at a thread that writes no `F` stay for the same reason.
+So do a lead under `I`, `J` or `K` (Sinumerik `G33 Z-10 K1.5`, `G331`) and the change of a lead (`K` of
+Fanuc `G34`, `E` of an Okuma thread), whichever addresses you choose.
 
 It never guesses what a number is worth. Each word's value is read the way **the
 machine** reads it ([Machines](machines.md)) and the result is written back in the word's

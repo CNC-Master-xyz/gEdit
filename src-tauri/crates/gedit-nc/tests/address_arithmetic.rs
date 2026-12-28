@@ -1,0 +1,185 @@
+//! Address Arithmetic, what stays with the words a run changes and what is said: the lead of a
+//! thread (5a-18). Every program is synthetic.
+
+use std::path::PathBuf;
+
+use gedit_nc::commands;
+use gedit_nc::json::{Json, Obj};
+
+fn load(path: &str) -> Json {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
+    let text = std::fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+    Json::parse(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+fn object(pairs: &[(&str, Json)]) -> Json {
+    let mut out = Obj::new();
+    for (key, value) in pairs {
+        out.insert(*key, value.clone());
+    }
+    Json::Obj(out)
+}
+
+fn texts(lines: &[&str]) -> Json {
+    Json::Arr(lines.iter().map(|line| Json::from(*line)).collect())
+}
+
+struct Answer {
+    /// `line: text` of every changed line.
+    changed: Vec<String>,
+    /// `line reason` of every finding.
+    found: Vec<String>,
+    messages: String,
+}
+
+/// Runs the operation `how` (`+5`, `*2`) on the words `addresses` of the program, or of the lines
+/// `selected`.
+fn run(
+    entry: &str,
+    how: &str,
+    addresses: &[&str],
+    program: &[&str],
+    selected: Option<(usize, usize)>,
+) -> Answer {
+    let effective = load(&format!("effective/{entry}.json"));
+    let codes = effective.get("codes").as_str().expect("codes");
+    let codes = load(&format!("codes/{codes}.json"));
+    let (from, to) = selected.unwrap_or((1, program.len()));
+    let mut input = vec![
+        ("startLine", Json::Int(from as i64)),
+        ("endLine", Json::Int(to as i64)),
+    ];
+    if selected.is_some() {
+        input.push(("scope", Json::from("selection")));
+        input.push(("precedingLines", texts(&program[..from - 1])));
+        input.push(("followingLines", texts(&program[to..])));
+    } else {
+        input.push(("scope", Json::from("document")));
+    }
+    let (operation, operand) = how.split_at(1);
+    let operation = if operation == "+" { "add" } else { "multiply" };
+    let context = object(&[
+        ("contract", Json::Int(2)),
+        ("input", object(&input)),
+        (
+            "params",
+            object(&[
+                ("operation", Json::from(operation)),
+                ("operand", Json::from(operand)),
+                ("addresses", texts(addresses)),
+            ]),
+        ),
+        ("profile", effective.get("profile").clone()),
+        ("codes", codes.get("codes").clone()),
+        ("machine", effective.get("machine").clone()),
+    ]);
+    let lines: Vec<String> = program[from - 1..to]
+        .iter()
+        .map(|line| line.to_string())
+        .collect();
+    let outcome = commands::run("address_arithmetic", &context, &lines).expect("a command");
+    assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""), "{entry}");
+    let answer = Json::parse(&outcome.stdout).expect("an answer");
+    let text = answer.get("text").as_str().expect("a text");
+    let pairs = lines.iter().zip(text.split('\n')).enumerate();
+    let changed = pairs.filter(|(_, (old, new))| old != new);
+    let changed = changed.map(|(at, (_, new))| format!("{}: {new}", from + at));
+    let findings = answer.get("findings").items();
+    let word = |row: &Json, key: &str| row.get(key).as_str().unwrap_or("").to_string();
+    let line = |row: &Json| row.get("line").as_int().unwrap_or(0);
+    Answer {
+        changed: changed.collect(),
+        found: findings
+            .iter()
+            .map(|row| format!("{} {}", line(row), word(row, "reason")))
+            .collect(),
+        messages: findings
+            .iter()
+            .map(|row| word(row, "message") + "\n")
+            .collect(),
+    }
+}
+
+// The lead of a thread ------------------------------------------------------------------------
+
+/// The `F` a thread or a tap writes is its lead or follows from it, on every dialect; the feed of
+/// the cut behind it is changed.
+#[test]
+fn the_lead_under_f_stays_and_a_feed_is_changed() {
+    let system_b = "fanuc-lathe/variant-gcodeSystem-B";
+    let threads: [(&str, &str); 16] = [
+        ("fanuc-lathe/defaults", "G99 G32 Z-10. F1.5"),
+        ("fanuc-lathe/defaults", "G99 G34 Z-10. F1.5 K0.1"),
+        ("fanuc-lathe/defaults", "G99 G92 X20. Z-10. F1.5"),
+        ("fanuc-lathe/defaults", "G76 X18. Z-20. P900 Q200 F1.5"),
+        ("fanuc-lathe/defaults", "G98 G84 Z-10. F150."),
+        (system_b, "G95 G33 Z-10. F1.5"),
+        (system_b, "G95 G78 X20. Z-10. F1.5"),
+        ("fanuc-gcode/defaults", "G17 G95 G33 Z-10. F1.5"),
+        ("fanuc-gcode/defaults", "G17 G84 X1. Y1. Z-10. R2. F150."),
+        ("fanuc-gcode/defaults", "G17 G74 X1. Y1. Z-10. R2. F150."),
+        ("haas/defaults", "G17 G84 X1. Y1. Z-10. R2. F150."),
+        ("brother/defaults", "G17 G33 Z-10. F1.5"),
+        ("mazak/defaults", "G17 G34 Z-10. F1.5 K0.1"),
+        ("mazak-t/defaults", "G99 G32 Z-10. F1.5"),
+        ("okuma-osp/defaults", "G95 G34 X20 Z-10 F1.5 E0.1"),
+        ("okuma-osp-mill/defaults", "G17 G84 X1. Y1. Z-10. R2. F150."),
+    ];
+    for (entry, thread) in threads {
+        let program = [thread, "G80", "G0 X50.", "G1 X40. F3."];
+        // `G80` is no code of the lathes that end a thread with the next move.
+        let answer = run(entry, "*0.5", &["F"], &program, None);
+        assert_eq!(answer.changed, ["4: G1 X40. F1.5"], "{entry} {thread}");
+        let said = ["1 thread-lead", "1 data"];
+        let first = answer.found.first().map(String::as_str);
+        assert!(
+            first.is_some_and(|first| said.contains(&first)),
+            "{entry} {thread}: {:?}",
+            answer.found
+        );
+    }
+    // Under `G63` the feed of the move is the tap's.
+    for entry in ["fanuc-gcode/defaults", "mazak/defaults"] {
+        let program = ["G63", "G1 Z-10. F1000.", "G64", "G1 X5. F300."];
+        let answer = run(entry, "*0.5", &["F"], &program, None);
+        assert_eq!(answer.changed, ["4: G1 X5. F150."], "{entry}");
+        assert_eq!(answer.found, ["2 tap-feed"], "{entry}");
+    }
+}
+
+/// A lead in another word than `F`, and the change of it, stay too: `Z` times 2 takes the arc centre
+/// `K` along, and made another thread of `G34 Z-10. F1.5 K0.1`.
+#[test]
+fn the_lead_and_its_change_stay_under_another_word() {
+    let kept: [(&str, &str, &str, &str); 9] = [
+        ("fanuc-lathe/defaults", "K", "G34 Z-10. F1.5 K0.1", "change"),
+        ("fanuc-gcode/defaults", "K", "G34 Z-10. F1.5 K0.1", "change"),
+        ("haas/defaults", "K", "G34 Z-10. F1.5 K0.1", "change"),
+        ("mazak/defaults", "K", "G34 Z-10. F1.5 K0.1", "change"),
+        ("okuma-osp/defaults", "E", "G34 Z-10 F1.5 E0.1", "change"),
+        ("sinumerik/defaults", "K", "G33 Z-10 K1.5", "lead"),
+        ("sinumerik/defaults", "K", "G34 Z-10 K1.5 F0.1", "lead"),
+        ("sinumerik-mill/defaults", "K", "G331 Z-10 K1.5", "lead"),
+        ("sinumerik-mill/defaults", "I", "G331 X10 I1.5", "lead"),
+    ];
+    for (entry, word, thread, what) in kept {
+        let answer = run(entry, "*2", &[word], &[thread], None);
+        assert!(answer.changed.is_empty(), "{entry}: {:?}", answer.changed);
+        assert_eq!(answer.found, ["1 thread-lead"], "{entry} {thread}");
+        let change = answer.messages.contains("the change of the lead");
+        assert_eq!(change, what == "change", "{entry}: {}", answer.messages);
+    }
+    for entry in ["fanuc-lathe/defaults", "fanuc-gcode/defaults"] {
+        let program = ["G17 G34 Z-10. F1.5 K0.1"];
+        let answer = run(entry, "*2", &["Z"], &program, None);
+        assert_eq!(answer.changed, ["1: G17 G34 Z-20. F1.5 K0.1"], "{entry}");
+        assert_eq!(answer.found, ["1 thread-lead"], "{entry}");
+    }
+    // The next block of the thread, and an arc centre as before.
+    let program = ["G33 Z-10 K1.5", "Z-20 K1.5", "G18 G2 X5 Z5 I0 K1.5"];
+    let answer = run("sinumerik/defaults", "*2", &["K"], &program, None);
+    assert_eq!(answer.found[..2], ["1 thread-lead", "2 thread-lead"]);
+    let program = ["G17 G90 G2 X5. Y5. I1.5 J0. F100."];
+    let answer = run("fanuc-gcode/defaults", "*2", &["X", "Y"], &program, None);
+    assert_eq!(answer.changed, ["1: G17 G90 G2 X10. Y10. I3.0 J0. F100."]);
+}

@@ -3275,7 +3275,9 @@ impl<'a> Run<'a> {
                 let why = format!("a value of {code}, so it is left as written");
                 ("data", why)
             });
-            let kept = owned.or_else(|| self.tap_feed(block, id));
+            let kept = owned
+                .or_else(|| self.tap_feed(block, id))
+                .or_else(|| self.lead_word(block, &address));
             if let Some((reason, why)) = kept.filter(|_| outcome.is_edit()) {
                 let written = quote(&token.text);
                 let text = format!("{written}: {why}");
@@ -5435,6 +5437,32 @@ impl<'a> Run<'a> {
         let thread = mark.is_some_and(|mark| mark.thread);
         let reason = if thread { "thread-lead" } else { "tap-feed" };
         self.feed_in_force(place).map(|why| (reason, why))
+    }
+
+    /// Why a word besides the feed stays, because it is the lead of a thread or the change of it:
+    /// the `K` of Sinumerik `G33` and `G331`, the `K` of Fanuc `G34`, the `E` of Okuma `G34`
+    /// (5a-18). The code data gives a lead the unit `feedPerRev`, and the change under `I`, `J`, `K`
+    /// no unit, because it is neither a length along an axis nor a feed.
+    fn lead_word(&self, block: &Block<'a>, address: &str) -> Option<(&'static str, String)> {
+        let feed = self.setup.profile.get("addresses").get("feed").as_str();
+        if address == upper(feed.unwrap_or("F")) {
+            return None; // `tap_feed`
+        }
+        let owns = |entry: &&Json| param_named(entry, address).is_some();
+        let entry = block.codes().into_iter().find(owns).or(self.motion_entry)?;
+        let param = param_named(entry, address)?;
+        if !self.interp.entries.of(entry).pitch_feed {
+            return None;
+        }
+        let centre = arc_axis(address).is_some();
+        let bare = param.get("unit").is_null() && param.get("axis").is_null();
+        let change = centre && bare && length_along(Some(param)).is_none();
+        if !change && param.get("unit").as_str() != Some("feedPerRev") {
+            return None;
+        }
+        let code = name_of(entry);
+        let text = thread_words::own_lead_text(&code, true, change || !centre);
+        Some(("thread-lead", text))
     }
 
     /// Why a feed that stands above a tap or a thread is the one it runs at, or `None`.
