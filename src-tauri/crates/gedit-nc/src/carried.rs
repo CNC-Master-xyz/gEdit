@@ -234,7 +234,7 @@ impl<'w> Carried<'w> {
         let effects = known;
         // A program that is only called by itself, from a block no run comes to, or by a call that
         // does not say which program it runs (`M98 P#1`), still runs when it is chosen: then a run
-        // begins there too.
+        // begins there too, also where the program above it has no end and leads into it.
         let mut starts = ways.programs().iter();
         let mut called: HashSet<usize> = HashSet::new();
         let mut part_of: HashMap<usize, usize> = HashMap::new();
@@ -260,9 +260,7 @@ impl<'w> Carried<'w> {
         let most = LEAST + PASSES * ways.end();
         loop {
             let Some((part, mut node)) = open.pop() else {
-                let reached =
-                    |start: &usize| called.contains(start) || parts[0].before.get(*start).is_some();
-                let Some(start) = starts.find(|start| !reached(start)) else {
+                let Some(start) = starts.find(|start| !called.contains(start)) else {
                     break;
                 };
                 parts[0].before.join(*start, (first, 0));

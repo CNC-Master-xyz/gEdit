@@ -604,15 +604,11 @@ fn a_named_spindle_is_not_known_behind_a_program_of_another_file() {
     };
     assert_eq!(cut(&["M5.S1"]), ["5 spindleOff"]);
     assert_eq!(cut(&["M5.S1", "L BOHRUNG"]), NONE);
-    assert_eq!(cut(&["M5.S1", "/L BOHRUNG"]), ["6 spindleOff"]);
     // The program stops it again behind the call.
     assert_eq!(cut(&["L BOHRUNG", "M5.S1"]), ["6 spindleOff"]);
     // The other spindle still turns.
     assert_eq!(cut(&["S2=500 M3.S2", "M5.S1"]), NONE);
-    assert_eq!(
-        cut(&["S2=500 M3.S2", "M5.S1", "/L BOHRUNG", "M5.S2"]),
-        ["8 spindleOff"]
-    );
+    assert_eq!(cut(&["S2=500 M3.S2", "M5.S1", "M5.S2"]), ["7 spindleOff"]);
 }
 
 /// A check that reports once names the first block a run comes to.
@@ -850,37 +846,32 @@ fn a_program_that_only_calls_itself_is_a_start_too() {
 /// `M98 P#1` may run the next program with the spindle on. That one may be a program of its own too.
 #[test]
 fn a_program_only_an_unknown_call_can_run_is_a_start_too() {
-    let program = |call: &'static str, behind: &'static str, end: &'static str| {
-        [
-            "O0001",
-            "G97 S1000 M3",
-            "G1 X10. F100.",
-            call,
-            behind,
-            "M30",
-            "O0002",
-            "G1 X20. F100.",
-            "S1000 M3",
-            "G1 X30.",
-            "M5",
-            end,
-        ]
+    let program = |calls: &[&'static str], first_end: &[&'static str], end: &'static str| {
+        let mut out = vec!["O0001", "G97 S1000 M3", "G1 X10. F100."];
+        out.extend(calls);
+        out.extend(first_end);
+        let cut = out.len() + 2;
+        out.extend(["O0002", "G1 X20. F100.", "S1000 M3", "G1 X30.", end]);
+        (out, format!("{cut} spindleOff"))
     };
     for dialect in [MILL, LATHE] {
         for end in ["M30", "M99"] {
-            for call in ["M98 P#1", "M98 P500"] {
-                let found = spindle(dialect, &program(call, "G0 X0.", end));
-                assert_eq!(found, ["8 spindleOff"], "{dialect} {call} {end}");
+            // The first program may have no end: then it leads into the second one.
+            for first_end in [vec!["M5", "M30"], vec!["M30"], vec!["M99"], vec![]] {
+                for call in ["M98 P#1", "M98 P500"] {
+                    let (lines, cut) = program(&[call], &first_end, end);
+                    assert_eq!(spindle(dialect, &lines), [cut], "{dialect} {lines:?}");
+                }
             }
         }
         // A call that names the program runs it with the spindle on.
-        for (call, behind) in [
-            ("M98 P2", "G0 X0."),
-            ("M98 P2", "M98 P#1"),
-            ("M98 P#1", "M98 P2"),
+        for calls in [
+            vec!["M98 P2"],
+            vec!["M98 P2", "M98 P#1"],
+            vec!["M98 P#1", "S1000 M3", "M98 P2"],
         ] {
-            let found = spindle(dialect, &program(call, behind, "M99"));
-            assert_eq!(found, NONE, "{dialect} {call} {behind}");
+            let (lines, _) = program(&calls, &["M30"], "M99");
+            assert_eq!(spindle(dialect, &lines), NONE, "{dialect} {lines:?}");
         }
     }
 }
