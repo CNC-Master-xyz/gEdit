@@ -23,7 +23,8 @@
 //      `N0100` ≠ `N100`) and every number a reference names, each with its first line (a word
 //      kept as written or naming another program's block, `M99 P30`, too: refuse, do not guess;
 //      WX-NC-2). Read
-//      once when the form opens and once more before the text is written.
+//      once when the form opens and once more before the text is written. The `N` of a data entry
+//      (Fanuc `G10 L52` … `G11`) is a parameter number and is not counted.
 //   3. **The values the form starts with** (`freeBlockValues`): a default that nothing uses
 //      stays (a choice, v1.2.0 T161: else the first choice nothing uses; a formula is computed,
 //      never chosen, and only checked by rule 4, T162); otherwise the next free number above the program's highest one (a multiple of
@@ -39,6 +40,7 @@
 //      design and the user cannot change it, so this is a note, not a refusal.
 
 import type { Msg } from '$lib/app/types';
+import { dataEntryWalk } from '$lib/core/nc/dataEntry';
 import { blockHeadReader, commentAt, commentEndAt, hasBlockComments, lexSpec, tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, NcToken } from '$lib/core/nc/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
@@ -230,9 +232,11 @@ export function documentNumbersByTokens(lines: readonly string[], cp: CompiledPr
   const byText = comparesByText(cp);
   const addresses = referenceAddresses(cp);
   const labels = addresses.size > 0 ? labelsOf(lines, cp) : new Set<string>();
+  const isData = dataEntryWalk(cp);
   let state: LineState | undefined;
   for (let i = 0; i < lines.length; i++) {
     const line = typeof lines[i] === 'string' ? lines[i] : '';
+    if (isData(line)) continue;
     const r = tokenizeLine(line, cp, state);
     state = r.state;
     noteTokens(out, i + 1, line, r.tokens, cp, byText, addresses, labels);
@@ -399,8 +403,10 @@ export function documentNumbers(lines: readonly string[], cp: CompiledProfile, w
   let continues = false;
   // D7.7: the line stands in a comment over several lines.
   let comment = false;
+  const isData = dataEntryWalk(cp);
   for (let i = 0; i < lines.length; i++) {
     const line = typeof lines[i] === 'string' ? lines[i] : '';
+    if (isData(line)) continue;
     // Before the head is read the line may start with a header or a block skip, so a comment marker is not trusted yet: the raw words decide.
     if (!everyHead && !holds(gate.references, line, 0) && !holds(gate.names, line, 0)) continue;
     const head = headOf(line, continues, comment);

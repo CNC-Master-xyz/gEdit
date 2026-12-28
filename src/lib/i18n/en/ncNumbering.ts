@@ -130,6 +130,10 @@ export default {
     skippedStopped: 'Skipped: numbering stopped at the maximum.',
     skippedProgramMarker: 'Skipped: this is a program marker, not a block.',
     skippedContinued: 'Skipped: this line continues the block above it.',
+    skippedSectionLine: 'Skipped: this line starts or ends a channel section, and the machine says such lines take no block number.',
+    skippedSectionNumbered: 'Left as written: this line starts or ends a channel section and already has a number, which a jump may name.',
+    skippedSectionHidden:
+      'Left as written: this line would start or end a channel section, but its number hides it. Take the number off if no jump names it.',
     /** D7.7: one row per comment over several lines. */
     commentRow_one: 'This line belongs to a comment over several lines. It got no block number.',
     commentRow_other: 'From here, {count} lines are a comment over several lines. They got no block numbers.',

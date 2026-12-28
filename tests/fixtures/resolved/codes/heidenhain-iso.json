@@ -937,6 +937,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G37",
       "description": "Lists the labels of the subprograms, up to 12, whose contours are laid over each other into one contour for the SL cycles that follow. It acts from its definition on and is never called.",
       "group": "cycle",
@@ -1150,6 +1151,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G55",
       "description": "On this control a probing cycle: it measures a position in one axis and stores the coordinate in a Q parameter. It selects no work offset. It runs where it is written and is never called. Behind P02 stand the axis and the direction, and then the position to probe, as in P02 Z- X+10 Y+20 Z+5. The TNC 426 manual shows the block; the ones of the iTNC 530, TNC 620 and TNC 640 only list the cycle.",
       "group": "cycle",
@@ -1361,6 +1363,7 @@
       }
     },
     {
+      "actsAtDefinition": true,
       "code": "G62",
       "description": "On this control the distance T the path may leave the programmed contour; more tolerance makes a contour of many short lines run faster. It is no corner feed reduction. On the iTNC 530, TNC 620 and TNC 640 P01 chooses finishing or roughing and P02 gives the tolerance of the rotary axes. G62 without T goes back to the setting of the machine. It acts from its definition on and is never called.",
       "group": "cycle",
@@ -1831,6 +1834,7 @@
       "description": "On this control rigid tapping, not boring: a thread is cut without a compensating chuck, and the control keeps the spindle and the feed in step. It does not position itself: a block before it brings the tool over the start point and to the clearance height. It runs at the next G79, M99 or M89. It is described for the TNC 426 and TNC 430, not for the TNC 620 and TNC 640.",
       "group": "cycle",
       "label": "Rigid tapping (older cycle)",
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "P01",
@@ -1860,6 +1864,7 @@
       "description": "On this control one threading pass, not boring: the tool moves from where it stands to the depth with the spindle in step and the spindle stops there. The approach and the way out are written apart. The control switches the spindle itself, so no M3 or M4 is written before it. It needs a machine that is prepared for it. It runs at the next G79, M99 or M89.",
       "group": "cycle",
       "label": "Thread cutting",
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "P01",
@@ -1946,6 +1951,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G120",
       "description": "Gives the SL cycles G121 to G124 their depth, allowances, surface, clearances and direction. It acts from its definition on and is never called: the cycles G121 to G124 that follow use its values until G120 is written again. Q5 and Q7 are absolute positions on the tool axis.",
       "group": "cycle",
@@ -2993,6 +2999,7 @@
       "description": "Cuts a thread without a compensating chuck: the control keeps the spindle and the feed in step from the pitch. The sign of the pitch decides right- or left-hand. It runs at the next G79, M99 or M89. The TNC 426 and TNC 430 need later software for it.",
       "group": "cycle",
       "label": "Rigid tapping cycle",
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "Q200",
@@ -3091,6 +3098,7 @@
       "description": "Cuts a thread without a compensating chuck and pulls back now and then to break the chip. It runs at the next G79, M99 or M89. Not described for the TNC 426 and TNC 430.",
       "group": "cycle",
       "label": "Rigid tapping cycle with chip breaking",
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "Q200",
@@ -4422,6 +4430,7 @@
       "description": "Drills deep holes with a single-lip drill: it goes into a pilot hole slowly turning or stopped, switches to the drilling speed and the coolant there, and drills to depth. The spindle speeds and the coolant M functions are parameters of the cycle. Q401, Q202, Q212 and Q205 are written by newer software only. It runs at the next G79, M99 or M89. Not described for the TNC 426 and TNC 430.",
       "group": "cycle",
       "label": "Single-lip deep-hole drilling cycle",
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "Q200",
@@ -5834,6 +5843,7 @@
       }
     },
     {
+      "actsAtDefinition": true,
       "code": "G270",
       "description": "Says how G125 approaches and leaves its contour and on which side it mills. It stands before G125. It acts from its definition on and is never called. Not described for the TNC 426 and TNC 430.",
       "group": "cycle",
@@ -5878,6 +5888,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G271",
       "description": "Gives the OCM cycles that follow their depth, allowances and surface. It acts from its definition on and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -5935,6 +5946,7 @@
       }
     },
     {
+      "actsAtDefinition": true,
       "code": "G285",
       "description": "Gives the gear data for G286 and G287. It acts from its definition on and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -5963,9 +5975,10 @@
     },
     {
       "code": "G291",
-      "description": "Couples the spindle to the movement of the axes for turning by interpolation, or takes the coupling back. gEdit has no help for its words yet.",
+      "description": "Couples the spindle to the movement of the axes for turning by interpolation, or takes the coupling back. It stops the spindle and turns it to the centre itself, so no M3 is written. gEdit has no help for its words yet.",
       "group": "cycle",
       "label": "Turning by interpolation, coupling",
+      "ownSpindle": "orients",
       "review": "pending",
       "sets": {
         "cycle": "define"
@@ -5982,6 +5995,7 @@
       }
     },
     {
+      "actsAtDefinition": true,
       "code": "G400",
       "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -5989,6 +6003,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G401",
       "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -5996,6 +6011,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G402",
       "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6003,6 +6019,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G403",
       "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6010,6 +6027,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G404",
       "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6017,6 +6035,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G405",
       "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6024,6 +6043,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G408",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6031,6 +6051,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G409",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6038,6 +6059,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G410",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6045,6 +6067,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G411",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6052,6 +6075,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G412",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6059,6 +6083,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G413",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6066,6 +6091,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G414",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6073,6 +6099,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G415",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6080,6 +6107,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G416",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6087,6 +6115,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G417",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6094,6 +6123,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G418",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6101,6 +6131,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G419",
       "description": "Sets a datum from what it measures. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6108,6 +6139,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G420",
       "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6115,6 +6147,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G421",
       "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6122,6 +6155,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G422",
       "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6129,6 +6163,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G423",
       "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6136,6 +6171,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G424",
       "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6143,6 +6179,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G425",
       "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6150,6 +6187,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G426",
       "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6157,6 +6195,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G427",
       "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6164,6 +6203,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G430",
       "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6171,6 +6211,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G431",
       "description": "Measures the part. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6178,6 +6219,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G440",
       "description": "Serves the probing itself. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6185,6 +6227,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G441",
       "description": "Serves the probing itself. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6192,6 +6235,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G444",
       "description": "Serves the probing itself. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6199,6 +6243,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G450",
       "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6206,6 +6251,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G451",
       "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6213,6 +6259,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G452",
       "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6220,6 +6267,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G453",
       "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6227,6 +6275,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G460",
       "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6234,6 +6283,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G461",
       "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6241,6 +6291,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G462",
       "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6248,6 +6299,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G463",
       "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6255,6 +6307,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G480",
       "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6262,6 +6315,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G481",
       "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6269,6 +6323,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G482",
       "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6276,6 +6331,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G483",
       "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6283,6 +6339,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G484",
       "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6290,6 +6347,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G485",
       "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6584,6 +6642,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G1410",
       "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6591,6 +6650,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G1411",
       "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6598,6 +6658,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G1420",
       "description": "Finds how far the part lies askew. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6708,6 +6769,7 @@
       "description": "Turns the spindle to the angle that G36 gave, or to the angle set on the machine when no G36 was written. Which of M19 and M20 does this depends on the machine.",
       "group": "program",
       "label": "Orient the spindle",
+      "ownSpindle": "orients",
       "review": "pending"
     },
     {
@@ -6715,6 +6777,7 @@
       "description": "On some machines turns the spindle to the angle that G36 gave; whether M19 or M20 does it depends on the machine.",
       "group": "program",
       "label": "Orient the spindle, second function",
+      "ownSpindle": "orients",
       "review": "pending"
     },
     {
@@ -6754,6 +6817,7 @@
     },
     {
       "axisWords": "machine",
+      "builderDatum": true,
       "code": "M92",
       "conflicts": [
         "tcp"

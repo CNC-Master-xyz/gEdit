@@ -181,7 +181,8 @@ describe('cycles taken over from the Klartext file', () => {
 
   it('takes every Klartext cycle from 200 up, and the ones written by hand are these', () => {
     const numbers = klartext.codes.flatMap((e) => /^CYCL DEF (\d+)$/.exec(e.code)?.[1] ?? []).map(Number);
-    expect(numbers.filter((n) => n >= 200).sort((a, b) => a - b)).toEqual(SAME);
+    // 291 has no words described yet, so there is nothing to take over.
+    expect(numbers.filter((n) => n >= 200 && n !== 291).sort((a, b) => a - b)).toEqual(SAME);
     const derived = new Set(DERIVED.map(([g]) => g));
     const others = codesWith((e) => e.group === 'cycle' && /^G\d/.test(e.code) && !derived.has(e.code) && (e.params?.length ?? 0) > 0);
     expect(sorted(others)).toEqual(sorted(BY_HAND));
@@ -303,7 +304,8 @@ describe('the keywords of the profile', () => {
   });
 
   it('says how many M codes a block may have on the two generations', () => {
-    // 640 224: four. 530e 296-297: two. The profile, and so Check Program, counts to four.
+    // 640 224: four. 530e 296-297: two. The profile, and so Check Program, counts to four; the
+    // machine setting "M functions in one block" makes it two.
     expect(profileJson.syntax.maxMCodes).toBe(4);
     expect(db.addresses.M.description).toMatch(/TNC 640 takes up to four .* the iTNC 530 only two/);
   });

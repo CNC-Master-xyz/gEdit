@@ -21,7 +21,7 @@
 // This file holds types only, so it can be imported from anywhere, `core/` included
 // (AD-1). The pure functions live next to it in `effective.ts` (WP6.8) and `numbers.ts` (WP6.9), and `stores/machines.ts` holds the service.
 
-import type { ChannelParams } from '$lib/core/channels/types';
+import type { ChannelParams, SectionPatterns } from '$lib/core/channels/types';
 import type { CodeDb } from '$lib/core/codes/types';
 import type { CompiledProfile, MachineParamsDecl, Profile } from '$lib/core/profiles/types';
 
@@ -232,6 +232,12 @@ export interface EffectiveMachine {
   key: string;
   /** Variant detection disagrees with the machine by a margin ≥ 3 (shown once per open). */
   mismatch: { variant: string; detected: string; chosen: string } | null;
+  /**
+   * 5d-53: the machine's section patterns when its section lines take no block number
+   * (`channels.sectionLinesUnnumbered`); absent otherwise. Not part of `key`: it changes no
+   * compiled profile, only what the commands that number lines write.
+   */
+  unnumberedSections?: SectionPatterns;
 }
 
 /** What `machines.effective(docId)` answers: one document's whole NC view. */

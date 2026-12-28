@@ -25,7 +25,7 @@ import { normalizeCode } from '$lib/core/codes/lookup';
 import type { CodeDb } from '$lib/core/codes/types';
 import type { MachineParamsDecl, Profile, VariantDecl } from '$lib/core/profiles/types';
 import { isWaitCode, parseWaitCodes } from '$lib/core/channels/codes';
-import { CHANNEL_CAPS, STOPS_AND_ENDS_RULE, type ChannelParams, type WaitCodeRange } from '$lib/core/channels/types';
+import { CHANNEL_CAPS, STOPS_AND_ENDS_RULE, type ChannelParams, type SectionPatterns, type WaitCodeRange } from '$lib/core/channels/types';
 import { t } from '$lib/i18n';
 import { EXTRA_AXIS_NAME, MAX_EXTRA_AXES, patternSubsetProblem } from '$lib/core/profiles/validate';
 import { foldersOf } from './folderRules';
@@ -676,6 +676,21 @@ function patternProblems(raw: unknown, what: string, at: string, id: string | nu
 }
 
 /**
+ * 5d-53: the section patterns of a `channels` block that says its section lines take no block
+ * number, or null. Only the patterns are asked about, not the rest of the block: a typo in a wait
+ * code costs the channels, and must not put numbers back on the section lines. A pattern the
+ * validator refuses is not run.
+ */
+export function unnumberedSectionsOf(raw: unknown): SectionPatterns | null {
+  if (!isRecord(raw) || raw.layout !== 'single-file' || raw.sectionLinesUnnumbered !== true) return null;
+  const refused: MachineProblem[] = [];
+  const sectionStart = patternProblems(raw.sectionStart, 'the section start', 'sectionStart', null, refused);
+  if (sectionStart === null) return null;
+  const sectionEnd = raw.sectionEnd === undefined || raw.sectionEnd === null ? null : patternProblems(raw.sectionEnd, 'the section end', 'sectionEnd', null, refused);
+  return sectionEnd === null ? { sectionStart } : { sectionStart, sectionEnd };
+}
+
+/**
  * The problems of a `channels` block against §7.17, each with a JSON path under `path`
  * (`machines[2].params.channels.syncMarks[0].match.codes`). Also run over every built-in
  * preset (`machineParams.channels.presets[i].value`) by `validateProfile`.
@@ -781,7 +796,7 @@ export function validateChannels(
       if (present(key)) add(`${path}.${key}`, `"${key}" belongs to a layout with one program per channel, not to one program with sections`);
   }
   if (multi) {
-    for (const key of ['sectionStart', 'sectionEnd', 'sectionSeparator'])
+    for (const key of ['sectionStart', 'sectionEnd', 'sectionSeparator', 'sectionLinesUnnumbered'])
       if (present(key)) add(`${path}.${key}`, `"${key}" belongs to one program with sections, not to one program per channel`);
   }
   if (single && present('sectionStart')) patternProblems(raw.sectionStart, 'the section start', `${path}.sectionStart`, id, out);
@@ -791,6 +806,9 @@ export function validateChannels(
     if (typeof sep !== 'string' || !/^[^\w\s]$/u.test(sep)) {
       add(`${path}.sectionSeparator`, 'the separator is one character that is not a letter, a digit or a blank, for example "/"');
     }
+  }
+  if (single && present('sectionLinesUnnumbered') && typeof raw.sectionLinesUnnumbered !== 'boolean') {
+    add(`${path}.sectionLinesUnnumbered`, '"section lines take no block number" is on or off');
   }
   if (multi) {
     if (present('fileName')) {

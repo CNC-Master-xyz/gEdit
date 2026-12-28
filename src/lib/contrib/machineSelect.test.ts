@@ -426,11 +426,11 @@ describe('picking a machine', () => {
   });
 
   it('says so instead of picking anything for a dialect with no machine parameters', async () => {
-    addDoc('/nc/part.h', 'heidenhain-klartext');
+    addDoc('/nc/part.nc', 'fagor-8065');
     await contrib.commands[0].run();
     expect(fake.picks).toHaveLength(0);
     expect(fake.shown.at(-1)?.text).toBe(
-      t('machines.noParams', { profile: 'Heidenhain Klartext' }),
+      t('machines.noParams', { profile: 'Fagor CNC 8065/8070' }),
     );
   });
 
@@ -476,7 +476,7 @@ describe('the management commands', () => {
 
 describe('the status item', () => {
   it('is not there at all for a dialect without machine parameters', () => {
-    addDoc('/nc/part.h', 'heidenhain-klartext');
+    addDoc('/nc/part.nc', 'fagor-8065');
     expect(item()).not.toContain('data-item="machine"');
   });
 

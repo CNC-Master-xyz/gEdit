@@ -77,8 +77,8 @@ describe('defaultParams', () => {
   });
 
   it('answers for a profile that declares no machine parameters at all', () => {
-    // Klartext has no machine item (§8.8); "no parameters" is an answer, not a gap.
-    expect(defaultParams(KLARTEXT)).toEqual({
+    // Fagor has no machine item (§8.8); "no parameters" is an answer, not a gap.
+    expect(defaultParams(profile('fagor-8065'))).toEqual({
       numberInput: null,
       units: 'mm',
       diameter: null,
@@ -212,6 +212,20 @@ describe('applyMachine', () => {
     expect(applied.profile.modal?.sources?.feedmode).toBe('machine');
     expect(applied.profile.modal?.initial?.plane).toBe('G18');
     expect(applied.profile.modal?.sources?.plane).toBe('profile');
+  });
+
+  it('takes the M codes in one block from the machine on both Heidenhain dialects, and no other syntax (5d-44)', () => {
+    for (const id of ['heidenhain-klartext', 'heidenhain-iso']) {
+      const base = profile(id);
+      expect(applyMachine(base, noMachine(base)).profile.syntax.maxMCodes, id).toBe(4);
+      const older = effectiveMachine(base, machine({ profile: id, params: { variants: { mCodes: '2' } } }), 'document', {});
+      expect(applyMachine(base, older).profile.syntax, id).toEqual({ ...base.syntax, maxMCodes: 2 });
+    }
+    // An overlay that names more of the syntax than it may changes the M codes only.
+    const variant = structuredClone(KLARTEXT);
+    variant.machineParams!.variants![0].choices[1].overlay = { syntax: { maxMCodes: 1, strings: false } } as never;
+    const eff = effectiveMachine(variant, machine({ profile: variant.id, params: { variants: { mCodes: '2' } } }), 'document', {});
+    expect(applyMachine(variant, eff).profile.syntax).toEqual({ ...KLARTEXT.syntax, maxMCodes: 1 });
   });
 
   it('puts the machine power-on codes over the variant overlay', () => {

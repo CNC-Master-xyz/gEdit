@@ -247,6 +247,41 @@ describe('numbers that are data (Fanuc `G10 L52` … `G11`)', () => {
     expect(text(['G10 L52', 'N1420 P1 R10', 'G11'])).not.toBe(text(['G10 L52', 'N1420 P1 R10.', 'G11']));
   });
 
+  it('reads a data number with leading zeros as the number without them', () => {
+    const data = (id: 'fanuc' | 'lathe', line: string): string[] => norm(id, ['G10 L52', line, 'G11'], { ignoreNumberFormat: true });
+    for (const id of ['fanuc', 'lathe'] as const) {
+      for (const [a, b] of [
+        ['N01420 P1 R20000', 'N1420 P1 R20000'],
+        ['N1420 P01 R010', 'N1420 P1 R10'],
+        ['N1420 R00000101', 'N1420 R101'],
+        ['N1420 R-010', 'N1420 R-10'],
+        ['N1420 Q00 R1', 'N1420 Q0 R1'],
+        ['N1420 R010.50', 'N1420 R10.5'],
+        ['I1 P02 N0005 R1', 'I1 P2 N5 R1'],
+      ]) {
+        expect(data(id, a), `${id}: ${a}`).toEqual(data(id, b));
+      }
+      // Another number, a sign, a decimal point or a tool word written another way stays a difference.
+      for (const [a, b] of [
+        ['N1420 R10', 'N14200 R10'],
+        ['N1420 R10', 'N1420 R100'],
+        ['N1420 R0', 'N1420 R1'],
+        ['N1420 R010', 'N1420 R-10'],
+        ['N1420 R010', 'N1420 R10.'],
+        ['N1420 R010', 'N1420 P10'],
+        ['N1420 R#010', 'N1420 R#10'],
+        ['T0101', 'T101'],
+      ]) {
+        expect(data(id, a), `${id}: ${a} and ${b}`).not.toEqual(data(id, b));
+      }
+    }
+    // Only in the data, and only with the toggle.
+    const lines = (n: string, r: string): string[] => ['O1000', `${n} G0 X0`, `M98 ${r}`, 'M30'];
+    expect(norm('fanuc', lines('N010', 'P0010'), { ignoreNumberFormat: true })).not.toEqual(norm('fanuc', lines('N010', 'P10'), { ignoreNumberFormat: true }));
+    expect(norm('fanuc', lines('N010', 'P10'), { ignoreNumberFormat: true })).not.toEqual(norm('fanuc', lines('N10', 'P10'), { ignoreNumberFormat: true }));
+    expect(norm('fanuc', ['G10 L52', 'N01420 R010', 'G11'])).toEqual(['G10 L52', 'N01420 R010', 'G11']);
+  });
+
   it('changes nothing on a dialect without data entries', () => {
     expect(norm('sinumerik', ['N10 G10 L52', 'N1420 P1 R1', 'N20 G11'], BLOCKS)).toEqual(['G10 L52', 'P1 R1', 'G11']);
     expect(prepareNormalize(['N10 G0 X0'], cpOf('sinumerik')).dataLines).toBeNull();

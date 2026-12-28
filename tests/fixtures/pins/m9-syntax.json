@@ -27,7 +27,9 @@
               25,
               30,
               50,
+              51,
               52,
+              53,
               75,
               76,
               77
@@ -121,7 +123,9 @@
               25,
               30,
               50,
+              51,
               52,
+              53,
               75,
               76,
               77
@@ -222,25 +226,27 @@
           "plainLevel": "1"
         },
         "blockNumber": {
-          "mode": "prefix",
-          "prefix": "N",
           "altPrefixes": [],
-          "mandatory": false,
           "dataEntry": {
             "code": "G10",
-            "word": "L",
+            "end": "G11",
             "values": [
               3,
               25,
               30,
               50,
+              51,
               52,
+              53,
               75,
               76,
               77
             ],
-            "end": "G11"
-          }
+            "word": "L"
+          },
+          "mandatory": false,
+          "mode": "prefix",
+          "prefix": "N"
         },
         "decimalSeparator": ".",
         "decimalPointSignificant": true,
@@ -318,25 +324,18 @@
           "plainLevel": "1"
         },
         "blockNumber": {
-          "mode": "prefix",
-          "prefix": "N",
           "altPrefixes": [],
-          "mandatory": false,
           "dataEntry": {
             "code": "G10",
-            "word": "L",
+            "end": "G11",
             "values": [
-              3,
-              25,
-              30,
-              50,
-              52,
-              75,
-              76,
-              77
+              50
             ],
-            "end": "G11"
-          }
+            "word": "L"
+          },
+          "mandatory": false,
+          "mode": "prefix",
+          "prefix": "N"
         },
         "decimalSeparator": ".",
         "decimalPointSignificant": true,
@@ -502,25 +501,10 @@
           "plainLevel": "1"
         },
         "blockNumber": {
-          "mode": "prefix",
-          "prefix": "N",
           "altPrefixes": [],
           "mandatory": false,
-          "dataEntry": {
-            "code": "G10",
-            "word": "L",
-            "values": [
-              3,
-              25,
-              30,
-              50,
-              52,
-              75,
-              76,
-              77
-            ],
-            "end": "G11"
-          }
+          "mode": "prefix",
+          "prefix": "N"
         },
         "decimalSeparator": ".",
         "decimalPointSignificant": false,
@@ -698,6 +682,7 @@
           "MM",
           "INCH"
         ],
+        "maxMCodes": 4,
         "sectionHeading": "^\\s*(?:/\\s*)?\\d+\\s+(?:/\\s*)?\\*",
         "strings": true,
         "symbolAddresses": [

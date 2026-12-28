@@ -1317,9 +1317,10 @@ function increment(value: unknown, path: string, p: Problems, required = false):
 }
 
 /**
- * A variant overlay (§7.1): a partial profile, limited to the four members a variant may
- * change. The limit is the point — a G-code system decides the power-on state, the tool
- * rule, the numbering and the addresses, and nothing else. It is checked here and again in
+ * A variant overlay (§7.1): a partial profile, limited to the members a variant may change.
+ * The limit is the point — a G-code system decides the power-on state, the tool rule, the
+ * numbering and the addresses, a control generation how many M codes a block takes
+ * (`syntax.maxMCodes`), and nothing else. It is checked here and again in
  * `applyMachine`, which drops anything else before it merges.
  *
  * The merge result goes through this validator in full when the variant is chosen. This pass
@@ -1333,9 +1334,17 @@ function checkOverlay(value: unknown, path: string, p: Problems): void {
   if (!overlay) return;
 
   for (const key of Object.keys(overlay)) {
-    if (key !== 'modal' && key !== 'toolCall' && key !== 'numbering' && key !== 'addresses') {
-      p.add(`${path}.${key}`, 'an overlay may only set modal, toolCall, numbering and addresses');
+    if (key !== 'modal' && key !== 'toolCall' && key !== 'numbering' && key !== 'addresses' && key !== 'syntax') {
+      p.add(`${path}.${key}`, 'an overlay may only set modal, toolCall, numbering, addresses and syntax.maxMCodes');
     }
+  }
+
+  const syntax = optObj(overlay.syntax, `${path}.syntax`, p);
+  if (syntax) {
+    for (const key of Object.keys(syntax)) {
+      if (key !== 'maxMCodes') p.add(`${path}.syntax.${key}`, 'an overlay may only set maxMCodes of the syntax');
+    }
+    optNum(syntax.maxMCodes, `${path}.syntax.maxMCodes`, p, { int: true, min: 1 });
   }
 
   const modal = optObj(overlay.modal, `${path}.modal`, p);

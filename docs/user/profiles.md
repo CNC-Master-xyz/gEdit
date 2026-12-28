@@ -646,7 +646,7 @@ parameter number there. The built-in Fanuc profiles say so in `syntax.blockNumbe
 ```json
 "syntax": {
   "blockNumber": {
-    "dataEntry": { "code": "G10", "word": "L", "values": [3, 25, 30, 50, 52, 75, 76, 77], "end": "G11" }
+    "dataEntry": { "code": "G10", "word": "L", "values": [3, 25, 30, 50, 51, 52, 53, 75, 76, 77], "end": "G11" }
   }
 }
 ```
@@ -661,7 +661,8 @@ Renumber Blocks, Remove Block Numbers, the automatic block number and the block 
 templates leave these lines alone ([what that means](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)),
 and so do the built-in commands that scale feeds and speeds or change addresses. A list you
 write replaces the built-in one, so repeat the values you want to keep. A profile without
-`dataEntry` (and without a parent that has it) treats every `N` as a block number.
+`dataEntry` (and without a parent that has it) treats every `N` as a block number, and
+`"dataEntry": null` switches off the one of the parent, as the Brother profile does.
 
 ## Typing options in a profile
 

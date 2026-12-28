@@ -130,6 +130,7 @@
       "FUNCTION\\s+FILE\\s+(?:COPY|MOVE|DELETE)\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))"
     ],
     "colonWords": ["VCONST", "VC", "HSC-MODE"],
+    "maxMCodes": 4,
     "tapeMarker": false
   },
   "addresses": {
@@ -163,6 +164,26 @@
   "numbering": { "mode": "consecutive", "start": 0, "step": 1 },
   "numberFormat": { "decimals": "keep", "trailingZeros": "keep", "keepPoint": true, "plusSign": "signed" },
   "editing": { "forceUppercase": true, "preventLineJoin": true },
+  "machineParams": {
+    "variants": [
+      {
+        "id": "mCodes",
+        "label": "M functions in one block",
+        "default": "4",
+        "choices": [
+          {
+            "value": "4",
+            "label": "Four: TNC 640 and TNC 620 with newer software, TNC 128 (default, verify)"
+          },
+          {
+            "value": "2",
+            "label": "Two: iTNC 530, TNC 426 and 430, TNC 320, older TNC 620 and TNC 640",
+            "overlay": { "syntax": { "maxMCodes": 2 } }
+          }
+        ]
+      }
+    ]
+  },
   "modal": { "initial": { "feedmode": "M137" } },
   "compare": {
     "ignoreBlockNumbers": true,

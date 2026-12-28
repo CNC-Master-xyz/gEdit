@@ -1049,10 +1049,13 @@ export interface PointlessFeedChoice {
 
 /**
  * A profile overlay: merged like `extends` (AD-16) and limited to these members, so a
- * variant can change the power-on state, the tool rule, the numbering and the addresses —
- * and nothing else. The validator enforces the limit.
+ * variant can change the power-on state, the tool rule, the numbering, the addresses and
+ * the number of M codes a block takes (`syntax.maxMCodes`, 5d-44) — and nothing else. The
+ * validator enforces the limit.
  */
-export type ProfileOverlay = Partial<Pick<Profile, 'modal' | 'toolCall' | 'numbering' | 'addresses'>>;
+export type ProfileOverlay = Partial<Pick<Profile, 'modal' | 'toolCall' | 'numbering' | 'addresses'>> & {
+  syntax?: Pick<Profile['syntax'], 'maxMCodes'>;
+};
 
 /** One choice of a variant (`A` or `B` of the Fanuc lathe's G-code system). */
 export interface VariantChoice {

@@ -241,6 +241,8 @@ export function motionOfLine(
   db: CodeDb,
 ): MotionKind | null {
   void before;
+  // A line of a data entry (Fanuc `G10 L52` … `G11`): values for the control, no move.
+  if (after.dataEntry !== undefined) return null;
   const spec = specOf(cp, db);
 
   let axisWord = false; // an axis word with a value
