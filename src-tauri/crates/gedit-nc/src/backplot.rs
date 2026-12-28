@@ -269,6 +269,7 @@ struct Walk<'a, 'o> {
     tool: i64,
     /// The program has moved a C axis.
     c_axis: bool,
+    corner_codes: Vec<&'static str>,
     contour_ahead: Option<(Decimal, Decimal)>,
     contour_end: Option<Decimal>,
     in_lap: bool,
@@ -312,6 +313,10 @@ impl<'a, 'o> Walk<'a, 'o> {
             .filter(|e| e.as_obj().is_some() && !e.get("contour").is_null())
             .filter_map(|e| e.get("group").as_str().map(str::to_string))
             .collect();
+        let corner_codes = corner::CODES
+            .into_iter()
+            .filter(|code| walker.tracker.interp.entry(code).is_some())
+            .collect();
         Walk {
             cp,
             out,
@@ -328,6 +333,7 @@ impl<'a, 'o> Walk<'a, 'o> {
             last_line: 0,
             tool: -1,
             c_axis: false,
+            corner_codes,
             contour_ahead: None,
             contour_end: None,
             in_lap: false,
@@ -965,17 +971,17 @@ impl<'a, 'o> Walk<'a, 'o> {
     fn corner(&mut self, step: &Step<'a>, number: i64) {
         let entries: Vec<&'a Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
         let motion = self.walker.tracker.pass_motion(&entries);
-        let feeds = motion.is_some_and(|m| {
-            let sets = self.walker.tracker.entries.of(m).sets;
-            sets.text("motion") == Some("feed") && sets.get("path").is_null()
-        });
+        let sets = motion.map(|m| self.walker.tracker.entries.of(m).sets);
         let block = corner::Block {
             step,
             motion,
-            straight_feed: feeds,
+            feed: sets.is_some_and(|sets| sets.text("motion") == Some("feed")),
+            straight: sets.is_some_and(|sets| sets.get("path").is_null()),
             lathe: self.lathe,
             runs_cycle: self.runs_cycle(step),
             c_axis: self.c_axis,
+            in_frame: self.walker.tracker.interp.frame().is_some(),
+            codes: &self.corner_codes,
         };
         match corner::left_out(&block) {
             Some(detail) => self.not_drawn(number, "corner", detail),

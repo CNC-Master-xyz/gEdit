@@ -409,33 +409,33 @@ fn a_block_that_stays_where_the_tool_stands_has_a_point_and_no_segment() {
     );
 }
 
+/// The lines listed with the reason `corner`, and the words of their blocks.
+fn corners(profile: &str, text: &str) -> Vec<(i64, String)> {
+    let out = run(profile, text);
+    out.get("notDrawn")
+        .items()
+        .iter()
+        .filter(|row| row.get("reason").as_str() == Some("corner"))
+        .map(|row| {
+            let detail = row.get("detail").as_str().expect("a detail");
+            let (word, says) = detail.split_once(": ").expect("the word");
+            assert!(
+                says.ends_with("the moves are drawn to the corner"),
+                "{detail}"
+            );
+            (row.get("line").as_int().expect("a line"), word.to_string())
+        })
+        .collect()
+}
+
+fn rows(rows: &[(i64, &str)]) -> Vec<(i64, String)> {
+    rows.iter().map(|(l, w)| (*l, w.to_string())).collect()
+}
+
 /// 5c-28: a rounding or a chamfer at a corner is not drawn, and every block that writes one says
 /// so; the moves are drawn to the corner.
 #[test]
 fn a_rounding_or_a_chamfer_at_a_corner_is_listed() {
-    // The lines listed with the reason `corner`, and the words of their blocks.
-    let corners = |profile: &str, text: &str| -> Vec<(i64, String)> {
-        let out = run(profile, text);
-        let rows: Vec<(i64, String)> = out
-            .get("notDrawn")
-            .items()
-            .iter()
-            .filter(|row| row.get("reason").as_str() == Some("corner"))
-            .map(|row| {
-                let detail = row.get("detail").as_str().expect("a detail");
-                let (word, says) = detail.split_once(": ").expect("the word");
-                assert!(
-                    says.ends_with("the moves are drawn to the corner"),
-                    "{detail}"
-                );
-                (row.get("line").as_int().expect("a line"), word.to_string())
-            })
-            .collect();
-        rows
-    };
-    let rows = |rows: &[(i64, &str)]| -> Vec<(i64, String)> {
-        rows.iter().map(|(l, w)| (*l, w.to_string())).collect()
-    };
     let text = concat!(
         "BEGIN PGM A MM\nTOOL CALL 1 Z S1000\nL X+0 Y+0 Z+5 R0 FMAX\n",
         "L X+20 F100\nRND R5\nL Y+20\nRND5\nL X+0\nCHF 2\nL Y+0\nCHF2 F50\nL X+10\n",
@@ -506,6 +506,56 @@ fn a_rounding_or_a_chamfer_at_a_corner_is_listed() {
             )
         ),
         rows(&[(3, "RND=2"), (4, "CHF=1"), (5, "CHR=R1"), (6, "RNDM=2")])
+    );
+}
+
+/// 5c-50: a `C` that is an axis is no chamfer, the Okuma mill codes are shown as written, and a
+/// `,R` the control ignores has no row.
+#[test]
+fn a_corner_row_names_what_the_block_writes_and_nothing_else() {
+    // Under polar coordinate interpolation C is an axis of the plane; so it is after it.
+    assert_eq!(
+        corners(
+            LATHE,
+            concat!(
+                "G0 X50. Z5.\nG1 X40. C2. F0.2\nG12.1\nG1 X30. C5.\nX20. ,R1.\nC-5.\n",
+                "X10. C4.\nG13.1\nG1 X60. C3.\nM30\n",
+            )
+        ),
+        rows(&[(2, "C2."), (5, ",R1.")])
+    );
+    // Okuma mill: with or without a number, however it is attached.
+    assert_eq!(
+        corners(
+            "okuma-osp-mill",
+            concat!(
+                "G17 G90\nG0 X0 Y0 Z5\nG1 X10 CHFC2 F100\nY10 CHFR1\nX20 CHFC=2\n",
+                "Y20 CHFC = 3 F50\nCHFR X30\nY30\nM2\n",
+            )
+        ),
+        rows(&[
+            (3, "CHFC2"),
+            (4, "CHFR1"),
+            (5, "CHFC=2"),
+            (6, "CHFC = 3"),
+            (7, "CHFR")
+        ])
+    );
+    // `,R` and `,C` count in a feed move only: the control ignores them elsewhere.
+    assert_eq!(
+        corners(
+            MILL,
+            "G17 G90\nG0 X0. Y0. Z5. ,R2.\nG1 X10. F100.\n,R2.\nY10. ,R3.\nM30\n"
+        ),
+        rows(&[(5, ",R3.")])
+    );
+    // A line given by its angle has its end in the next block.
+    assert_eq!(
+        corners(
+            LATHE,
+            "G0 X50. Z5.\nG1 ,A135. ,R2. F0.2\nX60. Z-40. ,A180.\nM30\n"
+        ),
+        rows(&[(2, ",R2.")])
     );
 }
 
