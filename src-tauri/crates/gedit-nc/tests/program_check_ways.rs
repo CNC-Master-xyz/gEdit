@@ -18,14 +18,28 @@ fn load(path: &str) -> Json {
     Json::parse(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// `line checkId` of the findings of one of `checks` in the lines `from` to `to` of a program. The
-/// lines around a selection are handed over as the app does.
+/// `line checkId` of the findings of one of `checks` ([`report`]).
 fn found_in(
     dialect: &str,
     checks: &[&str],
     program: &[&str],
     selection: Option<(usize, usize)>,
 ) -> Vec<String> {
+    let answer = report(dialect, program, selection);
+    let rows = answer.get("rows").items().iter();
+    rows.filter_map(|row| {
+        let check = row
+            .get("checkId")
+            .as_str()
+            .filter(|id| checks.contains(id))?;
+        Some(format!("{} {check}", row.get("line").as_int()?))
+    })
+    .collect()
+}
+
+/// The report on the lines `from` to `to` of a program. The lines around a selection are handed over
+/// as the app does.
+fn report(dialect: &str, program: &[&str], selection: Option<(usize, usize)>) -> Json {
     let effective = load(&format!(
         "tests/fixtures/resolved/effective/{dialect}/defaults.json"
     ));
@@ -58,16 +72,7 @@ fn found_in(
         .collect();
     let outcome = commands::run("program_checks", &context, &lines).expect("a command");
     assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
-    let answer = Json::parse(&outcome.stdout).expect("a report");
-    let rows = answer.get("rows").items().iter();
-    rows.filter_map(|row| {
-        let check = row
-            .get("checkId")
-            .as_str()
-            .filter(|id| checks.contains(id))?;
-        Some(format!("{} {check}", row.get("line").as_int()?))
-    })
-    .collect()
+    Json::parse(&outcome.stdout).expect("a report")
 }
 
 const SPINDLE: [&str; 2] = ["spindleOff", "toolChangeSpindle"];
@@ -142,6 +147,63 @@ fn the_finding_goes_to_the_first_cut_a_run_comes_to() {
         "M30",
     ];
     assert_eq!(spindle(MILL, &program), ["7 spindleOff"]);
+}
+
+#[test]
+fn another_cause_that_reaches_the_block_keeps_the_finding() {
+    let program = [
+        "O0001",
+        "M3 S500",
+        "G1 X1. F100.",
+        "M5",
+        "GOTO 100",
+        "N50 M5",
+        "N100 G1 X20.",
+        "M30",
+    ];
+    let messages = |dialect: &str, checks: &[&str], program: &[&str]| {
+        let answer = report(dialect, program, None);
+        let rows = answer.get("rows").items().iter();
+        let rows = rows.filter(|row| checks.contains(&row.get("checkId").as_str().unwrap_or("")));
+        rows.map(|row| {
+            let message = row.get("message").as_str().unwrap_or("");
+            format!("{} {message}", row.get("line").as_int().unwrap_or(0))
+        })
+        .collect::<Vec<String>>()
+    };
+    assert_eq!(
+        messages(MILL, &SPINDLE, &program),
+        ["7 N100 G1 X20.: a cut while the spindle is stopped (M5 on line 4)"]
+    );
+    // A tool change is another check.
+    let mut change = program;
+    change[3] = "T2 M6";
+    assert_eq!(spindle(MILL, &change), ["7 toolChangeSpindle"]);
+    // The spindle runs where the run comes from.
+    change[3] = "M3";
+    assert_eq!(spindle(MILL, &change), NONE);
+
+    // The same for a state that a code is refused in.
+    let conflict = [
+        "O0001",
+        "G41 D1 G1 X5. F100.",
+        "GOTO 100",
+        "N50 G42 D1",
+        "N100 G31 Z-5. F50.",
+        "M30",
+    ];
+    assert_eq!(
+        messages(MILL, &["stateConflicts"], &conflict),
+        ["5 G31: the control refuses it while radius compensation is on (G41, line 2)"]
+    );
+    // A subprogram is cut into with the spindle its caller stopped.
+    let called = [
+        "O0001", "M3 S500", "M5", "M98 P100", "M30", "O0100", "G1 X10. F100.", "M3", "M99",
+    ];
+    assert_eq!(
+        messages(MILL, &SPINDLE, &called),
+        ["7 G1 X10. F100.: a cut while the spindle is stopped (M5 on line 3)"]
+    );
 }
 
 #[test]

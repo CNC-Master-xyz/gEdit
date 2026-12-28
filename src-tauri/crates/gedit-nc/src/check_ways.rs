@@ -3,10 +3,10 @@
 //! The checks read the program from top to bottom. A finding that rests on something further up (the
 //! `M5` in front of a cut, the `G41` in front of a `G28`) also says what it rests on ([`Gate`]).
 //! Here the program is read along its jumps, loops and calls ([`Ways`]), and a finding stays only
-//! where what it rests on reaches it. Behind a call of a program that is not in the text the spindle,
+//! where what it rests on reaches it. Where another cause of the same state does, it names that one. Behind a call of a program that is not in the text the spindle,
 //! the tool offset, the cycle and the speed limit are not known ([`State::lost`]).
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::block::{self, BlockLine, BlockReader};
@@ -69,15 +69,96 @@ pub enum Since {
     Line(i64),
 }
 
-/// A state and where it was made, or `None` where the finding rests on nothing above it.
-pub type Rests = Option<(State, Since)>;
+/// A code that made a state, as a finding names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Cause {
+    pub line: i64,
+    pub name: String,
+    /// The spindle stands because of a tool change.
+    pub change: bool,
+}
+
+impl Cause {
+    pub fn new(line: i64, name: &str) -> Cause {
+        Cause {
+            line,
+            name: name.to_string(),
+            change: false,
+        }
+    }
+}
+
+/// How a finding names the cause.
+pub type Says = Rc<dyn Fn(&Cause) -> String>;
+
+/// `(G41, line 5)`, the usual way.
+pub fn code_and_line(cause: &Cause) -> String {
+    format!("({}, line {})", cause.name, cause.line)
+}
+
+/// What a finding rests on.
+#[derive(Clone)]
+pub struct Rests {
+    pub state: State,
+    since: Since,
+    /// How the finding names a cause, and how it names this one.
+    says: Option<Says>,
+    pub said: String,
+}
+
+impl Rests {
+    /// On what holds from the start of the program.
+    pub fn on_start(state: State) -> Rests {
+        Rests {
+            state,
+            since: Since::Start,
+            says: None,
+            said: String::new(),
+        }
+    }
+
+    /// On the state made at a line the finding does not name.
+    pub fn on_line(state: State, line: i64) -> Rests {
+        Rests {
+            since: Since::Line(line),
+            ..Rests::on_start(state)
+        }
+    }
+
+    pub fn on(
+        state: State,
+        cause: &Cause,
+        says: impl Fn(&Cause) -> String + 'static,
+    ) -> Rests {
+        Rests {
+            said: says(cause),
+            says: Some(Rc::new(says)),
+            ..Rests::on_line(state, cause.line)
+        }
+    }
+
+    /// The finding names no cause, and has these words where it would name one.
+    pub fn without(self, said: &str, says: impl Fn(&Cause) -> String + 'static) -> Rests {
+        Rests {
+            says: Some(Rc::new(says)),
+            said: said.to_string(),
+            ..self
+        }
+    }
+
+    fn fact(&self) -> Fact {
+        (self.state, self.since)
+    }
+}
+
+type Fact = (State, Since);
 
 /// A finding that is only true where a run comes to it.
-#[derive(Debug)]
 pub struct Gate {
     /// The first line of the block it is reported for.
     pub line: i64,
-    pub rests: Rests,
+    /// `None` where it rests on nothing above it.
+    pub rests: Option<Rests>,
     /// Its place in the rows, once it is one.
     pub row: Option<usize>,
     /// For a finding that is reported once: what stands behind the text of the block, and the later
@@ -91,16 +172,23 @@ pub struct Gate {
 pub enum Verdict {
     Stays,
     Drops,
-    /// The first block a run comes to is a later one: its line and its text.
-    Moves(i64, String),
+    /// It is true in another way than it was found.
+    Changes {
+        /// The first block it is true for, where that is a later one: its line and its text.
+        block: Option<(i64, String)>,
+        /// The cause that reaches the block, and how the finding names it.
+        cause: Option<(Cause, String)>,
+    },
 }
 
 /// What the walk writes down for the ways.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct Trace {
     pub gates: Vec<Gate>,
     /// Whether the block of a line makes the state (`true`) or ends it, in the order of the lines.
     marks: BTreeMap<State, Vec<(i64, bool)>>,
+    /// The codes that made each state.
+    causes: BTreeMap<State, Vec<Cause>>,
 }
 
 impl Trace {
@@ -113,7 +201,13 @@ impl Trace {
         }
     }
 
-    pub fn gate(&mut self, line: i64, rests: Rests, tail: String) -> usize {
+    /// The block at `line` makes the state, with the code `cause`.
+    pub fn makes(&mut self, state: State, line: i64, cause: Cause) {
+        self.mark(state, line, true);
+        self.causes.entry(state).or_default().push(cause);
+    }
+
+    pub fn gate(&mut self, line: i64, rests: Option<Rests>, tail: String) -> usize {
         self.gates.push(Gate {
             line,
             rests,
@@ -151,48 +245,90 @@ impl Trace {
             let index = usize::try_from(line - first).ok()?;
             program.node_of.get(index).copied()
         };
-        let mut facts: Vec<(State, Since)> = self.gates.iter().filter_map(|g| g.rests).collect();
-        facts.sort_unstable();
-        facts.dedup();
-        facts.truncate(STATES);
-        // The bits that can hold before a block, for each 64 facts; without any the blocks a run
-        // comes to.
-        let mut before: Vec<Vec<Option<u64>>> = Vec::new();
-        for some in facts.chunks(64) {
-            before.push(self.before(some, &program, &carried, &node)?);
-        }
-        if before.is_empty() {
-            before.push(carried.before(&HashMap::new(), 0)?);
-        }
-        let holds = |line: i64, rests: Rests| {
+        let noted = self.gates.iter().filter_map(|gate| gate.rests.as_ref());
+        let noted = self.follow(noted.map(Rests::fact).collect(), &program, &carried, &node)?;
+        let holds = |line: i64, rests: Option<&Rests>| {
             let Some(at) = node(line) else {
                 return true;
             };
-            let followed = rests.and_then(|rests| facts.binary_search(&rests).ok());
-            let Some(place) = followed else {
-                return before[0][at].is_some();
+            let Some(fact) = rests.map(Rests::fact) else {
+                return noted.comes(at);
             };
             // What the block itself made is in force there.
-            let own = matches!(facts[place].1, Since::Line(line) if node(line) == Some(at));
-            let bits = before[place / 64][at];
-            bits.is_some_and(|bits| own || bits & 1 << (place % 64) != 0)
+            let own = matches!(fact.1, Since::Line(line) if node(line) == Some(at));
+            noted.holds(at, fact, own)
+        };
+
+        // Where the noted cause does not reach the block, another one may.
+        let failed = self.gates.iter().filter_map(|gate| {
+            let rests = gate.rests.as_ref()?;
+            let other = rests.says.is_some() && !holds(gate.line, Some(rests));
+            other.then_some(rests.state)
+        });
+        let failed: BTreeSet<State> = failed.collect();
+        let causes = |state: State| self.causes.get(&state).into_iter().flatten();
+        let others = failed.iter().flat_map(|state| {
+            let facts = causes(*state).map(|cause| (*state, Since::Line(cause.line)));
+            facts.collect::<Vec<Fact>>()
+        });
+        let others = self.follow(others.collect(), &program, &carried, &node)?;
+        // The nearest one above the block, else the last one below it.
+        let other = |line: i64, rests: Option<&Rests>| {
+            let rests = rests?;
+            let says = rests.says.as_ref()?;
+            let at = node(line)?;
+            let reaches = |cause: &&Cause| {
+                let fact = (rests.state, Since::Line(cause.line));
+                others.facts.binary_search(&fact).is_ok() && others.holds(at, fact, false)
+            };
+            let found = causes(rests.state).filter(reaches);
+            let found = found.max_by_key(|cause| (cause.line < line, cause.line))?;
+            Some((found.clone(), says(found)))
         };
         let verdict = |gate: &Gate| {
-            if holds(gate.line, gate.rests) {
+            let rests = gate.rests.as_ref();
+            if holds(gate.line, rests) {
                 return Verdict::Stays;
             }
-            let mut later = gate.later.iter();
-            match later.find(|line| holds(**line, gate.rests)) {
-                Some(line) => Verdict::Moves(*line, program.text(node(*line), lines)),
-                None => Verdict::Drops,
+            let lines_of = std::iter::once(&gate.line).chain(&gate.later);
+            for line in lines_of {
+                let own = holds(*line, rests);
+                let cause = if own { None } else { other(*line, rests) };
+                if own || cause.is_some() {
+                    let moved = *line != gate.line;
+                    let block = moved.then(|| (*line, program.text(node(*line), lines)));
+                    return Verdict::Changes { block, cause };
+                }
             }
+            Verdict::Drops
         };
         Some(self.gates.iter().map(verdict).collect())
     }
 
+    /// Where each of the facts holds, or `None` for a program with too many ways.
+    fn follow(
+        &self,
+        mut facts: Vec<Fact>,
+        program: &Program,
+        carried: &Carried,
+        node: &dyn Fn(i64) -> Option<usize>,
+    ) -> Option<Followed> {
+        facts.sort_unstable();
+        facts.dedup();
+        facts.truncate(STATES);
+        let mut before: Vec<Vec<Option<u64>>> = Vec::new();
+        for some in facts.chunks(64) {
+            before.push(self.before(some, program, carried, node)?);
+        }
+        if before.is_empty() {
+            before.push(carried.before(&HashMap::new(), 0)?);
+        }
+        Some(Followed { facts, before })
+    }
+
     fn before(
         &self,
-        facts: &[(State, Since)],
+        facts: &[Fact],
         program: &Program,
         carried: &Carried,
         node: &dyn Fn(i64) -> Option<usize>,
@@ -229,6 +365,31 @@ impl Trace {
             effects.entry(*node).or_default().optional = true;
         }
         carried.before(&effects, first)
+    }
+}
+
+/// Where some facts hold.
+struct Followed {
+    /// In order, at most [`STATES`].
+    facts: Vec<Fact>,
+    /// The bits that can hold before a block, for each 64 facts; `None` where no run comes.
+    before: Vec<Vec<Option<u64>>>,
+}
+
+impl Followed {
+    /// Whether a run comes to the block.
+    fn comes(&self, at: usize) -> bool {
+        self.before[0][at].is_some()
+    }
+
+    /// Whether a run comes to the block with the fact, or with it made there (`own`). A fact that
+    /// is not followed holds wherever a run comes.
+    fn holds(&self, at: usize, fact: Fact, own: bool) -> bool {
+        let Ok(place) = self.facts.binary_search(&fact) else {
+            return self.comes(at);
+        };
+        let bits = self.before[place / 64][at];
+        bits.is_some_and(|bits| own || bits & 1 << (place % 64) != 0)
     }
 }
 
