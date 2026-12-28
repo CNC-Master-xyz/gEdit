@@ -1,6 +1,6 @@
 # Review: the built-in templates
 
-290 templates, in twelve sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
+337 templates, in fourteen sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
 
 How to work through it:
 
@@ -19,15 +19,17 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Fanuc lathe (system A) | 25 |
 | Fanuc lathe, system B | 14 |
 | Heidenhain Klartext | 29 |
-| Okuma | 16 |
-| Sinumerik (turning and milling) | 24 |
+| Okuma | 29 |
+| Sinumerik (turning and milling) | 37 |
 | Sinumerik milling program start | 1 |
-| Okuma machining centre | 31 |
+| Okuma machining centre | 37 |
 | Haas milling | 35 |
 | Mazak EIA/ISO milling | 38 |
 | Brother milling | 29 |
 | Mazak EIA/ISO, series T | 19 |
-| **Total** | **290** |
+| Heidenhain DIN/ISO | 7 |
+| Fagor CNC 8065/8070 milling | 8 |
+| **Total** | **337** |
 
 ## Fanuc mill
 
@@ -156,7 +158,7 @@ Set `heidenhain.json`, 29 templates.
 
 ## Okuma
 
-Set `okuma.json`, 16 templates.
+Set `okuma.json`, 29 templates.
 
 **Changed 2026-12-28 (5h-03):** every field that started at 0.001 starts at 0.0001 now, the smallest value of an inch program (LG33-019-R22 p.39). The sample values are the same.
 
@@ -166,7 +168,7 @@ Set `okuma.json`, 16 templates.
 | [ ] | `tool-start`: Tool start | Moves to the index position, indexes the turret (nose radius offset, tool, offset), starts constant cutting speed and approaches with coolant. | the plan names it: the Okuma tool word is the six-digit form | The six-digit tool word and the order: index position, nose radius offset, tool, offset; the constant cutting speed lines. |
 | [ ] | `face-drill`: Face drilling (G74) | Drills along Z in pecks of D with G74 (X0 is a centre hole) and returns to the start position. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed in the control help round:** `D` and `F` must be above 0. **Changed 2026-12-28 (5h-01):** `G95` in a block of its own behind the `G97` block, so an earlier `G94` does not turn the feed into mm/min (LG33-019-R22 p.70-72). |
 | [ ] | `threading`: Threading (G71) | The whole thread from one block: | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed in the control help round:** `D`, `H` and `F` must be above 0; the empty pattern choice now says the control takes `M73`. **Changed 2026-12-28 (5h-01):** `G95` in a block of its own behind the `G97` block, as in `face-threading`. The cycle pages (LG33-019-R22 p.175-176) call `F` the lead and do not say what it is under `G94`; for the synchronized tapping of the spindle another manual reads it per minute there (LG32-164-R30 p.403). |
-| [ ] | `lap-rough-finish`: LAP roughing and finishing (G85, G87) | The finished contour between G81 and G80 (fill in the blocks between the two contour points), the roughing call G85 and the finishing call G87. | the plan names it: the contour is written before the call, and LAP is an option of the control | The contour between `G81` and `G80`, then the `G85`/`G87` calls; whether your machine has LAP at all. **Changed in the control help round:** the first contour block has `X` and `Z`; `D` and `F` must be above 0. **Changed 2026-12-28 (5h-01):** `G95` between `G80` and the `G85` call. The mode in force at the call counts for the whole of LAP and cannot be changed inside the contour (LG33-019-R22 p.365). |
+| [ ] | `lap-rough-finish`: LAP roughing and finishing (G85 or G86, G87) | The finished contour between G81 and G80 (fill in the blocks between the two contour points), the roughing call G85 and the finishing call G87. | the plan names it: the contour is written before the call, and LAP is an option of the control | The contour between `G81` and `G80`, then the `G85`/`G87` calls; whether your machine has LAP at all. **Changed in the control help round:** the first contour block has `X` and `Z`; `D` and `F` must be above 0. **Changed 2026-12-28 (5h-01):** `G95` between `G80` and the `G85` call. The mode in force at the call counts for the whole of LAP and cannot be changed inside the contour (LG33-019-R22 p.365). **Changed 2026-12-28 (5h-06):** a choice of `G85` or `G86`; the sample text is the same. With `G86` the last contour point has to be the largest diameter outside (LG33-019-R22 p.326-329, p.368). |
 | [ ] | `live-drill`: Driven-tool drilling (G181) | C-axis on (M110), driven tool on (SB= with M13), feed per minute, the drilling cycle at the first hole (add more C positions after it), cancel with... | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed in the control help round:** it starts with `M5`, `M110`, `M146`; `C` must be between -359.999 and 359.999; `F` above 0. |
 | [ ] | `tool-end`: Tool end | Back to the index position with coolant off and an optional stop. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The retract and the cancel codes against your control; sample positions. |
 | [ ] | `program-end`: Program end | Spindle off, end of program and, if wanted, the % that ends a program on tape. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The closing codes (spindle, coolant, `M30`/`M2`/`M02`, the closing mark) in the order your post writes them. |
@@ -178,10 +180,23 @@ Set `okuma.json`, 16 templates.
 | [ ] | `live-sync-tap`: Driven-tool synchronized tapping (G178, G179) | The same frame with `G178` or `G179`. | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | That the synchronized tapping option is there. |
 | [ ] | `subprogram-call`: Subprogram call (CALL) | `CALL O…`, once or `Q` times. | LG33-019-R22 p.15-17, p.451-453; LG32-164-R8 p.473-474; LG37-005-R4 p.249, p.342-343 | That the macro option is there; `O0123` and `O123` are different names. |
 | [ ] | `subprogram`: Subprogram frame (O, RTS) | The name line `O…`, a comment and `RTS`. | LG33-019-R22 p.15-17, p.451-453 | The same macro option. |
+| [ ] | `sync-tapping`: Synchronized tapping with the turning spindle (G107, G108) | `G97` speed, `G95`, start point, one `G107` or `G108` block. | LG32-164-R30 p.401-408 | That the option is there, and where the tap ends (`M136`). |
+| [ ] | `thread-passes`: Thread pass by pass (G33, G31) | `G97` speed, `G95`, start point with `M22` or `M23`, up to eight passes, back to the start point. | LG33-019-R22 p.161-172 | The distance in front of the thread, which depends on the speed and the machine. |
+| [ ] | `face-thread-passes`: Face thread pass by pass (G32) | The same along X, with passes in Z. | LG33-019-R22 p.161-172 | As above. |
+| [ ] | `lap-face`: LAP roughing and finishing on the face (G82, G85, G87) | The contour between `G82` and `G80`, from the outside to the centre, then `G85` and `G87`. | LG32-162-R2 p.44; LG33-019-R22 p.295-321, p.365-371 | Whether `D` along Z is the real depth. |
+| [ ] | `live-side-drill`: Driven-tool drilling from the side (G181) | `M5`, `M110`, `M146`, driven tool, `G181` with `I`, `G180`, retract, `M12`, `G95`, `M109`. | LG33-019-R22 p.209-222, p.247-249, p.280-286 | Whether `I` is a radius or a diameter value: the text of the manual does not say, and the figures were not read. |
+| [ ] | `live-side-peck-drill`: Driven-tool deep-hole drilling from the side (G183) | The same frame with `G183`. | LG33-019-R22 p.221-222, p.248-249, p.283-284 | `D` and `L` are diameter values here; `I` as above. |
+| [ ] | `live-side-tap`: Driven-tool tapping from the side (G184) | The same frame with `G184`. | LG33-019-R22 p.222-223, p.234, p.246 | Floating or synchronized, by a setting; `I` as above. |
+| [ ] | `live-side-sync-tap`: Driven-tool synchronized tapping from the side (G178, G179) | The same frame with `G178` or `G179`. | LG33-019-R22 p.233-238 | That the option is there; `I` as above. |
+| [ ] | `live-ream`: Driven-tool reaming or boring (G189, G182) | The frame of the face drilling with `G189` or `G182`. | LG33-019-R22 p.220, p.229; LG33-013-R4 p.166 | That `G182` leaves at rapid with the tool stopped. |
+| [ ] | `live-side-ream`: Driven-tool reaming or boring from the side (G189, G182) | The same from the side. | LG33-019-R22 p.220, p.229 | `I` as above. |
+| [ ] | `live-side-keyway`: Driven-tool keyway on the side (G190) | `M5`, `M110`, `M146`, driven tool, `G190` with `I`, `G180`, retract, `M12`, `G95`, `M109`. | LG33-019-R22 p.215-218, p.230-233, p.286-287; LG33-013-R4 p.167-169; LG32-113-R5 p.284 | Whether `D` and `I` are radius or diameter values. |
+| [ ] | `live-face-keyway`: Driven-tool keyway on the face (G190) | The same with `K`, along X. | LG33-019-R22 p.215-218, p.230-233 | The order of the cuts (`M211` to `M214`). |
+| [ ] | `live-thread`: Driven-tool thread along Z (G185) | `M5`, `M110`, `M146`, driven tool, `G95`, four passes with `G185`, each with its `C` and `K`, `G180`, retract, `M12`, `M109`. | LG33-019-R22 p.216-218, p.224-228, p.284-286; LG37-005-R4 p.293-296 | Which hand comes out: the page does not say which way the C axis turns. A pass without `C` would start at `C0` (p.217). |
 
 ## Sinumerik (turning and milling)
 
-Set `sinumerik.json`, 24 templates.
+Set `sinumerik.json`, 37 templates.
 
 | Done | Template | What it inserts | Source named in the plan | What to check |
 |---|---|---|---|---|
@@ -204,11 +219,24 @@ Set `sinumerik.json`, 24 templates.
 | [ ] | `tapping-chuck`: Tapping with a compensating chuck (CYCLE840) | Speed, `MCALL CYCLE840`, the position, `MCALL`. | 840D sl NC programming, SW 4.94 (2020) p.1115-1118; 840D cycles manual LY4401.10092 (2004) p.70-75 | The encoder choice, and the retract direction opposite to the start direction. |
 | [ ] | `hole-row`: Row of holes (HOLES1) | `F`, `MCALL CYCLE81`, `HOLES1`, `MCALL`. | 840D sl NC programming, SW 4.94 (2020) p.1031; 840D cycles manual LY4401.10092 (2004) p.91, 94-97 | That each position gets a hole, once. |
 | [ ] | `hole-circle`: Bolt circle (HOLES2) | `F`, `MCALL CYCLE81`, `HOLES2`, `MCALL`. | 840D sl NC programming, SW 4.94 (2020) p.1031-1033; 840D cycles manual LY4401.10092 (2004) p.99-101 | A step angle of 0 spreads the holes evenly. |
-| [ ] | `rectangular-pocket`: Rectangular pocket (POCKET3) | `POCKET3` with 29 arguments. | 840D sl NC programming, SW 4.94 (2020) p.1033-1036; 840D cycles manual LY4401.10092 (2004) p.144-152; milling operating manual (2013) p.341-345 | The helix radius against the cutter radius, and that the position is the centre. |
-| [ ] | `circular-pocket`: Circular pocket (POCKET4) | `POCKET4` with 19 arguments. | 840D sl NC programming, SW 4.94 (2020) p.1036-1038; 840D cycles manual LY4401.10092 (2004) p.153-157; milling operating manual (2013) p.345-347 | Argument 5 is the radius here; a control-written call can hold the diameter. |
+| [ ] | `rectangular-pocket`: Rectangular pocket (POCKET3) | `POCKET3` with 29 arguments. | 840D sl NC programming, SW 4.94 (2020) p.1033-1036; 840D cycles manual LY4401.10092 (2004) p.144-152; milling operating manual (2013) p.341-345 | The helix radius against the cutter radius, and that the position is the centre. **Changed 2026-12-28 (5h-06):** the helix radius or plunge angle and the depth per turn refuse 0, as in `slot`; no page gives a largest angle (840D sl NC programming, SW 4.94 (2020) p.1034, p.1037; milling operating manual (2013) p.345). |
+| [ ] | `circular-pocket`: Circular pocket (POCKET4) | `POCKET4` with 19 arguments. | 840D sl NC programming, SW 4.94 (2020) p.1036-1038; 840D cycles manual LY4401.10092 (2004) p.153-157; milling operating manual (2013) p.345-347 | Argument 5 is the radius here; a control-written call can hold the diameter. **Changed 2026-12-28 (5h-06):** the helix radius or plunge angle and the depth per turn refuse 0, as in `slot`; no page gives a largest angle (840D sl NC programming, SW 4.94 (2020) p.1034, p.1037; milling operating manual (2013) p.345). |
 | [ ] | `face-milling`: Face milling (CYCLE61) | `CYCLE61` without limiting walls. | 840D sl NC programming, SW 4.94 (2020) p.1048-1050; milling operating manual (2013) p.338-340 | That the cutter may run out over every side, and the step width. |
 | [ ] | `swivel-plane`: Swivel the working plane (CYCLE800) | Three `CYCLE800` calls: tilt, back to zero, `CYCLE800()`. | 840D sl NC programming, SW 4.94 (2020) p.1098-1101; 840D cycles manual LY4401.10092 (2004) p.212-221; BS.000508 p.31-32 | The swivel data record name, retract, mode and direction of your machine; move clear before the second call. |
 | [ ] | `offset-rotation`: Offset and rotation (TRANS, AROT) | `TRANS`, `AROT RPL=`, `TRANS`. | 840D sl NC programming, SW 4.94 (2020) p.310-321, 335 | That `TRANS` alone clears every programmed offset and rotation. |
+| [ ] | `groove`: Groove outside (CYCLE930) | `CYCLE930` with 26 arguments, one straight groove outside. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1121-1123; 840D sl/828D Arbeitsvorbereitung (2013) p.694-696; turning operating manual (2013) p.278-279, p.323-326; 840D cycles manual LY4401.10092 (2004) p.293-295 | The hundreds digit of `_VARI`: the table prints 5 as outside, minus Z and 1 as outside, plus Z, and the form reads that as the direction from the edge you give. Two more proofs: the call the control wrote on turning operating manual (2013) p.278 has 1 with the edge at Z-70 and a groove 8 wide, and in the contour on p.279 the straight diameter has room for it only towards plus Z; the example of the older `CYCLE93` on 840D cycles manual LY4401.10092 (2004) p.294-295 has 5 for a groove outside whose start point is its right edge. The pictures cannot be read, so check the first groove above the part. That the depth is per side (`_AMODE` 10). |
+| [ ] | `shoulder`: Shoulder outside (CYCLE951) | `CYCLE951` with 19 arguments, outside at the front. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1126-1128; 840D sl/828D Arbeitsvorbereitung (2013) p.692-694; turning operating manual (2013) p.320-323 | The hundreds and higher digits of `_VARI`, written 0: 840D sl NC programming, SW 4.94 (2020) p.1127 calls them reserved; 840D sl/828D Arbeitsvorbereitung (2013) p.693 gives 0 as following the contour after each cut, radius or chamfer at the second corner, and no way back to the start. No page says what a new control does with the tool at the end, so the text asks for a move that takes it clear. The largest depth of cut: per side, and along Z when facing. |
+| [ ] | `contour-turning`: Turning along a contour (CYCLE952) | `CYCLE62` with the contour subprogram, then `CYCLE952` with 31 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1050, p.1129-1134; 840D sl/828D Arbeitsvorbereitung (2013) p.708-711; turning operating manual (2013) p.278, p.360-371 | The units digit 1 of `_AMODE`: 840D sl NC programming, SW 4.94 (2020) p.1134 names `_D` for it, and `_DX`, `_DZ` for 0 when cutting parallel to the contour; calls the control wrote (turning operating manual (2013) p.278) have 0 with a value in `_D`. No page says which one counts when cutting along Z, so the template writes the same depth in all three. The blank as an amount over the largest diameter and in front of the contour. |
+| [ ] | `bore-dwell`: Boring, feed in and out (CYCLE89) | `F`, `MCALL CYCLE89`, the position, `MCALL`. Added 2026-12-28 (5h-06). | 840D cycles manual LY4401.10092 (2004) p.88-91 | That your control still has `CYCLE89`: the list of current cycles (840D sl NC programming, SW 4.94 (2020) p.1029-1030) does not name it. |
+| [ ] | `hole-grid`: Grid of holes (CYCLE801) | `F`, `MCALL CYCLE81`, `CYCLE801` with its first seven arguments, `MCALL`. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1101-1102; milling operating manual (2013) p.331-332; 840D cycles manual LY4401.10092 (2004) p.102-103 | That each position gets a hole, once, and in which order. |
+| [ ] | `slot`: Slot (SLOT1) | `SLOT1` with 31 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1038-1041; 840D sl/828D Arbeitsvorbereitung (2013) p.673-675; milling operating manual (2013) p.299-300, p.359-363; 840D cycles manual LY4401.10092 (2004) p.122-127 | The thousands digit 1 of `_DMODE`: 840D sl NC programming, SW 4.94 (2020) p.1041 gives it as the current behaviour, 0 as the older one with slots on a circle. The older cycle has 24 arguments, so a control with it stops with alarm 12340 at a call with 31; no page says what the versions between do, so the text says where not to use it. For several slots the reference point stays at 0, 0 and the pattern gives the places (milling operating manual (2013) p.299-300, p.361). The reference point at an edge, and the plunge angle or helix radius: 0 is refused, no page gives a largest angle. |
+| [ ] | `circular-slots`: Slots on a circle (SLOT2) | `SLOT2` with 29 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1041-1043; 840D sl/828D Arbeitsvorbereitung (2013) p.675-677; milling operating manual (2013) p.364-367; 840D cycles manual LY4401.10092 (2004) p.130 | The thousands digit 1 of `_DMODE` as for `slot` (the older cycle has 23 arguments, the call 29); that half the slot width fits the cutter, when roughing less the allowance; full circle or part of it (thousands of `VARI`). |
+| [ ] | `long-hole`: Slot as wide as the cutter (LONGHOLE) | `LONGHOLE` with 20 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1043-1045; 840D sl/828D Arbeitsvorbereitung (2013) p.679-681; milling operating manual (2013) p.299-300, p.375-376; 840D cycles manual LY4401.10092 (2004) p.117 | The thousands digit 1 of `_DMODE` as for `slot` (the older cycle has 15 arguments, the call 20); several slots as for `slot`; the reference point at an edge. |
+| [ ] | `rectangular-spigot`: Rectangular spigot (CYCLE76) | `CYCLE76` with 25 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1059-1062; 840D sl/828D Arbeitsvorbereitung (2013) p.667-668; milling operating manual (2013) p.351-353 | The size of the blank: outside it the tool moves at rapid. One pass per depth. The start point: on the plus X axis turned by the angle (milling operating manual (2013) p.351). |
+| [ ] | `circular-spigot`: Circular spigot (CYCLE77) | `CYCLE77` with 21 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1062-1064; 840D sl/828D Arbeitsvorbereitung (2013) p.669-670; milling operating manual (2013) p.354-356 | As `rectangular-spigot`. |
+| [ ] | `polygon-spigot`: Spigot with flats (CYCLE79) | `CYCLE79` with 23 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1066-1068; 840D sl/828D Arbeitsvorbereitung (2013) p.671-672; milling operating manual (2013) p.357-359 | Width across flats against the length of an edge (tens of `_VARI`), and the angle to the middle of an edge. |
+| [ ] | `path-milling`: Milling along a contour (CYCLE72) | `CYCLE62` with the contour subprogram, then `CYCLE72` with 23 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1056-1059; 840D sl/828D Arbeitsvorbereitung (2013) p.685-688; milling operating manual (2013) p.398-402; 840D cycles manual LY4401.10092 (2004) p.164 | The hundreds digit of `_VARI`, written 1: all four manuals describe it the same way, a lift to the reference point plus the safety distance. For 0 they contradict each other, so the form does not offer it. The approach and departure against your contour. |
+| [ ] | `thread-milling`: Thread milling (CYCLE70) | `CYCLE70` with 23 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1055-1056; 840D sl/828D Arbeitsvorbereitung (2013) p.681-682; milling operating manual (2013) p.377-380 | The thread depth: 0.8 is a sample, no manual here gives the depth for a pitch. The tool length counts to the lowest tooth (840D sl NC programming, SW 4.94 (2020) p.1055; milling operating manual (2013) p.379). Direction of the thread and along Z against climb or conventional. |
 
 ## Sinumerik milling program start
 
@@ -220,7 +248,7 @@ Set `sinumerik-mill.json`, 1 template. The milling profile's own program start r
 
 ## Okuma machining centre
 
-Set `okuma-mill.json`, 31 templates, added with step D7.1. They were written from the OSP-P200M
+Set `okuma-mill.json`, 37 templates, 31 of them added with step D7.1 and 6 with roadmap 5h-06. They were written from the OSP-P200M
 programming manual MG33-018-R11 (German, 2011; [the syntax note](../syntax/syntax-okuma-mc.md)
 explains the page numbers) and not tried on a control. All are review pending.
 
@@ -246,7 +274,7 @@ explains the page numbers) and not tried on a control. All are review pending.
 | [ ] | `tapping`: Tapping (G84) | Starts the spindle and taps a right-hand thread. | OSP-P200M manual 2011, PDF p. 11:141, 11:133 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `tapping-left`: Tapping, left-hand (G74) | Starts the spindle and taps a left-hand thread. | OSP-P200M manual 2011, PDF p. 11:135 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `fine-boring`: Fine boring (G76) | Bores to depth, turns the spindle to a fixed angle and moves the tool off the wall before it pulls out. | OSP-P200M manual 2011, PDF p. 11:136-137 | The order of the words and the codes against your control; every number is a sample. |
-| [ ] | `boring`: Boring, feed out (G85) | Feeds to the bottom and back out to the R level. | OSP-P200M manual 2011, PDF p. 11:142 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `boring`: Boring, feed out (G85, G89) | Feeds to the bottom and back out to the R level. | OSP-P200M manual 2011, PDF p. 11:142 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `return-level`: Return level for M53 (G71) | Stores the height a drilling cycle with M53 goes back to between the holes. | OSP-P200M manual 2011, PDF p. 11:123, 11:133 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `bolt-circle`: Bolt circle (BHC) | Evenly spaced holes on a circle. | OSP-P200M manual 2011, PDF p. 11:157 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `hole-grid`: Hole grid (GRDX) | Holes on a grid, row after row along X. | OSP-P200M manual 2011, PDF p. 11:152 | The order of the words and the codes against your control; every number is a sample. |
@@ -257,6 +285,12 @@ explains the page numbers) and not tried on a control. All are review pending.
 | [ ] | `subprogram-call`: Subprogram call (CALL) | Runs a subprogram, once or Q times, and goes on after this block. | OSP-P200M manual 2011, PDF p. 11:188 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `subprogram`: Subprogram frame (O, RTS) | The first and the last line of a subprogram: its name, and RTS, which goes back to the block after the CALL. | OSP-P200M manual 2011, PDF p. 11:184-187 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `conditional-jump`: Conditional jump (IF) | Jumps to a block when a variable has a certain value. | OSP-P200M manual 2011, PDF p. 11:201-203 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `boring-rapid-out`: Boring, spindle stop and rapid out (G86) | Feeds to the bottom, stops the spindle and goes out at rapid. | OSP-P200M manual 2011, PDF p. 11:143, 11:132 | The tool stays at the wall on the way out. |
+| [ ] | `back-boring`: Back boring (G87) | Goes through the bore with the tool shifted by Q and cuts upwards from R to Z; `M54` is fixed and stays on afterwards. | OSP-P200M manual 2011, PDF p. 11:144, 11:129-130, 11:136-137, 11:123 | The direction of the shift and the setting that makes `Q` count: try it in the air. |
+| [ ] | `double-grid`: Double hole grid (DGRDX, DGRDY) | Two grids of the same size, the second one shifted. | OSP-P200M manual 2011, PDF p. 11:153-155, 11:146-148 | `R` is a shift here, not the R level. |
+| [ ] | `pocket`: Rectangular pocket (PMIL, PMILR) | One block; the control works out the paths from the radius offset D. | OSP-P200M manual 2011, PDF p. 11:159-166, 11:171-177 | That the tool goes straight down, and where it stands afterwards. |
+| [ ] | `rim`: Mill around a rectangle (RMILO, RMILI) | One block, outside or inside, at the full depth in one go. | OSP-P200M manual 2011, PDF p. 11:159-166, 11:178-183 | `Q` is the stock at the sides; outside the tool stays at the wall at the end. |
+| [ ] | `subprogram-after-moves`: Subprogram at several places (MODIN, MODOUT) | `MODIN`, a move for every place, `MODOUT`. | OSP-P200M manual 2011, PDF p. 11:190-194, 11:131 | That the subprogram ends where it started. |
 
 ## Haas milling
 
@@ -421,3 +455,33 @@ mirror, because a child cannot drop a parent's template and this control has no 
 | [ ] | `local-call`: Subprogram in this file (M98 H) | Runs a part of this same program, from the block with this number to the next M99. Put that part behind the end of the main program (M30), so that it runs only when it is called. | syntax note §10 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `tool-end`: Tool end | Coolant off, Z to the reference point (G91 G28 Z0.), back to absolute positions, and an optional stop before the next tool. The spindle keeps turning until the tool change; write M5 when no change follows. | syntax note §10 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `program-end`: Program end | Coolant and spindle off, Z to the reference point, absolute positions again, end of program. M30 stands alone in its block: another code beside it is an alarm. | syntax note §10 | The order of the words and the codes against your control; every number is a sample. |
+
+## Heidenhain DIN/ISO
+
+Set `heidenhain-iso.json`, 7 templates, added 2026-12-28 (5h-06). `426` is the DIN/ISO manual of the
+TNC 426/430. There is no program start and end.
+
+| Done | Template | What it inserts | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `drill`: Drilling (G200) | One block with the definition, then the position with `M99`. | 426 p.164-165 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `ream`: Reaming (G201) | One block with the definition, then the position with `M99`. | 426 p.165 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `universal-drill`: Universal drilling (G203) | One block with the definition, then the position with `M99`. | 426 p.167-168 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `deep-drill`: Deep-hole drilling (G205) | One block with the definition, then the position with `M99`. | 426 p.171-172 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `tap-floating`: Tapping with a floating holder (G206) | One block with the definition, then the position with `M99`. | 426 p.175-177 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `rigid-tap`: Rigid tapping (G207) | One block with the definition, then the position with `M99`. | 426 p.178-180 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `bore-mill`: Bore milling (G208) | One block with the definition, then the position with `M99`. | 426 p.173-174 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+
+## Fagor CNC 8065/8070 milling
+
+Set `fagor-8065.json`, 8 templates, added 2026-12-28 (5h-06). There is no program start and end.
+
+| Done | Template | What it inserts | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `drill`: Drilling (G81) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.20-21 | That an 8065 has the same words. |
+| [ ] | `drill-decreasing`: Peck drilling, smaller pecks (G82) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.22-25 | That an 8065 has the same words. |
+| [ ] | `peck-drill`: Deep-hole drilling (G83) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.26-28 | That `I` is one peck and `J` the number of pecks. That an 8065 has the same words. |
+| [ ] | `tapping`: Tapping (G84) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.29-31 | That `F` is the pitch times `S` under `G94`: the manual prints no rule for it. That an 8065 has the same words. |
+| [ ] | `ream`: Reaming (G85) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.32-33 | That an 8065 has the same words. |
+| [ ] | `bore`: Boring (G86) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.34-35 | That an 8065 has the same words. |
+| [ ] | `rectangular-pocket`: Rectangular pocket (G87) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.36-40 | Half length and half width; the corner words `M` and `Q`; the sign of `J` as the direction. That an 8065 has the same words. |
+| [ ] | `circular-pocket`: Round pocket (G88) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.41-46 | The sign of `J` as the direction. That an 8065 has the same words. |

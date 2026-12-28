@@ -303,6 +303,122 @@
       }
     },
     {
+      "code": "G2.2",
+      "conflicts": [
+        "tcp",
+        "surfaceSpeed",
+        "code:G95",
+        "code:G68"
+      ],
+      "description": "Cuts an involute, the shape of a gear tooth, in the active plane, turning clockwise: outwards when the target lies farther from the centre than the start, inwards when it lies nearer. Every block of the curve needs R and the two centre letters of the active plane, also the ones behind it without a G code; a missing one is an alarm. Radius compensation has to be on before it, if it is used. The curve goes on until G0, G1, G2 or G3; without a target the block does nothing and G1 is in force afterwards. SmoothG, by option; not on Matrix, Matrix 2 and Fusion 640M. gEdit does not move, turn or mirror these blocks.",
+      "frame": "open",
+      "group": "motion",
+      "label": "Involute curve, clockwise",
+      "modal": true,
+      "params": [
+        {
+          "address": "X",
+          "label": "Target position X",
+          "position": "other"
+        },
+        {
+          "address": "Y",
+          "label": "Target position Y",
+          "position": "other"
+        },
+        {
+          "address": "Z",
+          "label": "Target position Z",
+          "position": "other"
+        },
+        {
+          "address": "I",
+          "label": "Centre of the base circle, measured from the start along X, also under G90",
+          "position": "other"
+        },
+        {
+          "address": "J",
+          "label": "Centre of the base circle, measured from the start along Y, also under G90",
+          "position": "other"
+        },
+        {
+          "address": "K",
+          "label": "Centre of the base circle, measured from the start along Z, also under G90",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Radius of the base circle, not of an arc",
+          "min": 0,
+          "position": "none",
+          "required": true,
+          "unit": "length"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "motion": "feed"
+      }
+    },
+    {
+      "code": "G3.2",
+      "conflicts": [
+        "tcp",
+        "surfaceSpeed",
+        "code:G95",
+        "code:G68"
+      ],
+      "description": "Cuts an involute, the shape of a gear tooth, in the active plane, turning counter-clockwise: outwards when the target lies farther from the centre than the start, inwards when it lies nearer. Every block of the curve needs R and the two centre letters of the active plane, also the ones behind it without a G code; a missing one is an alarm. Radius compensation has to be on before it, if it is used. The curve goes on until G0, G1, G2 or G3; without a target the block does nothing and G1 is in force afterwards. SmoothG, by option; not on Matrix, Matrix 2 and Fusion 640M. gEdit does not move, turn or mirror these blocks.",
+      "frame": "open",
+      "group": "motion",
+      "label": "Involute curve, counter-clockwise",
+      "modal": true,
+      "params": [
+        {
+          "address": "X",
+          "label": "Target position X",
+          "position": "other"
+        },
+        {
+          "address": "Y",
+          "label": "Target position Y",
+          "position": "other"
+        },
+        {
+          "address": "Z",
+          "label": "Target position Z",
+          "position": "other"
+        },
+        {
+          "address": "I",
+          "label": "Centre of the base circle, measured from the start along X, also under G90",
+          "position": "other"
+        },
+        {
+          "address": "J",
+          "label": "Centre of the base circle, measured from the start along Y, also under G90",
+          "position": "other"
+        },
+        {
+          "address": "K",
+          "label": "Centre of the base circle, measured from the start along Z, also under G90",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Radius of the base circle, not of an arc",
+          "min": 0,
+          "position": "none",
+          "required": true,
+          "unit": "length"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "motion": "feed"
+      }
+    },
+    {
       "axisWords": "data",
       "code": "G4",
       "description": "Holds the tool where it is before the next block runs. It applies to this block only. X is in seconds, P in thousandths of a second and written without a decimal point (P with a point stops with an alarm). Under feed per turn (G95) both count spindle turns instead of seconds, unless a parameter fixes them to time.",
@@ -2003,7 +2119,7 @@
       "conflicts": [
         "tcp"
       ],
-      "description": "Cuts a left-hand thread: the spindle turns back at the bottom of the hole. H decides how: with H0 for a floating holder F is an ordinary feed, otherwise the feed is tied to the spindle and F is the pitch itself. Scaling F would change the thread. No M29 is written. Without the option only H0 works, and a missing H stops with an alarm. A block without X and Y only stores the cycle; the next position drills. A parameter (F84 bit 1) says whether J or B is read here; when it is J, a B word turns the table or the head and can collide.",
+      "description": "Cuts a left-hand thread: the spindle turns back at the bottom of the hole. H decides how: with H0 for a floating holder F is an ordinary feed, otherwise the feed is tied to the spindle and F is the pitch itself. Scaling F would change the thread. No M29 is written. On a Fusion 640M parameter F94 bit 6 decides what a missing H means, so write H there. Without the option only H0 works, and a missing H stops with an alarm. A block without X and Y only stores the cycle; the next position drills. A parameter (F84 bit 1) says whether J or B is read here; when it is J, a B word turns the table or the head and can collide.",
       "group": "cycle",
       "label": "Left-hand tapping cycle",
       "modal": true,
@@ -2057,7 +2173,7 @@
         },
         {
           "address": "H",
-          "label": "0 floating holder; 1 or more synchronous, and the retract speed in percent; left out synchronous",
+          "label": "0 floating holder; 1 or more synchronous, and the retract speed in percent; left out synchronous, on Fusion 640M as parameter F94 bit 6 says",
           "min": 0,
           "position": "none",
           "unit": "count"
@@ -2137,7 +2253,7 @@
         },
         {
           "address": "Q",
-          "label": "Move off the wall before the retract; the direction is a parameter",
+          "label": "Move off the wall before the retract; the direction is parameter I14, bits 3 and 4",
           "min": 0,
           "position": "none",
           "unit": "length"
@@ -2227,7 +2343,7 @@
         },
         {
           "address": "Q",
-          "label": "Move off the wall before the retract; the direction is a parameter",
+          "label": "Move off the wall before the retract; the direction is parameter I14, bits 3 and 4",
           "min": 0,
           "position": "none",
           "unit": "length"
@@ -2768,7 +2884,7 @@
       "conflicts": [
         "tcp"
       ],
-      "description": "Cuts a right-hand thread: the spindle turns back at the bottom of the hole. H decides how: with H0 for a floating holder F is an ordinary feed, otherwise the feed is tied to the spindle and F is the pitch itself. Scaling F would change the thread. No M29 is written. Without the option only H0 works, and a missing H stops with an alarm. A block without X and Y only stores the cycle; the next position drills. A parameter (F84 bit 1) says whether J or B is read here; when it is J, a B word turns the table or the head and can collide.",
+      "description": "Cuts a right-hand thread: the spindle turns back at the bottom of the hole. H decides how: with H0 for a floating holder F is an ordinary feed, otherwise the feed is tied to the spindle and F is the pitch itself. Scaling F would change the thread. No M29 is written. On a Fusion 640M parameter F94 bit 6 decides what a missing H means, so write H there. Without the option only H0 works, and a missing H stops with an alarm. A block without X and Y only stores the cycle; the next position drills. A parameter (F84 bit 1) says whether J or B is read here; when it is J, a B word turns the table or the head and can collide.",
       "group": "cycle",
       "label": "Tapping cycle",
       "modal": true,
@@ -2822,7 +2938,7 @@
         },
         {
           "address": "H",
-          "label": "0 floating holder; 1 or more synchronous, and the retract speed in percent; left out synchronous",
+          "label": "0 floating holder; 1 or more synchronous, and the retract speed in percent; left out synchronous, on Fusion 640M as parameter F94 bit 6 says",
           "min": 0,
           "position": "none",
           "unit": "count"

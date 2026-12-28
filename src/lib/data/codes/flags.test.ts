@@ -285,6 +285,11 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
         starts: ['CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 207', 'CYCL DEF 209', 'CYCL DEF 241'],
         orients: ['CYCL DEF 291'],
       },
+      // LG33-019-R22 p. 219-237 and 247: after the positioning the control turns the driven tool.
+      okuma: {
+        starts: ['G178', 'G179', 'G181', 'G182', 'G183', 'G184', 'G185', 'G186', 'G187', 'G188', 'G189', 'G190', 'G298'],
+        orients: [],
+      },
       'heidenhain-iso': { starts: ['G207', 'G209', 'G241', 'G85', 'G86'], orients: ['G291', 'M19', 'M20'] },
     };
     for (const dialect of DIALECTS) {
@@ -292,8 +297,8 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
         const marked = LOADED[dialect].codes.filter((e) => e.ownSpindle === kind).map((e) => e.code);
         expect(marked.sort(), `${dialect} ${kind}`).toEqual(OWN[dialect]?.[kind] ?? []);
       }
-      // Only a cycle a call runs can start the spindle at that call.
-      for (const e of LOADED[dialect].codes) if (e.ownSpindle === 'starts') expect(e.sets?.cycle, e.code).toBe('define');
+      // Only a cycle can start the spindle: at its call, or in the block it stands in.
+      for (const e of LOADED[dialect].codes) if (e.ownSpindle === 'starts') expect(['define', 'start'], e.code).toContain(e.sets?.cycle);
     }
   });
 
@@ -319,9 +324,13 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
       LOADED[dialect as keyof typeof LOADED].codes.filter((e) => e.actsAtDefinition === true).map((e) => e.code);
     expect(actsAtDefinition('heidenhain').sort()).toEqual(['CYCL DEF 13', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 32']);
     const iso = actsAtDefinition('heidenhain-iso');
-    expect(iso.filter((c) => !/^G(4\d\d|14\d\d)$/.test(c)).sort()).toEqual(['G120', 'G270', 'G271', 'G285', 'G37', 'G55', 'G62']);
-    // Not proved in a manual, so not marked: the workspace cycles 600 and 601, 239, 800, 801.
-    for (const code of ['G600', 'G601', 'G239', 'G800', 'G801']) expect(iso, code).not.toContain(code);
+    // 5h-06: the table of all cycles (TNC 640 cycles p. 897-901) marks 239, 600, 601, 800, 801 and the grinding cycles as DEF-active; 892 stands there too, but its chapter says nothing.
+    expect(iso.filter((c) => !/^G(4\d\d|14\d\d)$/.test(c)).sort()).toEqual([
+      'G1000', 'G1001', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033', 'G120', 'G239', 'G270', 'G271', 'G285', 'G37', 'G55', 'G600', 'G601', 'G62', 'G800', 'G801',
+    ]);
+    // Page 423 calls 238 CALL-active and the table DEF-active, so it is not marked.
+    expect(iso).not.toContain('G238');
+    expect(iso).not.toContain('G892');
     for (const dialect of DIALECTS) {
       if (!dialect.startsWith('heidenhain')) expect(actsAtDefinition(dialect), dialect).toEqual([]);
       for (const e of LOADED[dialect].codes) if (e.actsAtDefinition) expect(e.sets?.cycle, `${dialect} ${e.code}`).toBeUndefined();
@@ -446,11 +455,28 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
   });
 
   it('Okuma: the coordinate conversion of the mill-turn codes is a frame, the G-code macros are data', () => {
-    expect(codesWith('okuma', (e) => e.axisWords === 'data')).toEqual(['G50']);
-    expect(codesWith('okuma', (e) => e.frame === 'open')).toEqual(['G137', 'G138']);
-    expect(codesWith('okuma', (e) => e.frame === 'close')).toEqual(['G136']);
-    expect(codesWith('okuma', (e) => e.wordsAreData === true)).toEqual(
-      ['G161', 'G162', 'G163', 'G164', 'G165', 'G166', 'G167', 'G168', 'G169', 'G170', 'G171'],
+    // 5h-06: with the local system G11, the slant G127, the 3D conversion G303, the repeated blocks and
+    // the codes the manual only names; G171 can leave the Y mode on; G297 cuts from an unknown point.
+    expect(codesWith('okuma', (e) => e.axisWords === 'data').sort()).toEqual(['G50']);
+    // 5h-06: the ends that take no other word.
+    expect(codesWith('okuma', (e) => e.frameWithoutValues === 'close')).toEqual(['G148', 'G160']);
+    expect(codesWith('okuma', (e) => e.shift === true)).toEqual(['G10', 'G50', 'G126', 'G254']);
+    expect(codesWith('okuma', (e) => e.frame === 'open').sort()).toEqual([
+      'COPY', 'G105', 'G11', 'G127', 'G137', 'G138', 'G148', 'G149', 'G158', 'G159', 'G160', 'G171', 'G255', 'G297', 'G302', 'G303',
+    ]);
+    expect(codesWith('okuma', (e) => e.frame === 'close').sort()).toEqual([
+      'COPYE', 'G10', 'G126', 'G136', 'G180', 'G254',
+    ]);
+    expect(codesWith('okuma', (e) => e.frameUnread === true).sort()).toEqual(['G105', 'G127', 'G148', 'G149', 'G158', 'G159', 'G160', 'G255', 'G297', 'G302', 'G303']);
+    // No end: G302 takes off one step of up to three, and the manual only names G104.
+    const closed = new Set(codesWith('okuma', (e) => (e.frameWithoutValues ?? e.frame) === 'close').map((code) => loadedEntry('okuma', code).group));
+    expect(codesWith('okuma', (e) => e.frame === 'open' && !closed.has(e.group)).sort()).toEqual(['G105', 'G302', 'G303']);
+    expect(codesWith('okuma', (e) => e.wordsAreData === true).sort()).toEqual(
+      [
+        'COPY', 'COPYE', 'G10', 'G11', 'G105', 'G126', 'G127', 'G148', 'G149', 'G158', 'G159', 'G160', 'G254', 'G255',
+        'G302', 'G303',
+        ...Array.from({ length: 11 }, (_, i) => `G${161 + i}`),
+      ].sort(),
     );
     expect(lookupCode(LOADED.okuma, 'CALRG')).not.toBeNull();
   });
@@ -476,8 +502,10 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     const rest = [...opens, ...closes].filter((c) => !['G62', ...PAIRS.flat()].includes(c));
     expect(rest.length).toBeGreaterThan(0);
     expect(rest.filter((c) => own.has(groupOf(c)))).toEqual([]);
-    // Every one of them has an end, and says that it is no rotation, mirror or scaling.
-    expect(rest.filter((c) => opens.includes(c) && !closes.some((x) => groupOf(x) === groupOf(c)))).toEqual([]);
+    // Every one of them says that it is no rotation, mirror or scaling. 5h-06: the four of the last table
+    // rows have no end, because the table names the end codes only (okumaMill.test.ts).
+    const NO_END = ['G445', 'G453', 'G467', 'G469'];
+    expect(rest.filter((c) => opens.includes(c) && !closes.some((x) => groupOf(x) === groupOf(c)))).toEqual(NO_END);
     expect(codesWith('okuma-mill', (e) => e.frameUnread === true)).toEqual(rest.filter((c) => opens.includes(c)));
     expect(codesWith('okuma-mill', (e) => e.shift === true)).toEqual(['G92', 'G96']);
     // The macros and MODIN give every word to a program.
@@ -487,6 +515,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
       // 5d-01: the machine builder's, without the circle cycles G336 and G337.
       ...Array.from({ length: 99 }, (_, i) => `G${301 + i}`).filter((code) => code !== 'G336' && code !== 'G337'),
       // 5h-17: once or after every move, as the machine is set.
+      ...NO_END,
       ...Array.from({ length: 80 }, (_, i) => `G${501 + i}`),
       'MODIN',
     ]);
@@ -528,7 +557,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     }
     // D7.1: G62 names every axis it mirrors; an axis not named is normal. D7.7: Fagor G72 and G73
     // without a word end the scaling and the rotation (CNC 8065 Programming manual, Ref. 1309).
-    const CLOSES_EMPTY: Record<string, string[]> = { 'okuma-mill': ['G62'], 'fagor-8065': ['G72', 'G73'] };
+    const CLOSES_EMPTY: Record<string, string[]> = { okuma: ['G148', 'G160'], 'okuma-mill': ['G62'], 'fagor-8065': ['G72', 'G73'] };
     for (const dialect of DIALECTS.filter((d) => d !== 'sinumerik')) {
       expect(codesWith(dialect, (e) => e.frameWithoutValues !== undefined), dialect).toEqual(CLOSES_EMPTY[dialect] ?? []);
     }

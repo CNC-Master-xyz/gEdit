@@ -402,6 +402,31 @@ describe('what the pages say (second reading, sections B to E)', () => {
     }
   });
 
+  it('5h-06: the area, boring and call codes say where the tool ends and what the control refuses', () => {
+    // 11-171 to 11-183: the sizes an alarm refuses, and the end beside the walls.
+    expect(text('PMIL')).toMatch(/longer than the cutter diameter plus twice K plus 7 mm/);
+    expect(text('PMILR')).toMatch(/longer than the cutter diameter plus twice K plus 5 mm/);
+    for (const code of ['PMIL', 'PMILR']) expect(text(code), code).toMatch(/goes straight down into the material/);
+    expect(text('RMILO')).toContain('does not move away from the wall');
+    // 11-144 lists M52 for G87, 11-123 rules it out.
+    expect(text('G87')).toContain('do not count on M52 here');
+    // 11-190.
+    for (const code of ['MODIN', 'MODOUT']) expect(text(code), code).toMatch(/in the same program/);
+  });
+
+  it('5h-06: the codes of the last table rows wait for a look at the page, and only those a mark describes are there', () => {
+    // 11-277: the rows are broken; the numbers are matched by elimination.
+    const NEW = ['G445', 'G453', 'G467', 'G469'];
+    for (const code of NEW) expect(entry(code).verify, code).toBe(true);
+    for (const code of NEW) {
+      expect(entry(code), code).toMatchObject({ frame: 'open', frameUnread: true, wordsAreData: true });
+      expect(entry(code).params, code).toBeUndefined();
+    }
+    // Chatter control and the highest speed: with an entry nothing would name them any more.
+    // The end codes the same: the words beside one would stay without a line.
+    for (const code of ['G442', 'G443', 'G444', 'G450', 'G452', 'G468']) expect(lookupCode(db, code), code).toBeNull();
+  });
+
   it('E: no template default stops the control with an alarm', () => {
     const variable = (template: string, id: string) => {
       const found = db.templates?.find((x) => x.id === template)?.params?.find((v) => v.id === id);
@@ -410,6 +435,16 @@ describe('what the pages say (second reading, sections B to E)', () => {
     };
     // The allowance has to be smaller than the finished height without its sign.
     expect(Math.abs(Number(variable('face-rectangle', 'k').default))).toBeLessThan(Math.abs(Number(variable('face-rectangle', 'z').default)));
+    // 5h-06: the same for a pocket and a rim, and their sizes for a cutter of 12 and of 16 mm (11-161, 11-171 to 11-183).
+    const size = (template: string, id: string) => Math.abs(Number(variable(template, id).default));
+    for (const id of ['pocket', 'rim']) expect(size(id, 'k'), id).toBeLessThan(size(id, 'z'));
+    expect(size('pocket', 'j') - 2 * (1 + size('pocket', 'k') + 6)).toBeGreaterThan(5);
+    expect(size('rim', 'q')).toBeGreaterThanOrEqual(size('rim', 'k'));
+    expect((8 + size('rim', 'q') + 5) * 2).toBeLessThan(size('rim', 'j'));
+    expect(variable('rim', 'q').min).toBeGreaterThan(0);
+    expect(variable('back-boring', 'q').min).toBeGreaterThan(0);
+    // The cut of a back boring goes upwards.
+    expect(Number(variable('back-boring', 'r').default)).toBeLessThan(Number(variable('back-boring', 'z').default));
     expect(variable('arc-radius', 'r').min).toBeGreaterThan(0);
     expect(variable('bolt-circle', 'k').min).toBe(1);
   });

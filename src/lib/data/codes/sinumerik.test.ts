@@ -415,10 +415,16 @@ describe('the reviewed templates write safe blocks', () => {
   it('S4, S5: a safety distance or a step over of 0 is refused', () => {
     // CYCLE99 names its return distance _SDIS too; that one may be 0.
     const safety = templates.filter((t) => t.id !== 'threading' && t.params?.some((p) => p.id === 'sdis')).map((t) => t.id);
-    expect(safety).toHaveLength(13);
+    expect(safety).toHaveLength(25);
     for (const id of safety) expect(field(id, 'sdis')?.min, id).toBeGreaterThan(0);
     for (const id of ['rectangular-pocket', 'circular-pocket', 'face-milling']) expect(field(id, 'mida')?.min, id).toBeGreaterThan(0);
-    for (const id of ['bore', 'hole-row', 'hole-circle']) expect(field(id, 'f')?.min, id).toBeGreaterThan(0);
+    for (const id of ['bore', 'bore-dwell', 'hole-row', 'hole-circle', 'hole-grid']) expect(field(id, 'f')?.min, id).toBeGreaterThan(0);
+  });
+
+  it('5h-06: a helix without a radius, a plunge angle of 0 or no depth per turn is refused', () => {
+    const plunge = templates.flatMap((t) => (t.params ?? []).filter((p) => ['rad1', 'sta2', 'dp1', 'er', 'ep', 'ew'].includes(p.id)).map((p) => [t.id, p] as const));
+    expect(plunge).toHaveLength(6);
+    for (const [id, p] of plunge) expect(p.min, `${id} ${p.id}`).toBeGreaterThan(0);
   });
 
   it('S7: G450 and G451 replace each other', () => {
@@ -746,8 +752,8 @@ describe('SLOT2, CYCLE72, ADIS= and ADISPOS= from the manuals (owner decision 20
     // SLOT2: the milling direction was G2/G3 and the four finishing arguments were active.
     expect(label('SLOT2', 'CDIR')).toMatch(/0 climb, 1 conventional \(older versions 2 with G2, 3 with G3\)/);
     for (const address of ['_MIDF', 'FFP2', 'SSF', '_FFCP']) expect(label('SLOT2', address), address).toMatch(/^Reserved in the current version; .* older ones/);
-    // CYCLE72: the retraction digit 0 went to _RTP in the 2008 manual, to the reference point since.
-    expect(label('CYCLE72', '_VARI')).toMatch(/0 to the reference point \(older versions: to _RTP\)/);
+    // CYCLE72: the retraction digit 0 goes to _RTP in some manuals, to the reference point in others.
+    expect(label('CYCLE72', '_VARI')).toMatch(/0: the manuals differ, _RTP or the reference point/);
     expect(label('CYCLE72', '_KNAME')).toMatch(/START:END/);
     expect(entry('CYCLE72')?.description).toMatch(/CYCLE62/);
     // CYCLE62 names the contour for CYCLE72 too, not for a turning cycle only.
@@ -857,5 +863,58 @@ describe('v1.2.0 manual-check fix round (batch B5): the cycle arguments of the n
     expect(marks.filter(([, m]) => m !== null)).toEqual([
       ['_TC', '"0"'], ['_ST', 'onesDigit'], ['_X0', 'zero'], ['_Y0', 'zero'], ['_Z0', 'zero'], ['_A', 'zero'], ['_B', 'zero'], ['_C', 'zero'], ['_X1', 'zero'], ['_Y1', 'zero'], ['_Z1', 'zero'],
     ]);
+  });
+});
+
+// 5h-06: 840D sl NC programming manual SW 4.94 (2020), chapter 3.26, p. 1045-1059, 1084-1088,
+// 1118-1128; the milling and turning operating manuals of 2013 for what the fields do.
+describe('5h-06: the words of the contour, engraving, slot, undercut and thread chain cycles', () => {
+  const ARGUMENTS: Record<string, string> = {
+    CYCLE62: '_KNAME _TYPE _LAB1 _LAB2',
+    CYCLE940: '_SPD _SPL _FORM _LAGE _SDIS _FFP _VARI _EPD _EPL _R1 _R2 _STA _VRT _MID _FAL _FALX _FALZ _PITI _PTAB _PTABA _DMODE _AMODE',
+    CYCLE98: '_PO1 _DM1 _PO2 _DM2 _PO3 _DM3 _PO4 _DM4 APP ROP TDEP FAL _IANG NSP NRC NID _PP1 _PP2 _PP3 _VARI _NUMTH _VRT _MID _GDEP _IFLANK _PITA _PITM1 _PITM2 _PITM3 _DMODE _AMODE',
+    CYCLE951: '_SPD _SPL _EPD _EPL _ZPD _ZPL _LAGE _MID _FALX _FALZ _VARI _RF1 _RF2 _RF3 _SDIS _FF1 _NR _DMODE _AMODE',
+  };
+  const named = (code: string, keep: (p: { unit?: string; position?: string; lengthAlong?: string }) => boolean): string =>
+    (entry(code)?.params ?? []).filter(keep).map((p) => p.address).join(' ');
+  const label = (code: string, address: string) => entry(code)?.params?.find((p) => p.address === address)?.label;
+
+  it('names every argument in the order of the manual', () => {
+    for (const [code, order] of Object.entries(ARGUMENTS)) {
+      expect(named(code, () => true), code).toBe(order);
+      expect(entry(code)?.review, code).toBe('pending');
+      expect([entry(code)?.group, entry(code)?.sets], code).toEqual(['cycle', { cycle: 'start' }]);
+    }
+  });
+
+  it('names the feeds, so Scale Feed finds them', () => {
+    expect(Object.fromEntries(Object.keys(ARGUMENTS).map((code) => [code, named(code, (p) => p.unit === 'feed')]))).toEqual({
+      CYCLE62: '', CYCLE940: '_FFP', CYCLE98: '', CYCLE951: '_FF1',
+    });
+  });
+
+  it('a contour call names points that stand elsewhere, and the turning cycles stay without a reviewed role', () => {
+    expect(named('CYCLE62', (p) => p.position === 'other')).toBe('_KNAME _LAB1 _LAB2');
+    for (const code of ['CYCLE940', 'CYCLE98', 'CYCLE951', 'CYCLE952', 'CYCLE930']) expect(named(code, (p) => p.position !== undefined), code).toBe('');
+  });
+
+  it('says where the manuals differ instead of choosing one', () => {
+    // CYCLE72 _VARI hundreds 0: to _RTP (operating manual, p. 401) or to the reference point (p. 1057).
+    expect(label('CYCLE72', '_VARI')).toMatch(/0: the manuals differ, _RTP or the reference point/);
+    // CYCLE951 _VARI from the hundreds digit up: described in 2013, reserved in 2020.
+    expect(label('CYCLE951', '_VARI')).toMatch(/described differently in the manuals/);
+  });
+
+  it('says what a pitch unit of 0 means, cycle by cycle', () => {
+    // CYCLE98 (p. 1087): the measuring system in force. CYCLE84, 840 and 99 (p. 1075, 1117, 1091): mm.
+    // CYCLE70 (p. 1056): the page says compatibility and names no unit.
+    expect(label('CYCLE98', '_PITA')).toMatch(/: 0 the measuring system in force, 1 mm, 2 threads per inch, 3 inch, 4 module$/);
+    for (const code of ['CYCLE84', 'CYCLE840', 'CYCLE99']) expect(label(code, '_PITA'), code).toMatch(/: 0 or 1 (mm|millimetres),/);
+    expect(label('CYCLE70', '_PITA')).toMatch(/: 1 mm, .*0 is for older calls/);
+  });
+
+  it('CYCLE952 reads _DX and _DZ only for cuts parallel to the contour, and CYCLE62 also names the contour of CYCLE95', () => {
+    expect(label('CYCLE952', '_AMODE')).toMatch(/_D \(1\), or _DX and _DZ for cuts parallel to the contour \(0\)/);
+    expect(entry('CYCLE62')?.description).toMatch(/CYCLE72 and CYCLE95 with their _DMODE/);
   });
 });

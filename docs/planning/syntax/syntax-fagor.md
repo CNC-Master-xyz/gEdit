@@ -434,7 +434,7 @@ G80
 - The word `Z` means the tool axis, whatever its name; with a numbered axis `G81 X2=2 I-8` `[CY 16–18]`.
 - Cancelled by `G80`, another cycle, `M02`/`M30`, reset, `G74`, a new plane or tool axis `[CY 13–14]`.
 - `G160`–`G165` are not modal and need an active cycle `[CY 47]`.
-- **Words that lie to a reader:** in `G87` `M` is the kind of corner, in `G87` and `G88` `H` is the finishing feed and `V` the plunge feed `[CY 36–41]`; in `G160`–`G165` `F` is a feed, `S` and `T` are points.
+- **Words that lie to a reader:** in `G87` `M` is the kind of corner, in `G87` and `G88` `H` is the finishing feed and `V` the plunge feed `[CY 36–41]`; in `G163`–`G165` `F` is a feed (`G160`–`G162` have none), in `G160`–`G164` `S` and `T` are points.
 
 ### 6.2 The lathe model
 

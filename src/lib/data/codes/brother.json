@@ -1489,7 +1489,7 @@
       ],
       "review": "pending",
       "label": "Offset that follows the rotary axis",
-      "description": "Makes the work offset follow the part when the rotary axis turns: P1 to P8 pick a stored offset, P0 ends it. An option on CNC-C00 machines from about 2015 on. How its values are written from a program is not known to gEdit.",
+      "description": "Makes the work offset follow the part when the rotary axis turns: P1 to P8 pick a stored offset, P0 ends it. A user parameter decides whether X, Y and Z move at once with P1 to P8 and with every turn of the rotary axis, at rapid or at feed as the move in force says, so go clear of the part first. At P0 the axes stay and the coordinates change, so write X, Y and Z absolute next. A turn by hand counts only from the next G54.2 or rotary move on. A second user parameter says whether reset and program end switch it off. An option on CNC-C00 machines from about 2015 on. How its values are written from a program is not known to gEdit.",
       "params": [
         {
           "address": "P",
@@ -5279,7 +5279,7 @@
       },
       "review": "pending",
       "label": "Thread cycle, all passes",
-      "description": "Cuts a whole thread with a turning tool, all passes in one cycle. G321, G322 or G323 gives the infeed direction. F is the lead, not a feed rate. A value left out of D, E, I, J and K comes from the user parameters. The letter of the start angle cannot be read with certainty in the manual, so gEdit does not name it. For machines with the lathe option (described for the M140X1). gEdit does not move, turn or mirror this cycle.",
+      "description": "Cuts a whole thread with a turning tool, all passes in one cycle. G321, G322 or G323 gives the infeed direction. F is the lead, not a feed rate. A value left out of D, E, I, J and K comes from the user parameters. P and Q are distances under G90 and G91 alike; a minus sign in front of J or K is ignored. The start angle, 0 to 360 degrees, has a letter that cannot be read with certainty in the manual, so gEdit does not name it. For machines with the lathe option (described for the M140X1). gEdit does not move, turn or mirror this cycle.",
       "params": [
         {
           "address": "X",
@@ -6718,10 +6718,9 @@
     },
     {
       "code": "M497",
-      "verify": true,
       "review": "pending",
-      "label": "Tool washing at the tool change",
-      "description": "Switches the tool washing at the tool change. The manual lists it once as off and once as on: check it on the machine before you rely on it."
+      "label": "No tool washing at the next tool change",
+      "description": "Switches the tool washing off for the next tool change only (G100 or M6). From the change after that the tool is washed again."
     },
     {
       "code": "M498",

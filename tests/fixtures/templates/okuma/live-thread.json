@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "okuma",
+  "profile": "okuma-osp",
+  "template": "live-thread",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 M5\nN120 M110\nN130 M146\nN140 G0 X50 Z8 C0\nN150 SB=2000 M13\nN160 G95\nN170 G185 X39.2 Z-25 C0 K3 F2 SA=10\nN180 X38.4 Z-25 C0 K3 SA=10\nN190 X37.8 Z-25 C0 K3 SA=10\nN200 X37.4 Z-25 C0 K3 SA=10\nN210 G180\nN220 G0 X600 Z400\nN230 M12\nN240 M109"
+}

@@ -478,7 +478,7 @@ Only in the chapter, not in the table: `G301`–`G349` and `G350`–`G399` (buil
 
 The end of the table [11:277] lists the codes `G442`, `G443`, `G444`, `G445`, `G450`, `G452`, `G453`, `G467`, `G468`, `G469` and, separated from them, these functions: control of the chatter-avoidance machining; tool-posture correction off / on; a command for the highest speed in turning; compensation of geometric errors, reference-point mode off / on; an automatic function off / on whose name is cut; for tilted-plane 5-axis work a command that turns the tool to the plane, and the tilted plane off / on. The groups 85, 104, 105, 106, 108 and 109 belong to them.
 
-**Which code has which function is not readable. Ship no entry for these ten codes (verify with a printed copy).**
+**Which code has which function is not readable (verify with a printed copy).** *Note of 2026-12-28 (roadmap 5h-06):* the ten codes and the ten functions match one to one by elimination, and the lathe lists give the same numbers the same functions (LG33-019-R22 p.524, LG33-019-R6 p.442). `G445`, `G453`, `G467` and `G469` ship as not verified; the other six have no entry, so that the commands go on reporting them.
 
 ### 6.4 Not assigned
 

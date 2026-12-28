@@ -254,13 +254,13 @@ describe('the rules a golden cannot show', () => {
       }
     }
     expect(polar.sort()).toEqual(['G10', 'G11', 'G12', 'G13', 'G15', 'G16'].map((code) => `heidenhain-iso ${code}`));
-    // 5h-06: the Fanuc arcs with a rotary axis (G2.1, G3.1) and the involutes (G2.2, G3.2) name a centre too. The groove
+    // 5h-06: the Fanuc arcs with a rotary axis (G2.1, G3.1) and the involutes (G2.2, G3.2; on Mazak too) name a centre too. The groove
     // on a cone (G2.3, G3.3: two angles and a step) and the grinding cycles (G75, G77 to G79: infeeds) do not.
     expect(spirals.sort()).toEqual([
       'brother G102', 'brother G103', 'brother G202', 'brother G203',
       'fanuc G2.1', 'fanuc G2.2', 'fanuc G3.1', 'fanuc G3.2',
       'fanuc-lathe G2.2', 'fanuc-lathe G3.2', 'fanuc-lathe-b G2.2', 'fanuc-lathe-b G3.2',
-      'mazak G2.1', 'mazak G3.1', 'mazak-t G2.1', 'mazak-t G3.1',
+      'mazak G2.1', 'mazak G2.2', 'mazak G3.1', 'mazak G3.2', 'mazak-t G2.1', 'mazak-t G3.1',
     ]);
   });
 

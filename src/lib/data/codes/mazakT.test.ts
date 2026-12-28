@@ -215,10 +215,20 @@ describe('the code file', () => {
   });
 
   it('names no G code in a text that the dialect does not know', () => {
+    // 5h-06: the alarm list (974) names G49 as the end of G43.4 and G43.5, the list of the codes has none; the text says both.
+    const said = ['G43.4 G49', 'G43.5 G49'];
+    const met = new Set<string>();
     for (const e of OWN) {
       const texts = [e.description ?? '', ...(e.params ?? []).map((p) => p.label)].join(' ');
-      for (const [code] of texts.matchAll(/(?<![A-Z\d.])G\d+(?:\.\d+)?/g)) expect(lookupCode(DB, code), `${e.code} names ${code}`).not.toBeNull();
+      for (const [code] of texts.matchAll(/(?<![A-Z\d.])G\d+(?:\.\d+)?/g)) {
+        if (said.includes(`${e.code} ${code}`)) {
+          met.add(`${e.code} ${code}`);
+          continue;
+        }
+        expect(lookupCode(DB, code), `${e.code} names ${code}`).not.toBeNull();
+      }
     }
+    expect([...met].sort()).toEqual(said);
   });
 });
 
@@ -335,5 +345,16 @@ describe('what the commands refuse or leave', () => {
 
   it('a speed belongs to the spindle that was started, so each start has a group of its own', () => {
     expect([entry('M3').group, entry('M203').group, entry('M303').group]).toEqual(['spindle', 'toolSpindle', 'spindle2']);
+  });
+});
+
+describe('5h-06: tool tip point control', () => {
+  it('G43.4 reads rotary words, G43.5 a direction, and the end by G49 stands in the alarm list only', () => {
+    expect(entry('G43.4').description).toMatch(/a tool direction by I, J and K is an alarm/);
+    expect(entry('G43.5').description).toMatch(/the letter of a rotary axis is an alarm/);
+    for (const code of ['G43.4', 'G43.5']) {
+      expect(entry(code), code).toMatchObject({ group: 'tcpm', frame: 'open', conflicts: ['cycle'] });
+      expect(entry(code).description, code).toMatch(/The alarm list names G49, alone in its block, as its end; the list of the turning codes has no G49/);
+    }
   });
 });
