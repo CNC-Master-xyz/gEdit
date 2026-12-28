@@ -673,8 +673,9 @@ describe('B1: the lathe codes added from the manuals', () => {
       // Wave Y data batch: G17, G18 and G19 held in force (modal), G18 at power-on.
       // Control help round: the M codes are new, G178/G179 say how F is worked out, and
       // G183 has the meaning of its L; G190 cuts on the side too, and G298 is new.
+      // 5h-03: the cycles whose D, F, H, L and DA no longer take 0, or whose labels say what 0 does.
       // The lathe with a tool changer: G171, the M codes from M228 and TLID are new; G21, G24 and M6 say more.
-      'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G171', 'G178', 'G179', 'G183', 'G190', 'G224', 'G298', 'G313', 'G314', 'GOTO', 'IF',
+      'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G34', 'G35', 'G41', 'G42', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76', 'G77', 'G78', 'G84', 'G85', 'G86', 'G87', 'G88', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G171', 'G178', 'G179', 'G181', 'G182', 'G183', 'G184', 'G189', 'G190', 'G224', 'G298', 'G313', 'G314', 'GOTO', 'IF',
       'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', ...range(160, 165, 'M'),
       'M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'TLID',
     ]);
@@ -982,5 +983,56 @@ describe('control help round: the blocks of the built-in templates', () => {
   it('says that a thread cycle without M73, M74 or M75 takes pattern 1', () => {
     const empty = template('threading').params.find((p) => p.id === 'pattern')?.choices?.find((c) => c.value === '');
     expect(empty?.label).toMatch(/M73/);
+  });
+});
+
+describe('5h-03: a cycle word takes 0 only where 0 means something', () => {
+  const CYCLES = ENTRIES.filter((e) => e.group === 'cycle' || e.group === 'lap' || e.group === 'motion' && /thread/i.test(e.label));
+  const words = (pick: (p: CodeParam) => boolean): string[] =>
+    CYCLES.flatMap((e) => (e.params ?? []).filter(pick).map((p) => `${e.code} ${p.address}`));
+
+  it('allows 0 for these words only: allowances, chamfers, dwells, the change of a lead, tapping in one go', () => {
+    expect(words((p) => p.min === 0)).toEqual([
+      'G31 L', 'G32 L', 'G33 L', 'G34 E', 'G35 E', 'G71 U', 'G71 L', 'G72 W', 'G72 L', 'G73 E', 'G74 E',
+      'G85 U', 'G85 W', 'G86 U', 'G86 W', 'G87 U', 'G87 W', 'G88 U', 'G88 W',
+      'G178 L', 'G179 L', 'G181 E', 'G182 E', 'G183 E', 'G184 E', 'G189 E', 'G298 E',
+    ]);
+  });
+
+  it('refuses 0 for the feeds, leads and depths the control refuses (OSP-P300 alarm list)', () => {
+    // 2239 (lead of a thread pass), 2376 to 2378 (LAP), 2393 to 2395 and 2399 (thread and
+    // grooving cycles), 2419 to 2421 (driven-tool cycles).
+    expect(words((p) => p.min !== undefined && p.min > 0 && p.min < 1)).toEqual([
+      'G31 F', 'G32 F', 'G33 F', 'G34 F', 'G35 F', 'G71 D', 'G71 H', 'G71 F', 'G72 D', 'G72 H', 'G72 F',
+      'G73 D', 'G73 L', 'G73 DA', 'G73 F', 'G74 D', 'G74 L', 'G74 DA', 'G74 F', 'G77 F', 'G78 F',
+      'G84 DA', 'G84 FA', 'G84 DB', 'G84 FB', 'G85 D', 'G85 F', 'G86 D', 'G86 F', 'G88 D', 'G88 H',
+      'G178 F', 'G179 F', 'G181 F', 'G182 F', 'G183 D', 'G183 L', 'G183 F', 'G184 F', 'G189 F', 'G298 F',
+    ]);
+  });
+
+  it('lets the smallest number of every unit setting pass', () => {
+    // The limit is read against the number as it stands in the program. The finest setting
+    // counts in 0.0001 inch; a setting in increments writes whole numbers, so 1 is its smallest.
+    for (const e of CYCLES) {
+      for (const p of e.params ?? []) {
+        if (p.address === 'D' || p.address === 'H') expect(p.min ?? 0, `${e.code} ${p.address}`).toBeLessThanOrEqual(0.0001);
+      }
+    }
+  });
+
+  it('says what 0 or a missing word does where that is not plain', () => {
+    const label = (code: string, address: string) => entry(code).params?.find((p) => p.address === address)?.label ?? '';
+    for (const code of ['G31', 'G32', 'G33', 'G71', 'G72']) expect(label(code, 'L'), code).toMatch(/left out: one lead/);
+    expect(label('G71', 'U')).toMatch(/0 or left out: no finishing pass/);
+    expect(label('G72', 'W')).toMatch(/0 or left out: no finishing pass/);
+    for (const code of ['G34', 'G35']) expect(label(code, 'E'), code).toMatch(/0: the lead stays the same/);
+    for (const code of ['G73', 'G74']) {
+      expect(label(code, 'L'), code).toMatch(/left out: it does not/);
+      expect(label(code, 'DA'), code).toMatch(/left out: a machine setting/);
+    }
+    for (const code of ['G85', 'G86', 'G87', 'G88']) {
+      for (const address of ['U', 'W']) expect(label(code, address), code).toMatch(/0 or left out: none/);
+    }
+    for (const code of ['G178', 'G179']) expect(label(code, 'L'), code).toMatch(/0 or left out: in one go/);
   });
 });

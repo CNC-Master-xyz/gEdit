@@ -145,6 +145,10 @@ These problems were in templates that shipped with v1.2.0:
 - **Okuma, face drilling, threading and LAP** (`G74`, `G71`, `G85`/`G87`): the feed is meant per revolution, but the templates did not say so to the control. Behind a `G94` of an earlier tool it would have read `F0.3` as 0.3 mm/min. They write `G95` now.
 - **Sinumerik thread turning (`CYCLE99`):** the sample cut towards the chuck with `M4`, which is a left-hand thread.
 
+These were in the help and Edit Cycle:
+
+- **Okuma lathe, a cycle word of 0:** the hover text, the inspector and Edit Cycle took 0 for the depths, thread heights, leads and feeds of `G31` to `G35`, `G71` to `G74`, `G77`, `G78`, the LAP cycles and `G181` to `G189`, which the control refuses. They now ask for a value above 0. Where 0 means something, such as no finishing pass, it stays allowed and the help says what it does.
+
 Wrong reports of the built-in commands, fixed:
 
 - **A tool number given as a variable** (`T#5`, `T=R5`, `T=V5`, `TOOL CALL Q5`) is now a tool change to a tool gEdit cannot name, with its own row in the tool list, Extents, Statistics and Time and the program map. Before, the positions, times and speeds after it were booked to the tool before.

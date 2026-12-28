@@ -459,7 +459,7 @@
         {
           "address": "F",
           "label": "Thread lead",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feedPerRev"
         },
@@ -485,7 +485,7 @@
         },
         {
           "address": "L",
-          "label": "Chamfer at the end of the thread, with M23",
+          "label": "Chamfer at the end of the thread, with M23 (left out: one lead)",
           "lengthAlong": "plane",
           "min": 0,
           "unit": "length"
@@ -528,7 +528,7 @@
         {
           "address": "F",
           "label": "Thread lead",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feedPerRev"
         },
@@ -554,7 +554,7 @@
         },
         {
           "address": "L",
-          "label": "Chamfer at the end of the thread, with M23",
+          "label": "Chamfer at the end of the thread, with M23 (left out: one lead)",
           "lengthAlong": "plane",
           "min": 0,
           "unit": "length"
@@ -597,7 +597,7 @@
         {
           "address": "F",
           "label": "Thread lead",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feedPerRev"
         },
@@ -623,7 +623,7 @@
         },
         {
           "address": "L",
-          "label": "Chamfer at the end of the thread, with M23",
+          "label": "Chamfer at the end of the thread, with M23 (left out: one lead)",
           "lengthAlong": "plane",
           "min": 0,
           "unit": "length"
@@ -666,13 +666,13 @@
         {
           "address": "F",
           "label": "Lead at the start",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feedPerRev"
         },
         {
           "address": "E",
-          "label": "Change of the lead per turn",
+          "label": "Change of the lead per turn (0: the lead stays the same)",
           "min": 0,
           "unit": "feedPerRev"
         },
@@ -684,6 +684,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "motion": "feed"
       }
@@ -706,13 +707,13 @@
         {
           "address": "F",
           "label": "Lead at the start",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feedPerRev"
         },
         {
           "address": "E",
-          "label": "Change of the lead per turn",
+          "label": "Change of the lead per turn (0: the lead stays the same)",
           "min": 0,
           "unit": "feedPerRev"
         },
@@ -724,6 +725,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "motion": "feed"
       }
@@ -857,24 +859,24 @@
         {
           "address": "D",
           "label": "Depth of the first cut, as a diameter",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "U",
-          "label": "Allowance for the last pass, as a diameter",
+          "label": "Allowance for the last pass, as a diameter (0 or left out: no finishing pass)",
           "min": 0,
           "unit": "length"
         },
         {
           "address": "H",
           "label": "Thread height, as a diameter",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "L",
-          "label": "Chamfer at the end of the thread, with M23",
+          "label": "Chamfer at the end of the thread, with M23 (left out: one lead)",
           "min": 0,
           "unit": "length"
         },
@@ -886,7 +888,7 @@
         {
           "address": "F",
           "label": "Thread lead",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feedPerRev"
         },
@@ -904,6 +906,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
@@ -941,24 +944,24 @@
         {
           "address": "D",
           "label": "Depth of the first cut",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "W",
-          "label": "Allowance for the last pass",
+          "label": "Allowance for the last pass (0 or left out: no finishing pass)",
           "min": 0,
           "unit": "length"
         },
         {
           "address": "H",
           "label": "Thread height",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "L",
-          "label": "Chamfer at the end of the thread, with M23",
+          "label": "Chamfer at the end of the thread, with M23 (left out: one lead)",
           "min": 0,
           "unit": "length"
         },
@@ -970,7 +973,7 @@
         {
           "address": "F",
           "label": "Thread lead",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feedPerRev"
         },
@@ -988,6 +991,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
@@ -1017,19 +1021,19 @@
         {
           "address": "D",
           "label": "Peck depth",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "L",
-          "label": "Depth after which the tool pulls fully out, as a diameter",
-          "min": 0,
+          "label": "Depth after which the tool pulls fully out, as a diameter (left out: it does not)",
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "DA",
-          "label": "Pull-back after each peck",
-          "min": 0,
+          "label": "Pull-back after each peck (left out: a machine setting)",
+          "min": 0.0001,
           "unit": "length"
         },
         {
@@ -1041,7 +1045,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
@@ -1049,6 +1053,7 @@
           "label": "Offset for the end point; not a tool change"
         }
       ],
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
@@ -1079,19 +1084,19 @@
         {
           "address": "D",
           "label": "Peck depth",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "L",
-          "label": "Depth after which the tool pulls fully out",
-          "min": 0,
+          "label": "Depth after which the tool pulls fully out (left out: it does not)",
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "DA",
-          "label": "Pull-back after each peck",
-          "min": 0,
+          "label": "Pull-back after each peck (left out: a machine setting)",
+          "min": 0.0001,
           "unit": "length"
         },
         {
@@ -1103,7 +1108,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
@@ -1111,6 +1116,7 @@
           "label": "Offset for the end point; not a tool change"
         }
       ],
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
@@ -1170,12 +1176,13 @@
         {
           "address": "F",
           "label": "Tapping feed, tied to the pitch",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feed"
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       },
@@ -1203,12 +1210,13 @@
         {
           "address": "F",
           "label": "Tapping feed, tied to the pitch",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feed"
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       },
@@ -1263,13 +1271,13 @@
         {
           "address": "DA",
           "label": "Depth of cut after the first point, as a diameter and incremental",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "FA",
           "label": "Feed after the first point",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
@@ -1287,13 +1295,13 @@
         {
           "address": "DB",
           "label": "Depth of cut after the second point, as a diameter and incremental",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "FB",
           "label": "Feed after the second point",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         }
       ],
@@ -1310,24 +1318,24 @@
         {
           "address": "D",
           "label": "Depth of cut, as a diameter and incremental",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "F",
           "label": "Roughing feed",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
           "address": "U",
-          "label": "Finish allowance on X, as a diameter",
+          "label": "Finish allowance on X, as a diameter (0 or left out: none)",
           "min": 0,
           "unit": "length"
         },
         {
           "address": "W",
-          "label": "Finish allowance on Z",
+          "label": "Finish allowance on Z (0 or left out: none)",
           "min": 0,
           "unit": "length"
         }
@@ -1343,24 +1351,24 @@
         {
           "address": "D",
           "label": "Depth of cut, as a diameter and incremental",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "F",
           "label": "Roughing feed, until the shape sets one with E",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
           "address": "U",
-          "label": "Finish allowance on X, as a diameter",
+          "label": "Finish allowance on X, as a diameter (0 or left out: none)",
           "min": 0,
           "unit": "length"
         },
         {
           "address": "W",
-          "label": "Finish allowance on Z",
+          "label": "Finish allowance on Z (0 or left out: none)",
           "min": 0,
           "unit": "length"
         }
@@ -1375,17 +1383,18 @@
       "params": [
         {
           "address": "U",
-          "label": "Allowance left on X, as a diameter",
+          "label": "Allowance left on X, as a diameter (0 or left out: none)",
           "min": 0,
           "unit": "length"
         },
         {
           "address": "W",
-          "label": "Allowance left on Z",
+          "label": "Allowance left on Z (0 or left out: none)",
           "min": 0,
           "unit": "length"
         }
-      ]
+      ],
+      "review": "pending"
     },
     {
       "code": "G88",
@@ -1396,13 +1405,13 @@
         {
           "address": "D",
           "label": "Depth of the first cut, as a diameter and incremental",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "H",
           "label": "Thread height, as a diameter and incremental",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
@@ -1412,18 +1421,19 @@
         },
         {
           "address": "U",
-          "label": "Finish allowance on X, as a diameter",
+          "label": "Finish allowance on X, as a diameter (0 or left out: none)",
           "min": 0,
           "unit": "length"
         },
         {
           "address": "W",
-          "label": "Finish allowance on Z",
+          "label": "Finish allowance on Z (0 or left out: none)",
           "min": 0,
           "unit": "length"
         }
       ],
       "pitchFeedAmbiguous": true,
+      "review": "pending",
       "tappingElsewhere": true
     },
     {
@@ -2091,7 +2101,7 @@
         },
         {
           "address": "L",
-          "label": "Deep hole: depth after which the tap comes back to the cutting start",
+          "label": "Deep hole: depth after which the tap comes back to the cutting start (0 or left out: in one go)",
           "min": 0,
           "unit": "length"
         }
@@ -2160,7 +2170,7 @@
         },
         {
           "address": "L",
-          "label": "Deep hole: depth after which the tap comes back to the cutting start",
+          "label": "Deep hole: depth after which the tap comes back to the cutting start (0 or left out: in one go)",
           "min": 0,
           "unit": "length"
         }
@@ -2216,7 +2226,7 @@
         {
           "address": "F",
           "label": "Drilling feed per minute",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feedPerMin"
         },
         {
@@ -2232,6 +2242,7 @@
           "unit": "dwell"
         }
       ],
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
@@ -2270,7 +2281,7 @@
         {
           "address": "F",
           "label": "Boring feed per minute",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feedPerMin"
         },
         {
@@ -2286,6 +2297,7 @@
           "unit": "dwell"
         }
       ],
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
@@ -2324,19 +2336,19 @@
         {
           "address": "D",
           "label": "Peck depth",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "L",
           "label": "Depth after which the drill comes right out, as a diameter",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         },
         {
           "address": "F",
           "label": "Drilling feed per minute",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feedPerMin"
         },
         {
@@ -2391,7 +2403,7 @@
         {
           "address": "F",
           "label": "Tapping feed, tied to the pitch",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feed"
         },
@@ -2409,6 +2421,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       },
@@ -2520,7 +2533,7 @@
         {
           "address": "F",
           "label": "Reaming feed per minute",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feedPerMin"
         },
         {
@@ -2536,6 +2549,7 @@
           "unit": "dwell"
         }
       ],
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }

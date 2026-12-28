@@ -435,7 +435,7 @@ Code entries and templates. Everything written here comes from the manuals knowl
 
 - [x] 5h-01 **Okuma feed per revolution without `G95`:** the shipped `face-drill` (`G74`), `threading` (`G71`) and `lap-rough-finish` write none of their own. *Done 2026-12-28:* the three write `G95` in a block of its own before the cycle, for LAP between the contour and the calls, so an earlier `G94` no longer changes the feed.
 - [ ] 5h-02 **Okuma `G178`/`G179`:** the words `LD` and `LK` are not in the entry, because the reader does not take `LD5` as the address `LD`.
-- [ ] 5h-03 **Okuma cycle entries of before:** their hover parameters still allow 0 for `D`, `F`, `H` and `L`.
+- [x] 5h-03 **Okuma cycle entries of before:** their hover parameters still allow 0 for `D`, `F`, `H` and `L`. *Done 2026-12-28:* every depth, thread height, lead and feed the control refuses at 0 must be above 0, and where 0 has a meaning (allowance, chamfer, dwell, tapping in one go) it stays and the label says so ([rows](reviews/code-data.md#okuma-limits-of-the-cycle-words-2026-12-28-15)).
 - [ ] 5h-04 **Fanuc `G8` and `G54.4`** cannot carry the "alone" flag yet: the check would report the code's own `P` word.
 - [ ] 5h-05 **Fanuc lathe `rough-finish`:** the depth of cut still accepts 0.
 - [ ] 5h-06 **Gaps per control:** [the control help coverage page](control-help-coverage.md).

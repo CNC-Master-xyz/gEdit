@@ -355,12 +355,12 @@
       "params": [
         { "address": "X", "label": "Thread diameter of this pass" },
         { "address": "Z", "label": "Thread end along Z" },
-        { "address": "F", "label": "Thread lead", "required": true, "min": 0, "unit": "feedPerRev" },
+        { "address": "F", "label": "Thread lead", "required": true, "min": 0.0001, "unit": "feedPerRev" },
         { "address": "I", "label": "Taper, as the difference in radius from start to end: plus for a rising taper, minus for a falling one", "lengthAlong": "X" },
         { "address": "A", "label": "Taper angle, written instead of I", "unit": "angle" },
         { "address": "E", "label": "Change of the lead per lead, for a thread with a variable lead", "unit": "feedPerRev" },
         { "address": "K", "label": "Shift of the thread start along Z", "lengthAlong": "Z" },
-        { "address": "L", "label": "Chamfer at the end of the thread, with M23", "min": 0, "unit": "length", "lengthAlong": "plane" },
+        { "address": "L", "label": "Chamfer at the end of the thread, with M23 (left out: one lead)", "min": 0, "unit": "length", "lengthAlong": "plane" },
         { "address": "J", "label": "Threads within the lead", "min": 1, "unit": "count" },
         { "address": "C", "label": "Phase shift of the start, for a thread with several starts; read in the first block only", "unit": "angle", "position": "none" }
       ]
@@ -377,12 +377,12 @@
       "params": [
         { "address": "X", "label": "Thread end across the face" },
         { "address": "Z", "label": "Z of this pass" },
-        { "address": "F", "label": "Thread lead", "required": true, "min": 0, "unit": "feedPerRev" },
+        { "address": "F", "label": "Thread lead", "required": true, "min": 0.0001, "unit": "feedPerRev" },
         { "address": "K", "label": "Taper, as the difference from start to end: plus for a rising slope, minus for a falling one", "lengthAlong": "Z" },
         { "address": "A", "label": "Taper angle, written instead of K", "unit": "angle" },
         { "address": "E", "label": "Change of the lead per lead, for a thread with a variable lead", "unit": "feedPerRev" },
         { "address": "I", "label": "Shift of the thread start along X", "lengthAlong": "X" },
-        { "address": "L", "label": "Chamfer at the end of the thread, with M23", "min": 0, "unit": "length", "lengthAlong": "plane" },
+        { "address": "L", "label": "Chamfer at the end of the thread, with M23 (left out: one lead)", "min": 0, "unit": "length", "lengthAlong": "plane" },
         { "address": "J", "label": "Threads within the lead", "min": 1, "unit": "count" },
         { "address": "C", "label": "Phase shift of the start, for a thread with several starts; read in the first block only", "unit": "angle", "position": "none" }
       ]
@@ -399,12 +399,12 @@
       "params": [
         { "address": "X", "label": "Thread diameter of this pass" },
         { "address": "Z", "label": "Thread end along Z" },
-        { "address": "F", "label": "Thread lead", "required": true, "min": 0, "unit": "feedPerRev" },
+        { "address": "F", "label": "Thread lead", "required": true, "min": 0.0001, "unit": "feedPerRev" },
         { "address": "I", "label": "Taper, as the difference in radius from start to end: plus for a rising taper, minus for a falling one", "lengthAlong": "X" },
         { "address": "A", "label": "Taper angle, written instead of I", "unit": "angle" },
         { "address": "E", "label": "Change of the lead per lead, for a thread with a variable lead", "unit": "feedPerRev" },
         { "address": "K", "label": "Shift of the thread start along Z", "lengthAlong": "Z" },
-        { "address": "L", "label": "Chamfer at the end of the thread, with M23", "min": 0, "unit": "length", "lengthAlong": "plane" },
+        { "address": "L", "label": "Chamfer at the end of the thread, with M23 (left out: one lead)", "min": 0, "unit": "length", "lengthAlong": "plane" },
         { "address": "J", "label": "Threads within the lead", "min": 1, "unit": "count" },
         { "address": "C", "label": "Phase shift of the start, for a thread with several starts; read in the first block only", "unit": "angle", "position": "none" }
       ]
@@ -415,13 +415,14 @@
       "modal": true,
       "pitchFeed": true,
       "sets": { "motion": "feed" },
+      "review": "pending",
       "label": "Variable-lead thread, lead growing",
       "description": "Cuts a thread whose lead grows by E every turn, starting from the lead in F. Neither F nor E is a feed rate.",
       "params": [
         { "address": "X", "label": "Thread end, as a diameter" },
         { "address": "Z", "label": "Thread end along Z" },
-        { "address": "F", "label": "Lead at the start", "required": true, "min": 0, "unit": "feedPerRev" },
-        { "address": "E", "label": "Change of the lead per turn", "min": 0, "unit": "feedPerRev" },
+        { "address": "F", "label": "Lead at the start", "required": true, "min": 0.0001, "unit": "feedPerRev" },
+        { "address": "E", "label": "Change of the lead per turn (0: the lead stays the same)", "min": 0, "unit": "feedPerRev" },
         { "address": "J", "label": "Threads within the lead", "min": 1, "unit": "count" }
       ]
     },
@@ -431,13 +432,14 @@
       "modal": true,
       "pitchFeed": true,
       "sets": { "motion": "feed" },
+      "review": "pending",
       "label": "Variable-lead thread, lead shrinking",
       "description": "Cuts a thread whose lead shrinks by E every turn, starting from the lead in F. Neither F nor E is a feed rate.",
       "params": [
         { "address": "X", "label": "Thread end, as a diameter" },
         { "address": "Z", "label": "Thread end along Z" },
-        { "address": "F", "label": "Lead at the start", "required": true, "min": 0, "unit": "feedPerRev" },
-        { "address": "E", "label": "Change of the lead per turn", "min": 0, "unit": "feedPerRev" },
+        { "address": "F", "label": "Lead at the start", "required": true, "min": 0.0001, "unit": "feedPerRev" },
+        { "address": "E", "label": "Change of the lead per turn (0: the lead stays the same)", "min": 0, "unit": "feedPerRev" },
         { "address": "J", "label": "Threads within the lead", "min": 1, "unit": "count" }
       ]
     },
@@ -519,6 +521,7 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "pitchFeed": true,
+      "review": "pending",
       "label": "Multi-pass thread cycle along Z",
       "description": "Cuts a whole thread in passes from one block; B, D and the M codes of the block decide the infeed, and U leaves an allowance for the last pass. It is a thread cycle on this control and not a roughing cycle. F is the lead, never a feed rate.",
       "params": [
@@ -527,12 +530,12 @@
         { "address": "I", "label": "Taper, as the difference in radius from start to end" },
         { "address": "A", "label": "Taper angle, written instead of I", "unit": "angle" },
         { "address": "B", "label": "Infeed angle", "unit": "angle" },
-        { "address": "D", "label": "Depth of the first cut, as a diameter", "min": 0, "unit": "length" },
-        { "address": "U", "label": "Allowance for the last pass, as a diameter", "min": 0, "unit": "length" },
-        { "address": "H", "label": "Thread height, as a diameter", "min": 0, "unit": "length" },
-        { "address": "L", "label": "Chamfer at the end of the thread, with M23", "min": 0, "unit": "length" },
+        { "address": "D", "label": "Depth of the first cut, as a diameter", "min": 0.0001, "unit": "length" },
+        { "address": "U", "label": "Allowance for the last pass, as a diameter (0 or left out: no finishing pass)", "min": 0, "unit": "length" },
+        { "address": "H", "label": "Thread height, as a diameter", "min": 0.0001, "unit": "length" },
+        { "address": "L", "label": "Chamfer at the end of the thread, with M23 (left out: one lead)", "min": 0, "unit": "length" },
         { "address": "E", "label": "Change of the lead per turn, for a variable-lead thread", "unit": "feedPerRev" },
-        { "address": "F", "label": "Thread lead", "required": true, "min": 0, "unit": "feedPerRev" },
+        { "address": "F", "label": "Thread lead", "required": true, "min": 0.0001, "unit": "feedPerRev" },
         { "address": "J", "label": "Threads within the lead", "min": 1, "unit": "count" },
         { "address": "Q", "label": "Number of thread starts", "min": 1, "unit": "count" }
       ]
@@ -542,6 +545,7 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "pitchFeed": true,
+      "review": "pending",
       "label": "Multi-pass thread cycle on the face",
       "description": "Cuts a whole face thread in passes from one block; B, D and the M codes of the block decide the infeed, and W leaves an allowance for the last pass. F is the lead, never a feed rate.",
       "params": [
@@ -550,12 +554,12 @@
         { "address": "K", "label": "Taper, as the difference from start to end" },
         { "address": "A", "label": "Taper angle, written instead of K", "unit": "angle" },
         { "address": "B", "label": "Infeed angle", "unit": "angle" },
-        { "address": "D", "label": "Depth of the first cut", "min": 0, "unit": "length" },
-        { "address": "W", "label": "Allowance for the last pass", "min": 0, "unit": "length" },
-        { "address": "H", "label": "Thread height", "min": 0, "unit": "length" },
-        { "address": "L", "label": "Chamfer at the end of the thread, with M23", "min": 0, "unit": "length" },
+        { "address": "D", "label": "Depth of the first cut", "min": 0.0001, "unit": "length" },
+        { "address": "W", "label": "Allowance for the last pass (0 or left out: no finishing pass)", "min": 0, "unit": "length" },
+        { "address": "H", "label": "Thread height", "min": 0.0001, "unit": "length" },
+        { "address": "L", "label": "Chamfer at the end of the thread, with M23 (left out: one lead)", "min": 0, "unit": "length" },
         { "address": "E", "label": "Change of the lead per turn, for a variable-lead thread", "unit": "feedPerRev" },
-        { "address": "F", "label": "Thread lead", "required": true, "min": 0, "unit": "feedPerRev" },
+        { "address": "F", "label": "Thread lead", "required": true, "min": 0.0001, "unit": "feedPerRev" },
         { "address": "J", "label": "Threads within the lead", "min": 1, "unit": "count" },
         { "address": "Q", "label": "Number of thread starts", "min": 1, "unit": "count" }
       ]
@@ -564,6 +568,7 @@
       "code": "G73",
       "group": "cycle",
       "sets": { "cycle": "start" },
+      "review": "pending",
       "label": "Grooving cycle, infeed along X",
       "description": "Cuts grooves in pecks along X and shifts by K along Z between them. A T word in the block only changes the offset used at the end point; it is not a tool change.",
       "params": [
@@ -571,11 +576,11 @@
         { "address": "Z", "label": "Position of the last groove along Z" },
         { "address": "I", "label": "Shift along X, as a diameter" },
         { "address": "K", "label": "Shift along Z between the grooves" },
-        { "address": "D", "label": "Peck depth", "min": 0, "unit": "length" },
-        { "address": "L", "label": "Depth after which the tool pulls fully out, as a diameter", "min": 0, "unit": "length" },
-        { "address": "DA", "label": "Pull-back after each peck", "min": 0, "unit": "length" },
+        { "address": "D", "label": "Peck depth", "min": 0.0001, "unit": "length" },
+        { "address": "L", "label": "Depth after which the tool pulls fully out, as a diameter (left out: it does not)", "min": 0.0001, "unit": "length" },
+        { "address": "DA", "label": "Pull-back after each peck (left out: a machine setting)", "min": 0.0001, "unit": "length" },
         { "address": "E", "label": "Dwell at the bottom", "min": 0, "unit": "dwell" },
-        { "address": "F", "label": "Feed", "min": 0, "unit": "feed" },
+        { "address": "F", "label": "Feed", "min": 0.0001, "unit": "feed" },
         { "address": "T", "label": "Offset for the end point; not a tool change" }
       ]
     },
@@ -583,6 +588,7 @@
       "code": "G74",
       "group": "cycle",
       "sets": { "cycle": "start" },
+      "review": "pending",
       "label": "Face grooving or peck drilling",
       "description": "Grooves into the face in pecks, or drills a hole in pecks with X at zero. A T word in the block only changes the offset used at the end point; it is not a tool change.",
       "params": [
@@ -590,11 +596,11 @@
         { "address": "Z", "label": "Depth along Z", "required": true },
         { "address": "I", "label": "Shift along X between the grooves, as a diameter" },
         { "address": "K", "label": "Shift along Z" },
-        { "address": "D", "label": "Peck depth", "min": 0, "unit": "length" },
-        { "address": "L", "label": "Depth after which the tool pulls fully out", "min": 0, "unit": "length" },
-        { "address": "DA", "label": "Pull-back after each peck", "min": 0, "unit": "length" },
+        { "address": "D", "label": "Peck depth", "min": 0.0001, "unit": "length" },
+        { "address": "L", "label": "Depth after which the tool pulls fully out (left out: it does not)", "min": 0.0001, "unit": "length" },
+        { "address": "DA", "label": "Pull-back after each peck (left out: a machine setting)", "min": 0.0001, "unit": "length" },
         { "address": "E", "label": "Dwell at the bottom", "min": 0, "unit": "dwell" },
-        { "address": "F", "label": "Feed", "min": 0, "unit": "feed" },
+        { "address": "F", "label": "Feed", "min": 0.0001, "unit": "feed" },
         { "address": "T", "label": "Offset for the end point; not a tool change" }
       ]
     },
@@ -621,13 +627,14 @@
       "sets": { "cycle": "start" },
       "pitchFeed": true,
       "tapping": true,
+      "review": "pending",
       "label": "Tapping cycle, right-hand",
       "description": "Taps along Z from one block and reverses the spindle at the bottom; the spindle speed has to be set before it. The feed carries the pitch, so it may never be scaled.",
       "params": [
         { "address": "X", "label": "Tapping position, as a diameter" },
         { "address": "Z", "label": "Tapping depth", "required": true },
         { "address": "K", "label": "Rapid approach before the tap starts cutting" },
-        { "address": "F", "label": "Tapping feed, tied to the pitch", "required": true, "min": 0, "unit": "feed" }
+        { "address": "F", "label": "Tapping feed, tied to the pitch", "required": true, "min": 0.0001, "unit": "feed" }
       ]
     },
     {
@@ -636,13 +643,14 @@
       "sets": { "cycle": "start" },
       "pitchFeed": true,
       "tapping": true,
+      "review": "pending",
       "label": "Tapping cycle, left-hand",
       "description": "Taps a left-hand thread along Z from one block and reverses the spindle at the bottom; the spindle speed has to be set before it. The feed carries the pitch, so it may never be scaled.",
       "params": [
         { "address": "X", "label": "Tapping position, as a diameter" },
         { "address": "Z", "label": "Tapping depth", "required": true },
         { "address": "K", "label": "Rapid approach before the tap starts cutting" },
-        { "address": "F", "label": "Tapping feed, tied to the pitch", "required": true, "min": 0, "unit": "feed" }
+        { "address": "F", "label": "Tapping feed, tied to the pitch", "required": true, "min": 0.0001, "unit": "feed" }
       ]
     },
     {
@@ -684,12 +692,12 @@
       "params": [
         { "address": "XA", "label": "First change point, as a diameter", "unit": "length", "axis": "X" },
         { "address": "ZA", "label": "First change point along Z, on the face", "unit": "length", "axis": "Z" },
-        { "address": "DA", "label": "Depth of cut after the first point, as a diameter and incremental", "min": 0, "unit": "length" },
-        { "address": "FA", "label": "Feed after the first point", "min": 0, "unit": "feed" },
+        { "address": "DA", "label": "Depth of cut after the first point, as a diameter and incremental", "min": 0.0001, "unit": "length" },
+        { "address": "FA", "label": "Feed after the first point", "min": 0.0001, "unit": "feed" },
         { "address": "XB", "label": "Second change point, as a diameter", "unit": "length", "axis": "X" },
         { "address": "ZB", "label": "Second change point along Z, on the face", "unit": "length", "axis": "Z" },
-        { "address": "DB", "label": "Depth of cut after the second point, as a diameter and incremental", "min": 0, "unit": "length" },
-        { "address": "FB", "label": "Feed after the second point", "min": 0, "unit": "feed" }
+        { "address": "DB", "label": "Depth of cut after the second point, as a diameter and incremental", "min": 0.0001, "unit": "length" },
+        { "address": "FB", "label": "Feed after the second point", "min": 0.0001, "unit": "feed" }
       ]
     },
     {
@@ -699,10 +707,10 @@
       "label": "LAP roughing",
       "description": "Roughs along the shape whose sequence name follows the code, leaving U and W for finishing. No S, T or M word may stand in the block except M85, which keeps the tool from going back to the start point afterwards, and a change of cutting conditions (G84) goes on the lines after it that start with $.",
       "params": [
-        { "address": "D", "label": "Depth of cut, as a diameter and incremental", "min": 0, "unit": "length" },
-        { "address": "F", "label": "Roughing feed", "min": 0, "unit": "feed" },
-        { "address": "U", "label": "Finish allowance on X, as a diameter", "min": 0, "unit": "length" },
-        { "address": "W", "label": "Finish allowance on Z", "min": 0, "unit": "length" }
+        { "address": "D", "label": "Depth of cut, as a diameter and incremental", "min": 0.0001, "unit": "length" },
+        { "address": "F", "label": "Roughing feed", "min": 0.0001, "unit": "feed" },
+        { "address": "U", "label": "Finish allowance on X, as a diameter (0 or left out: none)", "min": 0, "unit": "length" },
+        { "address": "W", "label": "Finish allowance on Z (0 or left out: none)", "min": 0, "unit": "length" }
       ]
     },
     {
@@ -712,20 +720,21 @@
       "label": "LAP copy roughing",
       "description": "Roughs by copying the shape whose sequence name follows the code, which suits a cast or forged blank. No S, T or M word may stand in the block except M85, which keeps the tool from going back to the start point afterwards.",
       "params": [
-        { "address": "D", "label": "Depth of cut, as a diameter and incremental", "min": 0, "unit": "length" },
-        { "address": "F", "label": "Roughing feed, until the shape sets one with E", "min": 0, "unit": "feed" },
-        { "address": "U", "label": "Finish allowance on X, as a diameter", "min": 0, "unit": "length" },
-        { "address": "W", "label": "Finish allowance on Z", "min": 0, "unit": "length" }
+        { "address": "D", "label": "Depth of cut, as a diameter and incremental", "min": 0.0001, "unit": "length" },
+        { "address": "F", "label": "Roughing feed, until the shape sets one with E", "min": 0.0001, "unit": "feed" },
+        { "address": "U", "label": "Finish allowance on X, as a diameter (0 or left out: none)", "min": 0, "unit": "length" },
+        { "address": "W", "label": "Finish allowance on Z (0 or left out: none)", "min": 0, "unit": "length" }
       ]
     },
     {
       "code": "G87",
       "group": "lap",
+      "review": "pending",
       "label": "LAP finishing",
       "description": "Finishes along the shape whose sequence name follows the code, at the feeds the shape itself writes. No S, T or M word may stand in the block.",
       "params": [
-        { "address": "U", "label": "Allowance left on X, as a diameter", "min": 0, "unit": "length" },
-        { "address": "W", "label": "Allowance left on Z", "min": 0, "unit": "length" }
+        { "address": "U", "label": "Allowance left on X, as a diameter (0 or left out: none)", "min": 0, "unit": "length" },
+        { "address": "W", "label": "Allowance left on Z (0 or left out: none)", "min": 0, "unit": "length" }
       ]
     },
     {
@@ -733,14 +742,15 @@
       "group": "lap",
       "pitchFeedAmbiguous": true,
       "tappingElsewhere": true,
+      "review": "pending",
       "label": "LAP continuous threading",
       "description": "Cuts a thread along the shape whose sequence name follows the code; the leads are written in that shape. The same number is a tapping cycle on other lathe controls, so gEdit scales neither the F of such a block nor the spindle speed it runs at.",
       "params": [
-        { "address": "D", "label": "Depth of the first cut, as a diameter and incremental", "min": 0, "unit": "length" },
-        { "address": "H", "label": "Thread height, as a diameter and incremental", "min": 0, "unit": "length" },
+        { "address": "D", "label": "Depth of the first cut, as a diameter and incremental", "min": 0.0001, "unit": "length" },
+        { "address": "H", "label": "Thread height, as a diameter and incremental", "min": 0.0001, "unit": "length" },
         { "address": "B", "label": "Angle of the insert tip", "unit": "angle" },
-        { "address": "U", "label": "Finish allowance on X, as a diameter", "min": 0, "unit": "length" },
-        { "address": "W", "label": "Finish allowance on Z", "min": 0, "unit": "length" }
+        { "address": "U", "label": "Finish allowance on X, as a diameter (0 or left out: none)", "min": 0, "unit": "length" },
+        { "address": "W", "label": "Finish allowance on Z (0 or left out: none)", "min": 0, "unit": "length" }
       ]
     },
     {
@@ -1187,7 +1197,7 @@
         },
         {
           "address": "L",
-          "label": "Deep hole: depth after which the tap comes back to the cutting start",
+          "label": "Deep hole: depth after which the tap comes back to the cutting start (0 or left out: in one go)",
           "min": 0,
           "unit": "length"
         }
@@ -1254,7 +1264,7 @@
         },
         {
           "address": "L",
-          "label": "Deep hole: depth after which the tap comes back to the cutting start",
+          "label": "Deep hole: depth after which the tap comes back to the cutting start (0 or left out: in one go)",
           "min": 0,
           "unit": "length"
         }
@@ -1273,6 +1283,7 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "review": "pending",
       "label": "Driven-tool drilling",
       "description": "Drills with the driven tool at the position of this block and of every following block that names a new position, until G180. The feed is per minute (G94), and Q drills that many holes spaced evenly around C.",
       "params": [
@@ -1282,7 +1293,7 @@
         { "address": "R", "label": "Infeed from the cutting start, instead of the depth" },
         { "address": "I", "label": "Rapid approach for a hole across the turning axis" },
         { "address": "K", "label": "Rapid approach for a hole in the face" },
-        { "address": "F", "label": "Drilling feed per minute", "min": 0, "unit": "feedPerMin" },
+        { "address": "F", "label": "Drilling feed per minute", "min": 0.0001, "unit": "feedPerMin" },
         { "address": "Q", "label": "Number of holes spaced evenly around C", "min": 1, "unit": "count" },
         { "address": "E", "label": "Dwell at the bottom", "min": 0, "unit": "dwell" }
       ]
@@ -1292,6 +1303,7 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "review": "pending",
       "label": "Driven-tool boring",
       "description": "Bores with the driven tool at the position of this block and of every following block that names a new position, until G180. The feed is per minute (G94).",
       "params": [
@@ -1301,7 +1313,7 @@
         { "address": "R", "label": "Infeed from the cutting start, instead of the depth" },
         { "address": "I", "label": "Rapid approach for a hole across the turning axis" },
         { "address": "K", "label": "Rapid approach for a hole in the face" },
-        { "address": "F", "label": "Boring feed per minute", "min": 0, "unit": "feedPerMin" },
+        { "address": "F", "label": "Boring feed per minute", "min": 0.0001, "unit": "feedPerMin" },
         { "address": "Q", "label": "Number of holes spaced evenly around C", "min": 1, "unit": "count" },
         { "address": "E", "label": "Dwell at the bottom", "min": 0, "unit": "dwell" }
       ]
@@ -1321,9 +1333,9 @@
         { "address": "R", "label": "Infeed from the cutting start, instead of the depth" },
         { "address": "I", "label": "Rapid approach for a hole across the turning axis" },
         { "address": "K", "label": "Rapid approach for a hole in the face" },
-        { "address": "D", "label": "Peck depth", "min": 0, "unit": "length" },
-        { "address": "L", "label": "Depth after which the drill comes right out, as a diameter", "min": 0, "unit": "length" },
-        { "address": "F", "label": "Drilling feed per minute", "min": 0, "unit": "feedPerMin" },
+        { "address": "D", "label": "Peck depth", "min": 0.0001, "unit": "length" },
+        { "address": "L", "label": "Depth after which the drill comes right out, as a diameter", "min": 0.0001, "unit": "length" },
+        { "address": "F", "label": "Drilling feed per minute", "min": 0.0001, "unit": "feedPerMin" },
         { "address": "Q", "label": "Number of holes spaced evenly around C", "min": 1, "unit": "count" },
         { "address": "E", "label": "Dwell at the bottom", "min": 0, "unit": "dwell" }
       ]
@@ -1335,6 +1347,7 @@
       "sets": { "cycle": "start" },
       "pitchFeed": true,
       "tapping": true,
+      "review": "pending",
       "label": "Driven-tool tapping",
       "description": "Taps with the driven tool at every following position until G180. The feed is the pitch times the driven-tool speed, so it may never be scaled on its own.",
       "params": [
@@ -1344,7 +1357,7 @@
         { "address": "R", "label": "Infeed from the cutting start, instead of the depth" },
         { "address": "I", "label": "Rapid approach for a hole across the turning axis" },
         { "address": "K", "label": "Rapid approach for a hole in the face" },
-        { "address": "F", "label": "Tapping feed, tied to the pitch", "required": true, "min": 0, "unit": "feed" },
+        { "address": "F", "label": "Tapping feed, tied to the pitch", "required": true, "min": 0.0001, "unit": "feed" },
         { "address": "Q", "label": "Number of holes spaced evenly around C", "min": 1, "unit": "count" },
         { "address": "E", "label": "Dwell at the bottom", "min": 0, "unit": "dwell" }
       ]
@@ -1402,6 +1415,7 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "review": "pending",
       "label": "Driven-tool reaming",
       "description": "Reams or bores with the driven tool at every following position until G180. The feed is per minute (G94).",
       "params": [
@@ -1411,7 +1425,7 @@
         { "address": "R", "label": "Infeed from the cutting start, instead of the depth" },
         { "address": "I", "label": "Rapid approach for a hole across the turning axis" },
         { "address": "K", "label": "Rapid approach for a hole in the face" },
-        { "address": "F", "label": "Reaming feed per minute", "min": 0, "unit": "feedPerMin" },
+        { "address": "F", "label": "Reaming feed per minute", "min": 0.0001, "unit": "feedPerMin" },
         { "address": "Q", "label": "Number of holes spaced evenly around C", "min": 1, "unit": "count" },
         { "address": "E", "label": "Dwell at the bottom", "min": 0, "unit": "dwell" }
       ]

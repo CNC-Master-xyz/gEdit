@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-400 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+415 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -17,7 +17,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 24 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 14 |
 | Heidenhain Klartext | `heidenhain.json` | 75 |
-| Okuma | `okuma.json` | 45 |
+| Okuma | `okuma.json` | 60 |
 | Sinumerik (turning and milling) | `sinumerik.json` | 192 |
 | Okuma machining centre | `okuma-mill.json` | 436 |
 | Haas milling | `haas.json` | 148 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2284** |
+| **Total** | | **2299** |
 
 The 257 templates have their own page: [templates.md](templates.md).
 
@@ -89,9 +89,9 @@ File `okuma.json`.
 
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
-| [ ] | `G31` | Thread pass along Z | OSP-P200L/P20L programming manual (3rd ed., 2007) (section for this entry not recorded) | **Open question:** that the taper `I` stays in force for the next pass blocks, as the entry says (gEdit refuses a multiply of X while it is in force). Read the chamfer `L` and the label and hover text. |
-| [ ] | `G32` | Face thread pass | OSP-P200L/P20L programming manual (3rd ed., 2007) (section for this entry not recorded) | Read the taper `K` (along Z), the chamfer `L`, the label and hover text. |
-| [ ] | `G33` | Thread pass along Z | OSP-P200L/P20L programming manual (3rd ed., 2007) (section for this entry not recorded) | **Open question:** that the taper `I` stays in force for the next pass blocks. Read the chamfer `L` and the label and hover text. |
+| [ ] | `G31` | Thread pass along Z | OSP-P200L/P20L programming manual (3rd ed., 2007) (section for this entry not recorded) | **Open question:** that the taper `I` stays in force for the next pass blocks, as the entry says (gEdit refuses a multiply of X while it is in force). Read the chamfer `L` and the label and hover text. **Changed 2026-12-28 (5h-03):** `F` must be above 0 (LG37-005-R4 p.235, alarm 2239); `L` may be 0 (p.236, alarm 2244) and is one lead when left out (LG33-019-R22 p.162). |
+| [ ] | `G32` | Face thread pass | OSP-P200L/P20L programming manual (3rd ed., 2007) (section for this entry not recorded) | Read the taper `K` (along Z), the chamfer `L`, the label and hover text. **Changed 2026-12-28 (5h-03):** as `G31` (LG33-019-R22 p.164). |
+| [ ] | `G33` | Thread pass along Z | OSP-P200L/P20L programming manual (3rd ed., 2007) (section for this entry not recorded) | **Open question:** that the taper `I` stays in force for the next pass blocks. Read the chamfer `L` and the label and hover text. **Changed 2026-12-28 (5h-03):** as `G31`. |
 | [ ] | `G102` | Contour arc with the C axis, clockwise | OSP-P200L/P20L programming manual (3rd ed., 2007) (section for this entry not recorded) | Read the arc radius `L` (a length in the plane), that the arc is the one under 180 degrees, the label and hover text. |
 | [ ] | `G103` | Contour arc with the C axis, counter-clockwise | OSP-P200L/P20L programming manual (3rd ed., 2007) (section for this entry not recorded) | As `G102`. |
 
@@ -274,9 +274,9 @@ File `okuma.json`.
 
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
-| [ ] | `G178` | Driven-tool synchronized tapping, forward | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** words `X Z C R I K F D J Q L` added and the description says how `F` is worked out. `D` as an angle is our reading; `LD` and `LK` are not in the entry. |
-| [ ] | `G179` | Driven-tool synchronized tapping, reverse | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** as `G178`. |
-| [ ] | `G183` | Driven-tool deep-hole drilling | LG33-019-R22 p.221-222, p.248-249 | **Changed in the control help round:** `L` is now the depth after which the drill comes right out, as a diameter value. Check it on the machine, also for a hole in the face. |
+| [ ] | `G178` | Driven-tool synchronized tapping, forward | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** words `X Z C R I K F D J Q L` added and the description says how `F` is worked out. `D` as an angle is our reading; `LD` and `LK` are not in the entry. **Changed 2026-12-28 (5h-03):** `L` may be 0 or left out: the tap goes to depth in one go (p.238). |
+| [ ] | `G179` | Driven-tool synchronized tapping, reverse | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** as `G178`. **Changed 2026-12-28 (5h-03):** as `G178`. |
+| [ ] | `G183` | Driven-tool deep-hole drilling | LG33-019-R22 p.221-222, p.248-249 | **Changed in the control help round:** `L` is now the depth after which the drill comes right out, as a diameter value. Check it on the machine, also for a hole in the face. **Changed 2026-12-28 (5h-03):** `D` (alarm 2421), `L` (2420) and `F` (2419) must be above 0 (LG37-005-R4 p.293-294); `E` may be 0. |
 | [ ] | `G190` | Driven-tool keyway cutting on the face or the side | LG33-019-R22 p.215-216, p.230-232 | **Changed in the control help round:** the label now says on the face or the side. It has no words yet. |
 | [ ] | `G298` | Driven-tool tapping, left-hand | LG33-019-R22 p.209-210, p.245-247 | Its words and flags as `G184`; only with `G94`; whether a setting makes it synchronized. |
 | [ ] | `M20` | Tailstock barrier off | LG33-019-R22 p.77, p.525 | That your machine has the tailstock barrier. |
@@ -296,6 +296,28 @@ File `okuma.json`.
 | [ ] | `M163` | Driven-tool speed override ignored | LG33-019-R22 p.80, p.528 | As `M162`. |
 | [ ] | `M164` | Feed hold and single block active again | LG33-019-R22 p.80, p.528 | Feed hold and single block. |
 | [ ] | `M165` | Feed hold and single block ignored | LG33-019-R22 p.80, p.528 | As `M164`. |
+
+### Okuma: limits of the cycle words, 2026-12-28 (15)
+
+File `okuma.json`. The hover text and Edit Cycle took 0 for words the control refuses at 0 (roadmap 5h-03). These now start at 0.0001, the smallest unit of the inch setting; a program in increments writes whole numbers, so every value the control takes passes. Where 0 has a meaning the label says it. The same change to `G31` to `G33`, `G85`, `G86`, `G178`, `G179` and `G183` is noted in their own rows.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G34` | Variable-lead thread, lead growing | LG33-019-R22 p.166-167; LG37-005-R4 p.235 | `F` must be above 0 (alarm 2239). `E` may be 0: the lead stays the same. |
+| [ ] | `G35` | Variable-lead thread, lead shrinking | LG33-019-R22 p.166-167; LG37-005-R4 p.235 | As `G34`. |
+| [ ] | `G71` | Multi-pass thread cycle along Z | LG33-019-R22 p.175-176; LG37-005-R4 p.285-287 | `D` (alarm 2393), `H` (2395) and `F` (2394) must be above 0. `U` may be 0: no finishing pass (2401). `L` may be 0; left out it is one lead. |
+| [ ] | `G72` | Multi-pass thread cycle on the face | LG33-019-R22 p.179-180; LG37-005-R4 p.285-287 | As `G71`, with `W` for `U`. |
+| [ ] | `G73` | Grooving cycle, infeed along X | LG33-019-R22 p.199-200, p.203; LG37-005-R4 p.285-287 | `D` (alarm 2393), `F` and `DA` (2394) and `L` (2399) must be above 0. `L` left out: the tool does not pull right out. `DA` left out: a machine setting. `E` may be 0. |
+| [ ] | `G74` | Face grooving or peck drilling | LG33-019-R22 p.202-203; LG37-005-R4 p.285-287 | As `G73`. |
+| [ ] | `G77` | Tapping cycle, right-hand | LG33-019-R22 p.205-208; LG37-005-R4 p.235 | `F` must be above 0 (alarm 2239, the general one for a feed of 0). |
+| [ ] | `G78` | Tapping cycle, left-hand | LG33-019-R22 p.205-208; LG37-005-R4 p.235 | As `G77`. |
+| [ ] | `G84` | New depth and feed within LAP roughing | LG33-019-R22 p.304; LG37-005-R4 p.279-280 | `DA`, `DB`, `FA` and `FB` must be above 0 (alarm 2377). This entry was marked before and had no row here: read its change points `XA`, `ZA`, `XB`, `ZB` too. |
+| [ ] | `G87` | LAP finishing | LG33-019-R22 p.306, p.310; LG37-005-R4 p.280 | `U` and `W` may be 0 or left out: no allowance (alarm 2380 refuses only a negative one). |
+| [ ] | `G88` | LAP continuous threading | LG33-019-R22 p.306, p.311; LG37-005-R4 p.279-280 | `D` (alarm 2376) and `H` (2378) must be above 0. `U` and `W` may be 0: no allowance. |
+| [ ] | `G181` | Driven-tool drilling | LG33-019-R22 p.219; LG37-005-R4 p.293 | `F` must be above 0 (alarm 2419). `E` may be 0. |
+| [ ] | `G182` | Driven-tool boring | LG33-019-R22 p.220; LG37-005-R4 p.293 | As `G181`. |
+| [ ] | `G184` | Driven-tool tapping | LG33-019-R22 p.222-223; LG37-005-R4 p.293 | As `G181`. |
+| [ ] | `G189` | Driven-tool reaming | LG33-019-R22 p.229; LG37-005-R4 p.293 | As `G181`. |
 
 ### Sinumerik: added in the control help round (16)
 
@@ -530,8 +552,8 @@ File `okuma.json`, 45 entries (18 below, 5 in [the v1.2.0 section](#added-in-the
 | [ ] | `G42` | Nose radius compensation, tool right | OSP-P200L/P20L programming manual (3rd ed., 2007), code table and section 15-1, p. P-331; OSP-P300 programming manual (6th/22nd ed.) G-code lists | Read what it sets in force, the label and hover text against your control. |
 | [ ] | `G75` | Chamfer at the end of a G01 move | OSP-P200L/P20L programming manual (3rd ed., 2007), code table and section 15-1, p. P-331; OSP-P300 programming manual (6th/22nd ed.) G-code lists | Read parameter names, order and units, the label and hover text against your control. **Changed in v1.2.0:** the chamfer size `L` is marked as a length in the plane. |
 | [ ] | `G76` | Corner round at the end of a G01 move | OSP-P200L/P20L programming manual (3rd ed., 2007), code table and section 15-1, p. P-331; OSP-P300 programming manual (6th/22nd ed.) G-code lists | Read parameter names, order and units, the label and hover text against your control. **Changed in v1.2.0:** the round radius `L` is marked as a length in the plane. |
-| [ ] | `G85` | LAP roughing | OSP-P200L/P20L programming manual (3rd ed., 2007), code table and section 15-1, p. P-331; OSP-P300 programming manual (6th/22nd ed.) G-code lists | **Open question:** That only `M85` is allowed in the block. Read parameter names, order and units, the label and hover text against your control. |
-| [ ] | `G86` | LAP copy roughing | OSP-P200L/P20L programming manual (3rd ed., 2007), code table and section 15-1, p. P-331; OSP-P300 programming manual (6th/22nd ed.) G-code lists | **Open question:** That only `M85` is allowed in the block. Read parameter names, order and units, the label and hover text against your control. |
+| [ ] | `G85` | LAP roughing | OSP-P200L/P20L programming manual (3rd ed., 2007), code table and section 15-1, p. P-331; OSP-P300 programming manual (6th/22nd ed.) G-code lists | **Open question:** That only `M85` is allowed in the block. Read parameter names, order and units, the label and hover text against your control. **Changed 2026-12-28 (5h-03):** `D` and `F` must be above 0 (LG33-019-R22 p.304, p.307; LG37-005-R4 p.279, alarm 2376); `U` and `W` may be 0: no allowance (p.306; alarm 2380). |
+| [ ] | `G86` | LAP copy roughing | OSP-P200L/P20L programming manual (3rd ed., 2007), code table and section 15-1, p. P-331; OSP-P300 programming manual (6th/22nd ed.) G-code lists | **Open question:** That only `M85` is allowed in the block. Read parameter names, order and units, the label and hover text against your control. **Changed 2026-12-28 (5h-03):** as `G85` (LG33-019-R22 p.309). |
 | [ ] | `G93` | Inverse-time feed | OSP-P200L/P20L programming manual (3rd ed., 2007), code table and section 15-1, p. P-331; OSP-P300 programming manual (6th/22nd ed.) G-code lists | **Open question:** The form of `F` under G93. Read what it sets in force, the label and hover text against your control. |
 | [ ] | `G119` | Compensation plane C-X-Z, for driven-tool milling on the side | OSP-P200L/P20L programming manual (3rd ed., 2007), section 6 (planes), pp. P-90 to P-95 | Read the label and hover text against your control. |
 | [ ] | `G132` | Contour arc on the side with the C axis, clockwise | Okuma MACTURN and special-functions manuals (home position and turret codes; section not recorded) | Read parameter names, order and units, what it sets in force, the label and hover text against your control. **Changed in v1.2.0:** the arc radius `L` is marked as a length in the plane. |
