@@ -1215,8 +1215,9 @@
       "group": "lengthComp",
       "modal": true,
       "sets": { "tcp": "off", "lengthComp": "off" },
+      "review": "pending",
       "label": "Cancel tool length offset",
-      "description": "Drops the active tool length offset. It also ends tool centre point control (G43.4, G43.5). It is part of the usual safe-start block."
+      "description": "Drops the active tool length offset. It also ends tool centre point control (G43.4, G43.5): there the tool moves by its length in this block, so write the height of the spindle nose beside it (G49 Z). It is part of the usual safe-start block."
     },
     {
       "code": "G45",
@@ -4637,16 +4638,17 @@
       "id": "tool-tip-rotary",
       "label": "Tool centre point control (G43.4, G49)",
       "group": "Coordinates",
-      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls with this option; the 0i-F Plus milling control does not have it. Before it, retract to the reference point and switch off the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no drilling cycle, no other work offset, no G28 and no G41 or G42. After G49 the length no longer counts, so keep the reference return right behind it.",
+      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls with this option; the 0i-F Plus milling control does not have it. Before it, retract to the reference point and switch off the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no drilling cycle, no other work offset, no G28 and no G41 or G42. From G49 on, Z is the spindle nose and no longer the tool tip: the height beside G49 has to be at least the clear height plus the tool length, or the tool goes down at rapid. Keep the reference return right behind it.",
       "machineType": "mill",
       "review": "pending",
-      "body": "{{N}}G0 G90 {{offset}} {{rot}}\n{{N}}X{{x}} Y{{y}}\n{{N}}G43.4 Z{{z}} H{{h}}\n{{N}}(5-AXIS MOVES, THEN RETRACT CLEAR OF THE PART)\n{{N}}G0 G90 Z{{z}}\n{{N}}{{rot}}\n{{N}}G49\n{{N}}G91 G28 Z0.\n{{N}}G90",
+      "body": "{{N}}G0 G90 {{offset}} {{rot}}\n{{N}}X{{x}} Y{{y}}\n{{N}}G43.4 Z{{z}} H{{h}}\n{{N}}(5-AXIS MOVES, THEN RETRACT CLEAR OF THE PART)\n{{N}}G0 G90 Z{{z}}\n{{N}}{{rot}}\n{{N}}G0 G90 G49 Z{{off}}\n{{N}}G91 G28 Z0.\n{{N}}G90",
       "params": [
         { "id": "rot", "label": "Rotary axes of the machine", "type": "choice", "help": "They stand at 0 when the control is switched on and off: on many machines the work offset turns with the table from there.", "required": true, "choices": [{ "label": "A and C", "value": "A0. C0." }, { "label": "B and C", "value": "B0. C0." }, { "label": "A and B", "value": "A0. B0." }], "default": "A0. C0." },
         { "id": "offset", "label": "Work offset", "type": "choice", "required": true, "choices": [{ "label": "G54", "value": "G54" }, { "label": "G55", "value": "G55" }, { "label": "G56", "value": "G56" }, { "label": "G57", "value": "G57" }, { "label": "G58", "value": "G58" }, { "label": "G59", "value": "G59" }], "default": "G54" },
         { "id": "x", "label": "Start position X", "type": "number", "required": true, "min": -99999.999, "max": 99999.999, "default": "0", "decimals": "min1" },
         { "id": "y", "label": "Start position Y", "type": "number", "required": true, "min": -99999.999, "max": 99999.999, "default": "0", "decimals": "min1" },
         { "id": "z", "label": "Clear height (Z)", "type": "number", "help": "The rotary axes turn back to 0 at this height, so nothing may stand in the way.", "required": true, "min": -99999.999, "max": 99999.999, "default": "100", "decimals": "min1" },
+        { "id": "off", "label": "Height of the spindle nose at the end (Z)", "type": "number", "help": "At least the clear height plus the length of the tool. With a lower value the tool goes down by the difference, at rapid.", "required": true, "min": -99999.999, "max": 99999.999, "default": "400", "decimals": "min1" },
         { "id": "h", "label": "Length offset number (H)", "type": "integer", "required": true, "min": 1, "max": 999, "default": 1, "digits": 2 }
       ]
     },

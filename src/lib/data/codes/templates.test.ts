@@ -719,9 +719,22 @@ describe('P3b fix NC: the content', () => {
     const t = templateOf('fanuc', 'tool-tip-rotary');
     expect(rendered(t, 'fanuc-gcode', { ...defaults(t), rot: 'B0. C0.', h: '7' }).split('\n')).toEqual([
       'N110 G0 G90 G54 B0. C0.', 'N120 X0. Y0.', 'N130 G43.4 Z100. H07', 'N140 (5-AXIS MOVES, THEN RETRACT CLEAR OF THE PART)',
-      'N150 G0 G90 Z100.', 'N160 B0. C0.', 'N170 G49', 'N180 G91 G28 Z0.', 'N190 G90',
+      'N150 G0 G90 Z100.', 'N160 B0. C0.', 'N170 G0 G90 G49 Z400.', 'N180 G91 G28 Z0.', 'N190 G90',
     ]);
+    // G49 alone brings the spindle nose down to the height of the tip, at rapid (B-64484EN p.800, p.790-791).
+    expect(t.body).not.toMatch(/G49(?! Z\{\{off\}\})/);
+    expect(validateTemplateValues(t, { ...defaults(t), off: '' }).off?.key).toBe('templates.value.required');
+    expect(Number(defaults(t).off)).toBeGreaterThan(Number(defaults(t).z) + 200);
     expect(validateTemplateValues(t, { ...defaults(t), h: '0' }).h?.key).toBe('templates.value.belowMin');
+  });
+
+  it('5h-06: tool tip control on Mazak goes to a safe height first, then G49 stands alone in its block', () => {
+    // G49 moves by the length of the tool along its axis (H749PB0026E p.582, p.597; F114 bit 1); with an axis word beside it: alarm 974.
+    for (const id of ['tool-tip-rotary', 'tool-tip-vector']) {
+      const t = templateOf('mazak', id);
+      expect(rendered(t, 'mazak', { ...defaults(t), off: '350' }).split('\n').slice(-2), id).toEqual(['N140 G0 G90 Z350.', 'N150 G49']);
+      expect(validateTemplateValues(t, { ...defaults(t), off: '' }).off?.key, id).toBe('templates.value.required');
+    }
   });
 
   it('5h-06: back boring always goes back to the start level and cannot go down on centre', () => {

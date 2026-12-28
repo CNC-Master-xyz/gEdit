@@ -703,6 +703,10 @@ Things to know before you use one of these:
 - The Fanuc *Tool centre point control*, *Look-ahead on and off*, *Mirror a contour* and *Contour on
   a cylinder* also leave a comment line where the machining goes, and they end what they start. Write
   the moves between the first and the last line.
+- **`G49` behind tool centre point control moves the tool by its length.** The Fanuc template therefore
+  writes the height of the spindle nose beside it (`G49 Z400.`): at least the clear height plus the length
+  of the tool. On a Mazak `G49` stands alone in its block, so the two templates *Tool tip point control*
+  go to a safe height first: at least one tool length above everything in the way.
 - The Fanuc *Back boring* works upwards: `Z` is above `R`. The tool goes down through the hole moved
   aside by `Q`, so check first in which direction your machine moves it.
 - The Fanuc *Set a tool offset* writes over the value in the control. `L10` and `L11` are the length,

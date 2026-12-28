@@ -6197,8 +6197,8 @@
       "review": "pending"
     },
     {
-      "body": "{{N}}G0 G90 {{offset}} {{rot}}\n{{N}}X{{x}} Y{{y}}\n{{N}}G43.4 Z{{z}} H{{h}}\n{{N}}(5-AXIS MOVES, THEN RETRACT CLEAR OF THE PART)\n{{N}}G0 G90 Z{{z}}\n{{N}}{{rot}}\n{{N}}G49\n{{N}}G91 G28 Z0.\n{{N}}G90",
-      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls with this option; the 0i-F Plus milling control does not have it. Before it, retract to the reference point and switch off the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no drilling cycle, no other work offset, no G28 and no G41 or G42. After G49 the length no longer counts, so keep the reference return right behind it.",
+      "body": "{{N}}G0 G90 {{offset}} {{rot}}\n{{N}}X{{x}} Y{{y}}\n{{N}}G43.4 Z{{z}} H{{h}}\n{{N}}(5-AXIS MOVES, THEN RETRACT CLEAR OF THE PART)\n{{N}}G0 G90 Z{{z}}\n{{N}}{{rot}}\n{{N}}G0 G90 G49 Z{{off}}\n{{N}}G91 G28 Z0.\n{{N}}G90",
+      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls with this option; the 0i-F Plus milling control does not have it. Before it, retract to the reference point and switch off the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no drilling cycle, no other work offset, no G28 and no G41 or G42. From G49 on, Z is the spindle nose and no longer the tool tip: the height beside G49 has to be at least the clear height plus the tool length, or the tool goes down at rapid. Keep the reference return right behind it.",
       "group": "Coordinates",
       "id": "tool-tip-rotary",
       "label": "Tool centre point control (G43.4, G49)",
@@ -6285,6 +6285,17 @@
           "help": "The rotary axes turn back to 0 at this height, so nothing may stand in the way.",
           "id": "z",
           "label": "Clear height (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "400",
+          "help": "At least the clear height plus the length of the tool. With a lower value the tool goes down by the difference, at rapid.",
+          "id": "off",
+          "label": "Height of the spindle nose at the end (Z)",
           "max": 99999.999,
           "min": -99999.999,
           "required": true,

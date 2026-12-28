@@ -6528,8 +6528,8 @@
       "review": "pending"
     },
     {
-      "body": "{{N}}G0 G90\n{{N}}G43.4 X{{x}} Y{{y}} Z{{z}} {{a}} {{b}} {{c}} {{h}}\n{{N}}(FIVE-AXIS MOVES)\n{{N}}G49",
-      "description": "Keeps the tool tip on the programmed path while the rotary axes move. Put the five-axis moves in place of the comment. Not under feed per turn (G95). Give the positions of the rotary axes your machine has. It has to start under G0 or G1, and G49 stands alone in its block. Function by option; not on Fusion 640M.",
+      "body": "{{N}}G0 G90\n{{N}}G43.4 X{{x}} Y{{y}} Z{{z}} {{a}} {{b}} {{c}} {{h}}\n{{N}}(FIVE-AXIS MOVES, THEN CLEAR OF THE PART)\n{{N}}G0 G90 Z{{off}}\n{{N}}G49",
+      "description": "Keeps the tool tip on the programmed path while the rotary axes move. Put the five-axis moves in place of the comment. Not under feed per turn (G95). Give the positions of the rotary axes your machine has. It has to start under G0 or G1, and G49 stands alone in its block. G49 moves the tool by its length along the tool axis (not with parameter F114 bit 1 at 1), so the tool goes to a safe height first; after it the length no longer counts. Function by option; not on Fusion 640M.",
       "group": "Coordinates",
       "id": "tool-tip-rotary",
       "label": "Tool tip point control by rotary axes (G43.4)",
@@ -6592,6 +6592,17 @@
           "max": 99999.999,
           "min": -99999.999,
           "prefix": "C",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "400",
+          "help": "Higher than anything in the way by at least the length of the tool: G49 can move the tool towards the workpiece by its length.",
+          "id": "off",
+          "label": "Safe height at the end (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
           "type": "number"
         },
         {
@@ -7038,8 +7049,8 @@
       "review": "pending"
     },
     {
-      "body": "{{N}}G0 G90\n{{N}}G43.5 X{{x}} Y{{y}} Z{{z}} I{{i}} J{{j}} K{{k}} {{h}}\n{{N}}(FIVE-AXIS MOVES)\n{{N}}G49",
-      "description": "Keeps the tool tip on the programmed path while the rotary axes move. Put the five-axis moves in place of the comment. Not under feed per turn (G95). I, J and K give the direction of the tool, and no rotary axis word may be written. The program has to be in the coordinates of the table (parameter F85 bit 2 at 0), or it stops with an alarm. It has to start under G0 or G1, and G49 stands alone in its block. Function by option; not on Fusion 640M.",
+      "body": "{{N}}G0 G90\n{{N}}G43.5 X{{x}} Y{{y}} Z{{z}} I{{i}} J{{j}} K{{k}} {{h}}\n{{N}}(FIVE-AXIS MOVES, THEN CLEAR OF THE PART)\n{{N}}G0 G90 Z{{off}}\n{{N}}G49",
+      "description": "Keeps the tool tip on the programmed path while the rotary axes move. Put the five-axis moves in place of the comment. Not under feed per turn (G95). I, J and K give the direction of the tool, and no rotary axis word may be written. The program has to be in the coordinates of the table (parameter F85 bit 2 at 0), or it stops with an alarm. It has to start under G0 or G1, and G49 stands alone in its block. G49 moves the tool by its length along the tool axis (not with parameter F114 bit 1 at 1), so the tool goes to a safe height first; after it the length no longer counts. Function by option; not on Fusion 640M.",
       "group": "Coordinates",
       "id": "tool-tip-vector",
       "label": "Tool tip point control by tool direction (G43.5)",
@@ -7100,6 +7111,17 @@
           "default": "1",
           "id": "k",
           "label": "Tool direction, Z part",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "400",
+          "help": "Higher than anything in the way by at least the length of the tool: G49 can move the tool towards the workpiece by its length.",
+          "id": "off",
+          "label": "Safe height at the end (Z)",
           "max": 99999.999,
           "min": -99999.999,
           "required": true,
