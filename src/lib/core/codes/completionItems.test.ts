@@ -537,6 +537,15 @@ describe('completion: a cycle written in two blocks', () => {
     expect(below(['(G71 U2. R.5)'], 'G71').insertText).toBe('G71');
   });
 
+  it('takes a first block that carries a feed, a speed or a tool for the first block', () => {
+    expect(below(['G71 U2. R.5 F.25'], 'G71').insertText).toBe('G71 P${1} Q${2}');
+    expect(below(['G72 W2. R.5 F.25 S180 T0101'], 'G72').insertText).toBe('G72 P${1} Q${2}');
+    // With P and Q, or the finishing allowance of the other axis, it is the second one; the lead of G76 too.
+    expect(below(['G71 P10 Q20 F.25'], 'G71').insertText).toBe('G71');
+    expect(below(['G71 U.4 W.1 F.25'], 'G71').insertText).toBe('G71');
+    expect(below(['G76 P1000 Q200 F1.5'], 'G76').insertText).toBe('G76');
+  });
+
   it('keeps every required word of a cycle of one block', () => {
     expect(below(['G71 U2. R.5'], 'G70').insertText).toBe('G70 P${1} Q${2}');
     expect(completionItems([entry('G83', fanuc)], { t })[0].insertText).toBe('G83 Z${1} R${2} Q${3} F${4}');

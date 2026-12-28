@@ -167,14 +167,25 @@ function styleOf(cp: CompiledProfile | undefined): SnippetStyle {
 }
 
 /**
+ * Whether `tokens` are the first block of the two-block cycle `entry`. A feed, a speed or a tool may stand in any
+ * block (`G71 U2. R.5 F.25`), so it does not make the block the second one, unless the second block cannot do
+ * without it (the lead `F` of `G76`).
+ */
+function isFirstBlock(entry: CodeEntry, tokens: readonly NcToken[], cp: CompiledProfile | undefined): boolean {
+  const { feed, spindle, tool } = cp?.profile.addresses ?? {};
+  const anywhere = new Set([feed, spindle, tool].filter((address) => !paramsOfBlock(entry, 2).some((p) => p.required && p.address === address)));
+  return cycleBlockOf(entry, [...addressesWritten(tokens)].filter((address) => !anywhere.has(address))) === 1;
+}
+
+/**
  * The required parameters of the block being written, and those of the cycle's other block. `block` is
  * null for a code of one block, and for a two-block cycle whose entry does not say which word is whose.
  */
-function requiredOf(entry: CodeEntry, above: CompletionOptions['above']): { here: CodeParam[]; other: CodeParam[]; block: CycleBlock | null } {
+function requiredOf(entry: CodeEntry, o: Pick<CompletionOptions, 'above' | 'profile'>): { here: CodeParam[]; other: CodeParam[]; block: CycleBlock | null } {
   const all = (entry.params ?? []).filter((param) => param.required);
   if (entry.blocks !== 2) return { here: all, other: [], block: null };
   if (!declaresBlocks(entry)) return { here: [], other: all, block: null };
-  const block = above && writesAsWord(above.tokens, entry, above.db) && cycleBlockOf(entry, addressesWritten(above.tokens)) === 1 ? 2 : 1;
+  const block = o.above && writesAsWord(o.above.tokens, entry, o.above.db) && isFirstBlock(entry, o.above.tokens, o.profile) ? 2 : 1;
   const here = paramsOfBlock(entry, block).filter((param) => param.required);
   return { here, other: all.filter((param) => !here.includes(param)), block };
 }
@@ -253,7 +264,7 @@ export function completionItems(entries: CodeEntry[], o: CompletionOptions = {})
   const snippets = o.snippets !== false;
   const style = styleOf(o.profile);
   return entries.map((entry, i) => {
-    const required = requiredOf(entry, o.above);
+    const required = requiredOf(entry, o);
     const snippet = snippets ? snippetFor(entry, required.here, style) : null;
     return {
       label: entry.code,
