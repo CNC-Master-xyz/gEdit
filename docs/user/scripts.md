@@ -1940,8 +1940,10 @@ second line, the tool would plunge beside the turned contour. Rotate and mirror 
 (`selection-start`). When the point comes from a rapid move of the same tool, the row names that line: start
 the selection there. Otherwise the first move of the selection has to write X and Y. A feed move up is
 allowed, and so is a plunge at a point the run leaves where it is (on the mirror line, in the centre of the
-rotation). A rapid move along Z (`G43 H2 Z50.`, `L Z+100 R0 FMAX`, `G91 G28 Z0.`) is never refused, so you can
-select one tool from its change to the next. Rapid moves below the part are not checked.
+rotation). A rapid move along Z (`G43 H2 Z50.`, `L Z+100 R0 FMAX`, `G91 G28 Z0.`) is no plunge when the
+first move in X or Y is at rapid too, so you can select one tool from its change to the next. When that move
+is at feed (`G0 Z-5.` / `G1 X50. F100.`), the tool would go down at the point above the selection and cut
+from there: that is refused, unless the rapid move goes up.
 
 **Behind a new zero point** (`G54` to `G59`, `G54.1 P2`, `G154 P3`, `G52`, Okuma `G15 H2`, Sinumerik `G505`,
 Klartext `CYCL DEF 247`) the last X and Y still count from the old one. Rotate needs both words of a move,

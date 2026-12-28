@@ -403,6 +403,8 @@ pub const ZERO_AGAIN: &str = "again behind another zero point: ";
 /// In front of the line that leaves the tool where the first block of a selection moves it along Z,
 /// in the detail of a `selection-start`: that point is not moved with the selection.
 pub const UNMOVED_POINT: &str = "along Z at the point of ";
+/// The same for a rapid move down, where the next move in the plane runs at feed.
+pub const RAPID_POINT: &str = "at rapid along Z at the point of ";
 
 /// The warning of a changed selection with a code outside it that gEdit does not know: nobody can
 /// say whether it is still in force there.
@@ -446,8 +448,12 @@ pub fn way_text(item: &Refusal) -> Option<String> {
                 }
             ))
         }
-        "selection-start" if detail.starts_with(UNMOVED_POINT) => {
-            let (from, advice) = match detail.strip_prefix(UNMOVED_POINT)? {
+        "selection-start" if detail.starts_with(UNMOVED_POINT) || detail.starts_with(RAPID_POINT) => {
+            let (cuts, goes_on, point) = match detail.strip_prefix(RAPID_POINT) {
+                Some(point) => ("goes down at rapid", "cut", point),
+                None => ("cuts along Z", "go", detail.strip_prefix(UNMOVED_POINT)?),
+            };
+            let (from, advice) = match point {
                 "" => (
                     "the lines above leave it",
                     "The first move of the selection has to write X and Y",
@@ -455,7 +461,7 @@ pub fn way_text(item: &Refusal) -> Option<String> {
                 line => (&*format!("{line} leaves it"), "Start the selection at that line"),
             };
             Some(format!(
-                "the selection has written no X and no Y yet, so the tool cuts along Z where {from}. That point is not moved with the selection, and the moves behind this one would go from there to the changed path. {advice}"
+                "the selection has written no X and no Y yet, so the tool {cuts} where {from}. That point is not moved with the selection, and the moves behind this one would {goes_on} from there to the changed path. {advice}"
             ))
         }
         "selection-start" => Some(format!(

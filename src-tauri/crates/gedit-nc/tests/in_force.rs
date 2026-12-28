@@ -3489,3 +3489,43 @@ fn a_move_along_z_of_an_unknown_kind_is_a_plunge() {
         leaves(MILL, name, &lines, Some((3, 5)), expected);
     }
 }
+
+/// At rapid down along Z and then at feed: the cut starts at the unturned point. Where the next
+/// move of the plane is at rapid, the tool has only gone to a height.
+#[test]
+fn a_rapid_move_down_in_front_of_a_cut_is_refused() {
+    let start = "G17 G90 G54 G0 X-20. Y5. Z50.";
+    let said = "the tool goes down at rapid where line 1 (G17 G90 G54 G0 X-20. Y5. Z50.) leaves it";
+    let cut = [start, "G0 Z-5.", "G1 X50. F100.", "G0 Z50.", "M30"];
+    let skipped = [start, "G0 Z5.", "/G0 X10. Y3.", "G1 X50. Y3. F100.", "M30"];
+    let klartext = [
+        "TOOL CALL 1 Z S3000",
+        "L X-20 Y+5 Z+50 R0 FMAX",
+        "L Z-5 R0 FMAX",
+        "L X+50 F100",
+        "M30",
+    ];
+    let zero = [start, "G55", "G0 Z-5.", "G1 X50. Y3. F100.", "M30"];
+    for name in ["mirror", "rotate"] {
+        let expected = (2, "selection-start", said);
+        leaves(MILL, name, &cut, Some((2, 4)), expected);
+        leaves(MILL, name, &skipped, Some((2, 4)), expected);
+        let expected = (
+            3,
+            "selection-start",
+            "the tool goes down at rapid where line 2",
+        );
+        leaves(KLARTEXT, name, &klartext, Some((3, 4)), expected);
+        let expected = (3, "position-unknown", "line 2 (G55) sets the zero point");
+        leaves(MILL, name, &zero, None, expected);
+        for (first, next) in [
+            ("G0 Z5.", "X50. Y3."),
+            ("G0 Z80.", "G1 X50. Y3. F100."),
+            ("G0 Z5.", "G81 X50. Y3. Z-5. R2. F100."),
+        ] {
+            let lines = [start, first, next, "G80", "M30"];
+            let answer = run(MILL, name, &lines, Some((2, 4)));
+            assert_eq!(answer.changed.len(), 1, "{next}: {:?}", answer.findings);
+        }
+    }
+}

@@ -1806,6 +1806,9 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     z_high: Option<Decimal>,
     /// The zero point has changed since a block has surely written Z.
     z_old_zero: bool,
+    /// The same for a rapid move down along Z, until the first move of the plane says whether it
+    /// cuts from that point.
+    dive: Option<(i64, &'static str, String)>,
     /// A block behind the plunge moves the plane, and takes an axis from the point of the plunge.
     plunge_goes_on: Option<bool>,
     /// The block above the selection that set or shifted the coordinate system, and its line.
@@ -1895,6 +1898,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             plane_above: None,
             behind: None,
             plunge: None,
+            dive: None,
             z_high: None,
             z_old_zero: false,
             plunge_goes_on: None,
@@ -2333,6 +2337,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let detail = format!("{}{}", geom::OTHER_WAY, self.elsewhere_from);
         if open && self.plunges(step, roles) {
             self.note_plunge(step, "selection-start", detail);
+        } else if open && self.dives(step, roles) {
+            self.note_dive(step, "selection-start", detail);
         } else if open && (arc || increment || without) {
             block.refuse("selection-start", written, &detail);
         }
@@ -2634,6 +2640,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         self.loose |= self.tracker.joins.contains(&step.line)
             || (index == 0 && PLANE.iter().any(|axis| self.elsewhere.contains(*axis)));
+        self.follow_dive(step, &roles);
         self.follow_plunge(step, &roles);
         self.judge_zero(step, &roles, &mut block, &written);
         let mut moving = false;
@@ -2911,11 +2918,16 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if moved.is_empty() {
             return Ok(moving);
         }
+        let start = self.plane_above.as_ref().and_then(|above| above.start());
+        let start = start.unwrap_or_default();
         if self.plunges(step, roles) {
-            let start = self.plane_above.as_ref().and_then(|above| above.start());
-            let detail = format!("{}{}", geom::UNMOVED_POINT, start.unwrap_or_default());
+            let detail = format!("{}{start}", geom::UNMOVED_POINT);
             self.note_plunge(step, "selection-start", detail);
             return Ok(true);
+        }
+        if self.dives(step, roles) {
+            let detail = format!("{}{start}", geom::RAPID_POINT);
+            self.note_dive(step, "selection-start", detail);
         }
         let increments: Vec<&WordRole> = roles
             .iter()
@@ -3039,9 +3051,19 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             return !count.is_some_and(|count| count.is_zero());
         }
         // At rapid the tool goes to a height, not into the part.
-        if !geom::cuts(step, &self.tracker) {
-            return false;
-        }
+        geom::cuts(step, &self.tracker) && self.goes_down(step)
+    }
+
+    /// The block takes the tool down along Z at rapid, at the point of the plane where it stands.
+    fn dives(&self, step: &Step<'a>, roles: &[WordRole<'a>]) -> bool {
+        !self.lathe_z
+            && !self.plane_move(step, roles)
+            && !geom::cuts(step, &self.tracker)
+            && self.goes_down(step)
+    }
+
+    /// The block moves Z, and not surely up.
+    fn goes_down(&self, step: &Step<'a>) -> bool {
         let at = |positions| path::position(positions, "Z");
         let up = at(&step.before)
             .zip(at(&step.after))
@@ -3198,8 +3220,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         let moves = self.plane_move(step, roles);
         let cuts = self.plunges(step, roles);
+        let dives = self.dives(step, roles);
         self.judge_zero_again(step, block, written);
-        if !moves && !cuts {
+        if !moves && !cuts && !dives {
             return;
         }
         let starts = step.arc.is_some() || arc_event(step);
@@ -3235,8 +3258,10 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let detail = format!("{}{}|{}", geom::OLD_ZERO, line, axes.join(" and "));
         if moves {
             block.refuse("position-unknown", written, &detail);
-        } else {
+        } else if cuts {
             self.note_plunge(step, "position-unknown", detail);
+        } else {
+            self.note_dive(step, "position-unknown", detail);
         }
     }
 
@@ -3273,6 +3298,27 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
     /// its refusal.
     fn note_plunge(&mut self, step: &Step<'a>, reason: &'static str, detail: String) {
         self.plunge.get_or_insert((step.line, reason, detail));
+    }
+
+    /// Keeps the first rapid move down at such a point.
+    fn note_dive(&mut self, step: &Step<'a>, reason: &'static str, detail: String) {
+        self.dive.get_or_insert((step.line, reason, detail));
+    }
+
+    /// Behind a rapid move down the first move of the plane says whether the tool went to a height or
+    /// to a cut that starts from the unmoved point. A cycle goes to its hole at rapid.
+    fn follow_dive(&mut self, step: &Step<'a>, roles: &[WordRole<'a>]) {
+        let plane = |(axis, _): &(String, usize)| PLANE.contains(&axis.as_str());
+        let away = step.kind == "machine" && step.moves.iter().any(plane);
+        if self.dive.is_none() || !(away || self.plane_move(step, roles)) {
+            return;
+        }
+        let cycle = step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty());
+        if !away && !cycle && geom::cuts(step, &self.tracker) {
+            self.plunge = self.plunge.take().or_else(|| self.dive.take());
+        } else if !geom::may_not_run(step) {
+            self.dive = None;
+        }
     }
 
     /// Beside a changed path that point would be wrong.
