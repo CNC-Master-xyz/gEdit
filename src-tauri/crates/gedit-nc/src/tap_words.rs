@@ -32,6 +32,7 @@ use crate::run::{self, Program};
 use crate::spindles;
 use crate::tap_search::{self, Effect, Pass, Search, Slot, Tap, Wanted, SLOTS};
 use crate::thread_words::{self, Unsettled};
+use crate::unread;
 use crate::ways::{self, AfterMoves, Ways, WaysReader};
 
 /// Klartext words that are a feed and name its unit.
@@ -309,9 +310,27 @@ fn feed_address(profile: &Json) -> String {
 
 // -- the taps -------------------------------------------------------------------------
 
+/// Whether a block of this control can set a variable beside other words (`#1=5 S2000`). On the
+/// Heidenhain controls `Q200=2` is a value of the cycle the block defines, and what stands behind it is
+/// read.
+pub fn sets_variables(profile: &Json) -> bool {
+    let grammar = profile.get("grammar").as_str();
+    !matches!(grammar, Some("klartext" | "heidenhain-iso"))
+}
+
+/// The places of the words behind a variable that the line sets, which no command changes: whether the
+/// control reads them is not known ([`unread::behind_assignment`]). `sets` is [`sets_variables`].
+pub fn behind_variable(sets: bool, tokens: &[Token]) -> Vec<usize> {
+    match sets {
+        true => unread::behind_assignment(tokens),
+        false => Vec::new(),
+    }
+}
+
 /// From which character on the words of a line may not run: behind a skip mark, at the start of the
 /// block or inside it (`X10. /S500`), or behind an `IF`. The `/` of a division (`X=R1/2 S500`) is no
-/// mark.
+/// mark. Behind a variable that the line sets (`#1=5 G80 S500`) it is the same: whether the control
+/// reads the rest of the block is not known.
 fn may_not_run_from(profile: &Json, tokens: &[Token]) -> Option<usize> {
     let leads = |token: &Token| match token.kind {
         Kind::Skip => true,
@@ -320,7 +339,9 @@ fn may_not_run_from(profile: &Json, tokens: &[Token]) -> Option<usize> {
     };
     let lead = tokens.iter().position(leads);
     let mark = mid_skip::slash(tokens).filter(|_| mid_skip::possible(profile));
-    let from = lead.into_iter().chain(mark).min()?;
+    let behind = behind_variable(sets_variables(profile), tokens);
+    let behind = behind.first().copied();
+    let from = lead.into_iter().chain(mark).chain(behind).min()?;
     Some(tokens[from].start)
 }
 

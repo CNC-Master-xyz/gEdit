@@ -514,6 +514,12 @@ On an Okuma machining centre an `S` from `G297` to `G296` is a position of the s
 left as written and reported, the Tool list keeps it out of the speed range, and Program checks
 does not compare it with the top speed.
 
+**A speed behind a variable that the same block sets** (`#1=5 S2000`, `V1=5 S2000`, `R1=5 S2000`) is
+left as written, with a warning: no manual says that the control reads both in one block. The speed
+above it may then still be in force, so a tap below keeps both. Scale Feed Rates does the same with a
+feed (`#1=5 F300`), and the Tool List names the word instead of listing it. A variable that the
+block only reads (`X#1 S2000`) changes nothing.
+
 **Cycles written as calls** carry their speeds as arguments (the tapping speed of
 `CYCLE84(…)`); they are listed and left as they are.
 

@@ -552,3 +552,32 @@ fn the_angle_beside_m19_is_no_speed_however_it_is_written() {
         assert_eq!(written[2], "S250 M2=19", "{profile}");
     }
 }
+
+/// `#1=5 S2000`: whether the control reads a word behind a variable of the same block is not known
+/// (5d-68), so the list names it and does not count it. In front of the variable it is listed.
+#[test]
+fn a_rate_behind_a_variable_of_the_block_is_named() {
+    for (profile, set) in [("fanuc-gcode", "#1=5"), ("sinumerik", "R1=5")] {
+        let lines = |rates: String| {
+            let block = ["T1 M6", "G94 S500 M3", &rates, "G1 X1 F100", "X2", "M30"];
+            block.map(String::from).to_vec()
+        };
+        let listed = |answer: &Json| {
+            let row = &answer.get("rows").items()[0];
+            ["feed", "speed"].map(|key| {
+                let text = row.get(key).as_str().unwrap_or("");
+                text.split(' ').next().unwrap_or("").to_string()
+            })
+        };
+        let behind = answer("tool_list", profile, &lines(format!("{set} S2000 F300")));
+        assert_eq!(listed(&behind), ["100", "500"], "{profile}");
+        let said = behind.dump();
+        for word in ["S2000", "F300"] {
+            let text = format!("{word} stands behind a variable that its block sets");
+            assert!(said.contains(&text), "{profile}: {said}");
+        }
+        let front = answer("tool_list", profile, &lines(format!("S2000 F300 {set}")));
+        assert_eq!(listed(&front), ["100-300", "500-2000"], "{profile}");
+        assert!(front.get("findings").items().is_empty(), "{profile}");
+    }
+}

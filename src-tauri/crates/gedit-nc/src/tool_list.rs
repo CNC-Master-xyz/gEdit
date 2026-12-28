@@ -20,6 +20,7 @@ use crate::modal::{self, py_str, FeedModeTracker};
 use crate::re::{Match, Regex};
 use crate::run::{self, Finding, Group, IsoLines};
 use crate::script::{self, Outcome};
+use crate::tap_words;
 use crate::unread;
 use crate::unseen::Unseen;
 use crate::word_marks::{set_spindle_word, stored_feed, stored_feed_max, Angle};
@@ -147,6 +148,8 @@ pub struct Spec {
     unread_axes: Option<HashSet<String>>,
     /// `syntax.blockStartWords`, as [`unread::leaves_words`] reads it.
     leaves_words: bool,
+    /// [`tap_words::sets_variables`].
+    variables: bool,
     /// For [`unread::swallowed_words`].
     names: Option<unread::Names>,
     feed_speed: bool,
@@ -267,6 +270,7 @@ impl Spec {
             unread_axes: unread::axes_of(&cp.profile)
                 .filter(|_| cp.profile.get("syntax").get("statements").is_null()),
             leaves_words: unread::leaves_words(&cp.profile),
+            variables: tap_words::sets_variables(&cp.profile),
             names: unread::Names::of(cp),
             feed_speed: !params.get("feedSpeed").is_false(),
             angular,
@@ -2189,6 +2193,7 @@ fn collect(
         }
     }
 
+    let behind = tap_words::behind_variable(spec.variables, tokens);
     for (place, token) in tokens.iter().enumerate() {
         let address = match token.address.as_deref() {
             Some(address) if token.kind == Kind::Word => address,
@@ -2219,6 +2224,17 @@ fn collect(
             other_spindle_word(token, spec)
         };
         let text = || token.value_text.clone().unwrap_or_default();
+        let is_feed = address == spec.feed_address || PER_TOOTH_ADDRESSES.contains(&address);
+        let named_otherwise = match is_feed {
+            true => pitch_reason.is_some(),
+            false => limit_code.is_some() || angle.is_some(),
+        };
+        let listed = is_feed || other.is_some() || main || address == spec.spindle_address;
+        if listed && behind.contains(&place) && numeric(token).is_some() && !named_otherwise {
+            // `#1=5 S2000`: whether the control reads the word is not known (5b-85).
+            row.skip(&format!("behind:{}", strip(&token.text)), line);
+            continue;
+        }
         if let Some(other) = other {
             // T116: a driven tool's `SB=2000`, a spindle named by its number.
             let value = match numeric(token) {
@@ -2244,7 +2260,6 @@ fn collect(
             // `LIMS[2]=1800`: a clamp of another spindle is no tool's speed (F1).
             continue;
         }
-        let is_feed = address == spec.feed_address || PER_TOOTH_ADDRESSES.contains(&address);
         let value = match numeric(token) {
             Some(value) => value,
             None => {
@@ -2691,6 +2706,11 @@ fn findings_of(row: &Row, spec: &Spec) -> Vec<Finding> {
             )
         } else if let Some(word) = reason.strip_prefix("unread:") {
             format!("{word} stands in a block with text gEdit does not read")
+        } else if let Some(word) = reason.strip_prefix("behind:") {
+            format!(
+                "{word} stands behind a variable that its block sets, and gEdit does not know \
+                 whether the control reads both"
+            )
         } else if reason == "css" {
             format!(
                 "the S of {} is a surface speed in {}, not a spindle speed",

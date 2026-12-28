@@ -2026,6 +2026,7 @@ fn walk(
 ) -> Result<(String, Counts, Findings), String> {
     let leaves_words = unread::leaves_words(&cp.profile);
     let names = unread::Names::of(cp);
+    let variables = tap_words::sets_variables(&cp.profile);
     let input = &program.input;
     let base_line = program.number(input.start);
     let primed = fragment && input.start > 0;
@@ -2149,6 +2150,7 @@ fn walk(
                 counts.unread += 1;
                 findings.add(number, "warning", unread::left_text(word));
             }
+            let behind = tap_words::behind_variable(variables, tokens);
             for (place, token) in tokens.iter().enumerate() {
                 if other_feed_word(token, params, &tracker, &flags.entries) {
                     report_other_feed(token, number, findings, counts);
@@ -2209,13 +2211,14 @@ fn walk(
                     report_carried(token, carried, "is", number, findings, counts);
                     continue;
                 }
+                let behind = behind.contains(&place);
                 let place = (index, token.start);
                 let mark = taps.marks.get(&place);
                 let iso = program.iso.as_ref();
                 let iso = iso.filter(|_| taps.at_iso.contains(&place) && token.value.is_some());
                 // A feed that stays as written for another reason (the option for its feed mode is
                 // off, it is a lead of its own) is listed with that reason.
-                let scaled = (mark.is_some() || iso.is_some()) && {
+                let scaled = (mark.is_some() || iso.is_some() || behind) && {
                     let mut findings = Findings::new(MAX_FINDINGS);
                     let (findings, counts) = (&mut findings, &mut Counts::default());
                     let reading = &mut reading.clone();
@@ -2234,6 +2237,11 @@ fn walk(
                     }
                     (None, Some(iso)) if scaled => {
                         report_before_iso(token, iso, number, findings, counts);
+                        continue;
+                    }
+                    (None, None) if scaled => {
+                        counts.unread += 1;
+                        findings.add(number, "warning", unread::behind_text(strip(&token.text)));
                         continue;
                     }
                     _ => {}

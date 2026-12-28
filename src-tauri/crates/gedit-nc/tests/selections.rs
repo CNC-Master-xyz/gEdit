@@ -6475,3 +6475,154 @@ fn a_division_is_no_skip_mark_and_a_mark_in_the_middle_of_a_block_is_one() {
         ),
     ]);
 }
+
+/// A word behind a variable that the same block sets (`#1=5 S2000`): no manual says that a control
+/// reads both in one block (5d-68). The scale commands leave it and say so, and the value above it
+/// can still be in force at a tap. Before, the word was scaled, and it ended the value above.
+#[test]
+fn a_speed_or_a_feed_behind_a_variable_of_the_block_is_left() {
+    const CAN: &str = "can be the speed in force when the tapping block on line";
+    const BEHIND: &str = "is left as written: it stands behind a variable that this block sets";
+    for (entry, set, tap, end) in [
+        (
+            "fanuc-gcode/defaults",
+            "#1=5",
+            "G84 X0. Z-10. R2. F625.",
+            "G80",
+        ),
+        (
+            "fanuc-lathe/defaults",
+            "#1=5",
+            "G84 X0. Z-10. R2. F625.",
+            "G80",
+        ),
+        ("haas/defaults", "#1=5", "G84 X0. Z-10. R2. F625.", "G80"),
+        ("mazak/defaults", "#1=5", "G84 X0. Z-10. R2. F625.", "G80"),
+        ("sinumerik/defaults", "R1=5", "G63 Z-10 F100", "G1 X1"),
+        ("okuma-osp/defaults", "V1=5", "G77 X0 Z-10 K2 F1", "G80"),
+    ] {
+        for skip in ["", "/"] {
+            let speed = format!("{skip}{set} S2000");
+            let program = lines_of(&["S500 M3", &speed, tap, end, "S700", "G1 X2", "M30"]);
+            let answer = run(SPEED, &dialect(entry), &half(), &program, None);
+            let (lines, message, found) = answer.unwrap();
+            let what = format!("{entry} {speed}: {message} {found:?}");
+            assert_eq!(lines[0], program[0], "{what}");
+            assert_eq!(lines[1], program[1], "{what}");
+            assert_eq!(lines[4], "S350", "{what}");
+            let on = |at: i64, text: &str| {
+                let mut said = found.iter().filter(|(line, _)| *line == at);
+                assert!(
+                    said.next().is_some_and(|(_, said)| said.contains(text)),
+                    "{what}"
+                );
+                assert!(said.next().is_none(), "{what}");
+            };
+            on(1, CAN);
+            on(2, BEHIND);
+
+            let feed = format!("{skip}{set} F300");
+            let program = lines_of(&["S500 M3", "G1 X1 F200", &feed, "X2", "X3 F400", "M30"]);
+            let answer = run(FEED, &dialect(entry), &half(), &program, None);
+            let (lines, message, found) = answer.unwrap();
+            let what = format!("{entry} {feed}: {message} {found:?}");
+            assert_eq!(lines[1], "G1 X1 F100", "{what}");
+            assert_eq!(lines[2], program[2], "{what}");
+            assert_eq!(lines[4], "X3 F200", "{what}");
+            let said: Vec<_> = found.iter().filter(|(line, _)| *line == 3).collect();
+            assert_eq!(said.len(), 1, "{what}");
+            assert!(said[0].1.contains(BEHIND), "{what}");
+        }
+    }
+    // The end of a tap behind the variable: the tap may go on.
+    let program = [
+        "S500 M3",
+        "G84 X0. Z-10. R2. F625.",
+        "#1=5 G80",
+        "S600",
+        "X10.",
+        "M30",
+    ];
+    let answer = run(
+        SPEED,
+        &dialect("fanuc-gcode/defaults"),
+        &half(),
+        &lines_of(&program),
+        None,
+    );
+    let (lines, _, found) = answer.unwrap();
+    assert_eq!(lines, lines_of(&program), "{found:?}");
+    // The feed above it at a tap without one.
+    let program = ["G1 X1 F400", "R1=5 F500", "G63 Z-10", "M30"];
+    let answer = run(
+        FEED,
+        &dialect("sinumerik/defaults"),
+        &half(),
+        &lines_of(&program),
+        None,
+    );
+    let (lines, _, found) = answer.unwrap();
+    assert_eq!(lines, lines_of(&program), "{found:?}");
+    assert!(
+        found
+            .iter()
+            .any(|(line, said)| *line == 1 && said.contains("G63")),
+        "{found:?}"
+    );
+    assert!(
+        found
+            .iter()
+            .any(|(line, said)| *line == 2 && said.contains("G63")),
+        "{found:?}"
+    );
+}
+
+/// What sets no variable of its own is changed as before: a word in front of the variable, a variable
+/// as the value of a word, and the words of a Heidenhain cycle (5d-68).
+#[test]
+fn a_word_beside_a_variable_that_the_block_only_reads_is_changed() {
+    for (entry, command, line, want) in [
+        ("fanuc-gcode/defaults", SPEED, "S2000 #1=5", "S1000 #1=5"),
+        (
+            "fanuc-gcode/defaults",
+            SPEED,
+            "G1 X#1 S2000",
+            "G1 X#1 S1000",
+        ),
+        (
+            "sinumerik/defaults",
+            SPEED,
+            "G1 X=R1 S2000",
+            "G1 X=R1 S1000",
+        ),
+        ("sinumerik/defaults", FEED, "G1 X=R1 F300", "G1 X=R1 F150"),
+        (
+            "sinumerik/defaults",
+            SPEED,
+            "IF R1==5 S2000",
+            "IF R1==5 S1000",
+        ),
+        (
+            "okuma-osp/defaults",
+            SPEED,
+            "G1 X=V1 S2000",
+            "G1 X=V1 S1000",
+        ),
+        (
+            "heidenhain-klartext/defaults",
+            FEED,
+            "CYCL DEF 200 Q200=2 Q201=-20 F300",
+            "CYCL DEF 200 Q200=2 Q201=-20 F150",
+        ),
+        (
+            "heidenhain-iso/defaults",
+            SPEED,
+            "N10 G01 X+Q1 S2000 *",
+            "N10 G01 X+Q1 S1000 *",
+        ),
+    ] {
+        let answer = run(command, &dialect(entry), &half(), &lines_of(&[line]), None);
+        let (lines, message, found) = answer.unwrap();
+        assert_eq!(lines, [want], "{entry}: {message} {found:?}");
+    }
+}

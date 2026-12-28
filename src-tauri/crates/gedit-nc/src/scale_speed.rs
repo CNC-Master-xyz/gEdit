@@ -1543,6 +1543,7 @@ fn walk(
     params.use_codes(codes);
     let leaves_words = unread::leaves_words(&cp.profile);
     let names = unread::Names::of(cp);
+    let variables = tap_words::sets_variables(&cp.profile);
     let input = &program.input;
     let base_line = program.number(input.start);
     let primed = fragment && input.start > 0;
@@ -1721,6 +1722,7 @@ fn walk(
                 counts.unread += 1;
                 findings.add(number, "warning", unread::left_text(word));
             }
+            let behind = tap_words::behind_variable(variables, tokens);
             for word in speed_words(tokens, params) {
                 // A dialect that is read in part: an `S` in text gEdit does not read, in a formula
                 // or behind the code of a cycle may be a piece of a name. It is left and said; a
@@ -1798,6 +1800,13 @@ fn walk(
                         );
                         continue;
                     }
+                }
+                if behind.contains(&word.value) {
+                    // The speed above it goes on for what stands below: the control may not read
+                    // this one.
+                    counts.unread += 1;
+                    findings.add(number, "warning", unread::behind_text(&word.name));
+                    continue;
                 }
                 if !selected {
                     // Nothing is changed here. A speed written here is the one in force from
