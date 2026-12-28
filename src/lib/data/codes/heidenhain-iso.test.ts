@@ -43,8 +43,11 @@ const codesWith = (predicate: (e: CodeEntry) => boolean): string[] => db.codes.f
 const sorted = (codes: string[]): string[] => [...codes].sort();
 const RAW = raw.codes as unknown as Record<string, unknown>[];
 
-/** Same number in both formats (640z: every heading prints "Zyklus n, DIN/ISO: Gn"). */
-const SAME = [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 220, 221, 224, 225, 232, 233, 240, 241, 247, 251, 252, 253, 254, 256, 257, 258, 262, 263, 264, 265, 267,
+/**
+ * Same number in both formats (640z: every heading prints "Zyklus n, DIN/ISO: Gn"). 230 and 231 are
+ * the older face milling of the iTNC 530 (670388-12 p. 263-268).
+ */
+const SAME = [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 220, 221, 224, 225, 230, 231, 232, 233, 240, 241, 247, 251, 252, 253, 254, 256, 257, 258, 262, 263, 264, 265, 267,
   // 5h-31: the contour, gear and interpolation turning cycles (640z 298-324, 376-388, 406-420).
   271, 272, 273, 274, 275, 276, 285, 286, 287, 291, 292,
   // 5h-33: the turning cycles, which the Klartext file has from here (640z 440-571).
@@ -58,7 +61,7 @@ const DERIVED: [string, string][] = [...SAME.map((n): [string, string] => [`G${n
 /** The cycles whose words were written by hand from a manual page. */
 const BY_HAND = [
   'G55', 'G56', 'G57', 'G58', 'G59', 'G60', 'G74', 'G75', 'G76', 'G77', 'G78', 'G83', 'G84', 'G85', 'G86', 'G39', 'G37', 'G62',
-  'G127', 'G128', 'G129', 'G139', 'G210', 'G211', 'G212', 'G213', 'G214', 'G215', 'G230', 'G231', 'G270',
+  'G127', 'G128', 'G129', 'G139', 'G210', 'G211', 'G212', 'G213', 'G214', 'G215', 'G270',
   // 5h-06: setting up the turning (640z p.446-466), dressing and grinding (640z p.585-603), G238 and G239 (640z p.422-425).
   'G238', 'G239', 'G800', 'G892',
   'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',

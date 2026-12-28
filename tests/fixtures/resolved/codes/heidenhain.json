@@ -4268,6 +4268,198 @@
       }
     },
     {
+      "code": "CYCL DEF 30",
+      "description": "Machines the points or the contour of another program, in several infeeds. It is written as numbered sub-blocks: 30.1 the file, 30.2 the lowest and 30.3 the highest X, Y and Z of the area to be milled, 30.4 the safety clearance, 30.5 the infeed and the plunging feed, 30.6 the milling feed and up to two M functions. The tool goes at rapid over the highest point first and then to the lowest X and Y. The positions of 30.2 and 30.3 are the area and no move of the tool, so gEdit does not shift or turn them. It runs at the next CYCL CALL, M99 or M89. For an iTNC 530, not for a TNC 640.",
+      "group": "cycle",
+      "label": "Run 3-D data",
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
+    },
+    {
+      "code": "CYCL DEF 230",
+      "description": "Mills a flat face line by line in one depth, from the start point Q225, Q226, Q227. It positions itself: from where the tool stands first in the plane and then down, at rapid, so the tool has to stand clear before the call. The start point is a position of its own, so gEdit does not shift or turn it. It runs at the next CYCL CALL, M99 or M89. For an iTNC 530; a TNC 640 has cycles 232 and 233 instead.",
+      "group": "cycle",
+      "label": "Multipass milling of a flat face",
+      "params": [
+        {
+          "address": "Q225",
+          "label": "Start point on the main axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "Q226",
+          "label": "Start point on the second axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "Q227",
+          "label": "Level in the tool axis the face is milled at, as an absolute position",
+          "position": "tool-axis",
+          "required": true
+        },
+        {
+          "address": "Q218",
+          "label": "Length of the face in the main axis",
+          "lengthAlong": "plane",
+          "position": "none",
+          "required": true
+        },
+        {
+          "address": "Q219",
+          "label": "Length of the face in the secondary axis",
+          "lengthAlong": "plane",
+          "position": "none",
+          "required": true
+        },
+        {
+          "address": "Q240",
+          "label": "Number of lines",
+          "min": 0,
+          "position": "none",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "Q206",
+          "label": "Plunging feed",
+          "min": 0,
+          "position": "none",
+          "required": true,
+          "unit": "feed"
+        },
+        {
+          "address": "Q207",
+          "label": "Milling feed",
+          "min": 0,
+          "position": "none",
+          "required": true,
+          "unit": "feed"
+        },
+        {
+          "address": "Q209",
+          "label": "Feed when moving to the next line",
+          "min": 0,
+          "position": "none",
+          "required": true,
+          "unit": "feed"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "position": "none",
+          "required": true
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
+    },
+    {
+      "code": "CYCL DEF 231",
+      "description": "Mills a surface between four corner points line by line; the points need not lie in one plane. Every cut goes from point 1 towards point 2, and the lines go on towards points 3 and 4. It positions itself: the tool goes from where it stands to point 1 on a straight line in all three axes, so it has to stand clear before the call. The points are positions of their own, so gEdit does not shift or turn them. It runs at the next CYCL CALL, M99 or M89. For an iTNC 530, not for a TNC 640.",
+      "group": "cycle",
+      "label": "Ruled surface",
+      "params": [
+        {
+          "address": "Q225",
+          "label": "Start point on the main axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "Q226",
+          "label": "Start point on the second axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "Q227",
+          "label": "Start point in the tool axis, as an absolute position",
+          "position": "tool-axis",
+          "required": true
+        },
+        {
+          "address": "Q228",
+          "label": "Second point on the main axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "Q229",
+          "label": "Second point on the second axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "Q230",
+          "label": "Second point in the tool axis, as an absolute position",
+          "position": "tool-axis",
+          "required": true
+        },
+        {
+          "address": "Q231",
+          "label": "Third point on the main axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "Q232",
+          "label": "Third point on the second axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "Q233",
+          "label": "Third point in the tool axis, as an absolute position",
+          "position": "tool-axis",
+          "required": true
+        },
+        {
+          "address": "Q234",
+          "label": "Fourth point on the main axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "Q235",
+          "label": "Fourth point on the second axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "Q236",
+          "label": "Fourth point in the tool axis, as an absolute position",
+          "position": "tool-axis",
+          "required": true
+        },
+        {
+          "address": "Q240",
+          "label": "Number of lines",
+          "min": 0,
+          "position": "none",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "Q207",
+          "label": "Milling feed",
+          "min": 0,
+          "position": "none",
+          "required": true,
+          "unit": "feed"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
+    },
+    {
       "code": "CYCL DEF 225",
       "description": "Engraves a text on a straight line or on an arc. The text stands in quotes in QS500. A % or a \\ in it starts a special function (such as %time for the date) and is written twice to be engraved itself. Q367 and Q574 are written by newer software only.",
       "group": "cycle",

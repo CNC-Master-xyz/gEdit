@@ -32,7 +32,7 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
 | Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
-| Heidenhain Klartext | 207 | 53 | 92 (81) | 10 | 47 |
+| Heidenhain Klartext | 210 | 56 | 95 (83) | 10 | 47 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (117) | 0 | 7 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 233 | 55 | 34 (29) | 8 | 29 |
@@ -235,9 +235,9 @@ cycle 256, `Q376` of cycle 257, and cycle 233 itself on an iTNC 530, where cycle
 | Tapping | 206, 207, 209 | all | 206, 207, 209 (new) |
 | Thread milling | 262–265, 267 | all (263–267 new) | 262 (new) |
 | Pockets, slots, studs | 251–254, 256–258 | all | 251–254, 256, 257 (254, 256, 257 new) |
-| Face milling | 232, 233; 230, 231 on the iTNC 530 | 232, 233 | both (232 new) |
+| Face milling | 232, 233; 230, 231 on the iTNC 530 | all (230, 231 new) | both (232 new) |
 | Point patterns | 220, 221, 224, `PATTERN DEF` with `CYCL CALL PAT` | all | 220, 221, a row, rows and columns, a full circle, single points (the last four new) |
-| Contour cycles | 14, 20–25, 270–276; 30 on the iTNC 530 | all but 270 and 30 (271–276 new) | contour pocket with 14, 20, 22, 23, 24, and its contour (new) |
+| Contour cycles | 14, 20–25, 270–276; 30 on the iTNC 530 | all but 270 (30, 271–276 new) | contour pocket with 14, 20, 22, 23, 24, and its contour (new) |
 | Contour moves | `APPR`, `DEP`, `RND`, `CHF`, `CR` | all | one contour with all of them (new) |
 | Cylinder surface | 27, 28, 29, 39 | all (new) | none |
 | Coordinates | 7, 8, 10, 11, 19, 26, 247, `TRANS DATUM` | all | datum shift and its reset (new) |
@@ -268,9 +268,9 @@ of mill-turn machines, a dozen parameters each), turning by interpolation with 2
 of its own with X as the radius), 13 (`M19` or `M20`, by machine), 18 (207 does it better), 204,
 224, 258 and 263 to 267 (rare or special tools).
 
-**Not entered yet** (roadmap 5h-33): cycles 30, 230 and 231 of the iTNC 530. The manual has them
-(670388-12 p. 261-268); newer controls and CAM systems use cycle 232 instead, and unknown to gEdit
-they are refused. No gap of this control waits for a manual.
+**Of the iTNC 530, not of the TNC 640** (670388-12 p. 261-268): cycles 30, 230 and 231 have an entry and no
+template, because newer controls use cycle 232 instead. Cycle 30 has no form: it is written in
+numbered sub-blocks. The transformations refuse all three. No gap of this control waits for a manual.
 
 ## Heidenhain DIN/ISO
 

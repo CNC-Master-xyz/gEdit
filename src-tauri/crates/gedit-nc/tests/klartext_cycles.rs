@@ -140,7 +140,16 @@ fn probes() -> Vec<(&'static str, Json)> {
 const CYLINDER: &str = "Q1=-10 Q3=+0 Q6=2 Q10=3 Q11=100 Q12=350 Q16=25 Q17=0";
 
 /// The cycles that run at the next call, with the words the control writes.
-const CALLED: [(&str, &str); 16] = [
+const CALLED: [(&str, &str); 18] = [
+    // iTNC 530 cycle manual 670388-12, p. 264, 267-268.
+    (
+        "CYCL DEF 230",
+        "Q225=-20 Q226=+4 Q227=+1 Q218=90 Q219=60 Q240=12 Q206=200 Q207=700 Q209=300 Q200=3",
+    ),
+    (
+        "CYCL DEF 231",
+        "Q225=+2 Q226=+3 Q227=-4 Q228=+80 Q229=+6 Q230=-1 Q231=+8 Q232=+70 Q233=+9 Q234=+75 Q235=+72 Q236=+11 Q240=30 Q207=700",
+    ),
     ("CYCL DEF 27", CYLINDER),
     (
         "CYCL DEF 28",
@@ -360,6 +369,50 @@ fn a_speed_scaled_for_a_turned_thread_is_said() {
         let (program, next) = program((code, "Q471=0 Q460=2 Q472=+2"), &CALLS);
         let answer = klartext.run("scale_speed", &half, &program, None);
         assert!(blocks(&answer, next).contains(&FIRST), "{code}");
+    }
+}
+
+/// Cycle 30 of the iTNC 530 (670388-12 p. 261-262): X, Y and Z of its sub-blocks are the area to be
+/// milled. The transformations leave the program, and since the cycle has an entry they name the
+/// call too (5h-33).
+#[test]
+fn cycle_30_is_left_with_its_call() {
+    let new = Klartext::new();
+    let old = Klartext::new().without("CYCL DEF 30");
+    let program: Vec<String> = [
+        "BEGIN PGM T MM",
+        "TOOL CALL 5 Z S3000 F500",
+        "L Z+100 R0 FMAX M3",
+        "L X+0 Y+0 R0 FMAX",
+        "CYCL DEF 30.0 3-D DATA",
+        "CYCL DEF 30.1 PGM DIGIT.: SHAPE.H",
+        "CYCL DEF 30.2 X+0 Y+0 Z-15",
+        "CYCL DEF 30.3 X+80 Y+60 Z+0",
+        "CYCL DEF 30.4 ABST 3",
+        "CYCL DEF 30.5 ZUSTLG -4 F120",
+        "CYCL DEF 30.6 F400 M8",
+        "CYCL CALL",
+        "L Z+100 R0 FMAX",
+        "M30",
+        "END PGM T MM",
+    ]
+    .iter()
+    .map(|line| line.to_string())
+    .collect();
+    let call = 12;
+    for from in [None, Some(5), Some(call), Some(call + 1)] {
+        for (command, params) in probes() {
+            let was = old.run(command, &params, &program, from).spoken;
+            let is = new.run(command, &params, &program, from).spoken;
+            let quiet: Vec<&usize> = was.iter().filter(|line| !is.contains(line)).collect();
+            assert!(quiet.is_empty(), "{command} from {from:?}: {quiet:?}");
+        }
+    }
+    let translate = object(&[("dx", Json::Int(5))]);
+    let answer = new.run("translate", &translate, &program, None);
+    assert_eq!(answer.text, program.join("\n"));
+    for line in 5..=call {
+        assert!(answer.spoken.contains(&line), "{line}");
     }
 }
 

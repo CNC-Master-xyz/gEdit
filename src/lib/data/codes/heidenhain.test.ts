@@ -397,6 +397,9 @@ describe('5h-06: the cycles added from the manuals', () => {
     'CYCL DEF 287': 'Q240 Q584 Q585 Q200 Q260 Q545 Q546 Q547 Q550 Q533 Q530 Q253 Q586 Q587 Q588 Q589 Q580',
     'CYCL DEF 291': 'Q560 Q336 Q216 Q217 Q561',
     'CYCL DEF 292': 'Q560 Q336 Q546 Q529 Q221 Q441 Q449 Q491 Q357 Q445',
+    // 5h-33: 670388-12 p. 264, 267-268.
+    'CYCL DEF 230': 'Q225 Q226 Q227 Q218 Q219 Q240 Q206 Q207 Q209 Q200',
+    'CYCL DEF 231': 'Q225 Q226 Q227 Q228 Q229 Q230 Q231 Q232 Q233 Q234 Q235 Q236 Q240 Q207',
   };
   const AT_ONCE = ['CYCL DEF 271', 'CYCL DEF 285'];
 
@@ -454,7 +457,7 @@ describe('5h-06: the cycles added from the manuals', () => {
   });
 
   it('a contour read elsewhere, or wrapped on a cylinder, has no reviewed position', () => {
-    for (const code of Object.keys(WITH_WORDS).filter((c) => ![...AT_ONCE, 'CYCL DEF 286', 'CYCL DEF 287', 'CYCL DEF 291'].includes(c))) {
+    for (const code of Object.keys(WITH_WORDS).filter((c) => ![...AT_ONCE, 'CYCL DEF 286', 'CYCL DEF 287', 'CYCL DEF 291', 'CYCL DEF 230', 'CYCL DEF 231'].includes(c))) {
       expect(entry(code)?.params?.filter((p) => p.position !== undefined).map((p) => p.address), code).toEqual([]);
     }
   });
@@ -475,7 +478,29 @@ describe('5h-06: the cycles added from the manuals', () => {
     for (const n of [286, 287, 291]) expect(entry(`CYCL DEF ${n}`)?.params?.filter((p) => p.position === undefined), `${n}`).toEqual([]);
   });
 
-  it('takes the distance between two areas of cycle 276 up to 999.9999 (892905-18 p. 324)', () => {
+  it('the older face milling cycles hold a start of their own, so the commands leave them (5h-33)', () => {
+    const at = (code: string, role: string) => entry(code)?.params?.filter((p) => p.position === role).map((p) => p.address);
+    expect(at('CYCL DEF 230', 'other')).toEqual(['Q225', 'Q226']);
+    expect(at('CYCL DEF 230', 'tool-axis')).toEqual(['Q227']);
+    expect(at('CYCL DEF 231', 'other')).toEqual(['Q225', 'Q226', 'Q228', 'Q229', 'Q231', 'Q232', 'Q234', 'Q235']);
+    expect(at('CYCL DEF 231', 'tool-axis')).toEqual(['Q227', 'Q230', 'Q233', 'Q236']);
+    for (const n of [230, 231]) {
+      expect(entry(`CYCL DEF ${n}`)?.params?.filter((p) => p.position === undefined), `${n}`).toEqual([]);
+      expect(order(`CYCL DEF ${n}`), `${n}`).toEqual(lookupCode(isoDb, `G${n}`)?.params?.map((p) => p.address));
+    }
+  });
+
+  it('cycle 30 is written in numbered sub-blocks and has no list of words (670388-12 p. 261-262)', () => {
+    const cycle = entry('CYCL DEF 30');
+    expect(cycle).toMatchObject({ group: 'cycle', sets: { cycle: 'define' } });
+    expect(raw('CYCL DEF 30')?.review).toBe('pending');
+    expect(cycle?.params).toBeUndefined();
+    // Marked as values, X, Y and Z of 30.2 and 30.3 would leave Time quieter than for an unknown cycle.
+    expect(cycle?.axisWords).toBeUndefined();
+    for (const block of ['30.1', '30.2', '30.3', '30.4', '30.5', '30.6']) expect(cycle?.description).toContain(block);
+  });
+
+  it('takes the distance between two areas of cycle 276 up to 999.9999 (892905-18 p. 300-304)', () => {
     expect(entry('CYCL DEF 276')?.params?.find((p) => p.address === 'Q447')?.max).toBe(999.9999);
   });
 
@@ -492,6 +517,7 @@ describe('5h-06: the cycles added from the manuals', () => {
       'CYCL DEF 272': 'Q207 Q253', 'CYCL DEF 273': 'Q385 Q253', 'CYCL DEF 274': 'Q385 Q253', 'CYCL DEF 275': 'Q207 Q206 Q385',
       'CYCL DEF 276': 'Q11 Q12', 'CYCL DEF 285': '',
       'CYCL DEF 286': 'Q253 Q488 Q478 Q505', 'CYCL DEF 287': 'Q253 Q588 Q589', 'CYCL DEF 291': '', 'CYCL DEF 292': 'Q449',
+      'CYCL DEF 230': 'Q206 Q207 Q209', 'CYCL DEF 231': 'Q207',
     };
     for (const [code, expected] of Object.entries(FEEDS)) {
       expect(feeds(code).join(' '), code).toBe(expected);
@@ -502,8 +528,8 @@ describe('5h-06: the cycles added from the manuals', () => {
   it('what no mark can describe stays unknown, so that the commands go on refusing it', () => {
     // 270, 239: they act at once and hold no position, so Translate, Rotate and Mirror would pass
     // them, though 270 names the side of the contour and 239 moves axes. 238: the machine builder's
-    // program. 800, 801, 892: they set the turning up. 30, 230, 231: of the iTNC 530, not entered yet.
-    for (const n of [30, 230, 231, 238, 239, 270, 800, 801, 892]) expect(raw(`CYCL DEF ${n}`), `${n}`).toBeUndefined();
+    // program. 800, 801, 892: they set the turning up.
+    for (const n of [238, 239, 270, 800, 801, 892]) expect(raw(`CYCL DEF ${n}`), `${n}`).toBeUndefined();
     expect(RAW.filter((e) => e.code.startsWith('TCH PROBE ')).map((e) => e.code)).toEqual([]);
   });
 });

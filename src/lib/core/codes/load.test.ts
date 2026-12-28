@@ -1024,7 +1024,9 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       // 5h-06: 32 (the unit of the tolerance), CYCL CALL PAT (its F), 209 (the way back is a factor).
       'CYCL DEF 26', 'CYCL DEF 32', 'PATTERN DEF', 'CYCL CALL PAT', 'CYCL CALL POS', 'CYCL DEF 200', 'CYCL DEF 201', 'CYCL DEF 204', 'CYCL DEF 208', 'CYCL DEF 209', 'CYCL DEF 240', 'CYCL DEF 241', 'CYCL DEF 262', 'CYCL DEF 263', 'CYCL DEF 264', 'CYCL DEF 265', 'CYCL DEF 267', 'CYCL DEF 251', 'CYCL DEF 252', 'CYCL DEF 253', 'CYCL DEF 254', 'CYCL DEF 256',
       // Wave Y (T093-T095): the pattern calls 220 and 221 (224 since: it runs a tap as they do), face milling 233 and the contour data of cycle 20.
-      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 291',
+      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233',
+      // 5h-33: the 3-D data and the older face milling of the iTNC 530.
+      'CYCL DEF 30', 'CYCL DEF 230', 'CYCL DEF 231', 'CYCL DEF 225', 'CYCL DEF 291',
       // 5h-06: gears and turning; then the cylinder surface, the trochoidal slot, the 3-D contour train and the OCM cycles.
       'CYCL DEF 292', 'CYCL DEF 285', 'CYCL DEF 286', 'CYCL DEF 287', 'CYCL DEF 810', 'CYCL DEF 811', 'CYCL DEF 812', 'CYCL DEF 813', 'CYCL DEF 814', 'CYCL DEF 815',
       'CYCL DEF 820', 'CYCL DEF 821', 'CYCL DEF 822', 'CYCL DEF 823', 'CYCL DEF 824', 'CYCL DEF 830', 'CYCL DEF 831', 'CYCL DEF 832', 'CYCL DEF 840', 'CYCL DEF 841', 'CYCL DEF 842', 'CYCL DEF 850',
