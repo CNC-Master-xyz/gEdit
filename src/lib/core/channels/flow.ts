@@ -14,7 +14,8 @@
 // lines it is in, so a program with nothing to follow keeps `position = line` and the check reads it
 // exactly as before. An `opaque` line (a jump or loop the flow cannot follow) gets the position of
 // each run it is in; every pair of marks with an opaque position between them stays "not judged"
-// (F4). A mark on a skipped line has no position.
+// (F4). A mark on a skipped line has no position. A call of a part of the program (`FlowPart`) is
+// opaque only where that part holds a mark.
 //
 // The flow is checked again here (a jump must go forward and not into or out of a loop, loops must
 // not overlap, a count must be a whole number of at least one); a flow that breaks a rule, or one
@@ -87,10 +88,28 @@ function wellFormed(flow: ChannelFlow): boolean {
   return true;
 }
 
+/**
+ * The opaque lines of the parts of the program that a call runs once more (`ChannelFlow.parts`): the
+ * call and the two labels where the part holds a mark. Where the text does not say which part it is,
+ * it may be any: the call, and the first and the last mark, so that no count is judged.
+ */
+function partLines(hits: readonly SyncHit[], flow: ChannelFlow): number[] {
+  const out: number[] = [];
+  if (hits.length === 0) return out;
+  for (const { line, start, end } of Array.isArray(flow.parts) ? flow.parts : []) {
+    if (start === undefined || end === undefined) {
+      const at = hits.map((h) => h.line);
+      out.push(line, at.reduce((a, b) => Math.min(a, b)), at.reduce((a, b) => Math.max(a, b)));
+    } else if (hits.some((h) => h.line >= start && h.line <= end)) out.push(line, start, end);
+  }
+  return out;
+}
+
 /** The marks in the written order and every line of the flow opaque: the reading by jump lines. */
 function unfollowed(hits: readonly SyncHit[], flow: ChannelFlow): FlowSequence {
   const opaque = sortedUnique([
     ...(Array.isArray(flow.opaque) ? flow.opaque : []),
+    ...partLines(hits, flow),
     ...(Array.isArray(flow.loops) ? flow.loops.flatMap((l) => [l.start, l.end]) : []),
     ...(Array.isArray(flow.jumps) ? flow.jumps.map((j) => j.target) : []),
   ]);
@@ -123,7 +142,7 @@ export function executedSequence(hits: readonly SyncHit[], flow: ChannelFlow): F
   runs.push({ from, to: Infinity, repeat: false });
 
   const sorted = [...hits].sort((a, b) => a.line - b.line);
-  const opaqueLines = sortedUnique(Array.isArray(flow.opaque) ? flow.opaque : []);
+  const opaqueLines = sortedUnique([...(Array.isArray(flow.opaque) ? flow.opaque : []), ...partLines(hits, flow)]);
   const steps: FlowStep[] = [];
   const opaque: number[] = [];
   const repeats: number[] = [];

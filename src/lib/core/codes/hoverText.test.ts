@@ -354,6 +354,11 @@ describe('hoverText: a local variable among the assignment words (`syntax.extend
     expect(text).not.toContain('Variable');
   });
 
+  it('describes the word behind a tool word without a blank (5d-09)', () => {
+    for (const line of ['TD=010005M423', 'TL=010005M423', 'TDG=010012M423']) expect(okumaHover(line, 'M423')).toBe(okumaHover('M423', 'M423'));
+    expect(okumaHover('TD=010005M423', 'TD')).toContain('**TD** — Tool change and call');
+  });
+
   it('describes the words of a tool changer and calls none of them a variable', () => {
     for (const [line, name, label] of [
       ['MT=0501', 'MT', 'Next tool'],

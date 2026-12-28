@@ -113,7 +113,7 @@ The feeds, the index position and the `G74` arguments are illustrative only. `T0
    - a sequence name, starting with a letter and followed by letters or digits (`NLAP1`, `NT01`)
 
    It must be the first word, except for `/`. It **must be followed by a space or tab**. Leading zeros matter (`N0123` ≠ `N123`). Order is free, but names must be unique if jumps use them.
-3. **Control statement**, if any, directly after the sequence name: `GOTO`, `IF`, `CALL`, `RTS`, `MODIN`, `MODOUT`, `GET`, `PUT`, `READ`, `WRITE`, `PSELECT`. It must be followed by a space or tab. `IF` may be followed directly by `[`.
+3. **Control statement**, if any, directly after the sequence name: `GOTO`, `IF`, `CALL`, `RTS`, `MODIN`, `MODOUT`, `GET`, `PUT`, `READ`, `WRITE`, `PSELECT`. It must be followed by a space or tab. `IF` may be followed directly by `[`. The OSP-P300 lathe has more with the option user macro 3: `WHILE […] DO m` … `END m`, `DO m` … `END m` without a condition (repeats without end), both with m from 1 to 3 and the line break behind `DO m`, and `IF […] THEN …` (special functions manual LG32-164-R30, p. 655 to 660; alarm 2535 for a wrong nesting). `WHILE`, `DO` and `THEN` are not keywords of the profile: with them Translate and Mirror change blocks they refuse today (`G1 X40 DO=5 Z-10`). Check Wait Codes finds these loops by the word at the head of the block.
 4. **Words.**
 5. **Comment** in parentheses.
 
@@ -199,7 +199,7 @@ Tokenizer order: system variables (`V[A-Z][A-Z0-9]{3}` from a list) → common v
 ### 3.7 Whitespace and case
 
 - A space or tab is **required** after a sequence name, after a control statement, and around `LT`…`GE` / `AND`/`OR`/`EOR`/`NOT`.
-- Elsewhere the manual's examples always separate words with spaces. Whether packed words (`G00X50Z150`) are accepted: **(verify)**. The tokenizer should accept both.
+- Elsewhere the manual's examples always separate words with spaces. Whether packed words (`G00X50Z150`) are accepted: **(verify)**; no manual says it in general, and the tool changer manual of the OSP-P300S prints `TD=010005M423` (p. 45). The tokenizer accepts both. Behind `=` a number holds digits, a sign and a decimal point only (LG33-013-R4 p. 314), so a letter behind it begins the next word; a name that runs into the next word (`X=DIA1F0.2`) is not taken apart.
 - The manual uses upper case only. Highlight case-insensitively and lint lower case **(verify whether the control accepts it)**.
 
 ### 3.8 Monarch rule order (proposal)

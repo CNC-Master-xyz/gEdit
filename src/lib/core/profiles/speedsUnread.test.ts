@@ -9,7 +9,7 @@ const profile = profileJson as unknown as Profile;
 describe('a dialect whose spindle speeds are not read', () => {
   it('says why in one sentence, with the name of the profile', () => {
     const refusal = speedsRefusal(profile, 'bundled:scale_speed.py', 'Scale Spindle Speeds');
-    expect(refusal && t(refusal.key, refusal.params)).toBe('Scale Spindle Speeds did not run: gEdit does not read the spindle speeds of Fagor CNC 8065/8070, milling programs yet');
+    expect(refusal && t(refusal.key, refusal.params)).toBe('Scale Spindle Speeds did not run: gEdit does not yet read the spindle speeds of programs for Fagor CNC 8065/8070, milling');
   });
 
   it('lets the other commands, scripts of the user and other dialects run', () => {

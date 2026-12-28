@@ -62,7 +62,7 @@ import { numberClassOf, valueOf } from '$lib/core/machines/numbers';
 import { parseNumber } from '$lib/core/nc/numbers';
 import { dataEntryAfter, dataEntryOf, dataEntryStepOf, type KnownDataEntry } from '$lib/core/nc/dataEntry';
 import { blockNumberOf } from '$lib/core/nc/tokenizer';
-import { isoPartAt } from '$lib/core/profiles/isoSwitch';
+import { isoKeyOf, isoParams, isoPartAt } from '$lib/core/profiles/isoSwitch';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
 import {
   evaluateFormulas,
@@ -634,7 +634,7 @@ export function createTemplateService(deps: TemplateServiceDeps): TemplateServic
     // D7.6: a template of this dialect is the wrong language in the ISO part of a Sinumerik program.
     const inIsoPart = (): boolean => {
       const part = isoPartAt(() => deps.editor.getLines(id, 1, deps.editor.getLineCount(id)), targetOf(id, view).last, view.cp, view.codes);
-      if (part !== null) say(t(part.above ? 'templates.isoPartAbove' : 'templates.isoPart', { label: tpl.label, code: part.code, line: part.line }), true);
+      if (part !== null) say(t(isoKeyOf('templates.isoPart', part), { label: tpl.label, ...isoParams(part) }), true);
       return part !== null;
     };
     if (inIsoPart()) return false;

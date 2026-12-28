@@ -341,7 +341,8 @@ describe('a Sinumerik program is recognised as one', () => {
     // comment, which a Klartext fragment without block numbers writes too (§8.5). Every
     // other rule is a marker and must not fire outside this dialect.
     // M9 (WP9.1): the Siemens milling programs are Siemens lines too; `s06-milling.txt` moved there.
-    const own = [...FIXTURES, ...listFixtures('nc/sinumerik-mill')].flatMap((rel) => sniffLines(readFixture(rel)));
+    // 5d-40: no fixture is a tape file, so its first line stands here (`contradiction.test.ts` has the cases).
+    const own = [...FIXTURES, ...listFixtures('nc/sinumerik-mill')].flatMap((rel) => sniffLines(readFixture(rel))).concat('%MPF100');
     // The owner's own Sinumerik programs (`nc/owner-public/sinumerik/`) are this dialect
     // too, not a negative line, and so are the Siemens milling programs (M9, R2).
     const foreign = listFixtures('nc')
@@ -660,9 +661,11 @@ describe('the machine parameters', () => {
     expect(decl?.modalGroups).toEqual(['feedmode', 'plane', 'distance']);
     // v1.2.0 manual-check fix round (D3-4b): the tool change, T as built or M6 (MD22550).
     // Review round D5-7: the counter spindle, Y turns with Z (default) or stays.
+    // 5d-55: the language the control starts in (MD20150[46]).
     expect(decl?.variants?.map((v) => [v.id, v.default, v.choices.map((c) => c.value)])).toEqual([
       ['toolChange', 't', ['t', 'm6']],
       ['counterSpindleY', 'turns', ['turns', 'stays']],
+      ['startLanguage', 'siemens', ['siemens', 'iso']],
     ]);
     // G90 since the owner decision of 2026-10-08 (M10-1); a machine can still override it.
     expect(sinumerik.profile.modal?.initial).toEqual({ plane: 'G18', feedmode: 'G95', distance: 'G90' });

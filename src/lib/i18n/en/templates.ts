@@ -39,6 +39,7 @@ export default {
   /** D7.6: the cursor is behind the code that switched the control to its ISO dialect (Sinumerik `G291`), or above the first `G290` (`isoPartAbove`). */
   isoPart: '{label} was not inserted: {code} in line {line} switches this program to the ISO dialect, and the templates write the Siemens language.',
   isoPartAbove: '{label} was not inserted: the blocks above {code} in line {line} are written in the ISO dialect, and the templates write the Siemens language.',
+  isoPartStart: '{label} was not inserted: the machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect, and the templates write the Siemens language.',
   /** A completion item's detail line: the template's group. */
   completionDetail: 'Template: {group}',
   /** P3b fix NC (NC-09): the form's note on a machine that scales every number; {unit} is `1 µm`, `10 µm`. */

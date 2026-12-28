@@ -351,7 +351,8 @@ describe('milling against turning', () => {
   });
 
   it('matches every content rule on some Siemens fixture line', () => {
-    const own = SIEMENS.flatMap((rel) => sniffLines(readFixture(rel)));
+    // 5d-40: no fixture is a tape file, so its first line stands here.
+    const own = SIEMENS.flatMap((rel) => sniffLines(readFixture(rel))).concat('%MPF100');
     for (const rule of mill.re.detectContent) {
       expect(own.some((line) => rule.re.test(line)), `${rule.re.source} matches no fixture line`).toBe(true);
     }
@@ -494,7 +495,10 @@ describe('the tool change without M6 (M12.5 decision 5, the toolChange variant)'
 
   it('declares m6 (the default, as built) and t, each with one detection rule', () => {
     const variants = mill.profile.machineParams?.variants ?? [];
-    expect(variants.map((v) => [v.id, v.default, v.choices.map((c) => c.value)])).toEqual([['toolChange', 'm6', ['m6', 't']]]);
+    expect(variants.map((v) => [v.id, v.default, v.choices.map((c) => c.value)])).toEqual([
+      ['toolChange', 'm6', ['m6', 't']],
+      ['startLanguage', 'siemens', ['siemens', 'iso']],
+    ]);
     const [m6, t] = variants[0].choices;
     expect(m6.detect?.map((rule) => rule.weight)).toEqual([5]);
     expect(t.detect?.map((rule) => rule.weight)).toEqual([3]);
@@ -506,6 +510,7 @@ describe('the tool change without M6 (M12.5 decision 5, the toolChange variant)'
     expect(turn.profile.machineParams?.variants?.map((v) => [v.id, v.default])).toEqual([
       ['toolChange', 't'],
       ['counterSpindleY', 'turns'],
+      ['startLanguage', 'siemens'],
     ]);
   });
 

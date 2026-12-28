@@ -294,6 +294,20 @@ describe('the kinds', () => {
     expect(index(text, lathe).toolLines()).toEqual([3]);
   });
 
+  // 5c-19: Fanuc 30i-B B-64484EN, p. 1146 to 1148; `M98 Q30` has no such form with M198.
+  it.each([FANUC, 'fanuc-lathe'])('lists the external call M198 of %s with its program or its name', (id) => {
+    const text = ['O1', 'M198 P1234', 'G0 X1. M0198P1234 L3', 'M198 <PART_M30> L2', 'M198', 'M198 P#1', 'M198 Q30', 'M1980 P5', '(M198 P7)', 'M30'].join('\n');
+    const flat = index(text, compiled(id))
+      .items()
+      .flatMap((item) => [item, ...(item.children ?? [])]);
+    expect(flat.filter((item) => item.kind !== 'program' && item.kind !== 'comment').map((item) => `${item.kind}@${item.line}: ${item.text}`)).toEqual([
+      'subprogram-call@2: M198 P1234',
+      'subprogram-call@3: M0198P1234 L3',
+      'subprogram-call@4: M198 <PART_M30> L2',
+      'end@10: M30',
+    ]);
+  });
+
   it('never reads a program or a call out of a comment, and keeps the blanks a comment leaves', () => {
     const fanuc = compiled(FANUC);
     const flat = index(['(<NOT_A_PROGRAM>)', 'G1 X1. (M98 <NOT_A_CALL>)', 'M98 <SUB_A> (X) L2'].join('\n'), fanuc)
@@ -1084,5 +1098,49 @@ describe('sameOutlineReading (T136)', () => {
     ['the case rule', (p: Profile) => { p.syntax.caseSensitive = true; }],
   ])('is false when %s differs', (_what, patch) => {
     expect(sameOutlineReading(fanuc, variant(FANUC, patch))).toBe(false);
+  });
+});
+
+// 5d-54: the ISO part of a Sinumerik program is one row; nothing in it is a tool, a call or a label.
+describe('lines the map does not read', () => {
+  const cp = compiled('sinumerik-mill');
+  const LINES = ['T="A" M6', 'MSG("ONE")', 'G291', 'T5 M6 (DRILL 5)', 'M98 P2 L3', 'M1', 'G290', 'M6', 'T="B" M6', 'M30'];
+  const part = { first: 3, last: 6, text: 'ISO' };
+  const read = (lines: string[], unread: () => { first: number; last: number; text: string }[], step?: number): OutlineIndex => {
+    const outline = new OutlineIndex(cp, unread);
+    outline.reset(lines);
+    if (step !== undefined) while (!outline.aggregateSome(step, step));
+    return outline;
+  };
+
+  it('shows them as one row, closes the tool above and knows no tool below', () => {
+    const outline = read(LINES, () => [part]);
+    const items = outline.items();
+    expect(items.map(({ kind, line, endLine }) => [kind, line, endLine])).toEqual([
+      ['tool', 1, 2],
+      ['section', 3, 6],
+      ['tool', 8, 8],
+      ['tool', 9, 10],
+    ]);
+    expect(items[1].text).toBe('ISO');
+    expect(items[2].tool).toBeUndefined();
+    expect(outline.toolLines()).toEqual([1, 8, 9]);
+    // Without the part, its tool and its call are rows.
+    expect(index(LINES.join('\n'), cp).toolLines()).toContain(4);
+  });
+
+  it('gives the same tree in steps, and reads the lines again when the part changes', () => {
+    for (const step of [1, 2, 3, 5]) expect(read(LINES, () => [part], step).items(), `${step}`).toEqual(read(LINES, () => [part]).items());
+    let parts = [part];
+    const outline = read(LINES, () => parts);
+    outline.items();
+    parts = [];
+    outline.applyChange(3, 3, ['']);
+    expect(outline.items()).toEqual(index([...LINES.slice(0, 2), '', ...LINES.slice(3)].join('\n'), cp).items());
+  });
+
+  it('takes no description out of the part', () => {
+    const outline = read(['G291', '(FROM ISO)', 'G290', 'T="B" M6'], () => [{ first: 1, last: 2, text: 'ISO' }]);
+    expect(outline.items()[1].text).not.toContain('FROM ISO');
   });
 });

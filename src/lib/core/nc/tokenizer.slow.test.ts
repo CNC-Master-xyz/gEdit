@@ -203,6 +203,7 @@ describe('performance', () => {
     ['G1X1 and a bracket behind blanks', (n: number) => `${'G1X1'.repeat(n / 4 - 2)}   (1)`],
     ['G1X1 and an `=` behind blanks', (n: number) => `${'G1X1'.repeat(n / 4 - 2)}   =1`],
     ['V1 in Okuma', (n: number) => 'V1'.repeat(n / 2)],
+    ['X=1 packed', (n: number) => 'X=1'.repeat(Math.floor(n / 3))],
     // M9: the indexed assignment reads a bracket behind the run, and the run is not an
     // assignment word, so every stop of the scanner would have asked again.
     ['G1X1 and an index with its `=`', (n: number) => `${'G1X1'.repeat(n / 4 - 3)}[1]=5`],

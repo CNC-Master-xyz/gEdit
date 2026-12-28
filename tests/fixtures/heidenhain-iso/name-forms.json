@@ -332,6 +332,14 @@
       "block": "OPEN FILE S500X1.H"
     },
     {
+      "form": "unknown word of axis letters",
+      "block": "ABC S500X1"
+    },
+    {
+      "form": "unknown word of two letters",
+      "block": "XY S500T5"
+    },
+    {
       "form": "name with a line in it",
       "page": "640 489",
       "block": "UDC TYPE_S500X1 R1"

@@ -1,5 +1,5 @@
 {
-  "about": "Heidenhain DIN/ISO: the tool definition G99, the blank G30, the mirror G28 and the datum shift G54 move nothing; I and J give the circle centre and are no incremental words there; M99 and G79 run the cycle defined last, a tapping cycle by its pitch. The polar moves G10 and G13 write no axis word and get no mark yet: their positions are not read.",
+  "about": "Heidenhain DIN/ISO: the tool definition G99, the blank G30, the mirror G28 and the datum shift G54 move nothing; I and J give the circle centre and are no incremental words there; M99 and G79 run the cycle defined last, a tapping cycle by its pitch. The polar moves G10 and G13 write no axis word: their angle and radius mark them (5d-42).",
   "input": [
     "%MARKS G71 *",
     "N10 G99 T1 L+60 R+5 *",
@@ -43,8 +43,8 @@
     "11": null,
     "12": "arc",
     "13": "arc",
-    "14": null,
-    "15": null,
+    "14": "rapid",
+    "15": "arc",
     "16": null,
     "17": null,
     "18": null,
