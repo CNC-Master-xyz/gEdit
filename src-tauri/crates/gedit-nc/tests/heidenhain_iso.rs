@@ -138,7 +138,7 @@ fn every_line_reads_as_the_golden_typescript_reads_too() {
 
 // -- the commands that need the positions ------------------------------------
 
-const UNREAD: &str = "gEdit does not read the positions of Heidenhain DIN/ISO programs yet.";
+const UNREAD: &str = "gEdit does not yet read the positions of programs for Heidenhain DIN/ISO.";
 
 const PART: [&str; 9] = [
     "%PLATE-7 G71 *",
@@ -237,11 +237,11 @@ fn the_app_and_the_crate_refuse_the_same_commands() {
 #[test]
 fn the_refusal_names_the_profile_in_use() {
     let mut iso = Iso::new();
-    iso.profile = with(&iso.profile, "name", Json::from("Our TNC 640"));
+    iso.profile = with(&iso.profile, "name", Json::from("Our TNC 640, hall 2"));
     let outcome = iso.outcome("translate", "{}", &PART);
     assert_eq!(
         outcome.stderr,
-        "gEdit does not read the positions of Our TNC 640 programs yet.\n"
+        "gEdit does not yet read the positions of programs for Our TNC 640, hall 2.\n"
     );
 }
 

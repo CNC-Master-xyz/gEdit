@@ -359,7 +359,7 @@ Dialect `fagor-8065` ([D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26); [t
 - [ ] 5d-49 **Later:** the waits between channels in separate files (`#MEET`, `#WAIT`, `#SIGNAL`); positions, only with real programs.
 - [ ] 5d-50 **Stored texts** (`#DEF "NAME"="…"`), called programs and `#ROTATEMZ`: a tool change or an end in one is not seen by the Tool List and Check Program. A missing `%L` part is not reported.
 - [ ] 5d-51 **Inspector:** a scale stays shown after `#SCALE [1]`; `S1=1500` does not change the speed shown; `G1 X=P1` has no motion colour. The spindle check is silent after `M3.S1`.
-- [ ] 5d-52 **The refusal sentence** reads "… of Fagor CNC 8065/8070, milling programs yet", because it takes the name of the dialect as it is.
+- [x] 5d-52 **The refusal sentence** reads "… of Fagor CNC 8065/8070, milling programs yet", because it takes the name of the dialect as it is. *Done 2026-12-28:* the app and `gedit-nc` say "gEdit does not yet read the positions of programs for {dialect}" (the same for spindle speeds), with the name at the end, so any name reads right.
 
 #### Presets and Sinumerik in ISO mode
 

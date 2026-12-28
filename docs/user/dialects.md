@@ -1142,7 +1142,7 @@ needs to be set, as a number without a decimal point is whole millimetres (or de
 **Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates,
 Extents, Statistics and Time and the Backplot** refuse the whole program with one sentence:
 
-> gEdit does not read the positions of Heidenhain DIN/ISO programs yet.
+> gEdit does not yet read the positions of programs for Heidenhain DIN/ISO.
 
 This is deliberate. In this language `G90` and `G91` act from where they stand, so one block
 can mix both; a circle centre stands in a block of its own and stays in force; `R` and `H`
@@ -1319,11 +1319,11 @@ N9 M30                N50 M30
 **Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents,
 Statistics and Time and the Backplot** refuse the whole program with one sentence:
 
-> gEdit does not read the positions of Fagor CNC 8065/8070, milling programs yet.
+> gEdit does not yet read the positions of programs for Fagor CNC 8065/8070, milling.
 
 **Scale Spindle Speeds** refuses too:
 
-> gEdit does not read the spindle speeds of Fagor CNC 8065/8070, milling programs yet.
+> gEdit does not yet read the spindle speeds of programs for Fagor CNC 8065/8070, milling.
 
 This is deliberate. In a cycle `Z` is the reference plane and `I` the depth, `I` has several other
 meanings, a mirror image may be on from an earlier program, and what `G90` or `G71` is without a word

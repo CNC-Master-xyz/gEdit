@@ -613,8 +613,8 @@ pub fn positions_refusal(profile: &Json) -> Option<String> {
     positions_unread(profile).then(|| {
         let name = or_json(profile.get("name"), profile.get("id"));
         format!(
-            "gEdit does not read the positions of {} programs yet.",
-            name.as_str().unwrap_or("these")
+            "gEdit does not yet read the positions of programs for {}.",
+            name.as_str().unwrap_or("this dialect")
         )
     })
 }
@@ -630,8 +630,8 @@ pub fn speeds_refusal(profile: &Json) -> Option<String> {
         .then(|| {
             let name = or_json(profile.get("name"), profile.get("id"));
             format!(
-                "gEdit does not read the spindle speeds of {} programs yet.",
-                name.as_str().unwrap_or("these")
+                "gEdit does not yet read the spindle speeds of programs for {}.",
+                name.as_str().unwrap_or("this dialect")
             )
         })
 }

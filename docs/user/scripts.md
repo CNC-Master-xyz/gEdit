@@ -208,10 +208,10 @@ your own script: it is listed on the **Scripts** tab beside the built-in command
 ([Heidenhain DIN/ISO](dialects.md#heidenhain-diniso) and
 [Fagor](dialects.md#fagor-cnc-8065-and-8070), or a profile of yours that says `syntax.positionsUnread`), Scale feed rates, Expand Drilling Cycles, Extents, Statistics and
 Time, Address arithmetic, Translate, Rotate, Mirror and the Backplot refuse the whole program,
-before any form opens: *gEdit does not read the positions of Heidenhain DIN/ISO programs
-yet.* (The message names your dialect, and in the app also the command that did not run.) This
+before any form opens: *gEdit does not yet read the positions of programs for Heidenhain
+DIN/ISO.* (The message names your dialect, and in the app also the command that did not run.) This
 holds wherever the command is started from, and for `gedit-nc run`. On Fagor, Scale spindle speeds refuses
-in the same way (*gEdit does not read the spindle speeds of …*; `syntax.speedsUnread` in a profile).
+in the same way (*gEdit does not yet read the spindle speeds of programs for …*; `syntax.speedsUnread` in a profile).
 
 The same commands refuse a **Sinumerik program that switches to the ISO dialect**: *G291 in line 40
 switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language

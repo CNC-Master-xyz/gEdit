@@ -17,7 +17,15 @@ describe('a dialect whose positions are not read', () => {
 
   it('says why in one sentence, with the name of the profile', () => {
     const refusal = positionsRefusal(profile, 'bundled:translate.py', 'Translate');
-    expect(refusal && t(refusal.key, refusal.params)).toBe('Translate did not run: gEdit does not read the positions of Heidenhain DIN/ISO programs yet');
+    expect(refusal && t(refusal.key, refusal.params)).toBe('Translate did not run: gEdit does not yet read the positions of programs for Heidenhain DIN/ISO');
+  });
+
+  // The sentence ends with the name, so a name with a comma in it, a user's own or a shipped one,
+  // does not break it.
+  it('takes a name with a comma in it at the end of the sentence', () => {
+    const own = { ...profile, name: 'My control, hall 2' };
+    const refusal = positionsRefusal(own, 'bundled:translate.py', 'Translate');
+    expect(refusal && t(refusal.key, refusal.params)).toBe('Translate did not run: gEdit does not yet read the positions of programs for My control, hall 2');
   });
 
   it('lets the other commands, scripts of the user and other dialects run', () => {

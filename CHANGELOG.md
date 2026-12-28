@@ -47,6 +47,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
+- **The message "positions not read":** it ends with the name of the dialect now ("gEdit does not yet read the positions of programs for Fagor CNC 8065/8070, milling"), so a name with a comma in it, a shipped one or your own, no longer breaks the sentence. The same for the spindle speeds.
 - **Motion colours:** a Mazak spiral (`G2.1`, `G3.1`) and the Brother arcs `G102`, `G103`, `G202` and `G203` have the colour of an arc, not of a straight move; the polar moves of Heidenhain DIN/ISO (`G10` to `G16`) have a colour; and `G31`, `G28` or `G53` behind a thread pass `G32` or `G92` is no longer shown as a thread.
 - **Tabs:** Enter on the close button of a tab closes the tab. It activated the tab before.
 - **Fanuc parameter programs (`G10 L52` … `G11`):** Renumber and Remove Block Numbers changed parameter numbers before. Between these two blocks `N` is the number of the parameter and not a block number, so a program renumbered this way wrote the wrong parameters, silently. If you ran either command on such a program, compare it with the original before you use it. The lines up to and including the `G11` now stay as they are, and Results says so. The same goes for `G10` with `L3`, `L25`, `L30`, `L50`, `L75`, `L76` and `L77`, for the automatic block number and for the block numbers of templates. Taken from the Fanuc manuals, not tried on a control.
