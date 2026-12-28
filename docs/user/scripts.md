@@ -577,7 +577,9 @@ say the same for the feed.
 **Which spindle taps.** A tap runs at the speed of the master spindle. Where the program names
 it (`SETMS(2)` on a Sinumerik), the speed of that spindle is left and the others are scaled as
 usual. The `SETMS` is followed along the same ways: when it stands in an `IF`, the tap can run with
-either spindle, and both speeds are left. Where the program does not name it, and more than one
+either spindle, and both speeds are left. With `S1=600 M1=3` / `S1000` / `SETMS(1)` both stay as well:
+the machine data decides which spindle is the master at the start, so `S1000` may be a speed of
+spindle 1 too. Where the program does not name it, and more than one
 spindle has a speed (`S500 M3` / `S2=1000 M2=3` / `CYCLE84(…)`, or a second `S1000 P2` on a Fanuc
 control), each of these speeds is left as written and the finding says why.
 

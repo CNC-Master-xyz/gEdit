@@ -79,6 +79,13 @@ pub enum Wanted {
     MaybeMaster(String),
     /// A speed of the spindle with this number or letter.
     Spindle(String),
+    /// The same for the spindle the machine is normally set up with. Where the program chooses it
+    /// by its number (`SETMS(1)`), a plain `S` from before the choice was its speed as well, unless
+    /// this machine starts with another one: behind such an `S` the word only can be the speed.
+    Main(String),
+    /// That plain `S`, up to a speed the program writes for the number. `true` where there is one
+    /// above, so either can be in force.
+    MainPlain(String, bool),
     /// Every speed that may belong to this spindle, where the spindles share the word `S`: also one
     /// written without a code that starts a spindle, which ends nothing (Mazak series T).
     /// Behind it the spindles whose speeds are surely not those of this one.
@@ -107,9 +114,13 @@ impl Wanted {
                 spindles.iter().any(|own| is(own, name)),
                 spindles.iter().all(|own| own.is_none() || is(own, name)),
             ),
-            Wanted::Spindle(name) => (
+            Wanted::Spindle(name) | Wanted::Main(name) => (
                 spindles.iter().any(|own| is(own, name)),
                 spindles.iter().all(|own| is(own, name)),
+            ),
+            Wanted::MainPlain(name, _) => (
+                spindles.iter().any(Option::is_none),
+                spindles.iter().all(|own| own.is_none() || is(own, name)),
             ),
             Wanted::MaySpin(name, others) => {
                 let other =
@@ -131,6 +142,11 @@ impl Wanted {
             Wanted::ToolCallFeed => (word.tool_call, word.tool_call),
         };
         (one, end && !word.optional)
+    }
+
+    /// Whether nothing the way back finds behind this word is certain any more.
+    fn doubts(&self, word: &Word) -> bool {
+        matches!(self, Wanted::Main(_)) && word.spindles.iter().any(Option::is_none)
     }
 }
 
@@ -158,7 +174,7 @@ impl Pass<'_> {
     fn wants_its_spindle(&self) -> bool {
         match self.wanted {
             Wanted::Master => self.master == Some(FIRST),
-            Wanted::Spindle(_) => true,
+            Wanted::Spindle(_) | Wanted::Main(_) => true,
             _ => false,
         }
     }
@@ -726,6 +742,12 @@ impl<'s, 'r, 'p> Walk<'s, 'r, 'p> {
         (out, false)
     }
 
+    /// Whether a word of the block leaves open which one is in force ([`Wanted::Main`]).
+    fn doubts(&self, node: usize, chosen: Chosen) -> bool {
+        let mut words = self.search.words.get(&node).into_iter().flatten();
+        chosen && words.any(|word| self.pass.wanted.doubts(word))
+    }
+
     /// The taps the block puts in force, the last one first, and whether one before it is over.
     fn taps_at(&mut self, node: usize) -> (Vec<(usize, bool)>, bool) {
         let mut out = Vec::new();
@@ -777,8 +799,9 @@ impl<'s, 'r, 'p> Walk<'s, 'r, 'p> {
 
     /// Reads a block on the way back: `fact` is what is to be found when it has run.
     fn arrive(&mut self, frame: usize, node: usize, fact: Fact, path: Path) {
+        let either = matches!(self.pass.wanted, Wanted::MainPlain(_, true));
         let with = |sure: bool| Path {
-            sure: path.sure && sure,
+            sure: path.sure && sure && !either,
             ..path
         };
         let behind = Path { own: false, ..path };
@@ -823,7 +846,7 @@ impl<'s, 'r, 'p> Walk<'s, 'r, 'p> {
                     }
                 }
                 if !set && !over {
-                    let sure = words.is_empty() && self.keeps(node);
+                    let sure = words.is_empty() && self.keeps(node) && !self.doubts(node, chosen);
                     let path = Path {
                         sure: behind.sure && sure,
                         ..behind
@@ -868,7 +891,7 @@ impl<'s, 'r, 'p> Walk<'s, 'r, 'p> {
                 }
                 if !set {
                     let path = Path {
-                        sure: behind.sure && words.is_empty(),
+                        sure: behind.sure && words.is_empty() && !self.doubts(node, chosen),
                         ..behind
                     };
                     self.open.push((frame, node, fact, path));

@@ -1004,6 +1004,7 @@ pub fn find<'a>(
         // the machine decides, so a speed written after it for a spindle with a number may be the
         // master's as well.
         let first = |node: usize| at(node).contains(&None);
+        let main_spindle = cp.profile.get("addresses").get("mainSpindle").as_str();
         let free = |tap: &Tap| tap.turns.is_none();
         for wanted in &open {
             search.run(&Pass {
@@ -1022,22 +1023,29 @@ pub fn find<'a>(
             };
             let master = (at_name < LAST_MASTER).then_some(MASTER + at_name);
             let own = |node: usize| at(node).iter().flatten().any(|own| own == name);
-            let wanted = Wanted::Spindle(name.clone());
+            // Which spindle the machine starts with is a machine data; the profile names the usual
+            // one (840D sl programming manual SW 4.94, p. 89-92).
+            let main = main_spindle.is_some_and(|main| modal::same_spindle(name, main));
+            let wanted = match main {
+                true => Wanted::Main(name.clone()),
+                false => Wanted::Spindle(name.clone()),
+            };
+            let outcome = search.run(&Pass {
+                wanted,
+                runs: &runs,
+                alone: &alone,
+                doubtful: &doubtful,
+                at: &own,
+                master,
+                taps: &free,
+            });
             // A way without a speed for this spindle: it may be the one the machine starts with.
-            if search
-                .run(&Pass {
-                    wanted,
-                    runs: &runs,
-                    alone: &alone,
-                    doubtful: &doubtful,
-                    at: &own,
-                    master,
-                    taps: &free,
-                })
-                .unset
-            {
+            if main || outcome.unset {
                 search.run(&Pass {
-                    wanted: Wanted::Master,
+                    wanted: match main {
+                        true => Wanted::MainPlain(name.clone(), outcome.found),
+                        false => Wanted::Master,
+                    },
                     runs: &runs,
                     alone: &alone,
                     doubtful: &doubtful,

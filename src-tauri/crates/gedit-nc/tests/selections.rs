@@ -5522,6 +5522,81 @@ fn a_spindle_that_starts_again_without_a_speed_can_take_the_last_one() {
     ]);
 }
 
+/// A plain `S` in front of `SETMS(1)` is the speed of spindle 1 where the machine starts with it,
+/// and an `S1=` above it is where the machine starts with another one: both stay (5b-75).
+#[test]
+fn a_plain_speed_before_the_main_spindle_is_chosen_by_its_number_is_left() {
+    const TAP: &str = "G63 Z-10 F100";
+    const IS: &str = "is the speed in force when the tapping block on line";
+    const CAN: &str = "can be the speed in force when the tapping block on line";
+    for entry in ["sinumerik/defaults", "sinumerik-mill/defaults"] {
+        let turn = |program, changed, says| Tap {
+            entry,
+            command: SPEED,
+            program,
+            changed,
+            says,
+        };
+        hold(&[
+            turn(
+                &["S1=600 M1=3", "S1000", "SETMS(1)", TAP, "M30"],
+                &[],
+                &[(1, CAN), (2, CAN)],
+            ),
+            turn(
+                &[
+                    "S1=600 M1=3",
+                    "S1000",
+                    "SETMS(2)",
+                    "S300",
+                    "SETMS(1)",
+                    TAP,
+                    "M30",
+                ],
+                &[],
+                &[(1, CAN), (2, CAN)],
+            ),
+            // One speed alone, as before: the last one that can be the master spindle's.
+            turn(
+                &["S500 M3", "S1000", "SETMS(1)", TAP, "M30"],
+                &[(1, "S250 M3")],
+                &[(2, IS)],
+            ),
+            turn(
+                &["S1000", "S1=600 M1=3", "SETMS(1)", TAP, "M30"],
+                &[(1, "S500")],
+                &[(2, IS)],
+            ),
+            turn(
+                &["S1000", "SETMS(1)", "S1=600 M1=3", TAP, "M30"],
+                &[(1, "S500")],
+                &[(3, IS)],
+            ),
+            turn(
+                &["S1=600 M1=3", "S1000", "SETMS(1)", "S700", TAP, "M30"],
+                &[(1, "S1=300 M1=3"), (2, "S500")],
+                &[(4, IS)],
+            ),
+            turn(
+                &["S1=600 M1=3", "SETMS(1)", "S1000", TAP, "M30"],
+                &[(1, "S1=300 M1=3")],
+                &[(3, IS)],
+            ),
+            // The speed of another spindle that is chosen, and no choice at all.
+            turn(
+                &["S2=600 M2=3", "S1000", "SETMS(2)", TAP, "M30"],
+                &[(2, "S500")],
+                &[],
+            ),
+            turn(
+                &["S1=600 M1=3", "S1000", TAP, "M30"],
+                &[(1, "S1=300 M1=3")],
+                &[(2, IS)],
+            ),
+        ]);
+    }
+}
+
 /// `GOTOS` behind an `IF` goes back to the start of the program like the one alone in its block, so a
 /// tap up there runs at the speed in force at the jump (5b-76).
 #[test]
