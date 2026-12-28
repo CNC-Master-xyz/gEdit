@@ -660,13 +660,11 @@ describe('P3b fix NC', () => {
     if (!cleared.ok) expect(keyed(cleared.errors)).toEqual({ D: 'cycleForm.refused.required' });
   });
 
-  it('5h-03: the peck D of the Okuma G183 cannot be cleared', () => {
+  it('5h-03: a second Okuma G183 without its own peck D can still be edited', () => {
     const view = viewOf('okuma-osp', { numberInput: 'okuma-1mm' });
-    const { form, doc } = formAt(view, ['G94 G0 X60 Z5', 'G183 X30 Z-24 C0 K3 D6 F120'], 2);
-    expect(form.fields.filter((f) => f.required).map((f) => f.id)).toEqual(['D']);
-    const cleared = applyCycleForm(form, { D: '' }, doc.input, view, doc.after);
-    expect(cleared).toMatchObject({ ok: false });
-    if (!cleared.ok) expect(keyed(cleared.errors)).toEqual({ D: 'cycleForm.refused.required' });
+    const { form, doc } = formAt(view, ['G94 G0 X60 Z5', 'G183 X30 Z-24 C0 K3 D6 F120', 'G183 X30 Z-24 C90 K3'], 3);
+    expect(form.fields.filter((f) => f.required)).toEqual([]);
+    expect(applyCycleForm(form, { K: '4' }, doc.input, view, doc.after)).toMatchObject({ ok: true, lines: ['G183 X30 Z-24 C90 K4'] });
   });
 
   it('NC-16: a value written as a variable is refused when it is changed, in every layout', () => {

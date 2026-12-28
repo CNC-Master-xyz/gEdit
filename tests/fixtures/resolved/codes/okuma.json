@@ -2414,7 +2414,6 @@
           "address": "D",
           "label": "Peck depth",
           "min": 0.0001,
-          "required": true,
           "unit": "length"
         },
         {

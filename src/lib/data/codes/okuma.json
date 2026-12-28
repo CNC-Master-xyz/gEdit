@@ -1397,7 +1397,7 @@
         { "address": "R", "label": "Infeed from the cutting start, instead of the depth" },
         { "address": "I", "label": "Rapid approach for a hole across the turning axis" },
         { "address": "K", "label": "Rapid approach for a hole in the face" },
-        { "address": "D", "label": "Peck depth", "required": true, "min": 0.0001, "unit": "length" },
+        { "address": "D", "label": "Peck depth", "min": 0.0001, "unit": "length" },
         { "address": "L", "label": "Depth after which the drill comes right out, as a diameter", "min": 0.0001, "unit": "length" },
         { "address": "F", "label": "Drilling feed per minute", "min": 0.0001, "unit": "feedPerMin" },
         { "address": "Q", "label": "Number of holes spaced evenly around C", "min": 1, "unit": "count" },
