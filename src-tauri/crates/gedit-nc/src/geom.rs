@@ -4575,7 +4575,7 @@ pub fn behind(
     let masked: Vec<char> = step.masked.chars().collect();
     let mut ends = tracker.cp.patterns.program_end.iter();
     // A called program leaves the tool where it ends.
-    let called = !step.calls.is_empty() || call_at(&block_of(step, tracker)).is_some();
+    let called = call_at(&block_of(step, tracker)).is_some();
     if step.parts || called || ends.any(|end| end.search(&masked).is_some()) {
         return Behind::Free;
     }

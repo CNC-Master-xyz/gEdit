@@ -1804,6 +1804,8 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     plunge: Option<(i64, &'static str, String)>,
     /// The highest Z a block that may be skipped has left, while no block since has written Z.
     z_high: Option<Decimal>,
+    /// The zero point has changed since a block has surely written Z.
+    z_old_zero: bool,
     /// A block behind the plunge moves the plane, and takes an axis from the point of the plunge.
     plunge_goes_on: Option<bool>,
     /// The block above the selection that set or shifted the coordinate system, and its line.
@@ -1894,6 +1896,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             behind: None,
             plunge: None,
             z_high: None,
+            z_old_zero: false,
             plunge_goes_on: None,
             shift_above: None,
             unplaced_above: BTreeMap::new(),
@@ -3051,6 +3054,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             read.incremental == Some(true)
                 && value.is_some_and(|value| lex::decimal_of(value) >= Decimal::zero())
         };
+        let up = up && !self.z_old_zero;
         step.kind == "move" && !up && reads.peek().is_some() && !reads.all(rise)
     }
 
@@ -3104,7 +3108,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
 
     /// Keeps the axes that stand at a value written under another zero point.
     fn note_zero(&mut self, step: &Step<'a>) {
-        if self.met.contains(&step.line) || !step.calls.is_empty() {
+        if self.met.contains(&step.line) {
             self.system = None;
         }
         let mut changes = match geom::shift_in(step, &self.tracker) {
@@ -3123,6 +3127,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             return;
         }
         self.zero_line = Some((step.line, geom::written_at(step)));
+        self.z_old_zero = true;
         for axis in if self.lathe_z { &["Z"][..] } else { &PLANE } {
             // An axis the run leaves alone needs no place.
             let counts = self.lathe_z || self.both || !self.keeps(axis);
@@ -3147,6 +3152,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             };
         } else if read.incremental == Some(false) {
             self.z_high = None;
+            self.z_old_zero = false;
         }
     }
 
@@ -3155,10 +3161,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if self.old_zero.is_empty() || geom::may_not_run(step) {
             return;
         }
-        // A machine position or a subprogram has moved the tool since.
-        if !step.calls.is_empty() {
-            self.old_zero.clear();
-        } else if step.kind == "machine" {
+        // A machine position has moved the tool since. A cycle leaves it where it was, and where a
+        // called program leaves it the text does not give.
+        if step.kind == "machine" {
             self.old_zero
                 .retain(|axis, _| !step.reads.iter().any(|read| read.axis == *axis));
         }

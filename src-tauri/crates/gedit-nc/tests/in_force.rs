@@ -3444,3 +3444,30 @@ fn a_row_says_only_what_the_program_shows() {
     let expected = (4, "selection-start", said);
     leaves(KLARTEXT, "rotate", &lines, Some((2, 4)), expected);
 }
+
+/// A drilling cycle leaves the tool over the hole, at the point of the old zero point, and a Z of
+/// the old zero point does not tell whether a feed move behind the new one goes up.
+#[test]
+fn a_cycle_or_a_higher_z_does_not_settle_the_new_zero_point() {
+    let drilled = [
+        "G17 G90 G54 G0 X5. Y5. Z50.",
+        "G505",
+        "CYCLE81(10,0,2,-5)",
+        "G0 Y5.",
+        "M30",
+    ];
+    let raised = [
+        "G17 G90 G54 G0 X5. Y5. Z50.",
+        "G1 Z-5. F100.",
+        "G55",
+        "G1 Z-3. F100.",
+        "G0 X8. Y7.",
+        "M30",
+    ];
+    for name in ["mirror", "rotate"] {
+        let expected = (4, "position-unknown", "line 2 (G505) sets the zero point");
+        leaves(SINUMERIK, name, &drilled, Some((4, 4)), expected);
+        let expected = (4, "position-unknown", "line 3 (G55) sets the zero point");
+        leaves(MILL, name, &raised, None, expected);
+    }
+}
