@@ -150,6 +150,20 @@ export default {
     /** `setNumber` with more such marks in the channel (`rest` > 0). */
     setNumberMore:
       'The SETM of {mark} in {channel} has a variable for its number, so gEdit does not know which wait of the other channel it answers. Waits of the other channel that have no partner are not reported. {rest} more like it.',
+    /** 5d-49: a wait that a mark of another rule answers (Fagor `#WAIT [P1,2]`); `answer` is that rule (`#SIGNAL`). */
+    waitNumber:
+      'The wait {mark} in {channel} has a variable for its number, so gEdit does not know which {answer} of the other channel answers it. It is not compared.',
+    /** `waitNumber` with more such waits in the channel (`rest` > 0). */
+    waitNumberMore:
+      'The wait {mark} in {channel} has a variable for its number, so gEdit does not know which {answer} of the other channel answers it. It is not compared. {rest} more like it.',
+    /** 5d-49: a mark that answers waits, with a variable (`#SIGNAL [P1]`). */
+    answerNumber:
+      'The {answer} of {mark} in {channel} has a variable for its number, so gEdit does not know which wait of the other channel it answers. Waits of the other channel without an answer are not reported.',
+    /** `answerNumber` with more such marks in the channel (`rest` > 0). */
+    answerNumberMore:
+      'The {answer} of {mark} in {channel} has a variable for its number, so gEdit does not know which wait of the other channel it answers. Waits of the other channel without an answer are not reported. {rest} more like it.',
+    /** 5d-49: a wait whose answer is a mark of another rule. */
+    missingAnswer: '{channel} waits for mark {mark} of {other}, but {other} has no {answer} with that mark.',
     missing: '{mark} in {channel} waits for {other}, but {other} has no {mark} that waits for {channel}.',
     /** `count` is at least 2 here (the other side has at least one), `otherCount` may be 1:
      *  no noun behind it (M13 review NC-10, "Channel 2 1 times"). */

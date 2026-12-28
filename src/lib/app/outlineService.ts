@@ -66,7 +66,7 @@ import { STOPS_AND_ENDS_RULE } from '$lib/core/channels/types';
 import { shownMark } from '$lib/core/channels/marks';
 import type { ChannelFlow, ChannelParams, ChannelSet, FlowPart, SyncRule } from '$lib/core/channels/types';
 import { FLOW_MAX_COUNT } from '$lib/core/channels/flow';
-import { bracketWords, isLoopLine, jumpsToStart, partCall, textValues, type TextValues } from '$lib/core/channels/flowWords';
+import { bracketTargets, bracketWords, isLoopLine, jumpsToStart, partCall, textValues, type TextValues } from '$lib/core/channels/flowWords';
 import { labelsOf, referenceAddresses, referencesOn, blockKeyOf, comparesByText, maskedOf } from '$lib/core/transforms/references';
 import type { BlockKey } from '$lib/core/transforms/references';
 import { dataEntryWalk } from '$lib/core/nc/dataEntry';
@@ -442,6 +442,7 @@ export function computeJumpLines(
         for (const tok of tokens) {
           if (tok.kind === 'label' && tok.address !== undefined && tok.address.toUpperCase() !== headLabel) jumps.push({ line: i + 1, channel, key: null, name: tok.address.toUpperCase() });
         }
+        for (const name of bracketTargets(tokens)) jumps.push({ line: i + 1, channel, key: null, name });
       }
     }
   }
@@ -647,6 +648,7 @@ export function computeFlow(
       // A named target behind a reference trigger (the Okuma `IF [V1 EQ 1] NLAB2`).
       if (cp.re.references.some((r) => r.trigger.test(masked))) {
         for (const tok of tokens) if (tok.kind === 'label' && tok.address !== undefined && tok.address.toUpperCase() !== headLabel) refs.push({ line: n, key: null, name: tok.address.toUpperCase() });
+        for (const name of bracketTargets(tokens)) refs.push({ line: n, key: null, name });
       }
     }
     // An IF with a jump on it (`IF … GOTOF`, the Okuma `IF […] N100`) or a statement behind THEN opens no block.

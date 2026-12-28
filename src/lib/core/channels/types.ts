@@ -170,6 +170,17 @@ export interface SyncRule {
    */
   answers?: boolean;
   /**
+   * 5d-49: the id of the rule whose marks answer a wait of this one (the Fagor `#WAIT [7,2]`: it waits
+   * for a `#SIGNAL [7]` of channel 2). Such a wait never meets one of its own kind: two that name each
+   * other both need their answer. The rule named here has to have `answers: true` and `blocking: false`,
+   * and it then answers ONLY the rules that name it (`answersRule`, marks.ts): a `#SIGNAL [7]` is no
+   * answer to a `#MEET [7]`, whose marks are another set. Judged per wait and per channel it names: no
+   * mark of that id there is `missing`. Not judged: counts, the order, partner lists and the end of the
+   * programs, because a mark stands until it is cleared and may answer several waits. For a
+   * `rendezvous` rule that waits. Absent: the wait meets its like, as before.
+   */
+  answeredBy?: string;
+  /**
    * M12 review fix NC-01 (§7.16 #167): two marks that meet must name the SAME set of
    * channels (each counted with its own channel), and both must be written with the
    * partner word or both without it (`whenAbsent`). The Fanuc wait M-code: a different

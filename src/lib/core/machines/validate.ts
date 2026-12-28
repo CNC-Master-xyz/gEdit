@@ -853,6 +853,7 @@ export function validateChannels(
       const seen = new Set<string>();
       rules.forEach((rule, i) => ruleProblems(rule, i, `${path}.syncMarks[${i}]`, seen, declared, o, id, out));
       sharedWaitProblems(rules, path, id, out);
+      answeredByProblems(rules, path, id, out);
     }
   }
   return out;
@@ -875,6 +876,28 @@ function sharedWaitProblems(rules: readonly unknown[], path: string, id: string 
     else if (name === rule.id) out.push(problem(id, at, `${label} cannot share its waits with itself`));
     else if (other === undefined) out.push(problem(id, at, `${label}: there is no wait rule "${name}"`));
     else if (other.semantics !== 'count') out.push(problem(id, at, `${label}: "${name}" has to be a rule that checks by count`));
+  });
+}
+
+/**
+ * 5d-49: `answeredBy` names another rule of the same block, one whose marks do not stop and answer a
+ * wait (the Fagor `#SIGNAL` for the `#WAIT`), and stands in a rule of numbered waits.
+ */
+function answeredByProblems(rules: readonly unknown[], path: string, id: string | null, out: MachineProblem[]): void {
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const rule of rules) if (isRecord(rule) && typeof rule.id === 'string') byId.set(rule.id, rule);
+  rules.forEach((rule, i) => {
+    if (!isRecord(rule) || rule.answeredBy === undefined) return;
+    const label = `wait rule ${i + 1}`;
+    const add = (message: string): void => void out.push(problem(id, `${path}.syncMarks[${i}].answeredBy`, message));
+    const name = rule.answeredBy;
+    const other = typeof name === 'string' ? byId.get(name) : undefined;
+    if (typeof name !== 'string' || name.trim() === '') add(`${label}: name the id of the rule that answers its waits`);
+    else if (name === rule.id) add(`${label} cannot answer its own waits`);
+    else if (other === undefined) add(`${label} is answered by the rule "${name}", and there is no such wait rule: remove ${label} too, or use the preset again`);
+    else if (other.answers !== true || other.blocking !== false || (other.semantics ?? 'rendezvous') !== 'rendezvous') {
+      add(`${label}: "${name}" has to be a rule of numbered marks that do not stop and that answer a wait`);
+    } else if (rule.blocking === false || (rule.semantics ?? 'rendezvous') !== 'rendezvous') add(`${label}: only a rule of numbered waits that stop can be answered by another rule`);
   });
 }
 

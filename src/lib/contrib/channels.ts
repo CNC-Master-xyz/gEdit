@@ -38,7 +38,7 @@ import { computeFlow, computeJumpLines } from '$lib/app/outlineService';
 import { channelFileName, extensionOf, stemOf } from '$lib/core/channels/fileNames';
 import { channelRefs, channelsAt } from '$lib/core/channels/resolve';
 import { setOfLines } from '$lib/core/channels/scope';
-import { markNumberNotKnown, partnerNameNotKnown, shownMark } from '$lib/core/channels/marks';
+import { answersRule, markNumberNotKnown, partnerNameNotKnown, shownMark } from '$lib/core/channels/marks';
 import { planMerge, splitRecord, type SplitRecord } from '$lib/core/channels/merge';
 import { answersWait, markIdOf, pairsByList, waitKey } from '$lib/core/channels/panes';
 import { status } from '$lib/app/status';
@@ -103,6 +103,8 @@ export type PartnerAnswer =
  *   there that names this one, as Check Wait Codes pairs them; when there is none, a mark there
  *   that answers it (`SETM` of the id, `answersWait`) is the partner: the n-th such mark, or the
  *   last when there are fewer (T174).
+ *   A wait that another rule answers (`answeredBy`, the Fagor `#WAIT`, 5d-49) has no such wait: only a
+ *   mark of that rule is its partner, and those marks are the partner of no other wait (`answersRule`).
  * - From a mark that answers (`SETM`, T174) the way back: the n-th wait of its id in the next
  *   channel that names this one (the last when there are fewer). Every `P`-word wait keeps the
  *   same-`P` key above.
@@ -139,7 +141,7 @@ export function findPartner(o: {
     }
     if (answers) {
       // From a SETM to the waits of its id there that wait for this channel.
-      const hit = nth(info.marks.filter((h) => h.blocking && markIdOf(h) === id && h.partners.includes(o.self)), own);
+      const hit = nth(info.marks.filter((h) => h.blocking && markIdOf(h) === id && h.partners.includes(o.self) && answersRule(rule, ruleOf(h.ruleId), o.rules ?? [])), own);
       if (hit) return { kind: 'found', channel, docId: info.docId, hit };
       continue;
     }
@@ -147,9 +149,9 @@ export function findPartner(o: {
       // Channel by channel: the n-th of this id naming that channel meets the n-th there naming this one.
       const sameWait = (h: SyncHit): boolean => h.blocking && h.ruleId === o.mark.ruleId && markIdOf(h) === id;
       const n = o.ownMarks.filter((h) => h.channel === o.mark.channel && h.line <= o.mark.line && sameWait(h) && h.partners.includes(channel.id)).length - 1;
-      const hit = info.marks.filter((h) => sameWait(h) && h.partners.includes(o.self))[Math.max(n, 0)];
+      const hit = rule?.answeredBy !== undefined ? undefined : info.marks.filter((h) => sameWait(h) && h.partners.includes(o.self))[Math.max(n, 0)];
       if (hit) return { kind: 'found', channel, docId: info.docId, hit };
-      const answer = nth(info.marks.filter((h) => markIdOf(h) === id && answersWait(h, ruleOf(h.ruleId))), n);
+      const answer = nth(info.marks.filter((h) => markIdOf(h) === id && answersWait(h, ruleOf(h.ruleId)) && answersRule(ruleOf(h.ruleId), rule, o.rules ?? [])), n);
       if (answer) return { kind: 'found', channel, docId: info.docId, hit: answer };
       continue;
     }

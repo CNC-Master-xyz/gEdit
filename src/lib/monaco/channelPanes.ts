@@ -54,7 +54,7 @@ import {
 import { ViewUndoStack, type UndoableModel } from '$lib/core/channels/viewUndo';
 import { canReasonAbout, editKeepsChannels } from '$lib/core/channels/touch';
 import { createJumpLineCache, mayDecideJumps, type JumpLineCache, type SectionPrint } from '$lib/core/channels/jumpCache';
-import { sectionOwners } from '$lib/core/channels/marks';
+import { sectionOwners, shortLabel } from '$lib/core/channels/marks';
 import { channelAt } from '$lib/core/channels/resolve';
 import { computeJumpLines } from '$lib/app/outlineService';
 import { machines as appMachines } from '$lib/stores/machines';
@@ -972,12 +972,17 @@ export function createChannelPanes(deps: ChannelPanesDeps): ChannelPaneService {
 
   /** Why a wait is not lined up (or needs no partner), from the alignment's own reason (P4e review NC-4, NC-10–NC-12). */
   function reasonMessage(v: View, index: number, hit: SyncHit, reason: MarkReason): string {
+    // 5d-49: a wait that a mark of another rule answers; the sentence names that rule (`#SIGNAL`).
+    const rules = deps.channels.params(v.docId)?.syncMarks ?? [];
+    const by = rules.find((r) => r.id === hit.ruleId)?.answeredBy;
+    const answer = by === undefined ? null : shortLabel(rules.find((r) => r.id === by) ?? { id: by, label: '' });
     switch (reason.kind) {
       case 'alone':
         return t('channelPanes.mark.alone');
       case 'missing': {
         const shown = v.layout === 'single-file' ? v.recs[index].model : (deps.editor.model(v.recs[index].docId) ?? null);
-        return t('channelPanes.mark.missing', { channels: channelNames(v, reason.channels), count: reason.channels.length, text: waitText(shown, hit.line) });
+        const params = { channels: channelNames(v, reason.channels), count: reason.channels.length, text: waitText(shown, hit.line) };
+        return answer === null ? t('channelPanes.mark.missing', params) : t('channelPanes.mark.missingAnswer', { ...params, answer });
       }
       case 'unknown':
         return t('channelPanes.mark.unknown', { channels: reason.channels.join(', '), count: reason.channels.length });
@@ -988,7 +993,9 @@ export function createChannelPanes(deps: ChannelPanesDeps): ChannelPaneService {
       case 'loop':
         return t('channelPanes.mark.loop');
       case 'answered':
-        return t('channelPanes.mark.answered', { channels: channelNames(v, reason.channels) });
+        return answer === null
+          ? t('channelPanes.mark.answered', { channels: channelNames(v, reason.channels) })
+          : t('channelPanes.mark.answeredBy', { channels: channelNames(v, reason.channels), answer });
       case 'name':
         return t('channelPanes.mark.name', { names: reason.names.join(', ') });
       case 'number':

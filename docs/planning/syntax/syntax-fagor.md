@@ -395,7 +395,11 @@ The builder can put a subroutine behind `T`, `M6` and any other `M`, `G74`, `M3`
 - `#WAIT [7,3]`: waits for mark 7 of channel 3 and sets nothing. `#SIGNAL [7]` sets it and does not wait. `#CLEAR [7]` deletes it, `#CLEAR` all `[8065 349–350]`.
 - 100 marks per channel, numbered 1 to 100. The marks of `#MEET` and those of `#WAIT` are different sets `[8065 348–350]`.
 
+- `#WAIT`, `#MEET`, `#SIGNAL` and `#CLEAR` stand alone in their block, only a block label may be added; `#SIGNAL` and `#CLEAR` take a list of marks; the channel number is 1 to 4; a wait that names only its own channel does not wait `[ER 56–57]` (errors 1481 to 1487).
+
 This fits the way gEdit handles channels in separate files (as for Siemens): `#MEET` is a meeting of all, `#SIGNAL` answers a `#WAIT`.
+
+**Built (5d-49, 2026-12-28):** the preset `fagor-8065-2channel`. The rule for `#WAIT` says `answeredBy: "signal"`, so two `#WAIT` that name each other do not meet and a `#SIGNAL` answers no `#MEET`. A mark that a `#CLEAR` takes back is not followed.
 
 ---
 
@@ -602,7 +606,7 @@ Size: **S** a few places and their tests, **M** a new rule in the reader of both
 | 12 | Detection rules, contradiction rules, yields of the other profiles | S–M | first version |
 | 13 | Fixtures of our own, broken twin programs, golden files, help pages, user documentation | L | first version |
 | 14 | Code data and profile for the lathe | L | second step |
-| 15 | Channels in separate files with `#MEET`, `#WAIT`, `#SIGNAL` | M | later |
+| 15 | Channels in separate files with `#MEET`, `#WAIT`, `#SIGNAL` | M | done 2026-12-28 (5d-49) |
 | 16 | Positions: §4.5 complete, polar words, modal radius, cycle planes `Z`/`I`, words before and behind the cycle, modal subroutines, call parameters | L, several packages | later, only with real programs |
 
 As a yardstick: Heidenhain DIN/ISO in its first version was 167 changed files and about 28 000 lines, most of it code data, fixtures and tests. The Fagor mill profile is **about the same size, with more work in the reader** (3, 4, 6, 7) and less in the cycle data.

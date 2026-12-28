@@ -273,6 +273,19 @@ describe('the preset members the form does not show', () => {
     expect(validateChannels(edited, 'c', null)).toEqual([]);
   });
 
+  it('keeps answeredBy through an edit, and says what to do when its rule is gone (5d-49)', () => {
+    const f = structuredClone(profiles.profile('fagor-8065').machineParams!.channels!.presets[0].value);
+    const w = f.syncMarks.findIndex((r) => r.id === 'wait');
+    const edited = applyRuleEdit(f, w, CF.label, '#WAIT');
+    expect(edited.syncMarks[w].answeredBy).toBe('signal');
+    expect(validateChannels(edited, 'c', null)).toEqual([]);
+    // Kept, not dropped: without it two waits would be taken for a meeting.
+    const removed = removeRuleAt(edited, f.syncMarks.findIndex((r) => r.id === 'signal'));
+    expect(removed.syncMarks[w].answeredBy).toBe('signal');
+    expect(validateChannels(removed, 'c', null).map((p) => p.path.replace(/^.*(?=syncMarks)/, ''))).toEqual([`syncMarks[${w}].answeredBy`]);
+    expect(validateChannels(removeRuleAt(removed, w), 'c', null)).toEqual([]);
+  });
+
   it('drops a shared-wait reference to a rule that is removed or no longer counts', () => {
     const o = okuma();
     const p = o.syncMarks.findIndex((r) => r.id === 'p-code');

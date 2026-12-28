@@ -1444,6 +1444,18 @@ describe('the hover of a wait says the alignment’s own reason', () => {
     expect(allHovers(w, 'g1')).toEqual(['A SETM in Turret B answers this wait, so it needs no matching wait there.']);
   });
 
+  it('names the code that answers a wait of another rule (5d-49)', async () => {
+    const params: ChannelParams = { ...fileParams(2), syncMarks: presetOf('fagor-8065', 'fagor-8065-2channel').syncMarks };
+    const w = await paneWorld(params, { cp: 'fagor-8065' });
+    const a = w.addDoc(['N10 #WAIT [7,2]', 'N20 #WAIT [8,2]', 'M30'].join('\n'), { path: '/nc/PART_CH1.nc' });
+    w.addDoc(['N10 #SIGNAL [7]', 'N20 #WAIT [8,1]', 'M30'].join('\n'), { path: '/nc/PART_CH2.nc', activate: false });
+    expect(await w.panes.open(a)).toEqual({ ok: true });
+    await w.mountAll();
+    w.panes.flush();
+    expect(get(w.panes.state).marks).toMatchObject({ matched: 0, unmatched: 2 });
+    expect(allHovers(w, 'g1')).toEqual(['A #SIGNAL in Turret B answers this wait.', 'Turret B has no #SIGNAL that answers "N20 #WAIT [8,2]"']);
+  });
+
   it('tells a P-less Fanuc wait from one with P: the other channel lacks it (not “another order”)', async () => {
     const rule: SyncRule = { ...WAIT_RULE, partners: { kind: 'word', address: 'P', decode: 'digits', whenAbsent: { kind: 'fixed', channels: ['1', '2'] } } };
     const { w } = await (async () => {
@@ -1477,6 +1489,8 @@ describe('the hover of a wait says the alignment’s own reason', () => {
       ['channelPanes.mark.elsewhere', {}],
       ['channelPanes.mark.loop', {}],
       ['channelPanes.mark.answered', { channels: 'Channel 2' }],
+      ['channelPanes.mark.answeredBy', { channels: 'Channel 2', answer: '#SIGNAL' }],
+      ['channelPanes.mark.missingAnswer', { channels: 'Channel 2', count: 1, text: '#WAIT [7,2]', answer: '#SIGNAL' }],
     ] as const) {
       const text = t(key, params);
       expect(text, key).not.toBe(key);

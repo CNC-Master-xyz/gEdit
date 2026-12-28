@@ -91,12 +91,19 @@
 // different number of times, for a mark in a loop or on an opaque line, for one a `SETM` answers,
 // and for the stops and ends.
 //
+// 5d-49: a wait of a rule with `answeredBy` (the Fagor `#WAIT`) meets no wait. Per wait and per channel
+// it names: a mark of the answering rule with its id there, or `missing`. Nothing else is judged (a mark
+// stands until it is cleared, one may answer several waits): no count, no order, no partner lists, no
+// `repeats-alone`, no block skip. The marks of a rule that is named so answer no other rule's waits: the
+// Fagor `#MEET` has marks of its own. A number that is a variable on either side is
+// `mark-number-not-known`, as above.
+//
 // Two ids are the same when their text is the same or, when both are digits after the same
 // letters, when the values are (`M0101` = `M101`, `0101` = `101`). Findings quote the ids as
 // written. A pair is only compared when both channels are keys of `perChannel`: a channel the
 // caller could not read (its file is not open) is left out, never reported as missing.
 
-import { asksSamePartners, markNumberNotKnown, markPrefixOf, NUMBER_LITERAL, partnerNameNotKnown } from './marks';
+import { answerGroupOf, asksSamePartners, markNumberNotKnown, markPrefixOf, NUMBER_LITERAL, partnerNameNotKnown, shortLabel } from './marks';
 import { executedSequence, type FlowSequence } from './flow';
 import type { ProgramEnd } from './programEnd';
 import { budgetClock } from './resolve';
@@ -175,6 +182,10 @@ interface RuleInfo {
   label: string;
   semantics: SyncSemantics;
   answers: boolean;
+  /** 5d-49: `SyncRule.answeredBy`. */
+  answeredBy: string | null;
+  /** 5d-49: the waits its marks answer ([`answerGroupOf`]). */
+  group: string;
   samePartners: boolean;
   /** M13 review NC-10: a `prefix` rule's prefix (`M1`), `''` otherwise. Its marks are keyed by
    *  the digits; the messages show `prefix + mark` (`M130`, [`markText`]). */
@@ -283,7 +294,8 @@ export function checkSyncMarksReport(
   const bit = (id: string): number => 1 << rank.get(id)!;
 
   const rules = new Map<string, RuleInfo>();
-  for (const r of Array.isArray(p.syncMarks) ? p.syncMarks : []) {
+  const written = Array.isArray(p.syncMarks) ? p.syncMarks : [];
+  for (const r of written) {
     if (r && typeof r.id === 'string' && !rules.has(r.id)) {
       rules.set(r.id, {
         rule: r,
@@ -291,6 +303,8 @@ export function checkSyncMarksReport(
         label: typeof r.label === 'string' ? r.label : r.id,
         semantics: r.semantics ?? 'rendezvous',
         answers: r.answers === true,
+        answeredBy: typeof r.answeredBy === 'string' ? r.answeredBy : null,
+        group: answerGroupOf(r, written),
         samePartners: asksSamePartners(r),
         prefix: markPrefixOf(r),
         markValues:
@@ -307,6 +321,8 @@ export function checkSyncMarksReport(
     label: STOPS_AND_ENDS_RULE,
     semantics: 'count',
     answers: false,
+    answeredBy: null,
+    group: '',
     samePartners: false,
     prefix: '',
     markValues: null,
@@ -373,6 +389,8 @@ export function checkSyncMarksReport(
   const present = list
     .map((c) => c.id)
     .filter((id, i, all) => all.indexOf(id) === i && Object.prototype.hasOwnProperty.call(perChannel, id));
+  /** The key of `answered` and `answering`: a channel, and the waits its marks answer (5d-49: `RuleInfo.group`). */
+  const answers = (channel: string, group: string): string => `${channel}\t${group}`;
   /** NC-02: per channel, the ids its answering (`answers`, non-blocking) marks set. */
   const answered = new Map<string, Set<string>>();
   /** The same marks as written, per channel: one with a variable (`SETM(_M)`) may answer any id. */
@@ -424,10 +442,11 @@ export function checkSyncMarksReport(
         if (hit.blocking === false) {
           if (positions.length === 0) continue;
           if (rule.answers && rule.semantics === 'rendezvous') {
-            let keys = answered.get(channel);
-            if (!keys) answered.set(channel, (keys = new Set()));
+            const at = answers(channel, rule.group);
+            let keys = answered.get(at);
+            if (!keys) answered.set(at, (keys = new Set()));
             keys.add(markKey(hit.mark));
-            (answering.get(channel) ?? answering.set(channel, []).get(channel)!).push(hit);
+            (answering.get(at) ?? answering.set(at, []).get(at)!).push(hit);
           }
           continue;
         }
@@ -529,7 +548,9 @@ export function checkSyncMarksReport(
         }
         continue;
       }
-      for (let i = 0; i < present.length; i++) {
+      if (rule.answeredBy !== null) checkAnswered(rule, rule.answeredBy, perCh);
+      // 5d-49: such waits meet no wait, so their channels are not paired.
+      for (let i = 0; rule.answeredBy === null && i < present.length; i++) {
         for (let j = i + 1; j < present.length; j++) {
           const a = present[i];
           const b = present[j];
@@ -547,7 +568,7 @@ export function checkSyncMarksReport(
         if (of !== rule) continue;
         const sorted = [...hits].sort((x, y) => x.line - y.line);
         const hit = sorted[0];
-        const key = sets ? 'channels.findings.setNumber' : 'channels.findings.markNumber';
+        const key = `channels.findings.${rule.answeredBy === null ? (sets ? 'setNumber' : 'markNumber') : sets ? 'answerNumber' : 'waitNumber'}`;
         add({
           kind: 'mark-number-not-known',
           mark: hit.mark,
@@ -556,7 +577,12 @@ export function checkSyncMarksReport(
           line: hit.line,
           message: {
             key: sorted.length > 1 ? `${key}More` : key,
-            params: { mark: markText(hit, rules), channel: display(channel), ...(sorted.length > 1 ? { rest: sorted.length - 1 } : {}) },
+            params: {
+              mark: markText(hit, rules),
+              channel: display(channel),
+              ...(rule.answeredBy === null ? {} : { answer: answerName(rule.answeredBy) }),
+              ...(sorted.length > 1 ? { rest: sorted.length - 1 } : {}),
+            },
           },
         });
       }
@@ -674,12 +700,13 @@ export function checkSyncMarksReport(
   /**
    * 5c-11: a channel that starts again with `M99` (Fanuc 30i-B operator's manual, p. 331) against one
    * that ends. Only for two channels that wait for each other: without a wait nothing hangs. The
-   * `ordered` numbers and the stops and ends say nothing here.
+   * `ordered` numbers and the stops and ends say nothing here, nor does a wait that another rule
+   * answers (5d-49: its mark may still stand).
    */
   function checkEnds(byRule: ReadonlyMap<string, Map<string, Item[]>>): void {
     const firstWait = (channel: string, other: string): Item | undefined => {
       const waits = [...byRule].flatMap(([id, perCh]) =>
-        id === STOPS_AND_ENDS_RULE || rules.get(id)!.semantics === 'ordered' ? [] : (perCh.get(channel) ?? []).filter((it) => (it.names & bit(other)) !== 0),
+        id === STOPS_AND_ENDS_RULE || rules.get(id)!.semantics === 'ordered' || rules.get(id)!.answeredBy !== null ? [] : (perCh.get(channel) ?? []).filter((it) => (it.names & bit(other)) !== 0),
       );
       return waits.reduce<Item | undefined>((a, b) => (a === undefined || b.pos < a.pos ? b : a), undefined);
     };
@@ -715,6 +742,50 @@ export function checkSyncMarksReport(
     const into = new Set<string>();
     for (const it of items ?? []) if (it.unread && (it.names & other) === 0) into.add(it.key);
     return into;
+  }
+
+  /** 5d-49: how a sentence names the rule `id` that answers a wait (`#SIGNAL`). */
+  function answerName(id: string): string {
+    return shortLabel(rules.get(id)?.rule ?? { id, label: '' });
+  }
+
+  /** 5d-49: every wait of `rule` against the marks of the rule that answers it, in each channel it names. */
+  function checkAnswered(rule: RuleInfo, by: string, perCh: Map<string, Item[]>): void {
+    const variable = (hit: SyncHit): boolean => markNumberNotKnown(rule.rule ?? undefined, hit.mark);
+    const variablesOf = new Map(present.map((channel) => [channel, (answering.get(answers(channel, by)) ?? []).filter(variable)]));
+    for (const channel of present) {
+      for (const it of perCh.get(channel) ?? []) {
+        for (const other of present) {
+          if (other === channel || (it.names & bit(other)) === 0) continue;
+          tick();
+          const at = answers(other, by);
+          if (answered.get(at)?.has(it.key) === true) continue;
+          it.flagged = true;
+          // D7.6: a variable may be any number the other side has.
+          if (variable(it.hit) && answering.has(at)) {
+            notKnown(rule, channel, false, [it.hit]);
+            continue;
+          }
+          const sets = variablesOf.get(other)!;
+          if (sets.length > 0) {
+            notKnown(rule, other, true, sets);
+            continue;
+          }
+          add({
+            kind: 'missing',
+            mark: it.hit.mark,
+            ruleId: rule.id,
+            channel,
+            other,
+            line: it.hit.line,
+            message: {
+              key: 'channels.findings.missingAnswer',
+              params: { mark: markText(it.hit, rules), channel: display(channel), other: display(other), answer: answerName(by) },
+            },
+          });
+        }
+      }
+    }
   }
 
   /** NC-01: two paired marks of a `samePartners` rule must name the same channels, each with
@@ -1030,8 +1101,8 @@ export function checkSyncMarksReport(
       else (posB.get(it.key) ?? posB.set(it.key, []).get(it.key)!).push(i);
     });
     const partnerOfA = new Int32Array(la.length).fill(-1);
-    const answeredA = answered.get(a);
-    const answeredB = answered.get(b);
+    const answeredA = answered.get(answers(a, ''));
+    const answeredB = answered.get(answers(b, ''));
 
     const keys = [...new Set([...posA.keys(), ...posB.keys()])];
     // D7.6: the marks of either side that are variables and have no partner written alike.
@@ -1041,14 +1112,14 @@ export function checkSyncMarksReport(
     /** Whether a channel holds something that a variable of the other one may meet: a wait without a
      *  partner written alike, one that may name the other channel, or an answering mark. */
     const holds = (own: Map<string, number[]>, other: Map<string, number[]>, more: ReadonlySet<string>, channel: string, wrong?: Map<string, number[]>): boolean =>
-      more.size > 0 || wrong !== undefined || answering.has(channel) || [...own].some(([key, at]) => at.length > (other.get(key)?.length ?? 0));
+      more.size > 0 || wrong !== undefined || answering.has(answers(channel, '')) || [...own].some(([key, at]) => at.length > (other.get(key)?.length ?? 0));
     const openA = holds(posB, posA, unsureB, b, missB) ? open(posA, posB, la) : [];
     const openB = holds(posA, posB, unsureA, a, missA) ? open(posB, posA, lb) : [];
     for (const [channel, items] of [[a, openA], [b, openB]] as const) {
       for (const it of items) it.flagged = true;
       notKnown(rule, channel, false, items.map((it) => it.hit));
     }
-    const setsOf = (channel: string): SyncHit[] => (answering.get(channel) ?? []).filter((hit) => variable({ hit }));
+    const setsOf = (channel: string): SyncHit[] => (answering.get(answers(channel, '')) ?? []).filter((hit) => variable({ hit }));
     for (const key of keys) {
       const pa = posA.get(key) ?? [];
       const pb = posB.get(key) ?? [];

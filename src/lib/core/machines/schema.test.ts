@@ -52,6 +52,8 @@ const BUILTIN: Profile[] = BUILTIN_PROFILE_JSON.map((raw) => {
  * then the test lays them on, so the members are tested now).
  */
 function profileOf(id: string): Profile | undefined {
+  // Every built-in profile has machine parameters; one of the user's own need not.
+  if (id === 'plain') return { ...BUILTIN[0], id, machineParams: undefined };
   const found = BUILTIN.find((p) => p.id === id);
   if (found === undefined || id !== 'sinumerik') return found;
   const decl = found.machineParams ?? {};
@@ -172,7 +174,7 @@ const CASES: Case[] = [
   { name: 'notes that are a number', rule: 'schema', patch: (f) => void (rec(f, 'mill-plain').notes = 5) },
   // validateMachine
   { name: 'a profile that is not loaded', rule: 'profile-exists', patch: (f) => void (rec(f, 'mill-plain').profile = 'my-mill') },
-  { name: 'a profile without machine parameters', rule: 'machine-offers', patch: (f) => void (rec(f, 'mill-plain').profile = 'fagor-8065') },
+  { name: 'a profile without machine parameters', rule: 'machine-offers', patch: (f) => void (rec(f, 'mill-plain').profile = 'plain') },
   { name: 'a reading that does not exist', rule: 'schema', patch: (f) => void (ni(f).mode = 'inches') },
   { name: 'no metric increment', rule: 'schema', patch: (f) => void delete ni(f).incrementMm },
   { name: 'a metric increment of zero', rule: 'schema', patch: (f) => void (ni(f).incrementMm = '0.000') },
@@ -289,6 +291,9 @@ const CASES: Case[] = [
   { name: 'a partner list read as letters', rule: 'schema', patch: (f) => void ((rule(sin(f)).partners as Json).decode = 'letters') },
   { name: 'a blank rule to share waits with', rule: 'schema', patch: (f) => void (rule(okuma(f)).sharesWaitsWith = '') },
   { name: 'sharing waits with a rule that does not exist', rule: 'channel-references', patch: (f) => void (rule(okuma(f)).sharesWaitsWith = 'm200') },
+  { name: 'a blank rule that answers the waits', rule: 'schema', patch: (f) => void (rule(sin(f)).answeredBy = ' ') },
+  { name: 'waits answered by a rule that does not exist', rule: 'channel-references', patch: (f) => void (rule(sin(f)).answeredBy = 'signal') },
+  { name: 'waits answered by a rule that waits itself', rule: 'channel-references', patch: (f) => void ((rule(sin(f)).answeredBy = rule(sin(f), 1).id), (rule(sin(f), 1).blocking = true)) },
   { name: 'sharing waits with a rule that does not count', rule: 'channel-references', patch: (f) => void (rule(okuma(f), 1).semantics = 'rendezvous') },
   // motionBlock, limitsBlock
   { name: 'motion that is text', rule: 'schema', patch: (f) => void (lathe(f).motion = 'fast') },
@@ -505,6 +510,7 @@ describe('schemas/machines.schema.json (P4.39b)', () => {
     const HAND_LIST = [
       'machines.[].params.channels.syncMarks.[].withCodes',
       'machines.[].params.channels.syncMarks.[].sharesWaitsWith',
+      'machines.[].params.channels.syncMarks.[].answeredBy',
       'machines.[].params.channels.syncMarks.[].markSeparator',
       'machines.[].params.channels.syncMarks.[].markValues.min',
       'machines.[].params.channels.syncMarks.[].markValues.max',

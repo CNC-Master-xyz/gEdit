@@ -87,6 +87,111 @@
   },
   "grammar": "fagor",
   "id": "fagor-8065",
+  "machineParams": {
+    "channels": {
+      "presets": [
+        {
+          "id": "fagor-8065-2channel",
+          "label": "Two channels, one program per channel (tie the files together by hand or add a file-name rule); #MEET waits until the channels it names have the same mark; #WAIT waits for a #SIGNAL of its mark in the channel it names; #CLEAR answers nothing; #SIGNAL and #CLEAR are reached with Next/Previous Sync Point and not listed in the map; marks 1 to 100. For a third and fourth channel add them to the list",
+          "source": "syntax-fagor.md §5.6: CNC 8065 programming manual (Ref. 1309) p. 348-350; CNC 8070 error solution manual (Ref. 0804) p. 56-57, errors 1481 to 1487",
+          "value": {
+            "layout": "multi-file",
+            "list": [
+              {
+                "id": "1",
+                "name": "Channel 1"
+              },
+              {
+                "id": "2",
+                "name": "Channel 2"
+              }
+            ],
+            "stopsAndEndsWait": false,
+            "syncMarks": [
+              {
+                "id": "meet",
+                "label": "#MEET: sets its mark and waits until the channels listed have the same mark (1 to 100)",
+                "markValues": {
+                  "max": 100,
+                  "min": 1
+                },
+                "match": {
+                  "kind": "regex",
+                  "pattern": "#MEET\\s*\\[(?<mark>[^,]+?)(?:,|\\]\\s*$)"
+                },
+                "partners": {
+                  "decode": "split",
+                  "kind": "line",
+                  "pattern": "#MEET\\s*\\[[^,]+,(?<channels>[^\\]]*)",
+                  "separator": ","
+                }
+              },
+              {
+                "answeredBy": "signal",
+                "id": "wait",
+                "label": "#WAIT: waits for the mark (1 to 100) of a #SIGNAL in the channels listed",
+                "markValues": {
+                  "max": 100,
+                  "min": 1
+                },
+                "match": {
+                  "kind": "regex",
+                  "pattern": "#WAIT\\s*\\[(?<mark>[^,]+?)(?:,|\\]\\s*$)"
+                },
+                "partners": {
+                  "decode": "split",
+                  "kind": "line",
+                  "pattern": "#WAIT\\s*\\[[^,]+,(?<channels>[^\\]]*)",
+                  "separator": ","
+                }
+              },
+              {
+                "answers": true,
+                "blocking": false,
+                "id": "signal",
+                "label": "#SIGNAL: sets marks without waiting; it answers a #WAIT of the mark in another channel, never a #MEET",
+                "markSeparator": ",",
+                "match": {
+                  "kind": "regex",
+                  "pattern": "#SIGNAL\\s*\\[(?<mark>[^\\]]*)"
+                },
+                "partners": {
+                  "kind": "all"
+                }
+              },
+              {
+                "blocking": false,
+                "id": "clear",
+                "label": "#CLEAR: clears marks of its own channel without waiting; it answers nothing",
+                "markSeparator": ",",
+                "match": {
+                  "kind": "regex",
+                  "pattern": "#CLEAR\\s*\\[(?<mark>[^\\]]*)"
+                },
+                "partners": {
+                  "kind": "all"
+                }
+              },
+              {
+                "blocking": false,
+                "id": "clear-all",
+                "label": "#CLEAR without marks: clears all marks of its own channel; it answers nothing",
+                "match": {
+                  "kind": "regex",
+                  "pattern": "#CLEAR(?!\\s*[\\[A-Z0-9_])"
+                },
+                "partners": {
+                  "kind": "all"
+                },
+                "semantics": "count"
+              }
+            ]
+          },
+          "verify": true
+        }
+      ]
+    }
+  },
   "machineType": "mill",
   "name": "Fagor CNC 8065/8070, milling",
   "numberFormat": {

@@ -403,6 +403,12 @@
           "type": "boolean",
           "default": false
         },
+        "answeredBy": {
+          "title": "Answered by",
+          "description": "For a wait that never meets another wait of its own kind: the id of the rule that answers it, for example \"signal\" (the Fagor #WAIT, which waits for a #SIGNAL of the same mark). That rule does not stop and answers a wait, and it then answers only the rules that name it here.",
+          "type": "string",
+          "pattern": "\\S"
+        },
         "samePartners": {
           "title": "Same channels on both sides",
           "description": "true when two waits that meet must name the same channels, both with the channel word or both without (the Fanuc waiting M-code with P).",
