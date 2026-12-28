@@ -107,7 +107,7 @@ scenario('p5-backplot-states', { timeout: 600 }, async (h) => {
     await h.idle()
     const list = /** @type {HTMLDetailsElement} */ (h.q('backplot-notdrawn'))
     h.check('the panel has a Not drawn list, closed at first', !!list && !list.open, list?.dataset.count)
-    await h.nativeClick(list.querySelector(':scope > summary'))
+    await h.nativeClick(/** @type {HTMLElement} */ (list.querySelector(':scope > summary')))
     await h.idle()
     for (const summary of list.querySelectorAll(':scope > details > summary')) {
       summary.scrollIntoView({ block: 'nearest' })
