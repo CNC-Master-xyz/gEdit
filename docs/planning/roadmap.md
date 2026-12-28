@@ -237,7 +237,7 @@ Expand Drilling Cycles, Extents, Statistics and Time, Check Program, Check Wait 
 
 - [ ] 5c-01 **Sinumerik full circle with `TURN=`** (start = end): `G3 X10 Y0 I-10 J0 TURN=2`: Time counts 2 turns, the Backplot draws 3.
 - [ ] 5c-02 **A stored Fanuc cycle without a position** (`G81 Z-15. R1. F100. K0`) on a machine with parameter K0D = 1: the hole at the present position is not reported.
-- [ ] 5c-03 **Check Program on Klartext cycle 18 without `M3`:** the control switches the spindle on itself for this cycle (340 135-17, p. 259), and "no spindle start between them" is reported at its call. The cycle became known as a tap with the second reading.
+- [x] 5c-03 **Check Program on Klartext cycle 18 without `M3`:** the control switches the spindle on itself for this cycle (340 135-17, p. 259), and "no spindle start between them" is reported at its call. The cycle became known as a tap with the second reading. *Done 2026-12-28:* No finding at the call of 17, 18, 207, 209 and 241 (`G85`, `G86`, `G207`, `G209`, `G241`), by the new mark `ownSpindle` of the code data; nothing after `M19`, cycle 13 or `G36` until the next spindle code or tool call.
 - [ ] 5c-04 **Edit Cycle on the Okuma machining centre:** an `FA` value added to a `G85` block was refused ("could not be written into the block"). A refusal, not a wrong value; not checked whether it is older than the decimal-point fix.
 - [ ] 5c-05 **Fanuc data lines (`G10 L52` … `G11`), what is left** (Renumber, Remove Block Numbers, the commands that change text and Compare are fixed): Go to Block and Block Range take a parameter number for a block number. The Program Map and the tool segments take a `T101` on a tool management line for a tool call, and the modal state behind the hover and the inspector keeps its `F`, `S` and `T` after the `G11` (both shown by a run on the lathe). Extents and Statistics count such lines as positions gEdit cannot read (shown by a run); Backplot uses the same reader (read in the code, not run). Translate, run on a selection that starts inside the data, would shift an `X`, `Y` or `Z` there (no Fanuc format has one). The rule to use is `src/lib/core/nc/dataEntry.ts`, in the crate `data_entry.rs`. *State 2026-12-28:* every view of the app, the modal state in both twins and Tool List read these lines as data now. Still open, in files of another lane (`path.rs`, `ways.rs`, `translate.rs`): Extents, Statistics and Time, the Backplot, Expand Drilling Cycles, Translate, Rotate and Mirror.
 - [x] 5c-06 Fanuc data lines: **Haas, Mazak and Brother take the declaration from the Fanuc profile.** Whether these controls have the same data entry (`L52`, `L50`, `L75` to `L77`) was not looked up in their manuals. *Done 2026-12-28:* Fanuc has `L51` and `L53` too (Renumber rewrote the point numbers behind them). Mazak has `L50` only, Brother has no data entry and switches the inherited one off with `null`. No Haas manual in the base shows one, so Haas keeps the Fanuc list, and the guide says so.
@@ -257,7 +257,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [ ] 5c-17 **Expand Drilling Cycles refuses the Fanuc `,D`** of `G73` and `G83`.
 - [ ] 5c-18 **Expand Drilling Cycles refuses `CYCLE83` with `_DIS1` = 0.**
 - [ ] 5c-19 **Fanuc `M198`:** the code entry and the call rule are there; the pattern of the program map for subprogram calls has only `M98` and `G65` (WY-NC-8).
-- [ ] 5c-20 **Check Program, the rows on how the machine reads numbers** are built from the number presets only; the Point-less feeds choice of the machine is not in them.
+- [x] 5c-20 **Check Program, the rows on how the machine reads numbers** are built from the number presets only; the Point-less feeds choice of the machine is not in them. *Done 2026-12-28:* A feed without a point gets its row by the machine's Point-less feeds choice.
 - [ ] 5c-21 **Renumber, what it does not know:** a caller without a name, `M198 P` as a file number (parameter 3404), `M96` given another meaning (parameter 6033), and a program that two open documents hold (nothing is listed then).
 
 The Backplot, from the open points of [its design note](backplot.md#open-points):
@@ -285,7 +285,7 @@ Dialect `okuma-osp-mill` ([D7.1](more-dialects.md#d71-okuma-osp-machining-centre
 - [ ] 5d-03 **Cycles under `G18` or `G19` are refused:** `G18` / `G81 X10 Z10 Y-10 R2 F100`.
 - [ ] 5d-04 **A `G71` with `X` or `Y` is refused:** `G71 X50` / `X5 Y5`.
 - [ ] 5d-05 **Statistics and Time does not time feed per revolution:** `S1000 M3` / `G95 G1 X10 F0.1`; the unit of the spindle speed is not set.
-- [ ] 5d-06 **`T1 M6 T2`** gets no report, although the control takes `T2` and ignores `T1`.
+- [x] 5d-06 **`T1 M6 T2`** gets no report, although the control takes `T2` and ignores `T1`. *Done 2026-12-28:* A warning on the Okuma machining centre says that the last `T` counts and, with `M6`, that it goes into the spindle.
 - [ ] 5d-07 **Extents under an unknown system:** `G15 H=VC1` / `G0 X10`; the row says "coordinate frame of G15".
 
 #### Okuma OSP-P300S
@@ -336,11 +336,11 @@ Dialect `heidenhain-iso` ([D7.4](more-dialects.md#d74-heidenhain-diniso)), a fir
 - [ ] 5d-29 **Labels are not checked:** `L4,0` with no `G98 L4`, `G98 L4` set twice, a call of `L0`.
 - [ ] 5d-30 **Jumps by `D09` to `D12`** are not followed or checked: `D09 P01 +Q1 P02 +0 P03 9` with no `G98 L9`.
 - [ ] 5d-31 **Names without quotes** are kept as one text. In a kind of block gEdit does not know, a name between words that all read as words (`ABC S500`) is still taken for a speed.
-- [ ] 5d-32 **Klartext: a program without `END PGM`** is not reported when it has an `M30`.
+- [x] 5d-32 **Klartext: a program without `END PGM`** is not reported when it has an `M30`. *Done 2026-12-28:* A warning, as in DIN/ISO.
 - [ ] 5d-33 **Words that are split:** `FUNCTION COUNT INC` (read as `I`, `N`, `C`), `RESET`, `ANGLE`, `REPEAT`, `TARGET`; the hover calls the distance `D5` of a free contour a square root.
 - [ ] 5d-34 **Turning mode:** `FUNCTION MODE TURN`, `FUNCTION MODE MILL` and `FUNCTION TURNDATA` are not read; a cutting speed (`VC:100`), `SMAX` and the speeds in cycles (`Q427`) are neither scaled nor listed.
 - [ ] 5d-35 **Inspector:** `G01` stays shown after `G79:G01 X+3`, the radius compensation after `G73`, and the feed of an inch program as inch/min (most manuals say tenths, the one of the TNC 426 does not; Klartext too).
-- [ ] 5d-36 **A tool call while `M128` is on** is not reported by Check Program.
+- [x] 5d-36 **A tool call while `M128` is on** is not reported by Check Program. *Done 2026-12-28:* Reported in both dialects for a tool number, a name or a Q parameter, when the state is certain; a `TOOL CALL` with only a speed or an allowance is no longer reported.
 - [ ] 5d-37 **The `S500` of a block gEdit does not know** is still the speed in force for the inspector and the time estimate (DIN/ISO `OPEN FILE S500.H`), and in Klartext (`OPEN FILE S500`) for the tool list too.
 - [ ] 5d-38 **Edit Cycle** has no form for `G220`, `G221`, `G224`, `G120`, `G270`, `G247`, `G418`, `G800`; a comment line between two value lines hides the values below it (Klartext too).
 - [ ] 5d-39 **Search by word:** `L4` does not find the call `L4,3`; `%NAME` and `P02 -10` cannot be searched as words.
@@ -348,8 +348,8 @@ Dialect `heidenhain-iso` ([D7.4](more-dialects.md#d74-heidenhain-diniso)), a fir
 - [ ] 5d-41 **Decimals:** half of `S3000,5` is written `S1500,` (Klartext too).
 - [ ] 5d-42 **Polar moves** (`G10` to `G16`) get no motion colour.
 - [ ] 5d-43 **File associations:** `.i` (and `.h`) are not among the installer's file types.
-- [ ] 5d-44 **`M` codes on an older control:** four are allowed; an iTNC 530 (and probably a TNC 426/430) takes two: `N10 M3 M8 M91 *` is not reported.
-- [ ] 5d-45 **A cycle call after only probing or contour data** is not reported by Check Program.
+- [x] 5d-44 **`M` codes on an older control:** four are allowed; an iTNC 530 (and probably a TNC 426/430) takes two: `N10 M3 M8 M91 *` is not reported. *Done 2026-12-28:* Klartext counts to four as well; the machine setting "M functions in one block" makes it two on both dialects.
+- [x] 5d-45 **A cycle call after only probing or contour data** is not reported by Check Program. *Done 2026-12-28:* The new mark `actsAtDefinition` names the cycles that are never called; a cycle number the data does not know makes the check silent.
 - [ ] 5d-46 **Colouring** cannot tell `D10` of a free contour from the function, `*` as block end from multiplication; a long address in the middle of a letter run and the `#` in `G53 #5` are not coloured.
 
 #### Fagor
