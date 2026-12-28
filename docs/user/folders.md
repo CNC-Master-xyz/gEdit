@@ -14,7 +14,7 @@ in [Machines](machines.md#folders-of-a-machine). The folders of a machine belong
 - **Edit ▸ Search ▸ Find in Folder…** searches the programs of a folder, open or not. Every file is read with its own dialect, so a word is not found in a comment.
 - A click on a row of the result opens that file at the line. Only the rows of the latest search open.
 - It only reads. What it leaves out (files that are not text, files over 16 MB, links, hidden files) is counted under the list, and a search stops by itself at a limit and says why.
-- Double-click on an NC file opens it in gEdit on Windows and macOS. On Linux there is no such association: use **File ▸ Open**, drop the file, or start `gedit-nc` with the file name.
+- Double-click on an NC file opens it in gEdit once gEdit is the program for it. On Linux the `.deb` and `.rpm` packages offer gEdit for NC files; an AppImage does not register itself.
 - Starting gEdit a second time on Windows and Linux hands its files to the running window.
 
 | On this page | |
@@ -130,10 +130,12 @@ programs. A file with another name opens through *Open With* or **File ▸ Open*
 program already owns them on your computer, choose gEdit under *Open With* (and your system's
 *Always use this app*).
 
-**On Linux, there is no double-click association.** The package does not make
-gEdit the program for NC files. Open files with **File ▸ Open** or drop them on the window;
-both work as everywhere. You can start it from a terminal with the file names
-(`gedit-nc part.mpf`).
+**On Linux**, the `.deb` and `.rpm` packages add the file type *NC program* for these
+extensions and offer gEdit for it; if another program opens them on your computer, choose
+gEdit under *Open With* and make it the default there. `.nc` is also the extension of netCDF
+data files: with gEdit installed, such a file counts as an NC program. An **AppImage**
+registers nothing by itself; use **File ▸ Open**, drop the files on the window, or start it
+with the file names (`gedit-nc part.mpf`).
 
 ### One window
 
