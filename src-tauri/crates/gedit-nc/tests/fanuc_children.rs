@@ -1445,7 +1445,12 @@ fn a_block_that_ends_elsewhere_is_listed_by_time_and_extents() {
     let lathe = ["G36 X30.", "G37 Z-50.", "G37.1 X30.", "G37.2 Z-50."];
     for (dialect, block) in mill.chain(lathe.map(|block| ("fanuc-lathe", block))) {
         let program = [
-            "G0 X10. Z5.",
+            // Under system A `G90` is a turning cycle, and X, Z are always absolute.
+            if dialect == FANUC {
+                "G90 G0 X10. Z5."
+            } else {
+                "G0 X10. Z5."
+            },
             "G1 X20. Z8. F100.",
             block,
             "G1 X40. Z9.",
@@ -1728,7 +1733,12 @@ fn a_cylinder_opens_without_the_word_of_its_axis() {
     ] {
         let machine = Dialect::new(dialect);
         for start in ["G7.1", "G7.1 H20."] {
-            let program = ["G0 X54. Z-20.", start, "G1 Z-30. F200.", end, "G0 Z60."];
+            // Under system A `G90` is a turning cycle, and X, Z are always absolute.
+            let first = match dialect {
+                FANUC | MAZAK => "G90 G0 X54. Z-20.",
+                _ => "G0 X54. Z-20.",
+            };
+            let program = [first, start, "G1 Z-30. F200.", end, "G0 Z60."];
             for (command, params) in [("translate", &shift[..]), ("address_arithmetic", &add[..])] {
                 let answer = machine.run(command, params, &program, None);
                 let lines: Vec<&str> = answer.text().split('\n').collect();
