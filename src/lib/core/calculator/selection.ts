@@ -447,7 +447,8 @@ const isFeedOfCycle = (token: NcToken, block: ProgramBlock, cls: ResolvedClass, 
 export function readProgramWord(word: InspectedWord, block: ProgramBlock, after: ModalState, view: InspectView): WordOutcome {
   const { token, written } = word;
   if (token.kind === 'blockNumber' || token.kind === 'programMarker') return NOTHING;
-  if (word.kind === 'code' || word.kind === 'call') return NOTHING;
+  // A value of a data entry (Fanuc `G10 L52` … `G11`) has no unit the calculator knows.
+  if (word.kind === 'code' || word.kind === 'call' || word.kind === 'data') return NOTHING;
   if (token.kind === 'variable') return note('variable', written);
   if (token.address === undefined) {
     // Text the tokenizer cannot read: a calculation (`X+(Q1+5)`) is said, a stray word is nothing.

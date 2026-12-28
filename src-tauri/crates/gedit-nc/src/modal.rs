@@ -15,7 +15,7 @@ use std::rc::Rc;
 
 use crate::code_entry::{self, CodeEntries, CodeEntry, Sets};
 
-use crate::data_entry::DataEntry;
+use crate::data_entry::{DataEntry, Place};
 use crate::decimal::Decimal;
 use crate::json::{float_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -1382,6 +1382,10 @@ pub struct ModalInterpreter<'a> {
     /// Rule 16: the words of the line just applied that a code of its block owns, by the
     /// place of the token in the line.
     owned: HashMap<usize, String>,
+    /// Rule 18: the data entry mode of the profile (Fanuc `G10 L52` … `G11`), `None` without
+    /// one, and where the line just applied stands in it. Not in the state.
+    data_entry: Option<DataEntry>,
+    place: Place,
     continued: bool,
     units: Setting,
     diameter: Option<Setting>,
@@ -1558,6 +1562,8 @@ impl<'a> ModalInterpreter<'a> {
             block_subs: HashMap::new(),
             modal_ambiguous: None,
             owned: HashMap::new(),
+            data_entry: cp.and_then(DataEntry::of),
+            place: Place::Outside,
             continued: false,
             units: Setting {
                 value: UNKNOWN.to_string(),
@@ -1648,6 +1654,10 @@ impl<'a> ModalInterpreter<'a> {
         self.return_level = None;
         self.spindle_angle = None;
         self.owned.clear();
+        if let Some(entry) = &mut self.data_entry {
+            entry.reset();
+        }
+        self.place = Place::Outside;
         self.clear_block();
         self.continued = false;
 
@@ -1760,6 +1770,25 @@ impl<'a> ModalInterpreter<'a> {
             }
             self.clear_block();
         }
+        self.place = match &mut self.data_entry {
+            Some(entry) => entry.step(tokens),
+            None => Place::Outside,
+        };
+        if self.place.inside() {
+            // Rule 18: the words of a data line are values the control stores (`T101 S3000
+            // F200` fills the tool table), no modes, no feed, no speed and no tool. Of the
+            // line that ends the entry only its codes count.
+            self.axis_plane = false;
+            self.block_modal_next = false;
+            self.owned.clear();
+            if self.place == Place::End {
+                self.read_values(&[]);
+                for (code, place) in &codes {
+                    self.apply_code(code, line, *place);
+                }
+            }
+            return;
+        }
 
         // Two passes, because a block is not a sentence: every code of the block is applied
         // before a single address word is read (rules 4 and 6 both depend on it).
@@ -1826,6 +1855,19 @@ impl<'a> ModalInterpreter<'a> {
         if !masked.is_empty() {
             self.apply_tool(tokens, masked, line);
         }
+    }
+
+    /// Rule 18: the line just applied stands in a data entry (Fanuc `G10 L52` … `G11`, the end
+    /// line included): its words are data, not words of the program.
+    pub fn in_data_entry(&self) -> bool {
+        self.place.inside()
+    }
+
+    /// Reads every line as a line of the program from here on: for a caller that asks
+    /// [`DataEntry`] itself and does not give the data lines to this interpreter.
+    pub fn ignore_data_entry(&mut self) {
+        self.data_entry = None;
+        self.place = Place::Outside;
     }
 
     /// Forgets what the block just applied said about itself (the §7.4 `block` flags).
@@ -3096,6 +3138,10 @@ impl<'a> ModalInterpreter<'a> {
             self.pitch_feed_ambiguous().map_or(Json::Null, Json::from),
         );
         state.insert("block", Json::Obj(block));
+        // Rule 18: only on a line of a data entry.
+        if let Some(entry) = self.data_entry.as_ref().filter(|_| self.in_data_entry()) {
+            state.insert("dataEntry", Json::from(entry.code()));
+        }
         Json::Obj(state)
     }
 
@@ -3420,8 +3466,6 @@ pub struct FeedModeTracker<'a> {
     old_ambiguous: Option<String>,
     block_tapping: Option<String>,
     block_data: Option<String>,
-    /// The data entry mode ([`FeedModeTracker::watch_data_entry`]), `None` without one.
-    data_entry: Option<DataEntry>,
 
     /// `G94`, `G95`, `G93`, `G931`, or the feed word in force (`FU`, `FZ`).
     pub feed_mode: String,
@@ -3507,7 +3551,6 @@ impl<'a> FeedModeTracker<'a> {
             old_ambiguous: None,
             block_tapping: None,
             block_data: None,
-            data_entry: None,
             feed_mode: "G94".to_string(),
             css: false,
             active_cycle: None,
@@ -3536,9 +3579,6 @@ impl<'a> FeedModeTracker<'a> {
         self.clear_old_cycle();
         self.clear_block_flags();
         self.written.clear();
-        if let Some(entry) = &mut self.data_entry {
-            entry.reset();
-        }
         self.in_data_entry = false;
         self.publish();
     }
@@ -3546,7 +3586,7 @@ impl<'a> FeedModeTracker<'a> {
     /// Reads the data entries the profile declares from here on: the words of their lines are
     /// data of the code that opened them, as the words of that code's own block are.
     pub fn watch_data_entry(&mut self, cp: &CompiledProfile) {
-        self.data_entry = DataEntry::of(cp);
+        self.interp.data_entry = DataEntry::of(cp);
     }
 
     fn clear_block_flags(&mut self) {
@@ -3657,13 +3697,17 @@ impl<'a> FeedModeTracker<'a> {
             self.clear_block_flags();
         }
         self.interp.update(tokens, self.line, "", Some(continued));
-        self.written = self.written_of(tokens);
-        self.in_data_entry = false;
-        if let Some(entry) = &mut self.data_entry {
-            self.in_data_entry = entry.step(tokens).inside();
-            if self.in_data_entry && self.block_data.is_none() {
-                self.block_data = Some(entry.code().to_string());
-            }
+        self.in_data_entry = self.interp.in_data_entry();
+        // Rule 18: a data line writes no codes, whatever its letters are.
+        let data_line = self.interp.place == Place::Data;
+        self.written = if data_line {
+            Vec::new()
+        } else {
+            self.written_of(tokens)
+        };
+        if self.in_data_entry && self.block_data.is_none() {
+            let entry = self.interp.data_entry.as_ref();
+            self.block_data = entry.map(|entry| entry.code().to_string());
         }
         for (place, _) in &self.written {
             let read = self.interp.entries[*place];
@@ -3675,7 +3719,9 @@ impl<'a> FeedModeTracker<'a> {
                 self.block_data = canonical;
             }
         }
-        self.apply_fallbacks(tokens);
+        if !data_line {
+            self.apply_fallbacks(tokens);
+        }
         self.publish();
     }
 

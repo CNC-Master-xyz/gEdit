@@ -1185,8 +1185,11 @@ impl<'a, 'l> Reader<'a, 'l> {
         lines: &'l [&'l str],
         first: i64,
     ) -> Reader<'a, 'l> {
+        // The reader asks for the data entries itself and leaves their lines out of the states.
+        let mut interp = ModalInterpreter::with_entries(Some(cp), Rc::clone(entries));
+        interp.ignore_data_entry();
         let start = State {
-            interp: ModalInterpreter::with_entries(Some(cp), Rc::clone(entries)),
+            interp,
             rotary: RotaryState::new(&cp.profile),
             swung: false,
             called: Vec::new(),

@@ -109,7 +109,7 @@ function plainValueOf(token: NcToken, address: string): number | null {
 }
 
 /** True when the line carries the end code. */
-function endsEntry(tokens: readonly NcToken[], rule: DataEntryRule): boolean {
+export function endsEntry(tokens: readonly NcToken[], rule: DataEntryRule): boolean {
   for (const token of tokens) if (plainValueOf(token, rule.end.address) === rule.end.value) return true;
   return false;
 }
@@ -161,6 +161,24 @@ export function dataEntryStep(on: boolean, line: string, tokens: readonly NcToke
 export function dataEntryStepOf(on: boolean, line: string, cp: CompiledProfile, rule: DataEntryRule): DataEntryStep {
   if (!on && !rule.candidate.test(line)) return OUTSIDE;
   return dataEntryStep(on, line, tokenizeLine(line, cp).tokens, cp, rule);
+}
+
+/**
+ * What a line does to a data entry, whatever stands above it: `open` and `end` as the words say, `leave` for a line
+ * that starts a program (it stands in none and ends one that has no end code), `restart` for a line that does so and
+ * opens one itself. For a caller that keeps an answer for each line and splices it (`core/profiles/outline.ts`).
+ */
+export type DataEntryEffect = 'open' | 'end' | 'leave' | 'restart';
+
+/** The effect of one line, or null for a line that changes nothing (nearly all): the text answers those. */
+export function dataEntryEffectOf(line: string, cp: CompiledProfile, rule: DataEntryRule): DataEntryEffect | null {
+  const candidate = rule.candidate.test(line);
+  const leaves = leavesEntryOf(line, cp);
+  if (!candidate) return leaves ? 'leave' : null;
+  const { tokens } = tokenizeLine(line, cp);
+  const opens = opensEntry(tokens, rule);
+  if (leaves) return opens ? 'restart' : 'leave';
+  return opens ? 'open' : endsEntry(tokens, rule) ? 'end' : null;
 }
 
 /** How far up `dataEntryAfter` looks: far more lines than a parameter entry has, and still cheap enough for a key press. */
