@@ -152,6 +152,13 @@ stopped. Nothing was found or changed.* For channel rules the status bar shows
 changed. Write the pattern with fewer repeats: `\d+` instead of `(\d+)*`, and no repeat
 inside a repeat such as `(a+)+`.
 
+On macOS and Linux the pattern engine can also **give up** on a line: on a long line such a
+pattern needs too many steps, and the engine then answers as if the line did not match.
+gEdit looks a second time at a line that was slow to fail, and says when it gave up: **Find
+All** and **Find in Folder** say that the search is not complete and name the line, **Replace
+All** changes nothing, and channels are off with a message that the pattern *needs too many
+steps*.
+
 Three places are not guarded yet: the editor's own find box, the file-name and outline
 patterns of a profile, and typing in the channel view, where the channel patterns are applied
 at once to the line you change. A pattern that runs away there freezes the program until it

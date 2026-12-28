@@ -797,6 +797,12 @@ export function createChannelService(deps: ChannelServiceDeps): ChannelServiceIn
       const count = deps.editor.getLineCount(id);
       const edited = count < 1 ? [] : deps.editor.getLines(id, Math.min(span.startLine, count), Math.min(span.endLineNew, count));
       verdict = await guardChannelPatterns(runner, edited, view.cp, p, { budgetMs: deps.guardMs?.edit ?? EDIT_GUARD_MS });
+      // The reader counted the lines it was given; the message names the line of the program.
+      const at = verdict.ok ? undefined : verdict.problem.message.params?.line;
+      if (!verdict.ok && typeof at === 'number') {
+        const problem = { ...verdict.problem, message: { ...verdict.problem.message, params: { ...verdict.problem.message.params, line: at + span.startLine - 1 } } };
+        verdict = { ok: false, problem };
+      }
     } else {
       const lines = linesOf(id);
       const cache: (string | undefined)[] = new Array(lines.length);

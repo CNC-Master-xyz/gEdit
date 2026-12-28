@@ -942,6 +942,27 @@ describe('the background reader in front of the resolution (T171)', () => {
     expect(r.jobs).toEqual([]);
   });
 
+  it('a give-up on an edited line is named with the line of the program (5f-09)', async () => {
+    const r = reader();
+    const run = r.runner.run;
+    r.runner.run = (job, budgetMs) =>
+      job.lines[0] === 'DEEP'
+        ? Promise.resolve({ status: 'done' as const, result: { probes: [{ id: 'sectionStart', status: 'ok' as const, matchedLines: 0, gaveUp: 0 }] } })
+        : run(job, budgetMs);
+    guarded(r);
+    const id = w.open('a.nc', PROGRAM);
+    w.svc.forDoc(id);
+    w.runTimers();
+    await flush();
+    w.lines.set(id, [...PROGRAM.slice(0, 4), 'DEEP', ...PROGRAM.slice(5)]);
+    change(w)(id, { startLine: 5, endLineOld: 5, endLineNew: 5 });
+    w.runTimers();
+    await flush();
+    const set = w.svc.forDoc(id);
+    expect(set.layout).toBe('none');
+    expect(set.problems[0].message).toMatchObject({ key: 'channels.problems.patternGaveUp', params: { line: 5 } });
+  });
+
   describe('the check behind the reader (5f-05)', () => {
     const rule = { id: 'rx', label: 'rx', match: { kind: 'regex' as const, pattern: '(?<mark>WAIT\\d+)' }, partners: { kind: 'all' as const } };
     const params: ChannelParams = { ...multi, syncMarks: [rule] };

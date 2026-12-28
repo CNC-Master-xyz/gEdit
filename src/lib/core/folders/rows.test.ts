@@ -21,7 +21,7 @@ function summary(over: Partial<FolderSummary> = {}, skipped: Partial<FolderSumma
 }
 
 function outcome(over: Partial<FolderOutcome> = {}): FolderOutcome {
-  return { summary: summary(), stoppedByUser: false, capped: false, slowFile: null, undecoded: 0, queryRefused: [], ...over };
+  return { summary: summary(), stoppedByUser: false, capped: false, slowFile: null, undecoded: 0, queryRefused: [], gaveUp: [], ...over };
 }
 
 describe('folder rows', () => {
@@ -124,5 +124,14 @@ describe('Q5: the notes of the message', () => {
 
   it('keeps the notes of a search whose walk failed to summarise (no summary yet)', () => {
     expect(notesOf(outcome({ summary: null, undecoded: 2 }))).toEqual([{ key: 'findInFolder.skipBinary', params: { count: 2 } }]);
+  });
+});
+
+describe('a file the engine gave up on (5f-09)', () => {
+  it('makes the list partial and is said, with the first file and line', () => {
+    const gave = outcome({ gaveUp: [{ file: 'a.nc', line: 2 }, { file: 'b.nc', line: 9 }] });
+    expect(isPartial(gave)).toBe(true);
+    expect(notesOf(gave)).toContainEqual({ key: 'findInFolder.gaveUp', params: { count: 2, file: 'a.nc', line: 2 } });
+    expect(isPartial(outcome())).toBe(false);
   });
 });

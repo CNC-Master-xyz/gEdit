@@ -516,9 +516,9 @@ async function checkSync(): Promise<void> {
   if (changed) await checkSync();
 }
 
-/** The problem of a set whose channels are off because a pattern of the machine's was stopped, else null. */
+/** The problem of a set whose channels are off because a pattern of the machine's was stopped or given up on, else null. */
 function patternProblem(set: ChannelSet): ChannelProblem | null {
-  return set.problems.find((p) => p.message.key === 'channels.problems.patternStopped') ?? null;
+  return set.problems.find((p) => p.message.key === 'channels.problems.patternStopped' || p.message.key === 'channels.problems.patternGaveUp') ?? null;
 }
 
 // --- the tester --------------------------------------------------------------------

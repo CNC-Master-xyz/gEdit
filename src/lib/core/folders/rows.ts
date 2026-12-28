@@ -69,11 +69,13 @@ export interface FolderOutcome {
   undecoded: number;
   /** Q4: files whose profile could not read the query, with the profile's message. */
   queryRefused: { file: string; message: string }[];
+  /** 5f-09: files on a line of which the engine gave up on the regular expression (their hits are not all listed). */
+  gaveUp: { file: string; line: number }[];
 }
 
 /** Whether the list can be incomplete: the user, a cap or a limit of the walk stopped the search. */
 export function isPartial(outcome: FolderOutcome): boolean {
-  return outcome.stoppedByUser || outcome.capped || outcome.slowFile !== null || (outcome.summary?.stoppedBy ?? null) !== null;
+  return outcome.stoppedByUser || outcome.capped || outcome.slowFile !== null || outcome.gaveUp.length > 0 || (outcome.summary?.stoppedBy ?? null) !== null;
 }
 
 const STOP_KEY: Record<Exclude<FolderStop, 'cancelled'>, string> = {
@@ -104,6 +106,11 @@ export function notesOf(outcome: FolderOutcome): Msg[] {
             ? { minutes: FOLDER_LIMITS.maxSeconds / 60 }
             : undefined;
     notes.push({ key, ...(params === undefined ? {} : { params }) });
+  }
+
+  if (outcome.gaveUp.length > 0) {
+    const first = outcome.gaveUp[0];
+    notes.push({ key: 'findInFolder.gaveUp', params: { count: outcome.gaveUp.length, file: first.file, line: first.line } });
   }
 
   if (summary !== null) {

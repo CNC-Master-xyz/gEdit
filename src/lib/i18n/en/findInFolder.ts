@@ -53,6 +53,10 @@ export default {
   // Why a search stopped early (the message of the report).
   stoppedUser: 'Stopped. The list shows what was found until then.',
   stoppedHits: 'Stopped after {count} hits. Make the query narrower, or the folder or the name pattern.',
+  /** 5f-09: the engine answered "no match" because it gave up on a line. */
+  gaveUp_one: 'The search gave up on line {line} of {file}: the regular expression needs too many steps there, so hits can be missing.',
+  gaveUp_other: 'The search gave up in {count} files, first on line {line} of {file}: the regular expression needs too many steps there, so hits can be missing.',
+  foundIncomplete: 'Find in Folder is not complete: the search gave up on a line.',
   stoppedSlow:
     'Stopped at {file}: the regular expression took too long on it. The hits before it are listed. Make the pattern simpler: avoid a repeat inside a repeat, such as (a+)+.',
   stoppedEntries: 'Stopped after looking at {count} entries. Narrow the folder or the name pattern.',

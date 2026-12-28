@@ -49,6 +49,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
+- **A regular expression that needs too many steps** no longer looks like *nothing found* (macOS and Linux): **Find All** and **Find in Folder** say that the search is not complete and name the line, **Replace All** changes nothing, and a channel pattern turns channels off with a message.
 - **A slow pattern of the channel rules** no longer freezes gEdit in **Check Wait Codes**, **Merge Channels Back**, a comparison of one channel with the saved file or **Try these settings on a program**: it is run in the background first, stopped, and said. Typing in the channel view still applies the patterns at once.
 - **Tabs:** Enter on the close button of a tab closes the tab. It activated the tab before.
 - **Fanuc parameter programs (`G10 L52` … `G11`):** Renumber and Remove Block Numbers changed parameter numbers before. Between these two blocks `N` is the number of the parameter and not a block number, so a program renumbered this way wrote the wrong parameters, silently. If you ran either command on such a program, compare it with the original before you use it. The lines up to and including the `G11` now stay as they are, and Results says so. The same goes for `G10` with `L3`, `L25`, `L30`, `L50`, `L75`, `L76` and `L77`, for the automatic block number and for the block numbers of templates. Taken from the Fanuc manuals, not tried on a control.

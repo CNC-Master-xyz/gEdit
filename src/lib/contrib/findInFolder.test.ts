@@ -409,6 +409,21 @@ describe('Q6: a slow pattern', () => {
   });
 });
 
+describe('a line the engine gives up on (5f-09)', () => {
+  it('goes on with the other files, and never says "nothing found" as if it were complete', async () => {
+    fake.walk = walkOf([file('a.nc', 'O1\nX1'), file('b.nc', 'O2\nX2')]);
+    fake.runner = {
+      run: (job) =>
+        Promise.resolve({ status: 'done', result: { probes: [{ id: 'query', status: 'ok', matchedLines: 0, ...(job.lines[0] === 'O1' ? { gaveUp: 1 } : {}) }] } }),
+      dispose() {},
+    };
+    const report = await search({ query: 'T\\d+', regex: true, wholeAddress: false });
+    expect(report.title).toBe(t('findInFolder.titleAtLeastNone', { query: 'T\\d+', folder: 'lathe1' }));
+    expect(report.message).toContain('gave up on line 2 of a.nc');
+    expect(fake.said.at(-1)?.text).toBe(t('findInFolder.foundIncomplete'));
+  });
+});
+
 describe('stopping and running twice', () => {
   it('shows progress in the status bar with a Stop button that ends the search and keeps the rows', async () => {
     let release: () => void = () => undefined;

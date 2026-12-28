@@ -44,7 +44,9 @@ Every file is read **with its own dialect**, the way Find All reads a program: a
 never found in a comment or a string, and `G1` finds `G01`. A value is compared as written,
 as in Find All. A regular expression is the editor's own flavour ([Regular
 expressions](regex.md)) and is stopped when it runs away; the message then names the file it
-stopped on, and the hits before it stay in the list.
+stopped on, and the hits before it stay in the list. Where the pattern engine gives up on a
+line (see [When a pattern is slow](regex.md#when-a-pattern-is-slow)), the other files are
+still searched, the heading says *At least* and the message names the file and the line.
 
 ### The result
 

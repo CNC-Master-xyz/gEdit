@@ -398,7 +398,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [ ] 5f-06 **Start-up, calls one after the other** (CODE-4): the keys load in parallel now; the settings, the language, the window state, the user's configuration and the machines still load in a row.
 - [ ] 5f-07 **A key of the user's own is orphaned when a script is copied** to the user's folder (CODE-8).
 - [ ] 5f-08 **Import Configuration, two names in a zip that differ only in their Unicode form** (NFC and NFD) are not seen as one (SEC-3); only upper and lower case are folded.
-- [ ] 5f-09 **A regular expression the web engine gives up on** misses quietly: no note says so.
+- [x] 5f-09 **A regular expression the web engine gives up on** misses quietly: no note says so. *Done 2026-12-28:* A line that was slow to answer "no match" is asked again in a form that cannot fail, and where the engine gave up, Find All and Find in Folder say the search is not complete, Replace All changes nothing and channels are off, each naming the line.
 - [ ] 5f-10 **Find in Folder skips every Windows reparse point,** so the files of OneDrive and of some mapped shares are not searched; the user guide says so.
 - [ ] 5f-11 **Linux has no file association** for NC files: the bundle names no MIME type.
 - [ ] 5f-12 **The Tailwind prefix** (T215): the style sheet imports Tailwind without one.
