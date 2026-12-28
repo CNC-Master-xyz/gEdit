@@ -92,7 +92,7 @@ Templates appear in the completion list with their label. Picking one inserts it
 
 **Status:** shipped in P3b (P3.4, P3.6).
 
-A template is a named piece of code with parameters, scoped to a dialect and a group (for example "Program frame", "Tool change", "Drilling", "Moves"). Inserting one opens a form with a field per parameter. On confirm, the generated code is inserted at the cursor as one undo step. The project ships a default set per control: 111 templates in all (program start and end, tool start or change, drilling, boring, tapping, thread, turning, milling and pattern cycles, offsets and tilted planes, subprograms, a few moves), listed in [What ships](../user/templates.md#what-ships). Safe retract and rapid/linear/arc templates were not built (Klartext has *Straight move* and *Circle around a centre*). Every shipped template is marked "review pending" until the owner has checked it.
+A template is a named piece of code with parameters, scoped to a dialect and a group (for example "Program frame", "Tool change", "Drilling", "Moves"). Inserting one opens a form with a field per parameter. On confirm, the generated code is inserted at the cursor as one undo step. The project ships a default set per control: 111 templates when it shipped and 257 on 2026-12-28 (program start and end, tool start or change, drilling, boring, tapping, thread, turning, milling and pattern cycles, offsets and tilted planes, subprograms, a few moves), listed in [What ships](../user/templates.md#what-ships). Safe retract and rapid/linear/arc templates were not built (Klartext has *Straight move* and *Circle around a centre*). Every shipped template is marked "review pending" until the owner has checked it.
 
 Parameter options:
 
@@ -139,7 +139,86 @@ A formula parameter computes its value from other parameters, for example feed f
 - *New Template from Selection* (shipped, P3.8 and P3.9): the selection becomes the body, and the numeric values can become parameters (`Z-5.` → parameter `z` with prefix `Z`).
 - Favorites (shipped): a star per template; the starred ones form a "Favorites" group. The stars are a preference kept in the state file, not a member of the template.
 
-Template illustrations (an image per template or parameter) are in the backlog.
+Drawings for templates and cycle parameters are proposed in the note [5i-11](#note-5i-11).
+
+<a id="note-5i-11"></a>
+
+### 5i-11 Illustrations for templates and cycle parameters
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** The [template form](../user/templates.md#inserting-a-template) and [Edit Cycle](../user/templates.md#edit-cycle) show a small line drawing beside the fields. The drawing shows the levels and sizes of the cycle. Each size carries the letter of the control. The size of the field you are typing in is highlighted.
+
+```
+N40 G99 G83 X20. Y15. Z-32. R2. Q5. F180
+```
+
+Here the drawing is a hole seen from the side. With the cursor in field `Q`, the peck step is highlighted and marked `Q`; `R` marks the level above the part, `Z` the hole bottom. In Klartext cycle 200 the same drawing carries `Q203`, `Q200`, `Q201`, `Q202`.
+
+The drawings are SVG made by us, in the theme colours, light and dark. They hold no words and no numbers. They are not to scale and do not move.
+
+**Which templates get a drawing.** 137 of the 257 templates written in the code data (counted on 2026-12-28). A template that a dialect takes over from its parent file is not counted a second time, and takes the drawing with it.
+
+| Family | Templates | Drawing |
+|---|---|---|
+| Drilling in one stroke, centering | 14 | hole section |
+| Peck and chip-break drilling | 17 | hole section, with pecks |
+| Drilling on turning controls (face, side, driven tool) | 9 | hole section, lying |
+| Tapping | 24 | hole section, tap |
+| Boring and reaming | 22 | hole section, boring |
+| Holes on a circle or arc | 8 | circle of holes |
+| Holes on a line or grid | 9 | row and grid |
+| Rectangular pocket | 2 | own |
+| Circular pocket, circle and bore milling | 6 | own |
+| Slot | 1 | own |
+| Thread milling | 1 | own |
+| Face milling | 3 | own |
+| Turning: roughing and finishing | 5 | own |
+| Turning: grooving and parting off | 7 | own |
+| Turning: threading | 9 | own |
+| Program start, end and modes | 29 | none |
+| Tool change, tool data, compensation | 28 | none |
+| Subprograms and jumps | 18 | none |
+| Offsets, rotation, tilt, machine positions | 31 | none |
+| Single moves and dwell | 8 | none |
+| Special shapes (engraving, free contour, back boring, spot facing, chamfer, drilling along the tool) | 6 | none |
+
+That is 11 drawings, the hole section in five variants. The variants serve 86 templates.
+
+**What it refuses or leaves alone.** A wrong label can scrap a part, so no drawing is better than a guess.
+
+- A field with no size in the drawing highlights nothing (feed, speed, a mode number, the shift direction of fine boring).
+- Edit Cycle shows a drawing only when the [modal state](../user/inspector.md) says absolute positions, or when the cycle's words do not depend on it (Klartext cycles, Sinumerik calls). Otherwise: "No picture: the positions here are incremental, or gEdit does not know."
+- A template of your own has no drawing. A built-in cycle whose parameters your code file changes loses its drawing.
+- Heidenhain DIN/ISO and Fagor have no templates, so they get no drawing in this item, also not in Edit Cycle.
+- A drawing never changes the program.
+
+**What it builds on and what it changes.**
+
+- Forms: `createCycleEditor` (`contrib/cycleForms.ts`) and `app/templateService.ts` open the same `components/forms/FormDialog.svelte`. `FormRenderer.svelte` must report which field has the focus.
+- Data, new members: `figure` (the drawing's name) on a `CodeEntry` and on a `TemplateDef`; `anchor` (which size of the drawing this field is) on a `CodeParam` and a `TemplateParam`. The anchor sits on the parameter, so a two-block cycle (`CodeParam.block`) can give the same letter two meanings. Nothing is derived from the letter.
+- Readers of the change: `core/codes/load.ts`, `core/codes/resolve.ts` (drops the drawing of a changed entry), `core/templates/load.ts`, `schemas/codes.schema.json`.
+- For drilling cycles the anchors can start from `expandRole` (`r-plane`, `depth`, `peck`, `surface` …). Milling and turning cycles have no such roles; their anchors are written by hand. A test checks that anchor and role of a parameter agree.
+- New folder `src/lib/components/figures/`: one Svelte component per drawing.
+
+**Steps.**
+
+1. The data members, the loaders and the schema, the drawing area in the form, and the hole section for drilling in one stroke. M.
+2. Peck, tapping, boring and the lathe variants of the hole section. M.
+3. Hole circle, row and grid. S.
+4. Pockets, slot, thread and face milling. M.
+5. Turning: roughing, grooving, threading. M.
+
+Each step has tests: every anchor in the data exists in its drawing, and every anchored field highlights. The owner reads each drawing with its letters, control by control, before it is merged.
+
+**What it waits for.** Lanes help (changes code entries and templates) and cycles (changes Edit Cycle). The drawings of step 1 can be made now; the anchors should be written after 5h is merged.
+
+**Decisions for the owner.**
+
+1. Start with the hole section only (steps 1 and 2), and decide about the rest after it? *Proposed: yes.* The other answer means all the drawings before anyone has used one.
+2. All shipped templates are still marked "review pending". May a template get a drawing before its own review? *Proposed: yes, when you have checked the drawing and its letters; the pending note stays.* The other answer makes this item wait for the whole template review.
+
+**Recommendation.** Build the smaller form first: steps 1 and 2, the hole section. It serves 86 of the 137 templates with one base drawing. Decide on the rest after using it.
 
 ## Code database format
 

@@ -448,17 +448,19 @@ Code entries and templates. Everything written here comes from the manuals knowl
 
 The backlog of the old roadmap, all of it. Each feature gets a short design note first (what it does, what it refuses, what it costs), and the owner reads the note before the feature is built; a note can also end with "close it". Where a design section exists, it is linked. A feature that reads or changes NC values follows the rules of 5a to 5c. Since 2026-12-06 gEdit ships no Python, so each of these is a built-in command or a part of the app, not a script.
 
-- [ ] 5i-01 **Insert text by rule, remove text by rule, and batch replace from a mapping file** ([design](nc-transformations.md#rule-based-text-edits)). M.
-- [ ] 5i-02 **A Klartext comment toggle that puts the `;` behind the block number** (the owner, 2026-10-08). S.
-- [ ] 5i-03 **Load and save formatting per profile** ([design](dialect-profiles.md#load-and-save-formatting)). M.
-- [ ] 5i-04 **Commands over several documents:** a combined tool list over several channel files ([design](nc-transformations.md#combined-tool-list)), split a program by tool ([design](nc-transformations.md#split-program-by-tool)) and join programs ([design](nc-transformations.md#join-programs)). They need a command that takes more than one document, which no command does today. L.
-- [ ] 5i-05 **A multi-level outline from keywords in comments** (tool, operation, step) in the program map. M.
+**The design notes** (2026-12-28) are proposed and not read by the owner yet. [The features on one page](phase-5-features.md) has the recommendation for each and all questions to the owner.
+
+- [ ] 5i-01 **Insert text by rule, remove text by rule, and batch replace from a mapping file** ([design](nc-transformations.md#rule-based-text-edits)). M. Note, for the owner to read: [5i-01](nc-transformations.md#note-5i-01).
+- [ ] 5i-02 **A Klartext comment toggle that puts the `;` behind the block number** (the owner, 2026-10-08). S. Note, for the owner to read: [5i-02](editor-core.md#note-5i-02).
+- [ ] 5i-03 **Load and save formatting per profile** ([design](dialect-profiles.md#load-and-save-formatting)). M. Note, for the owner to read: [5i-03](dialect-profiles.md#note-5i-03).
+- [ ] 5i-04 **Commands over several documents:** a combined tool list over several channel files ([design](nc-transformations.md#combined-tool-list)), split a program by tool ([design](nc-transformations.md#split-program-by-tool)) and join programs ([design](nc-transformations.md#join-programs)). They need a command that takes more than one document, which no command does today. L. Note, for the owner to read: [5i-04](nc-transformations.md#note-5i-04).
+- [ ] 5i-05 **A multi-level outline from keywords in comments** (tool, operation, step) in the program map. M. Note, for the owner to read: [5i-05](editor-core.md#note-5i-05).
 - [ ] 5i-06 **A tool list and a setup sheet written through a template** (HTML), to print. The picture of the path on the sheet is view 5 (5k-05) and not part of this item. M.
 - [ ] 5i-07 **A chart of axis positions and feed over the program.** M.
-- [ ] 5i-08 **Live lint:** the findings of Check Program shown as editor markers while typing. L.
+- [ ] 5i-08 **Live lint:** the findings of Check Program shown as editor markers while typing. L. Note, for the owner to read: [5i-08](nc-transformations.md#note-5i-08).
 - [ ] 5i-09 **A tool radius offset applied to the path.** Geometrically hard, and the CAM system already does it; the design note says first what is refused. L.
 - [ ] 5i-10 **Klartext ↔ ISO and ISO ↔ ISO conversion** for simple motion code. Posting again from the CAM system is the proper way; the design note says first what is converted and what is refused. L.
-- [ ] 5i-11 **Illustrations for templates and cycle parameters**, drawn by us. The design note says first which of the 257 templates get one. L.
+- [ ] 5i-11 **Illustrations for templates and cycle parameters**, drawn by us. The design note says first which of the 257 templates get one. L. Note, for the owner to read: [5i-11](code-assistant.md#note-5i-11).
 
 ### 5j Docs and the exit
 
@@ -471,7 +473,7 @@ The backlog of the old roadmap, all of it. Each feature gets a short design note
 
 ### 5k Views of the program and the calculator
 
-New features the owner proposed on 2026-12-25 and 26 and put into Phase 5 on 2026-12-28 (answer 5.0-13). As in 5i, each gets a short design note that the owner reads before it is built.
+New features the owner proposed on 2026-12-25 and 26 and put into Phase 5 on 2026-12-28 (answer 5.0-13). As in 5i, each gets a short design note that the owner reads before it is built. The notes and the questions are listed on the same page as those of 5i: [the features on one page](phase-5-features.md).
 
 The views of the program are five features that show a program as a picture. They build on what exists: the segments of the [Backplot](backplot.md), the compare, and the lengths and times of [Statistics and Time](nc-transformations.md#statistics-and-time-estimate). The items are in build order: view 2 is the smallest, views 1 and 2 both change only how the segments are coloured, and views 3 and 4 use the time that view 2 adds to a segment.
 
