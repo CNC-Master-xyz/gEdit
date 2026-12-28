@@ -164,6 +164,15 @@ describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
     expect(texts('X=V1Y=V2', okuma)).toEqual(['X=V1', 'Y=V2']);
   });
 
+  it('is no second word where the letters are an operator of the formula', () => {
+    for (const [line, cp] of [['X=10DIV3', sinumerik], ['X=(10)MOD3', sinumerik], ['X=10B_AND3', sinumerik], ['X=10MOD3', okuma], ['X=10AND3', okumaMill], ['X1=10MOD3', fagor]] as const) {
+      expect(texts(line, cp), line).toEqual([line]);
+      expect(tokenizeLine(line, cp).tokens[0].value ?? null, line).toBeNull();
+    }
+    // A bracket ends its value, as before; it is no number.
+    expect(tokenizeLine('X=[1]AND3', okuma).tokens[0].value ?? null).toBeNull();
+  });
+
   it('keeps a value with blanks in its bracket as it was', () => {
     expect(texts('X=[1 + 2]M8', okuma)[0]).toBe(texts('X=[1 + 2]', okuma)[0]);
   });

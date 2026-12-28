@@ -1200,10 +1200,13 @@ function chunkEndAt(line: string, p: number, limit: number, spec: LexSpec): numb
  * when this cannot tell.
  *
  * A number holds digits, a sign and a decimal point, and no letter (Okuma OSP-P200, LG33-013-R4
- * p. 314; Sinumerik 840D sl, SW 4.92 p. 48), so a letter behind it begins the next word. The same
+ * p. 314; Sinumerik 840D sl, SW 4.92 p. 48), so an address behind it begins the next word. The same
  * holds behind a closing bracket and behind a variable whose name cannot go on: `V1Z5` is no name
  * of the Okuma lathe, by `syntax.names` and by `syntax.assignment`, but `R1Y50` could be one on a
  * Sinumerik. What could be one name is never cut: `X=DIA1Z5` keeps its text and has no value.
+ *
+ * Letters that are no address (`startsPackedWord`) are an operator of the formula: `X=10DIV3` and
+ * `X=[V1]MOD3` stay in one piece, or `X` would have the value 10.
  *
  * It reads no further than the value, so a long line of `X=1X=1` stays linear.
  */
@@ -1234,10 +1237,20 @@ function packedValueEndAt(line: string, r: number, limit: number, spec: LexSpec)
     }
     if (end >= limit) return -1;
     const code = line.charCodeAt(end);
-    if (closed && isLetter(code)) return end;
+    if (closed && isLetter(code)) return startsPackedWord(line, end, limit) ? end : -1;
     if (code !== PLUS && code !== MINUS && code !== STAR && code !== SLASH) return -1;
     i = end + 1;
   }
+}
+
+/** Is `at` the start of a word: one address letter (`M8`), or a longer address with its `=` (`SB=800`)? */
+function startsPackedWord(line: string, at: number, limit: number): boolean {
+  let i = at;
+  while (i < limit && (isLetter(line.charCodeAt(i)) || line.charCodeAt(i) === UNDERSCORE)) i++;
+  if (i === at + 1) return true;
+  while (i < limit && isDigit(line.charCodeAt(i))) i++;
+  i = skipSpace(line, i, limit);
+  return i < limit && line.charCodeAt(i) === EQUALS && line.charCodeAt(i + 1) !== EQUALS;
 }
 
 /** Could all of `text` stand in front of an `=` as one name (`syntax.assignment`)? */

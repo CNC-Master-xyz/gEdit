@@ -1904,3 +1904,20 @@ fn an_okuma_word_lost_behind_a_name_is_left_and_named() {
         }
     }
 }
+
+/// The letters behind a number can be an operator: `X=10DIV3` is no `X=10`, and is not moved as one.
+#[test]
+fn an_operator_written_against_a_number_starts_no_word() {
+    for (dialect, line) in [
+        ("sinumerik", "G0 X=10DIV3"),
+        ("sinumerik", "G0 X=(10)MOD3"),
+        ("sinumerik", "G0 X=[1]AND3"),
+        ("okuma-osp-mill", "G0 X=[1]AND3"),
+        (OKUMA, "G0 X=10MOD3"),
+    ] {
+        let program = ["G90", line];
+        let dx = [("dx", Json::Int(1))];
+        let answer = run("translate", dialect, &dx, &program, None);
+        assert_eq!(answer.text(), program.join("\n"), "{dialect}");
+    }
+}

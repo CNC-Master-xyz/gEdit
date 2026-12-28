@@ -1568,6 +1568,20 @@ fn chunk_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> usize 
     i
 }
 
+/// Is `at` the start of a word: one address letter (`M8`), or a longer address with its `=`
+/// (`SB=800`)? Other letters are an operator of the formula (`X=10DIV3`).
+fn starts_packed_word(line: &[char], at: usize, limit: usize) -> bool {
+    let run = |from: usize, of: fn(char) -> bool| {
+        from + line[from..limit].iter().take_while(|c| of(**c)).count()
+    };
+    let letters = run(at, |c| is_letter(c) || c == '_');
+    if letters == at + 1 {
+        return true;
+    }
+    let equals = skip_space(line, run(letters, |c| c.is_ascii_digit()), limit);
+    equals < limit && line[equals] == '=' && line.get(equals + 1) != Some(&'=')
+}
+
 /// Could all of `text` stand in front of an `=` as one name (`syntax.assignment`)?
 fn is_assignment_name(text: &[char], spec: &LexSpec) -> bool {
     let written = [text, &['=']].concat();
@@ -1629,7 +1643,7 @@ fn packed_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) ->
             return None;
         }
         if closed && is_letter(line[end]) {
-            return Some(end);
+            return starts_packed_word(line, end, limit).then_some(end);
         }
         if !matches!(line[end], '+' | '-' | '*' | '/') {
             return None;
@@ -3688,6 +3702,17 @@ mod tests {
         assert_eq!(texts("sinumerik", "X=R1Y=R2"), ["X=R1Y=R2"]);
         assert_eq!(texts("sinumerik", "X=R1Y50"), ["X=R1Y50"]);
         assert_eq!(texts("okuma-osp", "X=V1Y=V2"), ["X=V1", "Y=V2"]);
+        // An operator of the formula starts no word.
+        for (dialect, line) in [
+            ("sinumerik", "X=10DIV3"),
+            ("sinumerik", "X=(10)MOD3"),
+            ("sinumerik", "X=10B_AND3"),
+            ("okuma-osp", "X=10MOD3"),
+            ("okuma-osp-mill", "X=10AND3"),
+            ("fagor-8065", "X1=10MOD3"),
+        ] {
+            assert_eq!(texts(dialect, line), [line]);
+        }
         assert_eq!(
             texts("okuma-osp", "X=[1 + 2]M8")[0],
             texts("okuma-osp", "X=[1 + 2]")[0]
