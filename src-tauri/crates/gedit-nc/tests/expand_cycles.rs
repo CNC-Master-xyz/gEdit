@@ -1421,3 +1421,98 @@ fn a_level_that_a_skipped_line_above_the_selection_leaves_is_not_known() {
     let answer = expand(FANUC, &written, None);
     assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
 }
+
+#[test]
+fn a_feed_that_is_not_the_same_on_every_way_is_refused() {
+    let drill = "G81 X26. Y26. Z-20. R2.";
+    let own = "G81 X26. Y26. Z-20. R2. F80.";
+    for (body, refused) in [
+        (vec!["F100.", "/F150.", drill, "G80"], Some(5)),
+        (vec!["F100.", "/G95 F0.1", "X3.", drill, "G80"], Some(6)),
+        (
+            vec!["F100.", "/G1 X1. F150.", "G0 X2.", drill, "G80"],
+            Some(6),
+        ),
+        // Written again on a line that always runs.
+        (vec!["/F150.", "F100.", drill, "G80"], None),
+        (vec!["F100.", "/F150.", own, "X30.", "G80"], None),
+        // The same feed.
+        (vec!["F100.", "/F100.", drill, "G80"], None),
+        (vec!["F100.", "/X5.", drill, "G80"], None),
+    ] {
+        let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3"];
+        program.extend(&body);
+        for selection in [false, true] {
+            // The selection starts at the cycle, with the skipped line above it.
+            let at = program.iter().position(|line| line.starts_with("G81"));
+            let at = at.expect("a cycle") + 1;
+            let answer = expand(FANUC, &program, selection.then_some((at, program.len())));
+            match refused {
+                Some(line) => {
+                    answer.refused(&[&format!("{} start-unknown", line)]);
+                    let why = "the feed is not the same on every way";
+                    assert!(answer.why().contains(why), "{}", answer.why());
+                }
+                None => assert_eq!(answer.findings(), [""; 0], "{:?}", body),
+            }
+        }
+    }
+}
+
+#[test]
+fn a_mode_written_back_behind_a_cycle_has_to_be_the_same_on_every_way() {
+    // `CYCLE85` names its feeds itself, and the control goes on with the feed before it.
+    let ream = "CYCLE85(10,0,2,-15,,0.5,100,200)";
+    for (body, wanted) in [
+        (
+            vec!["F100", "/F150", ream, "G1 X20"],
+            vec!["6 start-unknown"],
+        ),
+        (vec!["F100", "/F150", ream, "G1 X20 F90"], vec![]),
+        (vec!["F100", ream, "G1 X20"], vec![]),
+        // The motion code.
+        (vec!["/G1 X5 F200", ream, "X20"], vec!["5 start-unknown"]),
+        (vec!["/G1 X5 F200", ream, "G0 X20"], vec![]),
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        let answer = expand(SINUMERIK, &program, None);
+        if wanted.is_empty() {
+            assert_eq!(answer.findings(), [""; 0], "{:?}", body);
+        } else {
+            answer.refused(&wanted);
+        }
+    }
+}
+
+#[test]
+fn a_feed_that_two_ways_in_a_row_leave_open_is_written_and_not_taken_as_known() {
+    // With both lines passed the feed is still F100: the hole has to write its own F150.
+    let own = "G81 X26. Y26. Z-20. R2. F150.";
+    for between in [
+        vec!["/F150.", "/F150."],
+        vec![
+            "IF[#1EQ1]GOTO10",
+            "F150.",
+            "N10",
+            "IF[#1EQ1]GOTO20",
+            "F150.",
+            "N20",
+        ],
+    ] {
+        let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3", "F100."];
+        program.extend(&between);
+        program.extend([own, "G80"]);
+        let answer = expand(FANUC, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        assert!(
+            answer.text().contains("G1 Z-20. F150."),
+            "{}",
+            answer.text()
+        );
+        // Without its own `F` it is refused.
+        let last = program.len() - 2;
+        program[last] = "G81 X26. Y26. Z-20. R2.";
+        let wanted = format!("{} start-unknown", last + 1);
+        expand(FANUC, &program, None).refused(&[&wanted]);
+    }
+}

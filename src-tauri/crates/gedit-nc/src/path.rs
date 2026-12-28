@@ -436,6 +436,11 @@ pub struct Ways {
     pub motion: bool,
     /// Another feed is.
     pub feed: bool,
+    /// The motion code is not the same on every way, and no line that always runs has written
+    /// one since the ways met.
+    pub motion_varies: bool,
+    /// The same of the feed.
+    pub feed_varies: bool,
     /// The tool does not stand at the same level on every way.
     pub level: bool,
     /// The modes that differ, as places in [`WAY_MODES`].
@@ -449,6 +454,8 @@ impl Ways {
     pub fn add(&mut self, other: &Ways) {
         self.motion |= other.motion;
         self.feed |= other.feed;
+        self.motion_varies |= other.motion_varies;
+        self.feed_varies |= other.feed_varies;
         self.level |= other.level;
         self.modes.extend(&other.modes);
         self.running = self.running.or(other.running);
@@ -1936,8 +1943,12 @@ impl<'a> PathTracker<'a> {
                 .ways
                 .modes
                 .extend(differing(&here.modes, &there.modes));
-            self.flow.ways.motion |= here.motion != there.motion;
-            self.flow.ways.feed |= here.feed != there.feed;
+            let ways = &mut self.flow.ways;
+            ways.motion_varies |= here.motion != there.motion;
+            ways.feed_varies |= here.feed != there.feed;
+            // Two lines with the same feed that both can be skipped: `/F150.`, `/F150.`.
+            ways.motion |= ways.motion_varies;
+            ways.feed |= ways.feed_varies;
         }
     }
 
@@ -2039,8 +2050,10 @@ impl<'a> PathTracker<'a> {
     fn join_ways(&mut self, a: &Snap) -> Ways {
         let mut out = a.ways.clone();
         if let (Some(here), Some(there)) = (self.here(), &a.at) {
-            out.motion |= here.motion != there.motion;
-            out.feed |= here.feed != there.feed;
+            out.motion_varies |= here.motion != there.motion;
+            out.feed_varies |= here.feed != there.feed;
+            out.motion |= out.motion_varies;
+            out.feed |= out.feed_varies;
             out.level |= here.level.is_none() || here.level != there.level;
             out.modes.extend(differing(&here.modes, &there.modes));
             if here.running.is_none() {
@@ -4872,6 +4885,15 @@ impl<'a> PathTracker<'a> {
     /// What of the ways to the block holds after it, and what the block itself starts from
     /// ([`Step::ways`]).
     fn ways_after(&mut self, step: &mut Step<'a>, line: i64) {
+        if !step.tokens.iter().any(|token| token.kind == Kind::Skip) {
+            let moves = step.entries.iter().any(|(entry, _, _)| {
+                entry.get("group").as_str() == Some("motion")
+                    && self.entries.of(entry).sets.get("motion").truthy()
+            });
+            let fed = self.interp.feed().is_some_and(|feed| feed.line == line);
+            self.flow.ways.motion_varies &= !moves;
+            self.flow.ways.feed_varies &= !fed;
+        }
         step.ways = self.flow.ways.clone();
         self.flow.ways.motion = false;
         self.flow.ways.feed = false;
@@ -4943,6 +4965,8 @@ impl<'a> PathTracker<'a> {
         Ways {
             motion: true,
             feed: true,
+            motion_varies: true,
+            feed_varies: true,
             level: true,
             modes: match there {
                 Some((_, there)) => differing(&here, there),

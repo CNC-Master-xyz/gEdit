@@ -389,6 +389,9 @@ struct Writer<'a> {
     /// The last block that another motion code, and another feed, can be in force at when the
     /// program comes there by another way.
     meeting: (Option<i64>, Option<i64>),
+    /// The motion code, and the feed, are not the same on every way to this place (`/F150.`
+    /// above).
+    varies: (bool, bool),
     /// `MCALL CYCLE...` lines by number: the places of the tokens that leave when a block
     /// expands it.
     mcall_lines: BTreeMap<i64, Vec<usize>>,
@@ -496,6 +499,7 @@ impl<'a> Writer<'a> {
             pending_motion: None,
             pending_feed: None,
             meeting: (None, None),
+            varies: (false, false),
             mcall_lines: BTreeMap::new(),
             mcall_used: BTreeSet::new(),
             cycles: 0,
@@ -697,6 +701,7 @@ impl<'a> Writer<'a> {
             self.out_feed_known = false;
             self.meeting.1 = Some(step.line);
         }
+        self.varies = (step.ways.motion_varies, step.ways.feed_varies);
         for event in step.flow.iter().filter(|event| event.kind == "reentry") {
             let (axes, ways) = self.seen.entry(event.line).or_default();
             axes.extend(event.axes.iter().cloned());
@@ -1107,6 +1112,8 @@ impl<'a> Writer<'a> {
             if self.writes_motion(step) {
             } else if let Some(line) = met {
                 self.refuse_restore(cycle, "motion code", "jump target", line);
+            } else if self.varies.0 {
+                self.refuse_varies(cycle, "motion code");
             } else {
                 match wanted {
                     None => self.refuse_at(
@@ -1137,6 +1144,8 @@ impl<'a> Writer<'a> {
                 if self.writes_feed(step) {
                 } else if let Some(line) = met {
                     self.refuse_restore(cycle, "feed", "jump target", line);
+                } else if self.varies.1 {
+                    self.refuse_varies(cycle, "feed");
                 } else {
                     let value = wanted.as_deref().and_then(lex::decimal_of_text);
                     match value {
@@ -1195,6 +1204,14 @@ impl<'a> Writer<'a> {
             what, place, line
         );
         self.refuse_at(cycle, "param-unknown", &detail);
+    }
+
+    fn refuse_varies(&mut self, cycle: usize, what: &str) {
+        let detail = format!(
+            "the {} in force before the cycle is not the same on every way to this block",
+            what
+        );
+        self.refuse_at(cycle, "start-unknown", &detail);
     }
 
     // -- a block that runs a cycle ---------------------------------------------------------
@@ -1533,6 +1550,10 @@ impl<'a> Writer<'a> {
                                 state.feed = Some(value);
                             }
                         }
+                    } else if self.varies.1 && read.feed.is_some() {
+                        let detail = "the feed is not the same on every way to this block";
+                        self.refuse_at(li, "start-unknown", detail);
+                        return None;
                     } else if let Some(read_feed) = &read.feed {
                         if let Some(value) = lex::decimal_of_text(read_feed) {
                             if state.feed.as_ref() != Some(&value) {

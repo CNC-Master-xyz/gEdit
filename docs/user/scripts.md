@@ -999,7 +999,8 @@ Left empty, the values are read in the units of the program.
 - **A block that more than one way leads to** (the target of a `GOTO`, a loop, a call by block
   number, the block below one that `/` can skip). Where the level, the distance mode, the units,
   the plane, the return mode or the cycle data differ between the ways, the cycle is refused
-  (`start-unknown` for a level) until the program writes it again. It is also refused when a jump
+  (`start-unknown` for a level) until the program writes it again. So it is when it takes its feed
+  from above and the ways bring different feeds (`F100.`, then `/F150.`). It is also refused when a jump
   passes the block that would get back the motion code or the feed after the cycle.
 - **An `R` point moved in the other distance mode** (`G90`/`G91`) while the depth is a distance
   from it (`param-unknown`). A stored cycle otherwise keeps its `R` and `Z` where they were
