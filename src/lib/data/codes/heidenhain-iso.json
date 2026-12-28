@@ -5926,7 +5926,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "OCM contour data",
-      "description": "Gives the OCM cycles G272 to G274 their depth, allowances, surface and clearance height. It acts from its definition on and is never called: the cycles that follow use its values until G271 is defined again. The contour stands before it, in G37 or %:CNT:. Q203 and Q260 are absolute positions on the tool axis. Described for the TNC 640, with the OCM option.",
+      "description": "Gives the OCM cycles G272 to G274 their depth, allowances, surface and clearance height. It acts from its definition on and is never called: the cycles that follow use its values until G271 is defined again. The contour stands before it, in CONTOUR DEF or G37; an open boundary needs CONTOUR DEF. Q203 and Q260 are absolute positions on the tool axis. Described for the TNC 640, with the OCM option.",
       "params": [
         {
           "address": "Q203",
@@ -5965,7 +5965,7 @@
         },
         {
           "address": "Q569",
-          "label": "First contour: 0 a pocket, 1 an open boundary",
+          "label": "First contour of CONTOUR DEF: 0 a pocket, 1 an open boundary",
           "required": true,
           "min": 0,
           "max": 1,
@@ -5981,7 +5981,7 @@
       },
       "review": "pending",
       "label": "OCM roughing",
-      "description": "Clears out a contour with an even cutter load. The tool table needs the plunge angle (ANGLE) and the cutting length (LCUTS) of the tool. The depth, the allowances, the surface and the clearance height come from G271, defined before it; the contour from G37 or %:CNT:. It runs at the next G79, M99 or M89. Described for the TNC 640, with the OCM option.",
+      "description": "Clears out a contour with an even cutter load. The tool table needs the plunge angle (ANGLE) and the cutting length (LCUTS) of the tool. The depth, the allowances, the surface and the clearance height come from G271, defined before it; the contour from CONTOUR DEF or G37. It runs at the next G79, M99 or M89. Described for the TNC 640, with the OCM option.",
       "params": [
         {
           "address": "Q202",
@@ -6057,7 +6057,7 @@
       },
       "review": "pending",
       "label": "OCM floor finishing",
-      "description": "Finishes the floor allowance of G271, always in climb milling. Q438 has to name the tool that cleared before. The depth, the allowances, the surface and the clearance height come from G271, defined before it; the contour from G37 or %:CNT:. It runs at the next G79, M99 or M89. Described for the TNC 640, with the OCM option.",
+      "description": "Finishes the floor allowance of G271, always in climb milling. Q438 has to name the tool that cleared before. The depth, the allowances, the surface and the clearance height come from G271, defined before it; the contour from CONTOUR DEF or G37. It runs at the next G79, M99 or M89. Described for the TNC 640, with the OCM option.",
       "params": [
         {
           "address": "Q370",
@@ -6114,7 +6114,7 @@
       },
       "review": "pending",
       "label": "OCM side finishing",
-      "description": "Finishes the side allowance of G271, each part contour on its own. Q438 has to name the tool that cleared before. The depth, the allowances, the surface and the clearance height come from G271, defined before it; the contour from G37 or %:CNT:. It runs at the next G79, M99 or M89. Described for the TNC 640, with the OCM option.",
+      "description": "Finishes the side allowance of G271, each part contour on its own. Q438 has to name the tool that cleared before. The depth, the allowances, the surface and the clearance height come from G271, defined before it; the contour from CONTOUR DEF or G37. It runs at the next G79, M99 or M89. Described for the TNC 640, with the OCM option.",
       "params": [
         {
           "address": "Q338",
@@ -8435,7 +8435,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a hole",
-      "description": "Measures the centre and the diameter of a hole at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, a milling tool inside the tolerance too; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the centre and the diameter of a hole at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, a milling tool inside the tolerance too; over its break tolerance the program stops and the tool is locked. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q273",
@@ -8562,7 +8562,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a circle from outside",
-      "description": "Measures the centre and the diameter of a round stud at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, a milling tool inside the tolerance too; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the centre and the diameter of a round stud at three or four points: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 its DR, or DXL and DZL of a turning tool, is corrected in the table by the deviation, a milling tool inside the tolerance too; over its break tolerance the program stops and the tool is locked. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q273",
@@ -8689,7 +8689,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a rectangle from inside",
-      "description": "Measures the centre and the side lengths of a rectangular pocket: values in Q151, Q152, Q154 and Q155, deviations in Q161, Q162, Q164 and Q165. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the centre and the side lengths of a rectangular pocket: values in Q151, Q152, Q154 and Q155, deviations in Q161, Q162, Q164 and Q165. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q273",
@@ -8789,7 +8789,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a rectangle from outside",
-      "description": "Measures the centre and the side lengths of a rectangular stud: values in Q151, Q152, Q154 and Q155, deviations in Q161, Q162, Q164 and Q165. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the centre and the side lengths of a rectangular stud: values in Q151, Q152, Q154 and Q155, deviations in Q161, Q162, Q164 and Q165. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q273",
@@ -8889,7 +8889,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure an inside width",
-      "description": "Measures the width of a slot or pocket and where its middle lies: width in Q156, middle in Q157, deviation in Q166. The first point is always probed in the plus direction. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the width of a slot or pocket and where its middle lies: width in Q156, middle in Q157, deviation in Q166. The first point is always probed in the plus direction. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q328",
@@ -8975,7 +8975,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a ridge from outside",
-      "description": "Measures the width of a ridge and where its middle lies: width in Q156, middle in Q157, deviation in Q166. The first point is always probed in the minus direction. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures the width of a ridge and where its middle lies: width in Q156, middle in Q157, deviation in Q166. The first point is always probed in the minus direction. With a tool in Q330 its DR in the tool table is corrected by the deviation, inside the tolerance too, and a deviation over its break tolerance stops the program and locks the tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q263",
@@ -9058,7 +9058,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a coordinate",
-      "description": "Measures one coordinate in the axis Q272 names and stores it in Q160. The status of the part in Q180 to Q182 is judged as for an outside dimension. With a tool in Q330 the deviation corrects its radius with Q272 at 1 or 2 and its length with Q272 at 3, for a turning tool DXL and DZL; over its break tolerance the program stops and the tool is locked. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures one coordinate in the axis Q272 names and stores it in Q160. The status of the part in Q180 to Q182 is judged as for an outside dimension. With a tool in Q330 the deviation corrects its radius with Q272 at 1 or 2 and its length with Q272 at 3, for a turning tool DXL and DZL; over its break tolerance the program stops and the tool is locked. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q263",
@@ -9147,7 +9147,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a hole circle",
-      "description": "Measures three holes of a hole circle and finds its centre and diameter: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 it checks for tool breakage only and corrects no tool. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Measures three holes of a hole circle and finds its centre and diameter: values in Q151 to Q153, deviations in Q161 to Q163. With a tool in Q330 it checks for tool breakage only and corrects no tool. Limits of 0 switch the tolerance check off. Every measurement with a tool in Q330 adds its deviation to the value in the tool table. It sets no datum. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q273",
@@ -9373,7 +9373,7 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Probing in 3-D",
-      "description": "Probes one point on a free-form face and stores how far it lies from its target along the normal of the face, in Q164; minus means too small. The position is in Q151 to Q153, the state of the part in Q183: 0 good, 1 rework, 2 scrap. The normal points away from the face and comes from the CAM system. G28 and G72 before it stop the program with a message. It sets no datum. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
+      "description": "Probes one point on a free-form face and stores how far it lies from its target along the normal of the face, in Q164; minus means too small. The position is in Q151 to Q153, the state of the part in Q183: 0 good, 1 rework, 2 scrap. The normal points away from the face and comes from the CAM system. G53, G54, G28, G72 and G73 have to be off, or the probe may collide; only G28 and G72 stop the program with a message. It sets no datum. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
       "params": [
         {
           "address": "Q263",
@@ -9457,7 +9457,7 @@
         },
         {
           "address": "QS409",
-          "label": "Name of the saved place instead of Q409, as text of up to 16 characters; to restore or delete it may hold the wildcards ?, $, # and *"
+          "label": "Name of the saved place instead of Q409, as text of up to 16 characters; to restore or delete it may hold the wildcards ?, $, # and *. Where several places fit, 1 restores the average of them and 3 deletes them all"
         }
       ]
     },
@@ -9862,7 +9862,7 @@
         },
         {
           "address": "Q455",
-          "label": "Points from the pole to the equator for the 3-D calibration; 0 none",
+          "label": "Points from the pole to the equator for the 3-D calibration; 0 none. It writes over the table that DR2TABLE of the probe names",
           "min": 0,
           "max": 30,
           "unit": "count"
@@ -13381,7 +13381,7 @@
         },
         {
           "address": "Q1125",
-          "label": "Go to the clearance height: -1 never, 0 before and after the cycle, 1 before and after each object, 2 before and after each point",
+          "label": "Go to the clearance height: -1 never, 0 before and after the cycle, 1 before and after each object, 2 before and after each point; with a ? target 1 and 2 do nothing, so move the probe clear by hand after each point",
           "min": -1,
           "max": 2,
           "unit": "count"
@@ -13499,7 +13499,7 @@
         },
         {
           "address": "Q1125",
-          "label": "Go to the clearance height: -1 never, 0 before and after the cycle, 1 before and after each object, 2 before and after each point",
+          "label": "Go to the clearance height: -1 never, 0 before and after the cycle, 1 before and after each object, 2 before and after each point; with a ? target 1 and 2 do nothing, so move the probe clear by hand after each point",
           "min": -1,
           "max": 2,
           "unit": "count"
@@ -13596,7 +13596,7 @@
         },
         {
           "address": "Q1125",
-          "label": "Go to the clearance height: -1 never, 0 before and after the cycle, 1 before and after each object, 2 before and after each point",
+          "label": "Go to the clearance height: -1 never, 0 before and after the cycle, 1 before and after each object, 2 before and after each point; with a ? target 1 and 2 do nothing, so move the probe clear by hand after each point",
           "min": -1,
           "max": 2,
           "unit": "count"

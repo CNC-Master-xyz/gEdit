@@ -1282,11 +1282,25 @@ function numberText(n: number): string {
 }
 
 /**
+ * One step of a machine that counts a number written without a point in steps and takes one with a
+ * point as written (`Q1` = 0.001 mm on IS-B), or null for any other word.
+ */
+export function countedStep(how: RewriteHow | undefined): string | null {
+  const one = parseNumber('1');
+  const pointed = parseNumber('1.');
+  if (!how || how.cls === null || how.cls === 'count' || !one || !pointed) return null;
+  if (valueOf(pointed, how.cls, how.params, how.units) !== '1') return null;
+  const step = valueOf(one, how.cls, how.params, how.units);
+  return step === null || step === '1' ? null : step;
+}
+
+/**
  * What was typed for a row, checked before anything is written: a decimal number (a decimal
  * comma is read as the point), a whole number for the tool word, `D` and `H` written as plain
  * register numbers and every `unit: 'count'` parameter without `decimals`, the parameter's `min`/`max` (against
  * the typed, effective value). `null` when it may be written; the message otherwise. Never
- * corrects the value.
+ * corrects the value. A lower bound finer than one step of the machine (0.000001 stands for "above
+ * 0") is said as that step (5h-21).
  */
 export function checkValue(word: InspectedWord, typed: string, view: InspectView): Msg | null {
   if (!word.edit.ok) return word.edit.reason;
@@ -1308,7 +1322,8 @@ export function checkValue(word: InspectedWord, typed: string, view: InspectView
   if (plainRegister && lit.sign === '-') return { key: 'inspector.why.min', params: { min: '0' } };
   const min = word.param?.min;
   if (typeof min === 'number' && compareDecimal(text, numberText(min)) < 0) {
-    return { key: 'inspector.why.min', params: { min: numberText(min) } };
+    const step = min > 0 ? countedStep(word.how) : null;
+    return { key: 'inspector.why.min', params: { min: step !== null && compareDecimal(numberText(min), step) < 0 ? step : numberText(min) } };
   }
   const max = word.param?.max;
   if (typeof max === 'number' && compareDecimal(text, numberText(max)) > 0) {

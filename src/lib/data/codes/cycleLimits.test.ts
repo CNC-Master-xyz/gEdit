@@ -158,6 +158,35 @@ describe('Edit Cycle refuses the 0 and takes what the machine takes', () => {
     }
   });
 
+  it('5h-21: the message names the smallest value the machine takes, as it is written', () => {
+    /** The lowest value the message for `values` names. */
+    const lowest = (v: InspectView, lines: string[], values: Record<string, string>): unknown => {
+      const index = new ModalIndex(v.cp, v.db);
+      index.reset(lines.length, (n) => lines[n - 1] ?? '');
+      while (!index.buildSome(1000)) {
+        // until the whole text is read
+      }
+      const input: InspectInput = { line: lines.length, lineCount: lines.length, getLine: (n) => lines[n - 1] ?? '' };
+      const at = cycleFormAt(input, v, index.stateAfter(lines.length));
+      if (!at?.ok) throw new Error(`no form: ${at?.reason.key}`);
+      const edit = applyCycleForm(at.form, values, input, v, index.stateAfter(lines.length));
+      return edit.ok ? null : Object.values(edit.errors).map((e) => e.params?.min);
+    };
+    const mill = (id: string): InspectView => viewOf('fanuc-gcode', { params: { numberInput: preset('fanuc-gcode', id) } });
+    const peck = (q: string): string[] => ['G21', 'G94 G90', `G83 X1. Z-20. R2. Q${q} F100.`];
+    // Without a point one step is written 1, on every increment system.
+    for (const id of ['is-b', 'is-c']) {
+      expect(lowest(on(id), ['G21', 'G99', 'G74 R0.5', 'G74 Z-40. Q5000 F0.1'], { Q: '0' }), id).toEqual(['1']);
+      expect(lowest(mill(id), peck('5000'), { Q: '0' }), id).toEqual(['1']);
+    }
+    // With a point it is the length of the step, in the units of the program.
+    expect(lowest(mill('is-b'), peck('5.'), { Q: '0.' })).toEqual(['0.001']);
+    expect(lowest(mill('is-c'), peck('5.'), { Q: '0.' })).toEqual(['0.0001']);
+    expect(lowest(mill('is-b'), ['G20', 'G94 G90', 'G83 X1. Z-1. R0.1 Q0.2 F4.'], { Q: '0.' })).toEqual(['0.0001']);
+    // A machine that reads every number as written has no step to name.
+    expect(lowest(mill('calculator'), peck('5000'), { Q: '0' })).toEqual(['0.000001']);
+  });
+
   it('Mazak mill: a feed of 0 is refused, a small one passes, as on the control', () => {
     const mill = viewOf('mazak');
     expect(edited(mill, ['G21 G94', 'G81 X1. Z-20. R2. F100.'], { F: '0.' })).toEqual({ F: MIN });

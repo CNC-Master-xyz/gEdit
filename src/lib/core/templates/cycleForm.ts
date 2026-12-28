@@ -94,7 +94,7 @@
 //     `cycleFormReadings` gives the readings of the values as typed, for the form's live hook.
 
 import type { Msg } from '$lib/app/types';
-import { blockRange, checkEdit, checkValue, inspectBlock, type InspectInput, type InspectView, type InspectedWord } from '$lib/core/codes/inspect';
+import { blockRange, checkEdit, checkValue, countedStep, inspectBlock, type InspectInput, type InspectView, type InspectedWord } from '$lib/core/codes/inspect';
 import { lookupCode } from '$lib/core/codes/lookup';
 import type { CodeDb, CodeEntry, CodeParam } from '$lib/core/codes/types';
 import { declaresBlocks, paramOfBlock, paramsOfBlock, type CycleBlock } from '$lib/core/codes/blocks';
@@ -552,16 +552,11 @@ function readingOf(row: InspectedWord): Msg | null {
  */
 function tooFine(how: RewriteHow | undefined, typed: string, view: InspectView): Msg | null {
   if (!how || view.machine?.source?.numberInput !== 'machine') return null;
-  const cls = how.cls;
-  if (cls !== 'length' && cls !== 'angle') return null;
+  if (how.cls !== 'length' && how.cls !== 'angle') return null;
   const lit = plainNumber(typed);
-  const one = parseNumber('1');
-  const pointed = parseNumber('1.');
-  if (!lit || !one || !pointed) return null;
   // Only where a point keeps the value as written and a point-less `1` is one increment.
-  if (valueOf(pointed, cls, how.params, how.units) !== '1') return null;
-  const increment = valueOf(one, cls, how.params, how.units);
-  if (increment === null || increment === '1') return null;
+  const increment = countedStep(how);
+  if (!lit || increment === null) return null;
   const decimals = (increment.split('.')[1] ?? '').replace(/0+$/, '').length;
   if ((lit.fracPart ?? '').replace(/0+$/, '').length <= decimals) return null;
   return { key: WRITE_BACK_ERRORS.rounded.key, params: { increment } };
@@ -580,6 +575,17 @@ function effectiveOf(literal: string, row: InspectedWord): string {
   const lit = plainNumber(literal);
   if (!lit || !row.how || cls === null || cls === 'count') return literal.replace(',', '.');
   return valueOf(lit, cls, row.how.params, row.how.units) ?? literal.replace(',', '.');
+}
+
+/**
+ * The inspector's check of a word's literal on its reading. The form takes the value as it is written,
+ * so a lower bound of one step is `1` for a word without a point (5h-21: `Q1`, not `Q0.001`).
+ */
+function checkWritten(literal: string, row: InspectedWord, view: InspectView): Msg | null {
+  const why = checkValue(row, effectiveOf(literal, row), view);
+  const step = countedStep(row.how);
+  if (why?.key !== 'inspector.why.min' || step === null || why.params?.min !== step || plainNumber(literal)?.hasPoint !== false) return why;
+  return { ...why, params: { min: '1' } };
 }
 
 /**
@@ -607,7 +613,7 @@ function rewriteRow(line: string, row: InspectedWord, typed: string, view: Inspe
     const { cls, params, units } = row.how;
     if (pointChanges(valueText, cls, params, units) || (row.param && countedFeed(valueText, row.param, row, view))) valueText += '.';
   }
-  const why = checkValue(row, effectiveOf(valueText, row), view);
+  const why = checkWritten(valueText, row, view);
   if (why) return { ok: false, reason: why };
   return { ok: true, text: result.text.slice(0, head) + valueText };
 }
@@ -983,7 +989,7 @@ function verify(r: Reading, changes: readonly Change[], next: InspectInput, view
       errors[c.param.address] = edit.reason;
       continue;
     }
-    const why = checkValue(row, effectiveOf(row.token.valueText ?? '', row), view) ?? tooFine(row.how, row.token.valueText ?? '', view);
+    const why = checkWritten(row.token.valueText ?? '', row, view) ?? tooFine(row.how, row.token.valueText ?? '', view);
     if (why) errors[c.param.address] = why;
   }
 }
@@ -1124,7 +1130,7 @@ function insertCycle(form: CycleForm, values: Record<string, unknown>, input: In
       errors[t.param.address] = edit.reason;
       continue;
     }
-    const why = checkValue(row, effectiveOf(row.token.valueText ?? '', row), view) ?? tooFine(row.how, row.token.valueText ?? '', view);
+    const why = checkWritten(row.token.valueText ?? '', row, view) ?? tooFine(row.how, row.token.valueText ?? '', view);
     if (why) errors[t.param.address] = why;
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };

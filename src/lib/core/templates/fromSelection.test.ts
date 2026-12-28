@@ -576,3 +576,63 @@ describe('5h-09: the labels a CONTOUR DEF names', () => {
     expect(named.notes).toEqual(labelsKept('LBL "OUTER", LBL 2'));
   });
 });
+
+// TNC 640 Klartext manual 892903-18: the blank form that turns a contour names its subprogram, written
+// `LBL1` in the example (p. 93); a jump takes a label number, a name or a string parameter (p. 279).
+describe('5h-11 to 5h-13: labels inside a block, and the numbers that count parts', () => {
+  const labelsKept = (words: string) => [{ key: 'templates.fromSelection.labelsKept', params: { words } }];
+  const klartext = (lines: string[]) => draftOf('heidenhain-klartext', 'heidenhain', lines);
+  const SUB = ['7 LBL 1', '8 L Z-5', '9 LBL 0'];
+
+  it.each([
+    ['6 BLK FORM ROTATION Z DIM_R LBL 1'],
+    ['6 BLK FORM ROTATION Z DIM_R LBL1'],
+    ['6 FN 9: IF +Q1 EQU +Q2 GOTO LBL 1'],
+    ['6 BLK FORM ROTATION Z DIM_R ~\n  LBL 1'],
+  ])('5h-12: keeps the label that "%s" names, and says so', (text) => {
+    const lines = text.split('\n');
+    const d = klartext([...lines, ...SUB, '10 LBL 2', '11 LBL 0']);
+    expect(d.body.split('\n').slice(lines.length)).toEqual(['{{N}}LBL 1', '{{N}}L Z-5', '{{N}}LBL 0', '{{N}}LBL {{lbl}}', '{{N}}LBL 0']);
+    expect(d.notes).toEqual(labelsKept('LBL 1'));
+  });
+
+  it('5h-12: says so when the label is outside the selection', () => {
+    for (const line of ['6 BLK FORM ROTATION Z DIM_D LBL 7', '6 BLK FORM ROTATION Z DIM_D LBL7', '6 FN 10: IF +10 NE -Q5 GOTO LBL 7']) {
+      const d = klartext([line, ...SUB]);
+      expect(d.body.split('\n')[1], line).toBe('{{N}}LBL {{lbl}}');
+      expect(d.notes, line).toEqual(labelsKept('LBL 7'));
+    }
+  });
+
+  it('5h-12, 5h-13: a label in a parameter keeps every label of the selection', () => {
+    for (const [line, word] of [
+      ['6 BLK FORM ROTATION Z DIM_D LBL QS3', 'LBL QS3'],
+      ['6 CALL LBL QS1', 'CALL LBL QS1'],
+      ['6 CALL LBL QS1 REP3', 'CALL LBL QS1'],
+      ['6 SEL CONTOUR LBL QS1', 'LBL QS1'],
+      ['6 FN 11: IF +Q1 GT +10 GOTO LBL QS5', 'LBL QS5'],
+    ]) {
+      const d = klartext([line, ...SUB]);
+      expect(d.body.split('\n')[1], line).toBe('{{N}}LBL 1');
+      expect(d.references, line).toBeUndefined();
+      expect(d.notes, line).toEqual(labelsKept(`${word}, LBL 1`));
+    }
+  });
+
+  it('5h-13: a label name, a text and a comment keep none', () => {
+    for (const line of ['6 CALL LBL "A" REP2', '6 FN 9: IF +Q1 EQU +Q2 GOTO LBL "A"', '6 QS1 = "LBL 1"', '6 L X+5 ; CALL LBL QS1']) {
+      expect(klartext([line, ...SUB]).body.split('\n')[1], line).toBe('{{N}}LBL {{lbl}}');
+    }
+  });
+
+  it('5h-11: the number of a contour or a point is no candidate, the values behind it are', () => {
+    const cases: [string[], string[]][] = [
+      [['6 CONTOUR DEF P1 = LBL 1 I2 = "ISLE.H" DEPTH5 I3 "HOLE.H"'], ['DEPTH=5→depth']],
+      [['6 CONTOUR DEF ~', '  P1 = "A.H" ~', '  I2 = QS2 DEPTH5'], ['DEPTH=5→depth']],
+      [['  I2 = LBL 2 DEPTH5'], ['DEPTH=5→depth']],
+      [['6 PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 Y+3)'], ['X=+25→x', 'Y=+33.5→y', 'X=+15→x_2', 'Y=+3→y_2']],
+      [['6 CYCL DEF 200 DRILLING ~', '  Q200=2 ~', '  Q201=-15'], ['Q200=2→q200', 'Q201=-15→q201']],
+    ];
+    for (const [lines, expected] of cases) expect(summary(klartext(lines)), lines[0]).toEqual(expected);
+  });
+});

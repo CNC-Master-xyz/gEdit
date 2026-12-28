@@ -72,16 +72,19 @@
 //     Left as written, with the note `templates.fromSelection.labelsKept`: a label name
 //     (`LBL "CONTOUR"`), a call to a label the selection does not define, and a label that a
 //     contour list (`CYCL DEF 14.1`, `CONTOUR DEF P1 = LBL 1 …`) or a `LBL` inside a block names,
-//     which this rule cannot rewrite with it; a list that names a label the selection does not
-//     define says so too. Every number behind `14.1` outside a comment is such a label, however
-//     the list is spelled (`KONTURLABEL1/2`, `CONTOUR LABEL1 /2`); a list this rule cannot read
-//     (no number, a parameter, the list on the next line) keeps every label of the selection
+//     which this rule cannot rewrite with it (5h-12: `BLK FORM ROTATION … LBL 1` and
+//     `GOTO LBL 1` too); one that the selection does not define is said too. A label in a
+//     parameter behind any `LBL` or `CALL LBL` (`CALL LBL QS1`, 5h-13) keeps every label of the
+//     selection. Every number behind `14.1` outside a comment is such a label, however the list
+//     is spelled (`KONTURLABEL1/2`, `CONTOUR LABEL1 /2`); a list this rule cannot read (no
+//     number, a parameter, the list on the next line) keeps every label of the selection
 //     (v1.2.0 WX-NC-1). `LBL 0` (the end of a subprogram) is no label.
 //     5h-09: a `CONTOUR DEF` is read over its `~` lines and with or without blanks (`P1=LBL1` is
 //     one word to the tokenizer). A partial contour that is a program (`"A.H"`, `QS1`) or a label
 //     name names no number; a label in a parameter (`LBL QS1`), another value, or a statement
 //     carried on past the selection keeps every label. `SEL CONTOUR` and `DECLARE CONTOUR` name
 //     programs only (TNC 640 cycles manual 892905-18).
+//     5h-11: the number of a part (`P1 = …`, `POS1 (…`) is no candidate.
 
 import type { Msg } from '$lib/app/types';
 import { codeAddressesOf } from '$lib/core/codes/hoverText';
@@ -330,7 +333,7 @@ export function templateFromSelection(lines: readonly string[], cp: CompiledProf
       const token = toks[i];
       if (token.start < from) continue;
       const found = candidateOf(token, db, codeAddresses) ?? assignmentOf(toks, i, line, profile);
-      if (!found || inRef(found.token.start, found.end)) continue;
+      if (!found || inRef(found.token.start, found.end) || (lbl !== null && isIndex(toks, i))) continue;
       edits.push({ kind: 'word', found });
     }
     edits.sort((a, b) => (a.kind === 'ref' ? a.start : a.found.token.start) - (b.kind === 'ref' ? b.start : b.found.token.start));
@@ -401,6 +404,15 @@ function after(toks: readonly NcToken[], i: number): NcToken | undefined {
   return j < 0 ? undefined : toks[j];
 }
 
+/**
+ * A word that counts parts of a Klartext statement and holds no value (5h-11): the partial contours of
+ * `CONTOUR DEF` (`P1 = LBL 1`, `I2 "ISLE.H"`) and the entries of `PATTERN DEF` (`POS1 (X+25 …`). Another
+ * number there would name another part, so it is no candidate. A Q parameter (`Q200=2`) holds a value.
+ */
+function isIndex(toks: readonly NcToken[], i: number): boolean {
+  return toks[i].kind === 'word' && /^[A-Z]+\d+$/i.test(toks[i].text) && !/^Q/i.test(toks[i].text) && /^[=("]/.test(after(toks, i)?.text ?? '');
+}
+
 /** A label number as written behind `LBL`: a plain whole number from 1 to `LABEL_MAX`, or null (a name, `LBL 0`, a parameter). */
 function labelNumber(token: NcToken | undefined): string | null {
   if (token === undefined || token.kind !== 'word' || (typeof token.address === 'string' && token.address !== '')) return null;
@@ -415,15 +427,16 @@ function labelNumber(token: NcToken | undefined): string | null {
  * parameter, written there and at each `CALL LBL 1` of the selection. Left as written, with the
  * note: a label name (`LBL "CONTOUR"`), a call to a label the selection does not define (it is the
  * program's), and a label that something else names (a contour list of `CYCL DEF 14`, a
- * `CONTOUR DEF`), which this rule cannot rewrite with it.
+ * `CONTOUR DEF`, `BLK FORM ROTATION … LBL 1`, `FN 9: … GOTO LBL 1`), which this rule cannot rewrite
+ * with it. A label held in a parameter (`CALL LBL QS1`; 5h-12, 5h-13) may be any label of the
+ * selection, so all of them stay as written.
  */
 function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], heads: readonly (Head | null)[], usedIds: Set<string>): LabelReading {
   const defs = new Map<string, { line: number; token: NcToken }[]>();
   const calls = new Map<string, { line: number; token: NcToken }[]>();
-  const unsafe = new Set<string>();
   // A contour list this rule cannot read: no label of the selection can be told safe.
   let unreadable = false;
-  // The labels the contour lists name.
+  // The labels that a contour list, a blank form or a jump names.
   const listed = new Set<string>();
   const kept: string[] = [];
   const keep = (word: string): void => {
@@ -458,7 +471,10 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
       const value = after(toks, i);
       const number = labelNumber(value);
       if (number === null) {
-        if (value !== undefined && value.kind !== 'whitespace' && !(word === 'LBL' && value.text === '0')) keep(`${word} ${value.text}`);
+        if (value !== undefined && value.kind !== 'whitespace' && !(word === 'LBL' && value.text === '0')) {
+          keep(`${word} ${value.text}`);
+          if (IN_PARAMETER.test(value.text)) unreadable = true;
+        }
         continue;
       }
       if (word === 'CALL LBL') {
@@ -467,15 +483,15 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
       }
       // A definition stands at the head of a block: behind the block number and a block-delete slash only.
       const head = heads[n];
-      const atHead = toks.slice(0, i).every((t) => t.kind === 'whitespace' || t.kind === 'skip' || (head !== null && t.kind === 'blockNumber' && t.start === head.start));
+      const atHead = !(n > 0 && carriesOn(n - 1)) && toks.slice(0, i).every((t) => t.kind === 'whitespace' || t.kind === 'skip' || (head !== null && t.kind === 'blockNumber' && t.start === head.start));
       if (atHead) defs.set(number, [...(defs.get(number) ?? []), { line: n, token: value as NcToken }]);
-      else unsafe.add(number);
+      else listed.add(number);
     }
   });
   const params: TemplateParam[] = [];
   const sites: { start: number; end: number; id: string }[][] = tokens.map(() => []);
   for (const [number, at] of defs) {
-    if (unreadable || unsafe.has(number) || listed.has(number)) {
+    if (unreadable || listed.has(number)) {
       keep(`LBL ${number}`);
       continue;
     }
@@ -494,10 +510,13 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
     });
     for (const site of [...at, ...(calls.get(number) ?? [])]) sites[site.line].push({ start: site.token.start, end: site.token.end, id });
   }
-  for (const number of calls.keys()) if (!defs.has(number) || unreadable || unsafe.has(number) || listed.has(number)) keep(`CALL LBL ${number}`);
+  for (const number of calls.keys()) if (!defs.has(number) || unreadable || listed.has(number)) keep(`CALL LBL ${number}`);
   for (const number of listed) if (!defs.has(number)) keep(`LBL ${number}`);
   return { params, sites, kept };
 }
+
+/** A label held in a parameter (`LBL QS1`), whose name does not show. */
+const IN_PARAMETER = /^Q[LRS]?\d/i;
 
 /** What a contour list may hold behind `14.1`: the word for it in any spelling, label numbers, `/` (WX-NC-1). */
 const CONTOUR_LIST = /^[A-Za-z0-9\s/]*$/;
