@@ -319,6 +319,7 @@
     gap: 8px;
     color: var(--text-main);
     font-size: 13px;
+    container-type: inline-size;
   }
   .title {
     margin: 0;
@@ -336,6 +337,7 @@
     font-size: 12px;
   }
   .grid {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -351,6 +353,38 @@
   .grid.one .head,
   .grid.one .line {
     grid-template-columns: minmax(150px, 1fr) minmax(250px, 2fr);
+  }
+  /* One theme on a wide page: two kinds of word on a line, which halves the height (5f-04). The
+     name may run over two lines; the column head is left to screen readers, because the button
+     above says which theme is shown. */
+  @container (min-width: 750px) {
+    .grid.one {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 16px;
+      align-content: start;
+    }
+    .grid.one .head {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .grid.one .line {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .grid.one .controls {
+      flex-wrap: nowrap;
+      gap: 4px;
+    }
+    .grid.one .hex {
+      width: 72px;
+    }
+    .grid.one .ratio {
+      min-width: 44px;
+    }
   }
   /* `display` on a cell would otherwise undo `hidden`. */
   .cell[hidden] {

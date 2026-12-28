@@ -8,7 +8,8 @@
 // its arguments.
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
-import { findMarks, resolveDocument } from './marks';
+import type { GuardRunner } from '$lib/core/regexGuard/runner';
+import { findMarks, guardChannelPatterns, resolveDocument } from './marks';
 import { CHANNEL_CAPS } from './types';
 import type { ChannelParams, ChannelProblem, ChannelRef, SyncHit } from './types';
 
@@ -48,6 +49,8 @@ export interface TesterReport {
   /** M12 review fix CODE-1: the per-rule timings share one budget (`CHANNEL_CAPS.resolveMs`);
    *  past it the remaining rules are not run and this is true (the last row is the slow one). */
   rulesAbandoned: boolean;
+  /** 5f-05: the background reader stopped a pattern, so the text was not read at all (`problems` names it). */
+  stopped?: true;
 }
 
 export function splitLines(text: string): string[] {
@@ -101,4 +104,35 @@ export function testChannelRules(
     }
   }
   return report;
+}
+
+/**
+ * `testChannelRules` after the background reader (5f-05): the settings being edited have not run
+ * on anything yet, so their patterns read the text there first. A pattern that does not come
+ * through is named in the report, and nothing is read on the editor's thread.
+ */
+export async function testChannelRulesGuarded(
+  runner: GuardRunner | null,
+  text: string,
+  fileName: string,
+  cp: CompiledProfile,
+  p: ChannelParams,
+  o: { now?: () => number; budgetMs?: number } = {},
+): Promise<TesterReport> {
+  const guard = await guardChannelPatterns(runner, splitLines(text), cp, p, { budgetMs: o.budgetMs });
+  if (guard.ok) return testChannelRules(text, fileName, cp, p, o);
+  return {
+    layout: p.layout,
+    self: null,
+    by: null,
+    sections: [],
+    outside: [],
+    marks: [],
+    problems: [guard.problem],
+    rules: [],
+    abandoned: false,
+    dropped: 0,
+    rulesAbandoned: false,
+    stopped: true,
+  };
 }
