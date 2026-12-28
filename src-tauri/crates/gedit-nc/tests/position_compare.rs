@@ -2998,7 +2998,7 @@ impl Gen {
         }
         let zero = self.r.chance(if self.has("zero") { 60 } else { 25 });
         let whole = self.r.chance(88);
-        let start = vec![self.x(), self.y()];
+        let start = [self.x(), self.y()];
         let mut words: Vec<(usize, String)> =
             start.iter().map(|(a, v)| (*a, self.number(*v))).collect();
         if !d.lathe() {
@@ -3958,6 +3958,27 @@ fn the_judge_names_a_path_that_is_not_the_wanted_one() {
     let down = "O1\nG90 G0 X30. Y10. Z50.\nG0 Z-5.\nG1 X50. Y40. F100.\nM30";
     let of = |answer| judged("r90", D::Fanuc, down, (3, 4), answer);
     assert_eq!(of("G0 Z-5.\nG1 X-40. Y50. F100."), "wrong rapid-plunge");
+    // The same without a word to change: the point is as wrong.
+    let origin = "O1\nG90 G0 X30. Y10. Z50.\nG1 Z-5. F100.\nX0. Y40.\nM30";
+    let answer = "G1 Z-5. F100.\nX0. Y40.";
+    assert_eq!(
+        judged("mx", D::Fanuc, origin, (3, 4), answer),
+        "wrong plunge"
+    );
+    // An arc behind the selection that takes its G2 from there.
+    let arcs = "O1\nG90 G0 X9. Y0. Z50.\nG2 X20. Y0. R60. F100.\nX5. Y10. R60.\nM30";
+    let answer = "G90 G0 X9. Y0. Z50.\nG3 X20. Y0. R60. F100.";
+    assert_eq!(
+        judged("my", D::Fanuc, arcs, (2, 3), answer),
+        "behind behind-side"
+    );
+    // A cut from a place of one zero point to a place of the other, both turned.
+    let across = "O1\nG90 G54 G0 X5. Y7. Z50.\nG55\nG1 X20. Y9. F100.\nM30";
+    let of = |answer| judged("r90", D::Fanuc, across, (2, 4), answer);
+    assert_eq!(
+        of("G90 G54 G0 X-7. Y5. Z50.\nG55\nG1 X-9. Y20. F100."),
+        "right"
+    );
 }
 
 #[test]
