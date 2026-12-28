@@ -483,6 +483,16 @@ impl<'c> CodeEntries<'c> {
         self.json
     }
 
+    /// The word an arc of this control runs its block again by (`arcCount: "repeat"`, Haas
+    /// `L`), or `None`. On a move that is no arc the word stands for something the data does
+    /// not explain.
+    pub fn repeat_word(&self) -> Option<&'c str> {
+        self.entries.iter().find_map(|entry| match entry.arc_count {
+            Some((address, ArcCountKind::Repeat)) => Some(address),
+            _ => None,
+        })
+    }
+
     /// The place of `entry` in the database when it is one of its own entries (the same
     /// object, not an equal one).
     pub fn place_of(&self, entry: &Json) -> Option<usize> {

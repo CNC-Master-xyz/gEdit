@@ -69,6 +69,10 @@ view you are in leaves out for that reason. Switching the view may show them.
 
 - **As programmed.** With cutter or nose radius compensation on, the programmed contour is
   drawn, not the path of the tool centre.
+- **Roundings and chamfers at a corner** are not drawn: the moves go to the corner, as if the word
+  were not there. This is so for Klartext `RND` and `CHF`, Fanuc `,R` and `,C`, Sinumerik `RND=`,
+  `RNDM=`, `CHF=` and `CHR=`, Okuma `G75` and `G76` on a lathe, and the letters a lathe writes for
+  them. Each such block is listed under *Not drawn*; for `RNDM=` it is the block that switches it on.
 - **Rapids** are dashed. The **Rapids** button hides them.
 - **Arcs and helices** are drawn as true arcs.
 - **Drilling cycles** of a milling program are drawn as the moves they make: the approach, the
@@ -131,7 +135,7 @@ in the palette (`F1`) under *Backplot*. None has a key.
 | **Caliper** | Measures between two points ([below](#the-caliper)). |
 | **Rapids** | Shows or hides the rapid moves. |
 | **Refresh** | Computes the plot again (**Update** on the Backplot tab) ([below](#when-the-plot-updates)). |
-| *Channel* | A list, for a program with several channels. One channel is shown at a time, and each channel is walked on its own. |
+| *Channel* | A list, for a program with several channels. It shows one channel, or all of them drawn over each other with *All channels*. Each channel is walked on its own. |
 
 ### The mouse
 
@@ -154,7 +158,8 @@ programs the move. So a click on the line from the point at `N20` to the point a
 
 **From the editor to the plot.** As the cursor moves in the editor, the plot marks that block's
 point, the line that leaves it, and the move the block makes. A block without coordinates marks the
-last point before it.
+last point before it. A block that writes the position the tool already stands at has a point and
+no line of its own.
 
 ---
 
@@ -204,7 +209,8 @@ coordinates, **over each other**. A note says so when the program uses more than
 ## What is not drawn
 
 Everything gEdit cannot place is listed in the panel under **Not drawn**, by reason, with the line.
-A click on a row goes to that line. Nothing is guessed.
+A click on a row goes to that line. Nothing is guessed. While a comparison of the program is open, a click
+in the plot or on a row goes to the line in the comparison.
 
 | Reason | What it means |
 |---|---|
@@ -214,10 +220,12 @@ A click on a row goes to that line. Nothing is guessed.
 | Machine coordinates | `G53`, `G28`, Klartext `M91` and `M92`. The position after the move is not known either. |
 | The passes of a roughing cycle | The control computes them. The contour blocks are drawn. |
 | An arc gEdit cannot compute | The centre, the radius or the plane is not known. |
+| A straight move with a repeat count | Haas `G91 G1 X10. L3`: whether the control repeats the move is not known, so neither is its end. |
 | A move whose start is not known | For example the first moves of a program, before every axis has been written. |
 | A move with one axis not known | An axis is known at only one end of the move, for example the first Z move after `G28`, or `G43 Z25.` at the start of a program. |
 | A move whose kind is not known | The program does not say whether it is a rapid or a feed move. |
-| Data without its end code | A Fanuc `G10 L52` (or another data block) has no `G11`. Everything below it, up to the next program, reads as data and is not drawn. Check whether the `G11` is missing. |
+| Data without its end code | A Fanuc `G10 L52` (or another data block) has no `G11`. Everything below it, up to the next `G11` or the next program, reads as data and is not drawn. Check whether the `G11` is missing. |
+| A rounding or a chamfer at a corner | The size stands in the program, but the plot shows a sharp corner. On a Fanuc lathe a `C` in a `G1` along one axis counts as a chamfer until the program moves a C axis. |
 | A cycle gEdit cannot write out | Not a drilling cycle of a milling program, or one that Expand Drilling Cycles refuses too. |
 
 ---

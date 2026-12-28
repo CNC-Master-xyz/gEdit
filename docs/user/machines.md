@@ -871,7 +871,10 @@ script that needs to know what a block does still refuses it.
 ## Motion and limits
 
 The page **Motion and limits** of the machine form holds what the machine's own documentation
-says about how fast it moves, how far it goes and how strong its spindle is. Three built-in
+says about how fast it moves, how far it goes and how strong its spindle is. The page has two halves,
+**Motion** (the rates, the tool change and the peck values) and **Limits** (the spindle and the
+travel); the buttons under **Units** show one or the other. A half with a value that cannot be
+saved has a `!` on its button. Three built-in
 commands read it: [Statistics and Time](scripts.md#statistics-and-time) for the estimated time,
 [Expand Drilling Cycles](scripts.md#expand-drilling-cycles) for the two peck values, and the
 **Spindle speed limit** and **Travel** checks of

@@ -6445,7 +6445,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     if let Some(refused) = frame.unclosed_refusal("") {
         return Outcome::ok(&refused);
     }
-    let ahead = frame.unclosed_ahead("feed");
+    let (open, known_below) = (frame.unclosed_data().clone(), frame.known_below());
     let run::Setup {
         profile,
         cp,
@@ -6511,14 +6511,9 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         ));
     }
 
-    let feed = threads || setup.words.iter().any(|word| feeds.writes(word));
-    if let Some((line, text)) = ahead.filter(|_| feed) {
-        findings.push((line, "warning", text, "data-entry-open"));
-    }
-
     let mut run = Run::new(setup, &cp, entries);
     run.is_selection = scope.selection;
-    run.following = following;
+    run.following = known_below;
     run.tap_feeds = tap_feeds;
     run.iso_below = iso_below;
     run.in_force = in_force;
@@ -6543,11 +6538,12 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     collect_findings(&run, &mut findings);
     findings.items.sort_by_key(|finding| finding.0);
     let message = summary(&run, &findings);
-    Outcome::ok(&script::envelope(
+    let payload = script::envelope(
         &out[above..].join("\n"),
         Some(&message),
         Some(&findings_json(&findings)),
-    ))
+    );
+    Outcome::ok(&run::say_open_ahead(&open, lines, payload))
 }
 
 #[cfg(test)]

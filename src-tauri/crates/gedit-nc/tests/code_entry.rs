@@ -227,6 +227,22 @@ fn an_equal_entry_from_elsewhere_is_read_on_the_spot() {
 }
 
 #[test]
+fn the_word_that_runs_an_arc_again_is_found() {
+    let read = |count: &str| {
+        let codes = json(&format!(
+            r#"[{{"code": "G1", "params": [{{"address": "P", "arcCount": "repeat"}}]}},
+                {{"code": "G2", "sets": {{"path": "arc"}},
+                  "params": [{{"address": "L", "unit": "count"{count}}}]}}]"#
+        ));
+        let entries = CodeEntries::read(codes.items());
+        entries.repeat_word().map(str::to_string)
+    };
+    assert_eq!(read(r#", "arcCount": "repeat""#).as_deref(), Some("L"));
+    assert_eq!(read(r#", "arcCount": "turns""#), None);
+    assert_eq!(read(""), None, "a count nobody explained repeats nothing");
+}
+
+#[test]
 fn no_database_reads_as_none() {
     let entries = CodeEntries::read(&[]);
     assert!(entries.is_empty());

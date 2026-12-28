@@ -10,6 +10,9 @@
 # A push to `dev` runs Rust on all three and builds the macOS bundle only; a push to `main` and a
 # run by hand do everything. What only fails on macOS is seen on `dev` after the merge: look at
 # the run there (`gh run list --branch dev --workflow ci.yml --limit 5`).
+# The macOS bundle is built by the macOS leg of `rust`, after its tests, so that a run asks for a
+# macOS runner once: a runner that is not given within 15 minutes cancels the job. The `bundle`
+# job builds for Windows and Linux only.
 # A pull request that changes documentation only (`docs/**`, `*.md` in the root) leaves out the
 # `rust` and `bundle` jobs: the job `changes` decides (scripts/ci-docs-only.mjs).
 # The runtime harness (tests/runtime) drives native macOS UI; it runs in its own workflow
@@ -182,7 +185,7 @@ jobs:
         run: python -m unittest tests.python.test_demo_scripts
 
   rust:
-    name: Rust (${{ matrix.os }})
+    name: ${{ matrix.os == 'macos-15' && !inputs.skip-bundles && 'Rust and debug bundle' || 'Rust' }} (${{ matrix.os }})
     needs: changes
     # `!cancelled()` and `!= 'false'`: when `changes` fails or says nothing, this job runs.
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
@@ -192,7 +195,8 @@ jobs:
         # pull request: no macOS; push to dev or main, by hand, release: all three
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest","ubuntu-22.04"]' || '["macos-15","windows-latest","ubuntu-22.04"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # macOS also builds the debug bundle: its limit is the two limits together
+    timeout-minutes: ${{ matrix.os == 'macos-15' && 105 || 45 }}
     steps:
       - uses: actions/checkout@v7
 
@@ -215,7 +219,8 @@ jobs:
           workspaces: src-tauri -> target
 
       # generate_context! embeds the frontend, so build/ must exist before cargo runs
-      - run: npm ci
+      - id: packages
+        run: npm ci
       - run: npm run build
 
       - name: cargo fmt
@@ -245,17 +250,34 @@ jobs:
         working-directory: src-tauri/crates/gedit-nc
         run: cargo test --locked --profile replay
 
+      # macOS only, what the `bundle` job does for the other two. It runs also when a step above
+      # failed (but not the set-up and `npm ci`), so that one run tells both results, and the name
+      # of the failed step says which it was. It does not wait for `checks`.
+      - name: 'Debug bundle: tauri build --debug'
+        id: debug-bundle
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.packages.outcome == 'success' && !inputs.skip-bundles }}
+        run: npx tauri build --debug
+
+      - name: 'Debug bundle: upload'
+        if: ${{ !cancelled() && steps.debug-bundle.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: gedit-debug-${{ matrix.os }}
+          path: src-tauri/target/debug/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
   bundle:
     name: Debug bundle (${{ matrix.os }})
     needs: [checks, changes]
+    # not on a push to dev, which builds the macOS bundle only (in `rust`)
     if: >-
       ${{ !cancelled() && needs.checks.result == 'success' && needs.changes.outputs.code != 'false'
-      && !inputs.skip-bundles }}
+      && !(github.event_name == 'push' && github.ref == 'refs/heads/dev') && !inputs.skip-bundles }}
     strategy:
       fail-fast: false
       matrix:
-        # pull request: no macOS; push to dev: macOS only; else (main, by hand): all three
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest","ubuntu-22.04"]' || (github.event_name == 'push' && github.ref == 'refs/heads/dev') && '["macos-15"]' || '["macos-15","windows-latest","ubuntu-22.04"]') }}
+        os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -292,7 +314,6 @@ jobs:
         with:
           name: gedit-debug-${{ matrix.os }}
           path: |
-            src-tauri/target/debug/bundle/dmg/*.dmg
             src-tauri/target/debug/bundle/msi/*.msi
             src-tauri/target/debug/bundle/nsis/*.exe
             src-tauri/target/debug/bundle/deb/*.deb

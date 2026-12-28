@@ -16,7 +16,6 @@ import {
   formSections,
   listText,
   longestBlock,
-  mergeOver,
   parseList,
   parseWeights,
   patternAnswer,
@@ -593,6 +592,17 @@ describe('the model: opening', () => {
     }
   });
 
+  it('takes a null as the registry does, the inherited member away: no problem, and Save works (5f-01)', async () => {
+    expect((resolvedOf('fanuc-gcode').syntax as unknown as Obj).variables).toBeDefined();
+    const { model, snapshot } = harness({ diskText: JSON.stringify({ ...USER_FILE, machineType: null, syntax: { variables: null } }) });
+    await model.load({ kind: 'user', name: 'my-fanuc.json' });
+    const s = snapshot();
+    expect({ problems: s.problems, loose: s.loose }).toEqual({ problems: {}, loose: [] });
+    expect(s.canSave).toBe(true);
+    expect((s.preview?.syntax as unknown as Obj).variables).toBeUndefined();
+    expect(fieldAt(s.sections, 'machineType').choices).not.toContain('null');
+  });
+
   it('says so when the profile it extends is not loaded', async () => {
     const { model, snapshot } = harness({ parentExists: false });
     await model.load({ kind: 'user', name: 'my-fanuc.json' });
@@ -766,13 +776,6 @@ describe('the model: leaving', () => {
     await h.model.load({ kind: 'builtin', id: 'fanuc-gcode' });
     expect(await h.model.leave()).toBe(true);
     expect(h.state.confirmAsked).toBe(0);
-  });
-});
-
-describe('mergeOver', () => {
-  it('merges objects and replaces anything else, as the registry does, and drops the schema line', () => {
-    const merged = mergeOver({ a: { b: 1, c: 2 }, list: [1], $schema: 'x' }, { a: { c: 3 }, list: [2], $schema: 'y', constructor: 1 });
-    expect(merged).toEqual({ a: { b: 1, c: 3 }, list: [2] });
   });
 });
 

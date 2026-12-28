@@ -39,7 +39,12 @@ const fake = vi.hoisted(() => ({
   /** What `scriptDemosInstall` answers, or rejects with. */
   demos: { folder: '/cfg/scripts/demos', written: [] as string[], skipped: [] as string[] },
   demosError: null as string | null,
+  /** The user's key file, and every text `keybindingsSave` wrote. */
+  keys: {} as Record<string, unknown>,
+  savedKeys: [] as Record<string, unknown>[],
   reset(): void {
+    fake.keys = {};
+    fake.savedKeys = [];
     fake.isTauri = true;
     fake.calls = [];
     fake.messages = [];
@@ -115,6 +120,10 @@ vi.mock('$lib/platform/commands', async (original) => ({
     fake.calls.push(`scriptCopyToUser:${id}`);
     return '/cfg/scripts/copy.py';
   },
+  keybindingsLoad: async () => ({ keybindings: { bindings: fake.keys }, error: null, readOnly: false }),
+  keybindingsSave: async (file: Record<string, unknown>) => {
+    fake.savedKeys.push(file);
+  },
   scriptSourcePath: async (id: string) => {
     fake.calls.push(`scriptSourcePath:${id}`);
     return '/cfg/scripts/source.py';
@@ -171,6 +180,7 @@ vi.mock('$lib/app/status', () => ({
 }));
 
 const contribution = (await import('./scripts')).default;
+const { userKeys } = await import('$lib/app/keys/userKeys');
 const { OUTPUT_PANEL_ID, RUN_COMMAND_PREFIX, canRun, runCommandsFor, validateScriptName } =
   await import('./scripts');
 const { registerContributions } = await import('$lib/app/contributions');
@@ -639,6 +649,14 @@ describe('managing scripts', () => {
     await run('script.copyToUser', 'pkg-shop-a:a.py');
     expect(fake.calls).toEqual(['scriptCopyToUser:pkg-shop-a:a.py', 'rescan']);
     expect(fake.opened).toEqual(['/cfg/scripts/copy.py']);
+  });
+
+  it("moves the user's key from the original to the copy (5f-07)", async () => {
+    fake.keys = { 'script.run:pkg-shop-a:copy.py': 'Mod+Alt+K' };
+    await userKeys.load();
+    scriptList.set([entry('pkg-shop-a:copy.py', { editable: false })]);
+    await run('script.copyToUser', 'pkg-shop-a:copy.py');
+    expect(fake.savedKeys).toEqual([{ bindings: { 'script.run:user:copy.py': 'Mod+Alt+K' } }]);
   });
 
   it('asks which package script to copy, and lists no built-in command', async () => {

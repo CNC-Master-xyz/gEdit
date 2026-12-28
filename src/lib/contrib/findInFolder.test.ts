@@ -113,7 +113,7 @@ function summary(over: Partial<FolderSummary> = {}, skipped: Partial<FolderSumma
     filesRead: 3,
     filesSent: 3,
     bytesRead: 90,
-    skipped: { binary: 0, tooLarge: 0, unreadable: 0, links: 0, hidden: 0, tooDeep: 0, bigFolders: 0, ...skipped },
+    skipped: { binary: 0, tooLarge: 0, unreadable: 0, links: 0, online: 0, hidden: 0, tooDeep: 0, bigFolders: 0, ...skipped },
     stoppedBy: null,
     tooLargeNames: [],
     ...over,
@@ -406,6 +406,21 @@ describe('Q6: a slow pattern', () => {
     expect(report.message).toContain('took too long');
     expect(report.title).toContain('At least');
     expect(fake.cancelled).toHaveLength(1);
+  });
+});
+
+describe('a line the engine gives up on (5f-09)', () => {
+  it('goes on with the other files, and never says "nothing found" as if it were complete', async () => {
+    fake.walk = walkOf([file('a.nc', 'O1\nX1'), file('b.nc', 'O2\nX2')]);
+    fake.runner = {
+      run: (job) =>
+        Promise.resolve({ status: 'done', result: { probes: [{ id: 'query', status: 'ok', matchedLines: 0, ...(job.lines[0] === 'O1' ? { gaveUp: 1 } : {}) }] } }),
+      dispose() {},
+    };
+    const report = await search({ query: 'T\\d+', regex: true, wholeAddress: false });
+    expect(report.title).toBe(t('findInFolder.titleAtLeastNone', { query: 'T\\d+', folder: 'lathe1' }));
+    expect(report.message).toContain('gave up on line 2 of a.nc');
+    expect(fake.said.at(-1)?.text).toBe(t('findInFolder.foundIncomplete'));
   });
 });
 

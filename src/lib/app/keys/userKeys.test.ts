@@ -263,3 +263,22 @@ describe('entries the reader dropped', () => {
     expect(saved.at(-1)).toEqual({ bindings: { misc: { mac: 'Mod+K' }, typo: 'Mod+Shft+K' } });
   });
 });
+
+describe('a key that moves to another command (a script copied to the user folder, 5f-07)', () => {
+  it('takes both platforms along, with what the reader could not take', async () => {
+    const { service, saved } = setup({ keybindings: { bindings: { misc: 'Mod+L', 'script.run:extra0:a.py': { mac: 'Mod+J', other: 'Mod+Shft+J' } } } });
+    await service.load();
+    await expect(service.move('script.run:extra0:a.py', 'script.run:user:a.py')).resolves.toBe(true);
+    expect(saved.at(-1)).toEqual({ bindings: { misc: 'Mod+L', 'script.run:user:a.py': { mac: 'Mod+J', other: 'Mod+Shft+J' } } });
+    expect(get(service.state).bindings).toEqual({ misc: 'Mod+L', 'script.run:user:a.py': { mac: 'Mod+J' } });
+  });
+
+  it('writes nothing when there is no key, or the new command has one of its own', async () => {
+    const { service, saved } = setup({ keybindings: { bindings: { old: 'Mod+K', taken: 'Mod+J' } } });
+    await service.load();
+    await expect(service.move('none', 'new')).resolves.toBe(true);
+    await expect(service.move('old', 'taken')).resolves.toBe(true);
+    expect(saved).toEqual([]);
+    expect(get(service.state).bindings).toEqual({ old: 'Mod+K', taken: 'Mod+J' });
+  });
+});

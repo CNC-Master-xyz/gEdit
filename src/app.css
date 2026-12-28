@@ -1,9 +1,10 @@
-/* Only the app sources decide which utilities ship. Tailwind's automatic scan walks the
-   whole project, so a word in a markdown file, a test script or the generated
-   licenses.json would emit a bare utility rule such as `.contents` or `.sticky` —
-   single-class selectors that also match Monaco's own DOM and silently override it. */
-@import "tailwindcss" source(none);
-@source "./**/*.{svelte,ts,js}";
+/* Tailwind's theme and base reset only, not its utilities: no component uses a utility
+   class, and a generated one (`.contents`, `.invisible`, `.shadow`) is a single-class
+   selector that also matches Monaco's own DOM and silently overrides it. The scanner made
+   one for every such word anywhere in the sources, comments included. */
+@layer theme, base;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
 
 /* Every chrome colour is a token (plan §5 WP1.5). The values below are the dark theme,
    which is also what a document without `data-theme` shows; `:root[data-theme='light']`
@@ -83,9 +84,9 @@
   --scrim: rgb(0 0 0 / 55%);
   --shadow-modal: 0 8px 24px rgb(0 0 0 / 60%);
 
-  /* Program-map roles (the M3 profile palettes replace these). */
-  --nc-tool: #dcb67a;
-  --nc-comment: #10b981;
+  /* The program map's code colours, `--nc-tool` and `--nc-comment`, are not written here:
+     they are the editor's (`core/grammar/roles.ts`), and `app/theme.ts` sets them on
+     `<html>` together with `data-theme`. */
 
   /* Scrollbars */
   --scrollbar-thumb: #353941;
@@ -158,10 +159,6 @@
   --scrim: rgb(26 28 29 / 35%);
   --shadow-modal: 0 8px 24px rgb(26 28 29 / 25%);
 
-  /* Program-map roles (the M3 profile palettes replace these). */
-  --nc-tool: #8a5300;
-  --nc-comment: #0e7a43;
-
   /* Scrollbars */
   --scrollbar-thumb: #cfc4c5;
   --scrollbar-thumb-hover: #b3a9aa;
@@ -182,7 +179,8 @@ body {
   overflow: hidden;
   color: var(--text-main);
   background-color: var(--bg-app);
-  @apply antialiased;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Keyboard focus must always be visible (WP1.5 acceptance). Monaco draws its own, so the
