@@ -886,7 +886,7 @@ describe('the words of a lathe with a tool changer (okuma-p300s-additions.md)', 
 });
 
 describe('control help round: the blocks of the built-in templates', () => {
-  interface Param { id: string; min?: number; max?: number; help?: string; choices?: { label: string; value: string }[] }
+  interface Param { id: string; label: string; min?: number; max?: number; help?: string; choices?: { label: string; value: string }[] }
   const TEMPLATES = okumaJson.templates as unknown as { id: string; body: string; description: string; params: Param[] }[];
   const template = (id: string) => {
     const found = TEMPLATES.find((row) => row.id === id);
@@ -917,11 +917,30 @@ describe('control help round: the blocks of the built-in templates', () => {
   });
 
   it('writes G95 before the cycle where F is a feed per revolution and an earlier G94 would change it', () => {
-    for (const [id, cycle] of [['tapping', '{{hand}} '], ['grooving', 'G73 '], ['face-threading', 'G72 ']] as const) {
+    const cycles = {
+      tapping: '{{hand}} ', grooving: 'G73 ', 'face-threading': 'G72 ',
+      // 5h-01: the three that wrote none.
+      'face-drill': 'G74 ', threading: 'G71 ', 'lap-rough-finish': 'G85 ',
+    };
+    for (const [id, cycle] of Object.entries(cycles)) {
       const at = lines(template(id).body);
       expect(at, id).toContain('G95');
       expect(at.indexOf('G95'), id).toBeLessThan(at.findIndex((line) => line.startsWith(cycle)));
     }
+    // No other template has a field for a feed per revolution.
+    const perRev = TEMPLATES.filter((row) => row.params.some((p) => /mm\/rev/.test(p.label)));
+    expect(perRev.map((row) => row.id).filter((id) => !(id in cycles))).toEqual([]);
+  });
+
+  it('writes the G95 of LAP between the contour and the roughing call', () => {
+    // The mode cannot change inside G81 to G80; the call takes the mode in force
+    // (OSP-P300 programming manual, notes on LAP).
+    const at = lines(template('lap-rough-finish').body);
+    const mode = at.indexOf('G95');
+    expect(mode).toBeGreaterThan(at.indexOf('G80'));
+    expect(at.findIndex((line) => line.startsWith('G85 '))).toBeGreaterThan(mode);
+    // The calls carry no S, T or M word.
+    for (const line of at.filter((row) => /^G8[57] /.test(row))) expect(line).not.toMatch(/ [STM]/);
   });
 
   it('takes no 0 where the control needs more than 0', () => {

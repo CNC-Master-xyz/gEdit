@@ -2271,7 +2271,7 @@
       "group": "Drilling",
       "description": "Drills along Z in pecks of D with G74 (X0 is a centre hole) and returns to the start position. Sample values in mm and mm/rev (unit setting 1 mm).",
       "review": "pending",
-      "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}G0 X{{x}} Z{{zs}} {{coolant}}\n{{N}}G74 X{{x}} Z{{z}} D{{d}} {{e}} F{{f}}\n{{N}}G0 Z{{zs}}",
+      "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}G95\n{{N}}G0 X{{x}} Z{{zs}} {{coolant}}\n{{N}}G74 X{{x}} Z{{z}} D{{d}} {{e}} F{{f}}\n{{N}}G0 Z{{zs}}",
       "params": [
         {
           "id": "s",
@@ -2466,7 +2466,7 @@
       "group": "Threading",
       "description": "The whole thread from one block: final diameter, end, infeed angle, first cut, allowance, height and lead, all diameters as diameters. F is the lead. The sample is an M20×1.5 outside thread. Sample values in mm and mm/rev (unit setting 1 mm).",
       "review": "pending",
-      "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G71 X{{x}} Z{{z}} B{{b}} D{{d}} U{{u}} H{{h}} F{{f}} {{infeed}} {{pattern}}",
+      "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}G95\n{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G71 X{{x}} Z{{z}} B{{b}} D{{d}} U{{u}} H{{h}} F{{f}} {{infeed}} {{pattern}}",
       "params": [
         {
           "id": "s",
@@ -2759,9 +2759,9 @@
       "id": "lap-rough-finish",
       "label": "LAP roughing and finishing (G85, G87)",
       "group": "Turning",
-      "description": "The finished contour between G81 and G80 (fill in the blocks between the two contour points), the roughing call G85 and the finishing call G87. No S, T or M word in the G85 and G87 blocks; change the tool before G87 if another one finishes. LAP is an option of the control. Sample values in mm and mm/rev (unit setting 1 mm).",
+      "description": "The finished contour between G81 and G80 (fill in the blocks between the two contour points), the roughing call G85 and the finishing call G87. G95 stands before the calls because the feed mode cannot change inside the contour. No S, T or M word in the G85 and G87 blocks; change the tool before G87 if another one finishes. LAP is an option of the control. Sample values in mm and mm/rev (unit setting 1 mm).",
       "review": "pending",
-      "body": "{{name}} G81\nG0 X{{x_first}} Z{{z_first}}\nG1 X{{x_last}}\nG80\n{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G85 {{name}} D{{d}} F{{f}} U{{u}} W{{w}}\n{{N}}G87 {{name}}",
+      "body": "{{name}} G81\nG0 X{{x_first}} Z{{z_first}}\nG1 X{{x_last}}\nG80\n{{N}}G95\n{{N}}G0 X{{xs}} Z{{zs}}\n{{N}}G85 {{name}} D{{d}} F{{f}} U{{u}} W{{w}}\n{{N}}G87 {{name}}",
       "params": [
         {
           "id": "name",

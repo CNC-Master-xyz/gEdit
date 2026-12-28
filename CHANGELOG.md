@@ -136,11 +136,12 @@ These problems were in the built-in commands of v1.2.0:
 - **Statistics and Time failed on a whole program** with "unsupported operand type(s)" when a feed per revolution ran at diameter 0 under `G96` with no speed limit (`G96 S100 M3`, `G0 X0. Z2.`, `G1 Z-5. F.2`). The move is named as not estimated now, and the rest of the program is timed.
 - **Klartext, the names of files in `FUNCTION FILE COPY`, `MOVE` and `DELETE`:** a name such as `PART S500` was read as words, so the Tool List showed 500 as a speed, and **Scale Spindle Speeds, Scale Feed Rates and Address Arithmetic changed the name in the program** (`PART S500` became `PART S250` at 50 %). The names are read as text now, in the commands and in the editor.
 
-These four problems were in templates that shipped with v1.2.0:
+These problems were in templates that shipped with v1.2.0:
 
 - **Fanuc lathe, system B, drilling on the face:** the `R` point was written under `G90`. The manuals disagree whether it is then a distance or a position; read as a position, the tool could go at rapid into the part. System B now has its own version under `G91`.
 - **Fanuc lathe, drilling on the face:** the sample values put the `R` point on the face itself.
 - **Okuma, driven-tool drilling:** the turning spindle was not stopped and the C axis not released before `M110`; the control refuses that.
+- **Okuma, face drilling, threading and LAP** (`G74`, `G71`, `G85`/`G87`): the feed is meant per revolution, but the templates did not say so to the control. Behind a `G94` of an earlier tool it would have read `F0.3` as 0.3 mm/min. They write `G95` now.
 - **Sinumerik thread turning (`CYCLE99`):** the sample cut towards the chuck with `M4`, which is a left-hand thread.
 
 Wrong reports of the built-in commands, fixed:
