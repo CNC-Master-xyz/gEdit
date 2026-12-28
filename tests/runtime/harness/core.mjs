@@ -39,6 +39,30 @@ export const binaryPath = (rh) => path.join(rh, 'target', 'debug', 'gedit')
 export const ncBinaryPath = (rh) => path.join(rh, 'target', 'debug', 'gedit-nc')
 
 /**
+ * The patched app that sync.sh built, for the checks that compile harness.rs (clippy.sh,
+ * rust-tests.sh). Exits with 2 when there is none, or when its harness.rs is not the one of
+ * this checkout: the answer would be about an older file.
+ * @param {string} rh the harness folder
+ * @param {string} who the name of the asking script, for the message
+ * @returns {{ tauriDir: string, harnessRs: string }}
+ */
+export function syncedApp(rh, who) {
+  const tauriDir = path.join(rh, 'app', 'src-tauri')
+  const mine = path.join(RUNTIME_DIR, 'harness/harness.rs')
+  const synced = path.join(tauriDir, 'src/harness.rs')
+  if (!fs.existsSync(synced)) {
+    console.error(`${who}: ${synced} does not exist; run tests/runtime/sync.sh first`)
+    process.exit(2)
+  }
+  const harnessRs = fs.readFileSync(mine, 'utf8')
+  if (fs.readFileSync(synced, 'utf8') !== harnessRs) {
+    console.error(`${who}: the harness.rs that sync.sh copied is not the one in this checkout; run tests/runtime/sync.sh again`)
+    process.exit(2)
+  }
+  return { tauriDir, harnessRs }
+}
+
+/**
  * Why this checkout must not run scenarios against the build in `rh`, or `null` (T195). The
  * scenarios come from this checkout and the app from the last sync: when a second checkout (a
  * worktree) syncs into the same folder, the run would judge someone else's code and report

@@ -159,6 +159,8 @@ Makes the file safe for the control, with a report of each change:
 
 ## Rule-based text edits
 
+The three sections below are the first idea, from 2026-09-19. The proposal to build is the note [5i-01](#note-5i-01) at the end of this part.
+
 ### Insert text by rule
 `P2 · M · Script`
 
@@ -179,6 +181,64 @@ Removes a plain or regex match, or the whole matching line, for example an M-cod
 **Status:** deferred (backlog).
 
 Reads a text file with one `search<delimiter>replacement` pair per line. The delimiter can be tab, `;` or `,`. All pairs are applied **simultaneously** in a single pass, so `T1→T10` and `T10→T100` do not chain. Options: case-insensitive, whole-address matching (`T1` does not hit `T10`), regex pairs. It reports the count per pair. Typical use: remap tool numbers or work offsets for another machine.
+
+<a id="note-5i-01"></a>
+
+### 5i-01 Insert text by rule, remove text by rule, batch replace from a mapping file
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** Three commands on the NC tab. Each works on the selection, or on the whole program, as one undo step or into a new document. The search field reads the same as in [Find All](../user/README.md#searching): an NC word such as `M6` (which also finds `M06`), plain text, or a regular expression.
+
+- **Insert by Rule:** a text, a search, and a place: behind the block number, at the end of the code (before a comment), before or after the match, or a new line above or below. "Replace the match" is not offered: Replace All does that.
+- **Remove by Rule:** removes the match, or the whole line that holds it.
+- **Replace from a File:** a text file with one `search` and `replacement` pair per line, split by a tab, `;` or `,`. All pairs are applied in one pass, so `T1→T10` and `T10→T100` do not chain.
+
+Insert `M8` as a new line below `M6`:
+
+```
+N20 T5 M6            N20 T5 M6
+N30 G0 X0 Y0         N25 M8
+                     N30 G0 X0 Y0
+```
+
+The status bar gives the count, for Replace from a File per pair.
+
+**What it refuses or leaves alone.** It reads words with the tokenizer and the code entries. It does not use positions, so it also works on dialects whose positions are not read (Fagor, Heidenhain DIN/ISO).
+
+- Comments and strings stay, unless **Also in comments** is ticked (text searches only, as today).
+- Lines of a data entry (Fanuc `G10 L52` to `G11`) are skipped: *Line 14: data entry, left as it is.*
+- A new line never goes inside a block that continues (Klartext `~`, Okuma `$`); it goes above the first or below the last line of that block. Nothing goes before the opening `%` or behind the program end.
+- Inserting a G or M code into a block that already has a code of the same group (from the code entries) skips the line: *Line 40: the block already has M9. Nothing inserted.* A code without an entry is inserted, and the line is listed.
+- Removing a whole line that a jump or a call points at (`GOTO`, `M99 P`, a cycle range) is refused for that line. Removing one line of a continued block is refused.
+- New block numbers only when the program is numbered: a free number between the neighbours, as auto-numbering picks it. No free number: the line gets none, and is listed. On Klartext the new blocks and all blocks below are renumbered in the same undo step. Heidenhain DIN/ISO: a new line gets the closing `*` when its neighbours have it.
+- The mapping file is refused as a whole, with the line number, when a line has no delimiter or more than one, or when two pairs search the same thing (`T1` and `T01` are the same). Two text pairs that overlap in one program line: the line is left and listed.
+- After a pair that changes a `T` word, a warning: *Tool numbers changed. H, D and tool offsets were not changed.*
+- A locked document, a selection across channels and the dialect checks of Cleanup refuse here too. Commands that add or drop lines are not offered in the channel view, as Insert File.
+
+**What it builds on and what it changes.**
+
+- `parseQuery`, `findInLines`, `replaceInLines` in `core/search/index.ts`; the regex guard in `core/search/guard.ts`; `searchFields` in `core/search/replace.ts`.
+- Three `TransformDef`s in `core/transforms`, run by `app/transforms.ts` (scope, lock check, undo step, Results list of skipped lines). No crate command. Their ids join `GUARDED_TRANSFORMS` in `core/profiles/contradiction.ts`.
+- Block numbers: `decideAutoNumber` (`core/nc/autoNumber.ts`) and `consecutiveRenumbering` (`core/nc/blockNumbering.ts`). Data entry: `core/nc/dataEntry.ts`. Jump targets: `core/transforms/references.ts`.
+- A new contribution in `contrib/`. It reads the mapping file as Insert File reads a file, and hands the pairs to the transform as an option (a `file` field in `core/forms/types.ts`).
+- `replaceInLines` today replaces every hit. It needs a way to apply several queries to one line at once, and to leave named lines out.
+
+**Steps.**
+
+1. Replace from a File: parse and check the file, one pass, counts, data-entry skip, tests with chained and doubled pairs. S.
+2. Remove by Rule, with the refusals for referenced and continued blocks. S.
+3. Insert by Rule, places inside a line, with the same-group check. S.
+4. Insert new lines: block numbers for each numbering mode, continued blocks, program head and end, tests for every dialect. M.
+
+**What it waits for.** Can start now. The dialects lane changes how some programs are tokenized; these commands take that as it comes.
+
+**Decisions for the owner.**
+
+1. When tool numbers are remapped, should gEdit also offer to change `H` and `D`? Proposed: no, warn only. The other answer means gEdit must know which offset belongs to which tool, and a program does not always say.
+2. Should Replace from a File accept regular expressions in the file? Proposed: no in the first version, words and plain text only. The other answer is more powerful, but a wrong expression in a file is hard to see.
+
+**Recommendation.** Build it, size M together. Replace All cannot put a line under each tool change or remap several tools at once.
 
 ## Value changes
 
@@ -279,16 +339,126 @@ Replaces standard canned drilling cycles (G73, G81–G89, cancelled by G80) with
 ### Split program by tool
 `P2 · M · Script`
 
-**Status:** deferred (backlog or Phase 4). Selecting a tool segment is built (M10, `Cmd/Ctrl+F7`).
+**Status:** not built; proposed in the note [5i-04](#note-5i-04). Selecting a tool segment is built (M10, `Cmd/Ctrl+F7`).
 
 Writes one new document per tool segment, or extracts or deletes the segment at the cursor. Each output gets the program header (everything before the first tool call, with configurable detection) and a proper program end (`M30`, `%`, or `END PGM` with a matching name). It offers to renumber each output.
 
 ### Join programs
 `P2 · S · Script`
 
-**Status:** deferred (backlog or Phase 4).
+**Status:** not built; proposed in the note [5i-04](#note-5i-04).
 
 Combines several open documents in the chosen order into one program. It removes the intermediate end markers and headers (keeping the first header and the last end) and then renumbers. This complements [append file](editor-core.md#insert-file-and-append-file) for the simple case.
+
+## Commands over several documents
+
+<a id="note-5i-04"></a>
+
+### 5i-04 Commands over several documents
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** Three commands on the Tools tab, beside Tool List. They read open documents, never write into them, and answer in Results or in new untitled tabs.
+
+**Combined Tool List** (several documents in, one table out). You tick the documents; with one file for each channel, the open files of the set are ticked already. One row per tool, with the programs that use it. The finding it is made for:
+
+| Tool | Description | Programs | First call |
+|---|---|---|---|
+| T5 | DRILL 8 | PART1 | 210 |
+| T5 | END MILL 10 | PART2 | 96 |
+
+*T5 is described differently in PART1 and PART2. Check the magazine.* Tools are compared only between documents of the same machine (without a machine: the same dialect).
+
+**Split by Tool** (one in, several out). You tick the tool calls and choose one document for each, or one document with all ticked calls. From this program
+
+```
+O1000 (PLATE)
+G21 G17 G40 G49 G80 G90
+T1 M6 (FACE MILL)
+G54 G0 X0. Y0. S2000 M3
+...
+G91 G28 Z0.
+T2 M6 (DRILL 8)
+G90 G0 X20. Y15. S3200 M3
+G43 H2 Z50.
+...
+M30
+```
+
+tool 2 becomes
+
+```
+O1002 (PLATE)
+G21 G17 G40 G49 G80 G90
+G54
+T2 M6 (DRILL 8)
+G90 G0 X20. Y15. S3200 M3
+G43 H2 Z50.
+...
+M30
+```
+
+`G54` was written under T1, so gEdit adds it and says so. `G91` was in force too, but T2 writes `G90` before its first move.
+
+**Join Programs** (several in, one out). You tick the documents and give the order. The result has one head and one end.
+
+**What it refuses or leaves alone.**
+
+*What a tool takes from the lines above it* decides whether a split program is safe. A new program is the head (everything above the first tool call), the blocks of the tool with the comment lines directly above its call, the program end, and everything behind the end (subprograms, labels). What the head sets is in force. What the **tools in between** have set is missing. Where the tool sets a state itself before it first uses it, nothing is needed. Where not:
+
+| Set under another tool | gEdit |
+|---|---|
+| Absolute or incremental, plane, units, feed per minute or per turn, diameter or radius, return level, work offset with its number | **writes** the code above the tool call |
+| The tool of a change without `T` (`T2` earlier, then `M6` alone) | **writes** the `T` |
+| A position: an axis the tool cuts with but does not position first; a rotary axis another tool moved and this one does not position | **refuses** |
+| Spindle start, `S`, `F`, length offset | **refuses** |
+| Still on at the call: cutter compensation, a cycle or modal call, a tilted plane, rotation, mirror, scale, a zero shift (`G52`, `G92`, `TRANS`), tool centre point control | **refuses** |
+| A variable or Q parameter; a jump from one tool into another; a wait for another channel | **refuses** |
+| Coolant, clamps, path and tolerance modes (`G64`, `CYCL DEF 32`); a code gEdit does not know; a variable set nowhere in the file; a tilt, compensation or cycle still on at the end of the tool | **lists** it, with the line |
+
+The rule behind the table: gEdit writes only a code that selects a mode. It never writes a word that moves an axis, starts a spindle or gives a cutting value. A refusal names the remedy:
+
+- *T3: the spindle is started above the tool call (line 40, M3). Move that block below the call and split again.*
+- *T4: no Y is written before the first cut (line 311). It would come from T3 (line 250).*
+
+Then gEdit reads the finished program from its first line, beside the original. Where a block would work with something else than in the original, or gEdit does not know, that program is not made (with one document for all: nothing is). Every run also says: *Each program starts from where the machine stands, as the original does for its first tool.*
+
+Refused as a whole: a tool call inside a subprogram, two main programs in one file, no program end, several channels in one file (*Split into Channel Documents first*), a Sinumerik program that switches to ISO. Split and Join refuse Heidenhain DIN/ISO and Fagor, whose positions are not read; the other eleven dialects have them. The combined list is for all thirteen.
+
+*Names.* The form asks for the first program number: a Fanuc 0i-F does not store the same number twice (alarm 73, B-64605EN, p. 625). Klartext gets the new name in `BEGIN PGM` and `END PGM`, and new block numbers. In other dialects the block numbers stay, so jumps stay right.
+
+*Join refuses* different dialects, machines or units, and:
+
+- a state the first program leaves on and the second uses without setting it: *PART1 ends with G91, and PART2 moves in line 8 before it writes G90.* What a program end clears depends on the control and its parameters (iTNC 530: MP 7300, 340490-05, p. 364), and Join takes that end away;
+- a subprogram, or a jump target, that exists in both. A TNC 640 allows each label once (340590-05, p. 280);
+- a variable the first program sets and the second reads without setting it.
+
+It lists a tool number with two descriptions, spindle or coolant left on at the seam, and a second `BLK FORM`, which it leaves out.
+
+*All three* stop when a document was edited meanwhile: *PART2 changed while the command ran. Run it again.* A channel file that is not open is named, not read. At most 50 new documents. A user's own script still gets one document and gives back one.
+
+**What it builds on and what it changes.**
+
+- **Combined list:** the crate's `tool_list`, run once for each document with that document's context; the rows are put together in TypeScript. No change in the crate.
+- **A service** `app/severalDocuments.ts`: the form (tick boxes exist, field type `address-list`; an order for Join does not), the versions, and the new tabs with proposed names, as Split into Channel Documents makes them (`contrib/channels.ts`).
+- **Contract, built-in commands only:** a result `documents: [{ name, text }]` with its own decision in `core/scripting/apply.ts`; for Join, the other texts in the context.
+- **Crate:** a new module that answers "what does this block use, and which line set it". `modal.rs` knows codes, feed, speed and tool; `walker.rs` positions, rotary axes and work offsets; `ways.rs` and `in_force.rs` jumps, calls and skipped blocks. New is the reading of variables. A tool starts where the Tool List says; a test holds that equal to the program map.
+
+**Steps.**
+
+1. The service and Combined Tool List. S.
+2. **What Each Tool Takes from Above:** a report with the findings of the table; it writes nothing. Tests: a program for each row and dialect, with skipped blocks and jumps. L.
+3. Split by Tool, with the second reading. Test: every golden program split and compared with the original block by block. M.
+4. Join Programs. M.
+
+**What it waits for.** Step 1 can start now. Step 2 waits for the pos and feeds lanes, which change what gEdit knows about positions, feed and speed in force. Steps 3 and 4 need step 2.
+
+**Decisions for the owner.**
+
+1. May gEdit write a spindle start (`S1500 M3`) that stands above the tool call? Proposed: **no**, refuse and name the block to move. Yes would split more lathe programs, but gEdit would start a spindle where nobody wrote it.
+2. Is Join wanted? Proposed: **last, after Split has run on your programs**. Without it, Append File stays, which joins the text and does not look at what is in force.
+
+**Recommendation.** Build steps 1 to 3 in this order, then decide on Join. The report of step 2 is useful alone (to start again at a tool after a broken insert), and it shows on real programs whether the table is right before gEdit writes one.
 
 ## Reports and checks
 
@@ -306,12 +476,12 @@ Lists the tools in order of first use: number, description, line of the first ca
 - Up to two extra fields extracted by regex from the call line (for example a radius or length word).
 - Normalization: collapse lathe offset digits (`T0101` → tool 1), drop leading zeros, list each tool once.
 
-Output: a table in the panel, or text/CSV in a new document for setup sheets. Template-based HTML output is a backlog item.
+Output: a table in the panel, or text/CSV in a new document for setup sheets. A printed sheet is proposed in [5i-06](program-views.md#note-5i-06).
 
 ### Combined tool list
 `P2 · S · Script`
 
-**Status:** deferred (backlog or Phase 4); needs the `documents` scope of scripts, which is not built.
+**Status:** not built; proposed in the note [5i-04](#note-5i-04).
 
 The same for several open documents: one list of all tools, with the programs that use each. Needs the multi-document script input ([scripting.md](scripting.md#script-context)).
 
@@ -332,7 +502,7 @@ Feed path length, rapid path length and estimated time per tool and overall, usi
 ### Program checks
 `P2 · M · Script`
 
-**Status:** shipped in M10 (WP10.3): 31 checks, each data-driven.
+**Status:** shipped in M10 (WP10.3) with 31 checks, 35 today, each data-driven.
 
 One script with selectable checks that returns findings with severity:
 
@@ -344,14 +514,200 @@ One script with selectable checks that returns findings with severity:
 - Lowercase addresses outside comments. Unclosed comments.
 - Optional: axis values outside given travel limits (script parameters). Only meaningful in machine coordinates, so it stays a simple optional check.
 
-Later, the same findings can also be shown as editor markers (squiggles).
+Showing the same findings as editor markers while typing is proposed in the note [5i-08](#note-5i-08).
+
+<a id="note-5i-08"></a>
+
+### 5i-08 Live lint: findings of Check Program in the editor
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** While you edit, gEdit runs [Check Program](../user/scripts.md#program-checks) in the background and draws a wavy line under each block with a finding, red for an error and yellow for a warning. The scroll bar marks the same places. Hover shows the text of Check Program. The switch is **Live Checks** on the View tab (setting `assist.liveChecks`, beside Motion Colors).
+
+A new item in the status bar says whether the wavy lines count:
+
+| Status bar | Means |
+|---|---|
+| `Checks: 1 error, 2 warnings` | The text on the screen was checked |
+| `Checks: no findings` | It was checked, and the live checks found nothing |
+| `Checks: checking…` | The text changed; the lines are from the text before |
+| `Checks: not checked (42,310 lines)` | Too long for a run while typing; no wavy lines |
+| `Checks: not checked` | The run was refused or failed; hover gives the reason |
+
+A click on the item runs the full Check Program. Live findings never go into Results.
+
+Example: you delete `S1200 M3`, and after a short pause the first cut gets a yellow line:
+
+```
+N200 T5 M6 (DRILL 8)
+N210 G54 G90 G0 X20. Y15.
+N220 G43 H5 Z5.
+N230 G1 Z-12. F180.        <- Spindle after tool change
+```
+
+**What it refuses or leaves alone.**
+
+- It changes no text. It has no rules of its own: what Check Program does not see (it does not follow jumps), Live Checks does not see. So the item says "no findings", never "OK".
+- **Left out while typing:** everything of severity *info* (Stop, Machine reading, Lower case), and Program frame, because a program being written has no end yet. The tooltip of the item names them. All other checks run, Jump target too: a missing target counts when you have just deleted the block.
+- **Old lines are never shown as new.** The marks move with the text, but one deleted `M3` changes the findings of the blocks below. Until the new result is there, the item says "checking". The marks go at once when the program is too long, the run fails, or the profile or machine changes.
+- **More than 20,000 lines:** no run while typing. This is the limit of the Backplot, not a measured one: nobody has timed Check Program on long programs (5e-01).
+- **More than 1,000 findings:** the first 1,000 are drawn, and the item says so.
+
+It works for all thirteen dialects, because Check Program does. Where positions are not read (Heidenhain DIN/ISO and Fagor), the Travel check is left out, as in Check Program.
+
+**What it builds on and what it changes.**
+
+- **The rules:** `program_checks::run` in the crate, unchanged. Its rows already carry `line`, `severity`, `message` and `checkId`; the checks left out are switched off by `params`, as with the tick boxes.
+- **A Tauri command** `program_checks_live`, made like `backplot_compute` (`src-tauri/src/backplot.rs`), on a blocking thread. It cannot go through the script service: `app/scripts.ts` allows one run at a time, so a background run would answer "busy" to your Tool List.
+- **A service** `app/liveChecks.ts` with the rules of `app/backplot.ts`: a pause after the last key, one run at a time, a result kept only for the version it was asked for, nothing listened to while it is off. It covers the active document.
+- **The drawing** in `monaco/liveChecks.ts` with `setModelMarkers`. gEdit uses Monaco's markers nowhere yet; hover and the marks in the scroll bar come with them.
+- **Columns:** a finding has a line and no column, so the whole block is underlined, without its indent. The word alone (step 3) needs `column` and `endColumn` in `Row`. They are written only when the context asks, or every recorded result of Check Program would change.
+- Each run reads the whole program: what is in force comes from the lines above, so checking only the changed part is not possible.
+
+**Steps.**
+
+1. Time `program_checks` with the live choice of checks on 1,000, 20,000 and 300,000 lines, and set the limit from the numbers. S.
+2. The command, the service, the markers, the status item, the setting. Tests: an edit during a run drops the result; over the limit no marks and the item says so; a refusal clears the marks; the live findings equal those of Check Program with the same boxes ticked. M.
+3. The word instead of the block, for the checks that know it (Digits, Words in a block, Tool word, Brackets, Characters, Spindle speed limit). M.
+
+**What it waits for.** Step 1 can start now and is a part of 5e-01. Step 2 waits for the checks lane: it changes `program_checks.rs`, and a wrong finding, one row in a table today, would stand under a block all day.
+
+**Decisions for the owner.**
+
+1. On or off for a new user? Proposed: **off** in the first version, and on after you have worked with it on real programs. On from the start would show every false finding to everybody at once.
+
+**Recommendation.** Build steps 1 and 2; step 3 only if the underlined block is too coarse in use. The rules exist, so the work is timing and honest status, and a stopped spindle is seen when the line is deleted, not at the end.
+
+## Features proposed to close, with a small form
+
+<a id="note-5i-09"></a>
+
+### 5i-09 Tool radius offset applied to the path
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** The item asked for a command that takes a contour under `G41` or `G42` and writes the path of the tool centre for a given radius. **This note says: do not build that.** A small report stays, which changes nothing. **Compensated Contours**, in the Built-in Commands group of the Tools tab, answers one question: which radius in the offset table is certainly too large for this program?
+
+```
+N150 G1 G41 X10. Y0. D4 F400
+N155 X46.
+N160 G3 X50. Y4. R4.
+N165 G1 Y30.
+N170 G3 X44. Y36. R6.
+N175 G1 X30.
+N180 G40 Y18.
+```
+
+It gives one row for each stretch from `G41`/`G42` (Klartext `RL`/`RR`) to its end. A click goes to the smallest arc.
+
+| From line | To line | Tool | Side | Radius at most | At line | Not checked |
+|---|---|---|---|---|---|---|
+| 21 | 27 | T4 | left | 4 | 23 | 0 |
+
+An inside arc has its centre on the side of the tool: `G41` with `G3`, `G42` with `G2`. A radius larger than the arc cannot follow it, and the control stops with an alarm (Fanuc 16i/18i-MB, B-63534EN, pages 356-357; iTNC 530 error messages, error 402, page 98).
+
+**Why not the offset path itself:**
+
+- **The radius is not in the program.** It is in the table of the control. Klartext also adds the oversize of the `TOOL CALL` and of the table (TNC 620 Klartext manual, page 177).
+- **Each control makes another path.** On an outside corner a TNC runs an arc (TNC 620, page 179); a Sinumerik runs an arc or to the intersection, as `G450` or `G451` says (840D sl NC programming manual, page 270). The moves in and out, and how far the control looks ahead, are settings too (`MD20240`, page 288).
+- **The operator loses the correction.** With the centre path written out and `G41` gone, the wear value no longer corrects the size. A CAM system writes the centre path when it is wanted.
+
+Drawing the offset path in the Backplot has the same faults.
+
+**What it refuses or leaves alone.** The report never says that a tool fits. The message is: *The radius in the offset table must not be larger than the value shown. A smaller radius can still be too large: slots, short steps and the moves in and out are not checked.* What it could wrongly pass, and the guide says so:
+
+- a slot or a step made only of straight lines (step 2 finds some);
+- a contour in a subprogram that runs under the `G41` of its caller, because calls are not followed. The call itself counts under **Not checked**;
+- a program that already holds the path of the tool centre, with only the wear in the table. The value then limits the wear, not the tool. The program does not say which kind it is;
+- a table with negative values, which exchange the sides (Fanuc 0i-D, B-64304EN-2, page 129), or with diameters (Haas setting 40, VF manual 96-0107, page 181).
+
+The path tracker gives the arcs. An arc it does not know (a variable, `CT`, `FK`, `APPR`) counts under **Not checked**, with the line and the reason. So does a corner rounding (`RND`, `,R`), 3D compensation (`G41.2`), and every arc under a rotation, scaling, mirror or tilted plane: the code data does not say which of these change a radius. Without a stretch: *No contour under radius compensation found.*
+
+It is offered for Fanuc, Haas, Mazak, Brother, Okuma machining centre, Sinumerik milling and Klartext. Heidenhain DIN/ISO and Fagor refuse, as for every position command. The four lathe dialects are left out: an insert has a nose and a tip direction, and the program does not hold them.
+
+**What it builds on and what it changes.** `PathWalker` (`walker.rs`) gives a `Step` for each line, `Step.arc` (`path.rs`) the centre, direction and plane, `comp_side_of` (`modal.rs`) the side. New: a module `comp_contours.rs` with its `.header`, an entry in `COMMANDS` (`commands.rs`) and in `POSITION_COMMANDS` (`positionsUnread.ts`). No data contract changes. One correction comes first: the five `DEP` entries in `heidenhain.json` say in their text that they cancel the compensation, but their `sets` do not, so gEdit keeps it on.
+
+**Steps.**
+
+1. The report, with fixtures for the seven dialects, the `DEP` correction and the guide. M.
+2. A straight line between two inside corners. With the length L and the turns a and b at its ends, the radius is at most L / (tan(a/2) + tan(b/2)); the end of a 10 mm slot gives 5. Only where both neighbours are straight lines. S.
+
+**What it waits for.** The lanes pos and dialects, which change the path tracker and the code data. No other feature needs it.
+
+**Decisions for the owner.**
+
+1. Is the offset path closed and moved to Not planned? Proposed: yes. The other answer means a copy of the offset rules of every control, and a changed program that is right for one radius only.
+2. Is the report worth a twelfth built-in command? Proposed: yes, step 1 first. If you never have to know whether a larger cutter still goes into a finished program, close the whole item.
+
+**Recommendation.** Close the offset path and build the small report. It claims only what the program proves, and it needs no value from the user. It is not urgent.
+
+<a id="note-5i-10"></a>
+
+### 5i-10 Conversion between Klartext and ISO, and between ISO controls
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** The item asked for the program of one control to come out as the program of another. **This note says: do not build that, in any direction.** The moves can be translated; most of what stands around them cannot, and part of it looks the same and means something else. The proper way is to post again from the CAM system.
+
+| | Klartext and ISO | ISO and ISO |
+|---|---|---|
+| **One to one** | `L` and `G1`; `CC` with `C`, and `G2`/`G3` with `I J`; `CR`, and `G2`/`G3` with `R` (negative above 180° on both); `RL` and `G41` as the side; comments | `G1`, `G2`, `G3` with `I J` as distances; `G17` to `G19`, `G90` and `G91` on mills |
+| **Not one to one** | `FMAX` holds for one block, `G0` until the next `G1`; on `G0` each axis may run alone (Fanuc 0i-D, parameter 1401 LRP, B-64303EN-1, page 524); tool call and length; work offset and datum; cycles; `CT`, `RND`, `APPR`, `FK`; `Q` parameters; the feed in inch (tenths of an inch per minute on a TNC, *verify*: the manuals disagree) | Cycles (`G81`, `CYCLE81`); the arc radius (`R`, `CR=`); tool change and length; variables, jumps, subprograms; tilted plane; smoothing |
+| **Same spelling, other meaning** | `M98` and `M99`: call and end of a subprogram on Fanuc, contour corners and cycle call on a TNC. `M89`: modal cycle call on a TNC, coolant through the spindle off on a Haas. The start of an arc (`C X+50`) and an axis (`C+45`) | `G54`: work offset, but tool length compensation on an Okuma machining centre. `G71`: millimetres on Sinumerik, holes on an arc on Haas, roughing on a Fanuc lathe. `G98`: return level on a mill, feed per minute on a Fanuc lathe. `X50` without a point: 50 mm or 0.050 mm. `M` codes of the machine builder |
+
+Heidenhain DIN/ISO is a third language, with other meanings for `G28`, `G54` and `G80` ([the list](../user/dialects.md#how-it-is-chosen)). A TNC can call such a program from Klartext by its ending `.I` (TNC 640 Klartext manual, page 287).
+
+One small form can be checked by gEdit itself: **Copy Contour as Klartext** on the Tools tab. It copies selected lines and arcs into a new document. Its use is an old program whose CAM file is gone.
+
+```
+N150 G1 G41 X10. Y0. F400
+N155 X46.
+N160 G3 X50. Y4. R4.
+N165 G1 Y30.
+```
+
+becomes
+
+```
+1 ;CONTOUR ONLY, MM. NOT WRITTEN: G41, F400
+2 L X+10 Y+0
+3 L X+46
+4 CR X+50 Y+4 R+4 DR+
+5 L Y+30
+```
+
+An arc with `I J` becomes `CC` and `C`. The result is not a program: it has no `BEGIN PGM`, tool, speed, feed or compensation. You paste it into one of your own.
+
+**What it refuses or leaves alone.** All or nothing. The selection holds feed moves in the XY plane: lines, also with Z, and flat arcs. It starts with a line to a written X and Y. Any other block refuses the run and is listed: *Nothing was copied: 2 blocks are more than a line or an arc.* That is a rapid, a cycle, a call, a jump, a skipped block, a variable, a rotary axis, a helix, `RND` or `,R`, `CT`, `FK`, a coordinate frame, machine coordinates, 3D compensation, and an `M`, `S` or `T` word. A point the path tracker does not know, or a number that depends on a machine not chosen, refuses with the tracker's reason.
+
+Feed, compensation and comments are not copied. The first line of the result and a warning name the feeds and the compensation. Before the new document opens, gEdit reads the result as Klartext and compares every end point, centre and direction with the source. One difference, and nothing opens.
+
+What it could still wrongly pass is the use of it. A contour from under `G41`, pasted without `RL`, cuts into the part by the tool radius. The zero point and the depth are the user's.
+
+The source is Fanuc, Haas, Mazak, Brother, Okuma machining centre or Sinumerik milling. The way back (step 2) writes for the same six. Between two of them it is not offered: a plain contour is nearly the same text there. Heidenhain DIN/ISO and Fagor are left out (`syntax.positionsUnread`), and the lathes too.
+
+**What it builds on and what it changes.** `PathTracker` (`path.rs`) gives the points in exact decimals, and `Step.arc` says whether an arc was written by its centre or its radius. New: a module `copy_contour.rs` and its entry in `COMMANDS`. The script contract changes in two places, for built-in commands only: `ScriptContextV2` gets an optional `target` (profile and codes of the other dialect, filled in `context.ts`), and the new document opens in that dialect. Today `scripts.ts` always takes the dialect of the source.
+
+**Steps.**
+
+1. Copy Contour as Klartext, with the reading back, the contract and the guide. M.
+2. Copy Contour as G-Code from Klartext, with one field for the target dialect. Every number gets a decimal point, and the radius is `R` or `CR=`. S.
+
+**What it waits for.** The lanes pos and dialects. It can be the last feature of 5i.
+
+**Decisions for the owner.**
+
+1. Is the conversion of whole programs closed and moved to Not planned? Proposed: yes. The other answer means a post-processor for each pair of controls, whose errors show at the machine.
+2. Do you have to move contours of old programs, without a CAM file, between a TNC and a G-code machine? Proposed: build step 1 only if yes. If not, close the whole item.
+
+**Recommendation.** Close the conversion of programs. The contour copy is safe, because it is read back, but few people need it: build it only on a yes to question 2, otherwise close the item.
 
 ## Backlog
 
 Unscheduled ideas. They are good first contributions as scripts:
 
 - ~~Split multi-channel lathe programs into one document per channel, and check that wait codes match across channels~~ (shipped in M12; see [Channels](../user/channels.md)).
-- Chart of axis positions and feed over the program (needs UI, uses the modal interpreter).
-- Apply a tool radius offset to the path (geometrically hard; CAM already does this).
-- Convert Klartext ↔ ISO for simple motion code, and ISO ↔ ISO dialect conversion (re-posting from CAM is the proper way).
-- Tool list output through a text/HTML template for printable setup sheets.
+- Chart of axis positions and feed over the program: the note [5i-07](program-views.md#note-5i-07) proposes to close it.
+- Apply a tool radius offset to the path: the note [5i-09](#note-5i-09) proposes to close it, and to build a report in its place.
+- Convert Klartext ↔ ISO, and ISO ↔ ISO: the note [5i-10](#note-5i-10) proposes to close it. Posting again from the CAM system is the proper way.
+- Tool list output through a template for printable setup sheets: the note [5i-06](program-views.md#note-5i-06).

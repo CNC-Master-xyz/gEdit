@@ -22,8 +22,7 @@
 // `compare.withSaved` takes `{ docId }`, which is how the external-change banner (WP2.3)
 // reaches it for the document the banner belongs to.
 
-import FileDiff from 'lucide-svelte/icons/file-diff';
-import { asIcon } from '$lib/app/icons';
+import FileDiff from '@lucide/svelte/icons/file-diff';
 import { get } from 'svelte/store';
 import { compareController, autoTarget, availableSources, documentTargets } from '$lib/app/compare';
 import CompareView from '$lib/components/editor/CompareView.svelte';
@@ -187,7 +186,7 @@ export default {
       id: 'compare.with',
       title: 'compare.with',
       category: 'compare.category',
-      icon: asIcon(FileDiff),
+      icon: FileDiff,
       keys: 'Mod+Alt+C',
       global: true,
       enabled: hasDocument,

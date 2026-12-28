@@ -195,7 +195,7 @@ describe('openDropped', () => {
   interface Recorded {
     opened: string[][];
     errors: { summary: string; detail: unknown }[];
-    shown: { text: string; error: boolean }[];
+    shown: { text: string; error: boolean; warning?: boolean }[];
   }
 
   /** One stat answer; the defaults are an ordinary allowed file. */
@@ -228,7 +228,7 @@ describe('openDropped', () => {
         recorded.errors.push({ summary, detail });
       },
       show(text, opts) {
-        recorded.shown.push({ text, error: opts?.error === true });
+        recorded.shown.push({ text, error: opts?.error === true, ...(opts?.warning === true ? { warning: true } : {}) });
       },
     };
   }
@@ -237,7 +237,7 @@ describe('openDropped', () => {
     const d = deps([stat('/nc/a.nc'), stat('/nc/dir', { isDir: true, size: null })]);
     await openDropped(['/nc/a.nc', '/nc/dir'], d);
     expect(d.opened).toEqual([['/nc/a.nc']]);
-    expect(d.shown).toEqual([{ text: t('files.folderIgnored', { count: 1 }), error: false }]);
+    expect(d.shown).toEqual([{ text: t('files.folderIgnored', { count: 1 }), error: false, warning: true }]);
   });
 
   it('reports a path it cannot reach instead of dropping it silently', async () => {

@@ -108,8 +108,8 @@ vi.mock('$lib/app/dialogs', () => ({
 
 vi.mock('$lib/app/status', () => ({
   status: {
-    show: (text: string, o?: { error?: boolean; sticky?: boolean }) =>
-      fake.shown.push({ text, error: o?.error === true, sticky: o?.sticky === true }),
+    show: (text: string, o?: { error?: boolean; warning?: boolean; sticky?: boolean }) =>
+      fake.shown.push({ text, error: o?.error === true, sticky: o?.sticky === true, ...(o?.warning === true ? { warning: true } : {}) }),
   },
 }));
 
@@ -246,6 +246,7 @@ describe('the four answers', () => {
     expect(message.text).not.toContain('prog.nc');
     // What it asks for is not done in four seconds.
     expect(message.sticky).toBe(true);
+    expect(message).toMatchObject({ error: false, warning: true }); // 5f-14
   });
 
   // B1 integration (A1 x A2). `bindRestored` refuses a twin by canonical path, so a

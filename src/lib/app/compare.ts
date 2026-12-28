@@ -1517,7 +1517,7 @@ export function createCompareService(deps: CompareDeps): CompareController {
     to.pushStackElement();
     to.pushEditOperations(null, [operation], () => null);
     to.pushStackElement();
-    if (warning !== null) deps.status.show(warning, { error: true });
+    if (warning !== null) deps.status.show(warning, { warning: true });
     // The aligned view has two real editors: the target takes the focus, so Cmd+Z undoes this.
     if (isAlignedHandle(handle)) handle.focusSide(direction === 'toModified' ? 'modified' : 'original');
 
@@ -1608,7 +1608,7 @@ export function createCompareService(deps: CompareDeps): CompareController {
       () => null,
     );
     to.pushStackElement();
-    if (warning !== null) deps.status.show(warning, { error: true });
+    if (warning !== null) deps.status.show(warning, { warning: true });
     handle.focusSide(plan.target);
     return true;
   }

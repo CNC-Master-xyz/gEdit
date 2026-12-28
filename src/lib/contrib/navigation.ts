@@ -11,8 +11,7 @@
 // build, because the index is only started by whoever asks for it first and that may be
 // F7 itself (the program map is not mounted while the left region is hidden).
 
-import Locate from 'lucide-svelte/icons/locate';
-import { asIcon } from '$lib/app/icons';
+import Locate from '@lucide/svelte/icons/locate';
 import { outline } from '$lib/app/outlineService';
 import { modals } from '$lib/app/modals';
 import { status } from '$lib/app/status';
@@ -122,7 +121,7 @@ export default {
       id: 'nav.goto',
       title: 'navigation.goto',
       category: 'navigation.category',
-      icon: asIcon(Locate),
+      icon: Locate,
       keys: 'Ctrl+G',
       global: true,
       enabled: hasDocument,

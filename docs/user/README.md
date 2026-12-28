@@ -81,6 +81,13 @@ The ribbon starts at the top of the window. The program's name is in the window'
 inside the window. When the window is too narrow for a tab, the ribbon scrolls sideways, and its
 scrollbar sits below the group names instead of over them.
 
+A ribbon button that switches something on and off shows when it is on: it has a frame and a
+filled background. These are the panel buttons (Side Panel, Insert Panel, Code Inspector,
+Bookmarks, Bottom Panel, Calculator, Backplot), **Dark Mode**, **Motion Colors**, the four display
+switches (Whitespace, Word Wrap, Minimap, Sticky Scroll), the three typing switches of the Edit
+tab, and the switches of the [Backplot tab](backplot.md#the-backplot-tab). The button follows the
+thing itself, also when you changed it in a panel, in the settings or from the palette.
+
 Below it are the **tabs**, one per open program, then the editor, and at the bottom the
 **status bar**: the file on the left, and on the right the dialect, the machine, the
 encoding, the line ending, the cursor position, the script while one runs,
@@ -96,6 +103,11 @@ The **Dark Mode** switch shows a moon while the dark theme is on and a sun while
 is; one click changes to the other. **View ▸ Dark Mode** does the same. The choice of three
 (System, Light or Dark) stays with **View ▸ Theme** and the [settings](#settings); with
 *System* chosen, the switch shows what the system says, and a click sets Light or Dark.
+
+Messages appear on the left of the status bar. A **warning** has a frame and a warning sign:
+nothing failed, but there is something to check, for example a save without a backup, a program
+that was deleted on disk, or a machine that does not fit the program. An **error** is filled red:
+what you asked for was not done. Any other message is plain text.
 
 A dialect with a question mark (`Fanuc T?`) is a guess: the program fits none of the dialects
 well. Click it to keep the guess or to choose the control — see [When gEdit is not
@@ -741,7 +753,10 @@ chosen, every reading. See [The hover in context](inspector.md#the-hover-in-cont
 Typing offers completions from the same database: the codes of the active dialect with
 their descriptions, and, on a line with nothing before the word, the
 [templates](templates.md#templates-in-completion) of the program. A completion that inserts more
-than the code itself — a cycle with its words — shows the snippet icon; a plain code does not. Both are switched in `Settings ▸ Assistance`, and completion can be
+than the code itself — a cycle with its words — shows the snippet icon; a plain code does not. A
+cycle that is written in two blocks (Fanuc lathe `G71` to `G73`, `G76`) gets only the words of the block
+you are writing: the second block's when its first block stands right above, else the first
+block's, and the note names the words the other block needs. Both are switched in `Settings ▸ Assistance`, and completion can be
 set to appear automatically, only when you ask for it, or not at all.
 
 The descriptions are written by the project, in its own words, for the subset of code that

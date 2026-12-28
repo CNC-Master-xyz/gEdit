@@ -108,7 +108,7 @@ export interface SessionDeps {
   open(paths: string[], o?: { activate?: boolean; index?: number }): Promise<DocId[]>;
   activate(id: DocId): void;
   onWillQuit(cb: () => Promise<void> | void): Disposable;
-  notify(text: string, o?: { error?: boolean; detail?: string }): void;
+  notify(text: string, o?: { error?: boolean; warning?: boolean; detail?: string }): void;
   /** The status message on screen now (`status.current`), so the restore can add to it. */
   shown(): { text: string; error: boolean; detail?: string } | null;
   /** `files.restoreSession`. Read when `restore()` runs, not when it is wired. */
@@ -312,7 +312,7 @@ export function createSessionService(deps: SessionDeps): SessionService & { sett
         // The tooltip names the files, so the user knows which ones to look for.
         const names = skipped.join('\n');
         deps.notify(summary === null ? missing : `${summary.text} · ${missing}`, {
-          error: summary?.error === true,
+          ...(summary?.error === true ? { error: true } : { warning: true }),
           detail: summary?.detail ? `${summary.detail}\n${names}` : names,
         });
       };

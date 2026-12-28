@@ -53,6 +53,8 @@ JSON text, parsed and checked once in the panel (`src/lib/core/backplot/types.ts
 - `notDrawn`: `line`, `reason`, `detail`.
 - `notes`: `offsets-overlaid`, `vector-from-angles`, `units-switched`, `tool-axis-unknown`.
 
+Proposed on 2026-12-28: feed, speed and time for each move, and the views that read them ([Views of the program](program-views.md)).
+
 ## Ribbon tab
 
 2026-12-06: the Backplot got its own ribbon tab, between NC and Tools, at the owner's request. Group Panel: Backplot (it moved from the View tab) and Update; group Show: Rapid Moves, Points, Tool Vectors; group Measure: Caliper; group View: 2D / 3D, Fit and the four standard views. The commands live in `src/lib/contrib/backplot.ts` (category Backplot, no keys); future additions go to this tab. See [The Backplot tab](../user/backplot.md#the-backplot-tab).
@@ -67,7 +69,7 @@ The panel listens only while it is shown. An edit waits for a short pause and th
 - A machine setting for 5-axis kinematics, so that the assumption behind the tool vectors from angles can go.
 - The speed of the path tracker on very large programs.
 - A WebGL line layer, if rotating very large programs is not smooth on Canvas 2D.
-- The runtime-harness scenarios for the panel are not written.
+- A file that is not an NC program (JSON), opened while the panel is shown, makes the panel throw: `BackplotPanel.svelte` tests `canvas` and `host` for `undefined`, and `bind:this` leaves `null` once they are gone (`observer.observe` and `getContext`, seen in Harness runs 52242319855 and 52248929758). Back on the NC program there is no drawing. The fix needs its section in `tests/runtime/scenarios/p5-backplot-states.js` (commit `cf96bb70` has it, section C).
 - Single passes of a lathe (`G90`, `G92`, `G94` and the system B codes) are drawn as four moves in the order of the Fanuc manual: rapid, feed, feed, rapid, and for a threading pass rapid, feed, rapid, rapid. Neither the code files nor Statistics and Time state these moves, so this is a fact to *verify* (the owner). The Okuma passes `G31` to `G33` stay listed until the code file says which word is the taper.
 - Other lathe cycles (`G70`, `G76`, drilling on a lathe profile) are listed, not drawn.
 - A block that writes a position the tool already stands at gives a segment of length zero.

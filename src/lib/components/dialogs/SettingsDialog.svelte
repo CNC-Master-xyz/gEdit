@@ -1028,7 +1028,7 @@
       busy = false;
     }
     // A value the store could not use has already been reported by `settings.save()`
-    // itself, as a status error naming what was dropped. Saying "Settings saved" on top of
+    // itself, as a status warning naming what was dropped. Saying "Settings saved" on top of
     // that would replace the warning with a success message, and §7.5 is explicit that a
     // form never corrects a value behind the user's back (G8 M2). The fields that could
     // reach this are `required` in `SETTING_FIELDS`, so Save is normally blocked first;

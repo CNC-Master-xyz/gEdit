@@ -848,7 +848,7 @@
       // D5-3: a default that follows this variant moves with it, unless set by hand.
       followVariantDefaults(deps.profiles.profile(draft.profileId).machineParams, id, draft.values, values);
       const dropped = pruneModalValues(values, fieldsFor({ ...draft, values }, deps));
-      if (dropped.length > 0) status.show(t('machines.page.modalDropped', { codes: dropped.join(', ') }));
+      if (dropped.length > 0) status.show(t('machines.page.modalDropped', { codes: dropped.join(', ') }), { warning: true });
     }
     // P4h: choosing a preset (or its point-less feeds) fills the table "Numbers" again.
     const refill = id === FIELD_POINTLESS_FEEDS || (id === FIELD_NUMBER_INPUT && value !== CUSTOM_PRESET);

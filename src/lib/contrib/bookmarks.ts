@@ -21,14 +21,13 @@
 // (`bookmarks.group`, orders 142 to 147). The ribbon rows are `Contribution.ribbon` rows; the
 // four older commands keep their ids and keys.
 
-import Bookmark from 'lucide-svelte/icons/bookmark';
-import BookmarkCheck from 'lucide-svelte/icons/bookmark-check';
-import ArrowDownToLine from 'lucide-svelte/icons/arrow-down-to-line';
-import ArrowUpToLine from 'lucide-svelte/icons/arrow-up-to-line';
-import PanelLeft from 'lucide-svelte/icons/panel-left';
-import TextCursorInput from 'lucide-svelte/icons/text-cursor-input';
+import Bookmark from '@lucide/svelte/icons/bookmark';
+import BookmarkCheck from '@lucide/svelte/icons/bookmark-check';
+import ArrowDownToLine from '@lucide/svelte/icons/arrow-down-to-line';
+import ArrowUpToLine from '@lucide/svelte/icons/arrow-up-to-line';
+import PanelLeft from '@lucide/svelte/icons/panel-left';
+import TextCursorInput from '@lucide/svelte/icons/text-cursor-input';
 import { get } from 'svelte/store';
-import { asIcon } from '$lib/app/icons';
 import { modals } from '$lib/app/modals';
 import { panels } from '$lib/app/registry/panels';
 import { status } from '$lib/app/status';
@@ -44,7 +43,7 @@ import { bookmarks } from '$lib/monaco/bookmarks';
 import { editor } from '$lib/monaco/editorService';
 import { getMonaco } from '$lib/monaco/setup';
 import { docs } from '$lib/stores/documents';
-import { layout } from '$lib/stores/layout';
+import { layout, panelOnShow } from '$lib/stores/layout';
 import { pages } from '$lib/stores/pages';
 import { t } from '$lib/i18n';
 import type { CommandContext, Contribution, Disposable, DocId, Msg } from '$lib/app/types';
@@ -228,7 +227,7 @@ export default {
       id: 'bookmark.toggle',
       title: 'bookmarks.toggle',
       category: 'bookmarks.category',
-      icon: asIcon(Bookmark),
+      icon: Bookmark,
       keys: 'Mod+F2',
       global: true,
       enabled: hasDocument,
@@ -238,7 +237,7 @@ export default {
       id: 'bookmark.next',
       title: 'bookmarks.next',
       category: 'bookmarks.category',
-      icon: asIcon(ArrowDownToLine),
+      icon: ArrowDownToLine,
       keys: 'F2',
       global: true,
       enabled: hasDocument,
@@ -248,7 +247,7 @@ export default {
       id: 'bookmark.prev',
       title: 'bookmarks.prev',
       category: 'bookmarks.category',
-      icon: asIcon(ArrowUpToLine),
+      icon: ArrowUpToLine,
       keys: 'Shift+F2',
       global: true,
       enabled: hasDocument,
@@ -266,7 +265,7 @@ export default {
       id: 'bookmark.rename',
       title: 'bookmarks.rename',
       category: 'bookmarks.category',
-      icon: asIcon(TextCursorInput),
+      icon: TextCursorInput,
       global: true,
       enabled: hasDocument,
       run: (_context, arg) => {
@@ -279,7 +278,7 @@ export default {
       id: 'bookmark.addAllMatches',
       title: 'bookmarks.addAllMatches',
       category: 'bookmarks.category',
-      icon: asIcon(BookmarkCheck),
+      icon: BookmarkCheck,
       global: true,
       enabled: hasDocument,
       run: () => addAllMatches(),
@@ -288,8 +287,9 @@ export default {
       id: 'view.toggleBookmarks',
       title: 'bookmarks.togglePanel',
       category: 'bookmarks.category',
-      icon: asIcon(PanelLeft),
+      icon: PanelLeft,
       global: true,
+      pressed: () => panelOnShow(BOOKMARKS_PANEL_ID),
       run: () => toggleBookmarksPanel(),
     },
   ],

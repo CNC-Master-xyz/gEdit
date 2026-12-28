@@ -12,7 +12,7 @@ import { t } from '$lib/i18n';
 import { createLineLinks } from '$lib/monaco/lineLinks';
 import { pages } from '$lib/stores/pages';
 
-function open(fill: () => string[]) {
+function open(filled: string[]) {
   const rig = calculatorRig({ text: 'G21 G94 G97 S3000 M3' });
   const card = { id: 'c', title: 'Card', group: 'cutting', fields: [{ id: 'n', label: 'Speed', state: 'speed' }] } as CardDef;
   const show = vi.fn();
@@ -20,7 +20,7 @@ function open(fill: () => string[]) {
     ...rig.contextDeps(),
     editor: rig.editor,
     calculator: tapeRig(),
-    cards: { session: writable({ card } as CardSession), fill },
+    cards: { session: writable({ card } as CardSession), fill: () => ({ filled, emptied: [], otherUnits: [] }) },
     context: createCalculatorContext(rig.contextDeps()),
     links: createLineLinks({ editor: rig.editor, docs: rig.docs }),
     showCalculator: show,
@@ -33,13 +33,13 @@ function open(fill: () => string[]) {
 
 describe('Use State at Cursor with the page closed', () => {
   it('shows the page after a fill', () => {
-    const { link, show } = open(() => ['n']);
+    const { link, show } = open(['n']);
     expect(link.useState()).toEqual({ ok: true });
     expect(show.mock.calls).toEqual([[{ page: true }]]);
   });
 
   it('shows nothing when nothing was filled', () => {
-    const { link, show } = open(() => []);
+    const { link, show } = open([]);
     expect(link.useState().ok).toBe(false);
     expect(show).not.toHaveBeenCalled();
   });

@@ -112,7 +112,7 @@ interface Harness {
   service: CompareController;
   docs: DocumentStore;
   layout: LayoutStore;
-  /** Every status message, with `!` in front of an error. */
+  /** Every status message, with `!` in front of an error and `~` in front of a warning. */
   messages: string[];
   disk: Map<string, DecodeResult | null>;
   sizes: Map<DocId, number>;
@@ -246,7 +246,7 @@ function harness(): Harness {
   const status: StatusService = {
     current: { subscribe: () => () => {} },
     show(text, o) {
-      messages.push(`${o?.error === true ? '!' : ''}${text}`);
+      messages.push(`${o?.error === true ? '!' : o?.warning === true ? '~' : ''}${text}`);
     },
     clear() {},
   };
@@ -1483,14 +1483,14 @@ describe('copyChange', () => {
     h.messages.length = 0;
     expect(await h.service.copyChange('toModified', { lineOnly: true })).toBe(true);
     expect(diff.models.modified.text).toBe('G90\nG1 X1. F100\nM30');
-    expect(h.messages).toEqual([`!${t('compare.modesDiffer', { original: 'G91', modified: 'G90' })}`]);
+    expect(h.messages).toEqual([`~${t('compare.modesDiffer', { original: 'G91', modified: 'G90' })}`]);
     // The whole change carries the G91 with it: read in front of line 1, both sides know nothing
     // yet, but M30 below now runs in G91 where it ran in G90 (the owner, 2026-10-20).
     h.messages.length = 0;
     diff.models.modified = new FakeModel(modified);
     expect(await h.service.copyChange('toModified')).toBe(true);
     expect(diff.models.modified.text).toBe(original);
-    expect(h.messages).toEqual([`!${t('compare.modesChangeBelow', { before: 'G90', after: 'G91' })}`]);
+    expect(h.messages).toEqual([`~${t('compare.modesChangeBelow', { before: 'G90', after: 'G91' })}`]);
   });
 
   describe('the checks at a long program (compare3)', () => {
@@ -1541,7 +1541,7 @@ describe('copyChange', () => {
       h.snapshots.answer = (docId, line, expect) => (docId === b ? indexOf(source)(docId, line, expect) : answer(docId, line, expect));
       const withSnapshots = await copyAt(299);
       expect(withSnapshots).toEqual(without);
-      expect(withSnapshots).toEqual([`!${t('compare.modesDiffer', { original: 'G91', modified: 'G90' })}`]);
+      expect(withSnapshots).toEqual([`~${t('compare.modesDiffer', { original: 'G91', modified: 'G90' })}`]);
       expect(h.snapshots.calls.length).toBe(3);
     });
 
@@ -1565,7 +1565,7 @@ describe('copyChange', () => {
         warned.push([...h.messages]);
       }
       // The saved version is G91 from its line 100 on, the target G90: both copies say so.
-      const warning = `!${t('compare.modesDiffer', { original: 'G91', modified: 'G90' })}`;
+      const warning = `~${t('compare.modesDiffer', { original: 'G91', modified: 'G90' })}`;
       expect(warned).toEqual([[warning], [warning]]);
       // Walked once down to the furthest place; a walk for each copy reads 25,000 + 49,499 lines.
       expect(read.marked).toBeLessThanOrEqual(50_000 + 1_000);
@@ -1596,7 +1596,7 @@ describe('copyChange', () => {
           modifiedEndLineNumber: 1,
         }, 1);
         expect(messages).toEqual([
-          `!${t('compare.modesDiffer', {
+          `~${t('compare.modesDiffer', {
             original: 'G91, G17, G54',
             modified: 'absolute/incremental mode not known, plane not known, work offset not known',
           })}`,
@@ -1611,7 +1611,7 @@ describe('copyChange', () => {
           modifiedEndLineNumber: 1,
         }, 1);
         expect(messages).toEqual([
-          `!${t('compare.modesChangeBelow', { before: 'an unknown absolute/incremental mode', after: 'G91' })}`,
+          `~${t('compare.modesChangeBelow', { before: 'an unknown absolute/incremental mode', after: 'G91' })}`,
         ]);
       });
 
@@ -1623,7 +1623,7 @@ describe('copyChange', () => {
           modifiedEndLineNumber: 1,
         }, 1);
         expect(messages).toEqual([
-          `!${t('compare.modesChangeBelow', { before: 'G90', after: 'an unknown absolute/incremental mode' })}`,
+          `~${t('compare.modesChangeBelow', { before: 'G90', after: 'an unknown absolute/incremental mode' })}`,
         ]);
       });
 
@@ -1651,7 +1651,7 @@ describe('copyChange', () => {
       diff.cursorAt = { side: 'modified', line: 2 };
       h.messages.length = 0;
       expect(await h.service.copyChange('toModified', { lineOnly: true })).toBe(true);
-      expect(h.messages).toEqual([`!${t('compare.modesDiffer', { original: 'G54.1 P1', modified: 'G54.1 P2' })}`]);
+      expect(h.messages).toEqual([`~${t('compare.modesDiffer', { original: 'G54.1 P1', modified: 'G54.1 P2' })}`]);
       // The same offset on both sides says nothing.
       h.messages.length = 0;
       h.texts.set(a, original.replace('F100', 'F200'));

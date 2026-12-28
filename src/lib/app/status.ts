@@ -5,7 +5,9 @@
 // carries untranslated backend text (a Rust error string), which the status bar shows as
 // the element's tooltip.
 //
-// A plain message clears after 4 s and an error after 8 s; `sticky` keeps it until the
+// Three levels: a plain message, a warning (something happened or is the case that the user
+// has to check; nothing failed) and an error (what was asked for was not done). A plain
+// message clears after 4 s, a warning and an error after 8 s; `sticky` keeps it until the
 // next `show()` or `clear()`. There is only ever one message, so a second `show()`
 // replaces the first and restarts its timer.
 
@@ -15,6 +17,8 @@ import type { StatusAction, StatusService } from '$lib/app/types';
 export interface StatusMessage {
   text: string;
   error: boolean;
+  /** Set on a warning only; an error is never also a warning. */
+  warning?: boolean;
   detail?: string;
   action?: StatusAction;
 }
@@ -23,6 +27,8 @@ export interface StatusMessage {
 export const MESSAGE_TIMEOUT_MS = 4000;
 /** How long a message with a button stays: long enough to read it and reach the button. */
 export const ACTION_TIMEOUT_MS = 10_000;
+/** How long a warning stays: it is to be read, like an error. */
+export const WARNING_TIMEOUT_MS = 8000;
 /** How long an error stays on screen: long enough to read a path or a backend message. */
 export const ERROR_TIMEOUT_MS = 8000;
 
@@ -37,12 +43,14 @@ function stopTimer(): void {
 export const status: StatusService = {
   current: derived(message, (m) => m),
 
-  show(text: string, o: { error?: boolean; sticky?: boolean; detail?: string; action?: StatusAction } = {}): void {
+  show(text: string, o: { error?: boolean; warning?: boolean; sticky?: boolean; detail?: string; action?: StatusAction } = {}): void {
     const error = o.error === true;
+    const warning = !error && o.warning === true;
     stopTimer();
     message.set({
       text,
       error,
+      ...(warning ? { warning } : {}),
       ...(o.detail === undefined ? {} : { detail: o.detail }),
       ...(o.action === undefined ? {} : { action: o.action }),
     });
@@ -50,7 +58,7 @@ export const status: StatusService = {
     timer = setTimeout(() => {
       timer = undefined;
       message.set(null);
-    }, error ? ERROR_TIMEOUT_MS : o.action !== undefined ? ACTION_TIMEOUT_MS : MESSAGE_TIMEOUT_MS);
+    }, error ? ERROR_TIMEOUT_MS : o.action !== undefined ? ACTION_TIMEOUT_MS : warning ? WARNING_TIMEOUT_MS : MESSAGE_TIMEOUT_MS);
   },
 
   clear(): void {

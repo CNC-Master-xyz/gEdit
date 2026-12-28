@@ -231,10 +231,66 @@ Replaced the branches of the old `gcodeParser.ts` with a generic runner. Tool en
 ### Load and save formatting
 `P2 · S · Core`
 
-**Status:** not built, except `onLoad.stripNul` (Phase 1). The rest is in the backlog.
+**Status:** not built, except `onLoad.stripNul` (Phase 1). What to build of the rest is proposed in the note [5i-03](#note-5i-03).
 
 - `onLoad`: `stripNul` (default on, reported), `tabsToSpaces`, `insertSpaces`. Any change made on load marks the document modified and is listed in the status bar, so the user knows the file will differ when saved.
 - `onSave`: `trimTrailingWhitespace`, `finalNewline` (`keep` \| `add` \| `remove`), plus `files.encoding` and `files.lineEnding`. Characters that the target encoding cannot represent block the save with a list of lines, instead of being replaced silently.
+
+<a id="note-5i-03"></a>
+
+### 5i-03 Load and save formatting per profile
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** Two settings in a profile, set on the profile's form, under **When a file is saved**. Both are off in every built-in profile, so a user turns them on in a profile of their own ([profiles](../user/profiles.md)).
+
+- **Remove blanks at the end of lines.**
+- **Line end after the last line:** *as it is* (default) or *always add one*.
+
+They act when the file is written, and the text on the screen changes with it, as one undo step. Disk and screen agree. `·` is a blank:
+
+```
+before Save      N10 G0 X0 Y0···
+after Save       N10 G0 X0 Y0
+```
+
+The status bar says *Saved part.nc · removed blanks at the end of 214 lines*.
+
+**What it refuses or leaves alone.**
+
+- Opening a file changes nothing. The one exception stays what it is today: NUL characters.
+- Save on a file with no changes writes nothing, so it is not formatted. **Save As** writes, so it is.
+- A locked or read-only document saved under another name is written as it is. So are `.json` and `.py` files, among them gEdit's own configuration files.
+- A cancelled or failed save leaves the text on the screen untouched.
+- Nothing else on a line is changed. Encoding and line ending of an opened file are kept.
+
+It needs no NC reader. A blank at the end of a line carries no meaning in the supported dialects; the Klartext `~` is found with blanks behind it too.
+
+**What it builds on and what it changes.**
+
+- `write` in `app/fileOps.ts`, the one path of Save, Save As, Save All, closing and quitting. The formatted text is encoded and written; only after a good write is the same change made in the editor (`applyLines`), and the document marked clean. If the text was edited while the file was being written, it is left alone and stays marked as changed.
+- A pure function in `core/text` beside `codec.ts`.
+- New profile member `onSave: { trimTrailingWhitespace, finalNewline: "keep" | "add" }`, in `schemas/profile.schema.json`, `core/profiles/types.ts` and `validate.ts`. The profile form is generated from the schema.
+- No crate change.
+
+Departures from the [design section](dialect-profiles.md#load-and-save-formatting):
+
+- `onLoad.tabsToSpaces` and `insertSpaces` are dropped. A file that changes by being opened is against gEdit's rule that a program opened and saved is the same, byte for byte. **Insert Spaces** is a command already.
+- `finalNewline: remove` is left out; we know of no use for it.
+- Encoding and line ending per profile are already settled in the profile: `files.encoding` and `files.lineEnding` are always `keep`, and `files.newFileLineEnding` sets new files. A character the encoding cannot store already stops the save and asks. Nothing to build.
+
+**Steps.**
+
+1. The function, the profile member and its form entry, the save path, the user guide. Tests: every way of saving, a cancelled and a failed write, undo, an unchanged file, a tape leader, a file without the setting is the same byte for byte. M.
+
+**What it waits for.** The app lane changes `app/fileOps.ts` and the settings dialog (5f); build after it has merged.
+
+**Decisions for the owner.**
+
+1. Is this needed at all? Proposed: yes, if a control or a transfer program of yours stumbles over blanks at line ends or a missing last line end. If you know no such case, the other answer is to close it, and nothing is lost but the item.
+2. Should an edited profile be the only way to switch it on? Proposed: yes, as the item says (per profile). A general setting would be quicker to find, but would also touch programs of controls you did not think of.
+
+**Recommendation.** Build the smaller form (save only, two options), or close it. It is convenience, and every rewrite at save time is a risk that must earn its place.
 
 ### Tokenizer and colors
 `P1 · M · Core` (generated grammar, role colors) · `P2 · S · Core` (per-profile colors, extra rules)
