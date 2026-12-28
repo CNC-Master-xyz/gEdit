@@ -4608,7 +4608,7 @@
       "id": "bore",
       "label": "Boring (G86)",
       "group": "Boring",
-      "description": "Feeds to the bottom; the way out is at rapid with the spindle stopped, or at feed with the spindle turning. With the way out at rapid the spindle stands still after the last hole: write M3 or M4 before the next cut. The next hole starts it with M3, whatever turned before. More hole positions go between the cycle and G80; each one runs the cycle again. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
+      "description": "Feeds to the bottom; the way out is at rapid with the spindle stopped, or at feed with the spindle turning. After a rapid way out it stands still: each further hole starts it with M3, after the last one write M3 or M4 yourself. More hole positions go between the cycle and G80. Have G90 and G0 active, the tool at the start height and no other cycle active: the first line would run it once more. The words are taken from a manual of the CNC 8070; for the CNC 8065 they are not confirmed.",
       "review": "pending",
       "body": "{{N}}{{ret}} {{x}} {{y}} F{{f}} {{s}}\n{{N}}G86 Z{{z}} I{{i}} {{k}} R{{r}}\n{{N}}G80",
       "params": [
