@@ -17,7 +17,12 @@
 //        and a point-less number may be one: a Sinumerik `L0123` is not `L123`, an Okuma
 //        `CALL O0123` names a program as text, `M98 P0010` is a program number. A value
 //        with a point is never a name.
-//    Never touched: the tool word on a turning profile, a value a `numbering.references`
+//      - in a data entry (Fanuc `G10 L52` … `G11`, `dataEntry.ts`) every whole number loses its
+//        leading zeros, the `N` too: `N01420 R010` is `N1420 R10` (the 0i-F Plus manual
+//        B-64694EN, p. 575: leading zeros of the value can be left out). The words there
+//        are numbers the control stores, never names; only the tool word stays as written.
+//        A point and a sign count as everywhere.
+//    Never touched elsewhere: the tool word on a turning profile, a value a `numbering.references`
 //    rule points with (`G70 P100 Q200`, Okuma `IF … N0020`), a value without an address
 //    that is not assigned (`CYCL DEF 200`, `LBL 1`, `BLK FORM 0.1`), block numbers,
 //    program markers, labels, variables, strings and comments.
@@ -322,6 +327,8 @@ interface NumberRules {
   values: ReadonlySet<string>;
   /** The tool word that is never reformatted (a turning profile's `T`), or null. */
   tool: string | null;
+  /** The tool word of the profile, whatever the machine. */
+  toolWord: string | null;
   /** `syntax.incrementalPrefix` (Klartext `I`), upper case, or null. */
   incremental: string | null;
   /** The profile has `"…"` strings, whose case and blanks are never touched. */
@@ -363,6 +370,7 @@ function rulesOf(cp: CompiledProfile): NumberRules {
   const rules: NumberRules = {
     values,
     tool: p.machineType === 'lathe' ? upper(a.tool) : null,
+    toolWord: upper(a.tool),
     incremental: upper(p.syntax?.incrementalPrefix),
     strings: p.syntax?.strings === true,
     names: cp.re.names !== undefined,
@@ -461,6 +469,9 @@ function formattedValue(
   // offset `H`/`D` take no point under calculator input either, so `P1000.` is not `P1000`
   // (review NC-2). Trailing zeros still go (`P1000.0` = `P1000.`).
   if (lit.hasPoint) return canonicalNumber(lit, true);
+  // A word of a data entry is a number the control stores, never a name: `R010` is `R10`. Not the tool word,
+  // whose digits may be a station and an offset.
+  if (data && address !== rules.toolWord) return canonicalNumber(lit, true);
   return null;
 }
 
@@ -630,6 +641,10 @@ function renderLine(
           text = text.slice(0, text.length - token.valueText.length) + value;
         }
       }
+    }
+    // The `N` of a data entry is the number of a parameter: `N01420` is `N1420`.
+    if (kind === 'blockNumber' && data && o.ignoreNumberFormat && token.valueText !== undefined && /^\d+$/.test(token.valueText)) {
+      text = text.slice(0, text.length - token.valueText.length) + withoutLeadingZeros(token.valueText);
     }
     if (o.ignoreWhitespace) text = collapseBlanks(text, rules.strings);
     if (o.ignoreCase) text = foldCase(text, rules.strings);

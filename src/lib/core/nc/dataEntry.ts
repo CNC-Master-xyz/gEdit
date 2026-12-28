@@ -17,8 +17,8 @@
 //    a comment token, so `(G10 L52)` opens nothing.
 //  - Every line behind it is **inside**, up to and including the line with the end code: the
 //    control still reads that line in the mode. A line inside is left as it is written.
-//  - A program marker or program start (`%`, `O1234`) is outside and ends a data entry that
-//    has no end code. Without one it runs to the end of the text: a line left without a
+//  - A program marker (`%`, `O1234`), or any line the profile starts a program with
+//    (`program.start`), is outside and ends a data entry that has no end code. Without one it runs to the end of the text: a line left without a
 //    number is seen, a changed parameter number is not.
 //
 // What a line does to the mode does not depend on the lines above it (it opens, it ends, or
@@ -26,11 +26,14 @@
 // **upwards** for the nearest line that does something (`dataEntryAfter`) and gets the
 // answer a walk from the top gives.
 //
+// The twin in the crate is `src-tauri/crates/gedit-nc/src/data_entry.rs`; both are held to
+// `tests/fixtures/data-entry/cases.json`.
+//
 // Cost: a profile without the declaration costs one lookup per run. With it, a line costs
 // one pass over its tokens and no object of its own.
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
-import { isLoneTapeMark, isProgramStartLine, type LineReader } from './blockNumbering';
+import { isProgramStartLine, type LineReader } from './blockNumbering';
 import { tokenizeLine } from './tokenizer';
 import type { NcToken } from './types';
 
@@ -106,24 +109,28 @@ function plainValueOf(token: NcToken, address: string): number | null {
 }
 
 /** True when the line carries the end code. */
-function endsEntry(tokens: readonly NcToken[], rule: DataEntryRule): boolean {
+export function endsEntry(tokens: readonly NcToken[], rule: DataEntryRule): boolean {
   for (const token of tokens) if (plainValueOf(token, rule.end.address) === rule.end.value) return true;
   return false;
 }
 
-/** True when the line opens a data entry and does not end it again. */
+/**
+ * True when the line opens a data entry and does not end it again. The word is looked for
+ * first: it is rare (`L`), the address of the code (`G`) is on most lines.
+ */
 function opensEntry(tokens: readonly NcToken[], rule: DataEntryRule): boolean {
-  let code = false;
   let word = false;
   for (const token of tokens) {
-    if (plainValueOf(token, rule.open.address) === rule.open.value) code = true;
     const value = plainValueOf(token, rule.word);
     if (value !== null && rule.values.has(value)) word = true;
   }
-  return code && word && !endsEntry(tokens, rule);
+  if (!word) return false;
+  let code = false;
+  for (const token of tokens) if (plainValueOf(token, rule.open.address) === rule.open.value) code = true;
+  return code && !endsEntry(tokens, rule);
 }
 
-/** True for a program marker (`%`, `O1000`) and for any line the profile starts a program with. */
+/** True for a program marker (`%`, `O1000`), and for any line the profile starts a program with. */
 function leavesEntry(line: string, tokens: readonly NcToken[], cp: CompiledProfile): boolean {
   for (const token of tokens) {
     if (token.kind === 'whitespace') continue;
@@ -131,6 +138,14 @@ function leavesEntry(line: string, tokens: readonly NcToken[], cp: CompiledProfi
     break;
   }
   return isProgramStartLine(line, cp);
+}
+
+/** Letters, digits, a block skip and blanks: no program marker but a program number starts with one. */
+const NO_MARK = /^\s*(?:[A-Za-z0-9/#]|$)/;
+
+/** `leavesEntry` for a caller that has the text only: a line of words is answered without the tokenizer. */
+function leavesEntryOf(line: string, cp: CompiledProfile): boolean {
+  return NO_MARK.test(line) ? isProgramStartLine(line, cp) : leavesEntry(line, tokenizeLine(line, cp).tokens, cp);
 }
 
 /**
@@ -148,33 +163,82 @@ export function dataEntryStepOf(on: boolean, line: string, cp: CompiledProfile, 
   return dataEntryStep(on, line, tokenizeLine(line, cp).tokens, cp, rule);
 }
 
-/** How far up `dataEntryAfter` looks: far more lines than a parameter entry has, and still cheap enough for a key press. */
-export const DATA_ENTRY_LOOKBACK = 5000;
+/**
+ * What a line does to a data entry, whatever stands above it: `open` and `end` as the words say, `leave` for a line
+ * that starts a program (it stands in none and ends one that has no end code), `restart` for a line that does so and
+ * opens one itself. For a caller that keeps an answer for each line and splices it (`core/profiles/outline.ts`).
+ */
+export type DataEntryEffect = 'open' | 'end' | 'leave' | 'restart';
+
+/** The effect of one line, or null for a line that changes nothing (nearly all): the text answers those. */
+export function dataEntryEffectOf(line: string, cp: CompiledProfile, rule: DataEntryRule): DataEntryEffect | null {
+  const candidate = rule.candidate.test(line);
+  const leaves = leavesEntryOf(line, cp);
+  if (!candidate) return leaves ? 'leave' : null;
+  const { tokens } = tokenizeLine(line, cp);
+  const opens = opensEntry(tokens, rule);
+  if (leaves) return opens ? 'restart' : 'leave';
+  return opens ? 'open' : endsEntry(tokens, rule) ? 'end' : null;
+}
+
+/** Whether the mode is on behind 1-based `line`, as somebody knows it who has read the program (the modal index). */
+export interface KnownDataEntry {
+  line: number;
+  open: boolean;
+}
+
+/** The nearest line at or above `line` whose answer is known, or null. */
+export type KnownDataEntryReader = (line: number) => KnownDataEntry | null;
 
 /**
  * Whether the mode is on behind 1-based `line`: from there upwards, the nearest line that
- * opens or ends it answers, and a program start below an opening block ends it too. False when no such line is found within
- * `DATA_ENTRY_LOOKBACK` lines.
+ * opens or ends it answers, and a program start below an opening block ends it too.
+ *
+ * The look upwards has no limit, because the `N` a key press would write into a long data entry is
+ * a parameter number. In a program without data entries that is every line above (about 20 ms at
+ * line 153,000), too much for a key press, so whoever is asked per key gives `known`: the modal
+ * index has an answer every thousand lines, and only the lines below that one are read.
  */
-export function dataEntryAfter(read: LineReader, line: number, cp: CompiledProfile): boolean {
+export function dataEntryAfter(read: LineReader, line: number, cp: CompiledProfile, known?: KnownDataEntryReader): boolean {
   const rule = dataEntryOf(cp);
   if (rule === null) return false;
-  const last = Math.max(1, line - DATA_ENTRY_LOOKBACK + 1);
-  for (let n = line; n >= last; n--) {
+  const base = known?.(line) ?? null;
+  const top = base === null ? 0 : Math.max(0, Math.min(base.line, line));
+  /** Open since line `n`, unless a program starts below it. */
+  const lasts = (n: number): boolean => {
+    for (let m = n + 1; m <= line; m++) if (leavesEntryOf(read(m), cp)) return false;
+    return true;
+  };
+  for (let n = line; n > top; n--) {
     const text = read(n);
     if (!rule.candidate.test(text)) continue;
     const { tokens } = tokenizeLine(text, cp);
     if (endsEntry(tokens, rule)) return false;
-    if (!opensEntry(tokens, rule)) continue;
-    // Open since line `n`, unless a program starts below it. Asked only here, so that a key
-    // press in a program without data entries costs one cheap test for each line.
-    for (let m = n + 1; m <= line; m++) {
-      const below = read(m);
-      if (isLoneTapeMark(below, cp) || isProgramStartLine(below, cp)) return false;
-    }
-    return true;
+    if (opensEntry(tokens, rule)) return lasts(n);
   }
-  return false;
+  return base !== null && base.open && lasts(top);
+}
+
+/**
+ * For a reader that goes through a program from its first line: takes the lines one after the other and says of
+ * each whether it stands in a data entry, so its `N` is no block number and its words are no program words.
+ */
+export function dataEntryWalk(cp: CompiledProfile): (line: string) => boolean {
+  const rule = dataEntryOf(cp);
+  if (rule === null) return () => false;
+  let on = false;
+  return (line) => {
+    const step = dataEntryStepOf(on, line, cp, rule);
+    on = step.after;
+    return step.inside;
+  };
+}
+
+/** Whether 1-based `line` stands in a data entry, for a reader that stands in the middle of a program. */
+export function inDataEntry(read: LineReader, line: number, cp: CompiledProfile): boolean {
+  const rule = dataEntryOf(cp);
+  if (rule === null || line <= 1) return false;
+  return dataEntryStepOf(dataEntryAfter(read, line - 1, cp), read(line), cp, rule).inside;
 }
 
 /** The first and the last row of a data entry, and whether its end code was missing. */

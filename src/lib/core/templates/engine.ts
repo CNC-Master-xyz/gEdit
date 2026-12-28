@@ -465,10 +465,12 @@ export function renderTemplate(t: TemplateDef, values: Record<string, unknown>, 
   let next = env.prevBlockNumber === null ? nb.start : env.prevBlockNumber + nb.step;
   let used = 0;
   let over = false;
+  // 5d-53: a section line of the machine takes none.
+  const unnumbered = (line: string): boolean => env.sectionLine?.(line.replace(/\u0001[ \t]*/g, '')) === true;
   const lines = kept.map((line) =>
     line.includes(NUMBER_MARK)
       ? line.replace(/\u0001([ \t]*)/g, (_m, blanks: string) => {
-          if (!nb.numbered) return '';
+          if (!nb.numbered || unnumbered(line)) return '';
           const value = next;
           next += nb.step;
           used++;

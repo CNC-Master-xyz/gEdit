@@ -113,7 +113,9 @@ so that is what the command writes, and the continuation lines of a `~` block ge
 **Which option wins on a line.** A line is looked at in this order, and the first reason
 that applies decides: it continues the block above, it is data between `G10 L52` and `G11`
 ([below](#lines-where-n-is-a-parameter-number-g10-l52--g11)), it is empty, it is a program marker,
-it is among the first or last lines to skip, it is above the start line, it starts with a
+it is among the first or last lines to skip, it is above the start line, it starts or ends a
+channel section on a machine whose [section lines take no block
+number](channels.md#section-lines-without-a-block-number), it starts with a
 skipped prefix, it contains a skipped text, it has a name instead of a number, it has no
 number and only numbered blocks are renumbered, numbering has stopped at the maximum,
 **Number every Nth block** passes over it. A line an option leaves alone keeps its number,
@@ -202,11 +204,15 @@ than the one they stand in. Which program that is, is read from the file:
   the file may start is reported with its own row (*This return is in a program that an
   interrupt (M96) starts…*) and left as it is, also when another program calls it by
   `M98`. The same goes for every `M99 P` of a file with an interrupt whose program cannot
-  be named (`M96 P#100`).
+  be named (`M96 P#100`). On some Fanuc machines `M96` means something else (parameters 6003,
+  6033 and 6034); one row per run says so where it kept a return from being rewritten. A
+  machine that starts the interrupt with **another M code** (parameter 6033) is not covered:
+  gEdit reads that code as any other, so check the `M99 P` of such an interrupt program yourself.
 - **`M198 P…`** (a subprogram call from a memory card or data server) is read like `M98 P`.
   On a control where parameter 3404 bit 2 is off and the program comes from a Handy File or
   floppy disk, its `P` is a file number, not a program number; gEdit does not know that
-  setting. See the machine facts in
+  setting. Where a return was rewritten only because an `M198` calls its program, one row per
+  run says so, on the line of the `M198`. See the machine facts in
   [docs/planning/reviews/machine-facts.md](../planning/reviews/machine-facts.md).
 - **`GOTO`, `IF […] GOTO`, the `P`/`Q` of `G70`–`G73` (lathe), Okuma's `GOTO N…` and
   Sinumerik's `GOTOF`/`GOTOB`** always name a block of their own program.
@@ -279,7 +285,7 @@ them that point into a program you just renumbered:
   program the renumbered document holds and the other one does not;
 - an `M99 P…` in a named subprogram of the other document that no program of the other
   document calls, when exactly one program among the open documents calls it, in the
-  renumbered one.
+  renumbered one. That program may be one without a name (a file without an `O` line).
 
 Only values whose block the run changed, removed or created are listed. They appear in
 Results below the renumber's own rows, with the columns **Document**, **Line**, **Line as
@@ -294,6 +300,10 @@ are. The rows say:
 | *… named no block before and names one now* | Not changed; check it |
 | *The block has a new number, but gEdit never rewrites … here* | The `Q` of `M98 P… Q…`, or a line that carries two words of the address. Left as it is; check it |
 | *Several programs call this one* | Not changed; check it |
+| *Program … is in the open documents more than once* | The same program is open twice, or stands twice in one file, so gEdit cannot tell which one is meant. Not changed; check it, or close the copy and renumber again |
+
+When the program is known to be the caller from an `M198` only, the first row to update says that
+the `P` of the `M198` may be the number of a file. Check that before you update.
 
 **Update References in Other Documents…** (NC tab, Numbering group) is available only while
 the list holds at least one row marked to update; with only *check it* rows it stays grey.
@@ -370,13 +380,15 @@ says so in one row. The `G10` block itself is an ordinary block and gets a numbe
 is never bound to a parameter number, and a parameter that stands there twice (once per axis)
 is not reported as a double block number.
 
-- This holds for `G10` with `L3`, `L25`, `L30`, `L50`, `L52`, `L75`, `L76` and `L77`. A `G10`
+- This holds for `G10` with `L3`, `L25`, `L30`, `L50`, `L51`, `L52`, `L53`, `L75`, `L76` and
+  `L77`. On Mazak it holds for `L50` only, and Brother has no such data. On Haas the Fanuc list
+  is used, but no Haas manual we have confirms it. A `G10`
   that writes one value in its own block (`G10 L2 P1 X0`, `G10 L10 P1 R5.`) needs no `G11` and
   changes nothing here.
 - **The `G11` is missing:** the lines stay as they are down to the next program (`O2000`, `%`)
   or to the end, and the row in Results is a warning.
 - A selection may start inside such data; gEdit looks at the lines above it.
-- The list comes from the Fanuc manuals and was not tried on a control. If yours has another
+- The lists come from the Fanuc and Mazak manuals and were not tried on a control. If yours has another
   code of this kind, add it to a [profile](profiles.md) of your own
   ([the setting](profiles.md#data-entry-where-n-is-not-a-block-number)).
 
@@ -386,7 +398,9 @@ and says so in Results. It is not counted for **Number every Nth block** or **Fi
 increment to the maximum**. Jumps go to labels, so no number is pointed at.
 
 **On Fagor a comment over several lines gets no numbers,** `N90:` keeps its colon, and the numbers
-behind `$GOTO`, `#ABORT` and in `#RPT […]` change with their blocks. A program that names a block in
+behind `$GOTO`, `#ABORT` and in `#RPT […]` change with their blocks. `#ABORT` is followed into another
+part of the file when its number stands once in it; Renumber refuses when it stands more than once,
+also when one of the two is in the same part. A program that names a block in
 a way gEdit does not follow is not renumbered; the message names the line
 ([more](dialects.md#fagor-block-numbers)).
 

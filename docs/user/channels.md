@@ -153,6 +153,21 @@ If a start pattern has no `(?<channel>…)` in it, the first start is the first 
 your list, the second is the second, and so on. That works only if the program starts the
 channels once each, in order.
 
+### Section lines without a block number
+
+On some controls a block number in front of the line that starts a section hides it: `$2` starts
+a group, `N70 $2` does not. For such a machine tick **Section lines take no block number** under
+Advanced (it is off by default). Then:
+
+- **Renumber** writes no number on a line that matches the start or the end pattern, and Results
+  says why. The numbering goes on behind it. A number that is already there stays as written,
+  because a jump may name it.
+- **Enter** with the automatic number goes on behind such a line with the next number.
+- **Templates** write no `{{N}}` on such a line.
+
+*Remove Block Numbers* is not changed. A dialect that numbers its blocks one by one (Klartext)
+numbers every line, whatever the tick says.
+
 ### Aliases
 
 One channel usually has **more than one name**. A turret is "Turret A" in your reports, `a`
@@ -682,6 +697,8 @@ Say path 1 and path 2, with `M901 P3`-style waits.
 | **Meets another kind of wait** — *Warning: P10 in Turret A (line 12) meets M100 in Turret B (line 14); these two do not wait for each other, so both sides go on.* | Okuma: an `M100` in one turret meets a `P` code in the other. The two do not wait for each other | Write `M100` in both turrets, or the same `P` code in both. A warning, not an error: nothing is wrong that the text can prove |
 | **Shares its block** — *Warning: M901 in Path 1 shares its block with other words; write a wait code in a block of its own.* | A Fanuc wait written together with moves or other codes. The control takes the first M code of a block as the waiting one | Move the wait into a block of its own |
 | **Mark out of range** — *Warning: WAITM(100,1,2) in Path 1 is not a mark number from 0 to 99.* | A Sinumerik `WAITM` whose mark is a number outside the marks the control has: above 99, negative, or with a fraction | Look at the number. A mark that is a variable is not judged here |
+| **One path starts again** — *Warning: Path 1 starts again from the top with M99 (line 20), but Path 2 ends with M30 (line 25). In its second pass Path 1 waits at M901 for Path 2, which no longer runs. …* | Fanuc, one file for each path: an `M99` without a `P` word starts a main program again, without end. The other path ends with `M02` or `M30`. If the `M99` is on a line with `/` and an `M30` stands behind it, the warning is about block skip off | End both paths alike: both with `M99`, or both with `M30` |
+| **Skipped on one side** — *Warning: M902 in Path 1 (line 40) stands on a block-skip line (/), in Path 2 (line 38) it does not. With block skip on, …* | Two waits that meet, but only one of the lines has a `/` in front, or the two have different levels (`/2` and `/3`). With block skip on, the control leaves out the whole block, so only one side waits. A Fanuc wait and a Sinumerik `WAITM` then stop that side. After a skipped Okuma `M100` all later `M100` meet the wrong partner. An Okuma `P` code without its partner does not wait. It is said once for each place where the channels meet, with more than two channels too | Write the same `/` in every channel, or in none |
 
 A finding that is only a warning begins with *Warning:*. The others are things the control
 would refuse or would not wait for.
@@ -695,6 +712,9 @@ can be sure of, so that it compares the waits in the order the channel **runs** 
   block number or a label in front is fine) to a target that is exactly one line of the same
   channel, further down. The waits between the jump and its target do not run, so they are
   not compared.
+  On a Fanuc 0i-F Plus also `LGOTO[NAME]`, whose target is the block with `LBL[NAME]`.
+- **A `GOTOC` without its target.** The Sinumerik goes on with the next block, and so does the
+  check. If the name is a variable of the program, the jump is not followed.
 - **A counted loop.** A Sinumerik `FOR R1=1 TO 3` … `ENDFOR` with whole numbers, and `REPEAT
   LABEL P=3` (the lines from the label to there run once, and three more times). The waits in
   it count once for every pass. `FOR` needs the first number below the last.
@@ -713,12 +733,17 @@ It follows a jump **only at the top level of the program**:
 Everything else that jumps or loops is **not followed**, and the pairs of waits it lies
 between stay *not judged*, as before: a jump with a condition (`IF … GOTO`), `GOTOB`
 and any jump backward (an endless loop), a computed target, a target that is not exactly one
-line, `WHILE` … `DO`, `LOOP`, `REPEAT … UNTIL`, a counted loop with a variable in its count,
-and a jump into another channel. A wait on a line that a followed
+line, `WHILE` … `DO` and `DO` … `END` (on an Okuma too), `LOOP`, `REPEAT … UNTIL`, a counted
+loop with a variable in its count, a jump into another channel, a Sinumerik `GOTOS` (a signal
+of the machine decides whether it jumps to the start), and `CALL BLOCK … TO …` where the part of
+the program it runs again holds a wait. A wait on a line that a followed
 jump skips does not run, so the check does not use it as an answer: if the other channel
 waits for it, that wait is reported as *Missing*.
 
-A line with `/` (block skip) in front is not followed either: it may or may not run.
+A jump on a line with `/` (block skip) in front is not followed either: it may or may not run. A
+wait on such a line is compared as if it runs. When its partner has no `/`, or another level, the
+check says so (*Skipped on one side*). It says nothing where the count of that wait differs
+already, inside a loop it cannot count, and for a `SETM`.
 
 ### What the check cannot tell you
 
@@ -738,6 +763,9 @@ A line with `/` (block skip) in front is not followed either: it may or may not 
   that such a loop runs a different number of times in each channel than written is not seen.
 - It does not know which way a condition goes. An `IF` that decides whether a wait runs is
   read as if the wait were always there.
+- It does not know whether a program in one file with several channels starts again: an `M99`
+  there may as well be the end of a subprogram. The warning *One path starts again* comes only
+  where each channel has its own file, and only for the first program of the file.
 - It does not compare a channel whose file is not open.
 - A number is **allowed to repeat**. A post that writes the same `M902` ten times in both
   channels is normal and is not reported as long as both have it ten times.

@@ -243,7 +243,7 @@ replaces the parent's whole.
 |---|---|
 | `references[].trigger`, `.addresses` | The pattern a line must match, and the addresses on it whose values are block numbers (as before) |
 | `references[].rewrite` | `false`: the value is reported and never rewritten |
-| `references[].program` | Whose block the value names: `own` (the program the line stands in; the default), `called` (the program the same line calls) or `caller` (the program that calls the one the line stands in). `file` is `own` for a value whose block may also stand in another part of the file (Fagor `#ABORT`): Check Program does not miss that block, and Renumber refuses when only another part has it |
+| `references[].program` | Whose block the value names: `own` (the program the line stands in; the default), `called` (the program the same line calls) or `caller` (the program that calls the one the line stands in). `file` is `own` for a value whose block may also stand in another part of the file (Fagor `#ABORT`): Check Program does not miss that block, and Renumber follows it when its number stands once in the file and refuses when it stands more than once |
 | `calls[].trigger`, `.address` | A line that matches calls a program; the program is the number in this address (or a program name such as `<SHAFT_T12>`) |
 | `calls[].maxDigits` | Up to this many digits the value is the program number; a longer value without the repeat word is a repeat count followed by a program number of this many digits (Fanuc `M98 P21010` is `O1010` twice, with `4`) |
 | `calls[].repeatAddress` | The address that holds the repeat count (`L`); with it, a longer program number is read whole |
@@ -645,7 +645,7 @@ parameter number there. The built-in Fanuc profiles say so in `syntax.blockNumbe
 ```json
 "syntax": {
   "blockNumber": {
-    "dataEntry": { "code": "G10", "word": "L", "values": [3, 25, 30, 50, 52, 75, 76, 77], "end": "G11" }
+    "dataEntry": { "code": "G10", "word": "L", "values": [3, 25, 30, 50, 51, 52, 53, 75, 76, 77], "end": "G11" }
   }
 }
 ```
@@ -660,7 +660,8 @@ Renumber Blocks, Remove Block Numbers, the automatic block number and the block 
 templates leave these lines alone ([what that means](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)),
 and so do the built-in commands that scale feeds and speeds or change addresses. A list you
 write replaces the built-in one, so repeat the values you want to keep. A profile without
-`dataEntry` (and without a parent that has it) treats every `N` as a block number.
+`dataEntry` (and without a parent that has it) treats every `N` as a block number, and
+`"dataEntry": null` switches off the one of the parent, as the Brother profile does.
 
 ## Typing options in a profile
 

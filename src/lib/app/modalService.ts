@@ -392,6 +392,10 @@ export function createModalService(deps: ModalServiceDeps): ModalServiceInternal
       return entry.index.snapshotAtOrBefore(line);
     },
 
+    dataEntryKnown(id, line) {
+      return deps.docs.get(id) === undefined ? null : (entries.get(id)?.index?.dataEntryKnown(line) ?? null);
+    },
+
     changed: { subscribe: changed.subscribe },
 
     revisionOf(id: DocId): number {

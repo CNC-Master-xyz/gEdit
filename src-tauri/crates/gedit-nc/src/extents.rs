@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 use crate::code_entry::CodeEntries;
 use crate::cycles::Hole;
+use crate::data_entry;
 use crate::decimal::{Context, Decimal};
 use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -161,7 +162,8 @@ fn before_line(label: &str) -> &str {
 // ---------------------------------------------------------------------------
 
 /// Kind -> severity, in the order of the findings for one line.
-const KINDS: [(&str, &str); 18] = [
+const KINDS: [(&str, &str); 19] = [
+    (data_entry::UNCLOSED, "warning"),
     ("machine-dependent", "warning"),
     ("expression", "warning"),
     ("distance-unknown", "warning"),
@@ -288,6 +290,7 @@ fn times(count: i64, one: &str, many: &str) -> String {
 fn message_of(slot: &Slot) -> String {
     let (kind, count, detail) = (slot.kind, slot.count, slot.detail.as_str());
     match kind {
+        data_entry::UNCLOSED => detail.to_string(),
         "machine-dependent" => {
             let readings = match &slot.extras.readings {
                 Some(extra) => readings_text(&extra.readings, extra.angle, &extra.units),
@@ -1432,6 +1435,15 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             first,
             String::new(),
             String::new(),
+            Extras::default(),
+        );
+    }
+    for open in &setup.unclosed_data().inside {
+        walk.findings.add(
+            data_entry::UNCLOSED,
+            open.line,
+            open.warning("counted"),
+            open.line.to_string(),
             Extras::default(),
         );
     }

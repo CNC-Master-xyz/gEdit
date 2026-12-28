@@ -274,7 +274,7 @@ that machine.
 
 1. **Add…**, and pick the dialect this machine runs. It cannot be changed afterwards — a
    machine is a setup of one dialect. (Only dialects that have machine parameters are
-   offered. Klartext, Heidenhain DIN/ISO and Fagor have none, so there is nothing to configure there. A [profile of
+   offered. Fagor has none, so there is nothing to configure there. A [profile of
    yours](profiles.md) is offered when the profile it starts from has them, with the same
    fields as that profile.)
 2. Fill in the form. What it offers comes from the dialect, so a lathe gets fields a mill
@@ -299,6 +299,7 @@ that machine.
 | **Lower turret: tool word** | Mazak series T: how many digits at the end of a `T` without `M6` are the offset. See [Mazak series T](#mazak-series-t-turning) |
 | **Counter spindle** | Lathes (Fanuc, Okuma, Sinumerik; on Mazak series T there is a third choice, *Not known*, which is the default there): *Y turns with Z* (the default, verify) or *Y stays*. What the Z mirror for the counter spindle does with `Y`, an incremental `Y` and `J`; see [the Z mirror](scripts.md#the-z-mirror-for-the-counter-spindle) |
 | **T on the M6 line** | Fanuc mill only: whether the `T` written on the `M6` line is the tool loaded (the default) or the next tool. See [the Fanuc mill](#the-fanuc-mill-the-t-word-and-m6) |
+| **M functions in one block** | Heidenhain (Klartext and DIN/ISO): *Four* (the default: TNC 640, TNC 620 with newer software, TNC 128) or *Two* (iTNC 530, TNC 426 and 430, TNC 320, older TNC 620 and TNC 640). Check Program reports a block with more |
 | **Feed mode at power-on**, **Spindle-speed mode at power-on**, **Plane at power-on** and **Positioning at power-on** | What is in force before the program sets it, as far as the dialect offers them — Fanuc mill: feed mode, positioning, plane; Fanuc lathe: feed mode, spindle-speed mode, plane; Okuma: feed mode, positioning, spindle-speed mode; Sinumerik turning and milling: feed mode (the feed type), plane, positioning. "Dialect default" leaves it to the profile |
 | **Extra axes** | Sinumerik only: axis names of more than one letter that the machine builder set up, such as `AA`. See [Sinumerik: extra axes and machine builder codes](#sinumerik-extra-axes-and-machine-builder-codes) |
 | **Machine builder codes** | Sinumerik only: the G codes the machine builder added (`G810-G829`); hover names them. Same section |
@@ -957,7 +958,7 @@ you set up with it earlier keeps its old patterns: press **Use this preset** aga
 | **The channels** | A short name, a name for reports, and **Also written as** for the other spellings (`G13`). Two to 32 channels, in the order they are shown. For one program per channel, also the file name of each. **Add a path**, and the arrows and **Remove** on each row |
 | **Wait codes** | One block for each kind of wait: its name, **Wait codes** (a list like `M900-M999, M300` with a live preview), *What is checked*, *Paths named by* and *A wait without a P word means*, and a tick *These codes make a path wait* (untick it for a code that only sets a flag; it is shown but never checked). See [the wait codes](channels.md#the-wait-codes) and [what kind of wait it is](channels.md#what-kind-of-wait-it-is) |
 | **File name of the first path** (Advanced, one program per channel) | For a control that writes the program of the first path **without** an extension, `SHAFT`, while the others have one (`SHAFT.P-2`). A pattern with `(?<stem>…)` and no `(?<channel>…)`, such as `^(?<stem>[^.]+)$`. Empty: no file is taken as the first path by this rule. Mark it *verify* until you have seen your own machine write it; a program in a folder without an extension then reads as path 1. See [when the names do not tell](channels.md#when-the-names-do-not-tell) |
-| **Advanced** | Closed unless the settings need it. The patterns that find a section start and end, the file names, a marker in the program, and, per rule, a start and digits or a pattern, and a pattern for the partners. **Help with patterns** says where [Regular expressions](regex.md) is |
+| **Advanced** | Closed unless the settings need it. The patterns that find a section start and end, the tick **Section lines take no block number** (one program only, off by default: [see the channels page](channels.md#section-lines-without-a-block-number)), the file names, a marker in the program, and, per rule, a start and digits or a pattern, and a pattern for the partners. **Help with patterns** says where [Regular expressions](regex.md) is |
 
 Everything a field needs is said under it in plain words, and a wrong entry is quoted back
 to you: “M3OO”: not a number. **Save machine** stays disabled while a field is wrong, and the

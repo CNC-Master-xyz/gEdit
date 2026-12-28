@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::code_entry::{self, CallReading, CallSigns, CodeEntries};
+use crate::data_entry::DataEntry;
 use crate::decimal::{Context, Decimal};
 use crate::geom::{self, Op, Refusal, WordRole, Written, Wrote};
 use crate::height;
@@ -557,9 +558,18 @@ fn contour_pairs(
     let mut shapes: Vec<(String, Vec<i64>)> = Vec::new();
     let mut closes: Vec<i64> = Vec::new();
     let mut state: Option<LineState> = None;
+    let mut entry = DataEntry::of(cp);
     for (line, text) in numbered {
         let (tokens, next) = lex::tokenize_line(text, cp, state);
         state = Some(next);
+        // The `N` of a data entry (Fanuc `G10 L52` … `G11`) is a parameter number, no block a cycle
+        // names.
+        if entry
+            .as_mut()
+            .is_some_and(|entry| entry.step(&tokens).inside())
+        {
+            continue;
+        }
         let mut kinds: BTreeSet<&str> = BTreeSet::new();
         for token in &tokens {
             if token.kind == Kind::BlockNumber {
@@ -733,6 +743,8 @@ struct Run<'a> {
     unknown_above: Vec<(String, i64)>,
     /// What the lines below do with the end of the selection; `None` while no line has told.
     behind: Option<geom::Behind>,
+    /// The lines below that were sent, also where they are not relied on (`Setup::known_below`).
+    sent_below: Vec<String>,
     /// The last block above the selection that writes X or Y.
     plane_above: Option<geom::PlaneAbove>,
     /// The axes on which the tool may stand somewhere else than in written order, because
@@ -829,6 +841,7 @@ impl<'a> Run<'a> {
             pair_calls: HashSet::new(),
             in_force: InForce::default(),
             selected: (1, i64::MAX),
+            sent_below: Vec::new(),
             unknown_above: Vec::new(),
             behind: None,
             plane_above: None,
@@ -1410,7 +1423,8 @@ impl<'a> Run<'a> {
             let changed = self.lines.iter().any(|line| !line.edits.is_empty());
             let refused = self.lines.iter().any(|line| !line.refusals.is_empty());
             if changed && !refused {
-                self.look_behind(state, following.unwrap_or(&[]), first);
+                let below = std::mem::take(&mut self.sent_below);
+                self.look_behind(state, &below, first);
             }
             return;
         }
@@ -3158,6 +3172,9 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
             "moved",
         ));
     }
+    if let Some(refused) = setup.unclosed_refusal(&note) {
+        return Ok(refused);
+    }
     run.is_selection = scope.selection;
     let following = run::following_lines(context);
     let program = run::whole_program(context, scope, setup.lines, following.as_deref());
@@ -3168,11 +3185,12 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
     }
     run.tracker.enters = std::mem::take(&mut run.in_force.enters);
     run.selected = (base_line, base_line + setup.lines.len() as i64 - 1);
+    run.sent_below = following.unwrap_or_default();
     run.walk(
         &scope.preceding,
         setup.lines,
         base_line,
-        following.as_deref(),
+        setup.known_below().as_deref(),
     )?;
     let mut findings = Findings::new(MAX_FINDINGS);
     let counts = collect(&run, &mut findings)?;
@@ -3181,9 +3199,14 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
     } else {
         apply_edits(setup.lines, &run)
     };
-    Ok(script::envelope(
+    let payload = script::envelope(
         &out.join("\n"),
         Some(&summary(&run, &findings, &counts)),
         Some(&findings.items),
+    );
+    Ok(run::say_open_ahead(
+        setup.unclosed_data(),
+        setup.lines,
+        payload,
     ))
 }

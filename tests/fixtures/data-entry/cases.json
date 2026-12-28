@@ -1,0 +1,232 @@
+{
+  "about": "Which lines stand in a data entry (Fanuc G10 L52 ... G11), for both twins of the rule: src/lib/core/nc/dataEntry.ts and src-tauri/crates/gedit-nc/src/data_entry.rs. A row is [place, line]; the place is out, data or end (the line with the end code). programStart replaces the profile's program.start patterns. A profile without a data entry (Brother) has every line out. Written by hand.",
+  "cases": [
+    {
+      "name": "the lines behind the G10 up to and including the G11",
+      "profiles": ["fanuc-gcode", "fanuc-lathe", "haas", "mazak", "mazak-t"],
+      "lines": [
+        ["out", "N10 G10 L50"],
+        ["data", "N3404 R1"],
+        ["data", "(PITCH) N1420 P1 R20000"],
+        ["data", ""],
+        ["end", "N40 G11"],
+        ["out", "N50 G0 X0"]
+      ]
+    },
+    {
+      "name": "without a G11, a program number ends it",
+      "profiles": ["fanuc-gcode", "fanuc-lathe", "haas", "mazak", "mazak-t"],
+      "lines": [
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["data", "(O2000)"],
+        ["data", "N2 R1 (O2000)"],
+        ["out", "O2000 (NEXT)"],
+        ["out", "N1 G0 X0"]
+      ]
+    },
+    {
+      "name": "a program number behind a comment starts no program: the line has to match as written",
+      "profiles": ["fanuc-gcode", "fanuc-lathe", "haas", "mazak", "mazak-t"],
+      "lines": [
+        ["out", "G10 L50"],
+        ["data", "N1420 P1 R20000"],
+        ["data", "(PART B) O1000"],
+        ["data", "()O5"],
+        ["data", "N1 G0 X0"],
+        ["out", "O1000 (PART B)"]
+      ]
+    },
+    {
+      "name": "without a G11, the other spellings of a program start end it",
+      "profiles": ["fanuc-gcode", "fanuc-lathe", "haas", "mazak", "mazak-t"],
+      "lines": [
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["out", " :1234"],
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["out", "<PART_1>"],
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["out", "%"],
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["out", "% (END)"],
+        ["out", "N1 G0"]
+      ]
+    },
+    {
+      "name": "without a G11, a line only the profile knows as a program start ends it",
+      "profiles": ["fanuc-gcode", "haas", "mazak-t"],
+      "programStart": ["^\\s*O(?<name>\\d+)", "\\*PROG\\s*(?<name>\\d+)"],
+      "lines": [
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["data", "(*PROG 20)"],
+        ["out", "*PROG 20"],
+        ["out", "N1 G0 X0"],
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["out", "N5 *PROG 21"],
+        ["out", "N1 G0 X0"]
+      ]
+    },
+    {
+      "name": "a program start that opens a data entry itself",
+      "profiles": ["fanuc-gcode", "fanuc-lathe"],
+      "lines": [
+        ["out", "G10 L52"],
+        ["data", "N1 R1"],
+        ["out", "O2000 G10 L52"],
+        ["data", "N1 R1"],
+        ["end", "G11"]
+      ]
+    },
+    {
+      "name": "every L value of the Fanuc manuals opens one (30i-B B-64484EN p. 607-612, 0i-F Plus B-64694EN p. 572-575)",
+      "profiles": ["fanuc-gcode", "fanuc-lathe", "haas"],
+      "lines": [
+        ["out", "N10 G10 L3 P1"],
+        ["data", "N100 P1 R20"],
+        ["end", "N20 G11"],
+        ["out", "N10 G10 L25 P1"],
+        ["data", "N100 P1 R20"],
+        ["end", "N20 G11"],
+        ["out", "N10 G10 L30 P1"],
+        ["data", "N100 P1 R20"],
+        ["end", "N20 G11"],
+        ["out", "N10 G10 L50 P1"],
+        ["data", "N100 P1 R20"],
+        ["end", "N20 G11"],
+        ["out", "N10 G10 L51 P1"],
+        ["data", "N100 P1 R20"],
+        ["end", "N20 G11"],
+        ["out", "N10 G10 L52 P1"],
+        ["data", "N100 P1 R20"],
+        ["end", "N20 G11"],
+        ["out", "N10 G10 L53 P1"],
+        ["data", "N100 P1 R20"],
+        ["end", "N20 G11"],
+        ["out", "N10 G10 L75 P1"],
+        ["data", "N100 P1 R20"],
+        ["end", "N20 G11"],
+        ["out", "N10 G10 L76 P1"],
+        ["data", "N100 P1 R20"],
+        ["end", "N20 G11"],
+        ["out", "N10 G10 L77 P1"],
+        ["data", "N100 P1 R20"],
+        ["end", "N20 G11"]
+      ]
+    },
+    {
+      "name": "an L value that writes one block opens none",
+      "profiles": ["fanuc-gcode", "fanuc-lathe", "haas", "mazak", "mazak-t", "brother"],
+      "lines": [
+        ["out", "N10 G10 L2 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L10 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L11 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L12 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L13 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L20 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L21 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L40 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L60 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L61 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L90 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L110 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L1200 P1"],
+        ["out", "N100 X0"]
+      ]
+    },
+    {
+      "name": "tool life: T, H and D lines without an N",
+      "profiles": ["fanuc-gcode", "fanuc-lathe"],
+      "lines": [
+        ["out", "G10 L3"],
+        ["data", "P1 L100"],
+        ["data", "T101 H1 D1"],
+        ["data", "T102"],
+        ["end", "G11"],
+        ["out", "T101 M6"]
+      ]
+    },
+    {
+      "name": "machine configuration: the N is not at the head of the line",
+      "profiles": ["fanuc-gcode", "fanuc-lathe"],
+      "lines": [
+        ["out", "G10 L25"],
+        ["data", "I1 P2 N100 R5"],
+        ["end", "G11"],
+        ["out", "N10 G0 X0"]
+      ]
+    },
+    {
+      "name": "Mazak: only L50 opens one (Smooth G programming manual p. 225-231)",
+      "profiles": ["mazak", "mazak-t"],
+      "lines": [
+        ["out", "N10 G10 L50 P1"],
+        ["data", "N100 P1 R20"],
+        ["end", "N20 G11"],
+        ["out", "N10 G10 L3 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L25 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L30 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L51 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L52 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L53 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L75 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L76 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L77 P1"],
+        ["out", "N100 X0"]
+      ]
+    },
+    {
+      "name": "Brother: no L value opens one (CNC-C00 programming manual p. 50-53)",
+      "profiles": ["brother"],
+      "lines": [
+        ["out", "N10 G10 L3 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L25 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L30 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L50 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L51 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L52 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L53 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L75 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L76 P1"],
+        ["out", "N100 X0"],
+        ["out", "N10 G10 L77 P1"],
+        ["out", "N100 X0"],
+        ["out", "G11"],
+        ["out", "N10 G0 X0"]
+      ]
+    }
+  ]
+}
