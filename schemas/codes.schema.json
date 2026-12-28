@@ -333,6 +333,88 @@
             "pattern": "^!?(tcp|radiusComp|lengthComp|cycle|surfaceSpeed|feedNotPerMinute|frame:[A-Za-z][A-Za-z0-9]*|code:[A-Za-z][A-Za-z0-9.]*)$"
           }
         },
+        "wordConflicts": {
+          "title": "Words refused while",
+          "description": "The states in which the control refuses single words of this code and not the code itself, for example a corner \",C\" under scaling. Read by Check Program only.",
+          "type": "array",
+          "items": {
+            "title": "Refused words",
+            "description": "Words of the code and the states in which the control refuses them.",
+            "type": "object",
+            "required": [
+              "words",
+              "conflicts"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "words": {
+                "title": "Words",
+                "description": "The addresses it is about; one of them in the block is enough.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "title": "Address",
+                  "description": "An address, for example \",C\".",
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "values": {
+                "title": "Values",
+                "description": "Only with one of these whole numbers behind the word, written as text (G10 L2: \"2\"). Left out: with any value.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "title": "Value",
+                  "description": "A whole number written as text.",
+                  "type": "string",
+                  "pattern": "^\\d+$"
+                }
+              },
+              "conflicts": {
+                "title": "States",
+                "description": "The states, as in \"conflicts\" of the code.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "title": "State",
+                  "description": "One state, for example \"frame:scaling\".",
+                  "type": "string",
+                  "pattern": "^!?(tcp|radiusComp|lengthComp|cycle|surfaceSpeed|feedNotPerMinute|frame:[A-Za-z][A-Za-z0-9]*|code:[A-Za-z][A-Za-z0-9.]*)$"
+                }
+              },
+              "offsetInUse": {
+                "title": "Work offset in use",
+                "description": "Only when the block writes the work offset in use.",
+                "type": "object",
+                "required": [
+                  "word"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "word": {
+                    "title": "Word",
+                    "description": "The address that names the work offset, for example \"P\".",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "codes": {
+                    "title": "Codes",
+                    "description": "The offset codes the number counts, from 1: with [\"G54\", \"G55\"], P2 is G55. Left out: the number is the one written with the offset code (G54.1 P2).",
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "title": "Code",
+                      "description": "A code, for example \"G54\".",
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "alone": {
           "$ref": "#/$defs/flag",
           "title": "Stands alone",

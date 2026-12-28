@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::channels;
-use crate::code_entry::{CodeEntries, CodeEntry};
+use crate::code_entry::{CodeEntries, CodeEntry, OffsetInUse, WordConflict};
 use crate::cycles;
 use crate::data_entry::{DataEntry, Place};
 use crate::decimal::{Context, Decimal, Rounding};
@@ -785,6 +785,21 @@ struct Run<'a> {
     // -- the state of the program being read --
     running: HashSet<String>,
     spindle_known: bool,
+    /// The machine has a turning spindle beside the milling spindle (Brother).
+    has_turning: bool,
+    /// Whether the turning spindle runs is known: from the start of a program, or since a code
+    /// that selects or drives a spindle.
+    turning_known: bool,
+    /// ... and a code of the program says so. Until then a program that ends with `M99` may be
+    /// called with the turning spindle running.
+    turning_sure: bool,
+    /// The program has an end that ends it (`M30`), so nothing calls it.
+    main_program: bool,
+    /// The cuts without a spindle where the turning spindle may run: kept for a main program.
+    turning_rows: Vec<(usize, i64, String)>,
+    /// The work offset the program wrote last: its code, and the number written with it
+    /// (`G54.1 P2`). `None` where it is not known.
+    offset_in_use: Option<(String, Option<String>)>,
     spindle_ever: bool,
     stop: (StopKind, i64, String),
     stop_reported: bool,
@@ -1128,6 +1143,12 @@ impl<'a> Run<'a> {
 
             running: HashSet::new(),
             spindle_known: false,
+            has_turning: false,
+            turning_known: false,
+            turning_sure: false,
+            main_program: false,
+            turning_rows: Vec::new(),
+            offset_in_use: None,
             spindle_ever: false,
             stop: (StopKind::Never, 0, String::new()),
             stop_reported: false,
@@ -1334,6 +1355,9 @@ impl<'a> Run<'a> {
         let sets_of = |entry: &'a Json| entries.of(entry).sets;
         let any_sets = |member: &str| codes.iter().any(|e| sets_of(e).has(member));
         self.has_spindle = any_sets("spindle") || any_sets("toolSpindle");
+        self.has_turning = codes
+            .iter()
+            .any(|e| e.get("group").as_str() == Some("turningSpindle"));
         self.has_motion = codes
             .iter()
             .any(|e| matches!(sets_of(e).get("motion").as_str(), Some("rapid" | "feed")));
@@ -1479,6 +1503,10 @@ impl<'a> Run<'a> {
         self.running = HashSet::new();
         self.in_part = false;
         self.spindle_known = known;
+        self.turning_known = known;
+        self.turning_sure = !self.has_turning;
+        self.main_program = false;
+        self.offset_in_use = None;
         self.spindle_ever = false;
         self.stop = (StopKind::Never, 0, String::new());
         self.stop_reported = false;
@@ -1512,6 +1540,8 @@ impl<'a> Run<'a> {
     fn after_end(&mut self) {
         self.running = HashSet::new();
         self.spindle_known = false;
+        self.turning_known = false;
+        self.offset_in_use = None;
         self.stop = (StopKind::Never, 0, String::new());
         self.stop_reported = false;
         self.motion_modal = None;
@@ -1530,6 +1560,11 @@ impl<'a> Run<'a> {
 
     /// Reports the cuts before the first spindle start of a program that starts one.
     fn flush_never(&mut self) {
+        for (check, line, message) in std::mem::take(&mut self.turning_rows) {
+            if self.main_program {
+                self.add(check, line, "warning", message);
+            }
+        }
         let rows = std::mem::take(&mut self.never_rows);
         if self.spindle_ever {
             for (line, message) in rows {
@@ -2114,6 +2149,10 @@ struct Facts {
     cycle: Option<String>,
     axis_words: Option<String>,
     conflicts: Vec<String>,
+    /// The states that refuse single words of the code.
+    word_conflicts: Vec<WordConflict>,
+    /// The addresses of the parameters.
+    params: HashSet<String>,
     requires: Vec<String>,
     alone: bool,
     /// The addresses of the parameters of a code that stands alone.
@@ -2158,6 +2197,11 @@ impl Facts {
         let spindle = match on_off(sets.get("spindle")) {
             // Mazak series T: the second turning spindle runs and stops on its own.
             on if group == Some("spindle2") => Some(("second", on == Some(true))),
+            // Brother with a turning spindle (M140X1 operation manual p. 250-252): `M303` to
+            // `M305` drive it, `M142` selects it and stops the milling spindle (`spindle: off`),
+            // `M141` selects the milling spindle and stops this one.
+            Some(on) if group == Some("turningSpindle") => Some(("turning", on)),
+            None if group == Some("workSpindle") => Some(("turning", false)),
             Some(on) => Some(("main", on)),
             None => on_off(sets.get("toolSpindle")).map(|on| ("tool", on)),
         };
@@ -2185,6 +2229,10 @@ impl Facts {
                 .items()
                 .iter()
                 .filter_map(|c| c.as_str().filter(|c| !c.is_empty()).map(str::to_string))
+                .collect(),
+            word_conflicts: read.word_conflicts(),
+            params: crate::code_entry::addressed_params_of(entry)
+                .filter_map(|param| upper_text(param.get("address")))
                 .collect(),
             requires: entry
                 .get("requires")
@@ -2650,7 +2698,9 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         // The tool call of a TNC is judged by what it names (`check_tool_under_tcp`).
         let judged = run.tcp_signs.is_some() && f.group.as_deref() == Some("tool");
         if !f.conflicts.is_empty() && emit && !judged {
-            if let Some(reason) = conflict_in_force(run, w, &f.conflicts) {
+            if let Some(reason) =
+                conflict_in_force(run, &code_of(w.entry, &w.code), w.line, &f.conflicts)
+            {
                 run.add(
                     STATE_CONFLICTS,
                     w.line,
@@ -2698,6 +2748,12 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             }
             run.iso_reported = true;
         }
+    }
+
+    // -- the words the control refuses in the state in force (`wordConflicts`) --
+    note_offset(run, block);
+    if emit {
+        refused_words(run, block, moves && !data_or_machine);
     }
 
     // -- rigid tapping (`M29` before `G84`) ---------------------------------
@@ -3938,8 +3994,9 @@ fn spindle_cut_checks(
     // A tool change on a machining centre takes the tool out of the spindle: the spindle
     // stops. A turret indexes while the spindle turns, so on a lathe it changes nothing.
     if tool_change && !run.lathe {
+        // The turning spindle of a Brother holds the workpiece and turns on.
         run.running.remove("main");
-        run.spindle_known = true;
+        run.spindle_known = run.turning_known || !run.has_turning;
         run.stop = (StopKind::ToolChange, block.line, shown(&block.text()));
         run.stop_reported = false;
     }
@@ -4037,31 +4094,40 @@ fn spindle_cut_checks(
     }
     let (kind, stop_line, stop_text) = run.stop.clone();
     let text = shown(&block.text());
-    match kind {
-        StopKind::ToolChange => run.add(
+    let (check, message) = match kind {
+        StopKind::ToolChange => (
             TOOL_CHANGE_SPINDLE,
-            block.line,
-            "warning",
             format!(
                 "{}: the first cut after the tool change on line {} ({}), and no spindle start between them",
                 text, stop_line, stop_text
             ),
         ),
-        StopKind::Code => run.add(
+        StopKind::Code => (
             SPINDLE_OFF,
-            block.line,
-            "warning",
             format!("{}: a cut while the spindle is stopped ({} on line {})", text, stop_text, stop_line),
         ),
-        StopKind::Never => run
-            .never_rows
-            .push((block.line, format!("{}: a cut before the program starts a spindle", text))),
+        StopKind::Never => (
+            SPINDLE_OFF,
+            format!("{}: a cut before the program starts a spindle", text),
+        ),
+    };
+    if kind == StopKind::Never {
+        run.never_rows.push((block.line, message));
+    } else if run.turning_sure {
+        run.add(check, block.line, "warning", message);
+    } else {
+        run.turning_rows.push((check, block.line, message));
     }
     run.stop_reported = true;
 }
 
 fn spindle_event(run: &mut Run, key: String, on: bool, line: i64, text: &str) {
-    run.spindle_known = true;
+    // `M3` turns only with the milling spindle selected, and that stops the turning spindle.
+    if key == "turning" || on {
+        run.turning_known = true;
+        run.turning_sure = true;
+    }
+    run.spindle_known = run.turning_known || !run.has_turning;
     if on {
         run.running.insert(key);
         run.spindle_ever = true;
@@ -4077,13 +4143,13 @@ fn spindle_event(run: &mut Run, key: String, on: bool, line: i64, text: &str) {
 // -- conflicts -----------------------------------------------------------------
 
 /// The first condition of `conflicts` that holds for this code, as a sentence, or `None`.
-fn conflict_in_force(run: &Run, w: &Written, conflicts: &[String]) -> Option<String> {
+fn conflict_in_force(run: &Run, own: &str, at: i64, conflicts: &[String]) -> Option<String> {
     for raw in conflicts {
         let (negate, name) = match raw.strip_prefix('!') {
             Some(name) => (true, name),
             None => (false, raw.as_str()),
         };
-        let (holds, detail) = match condition(run, w, name) {
+        let (holds, detail) = match condition(run, own, at, name) {
             Some(found) => found,
             None => continue,
         };
@@ -4118,11 +4184,106 @@ fn conflict_in_force(run: &Run, w: &Written, conflicts: &[String]) -> Option<Str
     None
 }
 
-/// Whether one condition of `conflicts` holds after the block, and the words that say so.
+/// The work offset the block selects, for `offsetInUse`. A program that is called may select
+/// another.
+fn note_offset(run: &mut Run, block: &Block) {
+    for w in &block.written {
+        let (Some(entry), Some(f)) = (w.entry, &w.facts) else {
+            continue;
+        };
+        if run.interp.entries.of(entry).call {
+            run.offset_in_use = None;
+        } else if f.group.as_deref() == Some("offset") {
+            let named =
+                |t: &&Token| t.kind == Kind::Word && f.params.contains(&upper(address_of(t)));
+            run.offset_in_use = match block.tokens.iter().find(named) {
+                None => Some((upper(&f.code), None)),
+                Some(word) => whole_number(word).map(|n| (upper(&f.code), Some(n))),
+            };
+        }
+    }
+}
+
+/// The value of a word that is a whole number without a sign, with no leading zeros.
+fn whole_number(word: &Token) -> Option<String> {
+    let text = value_text_of(word);
+    all_digits(text).then(|| int_text(text))
+}
+
+/// `wordConflicts`: a word the control refuses in the state in force, on a code of the block or
+/// on the motion in force (`X40. ,C2.` after a `G1`).
+fn refused_words(run: &mut Run, block: &Block, moves: bool) {
+    let mut judged: Vec<(Rc<Facts>, i64)> = Vec::new();
+    for w in &block.written {
+        judged.extend(w.facts.iter().map(|f| (f.clone(), w.line)));
+    }
+    let writes_motion = judged
+        .iter()
+        .any(|(f, _)| f.modal && f.group.as_deref() == Some("motion"));
+    let written = judged.len();
+    if moves && !writes_motion && run.interp.active_cycle().is_none() {
+        let code = run.motion_code.clone().unwrap_or_default();
+        let entry = run.interp.entry(&code);
+        judged.extend(run.facts_of(entry).map(|f| (f, block.line)));
+    }
+    for (i, (f, line)) in judged.iter().enumerate() {
+        // `G100 T2 L3 G2 …`: the word belongs to the other code.
+        let elsewhere = |address: &str| {
+            let others = judged[..written].iter().enumerate();
+            others
+                .filter(|(k, _)| *k != i)
+                .any(|(_, (other, _))| other.params.contains(address))
+        };
+        let refused = f.word_conflicts.iter().find_map(|row| {
+            let word = block.tokens.iter().find(|t| {
+                let address = upper(address_of(t));
+                t.kind == Kind::Word
+                    && !value_text_of(t).is_empty()
+                    && row.words.contains(&address)
+                    && !elsewhere(&address)
+                    && (row.values.is_empty()
+                        || whole_number(t).is_some_and(|n| row.values.contains(&n)))
+            })?;
+            let offset = match &row.offset_in_use {
+                None => String::new(),
+                Some(named) => written_offset(run, block, named)?,
+            };
+            let reason = conflict_in_force(run, &f.code, *line, &row.conflicts)?;
+            Some(format!(
+                "{} {}: {}{}",
+                f.code,
+                shown(&word.text),
+                reason,
+                offset
+            ))
+        });
+        if let Some(message) = refused {
+            run.add(STATE_CONFLICTS, *line, "warning", message);
+        }
+    }
+}
+
+/// The words that say that the block writes the work offset in use; `None` when it writes
+/// another one, or where that is not known.
+fn written_offset(run: &Run, block: &Block, named: &OffsetInUse) -> Option<String> {
+    let (code, number) = run.offset_in_use.as_ref()?;
+    let mut words = block.tokens.iter().filter(|t| t.kind == Kind::Word);
+    let word = words.find(|t| upper(address_of(t)) == named.word)?;
+    let written = whole_number(word)?;
+    let same = if named.codes.is_empty() {
+        number.as_ref() == Some(&written)
+    } else {
+        let place = written.parse::<usize>().ok()?.checked_sub(1)?;
+        number.is_none() && named.codes.get(place) == Some(code)
+    };
+    same.then(|| format!("; {} is the work offset in use", shown(&word.text)))
+}
+
+/// Whether one condition of `conflicts` of the code `own` on line `at` holds after the block, and
+/// the words that say so.
 /// `None` where nothing can be said.
-fn condition(run: &Run, w: &Written, name: &str) -> Option<(bool, Option<String>)> {
+fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<String>)> {
     let interp = &run.interp;
-    let own = code_of(w.entry, &w.code);
     match name {
         "tcp" => Some(match interp.tcp() {
             None => (false, None),
@@ -4173,7 +4334,7 @@ fn condition(run: &Run, w: &Written, name: &str) -> Option<(bool, Option<String>
             if let Some(raw) = name.strip_prefix("code:") {
                 let wanted = upper(&code_of(interp.entry(raw), raw));
                 for frame in interp.open_frames().iter().rev() {
-                    if frame.code == own && frame.line == w.line {
+                    if frame.code == own && frame.line == at {
                         continue;
                     }
                     if upper(&code_of(interp.entry(&frame.code), &frame.code)) == wanted {
@@ -4183,15 +4344,19 @@ fn condition(run: &Run, w: &Written, name: &str) -> Option<(bool, Option<String>
                 for (_, value) in interp.groups() {
                     let code = &value.code;
                     if *code != own && upper(&code_of(interp.entry(code), code)) == wanted {
-                        let at = if value.line > 0 { format!(" (line {})", value.line) } else { String::new() };
-                        return Some((true, Some(format!("{}{} is in force", code, at))));
+                        let since = if value.line > 0 { format!(" (line {})", value.line) } else { String::new() };
+                        return Some((true, Some(format!("{}{} is in force", code, since))));
                     }
                 }
                 return Some((false, None));
             }
             if let Some(group) = name.strip_prefix("frame:") {
+                // `G17 G68 X0 Y0 R30.` names the plane of the rotation it opens (Brother C p. 68).
+                let plane = interp
+                    .entry(own)
+                    .is_some_and(|e| interp.entries.of(e).sets.has("plane"));
                 for frame in interp.open_frames().iter().rev() {
-                    if frame.code == own && frame.line == w.line {
+                    if frame.line == at && (plane || frame.code == own) {
                         continue;
                     }
                     if interp.entry(&frame.code).is_some_and(|e| e.get("group").as_str() == Some(group)) {
@@ -4891,6 +5056,7 @@ impl Document {
         if std::mem::take(&mut self.ended) {
             run.after_end();
         }
+        run.main_program |= run.program_end.iter().any(|r| r.search(masked).is_some());
         let conditional = tokens.iter().any(|t| match t.kind {
             Kind::Skip => true,
             Kind::Keyword => ["IF", "ELSE", "$IF"].contains(&upper(name_of(t)).as_str()),

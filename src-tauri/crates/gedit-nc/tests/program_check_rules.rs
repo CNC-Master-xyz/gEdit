@@ -11,6 +11,7 @@ use gedit_nc::json::{Json, Obj};
 const KLARTEXT: &str = "heidenhain-klartext";
 const DIN_ISO: &str = "heidenhain-iso";
 const OKUMA_MILL: &str = "okuma-osp-mill";
+const BROTHER: &str = "brother";
 
 fn load(path: &str) -> Json {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
@@ -868,4 +869,134 @@ fn the_first_of_two_programs_without_its_last_block_gets_a_warning() {
             .any(|(_, message)| message.contains("a new program starts")),
         "{found:?}"
     );
+}
+
+// -- Brother (5d-20) ----------------------------------------------------------------
+
+#[test]
+fn a_tool_change_leaves_the_turning_spindle_running() {
+    // M140X1 operation manual p. 250-252.
+    let brother = Control::new(BROTHER, "defaults");
+    let rows = |program: &[&str]| -> Vec<String> {
+        let whole = [&["O0001", "G90 G54"], program, &["M30"]].concat();
+        let answer = brother.answer(&whole, None);
+        let checks = ["spindleOff", "toolChangeSpindle"].iter();
+        checks
+            .flat_map(|check| findings(&answer, check))
+            .map(|(at, _)| at)
+            .collect()
+    };
+    let none: [&str; 0] = [];
+    let change = "G100 T2 X0. Y0. Z50.";
+    assert_eq!(rows(&["M142", "M303 S500", change, "G1 X40. F0.2"]), none);
+    assert_eq!(
+        rows(&["M142 M303 S500", "G100 T2 X0. Z50.", "G1 X40. F0.2"]),
+        none
+    );
+    // The change still stops the milling spindle, and each spindle code stops the other.
+    assert_eq!(
+        rows(&["M3 S500", "G1 X1. F100.", change, "G1 X40. F100."]),
+        ["6 warning"]
+    );
+    let head = ["M142", "M303 S500", change];
+    assert_eq!(
+        rows(&[&head[..], &["M141", "G1 X40. F100."]].concat()),
+        ["7 warning"]
+    );
+    assert_eq!(
+        rows(&[&head[..], &["M305", "G1 X40. F100."]].concat()),
+        ["7 warning"]
+    );
+    assert_eq!(
+        rows(&["M3 S500", "G1 X1. F100.", "M142", "G1 X40. F0.2"]),
+        ["6 warning"]
+    );
+    // A subprogram: which spindle is selected is not known, until a code says it.
+    let called = |body: &[&str]| {
+        let whole = [&["O0001", "M98 P2", "M30", "O0002"], body, &["M99"]].concat();
+        let answer = brother.answer(&whole, Some((4, whole.len())));
+        let mut found = findings(&answer, "toolChangeSpindle");
+        found.extend(findings(&answer, "spindleOff"));
+        found.into_iter().map(|(at, _)| at).collect::<Vec<_>>()
+    };
+    assert_eq!(called(&[change, "G1 X40. F0.2"]), none);
+    assert_eq!(called(&["M141", change, "G1 X40. F100."]), ["7 warning"]);
+}
+
+#[test]
+fn a_brother_refuses_some_words_under_scaling_and_a_mirror() {
+    // CNC-C00 programming manual p. 63-69 and 79.
+    let brother = Control::new(BROTHER, "defaults");
+    let rows = |body: &[&str]| {
+        let whole = [&["O0001", "G90 G54", "S1000 M3"], body, &["M30"]].concat();
+        brother.found("stateConflicts", &whole)
+    };
+    let none: [Finding; 0] = [];
+    let at = |body: &[&str]| -> Vec<String> { rows(body).into_iter().map(|(at, _)| at).collect() };
+    let scaling = "G51 X0. Y0. P2000";
+    let mirror = "G51.1 X0.";
+    let rotation = "G68 X0. Y0. R30.";
+
+    // A plane code while a rotation is on from an earlier block, also the same plane.
+    for plane in ["G17", "G18", "G19"] {
+        assert_eq!(at(&[rotation, plane]), ["5 warning"], "{plane}");
+    }
+    assert_eq!(at(&["G168 X0. Y0. Q1", "G17"]), ["5 warning"]);
+    assert_eq!(rows(&["G17 G68 X0. Y0. R30.", "G69", "G17"]), none);
+    assert_eq!(rows(&[scaling, "G17"]), none);
+
+    // Corners under scaling only, also on the motion in force.
+    assert_eq!(
+        rows(&[scaling, "G1 X10. ,C5. F100.", "Y20. ,R2."]),
+        [
+            (
+                "5 warning".to_string(),
+                "G1 ,C5.: the control refuses it while the frame of G51 (line 4) is open"
+                    .to_string()
+            ),
+            (
+                "6 warning".to_string(),
+                "G1 ,R2.: the control refuses it while the frame of G51 (line 4) is open"
+                    .to_string()
+            ),
+        ]
+    );
+    for open in [mirror, rotation] {
+        assert_eq!(rows(&[open, "G1 X10. ,C5. F100.", "Y20."]), none, "{open}");
+    }
+    assert_eq!(rows(&[scaling, "G1 X10. F100.", "G50", "Y20. ,C2."]), none);
+
+    // A spiral or a cone under scaling or a mirror; a plain arc is allowed.
+    for word in ["L3", "Q1."] {
+        let spiral = format!("G2 X10. Y0. I5. J0. {word} F100.");
+        assert_eq!(at(&[scaling, &spiral]), ["5 warning"], "{word}");
+        assert_eq!(at(&[mirror, &spiral]), ["5 warning"], "{word}");
+        assert_eq!(rows(&[rotation, &spiral]), none, "{word}");
+    }
+    assert_eq!(rows(&[mirror, "G2 X10. Y0. I5. J0. F100."]), none);
+
+    // G10 only when it writes the work offset in use.
+    let message = "G10 L2: the control refuses it while the frame of G51 (line 4) is open; P1 is the work offset in use";
+    assert_eq!(
+        rows(&[scaling, "G10 L2 P1 X1."]),
+        [("5 warning".to_string(), message.to_string())]
+    );
+    assert_eq!(at(&[mirror, "G10 L99 P1 X1. Q1"]), ["5 warning"]);
+    assert_eq!(at(&["G54.1 P3", mirror, "G10 L20 P3 X1."]), ["6 warning"]);
+    assert_eq!(at(&["G54.1 P3", mirror, "G10 L98 P3 X1."]), ["6 warning"]);
+    for body in [
+        &[scaling, "G10 L2 P2 X1."][..],
+        &[scaling, "G10 L2 P0 X1."],
+        &[scaling, "G10 L2 X1."],
+        &[scaling, "G10 L2 P#1 X1."],
+        &[scaling, "G10 L#1 P1 X1."],
+        &[scaling, "G10 L10 P1 R1."],
+        &["G54.1 P3", scaling, "G10 L20 P1 X1."],
+        &["G54.1 P3", scaling, "G10 L2 P1 X1."],
+        &["G54.1 P#1", scaling, "G10 L20 P1 X1."],
+        &["M98 P2", scaling, "G10 L2 P1 X1."],
+        &[rotation, "G10 L2 P1 X1."],
+    ] {
+        assert_eq!(rows(body), none, "{body:?}");
+    }
 }

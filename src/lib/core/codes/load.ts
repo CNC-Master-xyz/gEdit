@@ -21,7 +21,7 @@
 import { normalizeCode } from './lookup';
 import { readDwell, readExpand, readExpandRole } from './expand';
 import { loadTemplates } from '$lib/core/templates/load';
-import type { CodeDb, CodeEntry, CodeParam, CodeSets } from './types';
+import type { CodeDb, CodeEntry, CodeParam, CodeSets, WordConflict } from './types';
 
 /**
  * M6 (§7.2, AD-19). What a `sets` member may say, one list per member.
@@ -142,6 +142,49 @@ function readConflicts(raw: unknown, path: string, report: (p: CodeDbProblem) =>
       ((CONFLICTS as readonly string[]).includes(name) || /^frame:[A-Za-z][A-Za-z0-9]*$/.test(name) || /^code:[A-Za-z][A-Za-z0-9.]*$/.test(name));
     if (ok && text !== undefined) out.push(text);
     else report({ path: `${path}[${i}]`, message: `has to be one of ${CONFLICTS.join(', ')}, frame:<group> or code:<code>` });
+  });
+  return out.length > 0 ? out : undefined;
+}
+
+/** Phase 5 (5d-20). `CodeEntry.wordConflicts`: a row with a fault is left out as a whole. */
+function readWordConflicts(raw: unknown, path: string, report: (p: CodeDbProblem) => void): WordConflict[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    report({ path, message: 'wordConflicts is not an array' });
+    return undefined;
+  }
+  const out: WordConflict[] = [];
+  raw.forEach((item, i) => {
+    const at = `${path}[${i}]`;
+    if (!isRecord(item)) {
+      report({ path: at, message: 'has to be an object' });
+      return;
+    }
+    let faults = 0;
+    const count = (p: CodeDbProblem): void => {
+      faults += 1;
+      report(p);
+    };
+    const words = readWords(item.words, `${at}.words`, count);
+    const conflicts = readConflicts(item.conflicts, `${at}.conflicts`, count);
+    if (faults === 0 && (!words || !conflicts)) count({ path: at, message: 'needs words and conflicts' });
+    const row: WordConflict = { words: words ?? [], conflicts: conflicts ?? [] };
+    if (item.values !== undefined) {
+      const values: unknown[] = Array.isArray(item.values) ? item.values : [];
+      if (values.length === 0 || !values.every((v) => typeof v === 'string' && /^\d+$/.test(v))) {
+        count({ path: `${at}.values`, message: 'has to be a list of whole numbers written as text' });
+      } else {
+        row.values = [...values] as string[];
+      }
+    }
+    if (item.offsetInUse !== undefined) {
+      const use = isRecord(item.offsetInUse) ? item.offsetInUse : {};
+      const word = str(use.word);
+      const codes = readWords(use.codes, `${at}.offsetInUse.codes`, count);
+      if (word === undefined) count({ path: `${at}.offsetInUse.word`, message: 'has to be an address' });
+      else row.offsetInUse = { word: word.toUpperCase(), ...(codes ? { codes } : {}) };
+    }
+    if (faults === 0) out.push(row);
   });
   return out.length > 0 ? out : undefined;
 }
@@ -674,6 +717,8 @@ function readEntry(
   // M10 (WP10.2): what the program checks read about a code besides its `sets`.
   const conflicts = readConflicts(raw.conflicts, `${path}.conflicts`, report);
   if (conflicts) entry.conflicts = conflicts;
+  const wordConflicts = readWordConflicts(raw.wordConflicts, `${path}.wordConflicts`, report);
+  if (wordConflicts) entry.wordConflicts = wordConflicts;
   if (flag(raw.alone, `${path}.alone`, report)) entry.alone = true;
   const requires = readWords(raw.requires, `${path}.requires`, report);
   if (requires) entry.requires = requires;

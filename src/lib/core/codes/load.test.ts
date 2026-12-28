@@ -1148,6 +1148,25 @@ describe('P4a fix B1: the members the geometry fixes read (plan §7 #311-#318)',
     expect(problems.map((p) => p.path)).toEqual(['codes[1].conflicts[0]', 'codes[1].conflicts[1]', 'codes[1].conflicts[2]']);
   });
 
+  it('5d-20: carries the states that refuse a word, and drops a row with a fault', () => {
+    const corner = { words: [',C', ',R'], conflicts: ['frame:scaling'] };
+    const offset = { words: ['L'], values: ['2'], conflicts: ['frame:mirror'], offsetInUse: { word: 'P', codes: ['G54'] } };
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G1', label: 'Line', wordConflicts: [corner, offset, { words: ['L'], conflicts: ['frames'] }] },
+        { code: 'G2', label: 'Arc', wordConflicts: [{ words: ['L'], values: ['L2'], conflicts: ['tcp'] }, { ...offset, offsetInUse: { codes: ['G54'] } }] },
+      ],
+    });
+    expect(db.codes.map((e) => e.wordConflicts)).toEqual([[corner, offset], undefined]);
+    expect(problems.map((p) => p.path)).toEqual([
+      'codes[0].wordConflicts[2].conflicts[0]',
+      'codes[1].wordConflicts[0].values',
+      'codes[1].wordConflicts[1].offsetInUse.word',
+    ]);
+  });
+
   it('D6-5, D6-6: carries frameZero, frameCloses and turnsRotary, and drops them without their partner', () => {
     const { db, problems } = load({
       dialect: 'x',
