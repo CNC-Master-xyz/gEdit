@@ -30,6 +30,7 @@ import type {
   NumberInput,
   ParamSource,
 } from './types';
+import { unnumberedSectionsOf } from './validate';
 
 /** The members a variant overlay may touch (AD-31); anything else is dropped here and reported by WP6.1. */
 const OVERLAY_FIELDS = ['modal', 'toolCall', 'numbering', 'addresses'] as const;
@@ -215,7 +216,10 @@ export function effectiveMachine(
     variants: variantSources,
     modalInitial: modalSources,
   };
+  // 5d-53. A dialect that numbers consecutively wants a number on every block, and has no such lines.
+  const sections = p.numbering?.mode === 'consecutive' ? null : unnumberedSectionsOf(m?.params?.channels);
   return {
+    ...(sections !== null && { unnumberedSections: sections }),
     id: m?.id ?? null,
     name: m?.name ?? null,
     choice,

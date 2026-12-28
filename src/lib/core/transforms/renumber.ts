@@ -82,7 +82,8 @@
 // carries a block *name* instead of a number, when `onlyNumbered` is set and it has no
 // number, when it stands in a data entry, and once numbering has stopped at `max`. P4d adds the lines of `skipFirst` and
 // `skipLast`, the lines above the start trigger and the lines that contain one of
-// `skipContaining`; the order in which these questions are asked is fixed (§6.6 rule 7,
+// `skipContaining`, and on a machine whose section lines take no number (5d-53) the lines that
+// start or end a channel section; the order in which these questions are asked is fixed (§6.6 rule 7,
 // [`walkLines`]). "Left as it was" is about the block number: a reference on such a line
 // still follows its block, as it always has on a line of `skipStartingWith`.
 //
@@ -98,6 +99,7 @@
 // Skipped lines are reported to the results panel, capped at `SKIP_LIMIT` entries: a
 // 300k-line program must not allocate one object per line just to say "not numbered".
 
+import { sectionLineTest } from '$lib/core/channels/resolve';
 import { isProgramEndLine } from '$lib/core/nc/blockNumbering';
 import { DataEntryRegions, dataEntryOf, dataEntryStep } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
@@ -1123,7 +1125,7 @@ function mayWrap(settings: Settings, scan: ProgramScan, firstLine: number, lineC
 //
 //  1. [`walkLines`] decides for every line what it is, in the fixed order of rule 7:
 //     continuation tail → data entry → blank line → program marker → `skipFirst`/`skipLast` → before the
-//     start trigger → `skipStartingWith` → `skipContaining` → `continuationStart` → block
+//     start trigger → section line (5d-53) → `skipStartingWith` → `skipContaining` → `continuationStart` → block
 //     name → `onlyNumbered` → a block the run numbers. Nothing in it depends on the numbers.
 //  2. [`selectBlocks`] picks, among those blocks, the ones `everyNth` numbers, and counts
 //     them per run of the counter — the count `fitToMax` needs before the first number is
@@ -1155,6 +1157,12 @@ const DATA = 11;
 const LAST_BLOCK = 12;
 /** Inside a comment over several lines (D7.7, Fagor `#COMMENT BEGIN` … `#COMMENT END`): one row per comment. */
 const COMMENT = 13;
+/** A section line of a machine whose section lines take no block number (5d-53): it keeps its text. */
+const SECTION = 14;
+/** Such a line that has a number: left as written, since a jump may name it. */
+const SECTION_NUMBERED = 15;
+/** The same, where the number hides the line from the section patterns. */
+const SECTION_HIDDEN = 16;
 
 /** What [`selectBlocks`] picked for a block. */
 const NUMBER = 1;
@@ -1166,7 +1174,7 @@ const DROP = 3;
 type Refusal = 'noMax' | 'doesNotFit' | 'noTrigger';
 
 interface Walk {
-  /** Per line, one of the codes above (`LEFT` … `COMMENT`). */
+  /** Per line, one of the codes above (`LEFT` … `SECTION_HIDDEN`). */
   codes: Uint8Array;
   /** The head of each `BLOCK` line, read once. */
   heads: (Head | undefined)[];
@@ -1264,6 +1272,7 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
   const containing = containsAny(settings.skipContaining, caseSensitive);
   const continuedLine = cp.re.continuationStart;
   const keepEnd = cp.profile.numbering.keepEndNumber === true;
+  const sectionLine = sectionLineTest(cp, ctx.machine?.unnumberedSections);
   const codes = new Uint8Array(lines.length);
   const heads = new Array<Head | undefined>(lines.length);
   const restarts = new Uint8Array(lines.length);
@@ -1338,6 +1347,14 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
     if (i < settings.skipFirst || i >= lastKept || i < from) {
       codes[i] = QUIET;
       continue;
+    }
+    // 5d-53: a line that starts or ends a channel section, asked without the number it may carry.
+    if (sectionLine !== null) {
+      const asWritten = sectionLine(line);
+      if (head.number === null ? asWritten : asWritten || sectionLine(withoutNumber(line, head.number))) {
+        codes[i] = head.number === null ? SECTION : asWritten ? SECTION_NUMBERED : SECTION_HIDDEN;
+        continue;
+      }
     }
     if (marks.length > 0 && marks.some((mark) => matchesAt(line, head.leadEnd, mark, caseSensitive))) {
       codes[i] = PREFIX;
@@ -2037,6 +2054,9 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
     [NAME]: t('ncNumbering.renumber.skippedName'),
     [NOT_NUMBERED]: t('ncNumbering.renumber.skippedNotNumbered'),
     [STOPPED]: t('ncNumbering.renumber.skippedStopped'),
+    [SECTION]: t('ncNumbering.renumber.skippedSectionLine'),
+    [SECTION_NUMBERED]: t('ncNumbering.renumber.skippedSectionNumbered'),
+    [SECTION_HIDDEN]: t('ncNumbering.renumber.skippedSectionHidden'),
     [WRAPPED]: t('ncNumbering.renumber.wrappedRow'),
   };
   const skipped: Located[] = [];
@@ -2046,7 +2066,7 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
     if (code === LEFT || code === BLOCK || code === QUIET || code === DATA || code === COMMENT) continue;
     if (code !== WRAPPED) skippedCount++;
     if (skipped.length < SKIP_LIMIT) {
-      skipped.push({ line: ctx.firstLine + i, message: reason[code], severity: code === WRAPPED ? 'warning' : 'info' });
+      skipped.push({ line: ctx.firstLine + i, message: reason[code], severity: code === WRAPPED || code === SECTION_HIDDEN ? 'warning' : 'info' });
     }
   }
 

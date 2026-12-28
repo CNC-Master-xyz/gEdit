@@ -103,7 +103,7 @@ describe('channelFields', () => {
   });
 
   it('shows the patterns of the layout in use, and only those', () => {
-    expect(layoutAdvancedFor(okuma()).map((f) => f.id)).toEqual([CF.sectionStart, CF.sectionEnd, CF.sectionSeparator]);
+    expect(layoutAdvancedFor(okuma()).map((f) => f.id)).toEqual([CF.sectionStart, CF.sectionEnd, CF.sectionSeparator, CF.sectionLinesUnnumbered]);
     expect(layoutAdvancedFor(fanuc()).map((f) => f.id)).toEqual([CF.fileName, CF.fileNameFor, CF.marker, CF.firstFileName]);
     expect(layoutAdvancedFor(undefined)).toEqual([]);
   });
@@ -322,5 +322,31 @@ describe('small builders', () => {
     expect(moveIn([1, 2, 3], 0, 1)).toEqual([2, 1, 3]);
     expect(moveIn([1, 2, 3], 0, -1)).toEqual([1, 2, 3]);
     expect(moveIn([1, 2, 3], 2, 1)).toEqual([1, 2, 3]);
+  });
+});
+
+describe('"Section lines take no block number" (5d-53)', () => {
+  const single = (): ChannelParams => okuma();
+
+  it('is a tick beside the section patterns, off by default, and not offered for one program per channel', () => {
+    const field = layoutAdvancedFor(single()).find((f) => f.id === CF.sectionLinesUnnumbered);
+    expect(field).toMatchObject({ type: 'bool', default: false, label: 'Section lines take no block number' });
+    expect(layoutToValues(single())[CF.sectionLinesUnnumbered]).toBe(false);
+    expect(layoutAdvancedFor(fanuc()).map((f) => f.id)).not.toContain(CF.sectionLinesUnnumbered);
+  });
+
+  it('is stored when ticked; a block never ticked stays as it was; changing the layout drops it', () => {
+    const on = applyLayoutEdit(single(), CF.sectionLinesUnnumbered, true)!;
+    expect(on).toEqual({ ...single(), sectionLinesUnnumbered: true });
+    expect(applyLayoutEdit(on, CF.sectionLinesUnnumbered, false)).toEqual({ ...single(), sectionLinesUnnumbered: false });
+    expect(applyLayoutEdit(single(), CF.stopsAndEnds, false)).not.toHaveProperty('sectionLinesUnnumbered');
+    expect(applyLayoutEdit(on, CF.layout, 'multi-file')).not.toHaveProperty('sectionLinesUnnumbered');
+  });
+
+  it('is checked: on or off, and only for one program with sections', () => {
+    const paths = (p: unknown) => validateChannels(p, 'c', null, { waitLetters: ['M', 'P'] }).map((x) => x.path);
+    expect(paths({ ...single(), sectionLinesUnnumbered: true })).toEqual([]);
+    expect(paths({ ...single(), sectionLinesUnnumbered: 'yes' })).toEqual(['c.sectionLinesUnnumbered']);
+    expect(paths({ ...fanuc(), sectionLinesUnnumbered: true })).toEqual(['c.sectionLinesUnnumbered']);
   });
 });

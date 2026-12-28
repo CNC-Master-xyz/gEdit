@@ -27,6 +27,7 @@ const fake = vi.hoisted(() => ({
   path: null as string | null,
   editing: { forceUppercase: true, preventLineJoin: true } as Editing,
   profileId: 'fanuc-gcode',
+  sections: undefined as { sectionStart: string } | undefined,
   /** Other documents (an aligned compare pane shows one that is not the active one). */
   others: {} as Record<string, { readOnly: boolean; path: string | null; editing?: Editing }>,
   instance: null as unknown,
@@ -155,7 +156,7 @@ const cpOf = (id: string): CompiledProfile => {
 const deps = (selectionCtor = true) => ({
   activeDocId: () => fake.activeId,
   readOnly: () => fake.readOnly,
-  effective: () => ({ cp: cpOf(fake.profileId), editing: fake.editing }),
+  effective: () => ({ cp: cpOf(fake.profileId), editing: fake.editing, sections: fake.sections }),
   uppercaseOn: (id: string) => uppercaseOn(id),
   autoSpaceOn: (id: string) => autoSpaceOn(id),
   autoNumberOn: (id: string) => autoNumberOn(id),
@@ -949,6 +950,15 @@ describe('auto-space on a letter key (rule 1)', () => {
 describe('the automatic block number on Enter (rules 2 and 3)', () => {
   beforeEach(() => {
     fake.editing = { autoNumber: true };
+    fake.sections = undefined;
+  });
+
+  it('goes on behind a section line that takes no block number (5d-53)', () => {
+    fake.sections = { sectionStart: '^\\s*\\$(?<channel>[1-9])(?!\\d)' };
+    const { instance, calls } = enterEditor(['N60 M02', '$2'], [sel([2, 3])]);
+    expect(handleKey(instance as never, keyEvent('Enter').e as never, false, deps())).toBe(true);
+    const [, edits] = calls[1].args as [string, { text: string }[]];
+    expect(edits[0].text).toBe('\nN70 ');
   });
 
   it('Enter after N120 G1 X5. types the line break and N130 in one edit between two undo stops, the cursor behind the number', () => {

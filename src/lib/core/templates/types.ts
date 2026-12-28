@@ -137,6 +137,8 @@ export interface TemplateEnv {
   numbered: boolean;
   /** Date and time as the caller formats them; `file` and `stem` empty for an untitled document. */
   sys: { date: string; time: string; file: string; stem: string };
+  /** 5d-53: true for a line that takes no block number (a channel section line of the machine); `{{N}}` is empty there. */
+  sectionLine?: (line: string) => boolean;
 }
 
 /** The result of `renderTemplate`. `blocks` is how many `{{N}}` numbers were used (the Klartext renumber reads it). */

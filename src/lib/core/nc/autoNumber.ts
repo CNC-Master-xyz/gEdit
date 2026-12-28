@@ -48,6 +48,11 @@ export interface AutoNumberInput {
   read: LineReader;
   /** Enter in a channel pane (§6.5 rule 3): the blocks below are the pane's own lines only. */
   inPane?: boolean;
+  /**
+   * 5d-53: true for a line that starts or ends a channel section of a machine whose section lines take no block
+   * number (`channels/resolve.ts` `sectionLineTest`). Numbering goes on behind such a line.
+   */
+  sectionLine?: ((line: string) => boolean) | null;
 }
 
 /** Why a new line stays without a number although the profile asks for one (the status bar says it). */
@@ -92,10 +97,12 @@ export function decideAutoNumber(input: AutoNumberInput, cp: CompiledProfile): A
   const headOf = blockHeadReader(cp);
   const baseText = base === line ? text : read(base);
   const head = headOf(baseText, false);
-  if (head.number === null) return PLAIN;
+  // 5d-53: a section line that takes no number does not end the numbering; it goes on from the block above it.
+  const above = head.number === null && input.sectionLine?.(baseText) === true ? numberAbove(read, base, cp, headOf) : null;
+  if (head.number === null && above === null) return PLAIN;
   // A line that is nothing but its number (an Enter after an automatic number nobody wrote a block behind).
-  if (base === line && baseText.slice(head.end).trim() === '') return PLAIN;
-  const baseNumber = Number.parseInt(head.number, 10);
+  if (head.number !== null && base === line && baseText.slice(head.end).trim() === '') return PLAIN;
+  const baseNumber = above ?? Number.parseInt(head.number as string, 10);
   if (!Number.isSafeInteger(baseNumber)) return PLAIN;
   // The block that closes the program and keeps its number (`numbering.keepEndNumber`): nothing follows it.
   if (cp.profile.numbering?.keepEndNumber === true && isProgramEndLine(baseText, cp)) return PLAIN;
@@ -153,6 +160,20 @@ export function blockBaseLine(read: LineReader, line: number, cp: CompiledProfil
     if (base === 1 || up >= AUTONUMBER_LOOKAHEAD) return null;
     base--;
   }
+}
+
+/** The number of the nearest numbered block above `line` within `AUTONUMBER_LOOKAHEAD` lines, or null (5d-53). */
+function numberAbove(read: LineReader, line: number, cp: CompiledProfile, headOf: ReturnType<typeof blockHeadReader>): number | null {
+  for (let n = line - 1; n >= Math.max(1, line - AUTONUMBER_LOOKAHEAD); n--) {
+    const text = read(n);
+    const head = headOf(text, false);
+    if (head.number === null || startsAsContinuation(text, cp) || (n > 1 && endsWithContinuation(read(n - 1), cp))) continue;
+    // The `N` of a data entry is data.
+    if (n > 1 && dataEntryAfter(read, n - 1, cp)) continue;
+    const value = Number.parseInt(head.number, 10);
+    return Number.isSafeInteger(value) ? value : null;
+  }
+  return null;
 }
 
 /**

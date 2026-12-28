@@ -59,6 +59,8 @@ import { isBlankLine, wouldJoinBlocks } from '$lib/core/nc/typing';
 import type { JoinSelection, KeyInput, TypingSite } from '$lib/core/nc/typing';
 import { decideTyping } from '$lib/core/nc/autoSpace';
 import { blockBaseLine, decideAutoNumber, type AutoNumberRefusal } from '$lib/core/nc/autoNumber';
+import { sectionLineTest } from '$lib/core/channels/resolve';
+import type { SectionPatterns } from '$lib/core/channels/types';
 import { blockNumberLabel } from '$lib/core/nc/blockNumbering';
 import { inBlockComment } from '$lib/core/nc/tokenizer';
 import type { CompiledProfile } from '$lib/core/profiles/types';
@@ -281,7 +283,12 @@ function closeSuggestions(instance: TypingEditor): void {
 export interface TypingDeps {
   activeDocId(): DocId | null;
   readOnly(id: DocId): boolean;
-  effective(id: DocId): { cp: CompiledProfile; editing: { forceUppercase?: boolean; preventLineJoin?: boolean } };
+  effective(id: DocId): {
+    cp: CompiledProfile;
+    editing: { forceUppercase?: boolean; preventLineJoin?: boolean };
+    /** 5d-53: the machine's section lines that take no block number. */
+    sections?: SectionPatterns;
+  };
   uppercaseOn(id: DocId): boolean;
   autoSpaceOn(id: DocId): boolean;
   autoNumberOn(id: DocId): boolean;
@@ -410,7 +417,7 @@ function handleEnter(
   const s = selections[0];
   const line = s.positionLineNumber;
   if (model.getLineLength(line) > MAX_TYPING_LINE) return false;
-  const cp = deps.effective(id).cp;
+  const { cp, sections } = deps.effective(id);
   // A line too long to read per key reads as empty: no number, no continuation. The length is the text's own:
   // asking the model for it first costs more than reading an ordinary line (two lookups in its tree), and the
   // walk below an Enter reads thousands of lines.
@@ -419,7 +426,8 @@ function handleEnter(
     return text.length > MAX_TYPING_LINE ? '' : text;
   };
   const lineCount = model.getLineCount();
-  const answer = decideAutoNumber({ line, column: s.positionColumn, lineCount, read, inPane: isPaneModel(model) }, cp);
+  const sectionLine = sectionLineTest(cp, sections);
+  const answer = decideAutoNumber({ line, column: s.positionColumn, lineCount, read, inPane: isPaneModel(model), sectionLine }, cp);
   if (answer.kind === 'plain') return false;
   if (answer.kind === 'none') {
     deps.hint(refusalMessage(answer, cp));
@@ -467,7 +475,7 @@ function realDeps(docId: () => DocId | null = () => docs.getActiveId()): TypingD
     readOnly: (id) => docs.get(id)?.readOnly === true,
     effective: (id) => {
       const eff = machines.effective(id);
-      return { cp: eff.cp, editing: eff.profile.editing ?? {} };
+      return { cp: eff.cp, editing: eff.profile.editing ?? {}, sections: eff.machine?.unnumberedSections };
     },
     uppercaseOn,
     autoSpaceOn,

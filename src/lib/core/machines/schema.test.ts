@@ -241,6 +241,8 @@ const CASES: Case[] = [
   { name: 'a section end outside the pattern language', rule: 'pattern-subset', patch: (f) => void (ch(okuma(f)).sectionEnd = '\\p{L}') },
   { name: 'a section end that can take very long', rule: 'pattern-shape', patch: (f) => void (ch(okuma(f)).sectionEnd = '(a+)+$') },
   { name: 'a section start of 1001 characters', rule: 'schema', patch: (f) => void (ch(okuma(f)).sectionStart = `G${'1'.repeat(1000)}`) },
+  { name: 'section lines take no number: "yes"', rule: 'schema', patch: (f) => void (ch(okuma(f)).sectionLinesUnnumbered = 'yes') },
+  { name: 'one program per channel with unnumbered section lines', rule: 'schema', patch: (f) => void (ch(lathe(f)).sectionLinesUnnumbered = true) },
   { name: 'a section separator of two characters', rule: 'schema', patch: (f) => void (ch(okuma(f)).sectionSeparator = '//') },
   { name: 'a section separator that is a letter', rule: 'schema', patch: (f) => void (ch(okuma(f)).sectionSeparator = 'x') },
   { name: 'a file name pattern without the stem', rule: 'schema', patch: (f) => void (ch(lathe(f)).fileName = '^.+_(?<channel>\\d)$') },

@@ -55,6 +55,7 @@
 // two back in two steps. No built-in template is a snippet.
 
 import { get, readable, writable, type Readable } from 'svelte/store';
+import { sectionLineTest } from '$lib/core/channels/resolve';
 import { blockRange, type InspectInput } from '$lib/core/codes/inspect';
 import { initialValues } from '$lib/core/forms/values';
 import { numberClassOf, valueOf } from '$lib/core/machines/numbers';
@@ -460,7 +461,11 @@ export function createTemplateService(deps: TemplateServiceDeps): TemplateServic
 
   // -- the environment of an insertion ------------------------------------------------------
 
-  const envFor = (id: DocId, view: EffectiveProfile, line: number): TemplateEnv => templateEnv(deps, id, view.cp, line);
+  const envFor = (id: DocId, view: EffectiveProfile, line: number): TemplateEnv => {
+    const sectionLine = sectionLineTest(view.cp, view.machine?.unnumberedSections);
+    const env = templateEnv(deps, id, view.cp, line);
+    return sectionLine === null ? env : { ...env, sectionLine };
+  };
 
   /**
    * The numbers the program uses (item 6). The scan of a 300,000-line program is the one thing

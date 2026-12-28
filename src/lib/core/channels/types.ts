@@ -218,6 +218,12 @@ export interface SyncRule {
   sharesWaitsWith?: string;
 }
 
+/** 5d-53: the section patterns of a machine whose section lines take no block number. */
+export interface SectionPatterns {
+  sectionStart: Pattern;
+  sectionEnd?: Pattern;
+}
+
 /** How a machine's channels are laid out. Stored in `MachineParams.channels` (§7.15). */
 export interface ChannelParams {
   layout: 'none' | 'single-file' | 'multi-file';
@@ -252,6 +258,14 @@ export interface ChannelParams {
    *  runs to the next start, else to the last line. Lines between a `sectionEnd` and the next
    *  start belong to no channel: they are `ChannelSet.outside`. */
   sectionEnd?: Pattern;
+  /**
+   * 5d-53: `true` when a line that starts or ends a section takes no block number (Citizen `$1`,
+   * `$2`: `N70 $2` is no section start any more). Renumber, the number on Enter and templates then
+   * write none on a line that matches `sectionStart` or `sectionEnd`, and Renumber leaves a number
+   * that is already there (a jump may name it). Absent or `false`: these lines are numbered like
+   * any other. No effect on a dialect that numbers consecutively, where every block needs a number.
+   */
+  sectionLinesUnnumbered?: boolean;
 
   // --- multi-file --------------------------------------------------------------------
   /** Matched on the BASE NAME, always case-insensitively, with named groups `stem` and `channel`:
