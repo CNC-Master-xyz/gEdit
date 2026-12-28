@@ -522,6 +522,8 @@ Code entries and templates. Everything written here comes from the manuals knowl
 - [ ] 5h-23 **Mazak `G45` to `G48` and `G81.1`:** the position written there is not where the tool ends (the offset is added; the axis swings), but Time and Extents take it so for `G45` to `G48`, and Time says nothing about a `G81.1` with axis words. On Fanuc the mark `mayStopShort` lists them as not estimated; the pages of the Mazak manuals have to be read before Mazak gets it. Found with 5h-06.
 - [ ] 5h-24 **Fanuc `G32` and, in system B, `G33` do not end a curve** (`G2.2` to `G2.4`, `G3.2` to `G3.4`) for gEdit: the blocks behind go on being refused up to the next `G0` to `G3`, although the control ends the curve there. The careful side; found with 5h-06.
 - [ ] 5h-25 **Mazak `G10 L12` and `L13`, radius or diameter:** H740PB0031E says radius on p. 175 and diameter on p. 244, H749PB0026E p. 224 says radius. The hover text and the template say radius; a machine has to answer it. Found with 5h-06.
+- [ ] 5h-26 **Check Program, the offset number of the Fanuc `G37`:** the control wants the `H` in a block before (without `G43` too) and gives an alarm when it stands in the block of `G37` itself (B-64694EN-2 p. 120-121). gEdit reports neither. It needs a rule for "this word may not stand here" and one for "this word has to be in force before". Found with the third reading of 5h-06.
+- [ ] 5h-27 **Extents and Time, an unknown code without axis words** (such as `G72.9 P1000 L3`, or a copy with only `I` and `K`): both say nothing, although the code may move the axes. Found with the third reading of 5h-06.
 
 ### 5i Backlog features
 

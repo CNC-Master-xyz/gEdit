@@ -113,6 +113,7 @@
       { "code": "G35", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G36", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G37", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G49", "declared": {"sets": {"tcp": "off"}}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": "off"} },
       { "code": "G50", "declared": {"axisWords": "data", "frame": "close"}, "reads": {"axisWords": "data", "frame": "close", "speedLimitBound": null, "tcp": null} },
       { "code": "G51", "declared": {"axisWords": "data", "frame": "open"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G52", "declared": {"axisWords": "data", "shift": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },

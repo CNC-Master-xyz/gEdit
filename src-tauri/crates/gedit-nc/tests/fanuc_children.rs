@@ -1092,7 +1092,43 @@ fn chopping_measuring_and_the_reference_check_are_judged_by_their_manual() {
     assert_eq!(rows(["H1", "G37 Z-50."]), [""; 0]);
     assert_eq!(rows(["G43 H1", "G37 Z-50."]), [""; 0]);
     assert_eq!(rows(["G49", "G27 X100. Y100."]), [""; 0]);
-    assert_eq!(rows(["G43 H1", "G27 X100. Y100."]), ["4 stateConflicts"]);
+    // The length offset moves the tool axis only, the radius offset the plane only.
+    assert_eq!(rows(["G43 H1", "G27 X100. Y100."]), [""; 0]);
+    assert_eq!(rows(["G43 H1", "G27 Z100."]), ["4 stateConflicts"]);
+    assert_eq!(rows(["G41 D1", "G27 Z100."]), [""; 0]);
+    assert_eq!(rows(["G41 D1", "G27 X100."]), ["4 stateConflicts"]);
+}
+
+/// B-64694EN p.145: the control does not refuse `G27` under an offset, it checks another place.
+#[test]
+fn the_reference_check_under_an_offset_is_not_called_refused() {
+    let fanuc = Dialect::new(FANUC);
+    for (on, check) in [("G43 H1", "G27 Z100."), ("G41 D1", "G27 X100.")] {
+        let program = ["G90 G21 G17", "G0 X10. Y10. Z5.", on, check, "M2"];
+        let told = reasons(&fanuc.run("program_checks", &[], &program, None), 4).join("\n");
+        assert!(
+            told.contains("goes to another place"),
+            "{}: {}",
+            check,
+            told
+        );
+        assert!(!told.contains("refuses"), "{}: {}", check, told);
+    }
+}
+
+/// B-64694EN p.94: `H` is the step of `C`, so it is a word of the cylinder and no foreign one.
+#[test]
+fn the_step_of_an_axis_is_no_stranger_beside_a_code_that_takes_the_axis() {
+    let lathe = Dialect::new("fanuc-lathe");
+    let alone = |block: &str| {
+        let program = ["G0 X54. Z5.", block, "M2"];
+        lathe
+            .checked(&program)
+            .contains(&"2 aloneInBlock".to_string())
+    };
+    assert!(!alone("G7.1 C20."));
+    assert!(!alone("G7.1 H20."));
+    assert!(alone("G7.1 H20. M8"));
 }
 
 /// `G5` and `G5.1` stand in a block of their own too (B-64694EN p.597-598; B-64484EN p.121).

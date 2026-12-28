@@ -610,11 +610,15 @@
       "code": "G27",
       "group": "nonmodal",
       "sets": { "motion": "rapid" },
-      "conflicts": ["tcp", "radiusComp", "lengthComp", "frame:scaling", "frame:mirror"],
+      "conflicts": ["tcp", "frame:scaling", "frame:mirror"],
+      "wordConflicts": [
+        { "words": ["Z"], "conflicts": ["lengthComp"] },
+        { "words": ["X", "Y"], "conflicts": ["radiusComp"] }
+      ],
       "mayStopShort": true,
       "review": "pending",
       "label": "Check of the reference point",
-      "description": "Moves at rapid to the position in the block and checks that it is the reference point of the machine; the control stops with an alarm when it is not. The position is read as in any other move, under G90 or G91. Tool length and cutter radius compensation have to be off, because the control adds them to the position. Not while scaling or a mirror image is on.",
+      "description": "Moves at rapid to the position in the block and checks that it is the reference point of the machine; the control stops with an alarm when it is not. The position is read as in any other move, under G90 or G91. Cancel the tool length offset and cutter radius compensation first: the control adds them to the position, so it checks another place and stops with an alarm when that is not the reference point. Not while scaling or a mirror image is on.",
       "params": [
         { "address": "X", "label": "Position to check, in the program's coordinates", "position": "other" },
         { "address": "Y", "label": "Position to check, in the program's coordinates", "position": "other" },
@@ -1219,7 +1223,7 @@
       "sets": { "tcp": "off", "lengthComp": "off" },
       "review": "pending",
       "label": "Cancel tool length offset",
-      "description": "Drops the active tool length offset. It also ends tool centre point control (G43.4, G43.5): there the tool moves by its length in this block, so write the height of the spindle nose beside it (G49 Z). It is part of the usual safe-start block."
+      "description": "Drops the active tool length offset. It also ends tool centre point control (G43.4, G43.5): there the tool moves by its length in this block, so write the height of the spindle nose beside it (G49 Z). On a head that swivels the tool, the height counts at the centre of the head: add the distance from the spindle nose to it. It is part of the usual safe-start block."
     },
     {
       "code": "G45",
@@ -1659,12 +1663,12 @@
       "requires": ["P"],
       "review": "pending",
       "label": "Repeat a subprogram, turned",
-      "description": "Runs the subprogram P L times and turns the shape by the angle R from run to run, about the point in the block. That point is absolute, also under G91. The first run is not turned, every further run is turned by one more step. The subprogram starts with an absolute position and holds no plane change, no reference point return and no change of an offset. By option.",
+      "description": "Runs the subprogram P L times and turns the shape by the angle R from run to run, about the centre in the block. The centre lies in the plane in force (X and Y under G17, Z and X under G18) and is absolute, also under G91. The first run is not turned, every further run is turned by one more step. The subprogram starts with an absolute position and holds no plane change, no reference point return and no change of an offset. By option.",
       "params": [
         { "address": "P", "label": "Subprogram number", "required": true, "programNumber": "plain" },
         { "address": "L", "label": "How many times; once when left out", "min": 1, "unit": "count" },
-        { "address": "X", "label": "Centre of the rotation X" },
-        { "address": "Y", "label": "Centre of the rotation Y" },
+        { "address": "X", "label": "Centre of the rotation X, in a plane with X" },
+        { "address": "Y", "label": "Centre of the rotation Y, in a plane with Y" },
         { "address": "Z", "label": "Centre of the rotation Z, in a plane with Z" },
         { "address": "R", "label": "Angle from one run to the next; positive is counter-clockwise", "required": true, "unit": "angle" }
       ]
@@ -1677,7 +1681,7 @@
       "requires": ["P"],
       "review": "pending",
       "label": "Repeat a subprogram, shifted",
-      "description": "Runs the subprogram P L times and shifts the shape by I, J and K from run to run. The first run is not shifted, every further run is shifted by one more step. The subprogram starts with an absolute position and holds no plane change, no reference point return and no change of an offset. By option.",
+      "description": "Runs the subprogram P L times and shifts the shape from run to run, by I and J under G17, K and I under G18. The first run is not shifted, every further run is shifted by one more step. The subprogram starts with an absolute position and holds no plane change, no reference point return and no change of an offset. By option.",
       "params": [
         { "address": "P", "label": "Subprogram number", "required": true, "programNumber": "plain" },
         { "address": "L", "label": "How many times; once when left out", "min": 1, "unit": "count" },
@@ -4640,7 +4644,7 @@
       "id": "tool-tip-rotary",
       "label": "Tool centre point control (G43.4, G49)",
       "group": "Coordinates",
-      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls with this option. Before it, retract to the reference point and cancel the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no cycle, other work offset, G28, G41 or G42. From G49 on, Z is the spindle nose: the height beside it has to be at least the clear height plus the tool length, or the tool goes down at rapid.",
+      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls, an option. Before it, retract to the reference point and cancel the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no cycle, other work offset, G28, G41 or G42. From G49 on, Z is the spindle nose, or the centre of a swivelling head: too low a height beside it sends the tool down at rapid. The help of that field says how high.",
       "machineType": "mill",
       "review": "pending",
       "body": "{{N}}G0 G90 {{offset}} {{rot}}\n{{N}}X{{x}} Y{{y}}\n{{N}}G43.4 Z{{z}} H{{h}}\n{{N}}(5-AXIS MOVES, THEN RETRACT CLEAR OF THE PART)\n{{N}}G0 G90 Z{{z}}\n{{N}}{{rot}}\n{{N}}G0 G90 G49 Z{{off}}\n{{N}}G91 G28 Z0.\n{{N}}G90",
@@ -4650,7 +4654,7 @@
         { "id": "x", "label": "Start position X", "type": "number", "required": true, "min": -99999.999, "max": 99999.999, "default": "0", "decimals": "min1" },
         { "id": "y", "label": "Start position Y", "type": "number", "required": true, "min": -99999.999, "max": 99999.999, "default": "0", "decimals": "min1" },
         { "id": "z", "label": "Clear height (Z)", "type": "number", "help": "The rotary axes turn back to 0 at this height, so nothing may stand in the way.", "required": true, "min": -99999.999, "max": 99999.999, "default": "100", "decimals": "min1" },
-        { "id": "off", "label": "Height of the spindle nose at the end (Z)", "type": "number", "help": "At least the clear height plus the length of the tool. With a lower value the tool goes down by the difference, at rapid.", "required": true, "min": -99999.999, "max": 99999.999, "default": "400", "decimals": "min1" },
+        { "id": "off", "label": "Height of the spindle nose at the end (Z)", "type": "number", "help": "At least the clear height plus the length of the tool, with its holder. On a swivelling head add the distance from the spindle nose to the centre of the head, unless a machine setting moves that point (parameter 19665 bit 5). With a lower value the tool goes down by the difference, at rapid.", "required": true, "min": -99999.999, "max": 99999.999, "default": "400", "decimals": "min1" },
         { "id": "h", "label": "Length offset number (H)", "type": "integer", "required": true, "min": 1, "max": 999, "default": 1, "digits": 2 }
       ]
     },

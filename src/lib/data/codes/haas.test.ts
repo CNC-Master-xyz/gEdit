@@ -95,6 +95,12 @@ describe('the Haas file', () => {
     for (const code of ['M7', 'M29', 'M198', 'G54.1', 'G95']) expect(lookupCode(DBS.haas, code), code).not.toBeNull();
   });
 
+  it('G49 has its own text: nothing of the Fanuc spindle nose, and M30 ends the offset too (96-0107 p. 169)', () => {
+    expect(entry('G49')).toMatchObject({ group: 'lengthComp', sets: { tcp: 'off', lengthComp: 'off' } });
+    expect(entry('G49').description).toMatch(/M30/);
+    expect(entry('G49').description).not.toMatch(/spindle nose|swivel/);
+  });
+
   it('knows the address E', () => {
     expect(DBS.haas.addresses?.E?.description).toMatch(/hole bottom.*corner rounding/);
     expect(DBS.fanuc.addresses?.E).toBeUndefined();

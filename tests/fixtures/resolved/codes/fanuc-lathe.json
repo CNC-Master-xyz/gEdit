@@ -2154,6 +2154,91 @@
       "review": "pending"
     },
     {
+      "call": true,
+      "code": "G72.1",
+      "description": "Runs the subprogram P L times and turns the shape by the angle R from run to run, about the centre in the block. The centre lies in the plane in force (X and Y under G17, Z and X under G18) and is absolute, also under G91. The first run is not turned, every further run is turned by one more step. The subprogram starts with an absolute position and holds no plane change, no reference point return and no change of an offset. By option.",
+      "group": "nonmodal",
+      "label": "Repeat a subprogram, turned",
+      "params": [
+        {
+          "address": "P",
+          "label": "Subprogram number",
+          "programNumber": "plain",
+          "required": true
+        },
+        {
+          "address": "L",
+          "label": "How many times; once when left out",
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "X",
+          "label": "Centre of the rotation X, in a plane with X"
+        },
+        {
+          "address": "Y",
+          "label": "Centre of the rotation Y, in a plane with Y"
+        },
+        {
+          "address": "Z",
+          "label": "Centre of the rotation Z, in a plane with Z"
+        },
+        {
+          "address": "R",
+          "label": "Angle from one run to the next; positive is counter-clockwise",
+          "required": true,
+          "unit": "angle"
+        }
+      ],
+      "requires": [
+        "P"
+      ],
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G72.2",
+      "description": "Runs the subprogram P L times and shifts the shape from run to run, by I and J under G17, K and I under G18. The first run is not shifted, every further run is shifted by one more step. The subprogram starts with an absolute position and holds no plane change, no reference point return and no change of an offset. By option.",
+      "group": "nonmodal",
+      "label": "Repeat a subprogram, shifted",
+      "params": [
+        {
+          "address": "P",
+          "label": "Subprogram number",
+          "programNumber": "plain",
+          "required": true
+        },
+        {
+          "address": "L",
+          "label": "How many times; once when left out",
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "I",
+          "label": "Shift in X from one run to the next",
+          "unit": "length"
+        },
+        {
+          "address": "J",
+          "label": "Shift in Y from one run to the next",
+          "unit": "length"
+        },
+        {
+          "address": "K",
+          "label": "Shift in Z from one run to the next, in a plane with Z",
+          "unit": "length"
+        }
+      ],
+      "requires": [
+        "P"
+      ],
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
       "axisWords": "data",
       "blocks": 2,
       "code": "G73",
@@ -6124,7 +6209,7 @@
     },
     {
       "body": "{{N}}G0 G90 {{offset}} {{rot}}\n{{N}}X{{x}} Y{{y}}\n{{N}}G43.4 Z{{z}} H{{h}}\n{{N}}(5-AXIS MOVES, THEN RETRACT CLEAR OF THE PART)\n{{N}}G0 G90 Z{{z}}\n{{N}}{{rot}}\n{{N}}G0 G90 G49 Z{{off}}\n{{N}}G91 G28 Z0.\n{{N}}G90",
-      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls with this option. Before it, retract to the reference point and cancel the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no cycle, other work offset, G28, G41 or G42. From G49 on, Z is the spindle nose: the height beside it has to be at least the clear height plus the tool length, or the tool goes down at rapid.",
+      "description": "Keeps the tool tip on the path while two rotary axes move; put the 5-axis moves in place of the comment. For 30i and 31i controls, an option. Before it, retract to the reference point and cancel the length offset (G49), cutter compensation, cycles, rotation and tilted plane. Inside, no cycle, other work offset, G28, G41 or G42. From G49 on, Z is the spindle nose, or the centre of a swivelling head: too low a height beside it sends the tool down at rapid. The help of that field says how high.",
       "group": "Coordinates",
       "id": "tool-tip-rotary",
       "label": "Tool centre point control (G43.4, G49)",
@@ -6219,7 +6304,7 @@
         {
           "decimals": "min1",
           "default": "400",
-          "help": "At least the clear height plus the length of the tool. With a lower value the tool goes down by the difference, at rapid.",
+          "help": "At least the clear height plus the length of the tool, with its holder. On a swivelling head add the distance from the spindle nose to the centre of the head, unless a machine setting moves that point (parameter 19665 bit 5). With a lower value the tool goes down by the difference, at rapid.",
           "id": "off",
           "label": "Height of the spindle nose at the end (Z)",
           "max": 99999.999,

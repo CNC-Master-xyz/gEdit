@@ -705,8 +705,10 @@ Things to know before you use one of these:
   the moves between the first and the last line.
 - **`G49` behind tool centre point control moves the tool by its length.** The Fanuc template therefore
   writes the height of the spindle nose beside it (`G49 Z400.`): at least the clear height plus the length
-  of the tool. On a Mazak `G49` stands alone in its block, so the two templates *Tool tip point control*
-  go to a safe height first: at least one tool length above everything in the way.
+  of the tool with its holder. On a head that swivels the tool the height counts at the centre of the
+  head, so add the distance from the spindle nose to it. On a Mazak `G49` stands alone in its block, so the two templates *Tool tip point control*
+  go to a safe height first: at least one tool length above everything in the way. There the tool moves
+  along its own axis.
 - The Fanuc *Back boring* works upwards: `Z` is above `R`. The tool goes down through the hole moved
   aside by `Q`, so check first in which direction your machine moves it.
 - The Fanuc *Set a tool offset* writes over the value in the control. `L10` and `L11` are the length,

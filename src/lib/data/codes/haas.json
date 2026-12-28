@@ -479,6 +479,15 @@
       ]
     },
     {
+      "code": "G49",
+      "group": "lengthComp",
+      "modal": true,
+      "sets": { "tcp": "off", "lengthComp": "off" },
+      "review": "pending",
+      "label": "Cancel tool length offset",
+      "description": "Drops the active tool length offset. M30 at the end of the program drops it too. It also ends tool centre point control (G43.4, G43.5) on a control that has it. It is part of the usual safe-start block."
+    },
+    {
       "code": "G50",
       "group": "scaling",
       "axisWords": "data",

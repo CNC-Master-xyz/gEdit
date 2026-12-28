@@ -124,6 +124,9 @@ const LOWER_CASE: usize = 32;
 const CHARACTERS: usize = 33;
 const STOPS: usize = 34;
 
+/// How the finding on a condition that holds begins.
+const REFUSED_WHILE: &str = "the control refuses it while ";
+
 /// What a condition of `CodeEntry.conflicts` reads like in a finding.
 fn condition_text(name: &str) -> &str {
     match name {
@@ -2191,6 +2194,9 @@ struct Facts {
     cycle: Option<String>,
     axis_words: Option<String>,
     conflicts: Vec<String>,
+    /// The move ends at another place than the one written (`mayStopShort`: `G27`, `G45`): an offset
+    /// in force changes the position, it does not refuse the word.
+    ends_elsewhere: bool,
     /// The states that refuse single words of the code.
     word_conflicts: Vec<WordConflict>,
     /// The addresses of the parameters.
@@ -2276,6 +2282,7 @@ impl Facts {
                 .iter()
                 .filter_map(|c| c.as_str().filter(|c| !c.is_empty()).map(str::to_string))
                 .collect(),
+            ends_elsewhere: read.may_stop_short,
             word_conflicts: read.word_conflicts(),
             params: crate::code_entry::addressed_params_of(entry)
                 .filter_map(|param| upper_text(param.get("address")))
@@ -3796,7 +3803,9 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
         }
         // The code's own words: its parameters, and the axes where they are data (`axisWords`).
         let address = upper(address_of(t));
-        let axis_data = f.axis_words.as_deref() == Some("data") && run.axes.contains(&address);
+        // `G7.1 H20.`: a step of the axis (`addresses.incremental`) is a word of that axis.
+        let axis_data = f.axis_words.as_deref() == Some("data")
+            && (run.axes.contains(&address) || run.twins.contains(&address));
         if t.kind == Kind::Word
             && !modal::is_assignment(t)
             && (f.own.contains(&address) || axis_data)
@@ -4331,7 +4340,7 @@ fn conflict_in_force(run: &Run, own: &str, at: i64, conflicts: &[String]) -> Opt
             Some(detail) if !detail.is_empty() => detail,
             _ => condition_text(name).to_string(),
         };
-        return Some(format!("the control refuses it while {}", text));
+        return Some(format!("{}{}", REFUSED_WHILE, text));
     }
     None
 }
@@ -4400,7 +4409,17 @@ fn refused_words(run: &mut Run, block: &Block, moves: bool) {
                 None => String::new(),
                 Some(named) => written_offset(run, block, named)?,
             };
-            let reason = conflict_in_force(run, &f.code, *line, &row.conflicts)?;
+            let mut reason = conflict_in_force(run, &f.code, *line, &row.conflicts)?;
+            // `G27` under a length offset (B-64694EN p.145): no refusal, another place is checked.
+            if let Some(state) = reason
+                .strip_prefix(REFUSED_WHILE)
+                .filter(|_| f.ends_elsewhere)
+            {
+                reason = format!(
+                    "{}, and the control adds it to this position, so it goes to another place",
+                    state
+                );
+            }
             Some(format!(
                 "{} {}: {}{}",
                 f.code,

@@ -1415,7 +1415,7 @@
     },
     {
       "code": "G49",
-      "description": "Drops the active tool length offset. It also ends tool centre point control (G43.4, G43.5): there the tool moves by its length in this block, so write the height of the spindle nose beside it (G49 Z). It is part of the usual safe-start block.",
+      "description": "Drops the active tool length offset. M30 at the end of the program drops it too. It also ends tool centre point control (G43.4, G43.5) on a control that has it. It is part of the usual safe-start block.",
       "group": "lengthComp",
       "label": "Cancel tool length offset",
       "modal": true,

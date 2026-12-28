@@ -26,11 +26,11 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Control | Code entries | of them new | Cycles (with a form) | Templates before | Templates now |
 |---|---|---|---|---|---|
 | Fanuc machining centre | 204 | 45 | 15 (14) | 10 | 29 |
-| Haas milling | 285 | 148 | 34 (32) | 0 | 35 of its own |
+| Haas milling | 285 | 149 | 34 (32) | 0 | 35 of its own |
 | Mazak EIA/ISO milling | 225 | 126 | 22 (21) | 0 | 38 of its own |
 | Brother CNC-C00 milling | 325 | 276 | 43 (42) | 0 | 29 of its own |
-| Fanuc lathe, system A | 192 | 10 | 19 (17) | 8 | 25 |
-| Fanuc lathe, system B | 194 | 4 | 19 (17) | 2 of its own | 14 of its own |
+| Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
+| Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
 | Heidenhain Klartext | 164 | 11 | 45 (37) | 10 | 29 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (67) | 0 | 0 |
@@ -38,7 +38,7 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Okuma OSP lathe | 211 | 33 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 613 | 613 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **2181** | | **50** | **290** |
+| **Together** | | **2182** | | **50** | **290** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -172,8 +172,10 @@ block with one of them as an unknown code. Nothing in the code data says "an arc
 "an angle of the spindle", and with an entry Extents would leave out the bulge of the arc, and
 Translate and Mirror would take the angle without a word. The milling codes `G2.1`, `G3.1`, `G45` to
 `G48`, `G160` and `G161` are in neither list of lathe codes (B-64694EN-1 p.27-30, B-64484EN p.68-71)
-and are removed here. `G27`, `G60` and `G81.1` are lathe codes but stay unknown to the lathe: with the
-entry of the mill, Mirror for the counter spindle would leave their positions without a note.
+and are removed here. The figure copy `G72.1` and `G72.2` is there: only the G code lists of the
+lathe manuals leave it out (B-64484EN p.71, B-64484EN-1 p.417, B-64694EN-1 p.368). `G27`, `G60` and
+`G81.1` are lathe codes but stay unknown to the lathe: with the entry of the mill, Mirror for the
+counter spindle would leave their positions without a note.
 
 Waiting for a manual: whether a line with only a comment between two single passes (`G90`, `G94`)
 runs the pass once more. No page says so (B-64694EN-1 p.51-52 names blocks without a position), so the

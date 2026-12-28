@@ -102,8 +102,24 @@ describe('5h-06: a control that takes its set from Fanuc', () => {
     expect(seen).toBeGreaterThan(200);
   });
 
-  it('the lathes have no figure copy: neither list of lathe codes holds it (B-64694EN-1 p. 27-29, B-64484EN-1 p. 24-28)', () => {
-    for (const db of ['fanuc-lathe', 'fanuc-lathe-b', 'mazak-t']) for (const code of ['G72.1', 'G72.2']) expect(lookupCode(DBS[db], code), `${db} ${code}`).toBeNull();
+  // B-64484EN p. 71 lists both for systems A, B and C, as do the tables of P in the lathe manuals
+  // (B-64484EN-1 p. 417, B-64694EN-1 p. 368). The centre lies in the plane in force (B-64694EN p. 281).
+  // B-64484EN p. 790-791, p. 801: Z beside G49 is the control point, on a swivelling head the centre of the head.
+  it('G49 and its template say how high the spindle has to be on a swivelling head', () => {
+    const template = DBS.fanuc.templates?.find((t) => t.id === 'tool-tip-rotary');
+    const texts = [lookupCode(DBS.fanuc, 'G49')?.description, template?.description, template?.params?.find((p) => p.id === 'off')?.help];
+    for (const text of texts) expect(text).toMatch(/swivel/);
+    const vector = DBS.mazak.templates?.find((t) => t.id === 'tool-tip-vector');
+    expect(vector?.description).toMatch(/by its length along the tool axis/);
+  });
+
+  it('the lathes have the figure copy, with a centre in the plane in force; Mazak series T has none', () => {
+    for (const code of ['G72.1', 'G72.2']) {
+      for (const db of ['fanuc', 'fanuc-lathe', 'fanuc-lathe-b']) {
+        expect(lookupCode(DBS[db], code)?.description, `${db} ${code}`).toMatch(/under G17.*under G18/);
+      }
+      expect(lookupCode(DBS['mazak-t'], code), code).toBeNull();
+    }
   });
 
   it('the lathes take over no text that names G33 as their thread code: system A has G32', () => {

@@ -260,9 +260,9 @@ describe('a wait code after a macro call (T172)', () => {
 
   it('reads the macro-call codes from the database flag, not from a list of its own', () => {
     // 5h-06: the figure copy G72.1 and G72.2 calls a subprogram; the control ignores every word of the block
-    // that is not its own (B-64694EN p. 282), so an M in it is no wait. The lathe has neither.
+    // that is not its own (B-64694EN p. 282), so an M in it is no wait. The same holds on the lathe.
     expect(calls).toEqual(['G65', 'G72.1', 'G72.2']);
-    expect(macroCallCodes(latheCodes)).toEqual(['G65']);
+    expect(macroCallCodes(latheCodes)).toEqual(['G65', 'G72.1', 'G72.2']);
     // Okuma's G65 is a corner control, not a call: no flag, no call code. Merge seam (v12/wave): P4b flags
     // Okuma's CALL and MODIN (programs run with the words of their block), so those two are listed; being
     // keywords, not a letter and a number, they hide no wait word (the test below with `G65 M901`).
