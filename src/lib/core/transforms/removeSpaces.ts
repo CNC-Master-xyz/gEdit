@@ -16,6 +16,10 @@
 // listed in the results panel. On top of that only whitespace *between* two tokens of a
 // safe kind is even considered, so the decision never rests on the guard alone.
 //
+// The blank behind a word written with `=` stays in every dialect (`X=50 F0.3`, `X=V1 Z5`,
+// `X=[V1+2] Z5`, Okuma `H=1`, `SB=1200`). The guard does not see this one: the tokenizer reads
+// `X=50F0.3` as two words, but no manual says that the control does too.
+//
 // Whitespace inside one token is not this transform's: `X 50` is a single word token in a
 // packed dialect (the control reads the space as part of the word), and joining it would
 // be an edit inside a token, which no transform does.
@@ -34,7 +38,7 @@
 // blanks and packing `N30 XNOW=62` into `N30XNOW=62` writes a different block; on Okuma
 // (`'keepAroundLongAddresses'`) the blank before a word whose address has more than one
 // letter (`SB=1200`, `QA=1`) stays, as the manual always writes it, and so does the one
-// behind it, where the value of the assignment would otherwise run on into the next word.
+// behind it.
 
 import type { Located, Msg } from '$lib/app/types';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
@@ -68,6 +72,20 @@ function codeFingerprint(tokens: NcToken[]): string {
 /** A word whose address has more than one character (Okuma `SB=1200`). */
 function longAddress(token: NcToken): boolean {
   return token.kind === 'word' && (token.address?.length ?? 0) > 1;
+}
+
+/**
+ * Whether the value of a `=` stands directly in front of the blank `tokens[at]`: `X=50`, `X=V1`,
+ * `X=[V1+2]`. Blanks beside an operator belong to the value (`#1 = #2 + 5`).
+ */
+function behindAssignment(tokens: NcToken[], at: number): boolean {
+  for (let k = at - 1; k >= 0; k--) {
+    const { kind, text } = tokens[k];
+    if (kind === 'whitespace') {
+      if (tokens[k - 1]?.kind !== 'operator' && tokens[k + 1].kind !== 'operator') return false;
+    } else if (kind !== 'comment' && text.includes('=')) return true;
+  }
+  return false;
 }
 
 /** A half-open span of the line to drop. */
@@ -132,7 +150,8 @@ export const removeSpaces: TransformDef = {
             : CAN_JOIN_LEFT.has(before.kind) &&
               CAN_JOIN_RIGHT.has(after.kind) &&
               !(keepAfterNumber && before.kind === 'blockNumber') &&
-              !(keepLong && (longAddress(before) || longAddress(after)));
+              !(keepLong && (longAddress(before) || longAddress(after))) &&
+              !behindAssignment(tokens, k);
         if (joinable) cuts.push({ start: token.start, end: token.end });
       }
       if (cuts.length === 0) {

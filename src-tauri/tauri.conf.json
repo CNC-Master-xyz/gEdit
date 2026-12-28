@@ -49,6 +49,13 @@
         "name": "NC program",
         "description": "NC program",
         "role": "Editor"
+      },
+      {
+        "ext": ["i"],
+        "name": "NC program",
+        "description": "NC program",
+        "role": "Editor",
+        "rank": "Alternate"
       }
     ],
     "icon": [

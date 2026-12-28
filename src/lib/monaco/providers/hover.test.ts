@@ -183,3 +183,25 @@ describe("the hover's parameter table styles (T139)", () => {
     expect(parseFloat(lineHeight![1])).toBeLessThan(1.5); // Monaco's hover uses 1.5em
   });
 });
+
+// 5d-54: the ISO part of a Sinumerik program is not explained as Siemens code.
+describe('the hover in the ISO part of a Sinumerik program', () => {
+  const sinumerik: HoverView = { cp: compileProfile(profileOf('sinumerik-mill')), db: loadCodeDb(DBS['sinumerik']), docId: null };
+  const LINES = ['G17 G54', 'G291', 'N10 G81 X1. (G81 ; HOLE) Z-5.', 'G290', 'CYCLE81(10,0,2,-5)', 'M30'];
+  const at = (lines: string[], lineNumber: number, column: number) => {
+    const model = { ...fakeModel(lines), getVersionId: () => 1, getLinesContent: () => lines } as MonacoApi.editor.ITextModel;
+    return hoverInfoAtPosition(model, { lineNumber, column }, sinumerik);
+  };
+
+  it('says in one sentence that the line is not explained, and why', () => {
+    expect(at(LINES, 3, 5)).toEqual({ markdown: 'This line is in the ISO part behind G291 in line 2\\. gEdit does not explain it\\.', start: 4, end: 7 });
+    expect(at(LINES, 3, 27)?.markdown).toContain('ISO part');
+    // The comment, the switches and the Siemens part are as they were.
+    expect(at(LINES, 3, 15)).toBeNull();
+    for (const [line, column] of [[2, 2], [4, 2], [5, 2]]) expect(at(LINES, line, column)?.markdown, `line ${line}`).not.toContain('gEdit does not explain');
+  });
+
+  it('names the G290 below a part at the start of the program', () => {
+    expect(at(['G0 X1. (START)', 'G290', 'M30'], 1, 2)?.markdown).toContain('above G290 in line 2');
+  });
+});

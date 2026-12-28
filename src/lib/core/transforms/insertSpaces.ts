@@ -28,7 +28,9 @@
 //
 // **A block with text gEdit does not read** (`syntax.keepUnreadBlocks`, Heidenhain DIN/ISO): a file
 // name without quotes in it would be torn apart letter by letter, and a control reads another name
-// then. The block is kept and listed.
+// then. The block is kept and listed. Where the block begins with letters gEdit does not know
+// (`syntax.blockStartWords`), its words are `unknown` tokens, and two pieces that touch are the place
+// where a space would have gone: that block is listed the same way (`N20ABC S500T5`, 5d-31).
 //
 // **A dialect that already separates its words inserts nothing at all.** The guard above
 // cannot catch that case, because the extra space is *legal* — the line reads back with
@@ -123,6 +125,9 @@ export const insertSpaces: TransformDef = {
     }
 
     const keepUnread = keepsUnreadBlocks(ctx.cp);
+    const leavesWords = Array.isArray(ctx.cp.profile.syntax.blockStartWords);
+    // An `unknown` token is asked about as a word, for the list only: nothing is inserted there.
+    const asWord = (token: NcToken): NcToken => (keepUnread && leavesWords && token.kind === 'unknown' ? { ...token, kind: 'word' } : token);
     const out: string[] = new Array<string>(lines.length);
     const skipped: Located[] = [];
     // The state `lines[0]` begins in: a selection that starts inside a Klartext `~`
@@ -138,12 +143,14 @@ export const insertSpaces: TransformDef = {
       const tokens = result.tokens;
 
       const offsets: number[] = [];
+      let unreadPlace = false;
       for (let k = 1; k < tokens.length; k++) {
         const before = tokens[k - 1];
         const after = tokens[k];
         if (before.end === after.start && allowed(before, after, ctx.cp)) offsets.push(after.start);
+        else if (before.end === after.start && allowed(asWord(before), asWord(after), ctx.cp)) unreadPlace = true;
       }
-      if (offsets.length === 0) {
+      if (offsets.length === 0 && !unreadPlace) {
         out[i] = line;
         continue;
       }

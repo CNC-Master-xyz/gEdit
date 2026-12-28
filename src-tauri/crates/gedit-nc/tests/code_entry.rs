@@ -318,6 +318,36 @@ fn the_own_spindle_of_a_cycle_is_one_of_two_words() {
     }
 }
 
+#[test]
+fn a_word_conflict_needs_its_words_and_its_states() {
+    let rows = |value: &str| CodeEntry::read(&with("wordConflicts", value)).word_conflicts();
+    let read = rows(
+        r#"[{"words": [",c", ",R"], "conflicts": ["frame:scaling"]},
+            {"words": ["L"], "values": ["2"], "conflicts": ["!code:G17", "tcp"],
+             "offsetInUse": {"word": "p", "codes": ["G54", "G55"]}}]"#,
+    );
+    assert_eq!(read.len(), 2);
+    assert_eq!(read[0].words, [",C", ",R"]);
+    assert_eq!(read[0].conflicts, ["frame:scaling"]);
+    assert!(read[0].values.is_empty() && read[0].offset_in_use.is_none());
+    assert_eq!(read[1].values, ["2"]);
+    assert_eq!(read[1].conflicts, ["!code:G17", "tcp"]);
+    let in_use = read[1].offset_in_use.as_ref().expect("the offset in use");
+    assert_eq!((in_use.word.as_str(), in_use.codes.len()), ("P", 2));
+    for odd in [
+        "null",
+        "{}",
+        "\"L\"",
+        "[]",
+        "[1]",
+        r#"[{"words": ["L"]}]"#,
+        r#"[{"conflicts": ["tcp"]}]"#,
+        r#"[{"words": ["L"], "conflicts": ["tcp"], "offsetInUse": {}}]"#,
+    ] {
+        assert!(rows(odd).is_empty(), "{odd}");
+    }
+}
+
 /// Python's falsy values, then truthy ones of every type.
 const FALSY: [&str; 7] = ["null", "false", "0", "0.0", "\"\"", "[]", "{}"];
 const TRUTHY: [&str; 7] = ["true", "1", "-1", "0.5", "\"no\"", "[0]", "{\"a\": null}"];
@@ -693,6 +723,7 @@ const MARKS: [&str; 22] = [
     "tappingElsewhere",
     "ownSpindle",
     "actsAtDefinition",
+    "wordConflicts",
     "builderDatum",
     "measuredPoint",
     "expand",
@@ -701,11 +732,12 @@ const MARKS: [&str; 22] = [
 
 /// Reads of a mark name that are no read of a code entry: `(file, the text up to the name)`.
 /// The profile has a `modal` section of its own.
-const OTHER_READS: [(&str, &str); 4] = [
+const OTHER_READS: [(&str, &str); 5] = [
     ("block.rs", r#"cp.profile.get("modal""#),
     ("machine.rs", r#"= profile.get("modal""#),
     ("machine.rs", r#"choice.get("overlay").get("modal""#),
     ("modal.rs", r#"self.profile.get("modal""#),
+    ("run.rs", r#"|profile: &Json| profile.get("modal""#),
 ];
 
 /// The modules that read an entry a caller lends them (`CodeEntry::read`, `Sets::of`,

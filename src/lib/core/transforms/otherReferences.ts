@@ -43,22 +43,30 @@
 //  - Rewrite only what is provable, as in-file (§6.6 rule 10, the M6 rule): only `update`
 //    rows carry a `newText`, and only they are ever written. A value that is no plain
 //    block number (`P#1`) is not listed: it named no block before the run either.
+//  - 5c-21: a program without a name in A can still be the one caller of a program of B. Where A
+//    has only one such program, its blocks are the ones the return names; `program` is `''` then.
+//  - 5c-21: a program two open documents hold (or A holds twice) is listed as `twice` where the
+//    run touched the block in A: which of the two the control runs cannot be told.
+//  - 5c-21: where every call that proves the caller is an external one (`M198`), the reference says
+//    so (`external`): its `P` may be the number of a file.
 
 import { noMachine } from '$lib/core/machines/effective';
 import { blockKeyOf, scanProgram } from './references';
-import { indexPrograms, interruptMayStart, localReturnOf } from './programs';
+import { externalCallRow, indexPrograms, interruptMayStart, localReturnOf } from './programs';
 import type { CodeDb } from '$lib/core/codes/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import type { BlockKey, ProgramScan, ReferenceWord } from './references';
-import type { ProgramIndex, ProgramKey, RenumberedProgram, RenumberOutcome } from './programs';
+import type { ProgramIndex, ProgramKey, RenumberedBlocks, RenumberedProgram, RenumberOutcome } from './programs';
 import type { TransformContext } from './types';
 
 /**
  * What a listed reference is, and whether "Update" may write it. Only `update` is written.
  * `kept` is P4.20a's addition (§7 row): the block got a new number, but the reference is
- * one the profile never rewrites (or cannot be told on its line).
+ * one the profile never rewrites (or cannot be told on its line). `twice` (5c-21): a program is held
+ * twice among the open documents, `OtherReference.program`: the one the value points into, or the
+ * one the return stands in.
  */
-export type OtherReferenceKind = 'update' | 'gone' | 'duplicate' | 'lands' | 'callers' | 'kept';
+export type OtherReferenceKind = 'update' | 'gone' | 'duplicate' | 'lands' | 'callers' | 'kept' | 'twice';
 
 /** One listed reference in another document. */
 export interface OtherReference {
@@ -72,8 +80,10 @@ export interface OtherReference {
   /** What `update` writes in place of `text`, written the way the old value was; null otherwise. */
   newText: string | null;
   kind: OtherReferenceKind;
-  /** The program of the renumbered document the value points into, by its name (`'1000'`). */
+  /** The program of the renumbered document the value points into, by its name (`'1000'`); `''` for one without a name. */
   program: string;
+  /** 5c-21: the caller is known from an external call only (`M198 P2000`), whose number may be one of a file. */
+  external?: true;
 }
 
 /** One other open document, as this module reads it. */
@@ -109,6 +119,10 @@ export interface RenumberedSource {
   interrupted?: ReadonlySet<ProgramKey>;
   /** P4d review NC-2: true when an interrupt of the renumbered document names no program this run can read (`M96 P#1`). */
   interruptsUnknown?: boolean;
+  /** 5c-21: how many programs of the renumbered document have no name. Optional for a hand-made source. */
+  nameless?: number;
+  /** 5c-21: the programs the renumbered document calls with an external call (`M198`) and no other one. */
+  external?: ReadonlySet<ProgramKey>;
 }
 
 const NO_CODES: CodeDb = { dialect: 'none', version: 1, addresses: {}, codes: [] };
@@ -141,6 +155,8 @@ export function renumberedSourceOf(lines: readonly string[], cp: CompiledProfile
     callsUnknown: index.unknownCallers.length > 0,
     interrupted: new Set(index.interrupted.keys()),
     interruptsUnknown: index.unknownInterrupts.length > 0,
+    nameless: index.programs.filter((program) => program.key === null).length,
+    external: new Set([...index.callers.keys()].filter((key) => externalCallRow(index, key) !== null)),
   };
 }
 
@@ -167,13 +183,32 @@ function renumberedProgram(outcome: RenumberOutcome, key: ProgramKey): Renumbere
   return found;
 }
 
+/**
+ * 5c-21: what the run did to the program that calls (`caller`: its key, or null for one without a
+ * name), or null where it is not one program or the run did not touch it.
+ */
+function callerProgram(source: RenumberedSource, caller: ProgramKey | null): (RenumberedBlocks & { name: string }) | null {
+  if (caller !== null) return heldInSource(source, caller) === 1 ? renumberedProgram(source.outcome, caller) : null;
+  const nameless = source.outcome.nameless ?? [];
+  return source.nameless === 1 && nameless.length === 1 ? { name: '', ...nameless[0] } : null;
+}
+
+/** 5c-21: a program of the renumbered document named `key` in which the run touched `block`, or null. */
+function touchedProgram(outcome: RenumberOutcome, key: ProgramKey | null, block: BlockKey): (RenumberedBlocks & { name: string }) | null {
+  if (key === null) {
+    const nameless = outcome.nameless?.find((program) => touches(program, block));
+    return nameless === undefined ? null : { name: '', ...nameless };
+  }
+  return outcome.programs.find((program) => program.key === key && touches(program, block)) ?? null;
+}
+
 /** How many programs of the renumbered document carry `key`. */
 function heldInSource(source: RenumberedSource, key: ProgramKey): number {
   return source.held.get(key) ?? 0;
 }
 
 /** True when the run touched what `key` names in `program`. */
-function touches(program: RenumberedProgram, key: BlockKey): boolean {
+function touches(program: RenumberedBlocks, key: BlockKey): boolean {
   return program.changed.has(key) || program.created.has(key) || program.duplicated.has(key);
 }
 
@@ -195,7 +230,7 @@ function writtenLike(word: ReferenceWord, digits: string, byText: boolean): stri
  * it would be an `update`.
  */
 function classify(
-  program: RenumberedProgram,
+  program: RenumberedBlocks,
   word: ReferenceWord,
   key: BlockKey,
   byText: boolean,
@@ -236,7 +271,7 @@ function decide(
   if (key === null) return null;
   const rewritable = word.rewrite && !word.ambiguous;
   const row1 = scan.firstLine + row;
-  const listed = (program: RenumberedProgram, found: { kind: OtherReferenceKind; newText: string | null }): OtherReference => ({
+  const listed = (program: { name: string }, found: { kind: OtherReferenceKind; newText: string | null }): OtherReference => ({
     line: row1,
     start: word.start,
     end: word.end,
@@ -253,8 +288,13 @@ function decide(
     if (call === undefined || call.local === true || call.external === true || call.key === null) return null;
     // B holds the program itself: the reference is B's own business (the in-file rules).
     if ((index.byKey.get(call.key)?.length ?? 0) > 0) return null;
-    // A holds it once and no other open document holds it: only then is it A's program.
-    if (heldInSource(source, call.key) !== 1 || heldElsewhere(readings, reading, call.key) > 0) return null;
+    // A holds it once and no other open document holds it: only then is it A's program. Held twice
+    // and touched in A, it is listed: which one the control runs cannot be told (5c-21).
+    if (heldInSource(source, call.key) === 0) return null;
+    if (heldInSource(source, call.key) > 1 || heldElsewhere(readings, reading, call.key) > 0) {
+      const touched = touchedProgram(source.outcome, call.key, key);
+      return touched === null ? null : listed(touched, { kind: 'twice', newText: null });
+    }
     const program = renumberedProgram(source.outcome, call.key);
     if (program === null) return null;
     const found = classify(program, word, key, byText, rewritable);
@@ -296,21 +336,32 @@ function decide(
 
   if (known === 1 && !possible && !twice) {
     const caller = inSource[0];
-    // A caller without a name is not in `renumbered` (rule 11): what the run did to it is not known here.
-    if (caller === null || heldInSource(source, caller) !== 1) return null;
-    const program = renumberedProgram(source.outcome, caller);
-    if (program === null) return null;
+    const program = callerProgram(source, caller);
+    if (program === null) {
+      // A holds two programs of that name (or two without one), and the run touched the block (5c-21).
+      const several = caller === null ? (source.nameless ?? 0) > 1 : heldInSource(source, caller) > 1;
+      const touched = several ? touchedProgram(source.outcome, caller, key) : null;
+      return touched === null ? null : listed(touched, { kind: 'twice', newText: null });
+    }
     const found = classify(program, word, key, byText, rewritable);
-    return found === null ? null : listed(program, found);
+    if (found === null) return null;
+    return source.external?.has(own) === true ? { ...listed(program, found), external: true } : listed(program, found);
   }
 
   // Several possible callers: listed when the value's block was touched in one of A's.
   for (const caller of inSource) {
-    if (caller === null) continue;
-    const program = renumberedProgram(source.outcome, caller);
-    if (program !== null && touches(program, key)) return listed(program, { kind: 'callers', newText: null });
+    const program = touchedProgram(source.outcome, caller, key);
+    if (program === null) continue;
+    // One caller, and only the program it calls is there twice: that is the one the row names.
+    if (known === 1 && !possible) return listed({ name: index.programs[scan.segmentOf[row]]?.name ?? '' }, { kind: 'twice', newText: null });
+    return listed(program, { kind: 'callers', newText: null });
   }
   return null;
+}
+
+/** True when the run changed a block number of any program, one without a name included. */
+export function touchedAny(outcome: RenumberOutcome): boolean {
+  return outcome.programs.length > 0 || (outcome.nameless?.length ?? 0) > 0;
 }
 
 /**
@@ -320,7 +371,7 @@ function decide(
  */
 export function findOtherReferences(source: RenumberedSource, others: readonly OtherDocument[]): OtherReference[][] {
   const result: OtherReference[][] = others.map(() => []);
-  if (source.outcome.programs.length === 0 || !namesOtherPrograms(source.cp)) return result;
+  if (!touchedAny(source.outcome) || !namesOtherPrograms(source.cp)) return result;
   const profileId = source.cp.profile.id;
   const readings: (Reading | null)[] = others.map((doc) => {
     if (doc.cp.profile.id !== profileId) return null;

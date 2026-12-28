@@ -185,7 +185,9 @@ jobs:
         run: python -m unittest tests.python.test_demo_scripts
 
   rust:
-    name: ${{ matrix.os == 'macos-15' && !inputs.skip-bundles && 'Rust and debug bundle' || 'Rust' }} (${{ matrix.os }})
+    # The macOS leg builds the debug bundle too; its step names say so. A longer name made of an
+    # expression would be printed as written whenever the job is skipped.
+    name: Rust (${{ matrix.os }})
     needs: changes
     # `!cancelled()` and `!= 'false'`: when `changes` fails or says nothing, this job runs.
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}

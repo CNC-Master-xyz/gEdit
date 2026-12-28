@@ -15,6 +15,10 @@
 //   looked for in the first `HEADER_LINES` non-empty lines, where a control writes it.
 //   A program whose header is certain for its own dialect is never refused for a marker
 //   further down: the header is the statement, a stray line is a stray line.
+//   The tape start of the older Sinumerik controls, `%MPF100` or `%SPF234`, is one too (SINUMERIK
+//   810M programming guide GA3, 2003, p. 15; 810/840 programming guide 401, pp. 22-24, which
+//   writes `% MPF 1234`). `%MPF100 G71` would otherwise read as the first line of a Heidenhain
+//   DIN/ISO program named `MPF100`; that one ends with the star of its block (`%MPF100 G71 *`).
 // - A **marker** is a line only another dialect writes (a Siemens call with arguments,
 //   an Okuma sequence name, a Fanuc lathe cycle with `P`/`Q`). It counts in the first
 //   `GUARD_LINES` non-empty lines, and one is enough, because one is enough to be wrecked.
@@ -91,6 +95,8 @@ interface Evidence {
   re: RegExp;
   /** Grammars on which the same text is valid too, so it contradicts nothing there. */
   spares?: readonly Grammar[];
+  /** Evidence against these grammars alone: elsewhere the same text proves nothing. */
+  only?: readonly Grammar[];
 }
 
 const KLARTEXT = { grammar: 'klartext', likely: 'heidenhain-klartext', dialect: 'Heidenhain' } as const;
@@ -121,10 +127,12 @@ const EVIDENCE: readonly Evidence[] = [
   // Headers.
   { ...KLARTEXT, kind: 'header', re: /^\d+[ \t]+BEGIN[ \t]+PGM[ \t]+\S+[ \t]+(?:MM|INCH)(?![A-Z0-9_])/i },
   // `%NAME G71 *`: the program name and the unit in one line. No other dialect writes it; a
-  // Siemens `%_N_` name is left out all the same.
-  { ...HEIDENHAIN_ISO, kind: 'header', re: /^%[ \t]*(?!_N_)[^\s;*(%]+[ \t]+G7[01](?!\d)(?:[ \t]*G50)?[ \t]*\*?[ \t]*(?:;.*)?$/i },
+  // Siemens `%_N_` name is left out all the same, and so is `%MPF100` without the star.
+  { ...HEIDENHAIN_ISO, kind: 'header', re: /^%[ \t]*(?!_N_)(?!(?:MPF|SPF)\d+[ \t][^*]*$)[^\s;*(%]+[ \t]+G7[01](?!\d)(?:[ \t]*G50)?[ \t]*\*?[ \t]*(?:;.*)?$/i },
   { ...SINUMERIK, kind: 'header', re: /^%_N_\w+_(?:MPF|SPF)(?![A-Z0-9])/i },
   { ...SINUMERIK, kind: 'header', re: /^;\$PATH=/i },
+  // (a Fagor program may name itself the same way)
+  { ...SINUMERIK, kind: 'header', re: /^%[ \t]*(?:MPF|SPF)[ \t]*\d+(?![A-Z0-9_])[^*]*$/i, spares: ['fagor'] },
   { ...OKUMA, kind: 'header', re: /^\$[\w-]+\.(?:MIN|SUB|SSB|SDF)%/i },
   // A Fanuc tape starts with its program number; Okuma writes the same line. The older
   // `:1234` form stands alone on its line (a comment may follow): `:20 G1 X10` is a
@@ -211,6 +219,22 @@ const EVIDENCE: readonly Evidence[] = [
     spares: ['fagor'],
   },
   { ...FANUC, kind: 'marker', re: /^[^(;]*(?<![A-Z0-9_$])#\d+[ \t]*=/i },
+  // A short Fanuc piece, without its program number, read with the Heidenhain DIN/ISO dialect. Each
+  // of these a TNC cannot write (TNC 640 DIN/ISO programming guide, 2019, overview of the G codes,
+  // pp. 587-589): no G code has a point (`G54.1`); `M98` completes an open contour and takes no
+  // program `P` of three digits or more (`P01` is a word of a `D` function); `G43` and `G44` correct
+  // the radius on a `G07` move, where no `H` (the polar angle) stands without a polar `G` code; `G28`
+  // is the mirror image and names axes without a value.
+  { ...FANUC, kind: 'marker', re: /^[^(;"]*(?<![A-Z])G54\.1[ \t]*P\d/i, only: ['heidenhain-iso'] },
+  { ...FANUC, kind: 'marker', re: /^[^(;"]*(?<![A-Z])M0*98[ \t]*P\d{3,}/i, only: ['heidenhain-iso'] },
+  {
+    ...FANUC,
+    kind: 'marker',
+    re: /^(?![^(;"]*(?<![A-Z])G1[0-356](?!\d))(?=[^(;"]*(?<![A-Z])H\d+(?![\d.,]))[^(;"]*(?<![A-Z])G0*4[34](?:\.[45])?(?![\d.])/i,
+    only: ['heidenhain-iso'],
+  },
+  { ...FANUC, kind: 'marker', re: /^[^(;"]*(?<![A-Z])G0*28[ \t]*[XYZ][ \t]*[-+]?\.?\d/i, only: ['heidenhain-iso'] },
+  { ...FANUC_LATHE, kind: 'marker', re: /^[^(;"]*(?<![A-Z])G0*28[ \t]*[UW][ \t]*[-+]?\.?\d/i, only: ['heidenhain-iso'] },
   // Fagor (D7.7): exactly the `detect.content` rules of `fagor-8065.json`. A flow word (`$IF`), a
   // statement (`#MSG`), a local subroutine (`%L NAME`), a system variable (`V.A.ORGT[1].X`), an origin or
   // a radius written with `=`, and an M function for one spindle (`M3.S1`).
@@ -343,6 +367,7 @@ function likelyProfileOf(evidence: Evidence, lines: readonly string[]): string {
 
 /** Whether `evidence` says the text is not written in `grammar`. */
 function contradicts(evidence: Evidence, grammar: Grammar): boolean {
+  if (evidence.only !== undefined && !evidence.only.includes(grammar)) return false;
   return evidence.grammar !== grammar && !(evidence.spares ?? []).includes(grammar);
 }
 

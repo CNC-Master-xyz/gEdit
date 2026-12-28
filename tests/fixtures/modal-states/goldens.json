@@ -1791,7 +1791,7 @@
 {},
 {}
 ]},
-"modal/sinumerik-mill/five-axis.json":{"effective": "effective/sinumerik-mill/k-c1501e41.json", "codes": "sinumerik-mill", "lines": 42, "states": [
+"modal/sinumerik-mill/five-axis.json":{"effective": "effective/sinumerik-mill/k-9513f2ab.json", "codes": "sinumerik-mill", "lines": 42, "states": [
 {"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17"}, "feedUnit": "per-minute", "speedUnit": "rpm", "distance": "absolute", "plane": "XY", "units": "=mm", "diameter": "=off", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1835,7 +1835,7 @@
 {},
 {}
 ]},
-"modal/sinumerik-mill/mcall.json":{"effective": "effective/sinumerik-mill/k-c1501e41.json", "codes": "sinumerik-mill", "lines": 58, "states": [
+"modal/sinumerik-mill/mcall.json":{"effective": "effective/sinumerik-mill/k-9513f2ab.json", "codes": "sinumerik-mill", "lines": 58, "states": [
 {"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17"}, "feedUnit": "per-minute", "speedUnit": "rpm", "distance": "absolute", "plane": "XY", "units": "=mm", "diameter": "=off", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1895,7 +1895,7 @@
 {"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
 {}
 ]},
-"modal/sinumerik-mill/tool-variable.json":{"effective": "effective/sinumerik-mill/k-c1501e41.json", "codes": "sinumerik-mill", "lines": 16, "states": [
+"modal/sinumerik-mill/tool-variable.json":{"effective": "effective/sinumerik-mill/k-9513f2ab.json", "codes": "sinumerik-mill", "lines": 16, "states": [
 {"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17"}, "feedUnit": "per-minute", "speedUnit": "rpm", "distance": "absolute", "plane": "XY", "units": "=mm", "diameter": "=off", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {"groups": {"distance": "G90", "feedmode": "=G94", "plane": "=G17", "units": "G71"}, "units": "mm"},
 {"groups": {"distance": "G90", "feedmode": "=G94", "plane": "G17", "units": "G71", "offset": "G54"}},
@@ -1913,7 +1913,7 @@
 {},
 {}
 ]},
-"modal/sinumerik/diameter-off-machine.json":{"effective": "effective/sinumerik/k-4023d9cb.json", "codes": "sinumerik", "lines": 28, "states": [
+"modal/sinumerik/diameter-off-machine.json":{"effective": "effective/sinumerik/k-f5acccb6.json", "codes": "sinumerik", "lines": 28, "states": [
 {"groups": {"distance": "=G90", "feedmode": "=G95", "plane": "=G18"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=off@machine", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1943,7 +1943,7 @@
 {},
 {}
 ]},
-"modal/sinumerik/diameter.json":{"effective": "effective/sinumerik/k-c9d9587a.json", "codes": "sinumerik", "lines": 28, "states": [
+"modal/sinumerik/diameter.json":{"effective": "effective/sinumerik/k-dea000f8.json", "codes": "sinumerik", "lines": 28, "states": [
 {"groups": {"distance": "=G90", "feedmode": "=G95", "plane": "=G18"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1973,7 +1973,7 @@
 {},
 {}
 ]},
-"modal/sinumerik/drill.json":{"effective": "effective/sinumerik/k-c9d9587a.json", "codes": "sinumerik", "lines": 49, "states": [
+"modal/sinumerik/drill.json":{"effective": "effective/sinumerik/k-dea000f8.json", "codes": "sinumerik", "lines": 49, "states": [
 {"groups": {"distance": "=G90", "feedmode": "=G95", "plane": "=G18"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -2024,7 +2024,7 @@
 {},
 {}
 ]},
-"modal/sinumerik/packed.json":{"effective": "effective/sinumerik/k-c9d9587a.json", "codes": "sinumerik", "lines": 35, "states": [
+"modal/sinumerik/packed.json":{"effective": "effective/sinumerik/k-dea000f8.json", "codes": "sinumerik", "lines": 35, "states": [
 {"groups": {"distance": "=G90", "feedmode": "=G95", "plane": "=G18"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {"groups": {"distance": "G90", "feedmode": "G95", "plane": "G18", "diametermode": "DIAMON"}, "diameter": "on"},
@@ -2061,7 +2061,7 @@
 {},
 {}
 ]},
-"modal/sinumerik/shaft.json":{"effective": "effective/sinumerik/k-c9d9587a.json", "codes": "sinumerik", "lines": 50, "states": [
+"modal/sinumerik/shaft.json":{"effective": "effective/sinumerik/k-dea000f8.json", "codes": "sinumerik", "lines": 50, "states": [
 {"groups": {"distance": "=G90", "feedmode": "=G95", "plane": "=G18"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -2113,7 +2113,7 @@
 {},
 {}
 ]},
-"modal/sinumerik/tool-variable.json":{"effective": "effective/sinumerik/k-c9d9587a.json", "codes": "sinumerik", "lines": 8, "states": [
+"modal/sinumerik/tool-variable.json":{"effective": "effective/sinumerik/k-dea000f8.json", "codes": "sinumerik", "lines": 8, "states": [
 {"groups": {"distance": "=G90", "feedmode": "=G95", "plane": "=G18"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {"tool": "1", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}},
 {"groups": {"distance": "=G90", "feedmode": "G96", "plane": "=G18", "spindle": "M4"}, "speedUnit": "surface", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "speed": {"valueText": "200", "line": 3, "variable": false}},

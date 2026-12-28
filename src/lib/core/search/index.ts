@@ -11,8 +11,9 @@
 //    changing what the pattern sees.
 //
 // `findInLines` and `replaceInLines` share one scanner, so a replace changes exactly what a
-// find lists. The one difference is on purpose: a find on the program-number address also
-// lists the calls that name the program, and a replace never touches them (§7.16 #136).
+// find lists. The one difference is on purpose: a find on the program-number address, or on a
+// program name (`%NAME`), also lists the calls that name the program, and a replace never
+// touches them (§7.16 #136).
 
 import { lookupCode } from '$lib/core/codes/lookup';
 import type { CodeDb } from '$lib/core/codes/types';
@@ -32,6 +33,12 @@ const BARE_WORD = /^(,?[A-Za-z]+)\s*([+-]?(?:\d+\.?\d*|\.\d+))?$/;
 /** An address (an assignment identifier may end in digits: `S1`), an operator, a value: `S1=`, `SB=500`, `S>12000`. */
 const OPERATOR_WORD = /^(,?[A-Za-z]+\d*)\s*(!=|<=|>=|=|<|>)\s*([+-]?(?:\d+\.?\d*|\.\d+))?$/;
 
+/** An address that ends in digits and its value, with a blank or the sign between them: `P02 -10`. */
+const SPACED_WORD = /^([A-Za-z]+\d+)(?:\s+|(?=[+-]))([+-]?(?:\d+\.?\d*|\.\d+))$/;
+
+/** A label call written as label and count: `4,3`. */
+const LABEL_AND_COUNT = /^(\d+)\s*,\s*\d+$/;
+
 /** The longest program number: `M98 P52000` is a count of 5 in front of the number 2000. */
 const PACKED_NUMBER_DIGITS = 4;
 
@@ -42,10 +49,12 @@ export function parseQuery(input: string, cp: CompiledProfile, o: SearchFlags): 
 
   if (o.wholeAddress) {
     const caseSensitive = cp.profile.syntax?.caseSensitive === true;
+    const name = programNameQuery(text, cp);
+    if (name !== null) return name;
     const withOperator = OPERATOR_WORD.exec(text);
     const bare = withOperator === null ? BARE_WORD.exec(text) : null;
     const found = withOperator ?? bare;
-    if (found === null) return { error: { key: 'search.errorWord', params: { query: text } } };
+    if (found === null) return spacedWord(text, cp) ?? { error: { key: 'search.errorWord', params: { query: text } } };
     const address = caseSensitive ? found[1] : found[1].toUpperCase();
     const op = withOperator === null ? undefined : (withOperator[2] as WordOp);
     const value = withOperator === null ? bare?.[2] : withOperator[3];
@@ -64,6 +73,81 @@ export function parseQuery(input: string, cp: CompiledProfile, o: SearchFlags): 
     }
   }
   return { kind: 'text', text, regex: o.regex, caseSensitive: o.caseSensitive, inComments: o.inComments };
+}
+
+// ---------------------------------------------------------------------------
+// Queries the tokens of a dialect decide
+// ---------------------------------------------------------------------------
+
+/** The tokens of a piece of text, without the blanks. */
+function tokensOf(text: string, cp: CompiledProfile): NcToken[] {
+  return tokenizeLine(text, cp).tokens.filter((token) => token.kind !== 'whitespace');
+}
+
+/** The match of the first rule of the profile that reads `code` as a subprogram call. */
+function callMatch(cp: CompiledProfile, code: string): RegExpExecArray | null {
+  for (const rule of cp.re.outline) {
+    if (rule.kind !== 'subprogram-call') continue;
+    const match = rule.re.exec(code);
+    if (match !== null) return match;
+  }
+  return null;
+}
+
+/**
+ * `%NAME`: a program name, where the profile reads the whole query as one name and as a call of
+ * that program. Null elsewhere: on a dialect where `%NAME` is only the head of a program, or no
+ * name at all, the query stays what it was.
+ */
+function programNameQuery(text: string, cp: CompiledProfile): SearchQuery | null {
+  if (!text.startsWith('%') || text.startsWith('%:')) return null;
+  const tokens = tokensOf(text, cp);
+  if (tokens.length !== 1 || tokens[0].kind !== 'programMarker' || tokens[0].text !== text) return null;
+  return callMatch(cp, text) === null ? null : { kind: 'name', name: text.slice(1).trim() };
+}
+
+/** `P02 -10`: one word, where the profile lists the address as a long one and reads it so. */
+function spacedWord(text: string, cp: CompiledProfile): SearchQuery | null {
+  const found = SPACED_WORD.exec(text);
+  if (found === null) return null;
+  const address = found[1].toUpperCase();
+  if (!(cp.profile.syntax?.longAddresses ?? []).some((long) => long.toUpperCase() === address)) return null;
+  const tokens = tokensOf(text, cp);
+  if (tokens.length !== 1 || tokens[0].kind !== 'word' || tokens[0].address?.toUpperCase() !== address) return null;
+  return { kind: 'word', address: cp.profile.syntax?.caseSensitive === true ? found[1] : address, op: '=', value: found[2], spaced: true };
+}
+
+/**
+ * The label that a call written as label and count names (`L4,3`: label 4, three times), and
+ * where its digits end; null for every other word. The tokenizer gives it as the address with
+ * the rest as a text behind it, or, in the middle of a block, as one word `4,3`.
+ */
+function calledLabel(
+  cp: CompiledProfile,
+  line: string,
+  word: NcToken,
+  next: NcToken | undefined,
+): { label: NumericLiteral; end: number } | null {
+  let rest: string;
+  let from: number;
+  if (word.valueText === undefined && next?.kind === 'text') {
+    rest = next.text;
+    from = next.start;
+  } else if (word.valueText?.includes(',') === true) {
+    rest = word.valueText;
+    from = word.end - word.valueText.length;
+  } else {
+    return null;
+  }
+  const found = LABEL_AND_COUNT.exec(rest);
+  if (found === null) return null;
+  const end = from + found[1].length;
+  // Only where the count is what makes it a call: a control that calls `L 4` as well (Fagor)
+  // reads `4,3` there as something else.
+  if (callMatch(cp, line.slice(word.start, from + rest.length))?.[0].includes(',') !== true) return null;
+  if (callMatch(cp, line.slice(word.start, end)) !== null) return null;
+  const label = parseNumber(found[1]);
+  return label === null ? null : { label, end };
 }
 
 // ---------------------------------------------------------------------------
@@ -129,6 +213,10 @@ interface RawHit {
    * `S1=1000` into `S2=1000`; review NC-4).
    */
   replaceEnd?: number;
+  /** A call that names the program: a find lists it, a replace leaves it. */
+  call?: boolean;
+  /** A program name written without its `%` (an end line): the replacement is written without it too. */
+  bare?: boolean;
 }
 
 type LineScanner = (line: string) => RawHit[];
@@ -316,6 +404,14 @@ function wordScanner(
         case 'blockNumber':
         case 'programMarker': {
           const address = addressOf(token);
+          if (wanted !== null && token.kind === 'word') {
+            // `L4` finds `L4,3` by its label, and a replace keeps the count.
+            const called = calledLabel(cp, line, token, tokens[i + 1]);
+            if (called !== null) {
+              if (matches(address, called.label) === 'word') hits.push({ start: token.start, end: called.end });
+              break;
+            }
+          }
           const how = matches(address, token.value);
           if (how !== false && address !== undefined) {
             const hit: RawHit = { start: token.start, end: token.end };
@@ -387,6 +483,49 @@ function wordScanner(
   };
 }
 
+/**
+ * A program name (`%NAME`): the program's own lines, the head and the end line, and the calls
+ * that name it. A head is a line `program.start` reads; the end line may write the name without
+ * its `%`, and it is one too. Everything else that names the program is a call.
+ */
+function nameScanner(cp: CompiledProfile, q: Extract<SearchQuery, { kind: 'name' }>): LineScanner {
+  const caseSensitive = cp.profile.syntax?.caseSensitive === true;
+  const prefilter = new RegExp(escapeRegex(q.name), caseSensitive ? '' : 'i');
+  const same = (name: string): boolean => sameAddress(name, q.name, caseSensitive);
+  const isHead = (code: string): boolean => cp.re.programStart.some((re) => re.test(code));
+
+  return (line) => {
+    if (!prefilter.test(line)) return [];
+    const hits: RawHit[] = [];
+    const tokens = tokensOf(line, cp);
+    tokens.forEach((token, i) => {
+      if (token.kind === 'programMarker' && token.text.startsWith('%') && same(token.text.slice(1).trim())) {
+        hits.push({ start: token.start, end: token.end, call: !isHead(line.slice(token.start)) });
+      } else if (
+        token.kind === 'text' &&
+        tokens[i - 1]?.kind === 'blockNumber' &&
+        same(token.text) &&
+        cp.re.programEnd.some((re) => re.test(line)) &&
+        isHead(`%${line.slice(token.start)}`)
+      ) {
+        hits.push({ start: token.start, end: token.end, bare: true });
+      }
+    });
+    // A call that writes more than the sign in front of the name (`%:PGM: NAME`, with or without quotes).
+    const call = callMatch(cp, line);
+    const written = call?.groups?.text;
+    if (call !== null && written?.startsWith('%:') === true) {
+      const name = written.replace(/^%:[A-Za-z]+:?\s*/, '').replace(/^"(.*)"$/, '$1');
+      if (same(name)) {
+        const start = call.index + call[0].lastIndexOf(name);
+        hits.push({ start, end: start + name.length, call: true });
+        hits.sort((a, b) => a.start - b.start);
+      }
+    }
+    return hits;
+  };
+}
+
 /** Whether the argument `P…` of a call names the program `wanted`; a packed one also by its last four digits. */
 function namesProgram(argument: NumericLiteral, how: 'plain' | 'packed', wanted: NumericLiteral): boolean {
   if (compareDecimal(argument, wanted) === 0) return true;
@@ -397,7 +536,8 @@ function namesProgram(argument: NumericLiteral, how: 'plain' | 'packed', wanted:
 }
 
 function scannerFor(cp: CompiledProfile, q: SearchQuery, db: CodeDb | undefined): LineScanner {
-  return q.kind === 'text' ? textScanner(cp, q) : wordScanner(cp, q, db);
+  if (q.kind === 'text') return textScanner(cp, q);
+  return q.kind === 'name' ? nameScanner(cp, q) : wordScanner(cp, q, db);
 }
 
 // ---------------------------------------------------------------------------
@@ -488,7 +628,8 @@ function expand(replacement: string, match: RegExpExecArray): string {
  * Every hit replaced. A word query with a value replaces the whole word; one without a
  * value replaces the address and keeps the value (`X`→`Y`: `X10.` → `Y10.`; review NC-4,
  * §7.16 #143); a regex query may use `$1` groups. A replace never follows program-number references (a call is not renamed with
- * its program; cross-file references are Phase 4, §11 item 15).
+ * its program; cross-file references are Phase 4, §11 item 15), and a replace of a program name
+ * changes the program's own lines only.
  */
 export function replaceInLines(
   lines: string[],
@@ -502,7 +643,7 @@ export function replaceInLines(
   let count = 0;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const found = scan(line);
+    const found = scan(line).filter((hit) => hit.call !== true);
     if (found.length === 0) {
       out[i] = line;
       continue;
@@ -510,7 +651,8 @@ export function replaceInLines(
     let text = '';
     let at = 0;
     for (const hit of found) {
-      text += line.slice(at, hit.start) + (useGroups && hit.match ? expand(replacement, hit.match) : replacement);
+      const put = hit.bare === true ? replacement.replace(/^%\s*/, '') : replacement;
+      text += line.slice(at, hit.start) + (useGroups && hit.match ? expand(put, hit.match) : put);
       at = hit.replaceEnd ?? hit.end;
     }
     out[i] = text + line.slice(at);
@@ -528,10 +670,10 @@ export function replaceInLines(
  * its own sentence says must match; §7.16 #136.) Case-insensitive matching is the widget's
  * own toggle.
  */
-export function wholeAddressRegex(address: string, value: string): string {
+export function wholeAddressRegex(address: string, value: string, spaced = false): string {
   // Not after a letter or `_`: `MY_G1` is a name (review NC-9). A digit may stand in front,
-  // because Fanuc packs its words (`N10G1X1`).
-  const head = `(?<![A-Z_])${escapeRegex(address)}`;
+  // because Fanuc packs its words (`N10G1X1`). `spaced`: `P02 -10` writes a blank before the value.
+  const head = `(?<![A-Z_])${escapeRegex(address)}${spaced ? '\\s*' : ''}`;
   const number = parseNumber(value);
   // No value: any number or variable after the address (`S` finds `S12000` and `S#5`, not `SB`).
   if (number === null) return `${head}(?:[-+]?[\\d.]+|#\\d+)`;
@@ -543,4 +685,9 @@ export function wholeAddressRegex(address: string, value: string): string {
   const integer = int === '' && frac === '' ? '0' : int;
   const fraction = frac === '' ? '(?:\\.0*)?' : `\\.${frac}0*`;
   return `${head}${sign}0*${integer}${fraction}(?![\\d.])`;
+}
+
+/** The same for a program name (`%NAME`): the name behind its `%`, and no longer one. */
+export function programNameRegex(name: string): string {
+  return `%[ \\t]?${escapeRegex(name)}(?![^\\s*;"])`;
 }

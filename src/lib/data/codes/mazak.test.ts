@@ -326,9 +326,11 @@ describe('what the second reading found', () => {
   });
 
   it('a code that stands alone may have its own words (run: program_checks, G5 P2, G53.1 P0, G68.2 X...)', () => {
-    // On an entry without `wordsAreData` the check calls the P of the block itself a stranger.
+    // The check leaves out the words an entry names itself, and every word of a block that is data.
     for (const code of ['G5', 'G53.1', 'G68.2', 'G68.4']) expect(entry(code), code).toMatchObject({ alone: true, wordsAreData: true });
-    for (const e of DBS.mazak.codes.filter((x) => x.alone && (x.params?.length ?? 0) > 0)) expect(e.wordsAreData, e.code).toBe(true);
+    // 5h-04: H740PB6043G p. 512, alarm 1815 with anything beside it.
+    expect(entry('G54.4').alone).toBe(true);
+    expect(addresses('G54.4')).toEqual(['P']);
   });
 
   it('a tilted plane may be set under a length offset, and G68.4 needs one in force (run: program_checks)', () => {

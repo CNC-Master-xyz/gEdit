@@ -45,7 +45,7 @@
 //    §7 row): refuse rather than guess. On its own it proves no call: `noCaller`.
 
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
-import { MAX_TARGET_DIGITS, blockKeyOf, comparesByText, maskedOf, ruleProgram } from './references';
+import { MAX_TARGET_DIGITS, blockKeyOf, comparesByText, fileTargetOf, maskedOf, ruleProgram } from './references';
 import type { LineState, NcToken } from '$lib/core/nc/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import type { BlockKey, ProgramScan, ReferenceWord } from './references';
@@ -476,13 +476,40 @@ export function interruptMayStart(index: ProgramIndex, key: ProgramKey | null): 
 }
 
 /**
+ * 5c-21: the first row with an external call (`M198 P2000`) of the program `key` names, where every
+ * call of it in the file is one; null otherwise. The word may be the number of a file on the device
+ * and not of a program (Fanuc parameter 3404), which the text does not say.
+ */
+export function externalCallRow(index: ProgramIndex, key: ProgramKey | null): number | null {
+  let first: number | null = null;
+  for (const [row, call] of index.calls) {
+    if (key === null || call.key !== key || call.local === true || call.interrupt === true) continue;
+    if (call.external !== true) return null;
+    first ??= row;
+  }
+  return first;
+}
+
+/** 5c-21: the first row with an interrupt (`M96`) that may start the program `key` names, or null. */
+export function interruptRowOf(index: ProgramIndex, key: ProgramKey | null): number | null {
+  for (const [row, call] of index.calls) if (call.interrupt === true && (call.key === null || call.key === key)) return row;
+  return null;
+}
+
+/**
  * The program a reference on `row` names a block of (§6.6 rule 10): its own for `own`, the
  * one its line calls for `called`, the one that calls its program for `caller`.
  *
- * The answer for `own` is the behaviour of M6 and stays exactly that.
+ * The answer for `own` is the behaviour of M6 and stays exactly that; a rule with `program: 'file'`
+ * is `own` with a look at the other parts.
  */
 export function targetProgramOf(scan: ProgramScan, index: ProgramIndex, row: number, word: ReferenceWord): TargetProgram {
   const own = scan.segmentOf[row];
+  if (word.inFile === true && word.key !== null) {
+    // Fagor `#ABORT N500`: a block of any part of the file (5d-48). Twice is refused before the run.
+    const target = fileTargetOf(scan, row, word.key);
+    return { segment: target === 'twice' ? own : target };
+  }
   if (word.program === 'own') return { segment: own };
 
   if (word.program === 'called') {
@@ -554,10 +581,8 @@ export function possibleProgramsOf(scan: ProgramScan, index: ProgramIndex, row: 
 // P4.20 reads it)
 // ---------------------------------------------------------------------------
 
-/** One named program of the renumbered document, and what the run did to its block numbers. */
-export interface RenumberedProgram {
-  name: string;
-  key: ProgramKey;
+/** What the run did to the block numbers of one program. */
+export interface RenumberedBlocks {
   /**
    * Block key before the run → the digits that block carries after it, as written (`'20'`,
    * `'0020'`), or null when the run removed the number (`everyNth`). Only blocks whose key
@@ -574,9 +599,16 @@ export interface RenumberedProgram {
   duplicated: ReadonlySet<BlockKey>;
 }
 
+/** One named program of the renumbered document, and what the run did to its block numbers. */
+export interface RenumberedProgram extends RenumberedBlocks {
+  name: string;
+  key: ProgramKey;
+}
+
 /**
- * `TransformResult.renumbered`: every **named** program of the document in which the run
- * changed a block number (a program without a name cannot be called from elsewhere). Absent
+ * `TransformResult.renumbered`: every program of the document in which the run changed a block
+ * number. One without a name cannot be called from elsewhere, but it may call a program of
+ * another file, whose return then names a block of it (5c-21): `nameless`. Absent
  * on a run that changed no number, and on the consecutive dialect (Klartext has no
  * block-number references, §6.6 rule 7).
  */
@@ -586,4 +618,6 @@ export interface RenumberOutcome {
   /** The block prefix the run writes (`'N'`), for the result rows. */
   prefix: string;
   programs: readonly RenumberedProgram[];
+  /** 5c-21: the same for the programs without a name; absent where the run changed none. */
+  nameless?: readonly RenumberedBlocks[];
 }

@@ -1035,6 +1035,152 @@ fn a_code_that_stands_alone_keeps_its_own_words() {
     assert!(alone(&mazak, &format!("{} M8", plane)));
 }
 
+/// `G8` and `G54.4` stand in a block of their own (B-64694EN p.598 and p.1626, B-64484EN p.380;
+/// Mazak H740PB6043G p.512). Check Program said nothing about a move beside them, because the
+/// data did not carry the mark. Their own `P` and `R` are no strangers.
+#[test]
+fn look_ahead_and_set_up_error_stand_in_a_block_of_their_own() {
+    let alone = |dialect: &Dialect, block: &str| {
+        let program = ["G90 G21 G17", "G0 X10. Y10. Z5.", block, "M2"];
+        dialect
+            .checked(&program)
+            .contains(&"3 aloneInBlock".to_string())
+    };
+    for dialect in [FANUC, HAAS, "fanuc-lathe"] {
+        let dialect = Dialect::new(dialect);
+        for block in [
+            "G8 P1",
+            "N30 G08 P1 R5 (FINISH)",
+            "G8 P0",
+            "G54.4 P1",
+            "G54.4 P0",
+        ] {
+            assert!(!alone(&dialect, block), "{}: {}", dialect.id, block);
+        }
+        for block in [
+            "G8 P1 G1 X20. F100.",
+            "G8 P1 X20.",
+            "G54.4 P1 G0 X20.",
+            "G54.4 P1 M8",
+        ] {
+            assert!(alone(&dialect, block), "{}: {}", dialect.id, block);
+        }
+    }
+    let mazak = Dialect::new(MAZAK);
+    assert!(!alone(&mazak, "G54.4 P1"));
+    assert!(alone(&mazak, "G54.4 P1 G0 X20."));
+}
+
+/// `G5` and `G5.1` stand in a block of their own too (B-64694EN p.597-598; B-64484EN p.121).
+/// Every form the manuals print passes: the level `R`, the speed `F` for the acceleration
+/// (B-63534EN-02 p.536-537), the axes of the smoothing modes with their rotary axes
+/// (B-64604EN-2 p.33), a stored high-speed cycle (B-64484EN p.652), the remote buffer
+/// (B-64484EN p.653, B-63534EN-02 p.497) and the 15i form (B-63324GE-03 p.710).
+#[test]
+fn contour_control_stands_in_a_block_of_its_own_in_every_form_it_has() {
+    for id in [FANUC, HAAS, "fanuc-lathe"] {
+        let dialect = Dialect::new(id);
+        let rows = |block: &str| {
+            let mut rows = dialect.checked(&[
+                "G90 G21 G17 G94",
+                "G0 X10. Z5.",
+                "G1 X9. F100.",
+                block,
+                "M2",
+            ]);
+            rows.retain(|row| row.starts_with("4 "));
+            rows
+        };
+        for block in [
+            "G5 P10000",
+            "G05 P10000 R5",
+            "N30 G05 P10000 F5000 (FINISH)",
+            "G5 P0",
+            "G05 P10001 L2",
+            "G05 P10999",
+            "G05",
+            "G05 P01",
+            "G05 P00",
+            "/G5.1 Q1",
+            "G05.1 Q1 R1",
+            "G5.1 Q1 F5000.",
+            "G05.1 Q2 X0 Y0 Z0",
+            "G5.1 Q3 X0 Y0 Z0 R5",
+            "G5.1 Q3 X0 Y0 Z0 A0 C0",
+            "G5.1 Q3 X0 Y0 Z0 B0 C0",
+            "G5.1 Q0",
+            "G5.1 P1 Q0",
+        ] {
+            assert_eq!(rows(block), [""; 0], "{}: {}", id, block);
+        }
+        for block in [
+            "G5 P10000 X20.",
+            "G5 P0 G0 Z50.",
+            "G5 P10000 M8",
+            "G5.1 Q1 G1 X20.",
+            "G5.1 Q0 M9",
+            "G43 H1 G5.1 Q1",
+        ] {
+            assert_eq!(rows(block), ["4 aloneInBlock"], "{}: {}", id, block);
+        }
+    }
+}
+
+/// 5h-20: an end of block written as `;` is no word. Check Program called `G8 P1;` a code with
+/// something beside it. Words behind a `;` still count.
+#[test]
+fn a_written_end_of_block_is_no_word_beside_the_code() {
+    for (id, blocks) in [
+        (FANUC, &["G8 P1", "G5.1 Q1", "G54.4 P1"][..]),
+        (HAAS, &["G8 P1", "G5.1 Q1"]),
+        ("fanuc-lathe", &["G8 P1", "G5.1 Q1"]),
+        (MAZAK, &["G54.4 P1"]),
+        (OKUMA_MILL, &["G62 X1 Y0 Z0"]),
+    ] {
+        let dialect = Dialect::new(id);
+        let alone = |block: &str| {
+            dialect
+                .checked(&["G90 G21 G17", "G0 X10. Z5.", block, "M2"])
+                .contains(&"3 aloneInBlock".to_string())
+        };
+        for block in blocks {
+            for end in [";", " ;", "; (FINISH)", " (FINISH);", ";;"] {
+                let block = format!("{}{}", block, end);
+                assert!(!alone(&block), "{}: {}", id, block);
+            }
+            for more in [" M8;", "; M8", "; G1 X20. F100.;"] {
+                let block = format!("{}{}", block, more);
+                assert!(alone(&block), "{}: {}", id, block);
+            }
+        }
+    }
+    // The end of a data entry (`G10 L50` ... `G11;`).
+    for id in [FANUC, HAAS] {
+        let program = ["G10 L50;", "N5140 R500;", "G11;", "M2;"];
+        let rows = Dialect::new(id).checked(&program);
+        assert!(
+            !rows.iter().any(|row| row.ends_with(" aloneInBlock")),
+            "{}: {:?}",
+            id,
+            rows
+        );
+    }
+}
+
+/// The feed beside `G5.1 Q1` and `G5 P10000` is the feed from there on as well (B-63534EN-02
+/// p.536-537), so the commands go on reading it as one.
+#[test]
+fn the_speed_in_a_contour_control_block_stays_the_feed() {
+    for block in ["G5.1 Q1 F5000.", "G5 P10000 F5000."] {
+        let program = ["G90 G21 G17 G94", "G0 X10. Z5.", block, "G1 X20.", "M2"];
+        let answer =
+            Dialect::new(FANUC).run("scale_feed", &[("percent", Json::Int(50))], &program, None);
+        let mut after = program.map(str::to_string);
+        after[2] = block.replace("F5000.", "F2500.");
+        answer.wrote(&after.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+}
+
 // ---------------------------------------------------------------------------
 // A spline is no straight move
 // ---------------------------------------------------------------------------

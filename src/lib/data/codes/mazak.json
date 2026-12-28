@@ -332,7 +332,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed"
         }
       ]
@@ -538,13 +538,13 @@
         {
           "address": "F",
           "label": "Thread lead per revolution",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feedPerRev"
         },
         {
           "address": "E",
           "label": "Exact thread lead, or threads per inch by a parameter",
-          "min": 0
+          "min": 0.000001
         },
         {
           "address": "Q",
@@ -741,7 +741,7 @@
         },
         {
           "address": "F",
-          "label": "Measuring feed",
+          "label": "Measuring feed; 0 runs at 1 mm per minute",
           "min": 0,
           "unit": "feed",
           "position": "none"
@@ -1193,6 +1193,7 @@
         "P"
       ],
       "review": "pending",
+      "alone": true,
       "label": "Workpiece set-up error compensation",
       "description": "Corrects for a part that is clamped slightly out of place or turned: P1 to P7 selects the stored error, P0 ends it. The errors are entered on their page of the control or written by the program into the variables #5801 to #5878. Write it in a block of its own; nothing moves in it, so follow it with an absolute position. It is an option of the control.",
       "params": [
@@ -1737,7 +1738,7 @@
           "label": "Radius of the circle; left out or 0 stops with an alarm",
           "unit": "length",
           "required": true,
-          "min": 0,
+          "min": 0.000001,
           "position": "none"
         },
         {
@@ -1756,7 +1757,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -1809,7 +1810,7 @@
           "label": "Radius of the circle; left out or 0 stops with an alarm",
           "unit": "length",
           "required": true,
-          "min": 0,
+          "min": 0.000001,
           "position": "none"
         },
         {
@@ -1828,7 +1829,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -1881,7 +1882,7 @@
           "label": "Peck depth; left out or 0 stops with an alarm",
           "unit": "length",
           "required": true,
-          "min": 0,
+          "min": 0.000001,
           "position": "none"
         },
         {
@@ -1894,7 +1895,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -1979,7 +1980,7 @@
         {
           "address": "F",
           "label": "Pitch of the thread; with H0 an ordinary feed, pitch times speed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -2080,7 +2081,7 @@
         {
           "address": "F",
           "label": "Pitch of the thread; with H0 an ordinary feed, pitch times speed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -2181,7 +2182,7 @@
         {
           "address": "F",
           "label": "Pitch of the thread",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feedPerRev",
           "required": true,
           "position": "none"
@@ -2256,7 +2257,7 @@
         {
           "address": "F",
           "label": "Pitch of the thread",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feedPerRev",
           "required": true,
           "position": "none"
@@ -2336,7 +2337,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -2426,7 +2427,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -2503,7 +2504,7 @@
         {
           "address": "F",
           "label": "First feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -2575,7 +2576,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -2651,7 +2652,7 @@
         {
           "address": "F",
           "label": "First feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -2720,7 +2721,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -2815,7 +2816,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -2894,7 +2895,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -2979,7 +2980,7 @@
           "label": "Peck depth; left out or 0 stops with an alarm",
           "unit": "length",
           "required": true,
-          "min": 0,
+          "min": 0.000001,
           "position": "none"
         },
         {
@@ -2992,7 +2993,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -3075,7 +3076,7 @@
         {
           "address": "F",
           "label": "Reaming feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -3139,7 +3140,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none"
         },
@@ -3203,7 +3204,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "required": true,
           "position": "none"
@@ -3274,7 +3275,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none"
         },
@@ -3331,7 +3332,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none"
         },
@@ -5247,7 +5248,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -5340,7 +5341,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -5435,7 +5436,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -5530,7 +5531,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -5813,7 +5814,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "100",
           "decimals": "min1"
@@ -5917,7 +5918,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "60",
           "decimals": "min1"
@@ -6000,7 +6001,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "90",
           "decimals": "min1"
@@ -6093,7 +6094,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "90",
           "decimals": "min1"
@@ -6564,7 +6565,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "200",
           "decimals": "min1"
@@ -6643,7 +6644,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "60",
           "decimals": "min1"
@@ -6703,7 +6704,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -6830,7 +6831,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -6940,7 +6941,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -7061,7 +7062,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -7591,7 +7592,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "800",
           "decimals": "min1"

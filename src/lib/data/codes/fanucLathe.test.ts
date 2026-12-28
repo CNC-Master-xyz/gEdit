@@ -83,6 +83,8 @@ function tableUnit(dialect: string, code: string, address: string, block?: numbe
   if (code === 'M98') return address === 'P' || address === 'L' ? 'count' : undefined;
   // The machining level of G8 and the torque limit of G31 are plain numbers, not lengths.
   if ((code === 'G8' && address === 'R') || (code === 'G31' && address === 'Q')) return 'count';
+  // 5h-18: the level and the repeat count of G5 and G5.1, and the speed beside them.
+  if (code === 'G5' || code === 'G5.1') return address === 'R' || address === 'L' ? 'count' : address === 'F' ? 'feed' : undefined;
   // The spindle speed check: times, percentages, rpm.
   if (code === 'G26') return ['P', 'Q', 'R', 'I'].includes(address) ? 'count' : undefined;
   // Wave Y (FZ-8): the optional chamfer and corner rounding between two moves, unsigned lengths.
@@ -694,13 +696,30 @@ describe('control help review: the codes the mill and the lathes share', () => {
     for (const dialect of FANUC_DIALECTS) expect(entry(dialect, 'G53.2')?.conflicts, dialect).toEqual(['tcp']);
   });
 
-  it('wants G11 in a block of its own, and does not flag the own words of G8 and G54.4 (R12, R13)', () => {
-    expect(entry(MILL, 'G11')?.alone).toBe(true);
-    // `alone` reads every other word of the block as a stranger, the code's own P and R too, so
-    // `G8 P1` and `G54.4 P1` would be reported. Their descriptions say it instead.
-    for (const code of ['G8', 'G54.4']) {
-      expect(entry(MILL, code)?.alone, code).toBeUndefined();
-      expect(entry(MILL, code)?.description, code).toMatch(/in a block of its own/);
+  it('wants G11, G8 and G54.4 in a block of their own (R12, R13, 5h-04)', () => {
+    // B-64694EN p.598 (G8) and p.1626 (G54.4, alarm PS0437), B-64484EN p.380. Check Program leaves
+    // the words a code names itself out, so the P and the R of `G8 P1 R5` are no strangers.
+    for (const dialect of FANUC_DIALECTS) {
+      for (const code of ['G11', 'G8', 'G54.4']) {
+        expect(entry(dialect, code)?.alone, `${dialect} ${code}`).toBe(true);
+        expect(entry(dialect, code)?.description, code).toMatch(/in a block of its own/);
+      }
+      expect(entry(dialect, 'G8')?.params?.map((p) => p.address), dialect).toEqual(['P', 'R']);
+      expect(entry(dialect, 'G54.4')?.params?.map((p) => p.address), dialect).toEqual(['P']);
+    }
+  });
+
+  it('wants G5 and G5.1 in a block of their own and knows every word their forms have (5h-18)', () => {
+    // B-64694EN p.597-598: an independent block, R 1 to 10. F: B-63534EN-02 p.536-537. P10001 to P10999 with
+    // L: B-64484EN p.652. G5 without P: B-64484EN p.653. P1 with Q0: B-63324GE-03 p.710.
+    // A, B and C of the nano smoothing: B-64604EN-2 p.33; a lathe counts A and B as no axes of its own.
+    for (const dialect of FANUC_DIALECTS) {
+      expect([entry(dialect, 'G5')?.alone, entry(dialect, 'G5.1')?.alone], dialect).toEqual([true, true]);
+      expect(entry(dialect, 'G5')?.params?.map((p) => p.address), dialect).toEqual(['P', 'R', 'F', 'L']);
+      expect(entry(dialect, 'G5.1')?.params?.map((p) => p.address), dialect).toEqual(['Q', 'R', 'F', 'P', 'A', 'B', 'C']);
+      for (const code of ['G5', 'G5.1']) expect(entry(dialect, code)?.params?.find((p) => p.address === 'R'), `${dialect} ${code}`).toMatchObject({ min: 1, max: 10 });
+      // The bare G5 is a form of its own.
+      expect(entry(dialect, 'G5')?.params?.some((p) => p.required), dialect).toBe(false);
     }
   });
 });
