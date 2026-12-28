@@ -39,7 +39,9 @@
 //    file jumps to is kept in every program of it. Stricter than the control, never looser.
 //  - **The ISO part of a Sinumerik program** (5d-56, `core/profiles/isoSwitch.ts`): round brackets
 //    hold a comment there, nested ones too, so `(A ; B) Y5.` keeps its `Y5.`. Every number behind a
-//    `P`, a `Q` or a `GOTO` may name a block (`G71 P50 Q60`), so that block keeps its number. A
+//    `P`, a `Q` or a `GOTO` may name a block (`G71 P50 Q60`), so that block keeps its number, and so
+//    does the target of a Siemens jump. A bracket of the Siemens language (`CYCLE81(…)`, `X=AC(…)`)
+//    is code there too, because a Siemens program can be taken for ISO code. A
 //    value keeps its point on any machine: how ISO mode reads `X50` is a setting of its own.
 //  - **Cycle names** (`ignoreCycleNames`, §7.16 #148) go by the span of the `(?<name>…)`
 //    group of a `compare.cycleNames` pattern, and only when every token in that span is a
@@ -53,7 +55,7 @@ import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, NcToken, NumericLiteral } from '$lib/core/nc/types';
 import type { NumberInput } from '$lib/core/machines/types';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
-import { isoLinesOf, isoTargets, isoTokens } from '$lib/core/profiles/isoSwitch';
+import { isoCode, isoLinesOf, isoTargets, isoTokens } from '$lib/core/profiles/isoSwitch';
 import type { Msg } from '$lib/app/types';
 import { keepCommentPatterns } from '$lib/core/transforms/controlComments';
 import { diffLines, type LineEdit } from '$lib/core/transforms/lineDiff';
@@ -223,7 +225,7 @@ function keptNumbers(lines: readonly string[], cp: CompiledProfile, isoLines: Ui
   if (isoLines !== null) {
     for (let i = 0; i < lines.length; i++) {
       if (isoLines[i] === 0) continue;
-      const targets = isoTargets(lines[i]);
+      const targets = isoTargets(isoCode(lines[i], cp));
       if (targets === null) return { keep: 'all', computedAt: i + 1 };
       for (const target of targets) {
         const key = blockKeyOf(target, comparesByText(cp));
@@ -240,8 +242,8 @@ function keptNumbers(lines: readonly string[], cp: CompiledProfile, isoLines: Ui
   const candidate = new RegExp([...addresses].map(escapeLiteral).join('|'), 'i');
   let state: LineState | undefined;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (isoLines?.[i] === 1) continue;
+    // Siemens code can stand in a line that is taken for ISO code (`GOTOF N50`).
+    const line = isoLines?.[i] === 1 ? isoCode(lines[i], cp) : lines[i];
     if (!sequential && !candidate.test(line)) continue;
     const { tokens, state: next } = tokenizeLine(line, cp, state);
     state = next;

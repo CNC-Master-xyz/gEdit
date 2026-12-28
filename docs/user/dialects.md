@@ -2203,6 +2203,10 @@ then: the Siemens part would be read wrongly instead. Edit these lines by hand.
 keeps its number when a `P`, `Q` or `GOTO` of the ISO part names it (`G71 P50 Q60`, `M99 P60`), and
 all blocks keep theirs when such a target is a variable (`M99 P#1`). `X50` and `X50.` always differ
 there, because gEdit does not know how the ISO mode of your control reads a number without a point.
+Siemens code can stand in lines gEdit takes for the ISO part, for example a Siemens subprogram without
+`PROC` on a machine that starts in ISO mode. A bracket behind a name or a sign (`CYCLE81(50,0,1,-5)`,
+`X=AC(10)`) is therefore no comment, so a change in it shows, and a block that `GOTOF N50` names keeps
+its number. A comment behind some ISO words (`END1(LOOP)`, `POPEN(A)`) shows as well.
 
 **What gEdit does not check in the ISO part:**
 

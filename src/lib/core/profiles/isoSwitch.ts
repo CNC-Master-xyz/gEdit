@@ -109,12 +109,54 @@ function isoReading(line: string): { code: string; bracket: boolean; inner: bool
   return { code, bracket, inner };
 }
 
+/** Skip marks and a block number at the head of a block. */
+const BLOCK_HEAD = /^\s*(?:(?:\/\s*\d?|N\d+)\s*)*/i;
+/** What a bracket of the Siemens language stands behind: a name, a letter without a number, an operator, a comma. */
+const NATIVE_BEFORE = /(?:[A-Z_]{2}\w*|_\w*|[A-Z]|[-+*/<>=,])\s*$/i;
+/** A jump and a loop of an ISO macro, whose bracket holds a comment: `GOTO100(BACK)`, `WHILE[…]DO1(LOOP)`. */
+const MACRO_BEFORE = /(?:(?<![A-Z_])GOTO|\]\s*DO)\s*\d+\s*$/i;
+/** A call with arguments that opens the block: `L10(5)`. */
+const CALL_BEFORE = /^L\d+\s*$/i;
+
+/**
+ * Whether a line of an ISO part has a string or a round bracket of the Siemens language: `MSG("A")`,
+ * `CYCLE81(50,0,1,-5)`, `X=AC(10)`, `R1=R2*(R3+1)`. gEdit takes such a line for ISO code where the
+ * machine starts in ISO mode and a Siemens program does not say so, and behind a skipped `G291`. A
+ * comment behind a plain word (`M30(END)`, `G0X10(ROUGH)`) is no such bracket. Where a line can be
+ * both (`END1(LOOP)`, `POPEN(A)`), it is taken for the Siemens language: Compare then shows the bracket.
+ */
+function writtenNative(line: string): boolean {
+  const head = BLOCK_HEAD.exec(line)?.[0].length ?? 0;
+  let depth = 0;
+  for (let i = head; i < line.length; i++) {
+    const c = line[i];
+    if (c === ')') depth = Math.max(0, depth - 1);
+    else if (c === '(') {
+      const before = line.slice(head, i);
+      if (depth === 0 && ((NATIVE_BEFORE.test(before) && !MACRO_BEFORE.test(before)) || CALL_BEFORE.test(before))) return true;
+      depth++;
+    } else if (depth === 0) {
+      if (c === ';') return false;
+      if (c === '"') return true;
+    }
+  }
+  return false;
+}
+
+/** A line read as a whole, so that nothing of it gets lost. */
+const wholeLine = (line: string): NcToken[] => [{ kind: 'unknown', text: line, start: 0, end: line.length }];
+
+/** `:12` is a program number in ISO mode, and no main block of the Siemens language. */
+const isoNumber = (token: NcToken): NcToken => (token.kind === 'blockNumber' && !/^N/i.test(token.text) ? { ...token, kind: 'unknown' } : token);
+
 /**
  * The tokens of a line of an ISO part (5d-56): the comments of ISO mode as comments, and what is
  * left read word by word. A line where a comment stands inside a word is one `unknown` token, so
- * that nothing of it gets lost.
+ * that nothing of it gets lost. A line that is written in the Siemens language (`writtenNative`) has
+ * no comment in round brackets, only one behind a `;`.
  */
 export function isoTokens(line: string, cp: CompiledProfile): NcToken[] {
+  if (writtenNative(line)) return cutsBracket(line, cp) ? wholeLine(line) : tokenizeLine(line, cp).tokens.map(isoNumber);
   const comments: { start: number; end: number }[] = [];
   let depth = 0;
   for (let i = 0; i < line.length; i++) {
@@ -135,8 +177,7 @@ export function isoTokens(line: string, cp: CompiledProfile): NcToken[] {
   let next = 0;
   for (const token of tokenizeLine(code, cp).tokens) {
     if (token.kind !== 'whitespace') {
-      // `:12` is a program number there, and no main block of the Siemens language.
-      out.push(token.kind === 'blockNumber' && !/^N/i.test(token.text) ? { ...token, kind: 'unknown' } : token);
+      out.push(isoNumber(token));
       continue;
     }
     let at = token.start;
@@ -149,7 +190,7 @@ export function isoTokens(line: string, cp: CompiledProfile): NcToken[] {
     }
     piece('whitespace', at, token.end);
   }
-  return next === comments.length ? out : [{ kind: 'unknown', text: line, start: 0, end: line.length }];
+  return next === comments.length ? out : wholeLine(line);
 }
 
 function holds(line: string): Holds {
@@ -505,13 +546,19 @@ export function isoLinesOf(lines: readonly string[], cp: CompiledProfile, codes:
 const JUMP = /(?:GOTO|[PQ])\s*(\d+)/gi;
 const COMPUTED_JUMP = /GOTO\s*[#[]|(?<![A-Z\d])(?:M0*9[89]|G0*7[0-3])(?!\d).*[PQ]\s*[#[]/i;
 
+/** A line of an ISO part with blanks for its comments (`isoTokens`). */
+export const isoCode = (line: string, cp: CompiledProfile): string =>
+  isoTokens(line, cp)
+    .map(({ kind, text }) => (kind === 'comment' ? ' '.repeat(text.length) : text))
+    .join('');
+
 /**
- * The numbers that may name a block in a line of an ISO part, as written (`G71 P50 Q60`, `M99 P60`,
- * `GOTO 100`), or null when a jump computes its target. A `P` that means something else counts too:
- * Compare then keeps one block number more.
+ * The numbers that may name a block in the code of a line of an ISO part (`isoCode`), as written
+ * (`G71 P50 Q60`, `M99 P60`, `GOTO 100`), or null when a jump computes its target. A `P` that means
+ * something else counts too: Compare then keeps one block number more. The jumps of the Siemens
+ * language (`GOTOF N50`) are found as in any other line of it.
  */
-export function isoTargets(line: string): string[] | null {
-  const { code } = isoReading(line);
+export function isoTargets(code: string): string[] | null {
   return COMPUTED_JUMP.test(code) ? null : Array.from(code.matchAll(JUMP), (match) => match[1]);
 }
 

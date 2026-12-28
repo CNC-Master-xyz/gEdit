@@ -965,6 +965,46 @@ describe('the ISO part of a Sinumerik program', () => {
     }
   });
 
+  /** Whether two lines of an ISO part are the same to Compare with everything ignored. */
+  const same = (a: string, b: string): boolean => read(a) === read(b);
+
+  // A Siemens program is taken for ISO code on a machine that starts in ISO mode when it has neither
+  // a PROC nor a G290, and behind a skipped G291.
+  it('hides no Siemens code in a line it takes for ISO code', () => {
+    const CHANGED = [
+      ['CYCLE81(50,0,1,-5)', 'CYCLE81(50,0,1,-8)'], ['CYCLE81 (50,0,1,-5) ; A', 'CYCLE81 (50,0,1,-8) ; A'], ['MCALL CYCLE81(50,0,1,-5)', 'MCALL CYCLE81(50,0,1,-8)'],
+      ['X=AC(10)', 'X=AC(20)'], ['A=IC(5)', 'A=IC(6)'], ['/1 N10 G1 X=AC (10)', '/1 N10 G1 X=AC (20)'],
+      ['MSG("A")', 'MSG("B")'], ['MSG ("A ; B")', 'MSG ("A ; C")'], ['T="D10(5)" M6', 'T="D10(6)" M6'], ['T="A(" X5', 'T="A(" X6'],
+      ['R1=(R2+1)', 'R1=(R2+2)'], ['R1=R2*(R3+1)', 'R1=R2*(R3+2)'], ['X=R1/(R2)', 'X=R1/(R3)'], ['IF R1>(R2+1) GOTOF END', 'IF R1>(R2+2) GOTOF END'],
+      ['IF (R1==1) GOTOF END', 'IF (R1==2) GOTOF END'], ['IF NOT (R1==1) AND (R2==1) M0', 'IF NOT (R1==1) AND (R2==2) M0'], ['R1=SET(1,2)', 'R1=SET(1,3)'],
+      ['L10(5)', 'L10(6)'], ['N10 _A1(5)', 'N10 _A1(6)'], ['END1(5)', 'END1(6)'], ['S(500)', 'S(600)'], ['X=AC(10) (A ; B) Y5.', 'X=AC(10) (A ; B) Y7.'],
+    ];
+    for (const [a, b] of CHANGED) expect(same(a, b), `${a} / ${b}`).toBe(false);
+    // The block number and the comment behind the `;` are still what they are in both languages.
+    expect(read('N10 CYCLE81(50,0,1,-5) ; DRILL')).toBe('CYCLE81(50,0,1,-5)');
+    expect(read('N10 MSG("a  B") ; DRILL')).toBe('MSG("a  B")');
+  });
+
+  it('takes a bracket behind a plain word for a comment', () => {
+    const LINES = [
+      'M30(#)', 'M30 (#)', 'G0X10(#)', 'X10(#)', 'X10.(#)', 'N10(#)', 'N10 (#) G1 X1.', '/(#)', '/2 N10 (#)', 'G1 X-5.(#) Y3.', 'M98P1000(#)', 'G10 L2 P1(#)', 'G90G54X10.,R5.(#)', '(#)(#)',
+      'GOTO100(#)', 'GOTO 100 (#)', 'IF[#1EQ2]GOTO10(#)', 'WHILE[#1LT5]DO1(#)', 'WHILE [#1 LT 5] DO1 (#)', '#1=5(#)', '#1=ABS[#2](#)', 'DPRNT[X#1[53]](#)', '(CYCLE81(50,#))',
+    ];
+    for (const line of LINES) expect(same(line.replaceAll('#)', 'BACK)'), line.replaceAll('#)', 'END ; 2)')), line).toBe(true);
+  });
+
+  it('keeps the block that a Siemens jump names, and every number when the target is computed', () => {
+    const run = (jump: string, number: string) => normalizeLines(['G291', `${number} G1 X1.`, jump, 'M30'], cp, ALL, null, { codes });
+    for (const jump of ['GOTOF N50', 'GOTOB 50', 'GOTOC N50', 'GOTO N50', 'GOTO 50', 'GOTO50(BACK)', 'IF (R1==1) GOTOF N50', 'IF R1=="(" GOTOF N50 ; A', 'CASE (R1) OF 1 GOTOF N50']) {
+      expect(run(jump, 'N50').text, jump).toContain('N50 G1');
+      expect(run(jump, 'N60').text, jump).not.toContain('N60 G1');
+    }
+    for (const jump of ['GOTOF DEST', 'GOTOF "N"<<R1']) expect(run(jump, 'N60'), jump).toMatchObject({ text: expect.stringContaining('N60 G1'), notes: [{ params: { line: 3 } }] });
+    for (const none of ['(GOTOF DEST)', 'G1 (GOTOF N60)', 'X=AC(1) ; GOTOF N60']) expect(run(none, 'N60').text, none).not.toContain('N60 G1');
+    const label = normalizeLines(['G291', 'N60 G1 X1.', 'DEST: G1 X2.', 'GOTOB DEST'], cp, ALL, null, { codes });
+    expect(label.text).not.toContain('N60');
+  });
+
   it('reads the G290 that ends the part in ISO mode too, and a bracket with a semicolon above the first switch', () => {
     const text = (lines: string[]): string => normalizeLines(lines, cp, ALL, null, { codes }).text;
     expect(text(['G291', 'X1.', 'G290 (A ; B)', 'M30'])).toBe(text(['G291', 'X1.', 'G290 (C ; D)', 'M30']));
