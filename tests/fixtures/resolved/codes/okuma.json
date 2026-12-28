@@ -271,7 +271,7 @@
           "address": "L",
           "label": "Radius, written instead of I and K",
           "lengthAlong": "plane",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         }
       ],
@@ -309,7 +309,7 @@
           "address": "L",
           "label": "Radius, written instead of I and K",
           "lengthAlong": "plane",
-          "min": 0,
+          "min": 0.0001,
           "unit": "length"
         }
       ],
@@ -900,6 +900,7 @@
           "address": "D",
           "label": "Depth of the first cut, as a diameter",
           "min": 0.0001,
+          "required": true,
           "unit": "length"
         },
         {
@@ -912,6 +913,7 @@
           "address": "H",
           "label": "Thread height, as a diameter",
           "min": 0.0001,
+          "required": true,
           "unit": "length"
         },
         {
@@ -985,6 +987,7 @@
           "address": "D",
           "label": "Depth of the first cut",
           "min": 0.0001,
+          "required": true,
           "unit": "length"
         },
         {
@@ -997,6 +1000,7 @@
           "address": "H",
           "label": "Thread height",
           "min": 0.0001,
+          "required": true,
           "unit": "length"
         },
         {
@@ -1044,11 +1048,13 @@
       "params": [
         {
           "address": "X",
-          "label": "Groove bottom, as a diameter"
+          "label": "Groove bottom, as a diameter",
+          "required": true
         },
         {
           "address": "Z",
-          "label": "Position of the last groove along Z"
+          "label": "Position of the last groove along Z",
+          "required": true
         },
         {
           "address": "I",
@@ -1062,6 +1068,7 @@
           "address": "D",
           "label": "Peck depth",
           "min": 0.0001,
+          "required": true,
           "unit": "length"
         },
         {
@@ -1106,7 +1113,8 @@
       "params": [
         {
           "address": "X",
-          "label": "Groove position, as a diameter; X0 drills on centre"
+          "label": "Groove position, as a diameter; X0 drills on centre",
+          "required": true
         },
         {
           "address": "Z",
@@ -1125,6 +1133,7 @@
           "address": "D",
           "label": "Peck depth",
           "min": 0.0001,
+          "required": true,
           "unit": "length"
         },
         {
@@ -1607,7 +1616,7 @@
           "address": "L",
           "label": "Arc radius",
           "lengthAlong": "plane",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "length"
         },
@@ -1642,7 +1651,7 @@
           "address": "L",
           "label": "Arc radius",
           "lengthAlong": "plane",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "length"
         },
@@ -1762,7 +1771,7 @@
           "address": "L",
           "label": "Arc radius on the side surface",
           "lengthAlong": "plane",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "length"
         },
@@ -1797,7 +1806,7 @@
           "address": "L",
           "label": "Arc radius on the side surface",
           "lengthAlong": "plane",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "length"
         },
@@ -2118,7 +2127,7 @@
         {
           "address": "F",
           "label": "Tapping feed, tied to the pitch",
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "unit": "feed"
         },
@@ -2199,7 +2208,7 @@
         {
           "address": "F",
           "label": "Tapping feed, tied to the pitch",
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "unit": "feed"
         },
@@ -2681,7 +2690,7 @@
         {
           "address": "F",
           "label": "Tapping feed, tied to the pitch",
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "unit": "feed"
         },
@@ -3678,7 +3687,7 @@
           "id": "d",
           "label": "Peck depth",
           "max": 99999.999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -3697,7 +3706,7 @@
           "id": "f",
           "label": "Feed (mm/rev)",
           "max": 99,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -3804,7 +3813,7 @@
           "id": "f",
           "label": "Thread pitch (mm)",
           "max": 999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -3901,7 +3910,7 @@
           "id": "d",
           "label": "First depth of cut (diameter)",
           "max": 99999.999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -3922,7 +3931,7 @@
           "id": "h",
           "label": "Thread height (diameter)",
           "max": 99999.999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -3932,7 +3941,7 @@
           "id": "f",
           "label": "Thread lead (mm)",
           "max": 999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4076,7 +4085,7 @@
           "id": "d",
           "label": "First depth of cut (along Z)",
           "max": 99999.999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4097,7 +4106,7 @@
           "id": "h",
           "label": "Thread height (along Z)",
           "max": 99999.999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4107,7 +4116,7 @@
           "id": "f",
           "label": "Thread lead (mm)",
           "max": 999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4232,7 +4241,7 @@
           "id": "d",
           "label": "Depth of cut (diameter)",
           "max": 99999.999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4242,7 +4251,7 @@
           "id": "f",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4378,7 +4387,7 @@
           "id": "d",
           "label": "Peck depth",
           "max": 99999.999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4388,7 +4397,7 @@
           "id": "l",
           "label": "Depth after which the tool pulls right out (diameter)",
           "max": 99999.999,
-          "min": 0.001,
+          "min": 0.0001,
           "prefix": "L",
           "type": "number"
         },
@@ -4407,7 +4416,7 @@
           "id": "f",
           "label": "Feed (mm/rev)",
           "max": 99,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -4497,7 +4506,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4619,7 +4628,7 @@
           "id": "d",
           "label": "Peck depth",
           "max": 99999.999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4629,7 +4638,7 @@
           "id": "l",
           "label": "Depth after which the drill comes right out",
           "max": 99999.999,
-          "min": 0.001,
+          "min": 0.0001,
           "prefix": "L",
           "type": "number"
         },
@@ -4639,7 +4648,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4761,7 +4770,7 @@
           "id": "pitch",
           "label": "Thread pitch (mm)",
           "max": 999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4908,7 +4917,7 @@
           "id": "pitch",
           "label": "Thread pitch (mm)",
           "max": 999,
-          "min": 0.001,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },

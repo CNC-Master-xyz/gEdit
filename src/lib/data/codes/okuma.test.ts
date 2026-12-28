@@ -1037,6 +1037,34 @@ describe('5h-03: a cycle word takes 0 only where 0 means something', () => {
     }
   });
 
+  it('refuses an arc radius of 0 and lets the smallest inch value pass everywhere', () => {
+    // LG33-019-R22 p. 46: L is written with a positive value. Page 39: the finest setting
+    // counts lengths and feeds in 0.0001 inch, so no limit above 0 may be larger.
+    for (const code of ['G2', 'G3', 'G102', 'G103', 'G132', 'G133']) {
+      expect(entry(code).params?.find((p) => p.address === 'L')?.min, code).toBe(0.0001);
+    }
+    for (const e of ENTRIES) {
+      for (const p of e.params ?? []) {
+        if (p.min !== undefined && p.min > 0 && p.min < 1) expect(p.min, `${e.code} ${p.address}`).toBe(0.0001);
+      }
+    }
+    const fields = (okumaJson.templates as unknown as { id: string; params?: { id: string; min?: number }[] }[]).flatMap((template) => (template.params ?? []).map((field) => ({ template: template.id, field })));
+    expect(fields.length).toBeGreaterThan(50);
+    for (const { template, field } of fields) {
+      if (field.min !== undefined && field.min > 0 && field.min < 1) expect(field.min, `${template} ${field.id}`).toBe(0.0001);
+    }
+  });
+
+  it('marks the words the control always wants in the block as required, and no word that can stay in force', () => {
+    // Alarms 2393 (D), 2394 (F), 2395 (H) and 2403 (X and Z), LG37-005-R4 p. 285-288.
+    const required = (code: string) => (entry(code).params ?? []).filter((p) => p.required).map((p) => p.address);
+    expect(required('G71')).toEqual(['X', 'Z', 'D', 'H', 'F']);
+    expect(required('G72')).toEqual(['X', 'Z', 'D', 'H', 'F']);
+    // F is the feed of a groove, and a feed stays in force: a block without it may be right.
+    expect(required('G73')).toEqual(['X', 'Z', 'D']);
+    expect(required('G74')).toEqual(['X', 'Z', 'D']);
+  });
+
   it('says what 0 or a missing word does where that is not plain', () => {
     const label = (code: string, address: string) => entry(code).params?.find((p) => p.address === address)?.label ?? '';
     for (const code of ['G31', 'G32', 'G33', 'G71', 'G72']) expect(label(code, 'L'), code).toMatch(/left out: one lead/);

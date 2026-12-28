@@ -131,6 +131,8 @@ Set `heidenhain.json`, 29 templates.
 
 Set `okuma.json`, 16 templates.
 
+**Changed 2026-12-28 (5h-03):** every field that started at 0.001 starts at 0.0001 now, the smallest value of an inch program (LG33-019-R22 p.39). The sample values are the same.
+
 | Done | Template | What it inserts | Source named in the plan | What to check |
 |---|---|---|---|---|
 | [ ] | `program-start`: Program start | The optional tape header, the program name, a description and the spindle speed limit (G50 S). | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The safe-start line and the header against what your control accepts; the sample values are samples. |

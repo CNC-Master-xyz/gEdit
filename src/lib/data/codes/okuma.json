@@ -255,7 +255,7 @@
         { "address": "Z", "label": "End point along Z" },
         { "address": "I", "label": "Centre across the turning axis, from the start point" },
         { "address": "K", "label": "Centre along Z, from the start point" },
-        { "address": "L", "label": "Radius, written instead of I and K", "min": 0, "unit": "length", "lengthAlong": "plane" }
+        { "address": "L", "label": "Radius, written instead of I and K", "min": 0.0001, "unit": "length", "lengthAlong": "plane" }
       ]
     },
     {
@@ -271,7 +271,7 @@
         { "address": "Z", "label": "End point along Z" },
         { "address": "I", "label": "Centre across the turning axis, from the start point" },
         { "address": "K", "label": "Centre along Z, from the start point" },
-        { "address": "L", "label": "Radius, written instead of I and K", "min": 0, "unit": "length", "lengthAlong": "plane" }
+        { "address": "L", "label": "Radius, written instead of I and K", "min": 0.0001, "unit": "length", "lengthAlong": "plane" }
       ]
     },
     {
@@ -570,9 +570,9 @@
         { "address": "I", "label": "Taper, as the difference in radius from start to end" },
         { "address": "A", "label": "Taper angle, written instead of I", "unit": "angle" },
         { "address": "B", "label": "Infeed angle", "unit": "angle" },
-        { "address": "D", "label": "Depth of the first cut, as a diameter", "min": 0.0001, "unit": "length" },
+        { "address": "D", "label": "Depth of the first cut, as a diameter", "required": true, "min": 0.0001, "unit": "length" },
         { "address": "U", "label": "Allowance for the last pass, as a diameter (0 or left out: no finishing pass)", "min": 0, "unit": "length" },
-        { "address": "H", "label": "Thread height, as a diameter", "min": 0.0001, "unit": "length" },
+        { "address": "H", "label": "Thread height, as a diameter", "required": true, "min": 0.0001, "unit": "length" },
         { "address": "L", "label": "Chamfer at the end of the thread, with M23 (left out: one lead)", "min": 0, "unit": "length" },
         { "address": "E", "label": "Change of the lead per turn, for a variable-lead thread", "unit": "feedPerRev" },
         { "address": "F", "label": "Thread lead", "required": true, "min": 0.0001, "unit": "feedPerRev" },
@@ -594,9 +594,9 @@
         { "address": "K", "label": "Taper, as the difference from start to end" },
         { "address": "A", "label": "Taper angle, written instead of K", "unit": "angle" },
         { "address": "B", "label": "Infeed angle", "unit": "angle" },
-        { "address": "D", "label": "Depth of the first cut", "min": 0.0001, "unit": "length" },
+        { "address": "D", "label": "Depth of the first cut", "required": true, "min": 0.0001, "unit": "length" },
         { "address": "W", "label": "Allowance for the last pass (0 or left out: no finishing pass)", "min": 0, "unit": "length" },
-        { "address": "H", "label": "Thread height", "min": 0.0001, "unit": "length" },
+        { "address": "H", "label": "Thread height", "required": true, "min": 0.0001, "unit": "length" },
         { "address": "L", "label": "Chamfer at the end of the thread, with M23 (left out: one lead)", "min": 0, "unit": "length" },
         { "address": "E", "label": "Change of the lead per turn, for a variable-lead thread", "unit": "feedPerRev" },
         { "address": "F", "label": "Thread lead", "required": true, "min": 0.0001, "unit": "feedPerRev" },
@@ -612,11 +612,11 @@
       "label": "Grooving cycle, infeed along X",
       "description": "Cuts grooves in pecks along X and shifts by K along Z between them. A T word in the block only changes the offset used at the end point; it is not a tool change.",
       "params": [
-        { "address": "X", "label": "Groove bottom, as a diameter" },
-        { "address": "Z", "label": "Position of the last groove along Z" },
+        { "address": "X", "label": "Groove bottom, as a diameter", "required": true },
+        { "address": "Z", "label": "Position of the last groove along Z", "required": true },
         { "address": "I", "label": "Shift along X, as a diameter" },
         { "address": "K", "label": "Shift along Z between the grooves" },
-        { "address": "D", "label": "Peck depth", "min": 0.0001, "unit": "length" },
+        { "address": "D", "label": "Peck depth", "required": true, "min": 0.0001, "unit": "length" },
         { "address": "L", "label": "Depth after which the tool pulls fully out, as a diameter (left out: it does not)", "min": 0.0001, "unit": "length" },
         { "address": "DA", "label": "Pull-back after each peck (left out: a machine setting)", "min": 0.0001, "unit": "length" },
         { "address": "E", "label": "Dwell at the bottom", "min": 0, "unit": "dwell" },
@@ -632,11 +632,11 @@
       "label": "Face grooving or peck drilling",
       "description": "Grooves into the face in pecks, or drills a hole in pecks with X at zero. A T word in the block only changes the offset used at the end point; it is not a tool change.",
       "params": [
-        { "address": "X", "label": "Groove position, as a diameter; X0 drills on centre" },
+        { "address": "X", "label": "Groove position, as a diameter; X0 drills on centre", "required": true },
         { "address": "Z", "label": "Depth along Z", "required": true },
         { "address": "I", "label": "Shift along X between the grooves, as a diameter" },
         { "address": "K", "label": "Shift along Z" },
-        { "address": "D", "label": "Peck depth", "min": 0.0001, "unit": "length" },
+        { "address": "D", "label": "Peck depth", "required": true, "min": 0.0001, "unit": "length" },
         { "address": "L", "label": "Depth after which the tool pulls fully out (left out: it does not)", "min": 0.0001, "unit": "length" },
         { "address": "DA", "label": "Pull-back after each peck (left out: a machine setting)", "min": 0.0001, "unit": "length" },
         { "address": "E", "label": "Dwell at the bottom", "min": 0, "unit": "dwell" },
@@ -883,7 +883,7 @@
       "params": [
         { "address": "X", "label": "End point, as a diameter" },
         { "address": "C", "label": "End point, as a C-axis angle" },
-        { "address": "L", "label": "Arc radius", "required": true, "min": 0, "unit": "length", "lengthAlong": "plane" },
+        { "address": "L", "label": "Arc radius", "required": true, "min": 0.0001, "unit": "length", "lengthAlong": "plane" },
         { "address": "F", "label": "Feed per minute", "unit": "feedPerMin" }
       ]
     },
@@ -898,7 +898,7 @@
       "params": [
         { "address": "X", "label": "End point, as a diameter" },
         { "address": "C", "label": "End point, as a C-axis angle" },
-        { "address": "L", "label": "Arc radius", "required": true, "min": 0, "unit": "length", "lengthAlong": "plane" },
+        { "address": "L", "label": "Arc radius", "required": true, "min": 0.0001, "unit": "length", "lengthAlong": "plane" },
         { "address": "F", "label": "Feed per minute", "unit": "feedPerMin" }
       ]
     },
@@ -980,7 +980,7 @@
       "params": [
         { "address": "Z", "label": "End point along Z" },
         { "address": "C", "label": "End point, as a C-axis angle" },
-        { "address": "L", "label": "Arc radius on the side surface", "required": true, "min": 0, "unit": "length", "lengthAlong": "plane" },
+        { "address": "L", "label": "Arc radius on the side surface", "required": true, "min": 0.0001, "unit": "length", "lengthAlong": "plane" },
         { "address": "F", "label": "Feed per minute", "unit": "feedPerMin" }
       ]
     },
@@ -995,7 +995,7 @@
       "params": [
         { "address": "Z", "label": "End point along Z" },
         { "address": "C", "label": "End point, as a C-axis angle" },
-        { "address": "L", "label": "Arc radius on the side surface", "required": true, "min": 0, "unit": "length", "lengthAlong": "plane" },
+        { "address": "L", "label": "Arc radius on the side surface", "required": true, "min": 0.0001, "unit": "length", "lengthAlong": "plane" },
         { "address": "F", "label": "Feed per minute", "unit": "feedPerMin" }
       ]
     },
@@ -1215,7 +1215,7 @@
           "address": "F",
           "label": "Tapping feed, tied to the pitch",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
@@ -1294,7 +1294,7 @@
           "address": "F",
           "label": "Tapping feed, tied to the pitch",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
@@ -1556,7 +1556,7 @@
           "address": "F",
           "label": "Tapping feed, tied to the pitch",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
@@ -2487,7 +2487,7 @@
           "label": "Peck depth",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999.999,
           "default": "3",
           "decimals": "as-entered"
@@ -2506,7 +2506,7 @@
           "label": "Feed (mm/rev)",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99,
           "default": "0.12",
           "decimals": "as-entered"
@@ -2601,7 +2601,7 @@
           "type": "number",
           "help": "Feed per revolution (G95), so F is the pitch.",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 999,
           "default": "1.5",
           "decimals": "as-entered"
@@ -2692,7 +2692,7 @@
           "label": "First depth of cut (diameter)",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999.999,
           "default": "0.4",
           "decimals": "as-entered"
@@ -2713,7 +2713,7 @@
           "label": "Thread height (diameter)",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999.999,
           "default": "1.84",
           "decimals": "as-entered"
@@ -2723,7 +2723,7 @@
           "label": "Thread lead (mm)",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 999,
           "default": "1.5",
           "decimals": "as-entered"
@@ -2840,7 +2840,7 @@
           "type": "number",
           "help": "On the face the infeed runs along Z. With pattern 1, D may not be more than the thread height minus the allowance. Check the depth of the first pass on the machine.",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999.999,
           "default": "0.2",
           "decimals": "as-entered"
@@ -2861,7 +2861,7 @@
           "label": "Thread height (along Z)",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999.999,
           "default": "1.2",
           "decimals": "as-entered"
@@ -2871,7 +2871,7 @@
           "label": "Thread lead (mm)",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 999,
           "default": "2",
           "decimals": "as-entered"
@@ -2978,7 +2978,7 @@
           "label": "Depth of cut (diameter)",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999.999,
           "default": "3",
           "decimals": "as-entered"
@@ -2988,7 +2988,7 @@
           "label": "Roughing feed (mm/rev)",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99,
           "default": "0.3",
           "decimals": "as-entered"
@@ -3112,7 +3112,7 @@
           "type": "number",
           "help": "The manual does not say whether it counts on the radius or on the diameter; check it on the machine. The groove bottom does not depend on it.",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999.999,
           "default": "1.5",
           "decimals": "as-entered"
@@ -3122,7 +3122,7 @@
           "label": "Depth after which the tool pulls right out (diameter)",
           "type": "number",
           "help": "Clears the chips. Empty: only the small pull-back after each peck.",
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999.999,
           "prefix": "L",
           "decimals": "as-entered"
@@ -3141,7 +3141,7 @@
           "label": "Feed (mm/rev)",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99,
           "default": "0.08",
           "decimals": "as-entered"
@@ -3231,7 +3231,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999,
           "default": "40",
           "decimals": "as-entered"
@@ -3353,7 +3353,7 @@
           "type": "number",
           "help": "The pull-back after each peck is a setting of the machine.",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999.999,
           "default": "4",
           "decimals": "as-entered"
@@ -3363,7 +3363,7 @@
           "label": "Depth after which the drill comes right out",
           "type": "number",
           "help": "Clears the chips each time this depth is drilled. Empty: the drill stays in the hole. The manual gives it as a diameter value; check it on the machine.",
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999.999,
           "prefix": "L",
           "decimals": "as-entered"
@@ -3373,7 +3373,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 99999,
           "default": "120",
           "decimals": "as-entered"
@@ -3495,7 +3495,7 @@
           "type": "number",
           "help": "Used for the feed only; it is not written into the program.",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 999,
           "default": "1.25",
           "decimals": "as-entered"
@@ -3636,7 +3636,7 @@
           "type": "number",
           "help": "Used for the feed only; it is not written into the program.",
           "required": true,
-          "min": 0.001,
+          "min": 0.0001,
           "max": 999,
           "default": "1.25",
           "decimals": "as-entered"

@@ -648,6 +648,18 @@ describe('P3b fix NC', () => {
     });
   });
 
+  it('5h-03: an Okuma groove without F can be edited, and its peck D cannot be cleared', () => {
+    const view = viewOf('okuma-osp', { numberInput: 'okuma-1mm' });
+    const { form, doc } = formAt(view, ['G95 G1 X60 Z5 F0.1', 'G73 X40 Z-20 K3 D2'], 2);
+    const required = form.fields.filter((f) => f.required).map((f) => f.id);
+    // The feed in force from the block above is a legal form, so the empty F asks for nothing.
+    expect(required).toEqual(['X', 'Z', 'D']);
+    expect(applyCycleForm(form, { K: '4' }, doc.input, view, doc.after)).toMatchObject({ ok: true, lines: ['G73 X40 Z-20 K4 D2'] });
+    const cleared = applyCycleForm(form, { D: '' }, doc.input, view, doc.after);
+    expect(cleared).toMatchObject({ ok: false });
+    if (!cleared.ok) expect(keyed(cleared.errors)).toEqual({ D: 'cycleForm.refused.required' });
+  });
+
   it('NC-16: a value written as a variable is refused when it is changed, in every layout', () => {
     const view = viewOf('sinumerik');
     const { form, doc } = formAt(view, ['N10 G0 X0 Z5', 'N30 CYCLE81(R1,0,2,-35)'], 2);
