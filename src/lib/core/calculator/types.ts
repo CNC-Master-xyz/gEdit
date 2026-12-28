@@ -435,7 +435,8 @@ export interface CardSessionService {
   /**
    * Use State at Cursor: puts the values into the fields that take them, never into the result
    * field. A field that an earlier call filled and this one does not is emptied, so that the card
-   * never holds values of two blocks; what the user typed stays. Without a field to fill nothing changes.
+   * never holds values of two blocks. What the user typed stays, and so does a calculated value once
+   * the user has moved the result mark away from it. Without a field to fill nothing changes.
    */
   fill(values: Partial<Record<ModalQuantity, DecimalText>>): StateFill;
   /**
@@ -448,7 +449,7 @@ export interface CardSessionService {
 /** What Use State at Cursor did to the card: field ids. */
 export interface StateFill {
   filled: string[];
-  /** Filled at another block before, and emptied now. */
+  /** Filled at another block before, and emptied now; only fields that showed a value in the units of the card. */
   emptied: string[];
   /** The state has a value for them, but the units switch is set against the program and their unit differs. */
   otherUnits: string[];

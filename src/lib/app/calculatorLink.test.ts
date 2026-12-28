@@ -63,7 +63,7 @@ function withCards({ rig, tape }: ReturnType<typeof open>, cardId: string) {
     cards: builtinCards(),
     solve: solveCard,
     flags: limitFlags,
-    context: readable(context.now()),
+    context: { subscribe: (run) => (run(context.now()), () => {}) },
     rounding: readable(DEFAULT_ROUNDING),
     add: () => [],
     current: tape.current,
@@ -265,7 +265,7 @@ describe('Use State at Cursor at a second block', () => {
     cards.setUnits('inch');
     expect(use(3)).toMatchObject({
       values: { n: '900', vf: '' },
-      said: 'Not filled: Feed per minute. The card is in inch and the program in mm. Emptied, because the value came from another block: Feed per minute.',
+      said: 'Not filled: Feed per minute. The card is in inch and the program in mm.',
     });
     cards.setUnits('mm');
     expect(get(cards.session).values).toMatchObject({ n: '900', vf: '' });
@@ -276,6 +276,24 @@ describe('Use State at Cursor at a second block', () => {
     cards.setValue('fz', '0.1');
     cards.setValue('z', '4');
     expect(use(2)).toMatchObject({ values: { fz: '0.1', z: '4', n: '3000' }, said: '' });
+  });
+
+  it('says nothing of the other units when the program changes them and the new feed is on the card', () => {
+    const { use } = at('G21 G94 G97 S3000 M3\nG1 X5. F500\nG20\nG1 X1. S900 F30.', 'power-milling');
+    expect(use(2)).toMatchObject({ values: { n: '3000', vf: '500' }, said: '' });
+    expect(use(4)).toMatchObject({ values: { n: '900', vf: '30' }, said: '' });
+  });
+
+  it('calculates the feed for the same feed per tooth at another speed', () => {
+    const { use, cards } = at('G21 G94 G97 S3000 M3\nG1 X5. F1200\nG1 X6. S6000', 'feed-per-tooth');
+    cards.setValue('z', '4');
+    cards.setResult('fz');
+    use(2);
+    expect(get(cards.session).solution.values.fz.shown).toBe('0.1');
+    cards.setResult('vf');
+    expect(use(2)).toMatchObject({ values: { fz: '0.1', n: '3000' }, said: '' });
+    expect(use(3)).toMatchObject({ values: { fz: '0.1', z: '4', n: '6000' }, said: '' });
+    expect(get(cards.session).solution.values.vf.shown).toBe('2400');
   });
 
   it('does not speak of a feed on a card that takes a speed only', () => {

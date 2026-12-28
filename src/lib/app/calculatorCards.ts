@@ -96,7 +96,7 @@ interface CardMemory {
   exact: Readonly<Record<string, DecimalText>>;
   /** By material field id: the row picked. */
   picked: Readonly<Record<string, string>>;
-  /** The slots whose value came from the program with Use State at Cursor, or was calculated beside such a value. */
+  /** The slots whose value came from the program with Use State at Cursor. */
   fromState: readonly string[];
 }
 
@@ -252,7 +252,8 @@ export function createCardSession(deps: CardSessionDeps): CardFormService {
         const slot = slotOf(old, now.units);
         const exact = without(memory.exact, [slot]);
         if (old.kind !== 'integer') exact[slot] = solved.exact;
-        const fromState = memory.fromState.length > 0 && !memory.fromState.includes(slot) ? [...memory.fromState, slot] : memory.fromState;
+        // From here on it is a value the user has chosen, and no use at another block empties it.
+        const fromState = memory.fromState.filter((s) => s !== slot);
         return { ...memory, result: fieldId, typed: { ...memory.typed, [slot]: solved.shown }, exact, fromState };
       });
     },
@@ -289,9 +290,8 @@ export function createCardSession(deps: CardSessionDeps): CardFormService {
       const slots = Object.keys(filled);
       const memory = get(state).memories[card.id];
       const stale = memory.fromState.filter((slot) => !slots.includes(slot) && (memory.typed[slot] ?? '') !== '');
-      const emptied = card.fields.filter(
-        (field) => field.id !== now.result && (['mm', 'inch'] as const).some((units) => stale.includes(slotOf(field, units))),
-      );
+      // Said only of what the form shows: the slot of the other units was not on it.
+      const emptied = card.fields.filter((field) => field.id !== now.result && stale.includes(slotOf(field, now.units)));
       change(card.id, (old) => ({
         ...old,
         typed: { ...old.typed, ...Object.fromEntries(stale.map((slot) => [slot, ''])), ...filled },

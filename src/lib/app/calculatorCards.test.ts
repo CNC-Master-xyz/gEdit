@@ -208,14 +208,14 @@ describe('use state at cursor, a second time', () => {
     expect(now().values).toEqual({ vc: '200', n: '900' });
   });
 
-  it('empties a value that was calculated beside a value of the first block', () => {
+  it('keeps a calculated value once the result mark was moved away from it', () => {
     const { service, now } = speed();
     service.fill({ 'surface-speed': '180' });
     service.setResult('vc');
     service.setResult('d');
     expect(now().values).toEqual({ vc: '180', n: '1432' });
-    expect(service.fill({ 'surface-speed': '100' })).toEqual({ filled: ['vc'], emptied: ['n'], otherUnits: [] });
-    expect(now().values).toEqual({ vc: '100', n: '' });
+    expect(service.fill({ 'surface-speed': '100' })).toEqual({ filled: ['vc'], emptied: [], otherUnits: [] });
+    expect(now().values).toEqual({ vc: '100', n: '1432' });
   });
 
   it('empties the value kept for the other units too, and changes nothing when it fills nothing', () => {
@@ -225,7 +225,8 @@ describe('use state at cursor, a second time', () => {
     expect(service.fill({})).toEqual({ filled: [], emptied: [], otherUnits: [] });
     expect(now().values).toEqual({ vc: '180', n: '2000' });
     service.setUnits('inch');
-    expect(service.fill({ speed: '900' })).toEqual({ filled: ['n'], emptied: ['vc'], otherUnits: [] });
+    // The form shows no cutting speed in ft/min, so none was emptied there.
+    expect(service.fill({ speed: '900' })).toEqual({ filled: ['n'], emptied: [], otherUnits: [] });
     service.setUnits('mm');
     expect(now().values).toEqual({ vc: '', n: '900' });
   });
