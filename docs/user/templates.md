@@ -316,7 +316,7 @@ in the text.*
 - **Heidenhain, both languages:** the point patterns (cycles 220, 221 and 224), the contour data
   (cycle 20 or `G120`, and `G270`) and the datum from the preset table (cycle 247) have a form
   like the machining cycles. A value written as a `Q` parameter or as a text (`Q216=Q10`,
-  `QS501="A1"`) is shown and not edited. `G418` and `G800` have no form yet.
+  `QS501="A1"`) is shown and not edited. `G418` has no form yet.
 - **Heidenhain Klartext:** a cycle is a block over several lines. A `Q` line is changed after
   the `=` only (`Q201=-15` to `Q201=-16.5`). A depth (`Q201`, and `Q344` of cycle 240) has to
   be negative or zero: a positive one reverses the cycle, and the form refuses it (*The largest
@@ -351,10 +351,12 @@ form:
 - *The block is too long to edit in a form.* (More than 100 lines or a line over 4,000
   characters.)
 - *The block has changed since the form was opened. Open the form again.*
-- *Line N, a comment or blank line, stands between the value lines of CYCL DEF 200. gEdit reads
-  the cycle only up to that line …* The form would show only some of the values. Move the line
-  above the cycle or below its last value line. A comment line that ends in `~` belongs to the
-  block, and the form opens.
+- *Line N, a comment, heading or blank line, stands between the value lines of CYCL DEF 200.
+  gEdit reads the cycle only up to that line …* The form would show only some of the values. Move
+  the line above the cycle or below its last value line. A comment line that ends in `~` belongs
+  to the block, and the form opens.
+- *Line N of CYCL DEF 200 does not end in ~, but more of its values follow …* A Klartext cycle
+  whose lines are not all joined. End every line of the cycle but the last with `~`.
 - *G291 in line N switches this program to the ISO dialect, and gEdit knows only the cycles of the
   Siemens language. Edit the cycle in the text.* The cursor is in the ISO part of a Sinumerik
   program ([Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode)). A template is not inserted

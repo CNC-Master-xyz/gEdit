@@ -34,7 +34,8 @@
 //     the built-in commands read it: it ends at a comment or blank line that carries no `~`.
 //     Where value lines follow such a line, the form would hold only some of the values, so it is
 //     refused with that line (`cycleForm.refused.cut`); no manual says that a comment line may
-//     stand there.
+//     stand there. The same where a `~` is missing and the value lines follow the block's end at
+//     once (`refused.cutMark`): a value typed there would be written a second time.
 //  3. **The fields.** Id: the address; label: `<address> — <the parameter's label>`; type
 //     `integer` for `unit: 'count'` (not with `decimals`, B1) and the tool, `D` and `H` words, `number` otherwise;
 //     `required`, `min`, `max` from the parameter. A value written as a variable, an expression or
@@ -145,8 +146,10 @@ export const CYCLE_FORM_REFUSALS = {
   definitionForm: { key: 'cycleForm.refused.definitionForm' },
   /** D7.7: a move or a doubled word beside the cycle: which word is the cycle's is not known. */
   besideMove: { key: 'cycleForm.refused.besideMove' },
-  /** 5d-38: a comment or blank line (`params.line`) between the value lines of a definition (`params.code`). */
+  /** 5d-38: a comment, heading or blank line (`params.line`) between the value lines of a definition (`params.code`). */
   cut: { key: 'cycleForm.refused.cut' },
+  /** 5d-38: a line of a definition (`params.line`) without the continuation mark, with value lines behind it. */
+  cutMark: { key: 'cycleForm.refused.cutMark' },
 } as const satisfies Record<string, Msg>;
 
 /** The key of an error that belongs to the whole form, not to one field (rule 8). */
@@ -407,8 +410,11 @@ function writtenValues(block: BlockText, view: InspectView): Map<string, Written
   return out;
 }
 
-/** Only blanks, a comment, the continuation mark and a block number. */
+/** Only blanks, a comment, the continuation mark and a block number, or a heading (`* - …`). */
 function isFiller(tokens: readonly NcToken[]): boolean {
+  // Klartext reads a heading only behind a block number; one written without it is still no value line.
+  const first = tokens.find((t) => t.kind !== 'whitespace' && t.kind !== 'blockNumber');
+  if (first?.text.startsWith('*')) return true;
   return tokens.every((t) => t.kind === 'whitespace' || t.kind === 'comment' || t.kind === 'continuation' || t.kind === 'blockNumber');
 }
 
@@ -419,26 +425,34 @@ function isValueLine(tokens: readonly NcToken[]): boolean {
 }
 
 /**
- * Rule 2 (5d-38): the definition around `input.line` whose value lines go on below the comment or
- * blank line that ends its block, with that line; null where the block holds all of them.
+ * Rule 2 (5d-38): the definition around `input.line` whose value lines go on below the end of its
+ * block, with the line that ends it; null where the block holds all of them. Behind a comment,
+ * heading or blank line a value of this cycle says so (`Q1=500` may be a program's own). Directly
+ * behind the end (a `~` is missing) so does any line without a block number in a numbered program.
  */
-function cutDefinition(input: InspectInput, view: InspectView): { line: number; code: string } | null {
+function cutDefinition(input: InspectInput, view: InspectView): { reason: Msg; line: number; code: string } | null {
   const at = Math.min(Math.max(1, Math.trunc(input.line) || 1), input.lineCount);
   const tokensOf = (n: number): NcToken[] => tokenizeLine(input.getLine(n).slice(0, CYCLE_FORM_LIMITS.lineLength), view.cp).tokens;
   const belongs = (tokens: readonly NcToken[]): boolean => isFiller(tokens) || isValueLine(tokens);
   let head = at;
   while (head > 1 && at - head < CYCLE_FORM_LIMITS.lines && belongs(tokensOf(head))) head--;
-  const entry = blockEntries(tokensOf(head), view.db).find(isDefinition);
+  const headTokens = tokensOf(head);
+  const entry = blockEntries(headTokens, view.db).find(isDefinition);
   if (!entry) return null;
   const { last } = blockRange({ ...input, line: head }, view.cp);
-  // Only a value of this cycle behind the gap says that the gap cut it: `Q1=500` may be a program's own.
   const own = new Set(paramsOf(entry).map((param) => upper(param.address)));
+  const numbered = headTokens.some((t) => t.kind === 'blockNumber');
   let gap: number | null = null;
   for (let n = head + 1; n <= input.lineCount && n - head <= CYCLE_FORM_LIMITS.lines; n++) {
     const tokens = tokensOf(n);
     if (isFiller(tokens)) gap ??= n;
     else if (!isValueLine(tokens)) return null;
-    else if (gap !== null && n > last && own.has(upper(tokens.find((t) => t.kind === 'variable')?.text))) return { line: gap, code: entry.code };
+    else if (n > last) {
+      const mine = own.has(upper(tokens.find((t) => t.kind === 'variable')?.text));
+      if (gap !== null) {
+        if (mine) return { reason: CYCLE_FORM_REFUSALS.cut, line: gap, code: entry.code };
+      } else if (mine || numbered) return { reason: CYCLE_FORM_REFUSALS.cutMark, line: last, code: entry.code };
+    }
   }
   return null;
 }
@@ -512,7 +526,7 @@ function hasForeignWords(tokens: readonly NcToken[], entry: CodeEntry, db: CodeD
 function readCycle(input: InspectInput, view: InspectView, after: ModalState | null): { ok: true; reading: Reading } | { ok: false; reason: Msg } | null {
   if (!input || input.lineCount < 1) return null;
   const cut = cutDefinition(input, view);
-  if (cut) return { ok: false, reason: { ...CYCLE_FORM_REFUSALS.cut, params: cut } };
+  if (cut) return { ok: false, reason: { ...cut.reason, params: { line: cut.line, code: cut.code } } };
   const { first, last } = blockRange(input, view.cp);
   if (last - first + 1 > CYCLE_FORM_LIMITS.lines) return { ok: false, reason: CYCLE_FORM_REFUSALS.tooLong };
   const block = readBlock(input, first, last, view);

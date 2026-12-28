@@ -1183,8 +1183,9 @@ the inspector and the tool list. **Edit Cycle** changes values that are written;
 add or remove a parameter and does not insert a new cycle in this dialect yet, because the
 manuals do not say how a file writes such a definition. The point patterns (`G220`, `G221`,
 `G224`), the contour data `G120` and `G270` and `G247` have a form too. `G418` has none yet, because
-gEdit does not know its words. Where a comment or blank line stands between two value lines, gEdit
-reads the cycle only up to that line, so Edit Cycle refuses and names it.
+gEdit does not know its words. Where a comment, heading or blank line stands between two value
+lines, or a `~` is missing, gEdit reads the cycle only up to there, so Edit Cycle refuses and
+names the line.
 
 There are seven **templates**, for drilling, reaming, tapping and bore milling (`G200`, `G201`, `G203`,
 `G205` to `G208`). Each writes the definition as one block on one line, as the manual of the TNC 426

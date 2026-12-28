@@ -1007,4 +1007,55 @@ describe('5d-38: a cycle whose values are Q parameters, defined or not', () => {
       expect(write(klartext, lines, 2, { Q241: '6' })).toEqual([lines[0], lines[1], lines[2], lines[3], '   Q241=6', lines[5]]);
     });
   });
+
+  describe('a ~ that is missing between the value lines', () => {
+    const GOOD = ['0 BEGIN PGM P MM', '1 CYCL DEF 200 DRILLING ~', '   Q200=2 ~', '   Q201=-15 ~', '   Q206=150', '2 END PGM P MM'];
+    const PATTERN_DEF = ['0 BEGIN PGM P MM', '1 CYCL DEF 220 PATTERN ~', '   Q216=+50 ~', '   Q217=+50', '   Q241=8', '2 END PGM P MM'];
+    const at = (lines: string[], line: number): ReturnType<typeof cycleFormAt> => {
+      const doc = docOf(klartext, lines, line);
+      return cycleFormAt(doc.input, klartext, doc.after);
+    };
+    const refusedAt = (key: string, line: number, code: string): object => ({ ok: false, reason: { key, params: { line, code } } });
+
+    it.each([
+      ['on a value line', GOOD.map((l, i) => (i === 2 ? '   Q200=2' : l)), 3, 'CYCL DEF 200', [2, 3, 4, 5]],
+      ['on the head line', GOOD.map((l, i) => (i === 1 ? '1 CYCL DEF 200 DRILLING' : l)), 2, 'CYCL DEF 200', [2, 3, 4, 5]],
+      ['of a pattern', PATTERN_DEF, 4, 'CYCL DEF 220', [2, 3, 4, 5]],
+    ])('%s: refuses and names the line', (_name, lines, without, code, cursors) => {
+      for (const line of cursors) expect(at(lines, line), `line ${line}`).toEqual(refusedAt('cycleForm.refused.cutMark', without, code));
+      expect(hasKey('cycleForm.refused.cutMark')).toBe(true);
+    });
+
+    it('refuses a value line with an address the cycle does not have, directly behind the end in a numbered program', () => {
+      const lines = GOOD.map((l, i) => (i === 3 ? '   Q201=-15' : i === 4 ? '   Q9999=1' : l));
+      expect(at(lines, 3)).toEqual(refusedAt('cycleForm.refused.cutMark', 4, 'CYCL DEF 200'));
+    });
+
+    it('refuses a heading between the value lines, with the number it is written with or without one', () => {
+      for (const heading of ['3 * - HEAD', '* - HEAD']) {
+        const lines = [...GOOD.slice(0, 3), heading, ...GOOD.slice(3)];
+        for (const line of [2, 3, 4, 5, 6]) expect(at(lines, line), `${heading}, line ${line}`).toEqual(refusedAt('cycleForm.refused.cut', 4, 'CYCL DEF 200'));
+      }
+    });
+
+    it.each(['2 FN 0: Q1 = +5', '2 Q1 = 5', '2 Q201 = -3', '2 L Z+100 R0 FMAX', '2 CYCL CALL'])('opens a block that simply ends before %s', (next) => {
+      const lines = [...GOOD.slice(0, 5), next, '3 END PGM P MM'];
+      expect(formOf(klartext, lines, 3).form.values).toMatchObject({ Q200: '2', Q201: '-15', Q206: '150' });
+    });
+  });
+
+  it('opens the turning coordinates of G800, which act where they are defined, and changes one value', () => {
+    const lines = ['%P G71 *', 'N10 G800 ADAPT TURNING SYSTEM', 'Q497=+0', 'Q498=+0', 'Q530=+0', 'N20 M30 *'];
+    const { form } = formOf(iso, lines, 3);
+    expect(form.entry.code).toBe('G800');
+    expect(form.values).toMatchObject({ Q497: '+0', Q498: '+0', Q530: '+0' });
+    expect(write(iso, lines, 2, { Q498: '1' })).toEqual([lines[0], lines[1], lines[2], 'Q498=+1', lines[4], lines[5]]);
+  });
+
+  it('opens no older cycle from a call behind a cycle gEdit has no data for', () => {
+    const lines = ['0 BEGIN PGM P MM', '1 CYCL DEF 200 DRILLING ~', '   Q200=2 ~', '   Q201=-15', '2 CYCL DEF 998 OWN CYCLE ~', '   Q200=2', '3 CYCL CALL', '4 END PGM P MM'];
+    const doc = docOf(klartext, lines, 7);
+    const at = cycleFormAt(doc.input, klartext, doc.after);
+    expect(at?.ok ?? false).toBe(false);
+  });
 });
