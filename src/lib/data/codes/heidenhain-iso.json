@@ -9289,7 +9289,33 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Working space, global",
-      "description": "Checks the working space with a camera. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Takes a picture of the working space with the camera in the spindle and compares it with the reference pictures. The spindle moves by itself to the place the machine builder set, so the way there has to be free. The first runs stop for the reference pictures and the areas to watch. Q601 tells the result: 1 good, 2 error, 3 not enough pictures or no area, 10 fault. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "QS600",
+          "label": "Name of the monitoring file, as text"
+        },
+        {
+          "address": "Q616",
+          "label": "Positioning feed rate of the camera",
+          "min": 0.001,
+          "unit": "feed"
+        },
+        {
+          "address": "Q309",
+          "label": "On an error: 0 go on without a picture, 1 stop and show the picture",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q617",
+          "label": "Number of reference pictures it needs; about 10",
+          "min": 0,
+          "max": 200,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G601",
@@ -9297,7 +9323,34 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Working space, local",
-      "description": "Checks the working space with a camera. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Takes a picture of the working space with the camera from where the spindle stands and compares it with the reference pictures. The first runs stop for the reference pictures and the areas to watch. Q601 tells the result: 1 good, 2 error, 3 not enough pictures or no area, 10 fault. It runs where it is written and is never called. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "QS600",
+          "label": "Name of the monitoring file, as text"
+        },
+        {
+          "address": "Q309",
+          "label": "On an error: 0 go on without a picture, 1 stop and show the picture",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q613",
+          "label": "Camera cover afterwards: 0 closed, 1 open; close it before cutting goes on",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q617",
+          "label": "Number of reference pictures it needs; about 10",
+          "min": 0,
+          "max": 200,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G800",

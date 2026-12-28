@@ -60,7 +60,7 @@ const BY_HAND = [
   // 5h-31: probing (640z p.631-892) and the camera (640z p.817-824).
   'G400', 'G401', 'G402', 'G403', 'G404', 'G405', 'G408', 'G409', 'G410', 'G411', 'G412', 'G413', 'G414', 'G415', 'G416', 'G417', 'G418',
   'G419', 'G420', 'G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430', 'G431', 'G440', 'G441', 'G444', 'G450', 'G451', 'G452',
-  'G453', 'G460', 'G461', 'G462', 'G463', 'G480', 'G481', 'G482', 'G483', 'G484', 'G485', 'G1410', 'G1411', 'G1420',
+  'G453', 'G460', 'G461', 'G462', 'G463', 'G480', 'G481', 'G482', 'G483', 'G484', 'G485', 'G600', 'G601', 'G1410', 'G1411', 'G1420',
 ];
 
 /** Words an older generation does not have, so the hover must not call them required. */
@@ -584,5 +584,15 @@ describe('5h-31: the probing cycles', () => {
     for (const code of ['G451', 'G452']) for (const q of ['Q414', 'Q418', 'Q422']) expect(param(code, q), `${code} ${q}`).toMatchObject({ min: 0, max: 12 });
     // p.862-870: 453 takes the positions from the machine builder.
     expect(param('G453', 'Q411')).toBeUndefined();
+  });
+
+  it('camera: only G600 moves the spindle, and only G601 leaves the cover open (640z p.817-826)', () => {
+    expect(entry('G600').description).toContain('The spindle moves by itself');
+    expect(param('G600', 'Q616')).toMatchObject({ unit: 'feed', min: 0.001 });
+    expect([param('G600', 'Q613'), param('G601', 'Q613')?.max, param('G601', 'Q616')]).toEqual([undefined, 1, undefined]);
+    for (const code of ['G600', 'G601']) {
+      expect(label(code, 'QS600'), code).toContain('as text');
+      expect(param(code, 'Q617'), code).toMatchObject({ min: 0, max: 200 });
+    }
   });
 });
