@@ -54,7 +54,9 @@
 //     false` word of the program's own (the mill `G70`–`G73` `P`/`Q` rule: what gEdit cannot tell)
 //     is no reference at all, and so a candidate like any other word, where the entry of the block's
 //     code reads its `P` or `Q` as something else than a count (the peck depth of a mill `G73`),
-//     and no other code of the block declares the word. Klartext labels: rule 9. A block number behind a block-delete slash that
+//     and no other code of the block declares the word. It stays a reference where it can be the lathe's
+//     pattern repeating opened with the mill profile: `P` and `Q` both name a block of the selection, or
+//     a `U` or `W` (the allowances) stands in the block. Klartext labels: rule 9. A block number behind a block-delete slash that
 //     nothing points at is `/{{N}}` (v1.2.0 T157: the loader takes `{{N}}` right behind a leading
 //     slash); a referenced one is `/N{{p}}` like any other.
 //  7. **Least increments** (review NC-10): a word whose parameter the database reads in least
@@ -149,7 +151,8 @@ function candidateOf(token: NcToken, db: CodeDb, codeAddresses: ReadonlySet<stri
  * 5h-08: true where the codes of the block say that `address` is a value and no block number: one of
  * them reads its `P` or `Q` with a unit a block number never has (the peck depth of a mill `G73` is a
  * length, so its `P` is the dwell), and no other code of the block declares the address (`M99 P`).
- * A code the database does not have says nothing, and the profile's reference rule stands.
+ * A code the database does not have says nothing, and the profile's reference rule stands. So it does
+ * where the block can be the lathe's `G73 P10 Q20 U0.5 W0.1` (`mayNameContour`).
  */
 function isValueWord(address: string, codes: readonly CodeEntry[]): boolean {
   const cycle = codes.find((entry) =>
@@ -159,6 +162,15 @@ function isValueWord(address: string, codes: readonly CodeEntry[]): boolean {
     }),
   );
   return cycle !== undefined && !codes.some((entry) => entry !== cycle && paramOf(entry, address) !== null);
+}
+
+/**
+ * 5h-08: whether the `P` and `Q` of a line can be the first and the last block of a lathe contour: both
+ * name a block of the selection, or an allowance `U` or `W` stands beside them, which no drilling cycle has.
+ */
+function mayNameContour(words: readonly { address: string; text: string }[], tokens: readonly NcToken[], isBlock: (digits: string) => boolean): boolean {
+  const named = (letter: string): boolean => words.some((w) => upper(w.address) === letter && isBlock(w.text));
+  return (named('P') && named('Q')) || tokens.some((t) => t.kind === 'word' && /^[UW]$/.test(upper(t.address)));
 }
 
 /** The next token that is not whitespace, or -1. */
@@ -222,15 +234,19 @@ export function templateFromSelection(lines: readonly string[], cp: CompiledProf
   const byText = comparesByText(cp);
   const keyOfDigits = (digits: string): string | null => (/^\d{1,9}$/.test(digits) ? (byText ? `N${digits}` : String(Number(digits))) : null);
   const heads: (Head | null)[] = lines.map((raw, n) => headOf(typeof raw === 'string' ? raw : '', tokens[n], mainPrefix, byText, keyOfDigits));
+  const defined = new Map<string, Head>();
+  for (const head of heads) if (head !== null && head.key !== null && !defined.has(head.key)) defined.set(head.key, head);
   const addresses = referenceAddresses(cp);
   const labels = addresses.size > 0 ? labelsOf(lines.map((l) => (typeof l === 'string' ? l : '')), cp) : new Set<string>();
   const refsOfLine: Ref[][] = lines.map((raw, n) => {
     const line = typeof raw === 'string' ? raw : '';
     const out: Ref[] = [];
     if (addresses.size === 0) return out;
-    for (const word of referencesOn(tokens[n], line, cp, addresses, labels)) {
+    const words = referencesOn(tokens[n], line, cp, addresses, labels);
+    const contour = mayNameContour(words, tokens[n], (digits) => defined.has(keyOfDigits(digits) ?? ''));
+    for (const word of words) {
       if (word.ambiguous) continue;
-      if (!word.rewrite && word.program === 'own' && isValueWord(word.address, codesOfLine[n] ?? [])) continue;
+      if (!word.rewrite && word.program === 'own' && !contour && isValueWord(word.address, codesOfLine[n] ?? [])) continue;
       const from = line.toUpperCase().lastIndexOf(word.address.toUpperCase(), word.start);
       // Rule 6 (v1.2.0 WX-NC-2): a word the profile says not to rewrite, or that names another program's
       // block (`M99 P30`, `M98 P1000 Q10`), is kept.
@@ -251,8 +267,6 @@ export function templateFromSelection(lines: readonly string[], cp: CompiledProf
     return out;
   });
 
-  const defined = new Map<string, Head>();
-  for (const head of heads) if (head !== null && head.key !== null && !defined.has(head.key)) defined.set(head.key, head);
   const usedIds = new Set<string>();
   const shared = new Map<string, TemplateParam>(); // key → the reference parameter
   const kept: string[] = [];

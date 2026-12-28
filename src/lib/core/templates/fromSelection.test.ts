@@ -321,8 +321,8 @@ describe('P3b fix NC: block numbers that the selection points at (NC-02)', () =>
     expect(d.notes).toEqual(kept('Q10'));
   });
 
-  it('WX-NC-2 (5h-08): a peck depth and a dwell of a mill G73 are no block numbers, though N10 and N20 are selected, and nothing says they are', () => {
-    const d = draftOf('fanuc-gcode', 'fanuc', ['N10 G90 G54 G0 X0 Y0', 'N20 G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.', 'N30 G80']);
+  it('WX-NC-2 (5h-08): a peck depth and a dwell of a mill G73 are no block numbers, and nothing says they are', () => {
+    const d = draftOf('fanuc-gcode', 'fanuc', ['N5 G90 G54 G0 X0 Y0', 'N20 G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.', 'N30 G80']);
     expect(d.body.split('\n')).toEqual(['{{N}}G90 G54 G0 X0 Y0', '{{N}}G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.', '{{N}}G80']);
     expect(d.references).toBeUndefined();
     expect(d.notes).toBeUndefined();
@@ -334,6 +334,25 @@ describe('P3b fix NC: block numbers that the selection points at (NC-02)', () =>
     expect(problemsOf(t)).toEqual([]);
     const r = renderTemplate(t, {}, { cp: cpOf('fanuc-gcode'), prevBlockNumber: 500, numbered: true, sys: SYS });
     expect(r.ok && r.text.split('\n')[1]).toBe('N520 G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.');
+  });
+
+  // 5h-08: a turning program opened with the Fanuc milling profile, the one that has the rule. N10 and N20 become `{{N}}`, so a P10 and
+  // Q20 kept without a word would point the inserted cycle at other blocks.
+  const CONTOUR = ['N10 G0 X40.', 'N20 G1 Z-40. X60.'];
+  it('5h-08: a lathe G73 P10 Q20 U0.5 W0.1 keeps the note, with its contour selected or not', () => {
+    const d = draftOf('fanuc-gcode', 'fanuc', ['G73 U10. W2. R3', 'G73 P10 Q20 U0.5 W0.1 F0.25', ...CONTOUR]);
+    expect(d.body.split('\n')).toEqual(['G73 U10. W2. R3', 'G73 P10 Q20 U0.5 W0.1 F0.25', '{{N}}G0 X40.', '{{N}}G1 Z-40. X60.']);
+    expect(d.notes).toEqual(kept('P10 Q20'));
+    expect(d.candidates.some((c) => c.address === 'P' || c.address === 'Q')).toBe(false);
+    for (const one of ['U0.5', 'W0.1']) expect(draftOf('fanuc-gcode', 'fanuc', [`G73 P10 Q20 ${one} F0.25`]).notes, one).toEqual(kept('P10 Q20'));
+  });
+
+  it('5h-08: a G73 whose P and Q both name a selected block keeps the note, a real peck cycle too', () => {
+    expect(draftOf('fanuc-gcode', 'fanuc', ['G73 P10 Q20 F0.25', ...CONTOUR]).notes).toEqual(kept('P10 Q20'));
+    const peck = 'G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.';
+    expect(draftOf('fanuc-gcode', 'fanuc', [...CONTOUR, peck]).notes).toEqual(kept('Q10 P20'));
+    // One of the two is not enough: these are the peck and the dwell.
+    expect(draftOf('fanuc-gcode', 'fanuc', [CONTOUR[0], peck]).notes).toBeUndefined();
   });
 
   // 5h-08: a `P` and `Q` beside a `G70` to `G76` get the note only where they name blocks. A mill
