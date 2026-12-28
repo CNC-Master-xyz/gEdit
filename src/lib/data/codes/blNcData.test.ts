@@ -97,7 +97,16 @@ describe('T093: Klartext cycle 20 CONTOUR DATA', () => {
     // (TNC 640 cycles manual 892905 p. 897-901).
     // D7.7: the Fagor blocks that run the active cycle at several points, and hold for their block only.
     expect(defActive.filter((key) => key.startsWith('fagor-8065 '))).toEqual(['G160', 'G161', 'G162', 'G163', 'G164', 'G165'].map((code) => `fagor-8065 ${code}`));
-    expect(defActive.filter((key) => !key.startsWith('fagor-8065 '))).toEqual(['heidenhain CYCL DEF 285', 'heidenhain CYCL DEF 20', 'heidenhain CYCL DEF 271', 'heidenhain-iso G37', 'heidenhain-iso G55', 'heidenhain-iso G62', 'heidenhain-iso G120', 'heidenhain-iso G239', 'heidenhain-iso G270', ...['G800', 'G892', 'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033'].map((code) => `heidenhain-iso ${code}`)]);
+    expect(defActive.filter((key) => !key.startsWith('fagor-8065 '))).toEqual([
+      'heidenhain CYCL DEF 285', 'heidenhain CYCL DEF 20', 'heidenhain CYCL DEF 271',
+      ...[
+        'G37', 'G55', 'G62', 'G120', 'G239', 'G270',
+        // 5h-31: the probing cycles and the camera (p. 615: all of them run where they are defined).
+        'G400', 'G401', 'G402', 'G403', 'G404', 'G405',
+        'G800', 'G892', 'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
+        'G1410', 'G1411', 'G1420',
+      ].map((code) => `heidenhain-iso ${code}`),
+    ]);
   });
 });
 

@@ -57,6 +57,8 @@ const BY_HAND = [
   'G238', 'G239', 'G800', 'G810', 'G811', 'G812', 'G813', 'G814', 'G815', 'G820', 'G821', 'G822', 'G823', 'G824', 'G830', 'G831',
   'G832', 'G840', 'G841', 'G842', 'G850', 'G851', 'G852', 'G860', 'G861', 'G862', 'G870', 'G871', 'G872', 'G880', 'G883', 'G892',
   'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
+  // 5h-31: probing (640z p.631-892) and the camera (640z p.817-824).
+  'G400', 'G401', 'G402', 'G403', 'G404', 'G405', 'G1410', 'G1411', 'G1420',
 ];
 
 /** Words an older generation does not have, so the hover must not call them required. */
@@ -464,5 +466,33 @@ describe('5h-06: turning, dressing and grinding cycles', () => {
 describe('5h-06: cycle 209 in DIN/ISO', () => {
   it('takes the way back of a chip break as a factor of the pitch, not as a distance (892905-18 p. 141-144)', () => {
     for (const e of [entry('G209'), source('CYCL DEF 209')]) expect(e.params?.find((p) => p.address === 'Q256')?.label).toMatch(/factor of the pitch and not a distance/);
+  });
+});
+
+describe('5h-31: the probing cycles', () => {
+  const PROBING = db.codes.filter((e) => /^G(4\d\d|14\d\d|60[01])$/.test(e.code) && (e.params?.length ?? 0) > 0);
+  const label = (code: string, address: string): string => param(code, address)?.label ?? '';
+
+  it('run where they are written, and call no word required (640z p.615, 900-901)', () => {
+    for (const e of PROBING) {
+      expect(e.actsAtDefinition, e.code).toBe(true);
+      expect(e.sets, e.code).toBeUndefined();
+      expect(e.description, e.code).toContain('It runs where it is written and is never called.');
+      expect((e.params ?? []).filter((p) => p.required), e.code).toEqual([]);
+    }
+  });
+
+  it('rotation: say what turns, and where the angle goes (640z p.631-667)', () => {
+    for (const code of ['G401', 'G402']) expect(label(code, 'Q402'), code).toMatch(/0 it is set as the basic rotation, 1 the rotary table turns/);
+    expect(label('G403', 'Q312')).toMatch(/4 A, 5 B, 6 C/);
+    // p.667: a line above 0 is written and does not become active.
+    expect(param('G404', 'Q305')).toMatchObject({ min: -1, max: 99999 });
+    expect(label('G404', 'Q305')).toMatch(/1 and up into that line without making it active/);
+    // p.634, 638, 643: the plane has a third point and so one choice more for the datum, and no offset of the table.
+    expect([param('G1410', 'Q1120')?.max, param('G1411', 'Q1120')?.max, param('G1420', 'Q1120')?.max]).toEqual([3, 3, 4]);
+    expect([param('G1410', 'Q1121')?.max, param('G1411', 'Q1121')?.max, param('G1420', 'Q1121')?.max]).toEqual([2, 2, 1]);
+    // p.615: these three may run with a datum shift and a rotation in force, the 4xx cycles may not.
+    expect(entry('G1410').description).toContain('G28 and G72 have to be off');
+    expect(entry('G400').description).toContain('G53, G54, G28, G72 and G73 have to be off');
   });
 });
