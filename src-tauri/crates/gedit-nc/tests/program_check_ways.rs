@@ -604,8 +604,8 @@ fn a_named_spindle_is_not_known_behind_a_program_of_another_file() {
     };
     assert_eq!(cut(&["M5.S1"]), ["5 spindleOff"]);
     assert_eq!(cut(&["M5.S1", "L BOHRUNG"]), NONE);
-    // The program stops it again behind the call.
-    assert_eq!(cut(&["L BOHRUNG", "M5.S1"]), ["6 spindleOff"]);
+    // The other program may have started another spindle, and this stops only one.
+    assert_eq!(cut(&["L BOHRUNG", "M5.S1"]), NONE);
     // The other spindle still turns.
     assert_eq!(cut(&["S2=500 M3.S2", "M5.S1"]), NONE);
     assert_eq!(cut(&["S2=500 M3.S2", "M5.S1", "M5.S2"]), ["7 spindleOff"]);
