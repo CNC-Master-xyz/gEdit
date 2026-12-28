@@ -157,7 +157,7 @@ describe('ChannelsForm: blocks and lists the form must survive', () => {
 });
 
 describe('ChannelsForm: section lines without a block number (5d-53)', () => {
-  const value = preset('okuma-osp', decl('okuma-osp').presets[0].id);
+  const value: ChannelParams = { layout: 'single-file', list: [{ id: '1', name: '$1' }, { id: '2', name: '$2' }], sectionStart: '^\\$(?<channel>[12])', syncMarks: [] };
 
   it('has the tick under Advanced beside the section patterns, and opens Advanced when it is set', () => {
     const off = markup(value);
