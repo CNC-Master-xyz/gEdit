@@ -1738,8 +1738,7 @@ and keeps it. `GOTOF:20` and `GOTOB:20`, written without a blank, are followed l
 **Recognised, but not explained yet.** These are read and coloured correctly, and the code
 help either leaves them out or marks them as not verified:
 
-- cycles: `CYCLE940`, `CYCLE98` and `CYCLE62` are explained, their parameters not yet;
-  `CYCLE60`, `CYCLE63`, `CYCLE64` and `CYCLE899` are coloured and listed in the program map as
+- cycles: `CYCLE60`, `CYCLE63`, `CYCLE64` and `CYCLE899` are coloured and listed in the program map as
   calls, with no code help at all (the other cycles gEdit knows, among them `CYCLE93`,
   `CYCLE97`, `CYCLE800`, `CYCLE832`, `CYCLE61`, `CYCLE70`, `CYCLE72`, `CYCLE76`–`CYCLE79`,
   `POCKET3`, `POCKET4`, `SLOT1`, `SLOT2`, `LONGHOLE`, `HOLES1` and `HOLES2`, are explained,

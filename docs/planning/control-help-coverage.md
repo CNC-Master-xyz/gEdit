@@ -37,8 +37,8 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 211 | 33 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 613 | 613 | 39 (26) | 0 | 31 |
-| Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **2184** | | **50** | **305** |
+| Sinumerik, turning and milling | 372 | 16 | 41 (40) | 11, and 1 program start for milling | 37, and 1 |
+| **Together** | | **2184** | | **50** | **318** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -377,31 +377,40 @@ text, so the older signatures could not be compared with them.
 |---|---|---|
 | Drilling `CYCLE81`, `82`, `83` | yes | yes |
 | Reaming `CYCLE85`, boring `CYCLE86` | yes | yes (new) |
-| Boring `CYCLE87`–`89` | yes | no |
+| Boring `CYCLE87`–`89` | yes | `CYCLE89` (new); `CYCLE87` and `88` stop the program at every depth, and the current manual no longer lists them |
 | Tapping `CYCLE84`, with a compensating chuck `CYCLE840` | yes | yes (`CYCLE840` new) |
-| Hole patterns `HOLES1`, `HOLES2`, grid `CYCLE801` | yes (new) | row and circle (new) |
+| Hole patterns `HOLES1`, `HOLES2`, grid `CYCLE801` | yes (new) | yes (new) |
 | Pockets `POCKET3`, `POCKET4` | yes | yes (new) |
 | Face milling `CYCLE61`, older `CYCLE71` | yes (`CYCLE71` new) | `CYCLE61` (new) |
-| Slots `SLOT1`, `SLOT2`, `LONGHOLE` | yes (`LONGHOLE` new) | no |
-| Spigots and polygon `CYCLE76`, `77`, `79` | yes (new) | no |
-| Thread milling `CYCLE70`, `78`, older `CYCLE90` | yes (new) | no |
-| Path milling `CYCLE72`, contour call `CYCLE62` | yes | no |
-| Contour pocket, engraving, open slot `CYCLE63`, `64`, `60`, `899` | no | no |
+| Slots `SLOT1`, `SLOT2`, `LONGHOLE` | yes (`LONGHOLE` new) | yes (new) |
+| Spigots and polygon `CYCLE76`, `77`, `79` | yes (new) | yes (new) |
+| Thread milling `CYCLE70`, `78`, older `CYCLE90` | yes (new) | `CYCLE70` (new) |
+| Path milling `CYCLE72`, contour call `CYCLE62` | yes (words of `CYCLE62` new) | yes (new) |
+| Contour pocket, engraving, open slot `CYCLE63`, `64`, `60`, `899` | no (roadmap 5h-32) | no |
 | Swivel `CYCLE800`; frames `TRANS`, `ROT`, `AROT` | yes | yes (new) |
-| Stock removal `CYCLE95`, `951`, `952` | yes | `CYCLE95` |
-| Grooving `CYCLE93`, `CYCLE930` | yes | `CYCLE93` (new) |
+| Stock removal `CYCLE95`, `951`, `952` | yes | yes (`951`, `952` new) |
+| Grooving `CYCLE93`, `CYCLE930` | yes | yes (new) |
 | Parting off `CYCLE92` | yes | yes (new) |
-| Thread turning `CYCLE99`, older `CYCLE97`, thread chain `CYCLE98` | yes (`98` without words) | `CYCLE99`, `CYCLE97` (new) |
-| Undercuts `CYCLE94`, `CYCLE96`, `CYCLE940` | yes (`94`, `96` new; `940` without words) | no |
+| Thread turning `CYCLE99`, older `CYCLE97`, thread chain `CYCLE98` | yes (words of `98` new) | `CYCLE99`, `CYCLE97` (new) |
+| Undercuts `CYCLE94`, `CYCLE96`, `CYCLE940` | yes (`94`, `96` and the words of `940` new) | no |
 | Corner behaviour `G450`/`G451`, contour allowance `OFFN` | yes (new) | not applicable |
 
 The templates write the argument lists of the current controls (SINUMERIK Operate, 840D sl).
 Where an older 840D has another cycle for the job, the template description says so
 (`CYCLE93`/`CYCLE930`, `CYCLE97`/`CYCLE99`, `CYCLE61`/`CYCLE71`).
 
-Gaps: a `CYCLE930` template, the contour pocket cycles `CYCLE63`/`CYCLE64`, templates for the
-slots and for `CYCLE951`/`CYCLE952`, the grid `CYCLE801`, engraving `CYCLE60`, the words of
-`CYCLE940` and `CYCLE98`.
+Waiting for a manual: a template for `CYCLE78`, which drills and mills a thread with one tool. No
+page here says which digit of `_FFA` means which unit of feed.
+
+Waiting for a change in gEdit: `CYCLE60`, `CYCLE63`, `CYCLE64` and `CYCLE899`. Their words are
+read from the manuals, but not in the data. While they are unknown, Rotate and Translate refuse a selection that starts
+behind them; with an entry they would calculate from a wrong start (roadmap 5h-32).
+
+The entry is enough: for `CYCLE98` and `CYCLE940`, because a chain of threads has too many arguments
+for a form that would be easier than the one of the control, and the manuals show the four sides of
+an undercut only in a small drawing. `CYCLE87`, `CYCLE88`, `CYCLE94`, `CYCLE96`, `CYCLE71` and
+`CYCLE90` belong to older controls. The `CYCLE952` template cuts from a bar: grooving, plunge turning
+and rest material are not in it.
 
 ## Found in content that shipped with v1.2.0
 

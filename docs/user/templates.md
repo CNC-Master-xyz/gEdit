@@ -664,17 +664,17 @@ control has templates for them.
 | **Fagor CNC 8065/8070, milling** | **Drilling (G81)**, Peck drilling, smaller pecks (G82), Deep-hole drilling (G83), Tapping (G84), Reaming (G85), Boring (G86), Rectangular pocket (G87), Round pocket (G88). No program start and end |
 | **Okuma lathe** | **Program start**, **Tool start**, Face drilling (G74), Tapping with the turning spindle (G77, G78), Threading (G71), Threading on the face (G72), LAP roughing and finishing (G85, G87), Grooving (G73), Driven-tool drilling (G181), Driven-tool deep-hole drilling (G183), Driven-tool tapping (G184), Driven-tool synchronized tapping (G178, G179), Tool end, **Program end**, Subprogram call (CALL), Subprogram frame (O, RTS) |
 | **Okuma machining centre** | **Program start**, **Tool change**, Work coordinate system (G15), **Retract in machine coordinates (G16 H0)**, Move to a fixed machine position (G30), Local shift and rotation (G11, G10), Tool length compensation (G56), Tool length compensation off (G53), Cutter radius compensation (G41, G42, G40), Arc with centre and with radius (G2, G3), Helix (G2, G3), Dwell (G4), **Drilling (G81)**, Peck drilling with chip break (G73), Deep-hole drilling (G83), Deep-hole drilling with short and full retracts (G83 I J), Tapping (G84), Tapping, left-hand (G74), Fine boring (G76), Boring, feed out (G85), Return level for M53 (G71), Bolt circle (BHC), Hole grid (GRDX), Hole line (LAA), Face a rectangle (FMILR, FMILF), Tool end, **Program end**, Subprogram call (CALL), Subprogram frame (O, RTS), Conditional jump (IF) |
-| **Sinumerik turning** | **Program start**, **Tool start**, Stock removal (CYCLE95), Grooving (CYCLE93), Parting off (CYCLE92), Thread turning (CYCLE99), Thread turning, older controls (CYCLE97), Tool end, **Program end** |
-| **Sinumerik milling** | **Program start**, **Tool change**, **Drilling (CYCLE81)**, Drilling with dwell (CYCLE82), Deep-hole drilling (CYCLE83), Reaming (CYCLE85), Boring with an oriented stop (CYCLE86), Rigid tapping (CYCLE84), Tapping with a compensating chuck (CYCLE840), Row of holes (HOLES1), Bolt circle (HOLES2), Rectangular pocket (POCKET3), Circular pocket (POCKET4), Face milling (CYCLE61), Swivel the working plane (CYCLE800), Offset and rotation (TRANS, AROT), **Program end** |
+| **Sinumerik turning** | **Program start**, **Tool start**, Stock removal (CYCLE95), Grooving (CYCLE93), Parting off (CYCLE92), Groove outside (CYCLE930), Shoulder outside (CYCLE951), Turning along a contour (CYCLE952), Thread turning (CYCLE99), Thread turning, older controls (CYCLE97), Tool end, **Program end** |
+| **Sinumerik milling** | **Program start**, **Tool change**, **Drilling (CYCLE81)**, Drilling with dwell (CYCLE82), Deep-hole drilling (CYCLE83), Reaming (CYCLE85), Boring with an oriented stop (CYCLE86), Boring, feed in and out (CYCLE89), Rigid tapping (CYCLE84), Tapping with a compensating chuck (CYCLE840), Row of holes (HOLES1), Bolt circle (HOLES2), Grid of holes (CYCLE801), Rectangular pocket (POCKET3), Circular pocket (POCKET4), Face milling (CYCLE61), Slot (SLOT1), Slots on a circle (SLOT2), Slot as wide as the cutter (LONGHOLE), Rectangular spigot (CYCLE76), Circular spigot (CYCLE77), Spigot with flats (CYCLE79), Milling along a contour (CYCLE72), Thread milling (CYCLE70), Swivel the working plane (CYCLE800), Offset and rotation (TRANS, AROT), **Program end** |
 
 The Sinumerik **Program start** is a template of its own for turning (`G18`) and for milling
 (`G17`); **Program end** is one template for both. A sample job is behind every default; read
 the values as examples to overwrite, not as a recommendation for your machine. Some things the
 templates do on purpose:
 
-- The Sinumerik drilling templates (`CYCLE81`, `CYCLE82`, `CYCLE83`) program the **drilling
-  feed in a block of its own before `MCALL`**: a feed written after `MCALL` would drill at once
-  where the tool stands.
+- The Sinumerik drilling templates (`CYCLE81`, `CYCLE82`, `CYCLE83`, `CYCLE86`, `CYCLE89` and the
+  hole patterns) program the **drilling feed in a block of its own before `MCALL`**: a feed written
+  after `MCALL` would drill at once where the tool stands.
 - The Fanuc lathe *Roughing and finishing* moves to the **cycle start point** (`G0 X… Z…`, a
   point outside the stock) before `G71`; `G70` returns there.
 - The Klartext depths (`Q201`, the centring diameter `Q344`) take **no positive value**.
@@ -721,6 +721,15 @@ Things to know before you use one of these:
 - The Sinumerik *Swivel the working plane* writes three calls. The machining goes between the
   first and the second. The second turns the rotary axes back to zero (move the tool clear
   first) and `CYCLE800()` then clears the swivel; on its own it would leave the axes tilted.
+- The Sinumerik *Milling along a contour* and *Turning along a contour* need the contour in a
+  subprogram of its own; `CYCLE62` names it. For *Turning along a contour* the control writes a program
+  with the name in the form: it overwrites a program that has this name already.
+- The Sinumerik *Slot*, *Slots on a circle* and *Slot as wide as the cutter* are for controls with the
+  current input forms. Older 840D controls stop with an alarm or read the same calls in another way.
+  For several slots with *Slot* or *Slot as wide as the cutter*, leave the reference point at 0 and 0,
+  write `MCALL` before the cycle, a position pattern after it, and `MCALL` alone at the end.
+- After the Sinumerik *Shoulder outside* the tool can stand at the end of the last cut: write a move
+  that takes it clear.
 - The Okuma driven-tool templates start with `M5`, `M110` and `M146`: the C axis cannot be
   switched on while the turning spindle runs, and `M146` releases it. After the *Tapping with
   the turning spindle* the spindle stands: write `M3` or `M4` again.

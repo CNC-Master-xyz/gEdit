@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "sinumerik",
+  "profile": "sinumerik",
+  "template": "contour-turning",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 CYCLE62(\"CONTOUR_1\",0)\nN120 CYCLE952(\"CONTOUR_1_TURN\",\"\",\"\",2301311,0.25,0.1,0,2,2,2,0.2,0.1,0,0,1,3,1,,,,,,,,,0,1,,0,10,1100001)"
+}

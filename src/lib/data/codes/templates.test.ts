@@ -263,10 +263,11 @@ describe('the built-in templates load', () => {
     const mill = templatesForMachine(DBS['sinumerik-mill'].templates, 'mill').map((t) => t.id);
     const lathe = templatesForMachine(DBS.sinumerik.templates, 'lathe').map((t) => t.id);
     expect(mill).toEqual([
-      'program-start', 'tool-change', 'drill', 'drill-dwell', 'peck-drill', 'ream', 'bore', 'tapping', 'tapping-chuck', 'hole-row', 'hole-circle',
-      'rectangular-pocket', 'circular-pocket', 'face-milling', 'swivel-plane', 'offset-rotation', 'program-end',
+      'program-start', 'tool-change', 'drill', 'drill-dwell', 'peck-drill', 'ream', 'bore', 'bore-dwell', 'tapping', 'tapping-chuck', 'hole-row', 'hole-circle',
+      'hole-grid', 'rectangular-pocket', 'circular-pocket', 'face-milling', 'slot', 'circular-slots', 'long-hole', 'rectangular-spigot', 'circular-spigot',
+      'polygon-spigot', 'path-milling', 'thread-milling', 'swivel-plane', 'offset-rotation', 'program-end',
     ]);
-    expect(lathe).toEqual(['program-start', 'tool-start', 'stock-removal', 'grooving', 'part-off', 'threading', 'thread-cutting', 'tool-end', 'program-end']);
+    expect(lathe).toEqual(['program-start', 'tool-start', 'stock-removal', 'grooving', 'part-off', 'groove', 'shoulder', 'contour-turning', 'threading', 'thread-cutting', 'tool-end', 'program-end']);
   });
 
   it('T156: each Siemens profile reads its own code set, and the milling set replaces only the Program start', () => {
@@ -479,7 +480,7 @@ describe('P3b fix NC: the content', () => {
   it('NC-04: every Sinumerik drilling template programs F before MCALL, and nothing between MCALL and its end calls the cycle at once', () => {
     // CYCLE85 is left out: both its feeds are its own arguments, so its template needs no F.
     const drilling = (DBS.sinumerik.templates ?? []).filter((t) => /CYCLE8[1236-9]\(/.test(t.body));
-    expect(drilling.map((t) => t.id)).toEqual(['drill', 'drill-dwell', 'peck-drill', 'bore', 'hole-row', 'hole-circle']);
+    expect(drilling.map((t) => t.id)).toEqual(['drill', 'drill-dwell', 'peck-drill', 'bore', 'bore-dwell', 'hole-row', 'hole-circle', 'hole-grid']);
     for (const t of drilling) {
       const lines = rendered(t, 'sinumerik-mill').split('\n');
       const open = lines.findIndex((l) => /\bMCALL\s+CYCLE8/.test(l));
@@ -493,6 +494,132 @@ describe('P3b fix NC: the content', () => {
         expect(words.every((w) => /^G0*[01]$/.test(w)), `${t.id}: ${line}`).toBe(false);
       }
     }
+  });
+
+  // 5h-06: the argument lists of the 840D sl manual SW 4.94 (2020), chapter 3.26.
+  const SINUMERIK_NEW = [
+    'groove', 'shoulder', 'contour-turning', 'bore-dwell', 'hole-grid', 'slot', 'circular-slots', 'long-hole', 'rectangular-spigot',
+    'circular-spigot', 'polygon-spigot', 'path-milling', 'thread-milling',
+  ];
+  const onLathe = ['groove', 'shoulder', 'contour-turning'];
+  const sinumerik = (id: string, values: Record<string, string> = {}): string => {
+    const t = templateOf('sinumerik', id);
+    return rendered(t, onLathe.includes(id) ? 'sinumerik' : 'sinumerik-mill', { ...defaults(t), ...values });
+  };
+  /** The arguments of the last call of `cycle` in `text`, by the name the code entry gives their place. */
+  const argumentsOf = (text: string, cycle: string): Record<string, string> => {
+    const args = text.split('\n').map((l) => new RegExp(`${cycle}\\((.*)\\)$`).exec(l)?.[1]).filter((a) => a !== undefined).at(-1)?.split(',') ?? [];
+    const params = lookupCode(DBS.sinumerik, cycle)?.params ?? [];
+    expect(args.length, cycle).toBeLessThanOrEqual(params.length);
+    return Object.fromEntries(args.map((a, i) => [params[i].address, a]));
+  };
+
+  it('5h-06: every new Sinumerik cycle call has as many arguments as its form, or ends where an older control ends', () => {
+    // CYCLE952 stops after _AMODE (the last three belong to channels), CYCLE801 after the seven
+    // arguments the 2004 manual has too, CYCLE62 after the kind of name.
+    const SHORTER: Record<string, number> = { CYCLE952: 31, CYCLE801: 7, CYCLE62: 2, CYCLE81: 4 };
+    const calls: string[] = [];
+    for (const id of SINUMERIK_NEW) {
+      for (const m of sinumerik(id).matchAll(/\b([A-Z]+\d*)\((.*)\)$/gm)) {
+        const params = lookupCode(DBS.sinumerik, m[1])?.params ?? [];
+        expect(m[2].split(',').length, `${id}: ${m[1]}`).toBe(SHORTER[m[1]] ?? params.length);
+        calls.push(m[1]);
+      }
+    }
+    expect([...new Set(calls)].sort()).toEqual([
+      'CYCLE62', 'CYCLE70', 'CYCLE72', 'CYCLE76', 'CYCLE77', 'CYCLE79', 'CYCLE801', 'CYCLE81', 'CYCLE89', 'CYCLE930',
+      'CYCLE951', 'CYCLE952', 'LONGHOLE', 'SLOT1', 'SLOT2',
+    ]);
+  });
+
+  it('5h-06: each value of the form lands in the place its cycle reads it from', () => {
+    // A value nothing else in the call has, in every numeric field; the names on the right are
+    // the manual's names of the arguments.
+    const PLACES: Record<string, [string, Record<string, string>]> = {
+      groove: ['CYCLE930', { spd: '_SPD', spl: '_SPL', widg: '_WIDG', diag: '_DIAG', idep1: '_IDEP1', fal: '_FAL', sdis: '_SDIS', ff1: '_FF1' }],
+      shoulder: ['CYCLE951', { spd: '_SPD', spl: '_SPL', mid: '_MID', falx: '_FALX', falz: '_FALZ', sdis: '_SDIS', ff1: '_FF1' }],
+      'contour-turning': ['CYCLE952', { f: '_F', fr: '_FR', ux: '_UX', uz: '_UZ', xd: '_XD', zd: '_ZD', sc: '_SC' }],
+      'bore-dwell': ['CYCLE89', { rtp: 'RTP', rfp: 'RFP', sdis: 'SDIS', dp: 'DP', dtb: 'DTB' }],
+      'hole-grid': ['CYCLE801', { spca: '_SPCA', spco: '_SPCO', sta: '_STA', dis1: '_DIS1', dis2: '_DIS2', num1: '_NUM1', num2: '_NUM2' }],
+      slot: ['SLOT1', { rtp: 'RTP', rfp: 'RFP', sdis: 'SDIS', dp: '_DP', leng: 'LENG', wid: 'WID', cpa: '_CPA', cpo: '_CPO', sta1: 'STA1', ffd: 'FFD', ffp1: 'FFP1', mid: '_MID', fal: '_FAL', fald: '_FALD', sta2: '_STA2', dp1: '_DP1' }],
+      'circular-slots': ['SLOT2', { rtp: 'RTP', rfp: 'RFP', sdis: 'SDIS', dp: '_DP', num: 'NUM', afsl: 'AFSL', wid: 'WID', cpa: '_CPA', cpo: '_CPO', rad: 'RAD', sta1: 'STA1', inda: 'INDA', ffd: 'FFD', ffp1: 'FFP1', mid: '_MID', fal: '_FAL' }],
+      'long-hole': ['LONGHOLE', { rtp: 'RTP', rfp: '_RFP', sdis: 'SDIS', dp: '_DP', leng: 'LENG', cpa: '_CPA', cpo: '_CPO', sta1: 'STA1', ffd: 'FFD', ffp1: 'FFP1', mid: 'MID' }],
+      'rectangular-spigot': ['CYCLE76', { rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', leng: '_LENG', wid: '_WID', crad: '_CRAD', pa: '_PA', po: '_PO', sta: '_STA', mid: '_MID', fal: '_FAL', fald: '_FALD', ffp1: '_FFP1', ffd: '_FFD', ap1: '_AP1', ap2: '_AP2' }],
+      'circular-spigot': ['CYCLE77', { rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', cdiam: '_CDIAM', pa: '_PA', po: '_PO', mid: '_MID', fal: '_FAL', fald: '_FALD', ffp1: '_FFP1', ffd: '_FFD', ap1: '_AP1' }],
+      'polygon-spigot': ['CYCLE79', { rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', num: '_NUM', swl: '_SWL', pa: '_PA', po: '_PO', sta: '_STA', rc: '_RC', ap1: '_AP1', mida: '_MIDA', mid: '_MID', fal: '_FAL', fald: '_FALD', ffp1: '_FFP1' }],
+      'path-milling': ['CYCLE72', { rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', mid: '_MID', fal: '_FAL', fald: '_FALD', ffp1: '_FFP1', ffd: '_FFD', lp1: '_LP1', lp2: '_LP2' }],
+      'thread-milling': ['CYCLE70', { rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', diath: '_DIATH', h1: '_H1', fal: '_FAL', pit: '_PIT', nt: '_NT', mid: '_MID', ffr: '_FFR', pa: '_PA', po: '_PO' }],
+    };
+    expect(Object.keys(PLACES)).toEqual(SINUMERIK_NEW);
+    for (const [id, [cycle, places]] of Object.entries(PLACES)) {
+      const args = argumentsOf(sinumerik(id, Object.fromEntries(Object.keys(places).map((field, i) => [field, String(31 + i)]))), cycle);
+      Object.entries(places).forEach(([field, address], i) => expect(args[address], `${id} ${field}`).toBe(String(31 + i)));
+    }
+    // One depth of cut in three places, and the end of the shoulder written twice.
+    const depth = argumentsOf(sinumerik('contour-turning', { d: '1.7' }), 'CYCLE952');
+    expect([depth._D, depth._DX, depth._DZ]).toEqual(['1.7', '1.7', '1.7']);
+    const end = argumentsOf(sinumerik('shoulder', { epd: '41', epl: '-31' }), 'CYCLE951');
+    expect([end._EPD, end._EPL, end._ZPD, end._ZPL]).toEqual(['41', '-31', '41', '-31']);
+  });
+
+  it('5h-06: the digits the machine reads, choice by choice', () => {
+    const at = (id: string, values: Record<string, string>, cycle: string, address: string) => argumentsOf(sinumerik(id, values), cycle)[address];
+    // The groove: hundreds 5 towards minus Z, 1 towards plus Z; tens 1 rough, 2 finish, 3 both.
+    expect(at('groove', {}, 'CYCLE930', '_VARI')).toBe('530');
+    expect(at('groove', { side: '1', kind: '2' }, 'CYCLE930', '_VARI')).toBe('120');
+    expect(at('groove', {}, 'CYCLE930', '_AMODE')).toBe('10');
+    expect(['11', '12', '21', '22'].map((vari) => at('shoulder', { vari }, 'CYCLE951', '_VARI'))).toEqual(['11', '12', '21', '22']);
+    expect(at('contour-turning', {}, 'CYCLE952', '_VARI')).toBe('2301311');
+    expect(at('contour-turning', { relief: '1', kind: '2' }, 'CYCLE952', '_VARI')).toBe('1301321');
+    expect(['_BL', '_DMODE', '_AMODE'].map((a) => at('contour-turning', {}, 'CYCLE952', a))).toEqual(['1', '10', '1100001']);
+    // Without the thousands digit 1 of _DMODE the slots are read as on the older controls.
+    for (const [id, cycle] of [['slot', 'SLOT1'], ['circular-slots', 'SLOT2'], ['long-hole', 'LONGHOLE']]) {
+      expect([at(id, {}, cycle, '_DMODE'), at(id, {}, cycle, '_AMODE')], id).toEqual(['1000', '2']);
+    }
+    expect(at('circular-slots', {}, 'SLOT2', 'VARI')).toBe('1000');
+    expect(at('circular-slots', { layout: '2', between: '1', kind: '3' }, 'SLOT2', 'VARI')).toBe('2013');
+    // CYCLE72 takes the contour of the CYCLE62 in front, and lifts to the safety distance (hundreds 1).
+    expect([at('path-milling', {}, 'CYCLE72', '_DMODE'), at('path-milling', {}, 'CYCLE72', '_VARI')]).toEqual(['1000', '101']);
+    expect(at('path-milling', { kind: '102' }, 'CYCLE72', '_VARI')).toBe('102');
+    // Formulas.
+    expect(at('polygon-spigot', {}, 'CYCLE79', '_VARI')).toBe('1');
+    expect(at('polygon-spigot', { size: '1', kind: '3' }, 'CYCLE79', '_VARI')).toBe('13');
+    expect(at('thread-milling', {}, 'CYCLE70', '_VARI')).toBe('21');
+    expect(at('thread-milling', { hand: '1', way: '1', kind: '2' }, 'CYCLE70', '_VARI')).toBe('112');
+  });
+
+  it('5h-06: the texts of the new Sinumerik forms say what the cycle needs around it', () => {
+    const text = (id: string) => templateOf('sinumerik', id).description;
+    const help = (id: string, field: string) => templateOf('sinumerik', id).params?.find((p) => p.id === field)?.help;
+    // Under MCALL the pattern gives the place, so the call itself has to stand at 0, 0 (milling manual 2013, p. 299-300, 361).
+    for (const id of ['slot', 'long-hole']) expect(text(id), id).toMatch(/For several slots leave the reference point at 0 and 0, write MCALL before the cycle, a position pattern after it, and MCALL alone at the end\./);
+    // More arguments than an older cycle has: alarm 12340.
+    for (const id of ['slot', 'long-hole', 'circular-slots']) expect(text(id), id).toMatch(/Older 840D controls stop with an alarm or read this call in another way/);
+    expect(text('circular-slots')).toMatch(/Half the slot width must not be more than its diameter; when roughing, half the width less the allowance\./);
+    expect(text('rectangular-spigot')).toMatch(/this start point turns with the angle/);
+    expect(help('thread-milling', 'nt')).toMatch(/The tool length counts to the lowest tooth\./);
+    expect(templateOf('sinumerik', 'shoulder').params?.find((p) => p.id === 'mid')?.label).toBe('Largest depth of cut, per side; when facing, along Z');
+  });
+
+  it('5h-06: the new Sinumerik forms refuse what the control refuses', () => {
+    const refused = (id: string, field: string, value: string) => {
+      const t = templateOf('sinumerik', id);
+      return validateTemplateValues(t, { ...defaults(t), [field]: value })[field]?.key;
+    };
+    for (const id of SINUMERIK_NEW) {
+      const t = templateOf('sinumerik', id);
+      for (const p of t.params ?? []) {
+        // Alarm 61003, no feed in the cycle; 61610, no infeed; and a safety distance of 0.
+        if (/^(f|fr|fz|ff1|ffd|ffp1|ffr|mid|mida|d|dxy|dz|sdis|sc|wid|leng|widg|pit)$/.test(p.id)) expect(refused(id, p.id, '0'), `${id} ${p.id}`).toBe('templates.value.belowMin');
+        // A name of a file: letters, digits, _ and -.
+        if (['con', 'prg', 'island'].includes(p.id)) {
+          expect(refused(id, p.id, 'MY PART'), `${id} ${p.id}`).toBe('templates.value.charsetFileName');
+          expect(refused(id, p.id, 'A"B'), `${id} ${p.id}`).toBe('templates.value.charsetFileName');
+        }
+      }
+    }
+    expect(refused('polygon-spigot', 'num', '0')).toBe('templates.value.belowMin');
+    expect(refused('hole-grid', 'num1', '0')).toBe('templates.value.belowMin');
   });
 
   it('NC-06: a Klartext depth (Q201) and the centring diameter (Q344) cannot be positive, in the templates and in the code database', () => {

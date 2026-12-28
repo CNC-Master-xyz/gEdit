@@ -1,6 +1,6 @@
 # Review: the built-in templates
 
-305 templates, in fourteen sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
+318 templates, in fourteen sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
 
 How to work through it:
 
@@ -20,7 +20,7 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Fanuc lathe, system B | 14 |
 | Heidenhain Klartext | 29 |
 | Okuma | 16 |
-| Sinumerik (turning and milling) | 24 |
+| Sinumerik (turning and milling) | 37 |
 | Sinumerik milling program start | 1 |
 | Okuma machining centre | 31 |
 | Haas milling | 35 |
@@ -29,7 +29,7 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Mazak EIA/ISO, series T | 19 |
 | Heidenhain DIN/ISO | 7 |
 | Fagor CNC 8065/8070 milling | 8 |
-| **Total** | **305** |
+| **Total** | **318** |
 
 ## Fanuc mill
 
@@ -183,7 +183,7 @@ Set `okuma.json`, 16 templates.
 
 ## Sinumerik (turning and milling)
 
-Set `sinumerik.json`, 24 templates.
+Set `sinumerik.json`, 37 templates.
 
 | Done | Template | What it inserts | Source named in the plan | What to check |
 |---|---|---|---|---|
@@ -206,11 +206,24 @@ Set `sinumerik.json`, 24 templates.
 | [ ] | `tapping-chuck`: Tapping with a compensating chuck (CYCLE840) | Speed, `MCALL CYCLE840`, the position, `MCALL`. | 840D sl NC programming, SW 4.94 (2020) p.1115-1118; 840D cycles manual LY4401.10092 (2004) p.70-75 | The encoder choice, and the retract direction opposite to the start direction. |
 | [ ] | `hole-row`: Row of holes (HOLES1) | `F`, `MCALL CYCLE81`, `HOLES1`, `MCALL`. | 840D sl NC programming, SW 4.94 (2020) p.1031; 840D cycles manual LY4401.10092 (2004) p.91, 94-97 | That each position gets a hole, once. |
 | [ ] | `hole-circle`: Bolt circle (HOLES2) | `F`, `MCALL CYCLE81`, `HOLES2`, `MCALL`. | 840D sl NC programming, SW 4.94 (2020) p.1031-1033; 840D cycles manual LY4401.10092 (2004) p.99-101 | A step angle of 0 spreads the holes evenly. |
-| [ ] | `rectangular-pocket`: Rectangular pocket (POCKET3) | `POCKET3` with 29 arguments. | 840D sl NC programming, SW 4.94 (2020) p.1033-1036; 840D cycles manual LY4401.10092 (2004) p.144-152; milling operating manual (2013) p.341-345 | The helix radius against the cutter radius, and that the position is the centre. |
-| [ ] | `circular-pocket`: Circular pocket (POCKET4) | `POCKET4` with 19 arguments. | 840D sl NC programming, SW 4.94 (2020) p.1036-1038; 840D cycles manual LY4401.10092 (2004) p.153-157; milling operating manual (2013) p.345-347 | Argument 5 is the radius here; a control-written call can hold the diameter. |
+| [ ] | `rectangular-pocket`: Rectangular pocket (POCKET3) | `POCKET3` with 29 arguments. | 840D sl NC programming, SW 4.94 (2020) p.1033-1036; 840D cycles manual LY4401.10092 (2004) p.144-152; milling operating manual (2013) p.341-345 | The helix radius against the cutter radius, and that the position is the centre. **Changed 2026-12-28 (5h-06):** the helix radius or plunge angle and the depth per turn refuse 0, as in `slot`; no page gives a largest angle (840D sl NC programming, SW 4.94 (2020) p.1034, p.1037; milling operating manual (2013) p.345). |
+| [ ] | `circular-pocket`: Circular pocket (POCKET4) | `POCKET4` with 19 arguments. | 840D sl NC programming, SW 4.94 (2020) p.1036-1038; 840D cycles manual LY4401.10092 (2004) p.153-157; milling operating manual (2013) p.345-347 | Argument 5 is the radius here; a control-written call can hold the diameter. **Changed 2026-12-28 (5h-06):** the helix radius or plunge angle and the depth per turn refuse 0, as in `slot`; no page gives a largest angle (840D sl NC programming, SW 4.94 (2020) p.1034, p.1037; milling operating manual (2013) p.345). |
 | [ ] | `face-milling`: Face milling (CYCLE61) | `CYCLE61` without limiting walls. | 840D sl NC programming, SW 4.94 (2020) p.1048-1050; milling operating manual (2013) p.338-340 | That the cutter may run out over every side, and the step width. |
 | [ ] | `swivel-plane`: Swivel the working plane (CYCLE800) | Three `CYCLE800` calls: tilt, back to zero, `CYCLE800()`. | 840D sl NC programming, SW 4.94 (2020) p.1098-1101; 840D cycles manual LY4401.10092 (2004) p.212-221; BS.000508 p.31-32 | The swivel data record name, retract, mode and direction of your machine; move clear before the second call. |
 | [ ] | `offset-rotation`: Offset and rotation (TRANS, AROT) | `TRANS`, `AROT RPL=`, `TRANS`. | 840D sl NC programming, SW 4.94 (2020) p.310-321, 335 | That `TRANS` alone clears every programmed offset and rotation. |
+| [ ] | `groove`: Groove outside (CYCLE930) | `CYCLE930` with 26 arguments, one straight groove outside. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1121-1123; 840D sl/828D Arbeitsvorbereitung (2013) p.694-696; turning operating manual (2013) p.278-279, p.323-326; 840D cycles manual LY4401.10092 (2004) p.293-295 | The hundreds digit of `_VARI`: the table prints 5 as outside, minus Z and 1 as outside, plus Z, and the form reads that as the direction from the edge you give. Two more proofs: the call the control wrote on turning operating manual (2013) p.278 has 1 with the edge at Z-70 and a groove 8 wide, and in the contour on p.279 the straight diameter has room for it only towards plus Z; the example of the older `CYCLE93` on 840D cycles manual LY4401.10092 (2004) p.294-295 has 5 for a groove outside whose start point is its right edge. The pictures cannot be read, so check the first groove above the part. That the depth is per side (`_AMODE` 10). |
+| [ ] | `shoulder`: Shoulder outside (CYCLE951) | `CYCLE951` with 19 arguments, outside at the front. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1126-1128; 840D sl/828D Arbeitsvorbereitung (2013) p.692-694; turning operating manual (2013) p.320-323 | The hundreds and higher digits of `_VARI`, written 0: 840D sl NC programming, SW 4.94 (2020) p.1127 calls them reserved; 840D sl/828D Arbeitsvorbereitung (2013) p.693 gives 0 as following the contour after each cut, radius or chamfer at the second corner, and no way back to the start. No page says what a new control does with the tool at the end, so the text asks for a move that takes it clear. The largest depth of cut: per side, and along Z when facing. |
+| [ ] | `contour-turning`: Turning along a contour (CYCLE952) | `CYCLE62` with the contour subprogram, then `CYCLE952` with 31 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1050, p.1129-1134; 840D sl/828D Arbeitsvorbereitung (2013) p.708-711; turning operating manual (2013) p.278, p.360-371 | The units digit 1 of `_AMODE`: 840D sl NC programming, SW 4.94 (2020) p.1134 names `_D` for it, and `_DX`, `_DZ` for 0 when cutting parallel to the contour; calls the control wrote (turning operating manual (2013) p.278) have 0 with a value in `_D`. No page says which one counts when cutting along Z, so the template writes the same depth in all three. The blank as an amount over the largest diameter and in front of the contour. |
+| [ ] | `bore-dwell`: Boring, feed in and out (CYCLE89) | `F`, `MCALL CYCLE89`, the position, `MCALL`. Added 2026-12-28 (5h-06). | 840D cycles manual LY4401.10092 (2004) p.88-91 | That your control still has `CYCLE89`: the list of current cycles (840D sl NC programming, SW 4.94 (2020) p.1029-1030) does not name it. |
+| [ ] | `hole-grid`: Grid of holes (CYCLE801) | `F`, `MCALL CYCLE81`, `CYCLE801` with its first seven arguments, `MCALL`. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1101-1102; milling operating manual (2013) p.331-332; 840D cycles manual LY4401.10092 (2004) p.102-103 | That each position gets a hole, once, and in which order. |
+| [ ] | `slot`: Slot (SLOT1) | `SLOT1` with 31 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1038-1041; 840D sl/828D Arbeitsvorbereitung (2013) p.673-675; milling operating manual (2013) p.299-300, p.359-363; 840D cycles manual LY4401.10092 (2004) p.122-127 | The thousands digit 1 of `_DMODE`: 840D sl NC programming, SW 4.94 (2020) p.1041 gives it as the current behaviour, 0 as the older one with slots on a circle. The older cycle has 24 arguments, so a control with it stops with alarm 12340 at a call with 31; no page says what the versions between do, so the text says where not to use it. For several slots the reference point stays at 0, 0 and the pattern gives the places (milling operating manual (2013) p.299-300, p.361). The reference point at an edge, and the plunge angle or helix radius: 0 is refused, no page gives a largest angle. |
+| [ ] | `circular-slots`: Slots on a circle (SLOT2) | `SLOT2` with 29 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1041-1043; 840D sl/828D Arbeitsvorbereitung (2013) p.675-677; milling operating manual (2013) p.364-367; 840D cycles manual LY4401.10092 (2004) p.130 | The thousands digit 1 of `_DMODE` as for `slot` (the older cycle has 23 arguments, the call 29); that half the slot width fits the cutter, when roughing less the allowance; full circle or part of it (thousands of `VARI`). |
+| [ ] | `long-hole`: Slot as wide as the cutter (LONGHOLE) | `LONGHOLE` with 20 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1043-1045; 840D sl/828D Arbeitsvorbereitung (2013) p.679-681; milling operating manual (2013) p.299-300, p.375-376; 840D cycles manual LY4401.10092 (2004) p.117 | The thousands digit 1 of `_DMODE` as for `slot` (the older cycle has 15 arguments, the call 20); several slots as for `slot`; the reference point at an edge. |
+| [ ] | `rectangular-spigot`: Rectangular spigot (CYCLE76) | `CYCLE76` with 25 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1059-1062; 840D sl/828D Arbeitsvorbereitung (2013) p.667-668; milling operating manual (2013) p.351-353 | The size of the blank: outside it the tool moves at rapid. One pass per depth. The start point: on the plus X axis turned by the angle (milling operating manual (2013) p.351). |
+| [ ] | `circular-spigot`: Circular spigot (CYCLE77) | `CYCLE77` with 21 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1062-1064; 840D sl/828D Arbeitsvorbereitung (2013) p.669-670; milling operating manual (2013) p.354-356 | As `rectangular-spigot`. |
+| [ ] | `polygon-spigot`: Spigot with flats (CYCLE79) | `CYCLE79` with 23 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1066-1068; 840D sl/828D Arbeitsvorbereitung (2013) p.671-672; milling operating manual (2013) p.357-359 | Width across flats against the length of an edge (tens of `_VARI`), and the angle to the middle of an edge. |
+| [ ] | `path-milling`: Milling along a contour (CYCLE72) | `CYCLE62` with the contour subprogram, then `CYCLE72` with 23 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1056-1059; 840D sl/828D Arbeitsvorbereitung (2013) p.685-688; milling operating manual (2013) p.398-402; 840D cycles manual LY4401.10092 (2004) p.164 | The hundreds digit of `_VARI`, written 1: all four manuals describe it the same way, a lift to the reference point plus the safety distance. For 0 they contradict each other, so the form does not offer it. The approach and departure against your contour. |
+| [ ] | `thread-milling`: Thread milling (CYCLE70) | `CYCLE70` with 23 arguments. Added 2026-12-28 (5h-06). | 840D sl NC programming, SW 4.94 (2020) p.1055-1056; 840D sl/828D Arbeitsvorbereitung (2013) p.681-682; milling operating manual (2013) p.377-380 | The thread depth: 0.8 is a sample, no manual here gives the depth for a pitch. The tool length counts to the lowest tooth (840D sl NC programming, SW 4.94 (2020) p.1055; milling operating manual (2013) p.379). Direction of the thread and along Z against climb or conventional. |
 
 ## Sinumerik milling program start
 
