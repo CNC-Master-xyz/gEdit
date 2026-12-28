@@ -3559,7 +3559,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 _ if left.anew || self.tracker.geo_pos(axis).is_some() => {
                     self.beside.remove(axis);
                 }
-                stood if left.beside => {
+                stood if left.beside.contains(&axis) => {
                     // Behind a second cycle: the point in front of the first one.
                     let stood = stood.cloned();
                     let first = || self.beside.get(axis).map(|(stood, _)| stood.clone());
@@ -3574,19 +3574,36 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         left.calls
     }
 
-    /// A refusal for a start that is not known names the cycle that has moved the tool from there.
+    /// A refusal for a start that is not known names the lines that have moved the tool from there,
+    /// each with the axes it is refused for.
     fn name_mover(&self, step: &Step<'a>, block: &mut RunBlock) {
-        let open = |axis: &&str| path::position(&step.before, axis).is_none();
-        let mut lines = PLANE.iter().filter(|axis| open(axis));
-        let Some((_, line)) = lines.find_map(|axis| self.beside.get(axis)) else {
-            return;
-        };
         for refusal in &mut block.refusals {
-            let axis = refusal.detail.split(", ").all(|part| PLANE.contains(&part));
-            if refusal.reason == "position-unknown" && axis {
-                refusal.detail = format!("{}{}", geom::MOVED_ON, line);
+            if refusal.reason != "position-unknown" {
+                continue;
+            }
+            let mut movers: Vec<(&str, Vec<&str>)> = Vec::new();
+            for axis in refusal.detail.split(", ") {
+                let open = PLANE.contains(&axis) && path::position(&step.before, axis).is_none();
+                let Some((_, line)) = self.beside.get(axis).filter(|_| open) else {
+                    continue;
+                };
+                match movers.iter_mut().find(|(mover, _)| mover == line) {
+                    Some((_, axes)) => axes.push(axis),
+                    None => movers.push((line, vec![axis])),
+                }
+            }
+            if !movers.is_empty() {
+                let moves = |(line, axes): &(&str, Vec<&str>)| {
+                    format!("{line} moves the tool in {}", axes.join(" and "))
+                };
+                let moves: Vec<String> = movers.iter().map(moves).collect();
+                refusal.detail = format!("{}{}", geom::MOVED_ON, moves.join(", "));
             }
         }
+        // The next hole of a column of pockets: the cycle itself is refused, so writing both axes would
+        // not help.
+        let moved_on = |refusal: &Refusal| refusal.detail.starts_with(geom::MOVED_ON);
+        block.refusals.sort_by_key(moved_on);
     }
 
     /// The axes of `known`, and for the others the point a cycle above has moved the tool on from:

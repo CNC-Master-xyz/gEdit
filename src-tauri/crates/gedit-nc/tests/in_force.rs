@@ -4744,7 +4744,7 @@ fn a_slower_feed_downwards_keeps_the_height() {
         "L Z-5 F100 M103 F20",
         "L Z+50 FMAX",
         "L Z-5 F100",
-        "L X+60 Y+9",
+        "L X+60 Y+9 FMAX",
         "M30",
     ];
     both_change(KLARTEXT, &klartext, (5, 6));
@@ -4962,6 +4962,32 @@ fn the_refusal_names_the_cycle_that_moved_the_tool() {
     );
 }
 
+/// The line that is named is the one that has moved the axis of the refusal, and the text says in
+/// which axes: a later line that moves Z or X alone has not opened Y.
+#[test]
+fn the_refusal_names_the_line_that_moved_the_axis() {
+    let names = |cut: &[&str], first: &str, says: &str| {
+        let start = ["G17 G90 G94", "S3000 M3", "G0 X50 Y50", "Z50"];
+        let program = [&start[..], cut, &[first, "M30"]].concat();
+        let at = program.len() - 1;
+        leaves(
+            SINUMERIK,
+            "rotate",
+            &program,
+            Some((at, at)),
+            (at as i64, "position-unknown", says),
+        );
+    };
+    let y = format!("line 5 ({POCKET3}) moves the tool in Y, and gEdit");
+    names(&[POCKET3, "G74 Z1=0"], "G1 X20 F500", &y);
+    names(&[POCKET3, "G0 X70", "POS[X]=20"], "G1 X20 F500", &y);
+    names(
+        &["POS[X]=20"],
+        "G1 Y20 F500",
+        "line 5 (POS[X]=20) moves the tool in X, and gEdit",
+    );
+}
+
 /// A modal cycle runs at the positions below it: the block that switches it off stands where the
 /// last pocket ended. A drilling cycle ends over its hole.
 #[test]
@@ -5112,15 +5138,14 @@ fn a_klartext_pattern_or_program_moves_the_tool_away() {
     let circle = "PATTERN DEF CIRC1 (X+0 Y+0 D50 START+45 NUM8 Z+0)";
     not_known_behind(KLARTEXT, &[drill, circle, "CYCL CALL PAT FMAX"]);
     // The definition alone moves nothing, and its `Y+0` is no place of the tool.
-    not_known_behind(KLARTEXT, &[drill, circle]);
-    not_known_behind(
-        KLARTEXT,
-        &[
-            "PATTERN DEF ~",
-            "POS1 (X+2 Y+5 Z+0) ~",
-            "POS2 (X+10 Y+20 Z+0)",
-        ],
-    );
+    known_behind(KLARTEXT, &[drill, circle], "50");
+    for shape in ["POS", "ROW", "PAT", "FRAME", "CIRC", "PITCHCIRC"] {
+        for open in [" (", "( ", "("] {
+            let one = format!("{shape}1{open}X+2 Y+5 Z+0)");
+            let row = format!("{one} ~");
+            known_behind(KLARTEXT, &["PATTERN DEF ~", &row, &one], "50");
+        }
+    }
     not_known_behind(KLARTEXT, &[drill, "CYCL CALL POS X+60 Y+40 Z+0 FMAX"]);
     let holes = "CYCL DEF 220 POLAR PATTERN Q216=+0 Q217=+0 Q244=80 Q245=+0 Q241=8";
     not_known_behind(KLARTEXT, &[drill, holes]);
@@ -5160,6 +5185,47 @@ fn a_pocket_or_a_circle_of_holes_moves_the_tool_away() {
     );
 }
 
+/// In a column of pockets the refusal names the cycle, not the open Y: with `X60 Y20` written out the
+/// block would still be refused.
+#[test]
+fn a_column_of_pockets_is_refused_for_the_cycle() {
+    let modal = format!("MCALL {POCKET3}");
+    let program = [
+        "G17 G90 G94",
+        "G0 X50 Y50 Z50",
+        &modal,
+        "X20 Y20",
+        "X60",
+        "MCALL",
+        "M30",
+    ];
+    let answer = run(SINUMERIK, "rotate", &program, None);
+    let reasons: Vec<&str> = answer
+        .findings
+        .iter()
+        .map(|(_, why, _)| why.as_str())
+        .collect();
+    assert_eq!(reasons, ["cycle-position"; 3], "{:?}", answer.findings);
+}
+
+/// A program of the user, or a cycle nobody describes, called at every position (Sinumerik `MCALL`
+/// with a name). A block that only sets something keeps the point.
+#[test]
+fn a_program_called_at_every_position_moves_the_tool_away() {
+    for call in ["L10", "MYDRILL(5)", "ABC", "CYCLE899(1,2)"] {
+        let modal = format!("MCALL {call}");
+        not_known_behind(SINUMERIK, &[&modal, "X60 Y40", "MCALL"]);
+    }
+    known_behind(
+        SINUMERIK,
+        &["MCALL CYCLE82(50,0,2,-5)", "X60 Y40", "MCALL"],
+        "40",
+    );
+    known_behind(SINUMERIK, &["MCALL ABC", "MCALL"], "50");
+    known_behind(SINUMERIK, &["CYCLE832(0.05,1)"], "50");
+    known_behind(SINUMERIK, &["CYCLE800()"], "50");
+}
+
 /// Words that move the tool and are no position to gEdit (Sinumerik).
 #[test]
 fn a_sinumerik_word_that_is_not_read_moves_the_tool_away() {
@@ -5178,6 +5244,7 @@ fn a_sinumerik_word_that_is_not_read_moves_the_tool_away() {
     not_known_behind(SINUMERIK, &["MEAS=1 G1 Y40 F100"]);
     not_known_behind(SINUMERIK, &["MEASA[Y]=(1,1) G1 Y40 F100"]);
     known_behind(SINUMERIK, &["MEAW=1 G1 Y40 F100"], "40");
+    known_behind(SINUMERIK, &["MEAS=1 G1 Z-10 F100"], "50");
     // The turn needs Y alone: X moved, and the block writes it again.
     known_behind(SINUMERIK, &["POS[X]=20"], "50");
     known_behind(
@@ -5187,8 +5254,8 @@ fn a_sinumerik_word_that_is_not_read_moves_the_tool_away() {
     );
 }
 
-/// A free contour element ends where the control calculates it, its pole is no position, and a
-/// probing cycle stops where it touches (Klartext).
+/// A free contour element ends where the control calculates it, its pole moves nothing, and a
+/// probing cycle ends where its data says (Klartext).
 #[test]
 fn a_free_contour_element_ends_where_the_control_calculates() {
     for cut in [
@@ -5201,11 +5268,13 @@ fn a_free_contour_element_ends_where_the_control_calculates() {
         not_known_behind(KLARTEXT, &[cut]);
     }
     known_behind(KLARTEXT, &["FL X+10 Y+12"], "12");
-    not_known_behind(KLARTEXT, &["FPOL X+20 Y+30"]);
-    not_known_behind(
-        KLARTEXT,
-        &["TCH PROBE 0.0 REF PLANE Q5 X-", "TCH PROBE 0.1 X+5 Y+0 Z-5"],
-    );
+    known_behind(KLARTEXT, &["FPOL X+20 Y+30"], "50");
+    // Cycles 0 and 1 go back to the written position (TNC 640, cycles, 892905-18, p. 736-737).
+    for probe in ["Z-", "X-"] {
+        let line = format!("TCH PROBE 0.0 REF PLANE Q5 {probe}");
+        known_behind(KLARTEXT, &[&line, "TCH PROBE 0.1 X+5 Y+8 Z-5"], "8");
+    }
+    not_known_behind(KLARTEXT, &["TCH PROBE 412 DATUM INSIDE CIRCLE Q321=+5"]);
 }
 
 /// Expand Drilling Cycles leaves out the position of a hole the tool stands over already. Behind a
@@ -5228,4 +5297,16 @@ fn expand_writes_the_position_of_a_hole_behind_a_cycle_that_moved_the_tool() {
     let first = |cycle| run(HAAS, "expand", &program(cycle), Some((7, 8))).changed[0].clone();
     assert_eq!(first("G153"), "7: G98 X50. Y50.");
     assert_eq!(first("M8"), "7: G98 Z2.");
+    // A measuring move along Z leaves X and Y where they were: the hole has its position.
+    let measured = [
+        "G17 G90 G94",
+        "S1000 M3",
+        "G0 X50 Y50",
+        "Z50",
+        "MEAS=1 G1 Z-10 F100",
+        "CYCLE81(50,0,2,-5)",
+        "M30",
+    ];
+    let answer = run(SINUMERIK, "expand", &measured, Some((6, 6)));
+    assert!(!answer.changed.is_empty(), "{:?}", answer.findings);
 }

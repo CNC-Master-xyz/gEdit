@@ -409,6 +409,9 @@ impl<'c> CodeEntry<'c> {
             Some("start") if self.json.get("params").items().is_empty() => {
                 !CENTRED_WORDS.contains(&code)
             }
+            // An assumption for Mazak `G71.1` and `G72.1` (a chamfer round a hole): the manuals give the
+            // format and the sequence, but not where X and Y end (SmoothG H749PB0026E p. 256-257,
+            // Matrix H740PB0031E).
             Some("start") => beside,
             // A call on a pattern, a pattern of holes. The data of a contour moves nothing.
             _ => self

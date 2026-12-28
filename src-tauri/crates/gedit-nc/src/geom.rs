@@ -401,8 +401,8 @@ pub const OLD_ZERO: &str = "from another zero point: ";
 /// In front of `line|axes|block` in the detail of a `position-unknown` at a jump back: the line sets
 /// the zero point, and the block that runs again needs the axes from in front of it.
 pub const ZERO_AGAIN: &str = "again behind another zero point: ";
-/// In front of the line in the detail of a `position-unknown`: the line has moved the tool to a
-/// point its words do not say.
+/// In front of the detail of a `position-unknown` that says which line has moved the tool to a point
+/// its words do not say, and in which axes.
 pub const MOVED_ON: &str = "moved on by: ";
 /// In front of the line that leaves the tool where the first block of a selection moves it along Z,
 /// in the detail of a `selection-start`: that point is not moved with the selection.
@@ -491,7 +491,7 @@ pub fn way_text(item: &Refusal) -> Option<String> {
             ))
         }
         "position-unknown" if detail.starts_with(MOVED_ON) => Some(format!(
-            "{} moves the tool in X and Y, and gEdit cannot tell where it leaves it, so it does not know where this block starts, and the transform needs that point. Write both X and Y as positions in a move behind that line, or in this block",
+            "{}, and gEdit cannot tell where it leaves it, so it does not know where this block starts, and the transform needs that point. Write both X and Y as positions in a move behind that line, or in this block",
             detail.strip_prefix(MOVED_ON)?
         )),
         "position-unknown" => {
@@ -3353,10 +3353,13 @@ pub fn line_has_call(block: &Block) -> Option<String> {
 /// `MODIN`, Sinumerik `MCALL` with a program). For the commands that change positions; the
 /// [`crate::walker`] follows the calls a line writes.
 pub fn call_at(block: &Block) -> Option<String> {
-    line_has_call(block).or_else(|| {
-        let program = block.tracker.interp.modal_program()?;
-        writes_axis(block).then(|| program.to_string())
-    })
+    line_has_call(block).or_else(|| program_at_move(block))
+}
+
+/// The program that runs after the move of the block.
+fn program_at_move(block: &Block) -> Option<String> {
+    let program = block.tracker.interp.modal_program()?;
+    writes_axis(block).then(|| program.to_string())
 }
 
 fn writes_axis(block: &Block) -> bool {
@@ -3424,16 +3427,16 @@ pub fn may_call(step: &Step, tracker: &mut PathTracker) -> bool {
 
 /// What a block leaves behind for a command that writes moves from where the tool stands
 /// ([`forget_after_call`]).
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Left {
     /// The block runs another program or another section of this one.
     pub calls: bool,
     /// The program comes back from another program, or comes to a label from elsewhere: nothing of
     /// what stood above counts.
     pub anew: bool,
-    /// The block itself, of this program, has taken the tool somewhere the text does not give: a
-    /// pocket, a pattern of holes, a word gEdit does not read.
-    pub beside: bool,
+    /// The axes in which the block itself, of this program, has taken the tool somewhere the text does
+    /// not give: a pocket, a pattern of holes, a word gEdit does not read.
+    pub beside: Vec<&'static str>,
 }
 
 /// After the block of `step`, for a command that writes moves from where the tool stands
@@ -3447,15 +3450,18 @@ pub struct Left {
 pub fn forget_after_call(step: &Step, tracker: &mut PathTracker) -> Left {
     if tracker.interp.modal_program().is_some() || may_call(step, tracker) {
         ensure_data(tracker);
-        if let Some(call) = call_at(&block_of(step, tracker)) {
-            if !sets_only(&call, tracker) {
-                forget_linear(tracker, &format!("{} (line {})", call, step.line));
-                return Left {
-                    calls: true,
-                    anew: true,
-                    beside: false,
-                };
-            }
+        let block = block_of(step, tracker);
+        // The program of `MCALL L10` runs at the move, whatever the data says about `MCALL`.
+        let call = line_has_call(&block)
+            .filter(|call| !sets_only(call, tracker))
+            .or_else(|| program_at_move(&block));
+        if let Some(call) = call {
+            forget_linear(tracker, &format!("{} (line {})", call, step.line));
+            return Left {
+                calls: true,
+                anew: true,
+                ..Left::default()
+            };
         }
     }
     if let Some(run) = runs_elsewhere(step) {
@@ -3463,7 +3469,7 @@ pub fn forget_after_call(step: &Step, tracker: &mut PathTracker) -> Left {
         return Left {
             calls: true,
             anew: false,
-            beside: true,
+            beside: vec!["X", "Y", "Z"],
         };
     }
     let flow = |kind: &str| {
@@ -3503,8 +3509,15 @@ fn runs_elsewhere(step: &Step) -> Option<String> {
 /// After the block of `step`: forgets the plane axes the control has moved to a place the words of
 /// the block do not say. The tracker keeps the point a cycle was called at, which is where a
 /// drilling cycle ends; a pocket, a pattern of holes or a cycle nobody describes may end elsewhere
-/// ([`code_entry::CodeEntry::leaves_point`]). Answers whether it forgets one.
-fn forget_beside(step: &Step, tracker: &mut PathTracker) -> bool {
+/// ([`code_entry::CodeEntry::leaves_point`]). Answers the axes it forgets.
+fn forget_beside(step: &Step, tracker: &mut PathTracker) -> Vec<&'static str> {
+    let code = |of: &str| step.entries.iter().any(|(_, code, _)| code == of);
+    let pole = |t: &Token| t.address.as_deref() == Some("FPOL");
+    if code("PATTERN DEF") || step.tokens.iter().any(pole) || patterns(step, tracker) {
+        // Klartext: the `X` and `Y` are holes or a pole, and the tracker takes them for a move.
+        tracker.put_back(&["X", "Y"], &step.before);
+        return Vec::new();
+    }
     let entries = Rc::clone(&tracker.entries);
     let written = || step.entries.iter().map(|(entry, _, _)| entries.of(entry));
     let sets = |kind: &str| written().any(|entry| entry.sets.text("cycle") == Some(kind));
@@ -3526,7 +3539,7 @@ fn forget_beside(step: &Step, tracker: &mut PathTracker) -> bool {
         axes.extend(["X", "Y"]);
     }
     tracker.forget_axes(&axes);
-    !axes.is_empty()
+    axes
 }
 
 /// The linear axes a block moves with words that gEdit does not turn into a position.
@@ -3543,10 +3556,10 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
         if written(&["AP", "RP"]) {
             axes.extend(["X", "Y"]);
         }
-        // Measuring with delete distance-to-go stops where the probe touches; `MEAW` and `MEAWA` go
-        // to the written end (840D sl NC programming, SW 4.94, p. 613-620).
+        // Measuring with delete distance-to-go stops where the probe touches, on the way to the
+        // written end; `MEAW` and `MEAWA` go there (840D sl NC programming, SW 4.94, p. 613-620).
         if written(&["MEAS", "MEASA"]) {
-            axes.extend(["X", "Y", "Z"]);
+            axes.extend(["X", "Y", "Z"].into_iter().filter(|axis| written(&[axis])));
         }
         for (address, token) in words() {
             let own = ["POS", "POSA", "POSP", "MOV"].contains(&address.as_str());
@@ -3560,11 +3573,17 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
             }
         }
     }
-    // Klartext: a probing cycle stops where it touches. `X` and `Y` of `FPOL` are a pole and those
-    // of `PATTERN DEF` holes, and the tracker takes them for a move. The end of a free contour
-    // element is calculated from its neighbours, that of a departure from its length.
-    if written(&["TCH"]) {
-        axes.extend(["X", "Y", "Z"]);
+    // A Klartext probing cycle ends at a place its data gives. Cycles 0 and 1 go back to the written
+    // position (TNC 640, cycles, 892905-18, p. 736-737).
+    let mut probe = step.tokens.iter().filter(|t| t.kind == Kind::Word);
+    if probe
+        .next()
+        .is_some_and(|t| t.address.as_deref() == Some("TCH"))
+    {
+        let number = probe.nth(1).map_or("", |t| t.text.as_str());
+        if !(number.starts_with("0.") || number.starts_with("1.")) {
+            axes.extend(["X", "Y", "Z"]);
+        }
     }
     // Mazak `G45` to `G48`: the move is longer or shorter by an offset than it is written
     // (SmoothG programming, H749PB0026E, p. 182).
@@ -3584,9 +3603,8 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
         let mut codes = step.entries.iter();
         codes.any(|(_, code, _)| of.contains(&code.as_str()))
     };
-    if written(&["FPOL"]) || code(&["PATTERN DEF"]) || patterns(step, tracker) {
-        axes.extend(["X", "Y"]);
-    }
+    // The end of a free contour element is calculated from its neighbours, that of a departure from
+    // its length.
     let ends = written(&["X"]) && written(&["Y"]);
     if (written(&["FL", "FLT", "FC", "FCT", "FSELECT"]) && !ends)
         || code(&["DEP LT", "DEP LN", "DEP CT"])
@@ -3596,15 +3614,13 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
     axes
 }
 
-/// A line of a Klartext pattern definition over several lines (`POS2 (X+10 Y+20 Z+0)`).
+/// A line of a Klartext pattern definition over several lines: `POS2 (X+10 Y+20 Z+0)`, `POS2(X+10`.
 fn patterns(step: &Step, tracker: &PathTracker) -> bool {
     let shapes = ["POS", "ROW", "PAT", "FRAME", "CIRC", "PITCHCIRC"];
-    let mut words = step.tokens.iter().filter(|t| !LEAD_KINDS.contains(&t.kind));
-    let shape = words.next().and_then(|token| token.address.as_deref());
-    shape.is_some_and(|shape| shapes.contains(&shape.to_uppercase().as_str()))
-        && words
-            .next()
-            .is_some_and(|token| token.text.starts_with('('))
+    let words = step.tokens.iter().filter(|t| !LEAD_KINDS.contains(&t.kind));
+    let head: String = words.take(2).map(|t| t.text.to_uppercase()).collect();
+    let shape = head.split_once('(').map_or("", |(name, _)| name);
+    shapes.contains(&shape.trim_end_matches(|c: char| c.is_ascii_digit()))
         && tracker.interp.code_entry("PATTERN DEF").is_some()
 }
 
