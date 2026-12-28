@@ -107,7 +107,7 @@ The next-tool words (`MT=`) are not mistaken for a tool call today, and must not
 
 The trial patterns were a sketch and are not in this paper.
 
-**One trap:** the manual writes `TD=010005M423` without a space (p. 45). The tokenizer reads that as one word, so `M423` is not seen as a code there. The tool patterns work on the text and are not affected. Colouring and help for that `M423` are; leave this unless it proves easy to fix.
+**One trap:** the manual writes `TD=010005M423` without a space (p. 45). The tokenizer read that as one word, so `M423` was not seen as a code there. Fixed on 2026-12-28 (roadmap 5d-09): the value ends where its number ends.
 
 ### B. Code file: 20 new entries and 3 changed ones, each with `review: "pending"` — do it
 
@@ -206,4 +206,4 @@ The profile also lists `BT`, `BA`, `OF`, `OS`, `TDS`, `TP`, `ATP` and `AHP` as w
 
 ### Not done
 
-Templates (no form was worth one), schedule programs, the system variables, `M277` and `M322`. The packed form `TD=010005M423` calls its tool, but the `M423` in it has no colour and no help of its own.
+Templates (no form was worth one), schedule programs, the system variables, `M277` and `M322`.

@@ -1162,6 +1162,9 @@ describe('P4h members', () => {
       'syntax.longAddresses[2]',
     ]);
     expect(pathsOf((p) => (syntaxOf(p).longAddresses = ['DR', 'dr']))).toEqual(['syntax.longAddresses[1]']);
+    expect(pathsOf((p) => (syntaxOf(p).blockStartWords = ['FL', 'TRANS']))).toEqual([]);
+    expect(pathsOf((p) => (syntaxOf(p).blockStartWords = ['L', 'F2']))).toEqual(['syntax.blockStartWords[0]', 'syntax.blockStartWords[1]']);
+    expect(pathsOf((p) => (syntaxOf(p).blockStartWords = ['FL', 'fl']))).toEqual(['syntax.blockStartWords[1]']);
     expect(pathsOf((p) => (syntaxOf(p).positionsUnread = true))).toEqual([]);
     expect(pathsOf((p) => (syntaxOf(p).positionsUnread = 'yes'))).toEqual(['syntax.positionsUnread']);
     expect(pathsOf((p) => (syntaxOf(p).keepUnreadBlocks = true))).toEqual([]);

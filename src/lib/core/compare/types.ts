@@ -66,6 +66,7 @@
 //    option on. The `;` labels of the parameter lines are comments and go with
 //    `ignoreComments`.
 
+import type { CodeDb } from '$lib/core/codes/types';
 import type { LineState } from '$lib/core/nc/types';
 import type { EffectiveMachine } from '$lib/core/machines/types';
 import type { Msg } from '$lib/app/types';
@@ -164,6 +165,13 @@ export interface NormalizeContext {
    * normalizes one line asks `isDataLine` and hands the answer on.
    */
   dataLines: Uint8Array | null;
+  /**
+   * 5d-56. 1 for every line of the file (0-based) that is written in the ISO dialect of a Siemens
+   * control (`isoLinesOf`), null when the file has none or its code database is not known. Such a
+   * line is read with the comments of that dialect, and its values keep their decimal point.
+   * Whoever normalizes one line asks `isIsoLine` and hands the answer on.
+   */
+  isoLines: Uint8Array | null;
   /** `profile.compare.keepComments`, compiled with the profile's flags. */
   keepComments: readonly RegExp[];
   /** `profile.compare.cycleNames`, compiled with the profile's flags and `d` (§7.16 #148). */
@@ -178,6 +186,8 @@ export interface NormalizeContext {
  */
 export interface NormalizeOverrides {
   pointSignificant?: boolean;
+  /** 5d-56. The side's own code database, which names the codes that switch to the ISO dialect. */
+  codes?: CodeDb;
 }
 
 /** One line after normalization: `text` null = the line disappears (comment-only, blank). */

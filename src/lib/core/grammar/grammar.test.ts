@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { generateGrammar } from './index';
 import { allRules, emittedRoles, monarchRun, monarchTokens, type Emitted, type MonarchLike } from './monarchSim';
 import { isoRules } from './iso';
-import { klartextRules } from './klartext';
+import { klartextGrammar } from './klartext';
 import { hasTapeMarker, orderedKeywords, type GrammarAction, type GrammarRule } from './shared';
 import { ROLES } from './roles';
 import { compileProfile } from '$lib/core/profiles/compile';
@@ -699,8 +699,8 @@ describe('the rule builders', () => {
     const empty: CodeDb = { dialect: 'none', version: 1, addresses: {}, codes: [] };
 
     expect(() => isoRules(bare, empty)).not.toThrow();
-    expect(() => klartextRules(bare, empty)).not.toThrow();
-    for (const rules of [isoRules(bare, empty), klartextRules(bare, empty)]) {
+    expect(() => klartextGrammar(bare, empty)).not.toThrow();
+    for (const rules of [isoRules(bare, empty), klartextGrammar(bare, empty).root]) {
       for (const rule of rules) expect(() => compileRule(rule, true)).not.toThrow();
     }
   });

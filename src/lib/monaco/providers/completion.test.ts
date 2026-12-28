@@ -112,6 +112,18 @@ describe('accepting a form template (CODE-15)', () => {
   });
 });
 
+// 5d-54: in the ISO part of a Sinumerik program the codes, cycles and templates of the Siemens language are wrong.
+describe('completion in the ISO part of a Sinumerik program', () => {
+  it('offers nothing there, and the Siemens codes above and below it', () => {
+    shown = view('sinumerik-mill', 'sinumerik');
+    const lines = ['G', 'G291', 'G', 'G290', 'G'];
+    const model = { getLineContent: (n: number) => lines[n - 1], getVersionId: () => 1, getLinesContent: () => lines };
+    const offered = lines.map((line, i) => setup().provider().provideCompletionItems(model, { lineNumber: i + 1, column: line.length + 1 }).suggestions.length);
+    shown = mill;
+    expect(offered.map((n) => n > 0)).toEqual([true, true, false, true, true]);
+  });
+});
+
 describe('a cycle written in two blocks (5f-16)', () => {
   it('reads the block above from the model', () => {
     shown = view('fanuc-lathe', 'fanuc-lathe');

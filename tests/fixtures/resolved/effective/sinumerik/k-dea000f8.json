@@ -1,21 +1,11 @@
 {
-  "codes": "sinumerik-mill",
+  "codes": "sinumerik",
   "machine": {
-    "choice": "document",
-    "id": "review",
-    "name": "review",
+    "choice": "none",
+    "id": null,
+    "name": null,
     "params": {
-      "diameter": "off",
-      "extraAxes": [
-        {
-          "kind": "linear",
-          "name": "AA"
-        },
-        {
-          "kind": "rotary",
-          "name": "QQ"
-        }
-      ],
+      "diameter": "on",
       "modalInitial": {},
       "numberInput": {
         "incrementDeg": "1",
@@ -26,7 +16,9 @@
       },
       "units": "mm",
       "variants": {
-        "toolChange": "m6"
+        "counterSpindleY": "turns",
+        "startLanguage": "siemens",
+        "toolChange": "t"
       }
     },
     "source": {
@@ -39,6 +31,8 @@
       "numberInput": "profile",
       "units": "profile",
       "variants": {
+        "counterSpindleY": "profile",
+        "startLanguage": "profile",
         "toolChange": "profile"
       }
     }
@@ -46,12 +40,9 @@
   "profile": {
     "addresses": {
       "angular": [
-        "A",
-        "B",
         "C",
         "AR",
-        "SF",
-        "QQ"
+        "SF"
       ],
       "arcCenter": [
         "I",
@@ -61,13 +52,9 @@
       "arcCenterMode": "incremental",
       "axes": [
         "X",
-        "Y",
         "Z",
-        "A",
-        "B",
         "C",
-        "AA",
-        "QQ"
+        "Y"
       ],
       "diameter": [
         "X"
@@ -83,7 +70,7 @@
       "spindle": "S",
       "tool": "T"
     },
-    "codes": "sinumerik-mill",
+    "codes": "sinumerik",
     "compare": {
       "ignoreBlockNumbers": true,
       "ignoreCase": true,
@@ -106,16 +93,8 @@
           "weight": 5000
         },
         {
-          "pattern": "^(?![\\d(;])(?:[^\";]*\"[^\"]*\")*[^\";]*?(?<![A-Z0-9_$])(?:CYCLE(?:6[0134]|7[026-9]|832|899)|POCKET[34]|SLOT[12]|LONGHOLE)(?![A-Z0-9_])",
-          "weight": 6
-        },
-        {
-          "pattern": "^(?![\\d(;])(?![^;]*(?<![A-Z0-9_$])T\\d+(?![\\d.]|[ \\t]*=))(?:[^\";]*\"[^\"]*\")*[^\";]*?(?<![A-Z0-9_$])M0*6(?![\\d.]|[ \\t]*=)",
-          "weight": 5
-        },
-        {
-          "pattern": "^(?![\\d(;])(?:[^\";]*\"[^\"]*\")*[^\";]*?(?<![A-Z0-9_$])CYCLE800(?![A-Z0-9_])",
-          "weight": 5
+          "pattern": "^\\s*%\\s?(?:MPF|SPF)\\s?\\d+(?![A-Z0-9_])[^*]*$",
+          "weight": 5000
         },
         {
           "pattern": "(?<![A-Z0-9_$])CYCLE\\d+(?![A-Z0-9_])",
@@ -130,7 +109,7 @@
           "weight": 4
         },
         {
-          "pattern": "(?<![A-Z0-9_$])(?:TRAORI|TRAFOOF|ORIWKS|ORIAXES|MCALL|SUPA)(?![A-Z0-9_])",
+          "pattern": "(?<![A-Z0-9_$])(?:TRAORI|TRAFOOF|TRACYL|TRANSMIT|ORIWKS|ORIAXES|MCALL|SUPA)(?![A-Z0-9_])",
           "weight": 4
         },
         {
@@ -139,6 +118,18 @@
         },
         {
           "pattern": "(?<![A-Z0-9_$])T\\d*[ \\t]*=[ \\t]*\"",
+          "weight": 4
+        },
+        {
+          "pattern": "(?<![A-Z0-9_$])LIMS[ \\t]*=",
+          "weight": 4
+        },
+        {
+          "pattern": "(?<![A-Z0-9_$])DIAM(?:ON|OF|90)(?![A-Z0-9_])",
+          "weight": 4
+        },
+        {
+          "pattern": "(?<![A-Z0-9_$])G0*9[67](?![\\d.])",
           "weight": 4
         },
         {
@@ -154,8 +145,8 @@
           "weight": 3
         },
         {
-          "pattern": "^(?![\\d(;])[^;]*(?<![A-Z0-9_$])G0*(?:17|94)(?![\\d.])",
-          "weight": 2
+          "pattern": "(?<![A-Z0-9_$])[MST]\\d+[ \\t]*=",
+          "weight": 3
         },
         {
           "pattern": "(?<![A-Z0-9_$])G0*64[0-9](?![\\d.])",
@@ -166,15 +157,11 @@
           "weight": 1
         },
         {
-          "pattern": "^(?![\\d(;])(?:[^\";]*\"[^\"]*\")*[^\";]*?(?<![A-Z0-9_$])Y[-+=]?\\.?\\d",
+          "pattern": "^(?![^;]*(?<![A-Z_$])Y)N\\d+",
           "weight": 1
         },
         {
-          "pattern": "^N\\d+",
-          "weight": 1
-        },
-        {
-          "pattern": "^(?:N\\d+[ \\t]*)?[GM]\\d{1,3}(?![\\d.])",
+          "pattern": "^(?![^;]*(?<![A-Z_$])Y)(?:N\\d+[ \\t]*)?[GM]\\d{1,3}(?![\\d.])",
           "weight": 1
         }
       ],
@@ -182,10 +169,7 @@
         "mpf": 8,
         "spf": 8
       },
-      "priority": -2,
-      "vetoes": [
-        "^(?![\\d(;])(?:[^\";]*\"[^\"]*\")*[^\";]*?(?<![A-Z0-9_$])(?:DIAM(?:ON|90)(?![A-Z0-9_])|LIMS[ \\t]*=|SETMS(?![A-Z0-9_])|TRANSMIT(?![A-Z0-9_])|TRACYL(?![A-Z0-9_])|[MS]\\d+[ \\t]*=)"
-      ],
+      "priority": -1,
       "yields": [
         {
           "block": "first",
@@ -200,7 +184,6 @@
       "forceUppercase": true,
       "preventLineJoin": true
     },
-    "extends": "sinumerik",
     "files": {
       "defaultExtension": "mpf",
       "encoding": "keep",
@@ -208,12 +191,12 @@
         "mpf",
         "spf"
       ],
-      "filterName": "Sinumerik milling",
+      "filterName": "Sinumerik",
       "lineEnding": "keep",
       "newFileLineEnding": "lf"
     },
     "grammar": "sinumerik",
-    "id": "sinumerik-mill",
+    "id": "sinumerik",
     "machineParams": {
       "builderCodes": {
         "example": "G810-G829",
@@ -614,7 +597,7 @@
           "M"
         ]
       },
-      "diameter": "off",
+      "diameter": "on",
       "extraAxes": {
         "source": "syntax-sinumerik.md §3.2 (axis names of more than one letter; 840D sl NC programming manual, value assignments)",
         "verify": true
@@ -648,49 +631,79 @@
             {
               "detect": [
                 {
+                  "pattern": "^(?:N\\d+[ \\t]+)?T(?:(?!0+(?![\\d.]))\\d+|\\d*[ \\t]*=[ \\t]*(?:\"[^\"]*\"|(?!0+(?![\\d.]))\\d+))(?:[ \\t]+D\\d+)?$",
+                  "weight": 3
+                }
+              ],
+              "label": "T changes the tool, no M6 (a turret; MD22550 = 0, default, verify)",
+              "value": "t"
+            },
+            {
+              "detect": [
+                {
                   "pattern": "^(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z0-9_$])M0*6(?![\\d.]|\\s*=)",
                   "weight": 5
                 }
               ],
-              "label": "M6 loads the tool selected with T (default, verify)",
+              "label": "M6 loads the tool selected with T (a magazine; MD22550 = 1)",
               "overlay": {
                 "toolCall": {
+                  "ignore": "^(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z0-9_$])T(?:\\d*\\s*=\\s*)?0+(?![\\d._])(?!\\s*=)",
                   "toolFrom": "same-line-or-last",
                   "trigger": "^(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z0-9_$])M0*6(?![\\d.]|\\s*=)"
                 }
               },
               "value": "m6"
-            },
-            {
-              "detect": [
-                {
-                  "pattern": "^(?:N\\d+[ \\t]+)?T(?:(?!0+(?![\\d.]))\\d+|\\d*[ \\t]*=[ \\t]*(?:\"[^\"]*\"|(?!0+(?![\\d.]))\\d+))(?:[ \\t]+D\\d+)?$",
-                  "weight": 3
-                }
-              ],
-              "label": "T changes the tool, no M6 (the builder sets the change mode)",
-              "overlay": {
-                "toolCall": {
-                  "toolFrom": "same-line",
-                  "trigger": "^(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z_$])T(?:\\d*\\s*=\\s*\"[^\"]*\"|\\d*\\s*=\\s*(?!0+(?![\\d.]))\\d+(?![\\d._])|(?!0+(?![\\d.]))\\d+(?![\\d._])(?!\\s*=))"
-                }
-              },
-              "value": "t"
             }
           ],
-          "default": "m6",
+          "default": "t",
           "id": "toolChange",
           "label": "Tool change"
+        },
+        {
+          "choices": [
+            {
+              "label": "Y turns with Z: the Z mirror for the counter spindle changes the sign of Y too (default, verify)",
+              "value": "turns"
+            },
+            {
+              "label": "Y stays: the Z mirror for the counter spindle leaves Y as written",
+              "value": "stays"
+            }
+          ],
+          "default": "turns",
+          "id": "counterSpindleY",
+          "label": "Counter spindle"
+        },
+        {
+          "choices": [
+            {
+              "label": "The control starts in the Siemens language (MD20150[46] = 1, default)",
+              "value": "siemens"
+            },
+            {
+              "label": "The control starts in ISO mode: a program is Fanuc-style code up to its first G290 (MD20150[46] = 2)",
+              "overlay": {
+                "modal": {
+                  "language": "iso"
+                }
+              },
+              "value": "iso"
+            }
+          ],
+          "default": "siemens",
+          "id": "startLanguage",
+          "label": "Language at power-on"
         }
       ]
     },
-    "machineType": "mill",
+    "machineType": "lathe",
     "modal": {
-      "diameter": "off",
+      "diameter": "on",
       "initial": {
         "distance": "G90",
-        "feedmode": "G94",
-        "plane": "G17"
+        "feedmode": "G95",
+        "plane": "G18"
       },
       "sources": {
         "diameter": "profile",
@@ -701,7 +714,7 @@
       },
       "units": "mm"
     },
-    "name": "Sinumerik 840D (milling)",
+    "name": "Sinumerik 840D (turning)",
     "numbering": {
       "digits": 0,
       "max": 2147483647,
@@ -788,7 +801,7 @@
         "^\\s*(?:N\\d+[ \\t]+)?PROC[ \\t]+(?<name>[A-Z_][A-Z0-9_]*)"
       ]
     },
-    "shortName": "Sinumerik M",
+    "shortName": "Sinumerik",
     "syntax": {
       "assignment": "[A-Z_][A-Z0-9_]*(?=\\s*=(?!=))",
       "assignmentIndex": true,
@@ -818,10 +831,6 @@
         "DEF"
       ],
       "exponentMarker": "EX",
-      "extraAxisNames": [
-        "AA",
-        "QQ"
-      ],
       "header": "^;?%(?:_N_)?\\w+_(?:MPF|SPF)",
       "incrementTravelsShift": true,
       "keywords": [
@@ -954,10 +963,9 @@
       "wordSeparatorRequired": false
     },
     "toolCall": {
-      "ignore": "^(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z0-9_$])T(?:\\d*\\s*=\\s*)?0+(?![\\d._])(?!\\s*=)",
       "tool": "^(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z_$])T(?:\\d*\\s*=\\s*)?(?<tool>\\d+|\"[^\"]*\")",
-      "toolFrom": "same-line-or-last",
-      "trigger": "^(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z0-9_$])M0*6(?![\\d.]|\\s*=)"
+      "toolFrom": "same-line",
+      "trigger": "^(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z_$])T(?:\\d*\\s*=\\s*\"[^\"]*\"|\\d*\\s*=\\s*(?!0+(?![\\d.]))\\d+(?![\\d._])|(?!0+(?![\\d.]))\\d+(?![\\d._])(?!\\s*=))"
     },
     "toolList": {
       "commentFilter": "^[-*=_\\s]*$",

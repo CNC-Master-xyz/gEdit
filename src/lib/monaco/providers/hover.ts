@@ -23,13 +23,14 @@
 // longer than `MAX_INSPECT_LINE` (the inspector's rule): a minified post or a program saved
 // as one line would otherwise cost the whole line's tokens on every pause of the mouse.
 
-import { hoverAt, type HoverContext, type HoverInfo, type WaitCodeLookup } from '$lib/core/codes/hoverText';
+import { hoverAt, isoPartHover, type HoverContext, type HoverInfo, type WaitCodeLookup } from '$lib/core/codes/hoverText';
 import { blockRange } from '$lib/core/codes/inspect';
 import { MAX_INSPECT_LINE } from '$lib/app/inspectorService';
 import { modal } from '$lib/app/modalService';
 import { stateAbove } from '$lib/core/nc/tokenizer';
 import { t } from '$lib/i18n';
 import { paneSourceOfModel } from '$lib/monaco/channelPanes';
+import { isoPartOfLine } from '$lib/monaco/isoParts';
 import { docIdOf, editor } from '$lib/monaco/editorService';
 import { channels } from '$lib/stores/channels';
 import { codes } from '$lib/stores/codes';
@@ -129,8 +130,10 @@ export function hoverInfoAtPosition(
 ): HoverInfo | null {
   const { cp, db, waitCode, docId, profile, machine } = view;
   const line = model.getLineContent(position.lineNumber);
-  const prev = stateBefore(model, position.lineNumber, cp);
   const offset = position.column - 1;
+  const iso = isoPartOfLine(model, position.lineNumber, cp, db);
+  if (iso !== null) return isoPartHover(line, offset, iso, cp, t);
+  const prev = stateBefore(model, position.lineNumber, cp);
   const plain = hoverAt(line, offset, cp, db, t, prev, { waitCode });
   if (plain === null || docId === null || !profile || !machine) return plain;
   const context = contextOf(model, position.lineNumber, docId, { cp, profile, machine }, states);

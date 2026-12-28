@@ -16,7 +16,7 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
 use crate::modal::{self, py_str, FeedModeTracker};
 use crate::re::{Match, Regex};
-use crate::run::{self, Finding, Group};
+use crate::run::{self, Finding, Group, IsoLines};
 use crate::script::{self, Outcome};
 use crate::unread;
 use crate::unseen::Unseen;
@@ -140,6 +140,10 @@ pub struct Spec {
     main_spindle: Option<String>,
     /// `syntax.keepUnreadBlocks`, as [`unread::axes_of`] reads it.
     unread_axes: Option<HashSet<String>>,
+    /// `syntax.blockStartWords`, as [`unread::leaves_words`] reads it.
+    leaves_words: bool,
+    /// For [`unread::swallowed_words`].
+    names: Option<unread::Names>,
     feed_speed: bool,
     /// Addresses whose value is an angle (`SF=`): never a speed of another spindle.
     angular: HashSet<String>,
@@ -256,6 +260,8 @@ impl Spec {
             // the feed of `G1 Z=P1 F150` out of the list.
             unread_axes: unread::axes_of(&cp.profile)
                 .filter(|_| cp.profile.get("syntax").get("statements").is_null()),
+            leaves_words: unread::leaves_words(&cp.profile),
+            names: unread::Names::of(cp),
             feed_speed: !params.get("feedSpeed").is_false(),
             angular,
             axes,
@@ -1067,6 +1073,7 @@ fn build(
     preceding: Option<&[&str]>,
     line_numbers: Option<&[i64]>,
     listed_in: Option<&[&str]>,
+    unread: &[IsoLines],
 ) -> Built {
     // D7.7: nothing in a comment over several lines says anything about a tool.
     let commented = commented_lines(lines, preceding, cp);
@@ -1141,6 +1148,8 @@ fn build(
     let mut others: Vec<Row> = Vec::new();
     let mut called: Option<usize> = None;
     let mut called_rows: Vec<usize> = Vec::new();
+    // 5d-54: the rows for what stands behind an ISO part, up to the next tool call.
+    let mut iso_rows: Vec<usize> = Vec::new();
     if let Some(preceding) = preceding.filter(|preceding| !preceding.is_empty()) {
         // The codes above a selection are read for the same two answers.
         let mut above = FeedModeTracker::with_entries(Rc::clone(codes));
@@ -1229,6 +1238,24 @@ fn build(
                     called = Some(others.len() - 1);
                     called_rows.push(others.len() - 1);
                 }
+            }
+
+            // 5d-54: an ISO part starts here, or the selection starts in one. Its lines are blank
+            // here, and it may have changed the tool, so none is in use behind it.
+            if unread
+                .iter()
+                .any(|part| part.holds(number_line) && (i == 0 || part.first == number_line))
+            {
+                pending.leave(row_of(&mut rows, &mut others, owner_of(current, called)));
+                current = None;
+                last_tool = None;
+                last_unread = None;
+                last_unload = false;
+                last_offset = None;
+                others.push(Row::new("", None, number_line));
+                called = Some(others.len() - 1);
+                iso_rows.push(others.len() - 1);
+                pending.hand_to(others.last_mut());
             }
 
             // A `T` in a data entry (Fanuc `G10 L75`) fills the tool table and calls no tool.
@@ -1426,6 +1453,21 @@ fn build(
     for at in &called_rows {
         if let Some(finding) = called_finding(&others[*at], spec) {
             findings.push(finding);
+        }
+    }
+    for at in &iso_rows {
+        let (written, count) = values_text(&others[*at], spec);
+        if count > 0 {
+            findings.push(Finding::new(
+                others[*at].line,
+                "info",
+                format!(
+                    "{written} {} beside or behind this ISO part, before the next tool call. The part \
+                     may have changed the tool, so {} in no tool's range.",
+                    if count == 1 { "stands" } else { "stand" },
+                    if count == 1 { "it is" } else { "they are" },
+                ),
+            ));
         }
     }
     findings.extend(macro_rates.rates_finding());
@@ -1656,6 +1698,18 @@ fn collect(
         .unread_axes
         .as_ref()
         .is_some_and(|axes| unread::has_unread_text(tokens, axes));
+
+    // 5d-31: the block begins with letters gEdit does not know.
+    for address in [&spec.spindle_address, &spec.feed_address] {
+        let left = unread::left_words(tokens, address, spec.leaves_words);
+        for word in left.chain(unread::swallowed_words(
+            tokens,
+            address,
+            spec.names.as_ref(),
+        )) {
+            row.skip(&format!("unread:{word}"), line);
+        }
+    }
 
     for (place, token) in tokens.iter().enumerate() {
         let address = match token.address.as_deref() {
@@ -2260,10 +2314,39 @@ const SCRIPT: &str = "Tool list";
 /// Runs the Tool list over `lines` (the input, split at `\n`) with the script context
 /// `context`, and answers what `tool_list.py` writes.
 pub fn run(context: &Json, lines: &[String]) -> Outcome {
-    let setup = match run::prepare(SCRIPT, context, lines, |_, _, _| Ok(())) {
+    let mut setup = match run::prepare(SCRIPT, context, lines, |_, _, _| Ok(())) {
         Ok(setup) => setup,
         Err(outcome) => return outcome,
     };
+    // 5d-54: the ISO parts of a Sinumerik program are not read as Siemens code: their lines are
+    // blank for all that follows, and a row of the list names them.
+    let mut unread = run::iso_lines(context, &setup.scope, lines);
+    let kept: Vec<String>;
+    let lines = if unread.is_empty() {
+        lines
+    } else {
+        let keep = |(line, number): (&String, i64)| {
+            let hidden = unread.iter().any(|part| part.holds(number));
+            if hidden {
+                String::new()
+            } else {
+                line.clone()
+            }
+        };
+        let (first, above) = (setup.scope.first, setup.scope.preceding.len() as i64);
+        kept = lines.iter().zip(first..).map(keep).collect();
+        let preceding = setup.scope.preceding.iter().zip(first - above..);
+        setup.scope.preceding = preceding.map(keep).collect();
+        &kept
+    };
+    // The list names the lines of the input only.
+    let input_last = setup.scope.first + lines.len() as i64 - 1;
+    unread.retain(|part| part.first <= input_last && part.last >= setup.scope.first);
+    for part in &mut unread {
+        part.first = part.first.max(setup.scope.first);
+        part.last = part.last.min(input_last);
+    }
+    let unread = unread;
     let cp = &setup.cp;
     let params = context.get("params");
     let codes = &setup.codes;
@@ -2319,6 +2402,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
                 Some(&preceding_refs),
                 None,
                 None,
+                &unread,
             );
             findings = built.findings;
             unnamed = built.unnamed;
@@ -2337,6 +2421,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
                     Some(&group.preceding),
                     Some(&group.numbers),
                     group.channel.is_some().then_some(outside.as_slice()),
+                    &unread,
                 );
                 for mut finding in built.findings {
                     finding.message = format!("{}: {}", group.name, finding.message);
@@ -2376,7 +2461,31 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
 
     let mut table: Vec<Json> = Vec::new();
     for (group, group_rows) in &grouped {
+        let mut parts = unread
+            .iter()
+            .filter(|part| group.is_none_or(|group| group.numbers.contains(&part.first)))
+            .peekable();
+        // The rows stand in the order of their lines, the lines that were not read among them.
+        let mut unread_above = |table: &mut Vec<Json>, line: i64| {
+            while let Some(part) = parts.next_if(|part| part.first <= line) {
+                let mut entry = Obj::new();
+                if let Some(group) = group {
+                    entry.insert("channel", Json::from(group.name.as_str()));
+                }
+                entry.insert("tool", Json::from(""));
+                let text = format!(
+                    "Not read: {} in the ISO dialect ({})",
+                    part.text(),
+                    part.why
+                );
+                entry.insert("description", Json::from(text));
+                entry.insert("line", Json::Int(part.first));
+                entry.insert("reason", Json::from("iso-part"));
+                table.push(Json::Obj(entry));
+            }
+        };
         for row in group_rows {
+            unread_above(&mut table, row.line);
             let mut entry = Obj::new();
             if let Some(group) = group {
                 entry.insert("channel", Json::from(group.name.as_str()));
@@ -2430,6 +2539,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             }
             table.push(Json::Obj(entry));
         }
+        unread_above(&mut table, i64::MAX);
     }
 
     let message = if groups.is_none() {
@@ -2465,6 +2575,19 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             ));
         }
         parts.join("; ")
+    };
+    let message = match unread.as_slice() {
+        [] => message,
+        [part] => format!(
+            "{}. Not read: {} in the ISO dialect.",
+            message.trim_end_matches('.'),
+            part.text()
+        ),
+        parts => format!(
+            "{}. Not read: {} parts in the ISO dialect.",
+            message.trim_end_matches('.'),
+            parts.len()
+        ),
     };
 
     let findings: Vec<Json> = findings.iter().map(Finding::to_json).collect();

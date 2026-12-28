@@ -24,6 +24,7 @@ import { describe, expect, it } from 'vitest';
 import { monarchRun, rolePerChar } from './monarchSim';
 import { DIALECTS, corpus, type Dialect } from './testCorpus';
 import { letterAddresses, wordCodes } from './shared';
+import { closesBlock } from '$lib/core/nc/blockEnd';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { Profile } from '$lib/core/profiles/types';
 import type { NcToken } from '$lib/core/nc/types';
@@ -96,7 +97,7 @@ function addressRoles(dialect: Dialect, address: string, text: string): string[]
 }
 
 /** The roles that may paint the characters of `token`, one entry per character (null = any). */
-function allowedPerChar(token: NcToken, dialect: Dialect): Allowed[] {
+function allowedPerChar(token: NcToken, tokens: readonly NcToken[], dialect: Dialect): Allowed[] {
   const length = token.end - token.start;
   const all = (allowed: Allowed): Allowed[] => Array.from({ length }, () => allowed);
   const perChar = ((): Allowed[] => {
@@ -125,6 +126,9 @@ function allowedPerChar(token: NcToken, dialect: Dialect): Allowed[] {
         const split = length - token.valueText.length;
         return Array.from({ length }, (_, i): Allowed => (i < split || PLAIN_NUMBER.test(token.valueText!) ? roles : null));
       }
+      case 'operator':
+        // 5d-46: the `*` that closes a block has the colour of its number, one that multiplies has not.
+        return all(closesBlock(tokens, tokens.indexOf(token), dialect.profile) ? ['blockNumber'] : ALLOWED.operator);
       default:
         return all(ALLOWED[token.kind] ?? null);
     }
@@ -146,6 +150,11 @@ interface Waiver {
 }
 
 const WAIVERS: Waiver[] = [
+  {
+    profiles: ['heidenhain-iso'],
+    reason: 'the # in front of the line of a table (G53 #5) has the colour of its number; the tokenizer reads it as a sign it does not know',
+    applies: (token, role, line) => token.text === '#' && role === 'number' && /^\s*\d/.test(line.slice(token.end)),
+  },
   {
     profiles: ['okuma-osp', 'okuma-osp-mill'],
     reason: 'a function name in front of its bracket is a keyword to the grammar (FUNCTION_NAME), a name to the tokenizer',
@@ -204,8 +213,9 @@ function compare(dialect: Dialect): { mismatches: Mismatch[]; waived: Map<string
     lines += 1;
     const roles = rolePerChar(dialect.grammar, line, prev?.comment === true ? ['root', 'blockComment'] : undefined);
     const isHeading = heading !== null && heading !== undefined && heading.test(line);
-    for (const token of tokenizeLine(line, dialect.cp, prev).tokens) {
-      const allowed = allowedPerChar(token, dialect);
+    const { tokens } = tokenizeLine(line, dialect.cp, prev);
+    for (const token of tokens) {
+      const allowed = allowedPerChar(token, tokens, dialect);
       for (let i = 0; i < allowed.length; i++) {
         const role = roles[token.start + i] ?? '';
         if (token.kind === 'whitespace' || allowed[i] === null || allowed[i]!.includes(role)) continue;
