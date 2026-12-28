@@ -475,7 +475,9 @@ fn written_codes<'a>(
         let code = match token.kind {
             Kind::Word => {
                 let address = address_of(token);
-                if address.is_empty() || modal::is_assignment(token) {
+                // `M3.S1` is the code M3 with the name of its spindle.
+                let assigned = modal::is_assignment(token) && named_spindle(token).is_none();
+                if address.is_empty() || assigned {
                     continue;
                 }
                 format!("{}{}", address, value_text_of(token))
@@ -3621,19 +3623,26 @@ fn spindle_cut_checks(
     let here = !block.written.iter().any(|w| other_side(&w));
     for w in busy.iter().filter(|_| here) {
         if let Some((key, on)) = facts(w).spindle {
-            spindle_event(
-                run,
-                key.to_string(),
-                on,
-                w.line,
-                &block.tokens[w.token].text,
-            );
+            let token = &block.tokens[w.token];
+            // `M3.S1`: counted under its name. Which one is the master is not read, so a named
+            // stop says nothing of the others: it leaves open what was open.
+            let name = named_spindle(token);
+            let known = run.spindle_known;
+            let key = name.clone().unwrap_or_else(|| key.to_string());
+            spindle_event(run, key, on, w.line, &token.text);
+            if name.is_some() && !on {
+                run.spindle_known = known;
+            }
         }
     }
-    // `M3.S1`, `M5.S2`: the spindle stands behind the code, and which one is the master is not
-    // read. A string that is a macro may hold any block.
+    // `M3.POS`: what stands behind the code is no spindle's name. A string that is a macro may
+    // hold any block.
     if block.tokens.iter().any(|t| match t.kind {
-        Kind::Word => t.index.is_some() && run.suffix_address == Some(upper(address_of(t))),
+        Kind::Word => {
+            t.index.is_some()
+                && named_spindle(t).is_none()
+                && run.suffix_address == Some(upper(address_of(t)))
+        }
         Kind::String => run.macros,
         _ => false,
     }) {
@@ -3722,6 +3731,14 @@ fn spindle_cut_checks(
             .push((block.line, format!("{}: a cut before the program starts a spindle", text))),
     }
     run.stop_reported = true;
+}
+
+/// The spindle an M function names behind a point (`M3.S1`, `M3.S`; Fagor 8065 programming
+/// manual, Ref. 1309, p. 120): `S1`, `S`; `None` for a plain `M3` and for anything else there.
+fn named_spindle(token: &Token) -> Option<String> {
+    let name = upper(token.index.as_deref()?);
+    let number = name.strip_prefix('S')?;
+    (token.text.contains('.') && number.bytes().all(|b| b.is_ascii_digit())).then_some(name)
 }
 
 fn spindle_event(run: &mut Run, key: String, on: bool, line: i64, text: &str) {

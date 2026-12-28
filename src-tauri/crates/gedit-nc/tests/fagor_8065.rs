@@ -740,3 +740,33 @@ fn a_named_spindle_is_no_missing_spindle_start() {
     ];
     assert!(findings(&[], &stopped).is_empty());
 }
+
+/// 5d-51: `M5.S1` stops the spindle `M3.S1` started. Which one is the master is not read, so a plain
+/// `M5` says nothing of a named spindle and a named stop nothing of the others.
+#[test]
+fn a_named_spindle_that_is_stopped_is_a_stopped_spindle() {
+    let cut = |lines: &[&str]| {
+        let mut program = vec!["%A"];
+        program.extend(lines);
+        program.extend(["G1 X10 F100", "M30"]);
+        findings(&[], &program)
+    };
+    assert_eq!(
+        cut(&["S1=1000 M3.S1", "M5.S1"]),
+        ["4: G1 X10 F100: a cut while the spindle is stopped (M5.S1 on line 3)"]
+    );
+    assert_eq!(
+        cut(&["S1000 M3.S", "S1=500 M4.S1", "M5.S1", "M5.S"]).len(),
+        1
+    );
+    for running in [
+        &["S1=1000 M3.S1"][..],
+        &["S1=1000 M3.S1", "M5"],
+        &["S1000 M3", "S1=1000 M3.S1", "M5.S1"],
+        &["S1000 M3.S", "S1=1000 M3.S1", "M5.S"],
+        &["S1000 M3", "M5.S"],
+        &["S1000 M3", "M5", "M3.POS"],
+    ] {
+        assert!(cut(running).is_empty(), "{running:?}: {:?}", cut(running));
+    }
+}
