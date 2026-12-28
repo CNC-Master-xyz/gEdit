@@ -34,6 +34,7 @@ use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine::{self, Reading};
+use crate::mid_skip;
 use crate::modal::{self, ModalInterpreter};
 use crate::re::Regex;
 use crate::unread;
@@ -406,6 +407,16 @@ struct Drill {
     data: String,
     /// Where the tool stood before a block that can be skipped.
     skipped: Option<Stand>,
+}
+
+/// What a block writes that holds with the skip switch off only: all of it (`/X10. F50.`), or
+/// what stands behind a `/` in its middle (`X10. /F50.`).
+pub struct Optional {
+    /// Codes, or anything else that is not listed below: the whole block counts.
+    codes: bool,
+    axes: BTreeSet<String>,
+    /// Words that are no position: a feed can be one of them.
+    words: bool,
 }
 
 /// Where the tool stands at one point of the walk and what is in force, while the ways to a
@@ -2004,13 +2015,64 @@ impl<'a> PathTracker<'a> {
         })
     }
 
+    /// The part of the block that can be skipped, whole or from a `/` in its middle on; `None`
+    /// where there is none, or none that a position, a mode, a feed or a cycle depends on
+    /// (`G0 Z50. /M88`). Only where the ways to a block are followed: the other readers take a
+    /// `/` in the middle for a word like any other.
+    pub fn optional(&self, step: &Step<'a>) -> Option<Optional> {
+        let mut out = Optional {
+            codes: step.tokens.iter().any(|token| token.kind == Kind::Skip),
+            axes: BTreeSet::new(),
+            words: false,
+        };
+        if out.codes {
+            return Some(out);
+        }
+        self.drill.as_ref()?;
+        let from = mid_skip::place(self.profile, &step.tokens)?;
+        let codes = mid_skip::codes_behind(self.profile, &step.tokens);
+        out.codes = step.entries.iter().any(|(entry, code, _)| {
+            let read = self.entries.of(entry);
+            let sets = |member: &str| read.sets.has(member);
+            // `M5`, `M88`: nothing a position, a mode or a cycle depends on.
+            let plain = code.starts_with('M')
+                && (!read.sets.truthy() || sets("spindle") || sets("coolant"))
+                && !sets("cycle")
+                && !read.calls()
+                && entry.get("flow").is_null();
+            codes.contains(code) && !plain
+        });
+        let moved = |at: &usize| step.moves.iter().find(|(_, place)| place == at);
+        for at in from..step.tokens.len() {
+            let token = &step.tokens[at];
+            let address = token.address.as_deref().unwrap_or("").to_uppercase();
+            match token.kind {
+                Kind::Whitespace | Kind::Comment => {}
+                Kind::Word if moved(&at).is_some() => {
+                    out.axes.extend(moved(&at).map(|(axis, _)| axis.clone()));
+                }
+                Kind::Word if ["M", "S", "T"].contains(&address.as_str()) => {}
+                Kind::Word => out.words = true,
+                _ => out.codes = true,
+            }
+        }
+        (out.codes || out.words || !out.axes.is_empty()).then_some(out)
+    }
+
+    /// The codes of the block that hold with the skip switch off only; `None`: all of them.
+    pub fn codes_behind(&self, step: &Step<'a>) -> Option<BTreeSet<String>> {
+        let skipped = step.tokens.iter().any(|token| token.kind == Kind::Skip);
+        (!skipped).then(|| mid_skip::codes_behind(self.profile, &step.tokens))
+    }
+
     /// A line that always runs and ends the cycle that is on on another way.
     pub fn ends_running(&self, step: &Step<'a>, running: Running) -> bool {
-        if step.tokens.iter().any(|token| token.kind == Kind::Skip) {
-            return false;
-        }
-        step.entries.iter().any(|(entry, _, _)| {
+        let behind = self.codes_behind(step);
+        step.entries.iter().any(|(entry, code, _)| {
             let read = self.entries.of(entry);
+            if behind.as_ref().is_none_or(|codes| codes.contains(code)) {
+                return false;
+            }
             match (running, read.sets.text("cycle")) {
                 (Running::Motion, Some("start" | "cancel")) => true,
                 (Running::Motion, None) => {
@@ -4626,7 +4688,8 @@ impl<'a> PathTracker<'a> {
         self.flow.events.clear();
         self.flow.skip = None;
         let names = self.flow.defined(tokens);
-        let skip = tokens.iter().any(|t| t.kind == Kind::Skip);
+        let skip = tokens.iter().any(|token| token.kind == Kind::Skip)
+            || self.drill.is_some() && mid_skip::place(self.profile, tokens).is_some();
         let any_named = names.iter().any(|name| !is_number_name(name));
         if !(any_named || skip || (!self.flow.pending.is_empty() && !names.is_empty())) {
             if self.flow.jumps {
@@ -4869,28 +4932,56 @@ impl<'a> PathTracker<'a> {
         } else {
             Vec::new()
         };
-        if let Some(skipped) = self.flow.skip.take() {
-            let diff = self.differ(&skipped, &BTreeSet::new());
+        let part = self.optional(step);
+        if let (Some(mut skipped), Some(part)) = (self.flow.skip.take(), part) {
+            let mut diff = self.differ(&skipped, &BTreeSet::new());
+            if !part.codes {
+                // The words before the `/` always run.
+                diff.retain(|axis| part.axes.contains(axis));
+                skipped.unwritten.retain(|axis| part.axes.contains(axis));
+                if let (Some(there), Some(here)) = (&mut skipped.at, self.here()) {
+                    *there = Stand {
+                        level: if part.axes.contains("Z") {
+                            there.level.take()
+                        } else {
+                            here.level
+                        },
+                        feed: if part.words {
+                            there.feed.take()
+                        } else {
+                            here.feed
+                        },
+                        ..here
+                    };
+                }
+            }
             unsure.extend(diff);
-            self.merge_levels(&skipped);
+            if part.codes || !part.axes.is_empty() {
+                self.merge_levels(&skipped);
+            }
             unwritten.extend(skipped.unwritten.iter().cloned());
             if self.drill.is_some() && self.running().is_none() {
                 let there = skipped.at.as_ref().and_then(|at| at.running);
+                // `G80 /X5.`: the cycle ends on both ways.
+                let there = there.filter(|on| !self.ends_running(step, *on));
                 self.flow.ways.running = self.flow.ways.running.or(there);
             }
-            if let Some(held) = &mut self.drill {
+            if self.drill.is_some() {
                 // Cycle data that can be skipped is refused where it stands, but not above a
                 // selection, nor a `G80` with no cycle on: `/G80 G0 Z20.` leaves another level.
                 let above = self.first_recorded.is_none();
                 let on = skipped.at.as_ref().is_some_and(|at| at.running.is_some());
-                let data = |(entry, _, _): &(&Json, String, Kind)| {
+                let behind = self.codes_behind(step);
+                let data = step.entries.iter().any(|(entry, code, _)| {
                     let cycle = self.entries.of(entry).sets.get("cycle");
-                    !cycle.is_null() && (on || cycle.as_str() != Some("cancel"))
-                };
-                held.skipped = skipped
-                    .at
-                    .clone()
-                    .filter(|_| above || !step.entries.iter().any(data));
+                    behind.as_ref().is_none_or(|codes| codes.contains(code))
+                        && !cycle.is_null()
+                        && (on || cycle.as_str() != Some("cancel"))
+                });
+                let stood = skipped.at.clone().filter(|_| above || !data);
+                if let Some(held) = &mut self.drill {
+                    held.skipped = stood;
+                }
             }
             if skipped.fp != self.interp.fingerprint() {
                 events.push(FlowEvent {
@@ -4947,16 +5038,26 @@ impl<'a> PathTracker<'a> {
     fn ways_after(&mut self, step: &mut Step<'a>, line: i64) {
         // What a block writes that can be skipped does not hold on the way past it: the tool
         // stands at two levels behind `/G0 Z20.`, `/G0 Z20.` as well.
-        let skips = step.tokens.iter().any(|token| token.kind == Kind::Skip);
-        let open = skips.then(|| (self.flow.ways.level, self.flow.ways.modes.clone()));
-        if !skips {
+        let part = self.optional(step);
+        let codes = part.as_ref().is_some_and(|part| part.codes);
+        let words = part.as_ref().is_some_and(|part| part.words);
+        let open = part.map(|part| {
+            let ways = &self.flow.ways;
+            let modes = if codes {
+                ways.modes.clone()
+            } else {
+                BTreeSet::new()
+            };
+            (ways.level && (codes || part.axes.contains("Z")), modes)
+        });
+        if !codes {
             let moves = step.entries.iter().any(|(entry, _, _)| {
                 entry.get("group").as_str() == Some("motion")
                     && self.entries.of(entry).sets.get("motion").truthy()
             });
             let fed = self.interp.feed().is_some_and(|feed| feed.line == line);
             self.flow.ways.motion_varies &= !moves;
-            self.flow.ways.feed_varies &= !fed;
+            self.flow.ways.feed_varies &= !fed || words;
         }
         step.ways = self.flow.ways.clone();
         self.flow.ways.motion = false;
@@ -4975,42 +5076,39 @@ impl<'a> PathTracker<'a> {
         {
             self.flow.ways.level = false;
         }
-        if !step.entries.is_empty() {
-            if !self.flow.ways.modes.is_empty() {
-                let keys = [
-                    "distance",
-                    "units",
-                    "plane",
-                    "",
-                    "cycleReturn",
-                    "radiusComp",
-                ];
-                for (entry, _, _) in &step.entries {
-                    let sets = self.entries.of(entry).sets;
-                    self.flow
-                        .ways
-                        .modes
-                        .retain(|mode| keys[*mode].is_empty() || sets.get(keys[*mode]).is_null());
-                }
-                let interp = &self.interp;
-                let defines = step.entries.iter().any(|(entry, _, _)| {
-                    let sets = self.entries.of(entry).sets;
-                    matches!(
-                        sets.text("cycle"),
-                        Some("define" | "call" | "call-modal" | "call-modal-next")
-                    )
-                });
-                if defines || (interp.active_cycle().is_none() && interp.defined_cycle().is_none())
-                {
-                    self.flow.ways.modes.remove(&CYCLE_MODE);
-                }
+        if !step.entries.is_empty() && !self.flow.ways.modes.is_empty() {
+            let keys = [
+                "distance",
+                "units",
+                "plane",
+                "",
+                "cycleReturn",
+                "radiusComp",
+            ];
+            for (entry, _, _) in &step.entries {
+                let sets = self.entries.of(entry).sets;
+                self.flow
+                    .ways
+                    .modes
+                    .retain(|mode| keys[*mode].is_empty() || sets.get(keys[*mode]).is_null());
             }
-            if self.flow.jumps || !self.flow.locals.is_empty() {
-                let modes = self.way_modes();
-                let log = &mut self.flow.mode_lines;
-                if log.last().is_none_or(|(_, last)| *last != modes) {
-                    log.push((line, modes));
-                }
+            let interp = &self.interp;
+            let defines = step.entries.iter().any(|(entry, _, _)| {
+                let sets = self.entries.of(entry).sets;
+                matches!(
+                    sets.text("cycle"),
+                    Some("define" | "call" | "call-modal" | "call-modal-next")
+                )
+            });
+            if defines || (interp.active_cycle().is_none() && interp.defined_cycle().is_none()) {
+                self.flow.ways.modes.remove(&CYCLE_MODE);
+            }
+        }
+        if !step.entries.is_empty() && (self.flow.jumps || !self.flow.locals.is_empty()) {
+            let modes = self.way_modes();
+            let log = &mut self.flow.mode_lines;
+            if log.last().is_none_or(|(_, last)| *last != modes) {
+                log.push((line, modes));
             }
         }
         // The block's own codes count for the block.

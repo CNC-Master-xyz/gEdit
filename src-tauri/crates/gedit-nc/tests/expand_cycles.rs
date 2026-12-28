@@ -1525,15 +1525,11 @@ fn a_feed_that_two_ways_in_a_row_leave_open_is_written_and_not_taken_as_known() 
 fn a_slash_in_the_middle_of_a_block_is_refused() {
     let drill = "G81 X5. Y5. Z-5. R2. F100.";
     for (body, wanted) in [
-        (vec![drill, "X10. /Y20.", "X30.", "G80"], "4 block-skip"),
+        (vec![drill, "X10. /Y20.", "G80"], "4 block-skip"),
+        (vec![drill, "X10. /2 Y20.", "G80"], "4 block-skip"),
         (vec!["G81 X5. Y5. /Z-5. R2. F100.", "G80"], "3 block-skip"),
         (vec![drill, "X10. /M8", "X30.", "G80"], "4 block-skip"),
-        // Above a cycle it leaves another position, feed or cycle.
-        (vec!["G0 X3. /Y3.", drill, "G80"], "4 start-unknown"),
-        (
-            vec!["X3. /F50.", "G81 X5. Z-5. R2.", "G80"],
-            "4 start-unknown",
-        ),
+        (vec![drill, "(A) /X10.", "G80"], "4 block-skip"),
     ] {
         let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3"];
         program.extend(&body);
@@ -1549,32 +1545,175 @@ fn a_slash_in_the_middle_of_a_block_is_refused() {
     }
     let on = "MCALL CYCLE81(10,0,2,-5)";
     for body in [
-        vec![on, "X10 Y10", "X10 /Y20", "X30", "MCALL"],
-        vec![on, "X10 Y10", "N10 /Y20", "X30", "MCALL"],
+        vec![on, "X10 Y10", "X10 /Y20", "MCALL"],
+        vec![on, "X10 Y10", "N10 /Y20", "MCALL"],
     ] {
         let program = below_a_sinumerik_head(&body);
         expand(SINUMERIK, &program, None).refused(&["6 block-skip"]);
     }
 }
 
+/// What stands behind the slash holds with the switch off only, like a line of its own: a cycle
+/// that needs it is refused, also behind an `=`, until it is written again.
+#[test]
+fn what_stands_behind_a_slash_above_a_cycle_is_open_until_it_is_written_again() {
+    let here = "G81 Z-5. R2. F100.";
+    let no_feed = "G81 X5. Y5. Z-5. R2.";
+    let drill = "G81 X5. Y5. Z-5. R2. F100.";
+    for (line, cycle, again) in [
+        ("G0 X3. /Y3.", here, "Y1."),
+        ("X3. /F50.", no_feed, "F100."),
+        ("#1=5 /F150.", no_feed, "F100."),
+        ("X=5. /Z20.", drill, "Z10."),
+        ("#101=1 /G91", drill, "G90"),
+        ("IF[#1/2GT3]THEN #2=1 /Z20.", drill, "Z10."),
+    ] {
+        let program = [HEAD, "G0 X0. Y0. Z10. S1000 M3 F100.", line, cycle, "G80"];
+        for dialect in [FANUC, HAAS] {
+            expand(dialect, &program, None).refused(&["4 start-unknown"]);
+            let mut written = program.to_vec();
+            written.insert(3, again);
+            let answer = expand(dialect, &written, None);
+            assert_eq!(answer.findings(), [""; 0], "{} {}", dialect, line);
+        }
+    }
+    for line in ["S1=500 /F300", "R1=5 /F300", "R1=R2/2 /F300"] {
+        let cycle = "CYCLE82(10,0,2,-15,,0)";
+        let program = below_a_sinumerik_head(&["F200", line, cycle, "X45"]);
+        let at = format!("{} start-unknown", program.len() - 1);
+        expand(SINUMERIK, &program, None).refused(&[&at]);
+        let program = below_a_sinumerik_head(&[line, "F200", cycle, "X45"]);
+        let answer = expand(SINUMERIK, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", line);
+    }
+    // What stands before the slash always runs.
+    let program = [HEAD, "G0 X3. Z20. F90. /Y3.", "Y1.", "G81 Z-5. R2.", "G80"];
+    let answer = expand(FANUC, &program, None);
+    assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+    // The cycle above ends on both ways, or on one only.
+    let above = |line| [HEAD, "G0 X0. Y0. Z10. S1000 M3", drill, line, drill, "G80"];
+    let answer = expand(FANUC, &above("G80 /M88"), None);
+    assert_eq!(answer.findings(), [""; 0]);
+    expand(FANUC, &above("M88 /G80"), None).refused(&["4 block-skip", "5 start-unknown"]);
+}
+
 #[test]
 fn a_slash_that_changes_no_written_move_is_no_reason_to_refuse() {
+    let drill = "G81 X5. Y5. Z-5. R2. F100.";
     for line in [
         "G0 X3. /M8",
-        "#1=#2/3.",
+        "G0 X3. /Y3.",
+        "T1 /M6",
+        "M8 /M88",
+        "G0 Z20. F90. /M88",
         "G0 X[#1/2.] Y1.",
         "G0 X3. (A / B)",
+        // Divisions.
+        "#1=#2/3.",
+        "#1=#2/#3",
+        "GOTO#1/2",
+        "IF[[#1/2]EQ1]GOTO5",
+        "IF[#1EQ#2]THEN #3=#4/2",
+        // Names.
+        "O<A/B>",
+        "%A/B",
+        "M98 <A/B>",
+        "M98 <//CNC_MEM/USER/A>",
+        "M98 P<//CNC_MEM/USER/A>",
+        "G65 <A/B> A1.",
     ] {
         let program = [
             HEAD,
             "G0 X0. Y0. Z10. S1000 M3",
             line,
-            "G0 X1. Y1.",
-            "G81 X5. Y5. Z-5. R2. F100.",
+            "N5 G90 G0 X1. Y1. Z10.",
+            drill,
             "G80",
         ];
+        for dialect in [FANUC, HAAS, BROTHER] {
+            let answer = expand(dialect, &program, None);
+            assert_eq!(answer.findings(), [""; 0], "{} {}", dialect, line);
+        }
+    }
+    // Nothing is written on the line that ends the cycle, and what is written back behind a
+    // cycle needs no place in a block that has it.
+    for line in ["G80 /M9", "G80 G0 X9. F100. /M9"] {
+        let program = [HEAD, "G0 X0. Y0. Z10. S1000 M3", drill, line, drill, "G80"];
         let answer = expand(FANUC, &program, None);
         assert_eq!(answer.findings(), [""; 0], "{}", line);
+    }
+}
+
+#[test]
+fn a_division_in_a_sinumerik_condition_is_no_block_skip() {
+    for line in [
+        "IF R1/2>3 GOTOF ENDE",
+        "IF (R1/2)==3 GOTOF ENDE",
+        "IF NOT (R1/2) GOTOF ENDE",
+        "IF NOT R1 / 2 GOTOF ENDE",
+        "IF R1/R2==R3 GOTOF ENDE",
+        "CASE R1/2 OF 1 GOTOF ENDE",
+        "GOTOF \"L\"<<R1/2",
+        "WHEN $AA_IM[X]>5/2 DO M8",
+        "R1=R2/SIN(30)",
+        "%_N_A/B_MPF",
+        "STOPRE /M8",
+    ] {
+        let program = below_a_sinumerik_head(&[
+            line,
+            "ENDE:",
+            "G90 G0 X1 Y1 Z10 F200",
+            "CYCLE81(10,0,2,-5)",
+            "G0 X7",
+        ]);
+        let answer = expand(SINUMERIK, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", line);
+    }
+    for (head, end) in [
+        ("WHILE R1/2>3", "ENDWHILE"),
+        ("WHILE R1<R2/2", "ENDWHILE"),
+        ("REPEAT", "UNTIL R1/2>3"),
+    ] {
+        let program =
+            below_a_sinumerik_head(&[head, "G0 X1 Y1 Z10 F200", "CYCLE81(10,0,2,-5)", end]);
+        let answer = expand(SINUMERIK, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", head);
+    }
+}
+
+/// On the Heidenhain controls the mark belongs to the whole block: a `/` behind other words is
+/// a division or text.
+#[test]
+fn a_heidenhain_block_has_no_skip_in_its_middle() {
+    for line in [
+        "* - OP 10 / 20",
+        "* - D12 / FINISH",
+        "FN 9: IF +Q1 EQU +Q2/2 GOTO LBL 9",
+    ] {
+        let program = [
+            "BEGIN PGM T MM",
+            "TOOL CALL 5 Z S2000 F300",
+            "L Z+100 R0 FMAX M3",
+            line,
+            "L X+0 Y+0 Z+50 R0 FMAX",
+            "CYCL DEF 200 DRILLING ~",
+            "  Q200=2 ~",
+            "  Q201=-20 ~",
+            "  Q206=150 ~",
+            "  Q202=50 ~",
+            "  Q210=0 ~",
+            "  Q203=+0 ~",
+            "  Q204=50 ~",
+            "  Q211=0",
+            "L X+10 Y+10 R0 FMAX M99",
+            "M30",
+            "LBL 9",
+            "END PGM T MM",
+        ];
+        let answer = expand("heidenhain-klartext", &program, None);
+        // (The definition stays: a warning.)
+        assert_eq!(answer.findings(), ["6 definition-kept"], "{}", line);
+        assert!(answer.text().contains("L Z-20"), "{}", answer.text());
     }
 }
 
