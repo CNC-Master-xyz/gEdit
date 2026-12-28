@@ -163,7 +163,7 @@ function harness(profileId = 'fanuc-gcode'): Harness {
         return Promise.resolve(h.confirmAnswers.shift() ?? false);
       },
     },
-    status: { show: (text, options) => h.status.push({ text, error: options?.error === true }) },
+    status: { show: (text, options) => h.status.push({ text, error: options?.error === true, ...(options?.warning === true ? { warning: true } : {}) }) },
     results,
     applyLines: (id, startLine, endLine, lines, map) => {
       const hooked = h.applyHook?.(id, ++applyCalls);
@@ -797,7 +797,7 @@ describe('a renumber that wrote replaces a list that was never updated', () => {
     h.answer = [[ref(B_LINES, 4, '40', '400')], []];
     h.service.afterRenumber(h.a, wrote());
 
-    expect(h.status.at(-1)?.error).toBe(true);
+    expect(h.status.at(-1)).toMatchObject({ error: false, warning: true });
     expect(h.status.at(-1)?.text).toContain(lostText(name, 2));
     const warnings = (report()?.rows ?? []).filter((r) => String(r.what).includes('no longer listed'));
     expect(warnings).toHaveLength(1);

@@ -498,7 +498,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
   it('describes every member of the types, also those no file writes (rule 5b)', () => {
     const ENTRY = [
       'code', 'blocks', 'aliases', 'group', 'modal', 'pitchFeed', 'pitchFeedAmbiguous', 'tappingElsewhere', 'label', 'description',
-      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'axisWords', 'mayStopShort', 'ownSpindle', 'actsAtDefinition', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'frameEndsGroups', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
+      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'axisWords', 'mayStopShort', 'ownSpindle', 'actsAtDefinition', 'builderDatum', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'frameEndsGroups', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
       'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'wordConflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed',
       'shift', 'shiftZeroIsNone', 'frameIdentity', 'flow', 'blank', 'positionsRotary', 'expand', 'dwell', 'orient', 'machineType', 'replace',
       'usedBy',

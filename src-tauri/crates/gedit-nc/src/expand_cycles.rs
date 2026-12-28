@@ -2194,6 +2194,9 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
             "written out",
         ));
     }
+    if let Some(refused) = setup.unclosed_refusal(&note) {
+        return Ok(refused);
+    }
     let following = run::following_lines(context).unwrap_or_default();
     let mut entered = BTreeMap::new();
     let mut writer = loop {

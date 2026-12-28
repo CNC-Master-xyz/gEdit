@@ -745,7 +745,8 @@ export interface CodeEntry {
   /**
    * What the control does with the spindle by itself (5c-03). `'starts'`, on a cycle: it switches
    * the spindle on while the cycle runs, so the call needs no `M3` before it, and is no spindle
-   * start for what follows. `'orients'`: it stops the spindle at an angle. Read by Check Program
+   * start for what follows. `'orients'`: it stops the spindle at an angle, on a cycle at its call
+   * (291). Read by Check Program
    * only (`program_checks.rs`): no "cut without a spindle" at such a call, and none after an
    * orientation until the next spindle code or tool call.
    */
@@ -756,6 +757,12 @@ export interface CodeEntry {
    * An entry of another modal group (a datum shift) needs no mark. Only `true`.
    */
   actsAtDefinition?: boolean;
+  /**
+   * On a code with `axisWords: 'machine'`: the positions of the block count from a point the
+   * machine builder sets, not from the machine datum (Heidenhain `M92`). Read by Check Program
+   * only: they are not compared with the travel of the machine. Only `true`.
+   */
+  builderDatum?: boolean;
   /**
    * On a modal code of the group `motion`, which ends the drilling cycle in force: `'always'`
    * when it does not on this control (Okuma `G60`), `'start-block'` when it does not in the

@@ -12,13 +12,12 @@
 //   - `inspector.editValue` (palette, no key) edits the value of the word at the cursor, as a
 //     double-click or Enter on its row does; it works with the panel hidden.
 
-import ScanSearch from 'lucide-svelte/icons/scan-search';
+import ScanSearch from '@lucide/svelte/icons/scan-search';
 import { get } from 'svelte/store';
-import { asIcon } from '$lib/app/icons';
 import { inspector } from '$lib/app/inspectorService';
 import { panels } from '$lib/app/registry/panels';
 import InspectorPanel from '$lib/components/panels/InspectorPanel.svelte';
-import { layout } from '$lib/stores/layout';
+import { layout, panelOnShow } from '$lib/stores/layout';
 import { pages } from '$lib/stores/pages';
 import type { Contribution } from '$lib/app/types';
 
@@ -53,9 +52,10 @@ export default {
       id: 'view.toggleInspector',
       title: 'inspector.toggle',
       category: 'inspector.category',
-      icon: asIcon(ScanSearch),
+      icon: ScanSearch,
       keys: 'Mod+Alt+A',
       global: true,
+      pressed: () => panelOnShow(INSPECTOR_PANEL_ID),
       run: () => toggleInspector(),
     },
     {

@@ -181,8 +181,8 @@ export function createRenumberOthers(deps: RenumberOthersDeps): RenumberOthersSe
 
   const bump = (): void => revision.update((n) => n + 1);
 
-  const say = (text: string, error = false): void => {
-    deps.status.show(text, error ? { error: true } : undefined);
+  const say = (text: string, error = false, warning = false): void => {
+    deps.status.show(text, error ? { error: true } : warning ? { warning: true } : undefined);
   };
 
   function setState(next: ListState | null): void {
@@ -445,13 +445,13 @@ export function createRenumberOthers(deps: RenumberOthersDeps): RenumberOthersSe
       if (list === null) {
         if (lost > 0) {
           show({ title: t('ncNumbering.renumber.title'), message: lostText, columns: columns(), rows: [lostRow], docId });
-          say(`${summary} ${lostText}`, true);
+          say(`${summary} ${lostText}`, false, true);
         }
         return;
       }
 
       const { summary: listed } = publish(list, lost > 0 ? [lostRow] : []);
-      say(lost > 0 ? `${summary} ${listed} ${lostText}` : `${summary} ${listed}`, lost > 0);
+      say(lost > 0 ? `${summary} ${listed} ${lostText}` : `${summary} ${listed}`, false, lost > 0);
     },
 
     pending: pendingList,

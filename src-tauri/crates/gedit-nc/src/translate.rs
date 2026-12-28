@@ -3225,6 +3225,9 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
             "moved",
         ));
     }
+    if let Some(refused) = setup.unclosed_refusal(&note) {
+        return Ok(refused);
+    }
     run.is_selection = scope.selection;
     let following = run::following_lines(context);
     let program = run::whole_program(context, scope, setup.lines, following.as_deref());

@@ -6442,6 +6442,10 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Ok(frame) => frame,
         Err(outcome) => return outcome,
     };
+    if let Some(refused) = frame.unclosed_refusal("") {
+        return Outcome::ok(&refused);
+    }
+    let ahead = frame.unclosed_ahead("feed");
     let run::Setup {
         profile,
         cp,
@@ -6505,6 +6509,11 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             ),
             "selection",
         ));
+    }
+
+    let feed = threads || setup.words.iter().any(|word| feeds.writes(word));
+    if let Some((line, text)) = ahead.filter(|_| feed) {
+        findings.push((line, "warning", text, "data-entry-open"));
     }
 
     let mut run = Run::new(setup, &cp, entries);

@@ -745,7 +745,6 @@
     {
       "code": "CYCL DEF 13",
       "group": "cycle",
-      "ownSpindle": "orients",
       "actsAtDefinition": true,
       "sets": {},
       "review": "pending",
@@ -4020,6 +4019,15 @@
       ]
     },
     {
+      "code": "CYCL DEF 291",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "ownSpindle": "orients",
+      "review": "pending",
+      "label": "Turning by interpolation, coupling",
+      "description": "Couples the spindle to the movement of the axes for turning by interpolation, or takes the coupling back. It stops the spindle and turns it to the centre itself, so no M3 is written. It runs at the next CYCL CALL, M99 or M89. gEdit has no help for its words yet."
+    },
+    {
       "code": "CYCL DEF 14",
       "group": "cycle",
       "actsAtDefinition": true,
@@ -4654,6 +4662,7 @@
       "code": "M92",
       "group": "program",
       "axisWords": "machine",
+      "builderDatum": true,
       "conflicts": ["tcp"],
       "label": "Builder reference point for this block",
       "description": "The positions in this block are read from a reference point that the machine builder set, and the tool length is not applied. It counts for this block only."

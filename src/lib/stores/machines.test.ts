@@ -63,6 +63,8 @@ interface Harness {
   replaced: number;
   /** Every status message the service showed. */
   notes: string[];
+  /** The notes said as warnings. */
+  warned: string[];
   /** What `config_load` would answer now. */
   disk: Record<string, unknown>;
   /** Replaces the file on disk without telling the service, as a hand edit does. */
@@ -95,6 +97,7 @@ function harness(
     chosen: [],
     replaced: 0,
     notes: [],
+    warned: [],
     disk: o.file ?? { $version: 1, machines: [], defaults: {} },
     handEdit(file) {
       state.disk = file;
@@ -169,6 +172,7 @@ function harness(
     open: async () => [],
     notify: (text, o) => {
       state.notes.push(text);
+      if (o?.warning === true) state.warned.push(text);
       if (o?.action !== undefined) state.actions.push({ text, label: o.action.label, run: o.action.run });
     },
     chooseMachine: (docId) => {
@@ -352,6 +356,7 @@ describe('which machine a document uses (AD-31 order)', () => {
     await said();
     expect(h.notes).toHaveLength(1);
     expect(h.notes[0]).toContain('no longer available');
+    expect(h.warned).toEqual(h.notes); // a warning, not a plain message (5f-14)
     h.machines.effective('d1');
     await said();
     expect(h.notes).toHaveLength(1);
@@ -524,6 +529,7 @@ describe('variant detection', () => {
     const warnings = h.notes.filter((note) => note.includes('looks like'));
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('G-code system');
+    expect(h.warned).toContain(warnings[0]);
     h.machines.effective('d1');
     await said();
     expect(h.notes.filter((note) => note.includes('looks like'))).toHaveLength(1);
@@ -627,6 +633,7 @@ describe('a file that could not be read', () => {
     expect(h.machines.problems().some((problem) => problem.path === '$version')).toBe(true);
     await expect(h.machines.setDefault('fanuc-lathe', 'lathe-2')).rejects.toThrow();
     expect(h.saved).toEqual([]);
+    expect(h.warned).toContain(t('machines.fileReadOnly')); // a warning (5f-14)
   });
 });
 
@@ -662,6 +669,41 @@ describe('a record the profile does not understand', () => {
     // The reason is "the file says something I cannot use", not "it is gone" and not
     // "it is for another profile": each of the three sends the user somewhere else.
     expect(h.notes).toEqual(['Machine "Lathe C" cannot be used as machines.json writes it; the defaults are assumed']);
+  });
+
+  // The review of 5f-17: a machine with an axis `AP` was the default, and its inches went away without a word.
+  it('is not used as the default machine either, and the document is told why, once', async () => {
+    const machine = { id: 'mill-in', name: 'Mill in', profile: 'sinumerik', params: { units: 'inch' } };
+    const file = (extraAxes: unknown[]) => ({
+      $version: 1,
+      machines: [{ ...machine, params: { ...machine.params, extraAxes } }],
+      defaults: { sinumerik: 'mill-in' },
+    });
+    const docs = [{ id: 'd1', profileId: 'sinumerik-mill' }];
+    const good = harness({ docs, file: file([{ name: 'AA', kind: 'linear' }]) });
+    expect(eff(good, 'd1')).toMatchObject({ id: 'mill-in', choice: 'default' });
+    await said();
+    expect(good.notes).toEqual([]);
+
+    const h = harness({ docs, file: file([{ name: 'AP', kind: 'linear' }]) });
+    expect(eff(h, 'd1')).toMatchObject({ id: null, choice: 'none' });
+    h.machines.effective('d1');
+    await said();
+    expect(h.notes).toEqual(['Machine "Mill in" cannot be used as machines.json writes it; the defaults are assumed']);
+    expect(h.warned).toEqual(h.notes);
+  });
+
+  it('a default that is gone or is for another profile is said too', async () => {
+    const withDefault = async (id: string, profileId: string) => {
+      const file = sample('valid') as { machines: { id: string }[] };
+      const h = harness({ docs: [{ id: 'd1', profileId }], file: { ...file, defaults: { [profileId]: id } } });
+      expect(eff(h, 'd1').choice).toBe('none');
+      await said();
+      return h.notes;
+    };
+    expect(await withDefault('nobody', 'fanuc-lathe')).toEqual([t('machines.gone')]);
+    const lathe = (sample('valid').machines as { id: string; name: string; profile: string }[]).find((m) => m.profile === 'fanuc-lathe')!;
+    expect(await withDefault(lathe.id, 'fanuc-gcode')).toEqual([t('machines.incompatible', { name: lathe.name })]);
   });
 
   it('is written back when something else is saved', async () => {

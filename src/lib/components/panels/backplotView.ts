@@ -467,6 +467,8 @@ export function reasonLabel(reason: string): string {
       return t('backplot.reason.unknownCode');
     case 'data':
       return t('backplot.reason.data');
+    case 'data-entry-open':
+      return t('backplot.reason.dataEntryOpen');
     case 'start-unknown':
       return t('backplot.reason.startUnknown');
     case 'machine-position':

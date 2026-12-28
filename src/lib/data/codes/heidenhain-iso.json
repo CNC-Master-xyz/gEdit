@@ -917,7 +917,6 @@
     {
       "code": "G36",
       "group": "nonmodal",
-      "ownSpindle": "orients",
       "ownWords": [
         "S"
       ],
@@ -5978,9 +5977,10 @@
       "sets": {
         "cycle": "define"
       },
+      "ownSpindle": "orients",
       "review": "pending",
       "label": "Turning by interpolation, coupling",
-      "description": "Couples the spindle to the movement of the axes for turning by interpolation, or takes the coupling back. gEdit has no help for its words yet."
+      "description": "Couples the spindle to the movement of the axes for turning by interpolation, or takes the coupling back. It stops the spindle and turns it to the centre itself, so no M3 is written. gEdit has no help for its words yet."
     },
     {
       "code": "G292",
@@ -6817,6 +6817,7 @@
       "code": "M92",
       "group": "program",
       "axisWords": "machine",
+      "builderDatum": true,
       "conflicts": [
         "tcp"
       ],

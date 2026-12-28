@@ -181,7 +181,8 @@ describe('cycles taken over from the Klartext file', () => {
 
   it('takes every Klartext cycle from 200 up, and the ones written by hand are these', () => {
     const numbers = klartext.codes.flatMap((e) => /^CYCL DEF (\d+)$/.exec(e.code)?.[1] ?? []).map(Number);
-    expect(numbers.filter((n) => n >= 200).sort((a, b) => a - b)).toEqual(SAME);
+    // 291 has no words described yet, so there is nothing to take over.
+    expect(numbers.filter((n) => n >= 200 && n !== 291).sort((a, b) => a - b)).toEqual(SAME);
     const derived = new Set(DERIVED.map(([g]) => g));
     const others = codesWith((e) => e.group === 'cycle' && /^G\d/.test(e.code) && !derived.has(e.code) && (e.params?.length ?? 0) > 0);
     expect(sorted(others)).toEqual(sorted(BY_HAND));

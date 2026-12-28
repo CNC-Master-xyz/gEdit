@@ -542,7 +542,7 @@ function blockTokensAt(input: InspectInput, view: InspectView, n: number): NcTok
 }
 
 /** How many comment or blank lines the search for the other block of a two-block cycle steps over. */
-const PAIR_SKIP_LINES = 3;
+export const PAIR_SKIP_LINES = 3;
 
 /**
  * The tokens of the neighbouring block of a two-block cycle, starting at line `n` and going
@@ -560,7 +560,7 @@ function neighbourTokens(input: InspectInput, view: InspectView, n: number, step
 }
 
 /** The block writes `entry` as a code word (`G76`), not as a call or a keyword. */
-function writesAsWord(tokens: readonly NcToken[], entry: CodeEntry, db: CodeDb): boolean {
+export function writesAsWord(tokens: readonly NcToken[], entry: CodeEntry, db: CodeDb): boolean {
   return tokens.some(
     (t) =>
       t.kind === 'word' &&
@@ -571,7 +571,7 @@ function writesAsWord(tokens: readonly NcToken[], entry: CodeEntry, db: CodeDb):
   );
 }
 
-function addressesWritten(tokens: readonly NcToken[]): Set<string> {
+export function addressesWritten(tokens: readonly NcToken[]): Set<string> {
   const out = new Set<string>();
   for (const t of tokens) if (t.kind === 'word' && t.address !== undefined && t.valueText !== undefined) out.add(upper(t.address));
   return out;

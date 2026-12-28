@@ -236,18 +236,18 @@ function createFakeDialogs(): FakeDialogs {
 }
 
 interface FakeStatus extends StatusService {
-  messages: { text: string; error: boolean }[];
+  messages: { text: string; error: boolean; warning?: boolean }[];
   last(): string;
 }
 
 function createFakeStatus(): FakeStatus {
-  const messages: { text: string; error: boolean }[] = [];
+  const messages: { text: string; error: boolean; warning?: boolean }[] = [];
   return {
     messages,
     last: () => messages[messages.length - 1]?.text ?? '',
     current: { subscribe: () => () => {} },
     show(text, o) {
-      messages.push({ text, error: o?.error === true });
+      messages.push({ text, error: o?.error === true, ...(o?.warning === true ? { warning: true } : {}) });
     },
     clear() {
       messages.length = 0;
@@ -609,12 +609,14 @@ describe('open', () => {
       expect(h.docs.get(id)?.dialectUncertain).toBe(true);
       const said = h.status.last();
       expect(said).toContain('u.nc');
+      expect(h.status.messages.at(-1)).toMatchObject({ error: false, warning: true });
       expect(said).toContain(t('profiles.uncertain.opened', { file: 'u.nc', name: 'Fanuc' }).slice(0, 20));
     });
 
     it('does not mark a sure detection', async () => {
       const [id] = await h.files.open([h.put('/nc/u.nc', 'nc/encoding/utf8-lf.nc')]);
       expect(h.docs.get(id)?.dialectUncertain).toBeUndefined();
+      expect(h.status.messages.at(-1)?.warning).toBeUndefined(); // an ordinary open is a plain message
     });
 
     it('never marks a dialect remembered for the file', async () => {
@@ -699,6 +701,7 @@ describe('open', () => {
     expect(doc?.metaDirty).toBe(true);
     expect(doc?.dirty).toBe(true);
     expect(h.status.last()).toContain(t('files.nulStripped', { count: doc?.nul.stripped ?? 0, name: 'nul.nc' }));
+    expect(h.status.messages.at(-1)).toMatchObject({ error: false, warning: true });
   });
 
   it('says so when a file arrived with mixed line endings', async () => {
@@ -938,12 +941,12 @@ describe('save', () => {
     // The document has to stop claiming a leader, or saving it back as UTF-8 later would
     // write one the file no longer has.
     expect(h.docs.get(id)?.nul).toEqual({ leader: 0, trailer: 0, stripped: 0 });
-    // G8 M5: a lost tape leader is a loss, not a footnote. It carries the warning
-    // styling and an error's 8 s, because the 4 s a plain "Saved …" lives for is not
+    // G8 M5: a lost tape leader is a loss, not a footnote. It is a warning, with its
+    // frame and 8 s (5f-14: the save worked, so it is no error), because the 4 s a plain "Saved …" lives for is not
     // enough to notice that the punched-tape framing has gone.
     const last = h.status.messages.at(-1);
     expect(last?.text).toBe(`${t('files.saved', { name: 'tape.nc' })} · ${t('files.tapeDropped')}`);
-    expect(last?.error).toBe(true);
+    expect(last).toMatchObject({ error: false, warning: true });
   });
 
   it('shows an ordinary save without the warning styling', async () => {
@@ -1938,7 +1941,7 @@ describe('the backup before a write (AD-21)', () => {
 
     expect(h.fs.writes).toEqual([path]);
     expect(h.status.last()).toContain(t('files.savedWithoutBackup'));
-    expect(h.status.messages.at(-1)?.error).toBe(true);
+    expect(h.status.messages.at(-1)).toMatchObject({ error: false, warning: true });
   });
 
   it('does not ask when there was nothing to copy', async () => {

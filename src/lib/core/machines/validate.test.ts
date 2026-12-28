@@ -11,7 +11,8 @@ import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
 import { applyMachine, effectiveMachine } from '$lib/core/machines/effective';
 import { validateProfile } from '$lib/core/profiles/validate';
 import { codes } from '$lib/stores/codes';
-import { channelBlock, isAssignOnly, MACHINE_ID_RE, MAX_NOTES_LENGTH, readMachine, singleBraceNames, validateChannels, validateMachine } from './validate';
+import { SINUMERIK_VALUE_WORDS } from './sinumerikWords';
+import { channelBlock, extraAxisClash, isAssignOnly, MACHINE_ID_RE, MAX_NOTES_LENGTH, readMachine, singleBraceNames, validateChannels, validateMachine } from './validate';
 import type { Profile } from '$lib/core/profiles/types';
 import type { MachineConfig } from './types';
 
@@ -678,6 +679,29 @@ describe('extra axes and builder codes: the clash rules (P4.43b)', () => {
     expect(rows('MSG')).toEqual(['machines[0].params.extraAxes[0].name: "MSG" is already the code MSG']);
     expect(rows('CR')).toEqual(['machines[0].params.extraAxes[0].name: "CR" is already the code CR']);
     expect(rows('RTP')[0]).toMatch(/^machines\[0\]\.params\.extraAxes\[0\]\.name: "RTP" is already a parameter of CYCLE/);
+  });
+
+  // Roadmap 5f-17: `AP=45` is a polar angle and `POS[Q1]=20` a move of `Q1`, not of an axis `AP` or `POS`.
+  it('refuses the words of the Sinumerik language that take a value, in both Sinumerik profiles', () => {
+    for (const dialect of ['sinumerik', 'sinumerik-mill'] as const) {
+      const base = profile(dialect);
+      const rows = (name: string): string[] => check(machine({ profile: dialect, params: axes(name) }), base);
+      for (const name of ['AP', 'RP', 'POS', 'POSA', 'FL', 'OVR', 'FGREF', 'LEAD', 'TILT', 'PO', 'EX', 'NUT', 'CPLNUM']) {
+        expect(rows(name), `${dialect} ${name}`).toEqual([`machines[0].params.extraAxes[0].name: "${name}" is already a word of the Sinumerik language`]);
+      }
+      // Every word of the list is refused, whichever rule names it first.
+      expect([...SINUMERIK_VALUE_WORDS].filter((name) => rows(name).length !== 1), dialect).toEqual([]);
+    }
+  });
+
+  it('holds only words an extra axis could be named', () => {
+    expect([...SINUMERIK_VALUE_WORDS].filter((name) => !/^[A-Z]{2,8}$/.test(name))).toEqual([]);
+  });
+
+  it('asks the list of Sinumerik words for a Sinumerik profile only', () => {
+    const other: Profile = { ...SIEMENS, grammar: 'iso' };
+    expect(extraAxisClash('AP', SIEMENS)).toBe('"AP" is already a word of the Sinumerik language');
+    expect(extraAxisClash('AP', other)).toBeNull();
   });
 
   it('reads the incremental twins, the colon words and the keyed address maps too', () => {

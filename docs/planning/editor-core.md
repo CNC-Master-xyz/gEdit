@@ -185,6 +185,59 @@ The existing panel lists tool calls and comments. Changes:
 - Highlight the entry that contains the cursor.
 - The same data feeds quick outline, folding ranges and sticky scroll.
 
+<a id="note-5i-05"></a>
+
+### 5i-05 Outline from keywords in comments
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** The Program Map shows up to three levels: tool, operation, step. The user names the words. In a profile of their own ([profiles](../user/profiles.md)) they enter, for example, `OPERATION` and `TOOLPATH` for the operation level and `STEP` for the step level. No built-in profile has a word, so without the setting the map is as today.
+
+A comment on a line of its own counts when it starts with one of the words, followed by `:`, `=`, a blank or nothing. Upper and lower case do not matter. The row shows the rest of the comment.
+
+```
+(OPERATION: ROUGH POCKET)        T5 — D12 END MILL
+T5 M6                              ROUGH POCKET
+G0 X0 Y0                             FIRST DEPTH
+(STEP: FIRST DEPTH)                FINISH WALL
+...
+(OPERATION: FINISH WALL)
+```
+
+Folding, the quick outline and sticky scroll follow the same tree.
+
+**What it leaves alone.**
+
+- No word is guessed. A comment without one of the words is shown as today.
+- Comments behind code on the same line do not count.
+- The tool is always the outer level. An operation ends at the next operation, tool change or program start; a step also at the next step. A step with no operation above it sits directly under the tool.
+- Many posts write the operation comment above the tool change. A keyword comment with only comments and blank lines between it and a tool change belongs to that tool, not to the one before. A comment further away stays where it stands.
+- Klartext `* -` headings stay as they are today. A heading that starts with one of the words takes that level. The indent levels of the control's own structure view are not read; how they are stored in the file is *verify*.
+- The words are matched in the comment only. Nothing is read from the machine and no program is changed.
+
+It works in every dialect, since each profile has comment rules for the map.
+
+**What it builds on and what it changes.**
+
+- `OutlineIndex` in `core/profiles/outline.ts`. `classify` marks a keyword line (still one line at a time, so typing stays as fast). The aggregation builds the third level and sets `endLine`. `itemAt` looks two levels deep today and must go three. `sameOutlineReading` includes the new member.
+- New kinds `operation` and `step` in `OutlineKind` (`core/profiles/types.ts`), made only from the words, not by `outline` rules.
+- New profile member, for example `outlineKeywords: [{ "word": "OPERATION", "level": "operation" }]`, in `schemas/profile.schema.json` and `validate.ts`. A separate member, because a profile built on another replaces the whole `outline` list; the user would have to copy every rule.
+- Readers of the tree, all of which assume two levels: `ProgramMapPanel.svelte` (renders one list of children), `monaco/providers/symbols.ts` (`flatten`), `monaco/providers/folding.ts`, the channel grouping and row reuse in `app/outlineService.ts`. `contrib/segments.ts` uses tool rows only and keeps working.
+
+**Steps.**
+
+1. Profile member, `OutlineIndex` with three levels, tests including comments above a tool change, and the speed tests on a large program. No new word means the same tree as before, checked on all samples. S.
+2. Panel, symbols, folding and channels for three levels, the profile form, the user guide. M.
+
+**What it waits for.** The checks lane changes the program map and the dialects lane the outline readings; build after both have merged. The operation cards (5k-03) do not depend on it.
+
+**Decisions for the owner.**
+
+1. Where are the words set? Proposed: in the profile. The other answer, one list in Settings, is quicker to find, but one post's words would then apply to every control.
+2. Are two levels below the tool enough, with the tool outside? Proposed: yes. The other answer, an operation that holds several tools, needs a different tree and new rules for Select Tool Segment.
+
+**Recommendation.** Build it, size M, if your posts write such words. If they write only the operation name with no fixed word, this finds nothing, and the map stays as now.
+
 ### Bookmarks
 `P1 · M · Core` (toggle, next/previous) · `P2 · S · Core` (names, list panel, bookmark all matches, persistence)
 
@@ -290,6 +343,54 @@ When a letter that starts a new address word is typed directly after a number, a
 **Status:** built in P4c (P4.12): [Automatic Block Number](../user/editing.md#automatic-block-number). Off by default; the profile member `editing.autoNumber` and the session switch turn it on. A line that continues a block is never numbered; Klartext renumbers the blocks below in the same edit, up to 5,000 lines.
 
 A new line gets the previous block number plus the profile's increment. A line inserted between two numbered lines gets a number between them. If there is no gap left, the line stays unnumbered and the status bar suggests renumbering. For Heidenhain, the following lines are renumbered automatically, because the numbering must stay consecutive.
+
+<a id="note-5i-02"></a>
+
+### 5i-02 Klartext comment toggle
+
+*Proposed on 2026-12-28, not read by the owner yet.*
+
+**What it does.** **Comment** (ribbon and `Ctrl+/`, `Cmd+/` on macOS) works on Klartext as the control does: the `;` goes behind the block number. Today the editor puts it in front of the number, and the number is lost as a block number.
+
+```
+today      ;12 L X+10 R0 FMAX
+new        12 ;L X+10 R0 FMAX
+```
+
+It works on the current line or the selected lines. If every one of them is a comment block already, the `;` is removed. Otherwise every one gets a `;`, a comment block too (`12 ;;NOTE`). Commenting and then uncommenting gives back the same text, byte for byte. One undo step.
+
+The TNC manuals say that the control turns a block into a comment with a `;` at the start of the block, and removes it again (TNC 640 Klartext programming, software 34059x-10, German, pages 192 to 193; the DIN/ISO manual says the same on the same pages). They describe the control's editor. That "start of the block" means behind the block number in the file is *verify*.
+
+**What it refuses or leaves alone.**
+
+- **A block over several lines (`~`, mostly `CYCL DEF`) is left as it is:** *Lines 8 to 19 are one block over several lines. gEdit does not comment it.* The same when only one of its lines is selected. Other selected blocks are still done. The reason: a `;` on one line cuts the cycle apart, and no manual page says how the control reads a commented block that continues. The manuals say only that a comment block must not end with `~` (same manual, page 192), which `12 ;CYCL DEF 200 DRILLING ~` would do. How a comment behind a parameter inside such a block is read (`Q200=+2 ;SET-UP CLEARANCE ~`) is *verify*; gEdit does not touch these lines.
+- `BEGIN PGM` and `END PGM` are left, and named: *The first and last line of the program were not commented.*
+- Blank lines are left. A line without a block number gets the `;` at its first character.
+- A skip mark stays in front: `/10 CALL LBL 1` becomes `/10 ;CALL LBL 1`.
+- Removing the `;` cannot tell a commented block from a written note. A selected note loses its `;` and is then read as code. The control's own key does the same. The `* -` structure blocks can be commented; they then leave the program map.
+- A locked document refuses, as for every edit.
+
+It uses no reader beyond the block head and the `~` rule. It does not check that the line is a good block.
+
+**What it builds on and what it changes.**
+
+- `edit.toggleComment` in `contrib/editing.ts` calls Monaco's `editor.action.commentLine` today. It becomes a command that keeps that action for every other dialect and uses its own function where the profile has `syntax.blockNumber.mode` `leading-integer` (only Klartext today).
+- A new pure function in `core/nc`. Block number and skip mark from the tokenizer (`blockHeadOf`), continued blocks from `endsWithContinuation` (`core/nc/blockNumbering.ts`).
+- `Ctrl+/` is Monaco's own binding. The command takes it over with `keys` and a `keybindingRemovals` entry (`app/registry/keybindings.ts`). The header rule of `contrib/editing.ts` ("no shortcuts") gets this one exception.
+- The edit goes through `applyLines` (`monaco/applyLines.ts`). In the channel view, a selection over lines of another channel refuses, as for other commands (`SELECTION_CROSSES` in `core/transforms/scope.ts`). No crate change, no profile change.
+
+**Steps.**
+
+1. The function, the command and the key, with tests: round trip on every sample line, the `~` cases, the other dialects still use Monaco's action, one line in the user guide. S.
+
+**What it waits for.** Can start now. It changes no reader.
+
+**Decisions for the owner.**
+
+1. A `CYCL DEF` over several lines: refuse, or comment it? Proposed: refuse. To do more, please try on a control or the programming station what it makes of a file with `;` on every line, and on the first line only; without that we would guess.
+2. Heidenhain DIN/ISO (`N10 ;G01 X+10*`) too? Proposed: no, Klartext only, as the item says. The other answer needs a proof of where the `;` stands against the block number and the `*` in the file.
+
+**Recommendation.** Build it, size S. The command as it is now breaks the line it comments.
 
 ## Help and about
 

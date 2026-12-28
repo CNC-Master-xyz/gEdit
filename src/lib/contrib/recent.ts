@@ -8,10 +8,9 @@
 // No shortcut: §7.11 assigns none to either command, and anything else would log a key
 // conflict that fails the runtime harness.
 
-import Clock from 'lucide-svelte/icons/clock';
-import Trash2 from 'lucide-svelte/icons/trash-2';
+import Clock from '@lucide/svelte/icons/clock';
+import Trash2 from '@lucide/svelte/icons/trash-2';
 import RecentMenu from '$lib/components/menus/RecentMenu.svelte';
-import { asIcon } from '$lib/app/icons';
 import { dialogs } from '$lib/app/dialogs';
 import { files } from '$lib/app/fileOps';
 import { modals } from '$lib/app/modals';
@@ -95,7 +94,7 @@ export default {
       id: 'file.openRecent',
       title: 'recent.openRecent',
       category: 'recent.category',
-      icon: asIcon(Clock),
+      icon: Clock,
       global: true,
       // The dropdown passes a path, so the command stays usable while the list is empty
       // only through the picker, which says so instead of opening an empty modal.
@@ -105,7 +104,7 @@ export default {
       id: 'file.clearRecent',
       title: 'recent.clearRecent',
       category: 'recent.category',
-      icon: asIcon(Trash2),
+      icon: Trash2,
       global: true,
       enabled: () => entries().length > 0,
       run: () => clearRecent(),

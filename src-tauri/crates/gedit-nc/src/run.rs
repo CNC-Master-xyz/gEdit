@@ -26,6 +26,7 @@ use std::rc::Rc;
 
 use crate::channels;
 use crate::code_entry::{self, CodeEntries};
+use crate::data_entry::{self, Unclosed};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom::{self, Op, Refusal, WordRole, Wrote};
 use crate::in_force::{self, InForce};
@@ -600,6 +601,32 @@ impl<P> Setup<'_, P> {
     /// lines the command walks (without a trailing empty one, where it drops that).
     pub fn channel_groups<'l>(&'l self, lines: &'l [String]) -> Option<Vec<Group<'l>>> {
         channel_groups(self.context, lines, self.scope.first, &self.scope.preceding)
+    }
+
+    /// The data entries without their end code in the input and right below it
+    /// ([`data_entry::unclosed`]).
+    pub fn unclosed_data(&self) -> data_entry::Open {
+        let scope = &self.scope;
+        let below = match scope.selection {
+            true => following_lines(self.context),
+            false => Some(Vec::new()),
+        };
+        let below = below.as_deref();
+        data_entry::unclosed(&self.cp, &scope.preceding, self.lines, below, scope.first)
+    }
+
+    /// The answer of a command that changes a program, where a line of a data entry without its
+    /// end code stands in the scope: nothing is changed ([`unclosed_envelope`]).
+    pub fn unclosed_refusal(&self, note: &str) -> Option<Json> {
+        let open = self.unclosed_data().inside;
+        (!open.is_empty()).then(|| unclosed_envelope(&self.text(), &open, note))
+    }
+
+    /// The warning of a command that changed a `value` (`speed`, `feed`) in front of a data entry
+    /// without its end code ([`data_entry::Open::ahead`]): its line and its text.
+    pub fn unclosed_ahead(&self, value: &str) -> Option<(i64, String)> {
+        let open = self.unclosed_data().ahead?;
+        Some((open.line, open.ahead(value)))
     }
 }
 
@@ -1322,6 +1349,29 @@ pub fn unprimed_envelope(
     script::envelope(text, Some(&message), Some(&[Json::Obj(finding)]))
 }
 
+/// The run on lines of a data entry without its end code (Fanuc `G10 L52`, no `G11`): nothing
+/// is changed, one row at each opening block (`data-entry-open`).
+fn unclosed_envelope(text: &str, open: &[Unclosed], note: &str) -> Json {
+    let clauses: Vec<String> = open.iter().map(Unclosed::clause).collect();
+    let message = format!(
+        "Nothing was changed: {}, so gEdit cannot tell where the program goes on. {}",
+        clauses.join(", and "),
+        note
+    );
+    let rows: Vec<Json> = open
+        .iter()
+        .map(|open| {
+            let mut finding = Obj::new();
+            finding.insert("line", Json::Int(open.line));
+            finding.insert("severity", Json::from("error"));
+            finding.insert("message", Json::Str(open.refusal()));
+            finding.insert("reason", Json::from(data_entry::UNCLOSED));
+            Json::Obj(finding)
+        })
+        .collect();
+    script::envelope(text, Some(message.trim_end()), Some(&rows))
+}
+
 // ===========================================================================
 // 2. The plane run of rotate and mirror
 // ===========================================================================
@@ -1775,6 +1825,11 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     start_unwritten: Option<(i64, Option<Opened>)>,
     /// By axis of the plane: the block that left it at a point the text does not give.
     opened: BTreeMap<&'static str, Opened>,
+    /// The axes of the plane that a return (`G28 X0.`) has taken to a point of the machine, while
+    /// no block since has written them.
+    homed: BTreeSet<&'static str>,
+    /// The axes of the plane that a block above has written.
+    seen: BTreeSet<&'static str>,
     /// The axes of the plane that stand at a known point behind the block above.
     placed: BTreeSet<&'static str>,
     /// The positions behind the lines above the selection, while the program has other ways.
@@ -1888,6 +1943,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             added_at: BTreeSet::new(),
             start_unwritten: None,
             opened: BTreeMap::new(),
+            homed: BTreeSet::new(),
+            seen: BTreeSet::new(),
             placed: BTreeSet::new(),
             above: Vec::new(),
             above_from: 0,
@@ -2026,7 +2083,26 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
 
     /// Keeps the block that leaves an axis at a point the text does not give.
     fn note_opened(&mut self, step: &Step<'a>, text: &str) {
+        if modal::program_start_of(text, self.cp).is_some() {
+            self.homed.clear();
+        }
         for axis in PLANE {
+            let codes = || {
+                let entries = step.entries.iter();
+                entries.map(|(entry, _, _)| self.entries.of(entry))
+            };
+            let mut homes = codes().flat_map(|entry| entry.sets.get("home").items());
+            let machine = step.kind == "machine" && step.moves.iter().any(|(at, _)| at == axis);
+            if machine || homes.any(|home| home.as_str() == Some(axis)) {
+                self.homed.insert(axis);
+            } else if codes().any(|entry| entry.calls())
+                || step.reads.iter().any(|read| read.axis == axis)
+            {
+                self.homed.remove(axis);
+            }
+            if step.reads.iter().any(|read| read.axis == axis) {
+                self.seen.insert(axis);
+            }
             if self.tracker.geo_pos(axis).is_some() {
                 self.opened.remove(axis);
                 self.placed.insert(axis);
@@ -2903,6 +2979,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if !self.lathe_z && known.len() != PLANE.len() {
             let down = self.plunges(step, roles);
             self.note_unwritten_start(step, roles, &known, arc || down)?;
+            if !arc && polar.is_empty() && step.polar.is_none() {
+                self.judge_unwritten_axis(step, roles, &known, block, written);
+            }
             if moving {
                 self.join = Some((block.index, written.to_string()));
             }
@@ -2969,6 +3048,46 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             self.join = Some((block.index, written.to_string()));
         }
         Ok(moving)
+    }
+
+    /// Mirror writes no word into a block that leaves out the mirrored axis, unless it knows where
+    /// the tool stands in it (`G0 X#1` / `[G0 Y20.`). The block then runs at the point the lines
+    /// above have left, which the run does not move. Behind a return (`G28 X0.`) that point is no
+    /// point of the part, and it stays. Where no line above writes the axis, the run only says so.
+    /// Rotate needs both words and refuses such a block itself.
+    fn judge_unwritten_axis(
+        &mut self,
+        step: &Step<'a>,
+        roles: &[WordRole<'a>],
+        known: &OrdMap<Decimal>,
+        block: &mut RunBlock,
+        written: &str,
+    ) {
+        let has = |axis: &str, role: &str| {
+            let mut words = roles.iter();
+            words.any(|r| r.role == role && r.axis.as_deref() == Some(axis))
+        };
+        let position = |axis: &str| has(axis, "point") || has(axis, "cycle-position");
+        if self.both || !PLANE.iter().any(|axis| position(axis)) {
+            return;
+        }
+        for axis in PLANE {
+            let open = known.get(axis).is_none() && !position(axis) && !has(axis, "point-inc");
+            if !open || self.keeps(axis) || self.homed.contains(axis) {
+                continue;
+            }
+            if self.seen.contains(axis) {
+                if !block
+                    .refusals
+                    .iter()
+                    .any(|r| r.reason == "position-unknown")
+                {
+                    block.refuse("position-unknown", written, axis);
+                }
+            } else if self.start_unwritten.is_none() {
+                self.start_unwritten = Some((step.line, None));
+            }
+        }
     }
 
     /// A distance or an arc counts from where the tool stands. Where the text does not give that
@@ -4759,6 +4878,9 @@ fn plane_run<P: PlaneParams>(
             PLANE_IN_FORCE,
             "changed",
         ));
+    }
+    if let Some(refused) = setup.unclosed_refusal(&plane_machine_note(context)) {
+        return Ok(refused);
     }
     let following = following_lines(context).filter(|_| scope.selection);
     let mut run = walked(setup, run_reasons, following.as_deref(), false)?;

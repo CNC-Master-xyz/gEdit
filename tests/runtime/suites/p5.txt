@@ -1,0 +1,18 @@
+# Phase 5: scenarios written in the clean-table phase (docs/planning/roadmap.md). First the Backplot panel (item 5g-05).
+# Run with: tests/runtime/suite.sh tests/runtime/suites/p5.txt
+# On a runner, by hand: gh workflow run harness.yml --ref <branch> -f scenarios="p5"
+#
+# The helpers the scenarios share are in scenarios/p5-backplot-common.js; the programs are written there and in the scenarios. The places the pixel checks
+# read are worked out from the programs and the view's rules (Fit with 16 px free, the standard views), not from what the app shows. No mouse drag and no
+# wheel is posted natively (the harness has neither): those two are DOM events.
+
+# A milling program in 3D: opening, real pixels, the toggles and the ribbon tab, both directions of the link with the editor, the caliper, the standard
+# views and tool vectors, zoom, pan, rotate, Fit, 2D/3D, hiding the panel.
+p5-backplot
+
+# A turning program in 2D: Update, X as a radius, the centre line, the link, the lathe caliper, pan, the view mode kept per document, an edit drawn again
+# with the camera kept.
+p5-backplot-lathe
+
+# The list of what is not drawn, a refused program, a program over 20,000 lines (out of date, Refresh), channels.
+p5-backplot-states

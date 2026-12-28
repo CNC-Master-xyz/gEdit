@@ -14,10 +14,9 @@
 // and the read take time, so all of it is asked again after the read, and the program must still be the one
 // in front: the cursor is read from the focused editor.
 
-import FilePlus from 'lucide-svelte/icons/file-plus';
-import FileInput from 'lucide-svelte/icons/file-input';
+import FilePlus from '@lucide/svelte/icons/file-plus';
+import FileInput from '@lucide/svelte/icons/file-input';
 import { get } from 'svelte/store';
-import { asIcon } from '$lib/app/icons';
 import { dialogs } from '$lib/app/dialogs';
 import { files, formatBytes, MAX_OPEN_BYTES } from '$lib/app/fileOps';
 import { lockRefusal } from '$lib/app/readOnlyLock';
@@ -90,10 +89,14 @@ function warningText(warning: InsertWarning): string {
   switch (warning.kind) {
     case 'afterProgramEnd':
       return t('insertFile.afterProgramEnd', { line: warning.line });
+    case 'afterPossibleEnd':
+      return t('insertFile.afterPossibleEnd', { line: warning.line });
     case 'afterTapeEnd':
       return t('insertFile.afterTapeEnd', { line: warning.line });
     case 'programFrame':
       return t(warning.end ? 'insertFile.programFrameEnd' : 'insertFile.programFrameStart', { line: warning.line, text: quoted(warning.text) });
+    case 'possibleEnd':
+      return t('insertFile.possibleEnd', { line: warning.line, text: quoted(warning.text) });
   }
 }
 
@@ -234,7 +237,7 @@ async function run(mode: Mode, context: CommandContext): Promise<void> {
 
   // What came in is what is selected, so it is plain to see.
   editor.selectLines(id, plan.beforeLine, plan.beforeLine + plan.lines.length - 1);
-  status.show(doneText(plan, name, { nulStripped: source.nulStripped }), { error: plan.warnings.length > 0 });
+  status.show(doneText(plan, name, { nulStripped: source.nulStripped }), { warning: plan.warnings.length > 0 });
 }
 
 export default {
@@ -248,7 +251,7 @@ export default {
       id: 'file.insertFile',
       title: 'insertFile.insert',
       category: 'insertFile.category',
-      icon: asIcon(FileInput),
+      icon: FileInput,
       global: true,
       enabled: canInsert,
       run: (context) => run('insert', context),
@@ -257,7 +260,7 @@ export default {
       id: 'file.appendFile',
       title: 'insertFile.append',
       category: 'insertFile.category',
-      icon: asIcon(FilePlus),
+      icon: FilePlus,
       global: true,
       enabled: canInsert,
       run: (context) => run('append', context),
