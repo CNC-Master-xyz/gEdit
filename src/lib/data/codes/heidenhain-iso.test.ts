@@ -410,11 +410,15 @@ describe('5h-06: turning, dressing and grinding cycles', () => {
 
   it('these run where they are defined (640z p.897-901)', () => {
     for (const code of [
-      'G239', 'G600', 'G601', 'G800', 'G801', 'G892', 'G1000', 'G1001', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
+      'G239', 'G600', 'G601', 'G800', 'G801', 'G1000', 'G1001', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
     ]) {
       expect(entry(code).actsAtDefinition, code).toBe(true);
       expect(entry(code).sets, code).toBeUndefined();
     }
+    // Of 892 only the table p.898 says it; the chapter p.464 and the list p.64 do not. So it is not marked, and the text says so.
+    expect(entry('G892').actsAtDefinition).toBeUndefined();
+    expect(entry('G892').sets).toBeUndefined();
+    expect(entry('G892').description).toContain('its own chapter says nothing about it');
     // p.423 calls 238 CALL-active, p.897 DEF-active: the text says so and the mark stays as it was.
     expect(entry('G238')).toMatchObject({ sets: { cycle: 'define' }, description: expect.stringContaining('Two pages of the manual disagree') });
   });

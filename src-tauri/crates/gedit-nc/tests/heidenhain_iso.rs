@@ -1091,8 +1091,8 @@ fn a_call_behind_a_cycle_that_acts_at_its_definition_finds_no_cycle() {
     let drill = "N15 G200 Q200=2 Q201=-20 Q206=150 Q202=5 Q210=0 Q203=+0 Q204=50 *";
     let call = "N30 G00 G40 G90 X+30 Y+20 M99 *";
     for code in [
-        "G239", "G600", "G601", "G800", "G801", "G892", "G1000", "G1001", "G1002", "G1010",
-        "G1015", "G1030", "G1032", "G1033",
+        "G239", "G600", "G601", "G800", "G801", "G1000", "G1001", "G1002", "G1010", "G1015",
+        "G1030", "G1032", "G1033",
     ] {
         let block = format!("N20 {} *", code);
         let alone = [
