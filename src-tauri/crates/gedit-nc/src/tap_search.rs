@@ -82,7 +82,7 @@ pub enum Wanted {
     Spindle(String),
     /// Every speed that may belong to this spindle, where the spindles share the word `S`: also one
     /// written without a code that starts a spindle, which ends nothing (Mazak series T).
-    MaySpin(&'static str),
+    MaySpin(String),
     Feed,
     ToolCallFeed,
 }
@@ -111,11 +111,13 @@ impl Wanted {
             Wanted::MaySpin(name) => {
                 let other = |own: &Option<String>| {
                     let own = own.as_deref();
-                    own.is_some_and(|own| spindles::GROUPS.contains(&own) && own != *name)
+                    own.is_some_and(|own| spindles::GROUPS.contains(&own) && own != name.as_str())
                 };
                 (
                     !spindles.iter().all(other),
-                    spindles.iter().all(|own| own.as_deref() == Some(name)),
+                    spindles
+                        .iter()
+                        .all(|own| own.as_deref() == Some(name.as_str())),
                 )
             }
             Wanted::Feed => (true, true),

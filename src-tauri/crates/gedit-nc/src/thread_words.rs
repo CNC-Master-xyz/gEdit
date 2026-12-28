@@ -120,6 +120,39 @@ pub fn unsettled_text(
     )
 }
 
+/// The speeds a run has changed belong to more than one spindle, and all are written with `S`.
+/// `spindles` has the first speed of each: its spindle ([`crate::tap_words::Taps::spindles`]), the
+/// word and its line.
+pub fn several_spindles_text(spindles: &[(String, String, i64)]) -> String {
+    let named = spindles.iter().map(|(spindle, word, line)| {
+        let of = match spindle.as_str() {
+            "spindle" => "the main spindle".to_string(),
+            "toolSpindle" => "the milling spindle".to_string(),
+            "spindle2" => "the second spindle".to_string(),
+            code => {
+                let code = code.trim_start_matches(crate::spindles::UNKNOWN);
+                format!("{code} may start another spindle, gEdit does not know this code")
+            }
+        };
+        format!("{word} in line {line} ({of})")
+    });
+    let named: Vec<String> = named.collect();
+    let (last, first) = named
+        .split_last()
+        .map_or(("", &[][..]), |(l, f)| (l.as_str(), f));
+    let unknown =
+        |(spindle, _, _): &(String, String, i64)| spindle.starts_with(crate::spindles::UNKNOWN);
+    let belong = match spindles.iter().any(unknown) {
+        true => "may belong to more than one spindle",
+        false => "belong to more than one spindle",
+    };
+    format!(
+        "The speeds this run scaled {belong}: {} and {last}. They share the word S, so this command \
+         scales them together. To scale one spindle only, select its lines and run the command again.",
+        first.join(", ")
+    )
+}
+
 /// The lead or the tapping feed a block writes itself, for a command that changes numbers.
 pub fn own_lead_text(code: &str, thread: bool) -> String {
     if thread {

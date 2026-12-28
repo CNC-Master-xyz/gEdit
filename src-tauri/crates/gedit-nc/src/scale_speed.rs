@@ -1822,6 +1822,21 @@ fn walk(
         done: "scaled",
     };
     outside::report(&taps.outside, &scaled, named, &mut findings);
+    let mut places: Vec<_> = scaled.iter().collect();
+    places.sort_unstable();
+    let mut several: Vec<(String, String, i64)> = Vec::new();
+    for (place, (word, line)) in places {
+        let Some(spindle) = taps.spindles.get(place) else {
+            continue;
+        };
+        if several.iter().all(|(known, _, _)| known != spindle) {
+            several.push((spindle.clone(), word.clone(), *line));
+        }
+    }
+    if let [_, second, ..] = several.as_slice() {
+        let text = thread_words::several_spindles_text(&several);
+        findings.add(second.2, "info", text);
+    }
     if counts.changed > 0 {
         if let Some((line, code)) = call_of_unseen_cycle(program, cp, codes) {
             findings.add(

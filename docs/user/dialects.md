@@ -1058,9 +1058,9 @@ matters for Mirror, which turns the path about that zero.
 
 ### Mazak series T: check these by hand
 
-- **The speeds of different spindles.** Scale Spindle Speeds does not say which spindle an `S`
-  belongs to. Look at the list of changes when a program uses `M203` or `M303`. In a file with two
-  turrets, one tap or thread keeps every speed in the other turret's part.
+- **The speeds of different spindles.** Scale Spindle Speeds scales them together. When it has scaled
+  speeds of more than one spindle, a finding says which they are and names the first `S` of each. In a
+  file with two turrets, one tap or thread keeps every speed in the other turret's part.
 - **A `G31` without `F`** runs at the feed per minute in force above it, so Scale Feed Rates changes its
   speed together with that feed.
 - **The tool list** leaves out the `T` and `S` that `G112` sends to the other turret, the `S` and `F`

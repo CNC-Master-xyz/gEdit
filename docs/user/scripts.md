@@ -547,9 +547,24 @@ it (`SETMS(2)` on a Sinumerik), the speed of that spindle is left and the others
 usual. The `SETMS` is followed along the same ways: when it stands in an `IF`, the tap can run with
 either spindle, and both speeds are left. Where the program does not name it, and more than one
 spindle has a speed (`S500 M3` / `S2=1000 M2=3` / `CYCLE84(…)`, or a second `S1000 P2` on a Fanuc
-control), each of these speeds is left as written and the finding says why. A plain `S` with an `M` code of the machine builder
-(`S1000 M203`) counts as the speed in force from there on: the tap below runs at it, and an `S`
-above it is scaled. On an Okuma lathe `G77`, `G78`, `G107` and `G108` tap with the main spindle
+control), each of these speeds is left as written and the finding says why.
+
+On a **Fanuc lathe** and in the **Mazak milling** dialect the machine builder starts the other
+spindles and the driven tools with `M` codes of his own, and all of them share the word `S`. The
+same number means something else on every machine: `M203` is the second spindle on one lathe, the
+milling spindle on a Mazak series T and the turning spindle on an Integrex e. With `S500 M3` /
+`S1000 M203` / `G84` gEdit cannot tell which of the two speeds the tap runs at, so it leaves both,
+and the finding names the `M` code. An `M` code beside the start of the main spindle (`S500 M3
+M41`) changes nothing, and a program that starts only one spindle has only one speed for its tap.
+On **Mazak series T** gEdit knows the codes, but not which `S` a spindle takes when it starts again
+without one, so there too every speed the tap could run at is left.
+
+**Speeds of more than one spindle are scaled together** where all of them are written with `S`. The
+run then says once which they are: *The speeds this run scaled belong to more than one spindle:
+S400 in line 1 (the main spindle) and S2000 in line 2 (the milling spindle).* To scale one spindle
+only, select its lines.
+
+On an Okuma lathe `G77`, `G78`, `G107` and `G108` tap with the main spindle
 and its `S`, and `G178`, `G179`, `G184` and `G298` with the driven tool and its `SB=`.
 
 ### Tool list

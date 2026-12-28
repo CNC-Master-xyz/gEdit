@@ -137,6 +137,7 @@ fn same_as_whole(
         message.starts_with("This run saw only the selection")
             || message.contains("without a decimal point: rounded whole")
             || handed_over(message)
+            || message.starts_with("The speeds this run scaled ")
             || message.contains("calls a cycle that this program does not define")
     };
     // A thread at a speed of another line: said when that line was changed.
@@ -1586,12 +1587,16 @@ fn the_speed_of_each_spindle_that_may_tap_is_left() {
             &[],
             several,
         ),
-        // The M code of the machine builder starts the spindle that taps with the S beside it.
+        // The M code of the machine builder starts another spindle, the driven tool on one lathe and
+        // the second spindle on another (5b-04): the text does not say which one taps.
         speed(
             "fanuc-lathe/defaults",
             &["G97 S500 M3", "G97 S1000 M203", "G84 Z-10. F1.25", "G80"],
-            &[(1, "G97 S250 M3")],
-            &[(2, "tapping block on line 3 (G84)")],
+            &[],
+            &[
+                (1, "gEdit does not know M203, which stands with an S"),
+                (2, "gEdit does not know M203, which stands with an S"),
+            ],
         ),
         // The P of a dwell or of a call selects no spindle.
         speed(
@@ -4447,4 +4452,145 @@ fn address_arithmetic_leaves_the_lead_a_thread_writes() {
             says: &[],
         },
     ]);
+}
+
+/// On a lathe with a Fanuc control the machine builder starts the other spindles with `M` codes of
+/// his own, and all of them share the word `S`: every speed that can be the tap's stays (5b-04,
+/// 5b-05).
+#[test]
+fn a_speed_beside_an_unknown_m_code_can_be_another_spindles() {
+    let lathe = "fanuc-lathe/defaults";
+    const WHY: &str = "gEdit does not know M13, which stands with an S";
+    let taps = [
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S300 M3",
+                "S500 M3",
+                "S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[(1, "G99 G97 S150 M3")],
+            says: &[(2, WHY), (3, WHY)],
+        },
+        // The speed stands in the block before the code.
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S500 M3",
+                "S1000",
+                "M13",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[],
+            says: &[(1, WHY), (2, WHY)],
+        },
+        // Each spindle keeps its last speed.
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S500 M3",
+                "S800 M203",
+                "S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[],
+            says: &[
+                (1, "gEdit does not know"),
+                (2, "gEdit does not know"),
+                (3, "gEdit does not know"),
+            ],
+        },
+        Tap {
+            entry: "mazak/defaults",
+            command: SPEED,
+            program: &[
+                "S500 M3",
+                "S1000 M203",
+                "G84 Z-10. R2. F1250.",
+                "G80",
+                "M30",
+            ],
+            changed: &[],
+            says: &[
+                (1, "gEdit does not know M203"),
+                (2, "gEdit does not know M203"),
+            ],
+        },
+        // `M41` stands with the start of the main spindle, and so does its speed.
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S500 M3 M41",
+                "S1000 M3",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[(1, "G99 G97 S250 M3 M41")],
+            says: &[(2, "tapping block on line 3 (G84)")],
+        },
+        // The one spindle a program starts is the one that taps.
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S500 M13",
+                "S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[(1, "G99 G97 S250 M13")],
+            says: &[(2, "tapping block on line 3 (G84)")],
+        },
+    ];
+    hold(&taps);
+}
+
+/// Speeds of more than one spindle are scaled together, and one finding says which they are (5d-23).
+#[test]
+fn a_run_says_when_it_scales_the_speeds_of_more_than_one_spindle() {
+    let several = |entry: &str, program: &[&str]| -> Vec<(i64, String)> {
+        let answer = run(SPEED, &dialect(entry), &half(), &lines_of(program), None);
+        let (_, _, found) = answer.expect("a run");
+        let found = found.into_iter();
+        found
+            .filter(|(_, said)| said.contains("more than one spindle"))
+            .collect()
+    };
+    let found = several(
+        "mazak-t/defaults",
+        &["S400 M3", "S2000 M203", "S600 M3", "M30"],
+    );
+    let said =
+        "The speeds this run scaled belong to more than one spindle: S400 in line 1 (the main \
+                spindle) and S2000 in line 2 (the milling spindle). They share the word S, so this \
+                command scales them together. To scale one spindle only, select its lines and run \
+                the command again.";
+    assert_eq!(found, [(2, said.to_string())]);
+    let found = several("fanuc-lathe/defaults", &["S400 M3", "S2000 M13", "M30"]);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0]
+            .1
+            .contains("M13 may start another spindle, gEdit does not know this code"),
+        "{found:?}"
+    );
+    for (entry, program) in [
+        ("fanuc-lathe/defaults", ["S400 M3", "S2000 M3", "M30"]),
+        ("fanuc-gcode/defaults", ["S400 M3", "S2000 M13", "M30"]),
+    ] {
+        assert_eq!(several(entry, &program), [], "{entry}");
+    }
 }
