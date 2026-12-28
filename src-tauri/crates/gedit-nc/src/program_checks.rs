@@ -1528,9 +1528,12 @@ impl<'a> Run<'a> {
         self.notes.push(Json::Obj(note));
     }
 
-    /// The end of the program on a line, where it holds one.
-    fn find_end(&self, masked: &[char]) -> Option<Match> {
-        let closes = self.tcp_signs.as_ref().filter(|_| !self.end_pgm);
+    /// The end of the program on a line, where it holds one. The last block of a DIN/ISO program
+    /// under a number of its own reads like a first block with a number, so it is an end only
+    /// behind other code (`after_code`).
+    fn find_end(&self, masked: &[char], after_code: bool) -> Option<Match> {
+        let signs = self.tcp_signs.as_ref();
+        let closes = signs.filter(|_| after_code && !self.end_pgm);
         let known = self
             .program_end
             .iter()
@@ -1587,7 +1590,7 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
     let mut state: Option<LineState> = None;
     let mut block: Option<Block<'a>> = None;
     let mut open_block = false;
-    let mut doc = Document::new(run);
+    let mut doc = Document::new(run, lines);
     let mut data_entry = DataEntry::of(cp);
     // D7.7: the line of the `#COMMENT BEGIN` that is open.
     let mut comment_open: Option<i64> = None;
@@ -2828,7 +2831,8 @@ fn note_cycle(run: &mut Run, block: &Block) {
                 Some(kind) => kind,
                 None => continue,
             }
-        } else if matches!(w.code.as_str(), "CYCL DEF 12" | "G39") {
+        } else if matches!(w.code.as_str(), "CYCL DEF 12" | "G39" | "G238") {
+            // A program as the cycle, or the one that measures the machine (`numbered_cycle`).
             CalledCycle::Unread
         } else {
             match read.own_spindle {
@@ -2861,12 +2865,15 @@ fn cycle_number(block: &Block, w: &Written) -> Option<i64> {
 /// works where it is defined.
 ///
 /// The machining cycles are the list "before a cycle call" of the TNC 426 (Klartext p. 230) and
-/// the TNC 640 (cycles p. 64); 238, 286, 287, 292 and 880 are named as cycles to call at the
-/// cycle itself (p. 384, 411, 417, 423, 458), 270, 271 and 285 as working from the definition
-/// (p. 289, 315, 406), and with them all touch probe cycles (p. 64, 615).
+/// the table of the TNC 640 (cycles p. 896-898). From their definition work 239 (p. 425), 270, 271
+/// and 285 (p. 289, 315, 406), 800, 801 and 892 (p. 898) and all touch probe cycles, among them
+/// the cameras 600 and 601 (p. 615, 817, 822).
+///
+/// 238 moves the axes to measure the machine and cuts nothing (p. 422); p. 423 has it called and
+/// the table on p. 897 has it work from its definition, so it is not known here.
 fn numbered_cycle(number: Option<i64>) -> Option<CalledCycle> {
     match number {
-        Some(270 | 271 | 285 | 400..=499 | 1400..=1499) => None,
+        Some(239 | 270 | 271 | 285 | 400..=499 | 600 | 601 | 800 | 801 | 892 | 1400..=1499) => None,
         Some(
             1
             | 3..=6
@@ -2877,14 +2884,19 @@ fn numbered_cycle(number: Option<i64>) -> Option<CalledCycle> {
             | 210..=215
             | 230
             | 231
-            | 234
-            | 235
-            | 238
             | 272..=276
             | 286
             | 287
             | 292
-            | 810..=899,
+            | 810..=815
+            | 820..=824
+            | 830..=832
+            | 840..=842
+            | 850..=852
+            | 860..=862
+            | 870..=872
+            | 880
+            | 883,
         ) => Some(CalledCycle::Needs),
         _ => Some(CalledCycle::Unread),
     }
@@ -4736,7 +4748,9 @@ fn is_code(token: &Token) -> bool {
 
 /// The checks that need the whole program: `programFrame`, `profileTargets`,
 /// `callInProfile`, `jumpTargets`, `doEnd` and `modalCallOpen` at the end codes.
-struct Document {
+struct Document<'l> {
+    /// The lines that are checked, from `Run::first`.
+    lines: &'l [String],
     whole: bool,
     programs: Vec<Program>,
     tape: Vec<i64>,
@@ -4751,9 +4765,10 @@ struct Document {
     first_text: Option<String>,
 }
 
-impl Document {
-    fn new(run: &Run) -> Document {
+impl<'l> Document<'l> {
+    fn new(run: &Run, lines: &'l [String]) -> Document<'l> {
         Document {
+            lines,
             whole: !run.selection,
             programs: vec![Program {
                 line: run.first,
@@ -4767,6 +4782,19 @@ impl Document {
             last_text: None,
             first_text: None,
         }
+    }
+
+    /// Behind the line at `index` stands code, before another first or last block and the end of
+    /// the file.
+    fn code_follows(&self, index: i64) -> bool {
+        let rest = self.lines.iter().skip(index as usize + 1);
+        rest.map(|text| py_strip(text))
+            .find(|text| !text.is_empty() && !text.starts_with(';'))
+            .is_some_and(|text| {
+                let numbered = text.strip_prefix(['N', 'n']).unwrap_or(text);
+                let block = numbered.trim_start_matches(|c: char| c.is_ascii_digit());
+                !block.trim_start().starts_with('%')
+            })
     }
 
     fn current(&mut self) -> &mut Program {
@@ -4789,7 +4817,7 @@ impl Document {
                 self.ended = false;
                 run.reset_program();
             } else if tokens.iter().any(is_code) {
-                self.follow_end(run, masked, tokens);
+                self.follow_end(run, masked, tokens, true);
             }
             return;
         }
@@ -4841,12 +4869,15 @@ impl Document {
                 self.after_tape_reported = true;
             }
         }
-        // The last block of a DIN/ISO program without its number reads like a start.
+        // The last block of a DIN/ISO program without its number reads like a start. With code of
+        // the program behind it, it is one: a program pasted twice.
         let start = start.filter(|name| {
+            let runs_on = self.code_follows(number - run.first);
             let program = self.current();
             let same = |a: &Option<String>| a.as_deref().map(upper) == name.as_deref().map(upper);
             !(run.end_record
                 && !run.end_pgm
+                && !runs_on
                 && program.start_text.is_some()
                 && program.code_lines > 0
                 && program.hard_end.is_none()
@@ -4930,7 +4961,7 @@ impl Document {
     }
 
     /// Forgets the state behind an end that always ends: no `/` and no condition before it.
-    fn follow_end(&mut self, run: &mut Run, masked: &[char], tokens: &[Token]) {
+    fn follow_end(&mut self, run: &mut Run, masked: &[char], tokens: &[Token], after_code: bool) {
         if std::mem::take(&mut self.ended) {
             run.after_end();
         }
@@ -4941,7 +4972,7 @@ impl Document {
         });
         let conditional = conditional || !self.current().flow.is_empty();
         let soft = run.end_patterns.iter().any(|r| r.search(masked).is_some());
-        self.ended = !conditional && (soft || run.find_end(masked).is_some());
+        self.ended = !conditional && (soft || run.find_end(masked, after_code).is_some());
     }
 
     fn on_start(&mut self, run: &mut Run, number: i64, text: &str, name: Option<String>) {
@@ -4985,7 +5016,8 @@ impl Document {
         names: &[char],
         tokens: &[Token],
     ) {
-        self.follow_end(run, masked, tokens);
+        let after_code = self.current().code_lines > 0;
+        self.follow_end(run, masked, tokens, after_code);
         let starts_part = run
             .part_start
             .as_ref()
@@ -4993,7 +5025,7 @@ impl Document {
         run.in_part = run.in_part || starts_part;
         let whole = self.whole;
         let program = self.current();
-        let hard = run.find_end(masked);
+        let hard = run.find_end(masked, after_code);
         let soft = hard.is_none() && run.end_patterns.iter().any(|r| r.search(masked).is_some());
         let conditional = hard.as_ref().is_some_and(|hard| {
             // D7.7: an end inside `$IF` … `$ENDIF` does not always end.
