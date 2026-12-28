@@ -391,6 +391,12 @@ fn message_of(slot: &Slot) -> String {
                 .filter(|names| !names.is_empty())
                 .unwrap_or("tool-axis")
         ),
+        "cycle-position" if slot.key.starts_with(path::ENDS_ELSEWHERE) => format!(
+            "{}, {}: the tool may end somewhere else than at the position written there, so where \
+             it goes is not known and not resolved.",
+            detail,
+            times(count, "block", "blocks")
+        ),
         "cycle-position" => format!(
             "{}, {}: its axis words are positions of the cycle it calls, not of the tool, so \
              they are not resolved.",

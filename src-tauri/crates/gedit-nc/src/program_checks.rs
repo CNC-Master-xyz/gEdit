@@ -129,7 +129,7 @@ fn condition_text(name: &str) -> &str {
     match name {
         "tcp" => "tool centre point control is on",
         "radiusComp" => "radius compensation is on",
-        "lengthComp" => "a tool length offset is on, unless your control allows a tilted plane under tool length compensation",
+        "lengthComp" => "a tool length offset is on",
         "cycle" => "a modal cycle is in force",
         "surfaceSpeed" => "constant surface speed is on",
         "feedNotPerMinute" => "the feed is not a feed per minute",
@@ -2256,6 +2256,8 @@ impl Facts {
         if entry.get("alone").is_true() {
             let params = entry.get("params").items().iter();
             own.extend(params.filter_map(|param| upper_text(param.get("address"))));
+            // `G81.1 Z10. Q-25. R5. F3000.`: the feed of the stroke is a word of the code.
+            own.extend(entry.get("ownWords").items().iter().filter_map(upper_text));
         }
         let mut facts = Facts {
             own,
@@ -4439,33 +4441,61 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<
             None => (false, None),
             Some(tcp) => (
                 true,
-                Some(format!("tool centre point control is on ({}, line {})", tcp.code, tcp.line)),
+                Some(format!(
+                    "tool centre point control is on ({}, line {})",
+                    tcp.code, tcp.line
+                )),
             ),
         }),
         "radiusComp" => Some(match &run.radius_comp {
             None => (false, None),
-            Some((code, line)) => (true, Some(format!("radius compensation is on ({}, line {})", code, line))),
-        }),
-        "lengthComp" => Some(match &run.length_comp {
-            None => (false, None),
-            // D6-3: an offset in force that is tool centre point control is judged by `tcp`.
-            Some((code, _)) if interp.entry(code).is_some_and(|e| interp.entries.of(e).sets.text("tcp") == Some("on")) => {
-                (false, None)
-            }
             Some((code, line)) => (
                 true,
                 Some(format!(
-                    "a tool length offset is on ({}, line {}), unless your control allows a tilted plane under tool length compensation",
+                    "radius compensation is on ({}, line {})",
                     code, line
                 )),
             ),
         }),
+        "lengthComp" => {
+            Some(match &run.length_comp {
+                None => (false, None),
+                // D6-3: an offset in force that is tool centre point control is judged by `tcp`.
+                Some((code, _))
+                    if interp
+                        .entry(code)
+                        .is_some_and(|e| interp.entries.of(e).sets.text("tcp") == Some("on")) =>
+                {
+                    (false, None)
+                }
+                Some((code, line)) => {
+                    // `G68.2`, not a check of the reference point (`G27`) or a grinding cycle.
+                    let plane = interp
+                        .entry(own)
+                        .is_some_and(|e| e.get("group").as_str() == Some("frame"));
+                    let unless = match plane {
+                    true => ", unless your control allows a tilted plane under tool length compensation",
+                    false => "",
+                };
+                    (
+                        true,
+                        Some(format!(
+                            "a tool length offset is on ({}, line {}){}",
+                            code, line, unless
+                        )),
+                    )
+                }
+            })
+        }
         "cycle" => {
             if let Some(cycle) = interp.active_cycle().filter(|cycle| *cycle != own) {
                 return Some((true, Some(format!("the cycle {} is in force", cycle))));
             }
             Some(match &run.mcall {
-                Some((code, _)) => (true, Some(format!("the modal call of {} is in force", code))),
+                Some((code, _)) => (
+                    true,
+                    Some(format!("the modal call of {} is in force", code)),
+                ),
                 None => (false, None),
             })
         }
@@ -4477,7 +4507,10 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<
             "unknown" => None,
             unit => Some((
                 unit != "per-minute",
-                Some(format!("the feed is {}, not per minute", unit.replace('-', " "))),
+                Some(format!(
+                    "the feed is {}, not per minute",
+                    unit.replace('-', " ")
+                )),
             )),
         },
         _ => {
@@ -4488,13 +4521,20 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<
                         continue;
                     }
                     if upper(&code_of(interp.entry(&frame.code), &frame.code)) == wanted {
-                        return Some((true, Some(format!("{} (line {}) is in force", frame.code, frame.line))));
+                        return Some((
+                            true,
+                            Some(format!("{} (line {}) is in force", frame.code, frame.line)),
+                        ));
                     }
                 }
                 for (_, value) in interp.groups() {
                     let code = &value.code;
                     if *code != own && upper(&code_of(interp.entry(code), code)) == wanted {
-                        let since = if value.line > 0 { format!(" (line {})", value.line) } else { String::new() };
+                        let since = if value.line > 0 {
+                            format!(" (line {})", value.line)
+                        } else {
+                            String::new()
+                        };
                         return Some((true, Some(format!("{}{} is in force", code, since))));
                     }
                 }
@@ -4509,10 +4549,16 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<
                     if frame.line == at && (plane || frame.code == own) {
                         continue;
                     }
-                    if interp.entry(&frame.code).is_some_and(|e| e.get("group").as_str() == Some(group)) {
+                    if interp
+                        .entry(&frame.code)
+                        .is_some_and(|e| e.get("group").as_str() == Some(group))
+                    {
                         return Some((
                             true,
-                            Some(format!("the frame of {} (line {}) is open", frame.code, frame.line)),
+                            Some(format!(
+                                "the frame of {} (line {}) is open",
+                                frame.code, frame.line
+                            )),
                         ));
                     }
                 }

@@ -1071,6 +1071,30 @@ fn look_ahead_and_set_up_error_stand_in_a_block_of_their_own() {
     assert!(alone(&mazak, "G54.4 P1 G0 X20."));
 }
 
+/// Check Program on three codes of 5h-06: the stroke of `G81.1` has a feed of its own
+/// (B-64694EN p.672), `G37` needs the number of the offset in an `H` before it, with `G43` or
+/// without (B-64694EN-2 p.120-121), and `G27` checks another place while an offset is on
+/// (B-64694EN p.145).
+#[test]
+fn chopping_measuring_and_the_reference_check_are_judged_by_their_manual() {
+    let fanuc = Dialect::new(FANUC);
+    let rows = |block: [&str; 2]| {
+        let program = ["G90 G21 G17", "G0 X10. Y10. Z5.", block[0], block[1], "M2"];
+        let checked = fanuc.checked(&program);
+        let of_block = |row: &String| row.starts_with("3 ") || row.starts_with("4 ");
+        checked.into_iter().filter(of_block).collect::<Vec<_>>()
+    };
+    assert_eq!(rows(["G81.1 Z10. Q-25. R5. F3000.", "G80"]), [""; 0]);
+    assert_eq!(
+        rows(["G81.1 Z10. Q-25. R5. F3000. M8", "G80"]),
+        ["3 aloneInBlock"]
+    );
+    assert_eq!(rows(["H1", "G37 Z-50."]), [""; 0]);
+    assert_eq!(rows(["G43 H1", "G37 Z-50."]), [""; 0]);
+    assert_eq!(rows(["G49", "G27 X100. Y100."]), [""; 0]);
+    assert_eq!(rows(["G43 H1", "G27 X100. Y100."]), ["4 stateConflicts"]);
+}
+
 /// `G5` and `G5.1` stand in a block of their own too (B-64694EN p.597-598; B-64484EN p.121).
 /// Every form the manuals print passes: the level `R`, the speed `F` for the acceleration
 /// (B-63534EN-02 p.536-537), the axes of the smoothing modes with their rotary axes
@@ -1409,6 +1433,69 @@ fn a_new_code_of_the_mill_is_never_quieter_than_an_unknown_one() {
     }
 }
 
+/// A block that moves to a place its words do not give is no block without a move: Time and
+/// Statistics list it, Extents counts its positions as not resolved and says that the end is not
+/// known, and the next move starts from nowhere.
+#[test]
+fn a_block_that_ends_elsewhere_is_listed_by_time_and_extents() {
+    let mill = NEW_CODES
+        .iter()
+        .filter(|(_, reason)| *reason == "cycle-position")
+        .map(|(block, _)| (FANUC, *block));
+    let lathe = ["G36 X30.", "G37 Z-50.", "G37.1 X30.", "G37.2 Z-50."];
+    for (dialect, block) in mill.chain(lathe.map(|block| ("fanuc-lathe", block))) {
+        let program = [
+            "G0 X10. Z5.",
+            "G1 X20. Z8. F100.",
+            block,
+            "G1 X40. Z9.",
+            "M30",
+        ];
+        let machine = Dialect::new(dialect);
+        let time = machine.run("time_estimate", &[], &program, None);
+        assert_eq!(
+            reasons(&time, 3),
+            ["position-unknown"],
+            "{} {}",
+            dialect,
+            block
+        );
+        assert!(
+            time.said(3).contains("may end somewhere else"),
+            "{}",
+            time.said(3)
+        );
+        assert_eq!(
+            reasons(&time, 4),
+            ["position-unknown"],
+            "{} {}",
+            dialect,
+            block
+        );
+
+        let extents = machine.run("extents", &[], &program, None);
+        assert_eq!(
+            reasons(&extents, 3),
+            ["cycle-position"],
+            "{} {}",
+            dialect,
+            block
+        );
+        assert!(
+            extents.said(3).contains("not known and not resolved"),
+            "{}",
+            extents.said(3)
+        );
+        let axis = if block.contains('Z') { "Z " } else { "X " };
+        let counted = extents
+            .ranges()
+            .into_iter()
+            .find(|range| range.starts_with(axis))
+            .is_some_and(|range| range.ends_with(" 1"));
+        assert!(counted, "{} {}: {:?}", dialect, block, extents.ranges());
+    }
+}
+
 /// Under `G41.1`, the gear box and the infeed the moves that follow are not those of the
 /// program; the code that ends the state ends the refusal.
 #[test]
@@ -1519,9 +1606,10 @@ fn a_new_code_of_the_lathe_never_passes_without_a_word() {
     for block in ["G36 X30.", "G37 Z-5.", "G37.1 X30.", "G37.2 Z-5."] {
         let shift = vec!["2 coordinate-shift".to_string()];
         let data = vec!["2 data".to_string()];
+        let elsewhere = vec!["2 cycle-position".to_string()];
         assert_eq!(
             lathe_reasons("fanuc-lathe", block),
-            [shift.clone(), shift, data.clone(), data],
+            [shift.clone(), shift, data, elsewhere],
             "{block}"
         );
     }

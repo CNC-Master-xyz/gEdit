@@ -358,7 +358,7 @@ File `fanuc.json` (roadmap 5h-06). The new codes were unknown before, so every c
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
 | [ ] | `G27` | Check of the reference point | B-64694EN p.141-145 | That the words are a position in the program's coordinates, reached at rapid, and that length and radius compensation, scaling and mirror are off before it. |
-| [ ] | `G37` | Measure the tool length | B-64694EN-2 p.120-122 | One axis, absolute; the length offset is already on; the tool may stop short, and the stored offset changes. |
+| [ ] | `G37` | Measure the tool length | B-64694EN-2 p.120-122 | One axis, absolute; the offset number `H` stands in a block before; the tool may stop short, and the stored offset changes. |
 | [ ] | `G45`, `G46`, `G47`, `G48` | One move longer or shorter by the offset | B-64694EN-2 p.123-127 | That the tool does not end at the written position, and that every axis of the block is changed. **Open question:** whether the control refuses them under `G41`/`G42`; no page says it, so gEdit does not either. |
 | [ ] | `G60` | Positioning from one side | B-64694EN p.71-73 | Parameter 5431 bit 0: for one block, or in force until another move code. The text says to write `G0` or `G1` again behind it. |
 | [ ] | `G2.1`, `G3.1` | Arc with a rotary axis | B-64484EN-2 p.32-36 | The option, and that `F` is the feed along the longer axis. |
