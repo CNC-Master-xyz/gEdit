@@ -906,12 +906,12 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
         .filter((e) => e.review === 'pending')
         .map((e) => e.code);
     expect(marked('fanuc')).toEqual([
-      'G2', 'G3', 'G4', 'G4.1', 'G5', 'G5.1', 'G5.4', 'G6.2', 'G8', 'G10', 'G11', 'G22', 'G23', 'G25', 'G26', 'G28.2', 'G29', 'G30.1', 'G30.2', 'G31', 'G41', 'G42', 'G41.2', 'G41.3', 'G41.4', 'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G43.1', 'G43.4', 'G43.5', 'G52', 'G53.1', 'G53.2',
+      'G2', 'G3', 'G4', 'G4.1', 'G5', 'G5.1', 'G5.4', 'G6.2', 'G8', 'G10', 'G11', 'G22', 'G23', 'G25', 'G26', 'G28.2', 'G29', 'G30.1', 'G30.2', 'G31', 'G34', 'G41', 'G42', 'G41.2', 'G41.3', 'G41.4', 'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G43.1', 'G43.4', 'G43.5', 'G52', 'G53.1', 'G53.2',
       // The manual-check round (D6-2, D6-3, 2026-10-25): G53.6, and tilt and TCP together.
       // Wave Y (T107): the macro calls G65 and G66 need P.
       // The command-fault round (2026-12-25): G54 lists P, the number of an additional offset.
       'G53.6', 'G54', 'G54.4', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4',
-      'G73', 'G81', 'G82', 'G83', 'G85', 'G86', 'G89', 'G92.1', 'G98', 'G99', 'M96', 'M97',
+      'G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89', 'G92.1', 'G98', 'G99', 'M96', 'M97',
       // P4a fix B1 (§7 #312): the flow codes.
       'GOTO', 'DO', 'END',
     ]);

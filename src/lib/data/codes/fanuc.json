@@ -714,6 +714,7 @@
       "modal": true,
       "pitchFeed": true,
       "sets": { "motion": "feed" },
+      "review": "pending",
       "label": "Thread cutting with a variable lead",
       "description": "Cuts a thread whose lead grows or shrinks by K with every spindle revolution. F is the lead at the start point, not a feed rate, so scaling the feed would change the thread.",
       "params": [
@@ -721,7 +722,7 @@
           "address": "F",
           "label": "Lead at the start point",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feedPerRev"
         },
         {
@@ -1339,7 +1340,7 @@
           "address": "Q",
           "label": "Peck depth",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "length",
           "position": "none",
           "expandRole": "peck"
@@ -1348,7 +1349,7 @@
           "address": "F",
           "label": "Drilling feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1381,6 +1382,7 @@
       "tapping": true,
       "sets": { "cycle": "start" },
       "conflicts": ["tcp"],
+      "review": "pending",
       "label": "Left-hand tapping cycle",
       "description": "Cuts a left-hand thread: the spindle turns back at the bottom of the hole. F carries the pitch, so scaling the feed would change the thread. On lathes in G-code system A, G74 is a face pecking or grooving cycle instead.",
       "params": [
@@ -1407,7 +1409,7 @@
           "address": "F",
           "label": "Feed from the thread pitch",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none"
         },
@@ -1435,6 +1437,7 @@
       "pitchFeedAmbiguous": true,
       "sets": { "cycle": "start" },
       "conflicts": ["tcp"],
+      "review": "pending",
       "label": "Fine boring cycle",
       "description": "Bores to depth, turns the spindle to a fixed angle and shifts the tool by Q clear of the wall before retracting. On lathes in G-code system A, G76 is a multi-pass threading cycle whose F is the thread lead.",
       "params": [
@@ -1468,7 +1471,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none"
         },
@@ -1534,7 +1537,7 @@
           "address": "F",
           "label": "Drilling feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1604,7 +1607,7 @@
           "address": "F",
           "label": "Drilling feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1667,7 +1670,7 @@
           "address": "Q",
           "label": "Peck depth",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "length",
           "position": "none",
           "expandRole": "peck"
@@ -1676,7 +1679,7 @@
           "address": "F",
           "label": "Drilling feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1709,6 +1712,7 @@
       "tapping": true,
       "sets": { "cycle": "start" },
       "conflicts": ["tcp"],
+      "review": "pending",
       "label": "Tapping cycle",
       "description": "Cuts a right-hand thread: the spindle turns back at the bottom of the hole. F carries the pitch (pitch times speed with G94, pitch with G95), so scaling the feed would change the thread. Rigid tapping is normally switched on with an M code in the block before.",
       "params": [
@@ -1735,7 +1739,7 @@
           "address": "F",
           "label": "Feed from the thread pitch",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none"
         },
@@ -1771,6 +1775,7 @@
       "tapping": true,
       "sets": { "cycle": "start" },
       "conflicts": ["tcp"],
+      "review": "pending",
       "label": "Rigid tapping cycle, older block format",
       "description": "Rigid tapping of a right-hand thread, written in the block format of an older control generation. F carries the pitch, so scaling the feed would change the thread.",
       "params": [
@@ -1778,7 +1783,7 @@
         { "address": "Y", "label": "Hole position Y" },
         { "address": "Z", "label": "Hole bottom", "required": true },
         { "address": "R", "label": "R point: where the feed starts (G99 returns here)", "required": true, "position": "tool-axis" },
-        { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0, "unit": "feed", "position": "none" },
+        { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0.0001, "unit": "feed", "position": "none" },
         { "address": "P", "label": "Dwell at the bottom (least time increments: 1 ms on IS-B)", "min": 0, "unit": "count", "position": "none" },
         { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none", "expandRole": "repeat" }
       ]
@@ -1791,6 +1796,7 @@
       "tapping": true,
       "sets": { "cycle": "start" },
       "conflicts": ["tcp"],
+      "review": "pending",
       "label": "Left-hand rigid tapping cycle, older block format",
       "description": "Rigid tapping of a left-hand thread, written in the block format of an older control generation. F carries the pitch, so scaling the feed would change the thread.",
       "params": [
@@ -1798,7 +1804,7 @@
         { "address": "Y", "label": "Hole position Y" },
         { "address": "Z", "label": "Hole bottom", "required": true },
         { "address": "R", "label": "R point: where the feed starts (G99 returns here)", "required": true, "position": "tool-axis" },
-        { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0, "unit": "feed", "position": "none" },
+        { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0.0001, "unit": "feed", "position": "none" },
         { "address": "P", "label": "Dwell at the bottom (least time increments: 1 ms on IS-B)", "min": 0, "unit": "count", "position": "none" },
         { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none", "expandRole": "repeat" }
       ]
@@ -1840,7 +1846,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1903,7 +1909,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1936,6 +1942,7 @@
       "modal": true,
       "sets": { "cycle": "start" },
       "conflicts": ["tcp"],
+      "review": "pending",
       "label": "Back boring cycle",
       "description": "Bores a face on the underside of the workpiece, shifting by Q to get the tool through the hole. On lathes in G-code system A, G87 drills into the side of the part along X instead.",
       "params": [
@@ -1969,7 +1976,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none"
         },
@@ -1996,6 +2003,7 @@
       "modal": true,
       "sets": { "cycle": "start" },
       "conflicts": ["tcp"],
+      "review": "pending",
       "label": "Boring cycle with manual retract",
       "description": "Feeds down to Z, dwells and stops so that the operator pulls the tool out by hand. It is rare in CAM output. On lathes in G-code system A, G88 taps along X instead.",
       "params": [
@@ -2029,7 +2037,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none"
         },
@@ -2088,7 +2096,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -2876,7 +2884,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -2961,7 +2969,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -3037,7 +3045,7 @@
           "type": "number",
           "help": "Each peck goes this deep, then the drill pulls out to the R level.",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999.999,
           "default": "3",
           "prefix": "Q",
@@ -3048,7 +3056,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -3124,7 +3132,7 @@
           "type": "number",
           "help": "Each peck goes this deep; the drill backs off only a little to break the chip.",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999.999,
           "default": "3",
           "prefix": "Q",
@@ -3135,7 +3143,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999,
           "default": "150",
           "decimals": "min1"
@@ -3166,7 +3174,7 @@
           "type": "number",
           "help": "Used for the feed only; it is not written into the program.",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "1",
           "decimals": "as-entered"
@@ -3256,7 +3264,7 @@
           "type": "number",
           "help": "Used for the feed only; it is not written into the program.",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "1.25",
           "decimals": "as-entered"
@@ -3393,7 +3401,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999,
           "default": "100",
           "decimals": "min1"
@@ -3489,7 +3497,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999,
           "default": "60",
           "decimals": "min1"
@@ -3564,7 +3572,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999,
           "default": "90",
           "decimals": "min1"
@@ -3649,7 +3657,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999,
           "default": "90",
           "decimals": "min1"

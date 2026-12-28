@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-467 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+475 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -13,7 +13,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 
 | Dialect | File | Entries |
 |---|---|---|
-| Fanuc mill | `fanuc.json` | 52 |
+| Fanuc mill | `fanuc.json` | 60 |
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 25 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
 | Heidenhain Klartext | `heidenhain.json` | 75 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2528** |
+| **Total** | | **2536** |
 
 The 257 templates have their own page: [templates.md](templates.md).
 
@@ -338,6 +338,16 @@ File `fanuc.json`; the lathe files and Haas take these entries over. Mazak has i
 |---|---|---|---|---|
 | [ ] | `G5` | AI contour control, on and off | B-64694EN p.597-598; B-64484EN p.652-653; B-63534EN-02 p.491, p.494, p.497, p.536-537 | That it stands in a block of its own. Its words: `P10000` and `P0`, the level `R` from 1 to 10, `F` for the acceleration, `P10001` to `P10999` with `L` for a stored high-speed cycle. `G5` without `P`, and `P1` to `P0`, are the remote buffer. |
 | [ ] | `G5.1` | Contour control and smoothing modes | B-64694EN p.597-598; B-64484EN p.121-122, p.651; B-64604EN-2 p.33; B-63534EN-02 p.536-537; B-63324GE-03 p.710 | That it stands in a block of its own. Its words: `Q`, the level `R` from 1 to 10 (with `Q3` that of the smoothing), `F` with `Q1`, the axes with 0, and `P1` with `Q0` on the Series 15i. |
+
+### Fanuc and Mazak mills: limits of the cycle words, 2026-12-28 (8)
+
+Files `fanuc.json` and `mazak.json`. As on the lathe above, the hover text and Edit Cycle took 0 for words the control refuses at 0 (roadmap 5h-19); these now start at 0.0001 of the value the machine reads. `G34`, `G74`, `G76`, `G84`, `G84.2`, `G84.3`, `G87` and `G88` are marked for review with this change; the other codes have rows of their own on this page.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G34` | Thread cutting with a variable lead | B-64694EN p.108; B-63604EN-01 p.77-78, p.81; Mazak H749PB0026E p.114, p.132 | The lead `F` must be above 0; the leads begin at 0.0001 mm. The Fanuc lathes, Haas and Mazak milling take the entry over. |
+| [ ] | `G73`, `G74`, `G76`, `G81` to `G89`, `G84.2`, `G84.3` | Drilling, tapping and boring | B-64694EN p.1607, p.1608 | The feed must be above 0 (PS0011), and the peck `Q` of `G73` and `G83` (PS0045). A dwell, a repeat count and the peck of a tap may be 0. **Open question:** no page says what `Q0` does in `G76` and `G87`, so it is still taken. |
+| [ ] | `G71.1`, `G72.1`, `G73`, `G83` (Mazak) | Chamfer milling and peck drilling | H740PB6043G p.233-235, p.243; H749PB0026E p.256-258, p.266 | `Q` must be above 0 (alarms 809 and 861). No page was found for a feed of 0, so it is as before. |
 
 ### Okuma: added on 2026-12-28 (17)
 

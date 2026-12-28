@@ -766,7 +766,7 @@
         {
           "address": "F",
           "label": "Lead at the start point",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feedPerRev"
         },
@@ -776,6 +776,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "motion": "feed"
       }
@@ -1601,7 +1602,7 @@
         {
           "address": "Q",
           "label": "Peck depth; left out or 0 stops with an alarm",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "length"
@@ -2009,7 +2010,7 @@
         {
           "address": "Q",
           "label": "Peck depth; left out or 0 stops with an alarm",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "length"
@@ -3995,7 +3996,7 @@
         {
           "address": "Q",
           "label": "Radius of the circle; left out or 0 stops with an alarm",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "length"
@@ -4067,7 +4068,7 @@
         {
           "address": "Q",
           "label": "Radius of the circle; left out or 0 stops with an alarm",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "length"

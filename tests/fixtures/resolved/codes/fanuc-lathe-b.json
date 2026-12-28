@@ -1045,7 +1045,7 @@
         {
           "address": "F",
           "label": "Lead at the start point",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feedPerRev"
         },
@@ -1055,6 +1055,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "motion": "feed"
       }
@@ -3803,7 +3804,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -3895,7 +3896,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -3977,7 +3978,7 @@
           "id": "q",
           "label": "Peck depth",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "Q",
           "required": true,
           "type": "number"
@@ -3988,7 +3989,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4070,7 +4071,7 @@
           "id": "q",
           "label": "Peck depth",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "Q",
           "required": true,
           "type": "number"
@@ -4081,7 +4082,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4112,7 +4113,7 @@
           "id": "pitch",
           "label": "Thread pitch (program units)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4208,7 +4209,7 @@
           "id": "pitch",
           "label": "Thread pitch (program units)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4357,7 +4358,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4459,7 +4460,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4540,7 +4541,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4631,7 +4632,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }

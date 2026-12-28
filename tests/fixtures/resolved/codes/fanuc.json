@@ -1018,7 +1018,7 @@
         {
           "address": "F",
           "label": "Lead at the start point",
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "unit": "feedPerRev"
         },
@@ -1028,6 +1028,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "motion": "feed"
       }
@@ -2020,7 +2021,7 @@
           "address": "Q",
           "expandRole": "peck",
           "label": "Peck depth",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "length"
@@ -2029,7 +2030,7 @@
           "address": "F",
           "expandRole": "feed",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2080,7 +2081,7 @@
         {
           "address": "F",
           "label": "Feed from the thread pitch",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2102,6 +2103,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       },
@@ -2146,7 +2148,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2168,6 +2170,7 @@
         }
       ],
       "pitchFeedAmbiguous": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
@@ -2241,7 +2244,7 @@
           "address": "F",
           "expandRole": "feed",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2331,7 +2334,7 @@
           "address": "F",
           "expandRole": "feed",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2413,7 +2416,7 @@
           "address": "Q",
           "expandRole": "peck",
           "label": "Peck depth",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "length"
@@ -2422,7 +2425,7 @@
           "address": "F",
           "expandRole": "feed",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2473,7 +2476,7 @@
         {
           "address": "F",
           "label": "Feed from the thread pitch",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2502,6 +2505,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       },
@@ -2539,7 +2543,7 @@
         {
           "address": "F",
           "label": "Feed from the thread pitch",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2561,6 +2565,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       },
@@ -2598,7 +2603,7 @@
         {
           "address": "F",
           "label": "Feed from the thread pitch",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2620,6 +2625,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "cycle": "start"
       },
@@ -2688,7 +2694,7 @@
           "address": "F",
           "expandRole": "feed",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2772,7 +2778,7 @@
           "address": "F",
           "expandRole": "feed",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2830,7 +2836,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2851,6 +2857,7 @@
           "unit": "count"
         }
       ],
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
@@ -2894,7 +2901,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2908,6 +2915,7 @@
           "unit": "count"
         }
       ],
+      "review": "pending",
       "sets": {
         "cycle": "start"
       }
@@ -2987,7 +2995,7 @@
           "address": "F",
           "expandRole": "feed",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -3852,7 +3860,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -3944,7 +3952,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4026,7 +4034,7 @@
           "id": "q",
           "label": "Peck depth",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "Q",
           "required": true,
           "type": "number"
@@ -4037,7 +4045,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4119,7 +4127,7 @@
           "id": "q",
           "label": "Peck depth",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "Q",
           "required": true,
           "type": "number"
@@ -4130,7 +4138,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4161,7 +4169,7 @@
           "id": "pitch",
           "label": "Thread pitch (program units)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4257,7 +4265,7 @@
           "id": "pitch",
           "label": "Thread pitch (program units)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4406,7 +4414,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4508,7 +4516,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4589,7 +4597,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4680,7 +4688,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }

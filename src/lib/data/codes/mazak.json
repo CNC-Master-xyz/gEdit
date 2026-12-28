@@ -1699,7 +1699,7 @@
           "label": "Radius of the circle; left out or 0 stops with an alarm",
           "unit": "length",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "position": "none"
         },
         {
@@ -1771,7 +1771,7 @@
           "label": "Radius of the circle; left out or 0 stops with an alarm",
           "unit": "length",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "position": "none"
         },
         {
@@ -1843,7 +1843,7 @@
           "label": "Peck depth; left out or 0 stops with an alarm",
           "unit": "length",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "position": "none"
         },
         {
@@ -2941,7 +2941,7 @@
           "label": "Peck depth; left out or 0 stops with an alarm",
           "unit": "length",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "position": "none"
         },
         {

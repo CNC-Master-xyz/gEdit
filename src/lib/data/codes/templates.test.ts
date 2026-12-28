@@ -640,6 +640,24 @@ describe('P3b fix NC: the content', () => {
     }
   });
 
+  it('5h-19: the Fanuc drilling templates take no peck, pitch or feed of 0, and a dwell of 0 stays', () => {
+    // PS0045 and PS0011 (B-64694EN p. 1607, 1608).
+    const fields: Record<string, string[]> = {
+      drill: ['f'], 'drill-dwell': ['f'], 'peck-drill': ['q', 'f'], 'chip-break-drill': ['q', 'f'], tapping: ['pitch'], 'tapping-left': ['pitch'],
+      boring: ['f'], 'fine-boring': ['f'], 'boring-spindle-stop': ['f'], 'boring-dwell': ['f'],
+    };
+    for (const [id, ids] of Object.entries(fields)) {
+      const t = templateOf('fanuc', id);
+      for (const field of ids) expect(validateTemplateValues(t, { ...defaults(t), [field]: '0' })[field]?.key, `${id} ${field}`).toBe('templates.value.belowMin');
+      // A small value in inch passes.
+      for (const field of ids) expect(validateTemplateValues(t, { ...defaults(t), [field]: '0.002' }), `${id} ${field}`).toEqual({});
+    }
+    for (const id of ['drill-dwell', 'fine-boring', 'boring-dwell']) {
+      const t = templateOf('fanuc', id);
+      expect(validateTemplateValues(t, { ...defaults(t), p: '0' }), id).toEqual({});
+    }
+  });
+
   it('control help R17: every rigid tapping template says that G80 clears the speed', () => {
     for (const db of ['fanuc', 'fanuc-lathe', 'fanuc-lathe-b']) {
       const tapping = ownTemplates(db).filter((t) => t.body.includes('M29'));
