@@ -789,7 +789,10 @@
         "blockStartWords": {
           "title": "Words a block may begin with",
           "description": "Words of two letters or more that a block may begin with besides the keywords, for example FL or TRANS. When the list is there, a block that begins with other letters is not read: an S500 behind them may be part of a name, so no command takes it for a speed. Without the list gEdit reads the words of every block.",
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "maxItems": 200,
           "uniqueItems": true,
           "items": {
@@ -1313,10 +1316,10 @@
         "language": {
           "title": "Language at the start",
           "description": "The language the control reads a program in from its first line: \"iso\" its ISO dialect (Fanuc-style code), \"native\" its own. Left out: its own. Only for a control with codes that switch between the two (Sinumerik G290 and G291).",
-          "type": "string",
           "enum": [
             "iso",
-            "native"
+            "native",
+            null
           ]
         }
       },
