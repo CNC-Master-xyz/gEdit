@@ -66,6 +66,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 - **"Pick Fanuc and run it again"** is no longer said for a program that holds `G290` or `G291`: neither dialect reads all of such a program. The message says that instead.
 - **Insert File and Append File, a program end that a condition decides about:** a `RET` or `M30` between `IF` and `ENDIF`, or in a `WHILE` or `FOR` loop, counted as the end of the program, so the status bar said that the lines inserted below it do not run. It counts now only for the lines right behind it in the same branch. Where gEdit cannot tell (a block with a skip mark, an `ENDIF` without its `IF`), the status bar says that the program may end there.
 - **Completion, cycles written in two blocks** (Fanuc lathe `G71`, `G72`, `G73`, `G76`): accepting `G71` for the first block also wrote the `P` and `Q` of the second one, so the first block became a second one. It now writes only the words of the block you are writing: those of the second block when the first one stands right above. The note beside the list names the words the other block needs.
+- **Machines, names of extra axes** (Sinumerik): an axis could be named like a word of the control's language that takes a value, such as `AP`, `RP`, `TURN`, `POS` or `POSA`, and `AP=45` was then read as a move of that axis. Such a name is now refused, as the control refuses it. A machine that has one already is not used until the axis is renamed or taken out; the Machines page says why.
 
 These problems were in the built-in commands of v1.2.0:
 

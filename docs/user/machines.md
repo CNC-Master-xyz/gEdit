@@ -844,7 +844,9 @@ colour of such a word in the editor does not change: the colouring belongs to th
 not to the machine.
 
 A name may not be a word the dialect already reads: an axis, centre, feed or tool address, a
-keyword such as `TRANS` or `MCALL`, or a code. The form says what the word already is.
+keyword such as `TRANS` or `MCALL`, a code, or a word of the Sinumerik language that takes a value,
+such as `AP`, `RP`, `TURN`, `POS` or `POSA`. The control refuses such an axis name too. The form says
+what the word already is.
 The scripts that move a program treat an extra axis like the axes they do not move (a Fanuc
 mill's `U`, `V` or `W`): **Translate, Rotate and Mirror leave its words as written.** Translate
 says so in an information row that names the words it left, so that a user whose `AA` runs along
