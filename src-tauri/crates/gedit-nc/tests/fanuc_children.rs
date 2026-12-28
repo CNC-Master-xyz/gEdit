@@ -1271,7 +1271,7 @@ fn the_turning_cycles_of_mazak_series_m_are_listed_and_never_changed() {
                 &[("angle", Json::Int(90))]
             };
             let answer = mazak.run(command, params, &program, None);
-            // Rotate and Mirror stop at the C word of a cycle first, and do not work in G18.
+            // Rotate and Mirror stop at another fault of the block first: its C word, or no known Y.
             assert_eq!(answer.text(), answer.before, "{command}: {cycle}");
             let found = answer.findings();
             let why = if seen == "multi-pass" {
@@ -1281,7 +1281,7 @@ fn the_turning_cycles_of_mazak_series_m_are_listed_and_never_changed() {
             };
             assert!(
                 found.contains(&why.to_string())
-                    || command != "translate" && found.contains(&"3 rotary-word".to_string()),
+                    || command != "translate" && found.iter().any(|f| f.starts_with("3 ")),
                 "{command}: {cycle}: {found:?}"
             );
         }
