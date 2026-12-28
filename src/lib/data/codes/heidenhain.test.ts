@@ -447,6 +447,12 @@ describe('5h-06: the cycles added from the manuals', () => {
     // them, though 270 names the side of the contour and 239 moves axes. 238: the machine builder's
     // program. 800, 801, 892: they set the turning up. 30, 230, 231: of the iTNC 530, not entered yet.
     for (const n of [30, 230, 231, 238, 239, 270, 800, 801, 892]) expect(raw(`CYCL DEF ${n}`), `${n}`).toBeUndefined();
-    expect(RAW.filter((e) => e.code.startsWith('TCH PROBE ')).map((e) => e.code)).toEqual([]);
+  });
+
+  it('the probing cycles have no entry, whatever their number (5h-34)', () => {
+    // With one the blocks behind lose the warning about an unknown code, and no mark says "the datum
+    // or the rotation comes from a measurement". The answers are held in the crate, undescribed_cycles.rs.
+    expect(RAW.filter((e) => /^TCH\b/.test(e.code)).map((e) => e.code)).toEqual([]);
+    expect(entry('TCH PROBE')).toBeUndefined();
   });
 });
