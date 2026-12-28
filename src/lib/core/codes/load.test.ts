@@ -16,6 +16,7 @@ import { validateProfile } from '$lib/core/profiles/validate';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { t } from '$lib/i18n';
 import { editorText, listFixtures, openFixture } from '../../../../tests/unit/helpers/fixtures';
+import { viewOf } from '../../../../tests/unit/helpers/inspectView';
 import { CodeDbError, emptyCodeDb, loadCodeDb, type CodeDbProblem } from './load';
 import { resolveCodeDbs } from './resolve';
 import { unionCodeDb, variantDialects } from '$lib/monaco/languages';
@@ -1423,6 +1424,25 @@ describe('P4b follow-ups (v1.2.0)', () => {
     });
     expect(db.codes.map((e) => e.blockFeed ?? null)).toEqual([true, null, null, null]);
     expect(problems.map((p) => p.path)).toEqual(['codes[2].blockFeed']);
+  });
+
+  it('5b-06: reads argumentsBehind of a modal code whose words are data only, and the shipped ones are G66.1', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G66.1', label: 'Macro', modal: true, wordsAreData: true, argumentsBehind: true },
+        { code: 'G65', label: 'Macro', wordsAreData: true, argumentsBehind: true },
+        { code: 'G1', label: 'Line', modal: true, argumentsBehind: true },
+        { code: 'G66', label: 'Macro', modal: true, wordsAreData: true, argumentsBehind: 'yes' },
+      ],
+    });
+    expect(db.codes.map((e) => e.argumentsBehind ?? null)).toEqual([true, null, null, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].argumentsBehind', 'codes[2].argumentsBehind', 'codes[3].argumentsBehind']);
+    for (const id of ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'mazak-t', 'brother', 'okuma-osp']) {
+      const want = ['brother', 'okuma-osp'].includes(id) ? [] : ['G66.1'];
+      expect(viewOf(id).db.codes.filter((e) => e.argumentsBehind).map((e) => e.code), id).toEqual(want);
+    }
   });
 
   it('5b-15, 5d-51: reads unitsFor beside units only, and namesMainSpindle true', () => {

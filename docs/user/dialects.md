@@ -1063,7 +1063,7 @@ matters for Mirror, which turns the path about that zero.
   file with two turrets, one tap or thread keeps every speed in the other turret's part.
 - **A `G31` without `F`** runs at the feed per minute in force above it, so Scale Feed Rates changes its
   speed together with that feed.
-- **The tool list** leaves out the `T` and `S` that `G112` sends to the other turret, the `S` and `F`
+- **The tool list** leaves out the `T` and `S` that `G112` sends to the other turret, the `S`, `F` and `T`
   of a macro call and the program number in `M998 S…`. It names each of these lines below the table.
   Look there for a tool that only a `G112` calls.
 - **The feed mode at power-on** is a parameter (`F93`). gEdit assumes `G99`, feed per revolution, so
@@ -1423,17 +1423,22 @@ map, `F7`, the tool list, Check Program and the time estimate:
 | `TS=010005` | a call of tool 5, which is in the turret already |
 | `TDG=`, `TG=`, `TSG=` | a call of a tool **group**. The control chooses the tool, so the program map shows the word as written and the tool list warns that it cannot name the tool |
 | `MT=0501`, and `TG=` or `TDG=` beside `MT=1` | only prepares the next tool; no call |
-| `M06`, `M321`, `M421` alone, `MTM=`, `MTS=`, `MG=`, `MGS=`, `TC=1`, `TDS=`, `OF=`, `TD=0` | no call |
+| `TD=0` | gives the mounted tool back. What stands behind it, up to the next call, is in no tool's row, and the tool list says so |
+| `M06`, `M321`, `M421` alone, `MTM=`, `MTS=`, `MG=`, `MGS=`, `TC=1`, `TDS=`, `OF=` | no call |
 
 A blank beside the `=` changes nothing: `TD= 010005` and `TL = 050607` are the same calls. A
 value with a decimal point (`TD=12.5`) is a variable of your program and calls no tool.
 
-Five things to know:
+Six things to know:
 
 - **`TL=` has six digits on both kinds of machine**, so gEdit cannot see from the program how
   they are split. Without a machine it reads two digits each, as for a `T` word:
   `TL=012112` is then tool 21, not tool 12. If your machine has 200 or more offsets, choose
   *Three-digit offsets* in its [*Tool word* setting](machines.md#okuma-the-unit-system-scales-every-number).
+  The tool list says once, at the first `TL=`, that it assumed two digits; with the setting on the
+  machine it says nothing.
+- **Two of these words in one block** (`TL=050607 TDG=010012`): no manual says which one the control
+  takes. gEdit takes the first number, and the tool list says so.
 - **A number gEdit cannot split or read** (`TL=12012` with two-digit offsets, `TL=V5`) is a call
   of an unknown tool: the tool list warns, and no other tool gets its feeds and speeds. **Tool 0
   is no call and gets no warning**, as for a `T` word. With *Three-digit offsets* that is also a

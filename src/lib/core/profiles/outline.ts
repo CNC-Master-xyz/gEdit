@@ -48,6 +48,7 @@ import { maskComments } from '$lib/core/nc/mask';
 import { commentStepOf, hasBlockComments, tokenizeLine } from '$lib/core/nc/tokenizer';
 import { namesNoTool, nextTool, type NextTool } from '$lib/core/nc/nextTool';
 import { unreadTool } from '$lib/core/nc/unreadTool';
+import type { MacroLine, MacroLines } from '$lib/core/codes/macroCalls';
 import type { CompiledProfile, OutlineKind } from './types';
 
 /** One row of the program map. Lines are 1-based, like Monaco's. */
@@ -110,6 +111,8 @@ interface LineMark {
   unload: boolean;
   /** Comment or heading text of this line, usable as a tool description. */
   description: string | null;
+  /** What the line does to the macro calls (`G65`, `G66.1`, `G67`); a `T` among their words is a variable. */
+  macro: MacroLine | null;
 }
 
 /** The per-profile settings the two passes read, derived once. */
@@ -298,10 +301,12 @@ function parameterOfBlockAbove(line: string, cp: CompiledProfile): boolean {
  * Classifies one line on its own. This is the only function that touches the text, and it
  * never looks at another line, which is what makes `applyChange` a splice.
  */
-function classify(line: string, cp: CompiledProfile, spec: OutlineSpec): LineMark | null {
+function classify(line: string, cp: CompiledProfile, spec: OutlineSpec, macros: MacroLines | null): LineMark | null {
   if (isBlank(line)) return null;
 
   const masked = spec.needsMask ? maskComments(line, cp) : line;
+  const macro = macros?.read(masked) ?? null;
+  const toMacro = macro !== null && macro !== 'ends';
 
   let kind: OutlineKind | null = null;
   let text = '';
@@ -326,16 +331,17 @@ function classify(line: string, cp: CompiledProfile, spec: OutlineSpec): LineMar
   // first build of the map past two seconds, and the chunk that was still running made
   // the first tab switch away from that program miss its 100 ms (`m1-perf-open`).
   // A tool number that is a variable: the tool rules read the line as they read a number.
-  const unreadFound = unreadTool(masked, cp, () => tokenizeLine(line, cp).tokens);
+  const unreadFound = toMacro ? null : unreadTool(masked, cp, () => tokenizeLine(line, cp).tokens);
   const subject = unreadFound?.probe ?? masked;
-  const triggered = cp.re.toolTrigger.test(subject);
+  // The words of a macro call are variables of the macro (`G65 P9010 T5`: #20).
+  const triggered = !toMacro && cp.re.toolTrigger.test(subject);
   const ignoredTrigger = triggered && (cp.re.toolIgnore?.test(subject) ?? false);
   // D3-4c `last-before`: the ignore rule only marks the line's `T` as an unload (`M6 T0`
   // loads the tool selected before it and preselects the unload).
   const isTool = triggered && (!ignoredTrigger || spec.toolFromBefore);
   let tool: string | null = null;
   let axis = false;
-  if (isTool || spec.toolFromLast) {
+  if (isTool || (spec.toolFromLast && !toMacro)) {
     const match = cp.re.tool.exec(subject);
     if (match !== null) {
       const group = match.groups?.tool;
@@ -362,12 +368,12 @@ function classify(line: string, cp: CompiledProfile, spec: OutlineSpec): LineMar
     description = null;
   }
 
-  if (kind === null && !isTool && tool === null && unread === null && description === null) return null;
+  if (kind === null && !isTool && tool === null && unread === null && description === null && macro === null) return null;
   // A tool change with neither a tool number nor a comment still needs a label, so the
   // line itself is kept as the last fallback (`M6` on its own after no `T` at all).
   if (isTool && kind === null && text === '') text = line.trim();
   const next = isTool ? nextTool(masked, cp) : null;
-  return { kind, text, isTool, tool, unread, perhaps, next, axis, unload: tool !== null && (triggered ? ignoredTrigger : (cp.re.toolIgnore?.test(masked) ?? false)), description };
+  return { kind, text, isTool, tool, unread, perhaps, next, axis, unload: tool !== null && (triggered ? ignoredTrigger : (cp.re.toolIgnore?.test(masked) ?? false)), description, macro };
 }
 
 /**
@@ -477,6 +483,7 @@ function ownDescription(description: string, number: string | null): string | nu
 export class OutlineIndex {
   private readonly cp: CompiledProfile;
   private readonly spec: OutlineSpec;
+  private readonly macros: MacroLines | null;
   /** One entry per line, `marks[i]` for line `i + 1`; null when the line says nothing. */
   private marks: (LineMark | null)[] = [];
   /**
@@ -491,8 +498,10 @@ export class OutlineIndex {
   /** An aggregation that `aggregateSome` has started and not finished (T136), or null. */
   private agg: Aggregation | null = null;
 
-  constructor(cp: CompiledProfile) {
+  /** `macros`: the macro calls of the document's code database (`macroLinesOf`); null reads every `T` as a tool word. */
+  constructor(cp: CompiledProfile, macros: MacroLines | null = null) {
     this.cp = cp;
+    this.macros = macros;
     this.spec = specOf(cp);
     if (hasBlockComments(cp)) this.own = { marks: [], steps: [] };
   }
@@ -500,7 +509,7 @@ export class OutlineIndex {
   /** Rebuilds the whole index from `lines` (1-based when read back). */
   reset(lines: string[]): void {
     const marks: (LineMark | null)[] = new Array<LineMark | null>(lines.length);
-    for (let i = 0; i < lines.length; i++) marks[i] = classify(lines[i], this.cp, this.spec);
+    for (let i = 0; i < lines.length; i++) marks[i] = classify(lines[i], this.cp, this.spec, this.macros);
     this.marks = marks;
     if (this.own !== null) {
       this.marks = [];
@@ -521,7 +530,7 @@ export class OutlineIndex {
       const { marks, steps } = this.own;
       const at = Math.max(1, Math.min(startLine, marks.length + 1)) - 1;
       const to = Math.max(at, Math.min(endLineOld, marks.length));
-      const fresh = newLines.map((line) => classify(line, this.cp, this.spec));
+      const fresh = newLines.map((line) => classify(line, this.cp, this.spec, this.macros));
       const freshSteps = newLines.map((line) => commentStepOf(line, this.cp));
       if (fresh.length <= MAX_SPREAD && freshSteps.every((step) => step === null) && steps.slice(at, to).every((step) => step === null)) {
         // No comment begins or ends here: only these lines change, as in every other dialect.
@@ -549,13 +558,13 @@ export class OutlineIndex {
     const removed = end - start;
 
     if (removed === newLines.length) {
-      for (let i = 0; i < newLines.length; i++) this.marks[start + i] = classify(newLines[i], this.cp, this.spec);
+      for (let i = 0; i < newLines.length; i++) this.marks[start + i] = classify(newLines[i], this.cp, this.spec, this.macros);
       this.invalidate(start);
       return;
     }
 
     const fresh: (LineMark | null)[] = new Array<LineMark | null>(newLines.length);
-    for (let i = 0; i < newLines.length; i++) fresh[i] = classify(newLines[i], this.cp, this.spec);
+    for (let i = 0; i < newLines.length; i++) fresh[i] = classify(newLines[i], this.cp, this.spec, this.macros);
     if (fresh.length <= MAX_SPREAD) {
       this.marks.splice(start, removed, ...fresh);
     } else {
@@ -735,6 +744,7 @@ export class OutlineIndex {
     let lastTool = walk.lastTool;
     let lastUnread = walk.lastUnread;
     let lastUnload = walk.lastUnload;
+    const calls = walk.calls;
 
     const closeSection = (before: number): void => {
       if (section !== null) section.endLine = before - 1;
@@ -756,6 +766,13 @@ export class OutlineIndex {
       said++;
       const line = i + 1;
 
+      // Between `G66.1` and `G67` every word is an argument too, so no line there names a tool.
+      if (mark.kind === 'program') calls.length = 0;
+      if (mark.macro === 'ends') calls.pop();
+      const argument = calls.includes('opens');
+      if (mark.macro === 'opens' || mark.macro === 'nests') calls.push(mark.macro);
+      if (argument && mark.kind === null) continue;
+
       // The tool in the spindle before this line, for `isSpeedOnlyCall` — a Klartext
       // `TOOL CALL` that repeats it without an axis is a speed change, not a new call.
       const previousTool = lastTool;
@@ -763,7 +780,7 @@ export class OutlineIndex {
       const previousUnload = lastUnload;
       // `G180 T0202` with tool 2 in use: the same tool, whatever the word is.
       if (mark.perhaps !== null && previousTool !== null && sameTool(mark.perhaps, previousTool, spec)) continue;
-      if (mark.tool !== null || mark.unread !== null) {
+      if (!argument && (mark.tool !== null || mark.unread !== null)) {
         lastTool = mark.tool;
         lastUnread = mark.unread;
         lastUnload = mark.unload;
@@ -774,7 +791,7 @@ export class OutlineIndex {
       const loaded = lastTool;
       const loadedUnread = lastUnread;
       const loadedUnload = lastUnload;
-      if (mark.next !== null) {
+      if (!argument && mark.next !== null) {
         const read = mark.next.station !== '';
         lastTool = read ? mark.next.station : null;
         lastUnread = read ? null : mark.next.written;
@@ -795,7 +812,7 @@ export class OutlineIndex {
       // line writes itself (that one is the next tool).
       const named = mark.tool !== null || mark.unread !== null;
       const unloads = spec.toolFromBefore ? previousTool !== null && previousUnload : !named && spec.toolFromLast && loadedUnload;
-      if (mark.isTool && !unloads && !isSpeedOnlyCall(mark, previousTool, spec)) {
+      if (mark.isTool && !argument && !unloads && !isSpeedOnlyCall(mark, previousTool, spec)) {
         closeSegment(line);
         const tool = spec.toolFromBefore ? previousTool : named ? mark.tool : spec.toolFromLast ? loaded : null;
         // A tool whose number is a variable: the row shows the word, and names no tool.
@@ -872,12 +889,14 @@ interface Aggregation {
   lastUnread: string | null;
   /** That `T` word unloads the spindle (`T0`, `LineMark.unload`). */
   lastUnload: boolean;
+  /** The modal macro calls in force (`G66`, `G66.1`), the last one written last. */
+  calls: MacroLine[];
   /** Tool number → text of the header tool list, filled as the walk passes it. */
   fromList: Map<string, string>;
 }
 
 function newAggregation(): Aggregation {
-  return { at: 0, items: [], tools: [], segment: null, program: null, section: null, lastTool: null, lastUnread: null, lastUnload: false, fromList: new Map() };
+  return { at: 0, items: [], tools: [], segment: null, program: null, section: null, lastTool: null, lastUnread: null, lastUnload: false, calls: [], fromList: new Map() };
 }
 
 /**
@@ -899,7 +918,7 @@ function readingOf(cp: CompiledProfile): string {
 }
 
 /**
- * True when an index built with `a` is the index `b` would build (T136): a machine switch that
+ * True when an index built with `a` is the index `b` would build with the same macro calls (T136): a machine switch that
  * only changes what the modal state starts from, or a reload that made an equal profile,
  * leaves the program map as it is and needs no new first build.
  */

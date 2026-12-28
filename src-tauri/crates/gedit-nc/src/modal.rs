@@ -820,6 +820,36 @@ pub fn next_tool(masked: &[char], cp: &CompiledProfile) -> Option<(String, Strin
     Some((if read { station } else { String::new() }, written))
 }
 
+/// The word that takes the tool away on a line without a tool change (`toolCall.putsAway`:
+/// Okuma `TD=0 M423`).
+pub fn puts_away(masked: &[char], cp: &CompiledProfile) -> Option<String> {
+    let pattern = cp.patterns.tool_puts_away.as_ref()?;
+    let found = pattern.search(masked)?;
+    let (start, end) = pattern
+        .group_index("word")
+        .and_then(|group| found.group(group))
+        .unwrap_or((found.start(), found.end()));
+    let word: String = masked[start..end].iter().collect();
+    Some(strip(&word).to_string())
+}
+
+/// The words with letters behind the tool address that call a tool on this line (Okuma
+/// `TL=050607 TDG=010012`), as written; a plain `T` word is none.
+pub fn named_tool_words(tokens: &[Token], masked: &[char], cp: &CompiledProfile) -> Vec<String> {
+    let address = upper(cp.profile.get("addresses").get("tool").as_str().unwrap_or(""));
+    if address.is_empty() {
+        return Vec::new();
+    }
+    let words: Vec<&Token> = tokens
+        .iter()
+        .filter(|token| token.kind != Kind::Whitespace)
+        .collect();
+    named_calls(&words, masked, cp, &address)
+        .into_iter()
+        .map(|at| strip(&words[at].text).to_string())
+        .collect()
+}
+
 /// A station of zeros only: `T0`, no tool.
 pub fn names_no_tool(station: &str) -> bool {
     !station.is_empty() && station.chars().all(|c| c == '0')
@@ -1310,6 +1340,9 @@ pub struct ModalInterpreter<'a> {
     has_start_frames: bool,
     /// The database has a code whose `S` and `F` are for something else (`ratesFor`).
     has_rates_for: bool,
+    /// The database has a code whose arguments go on in the blocks behind it
+    /// (`argumentsBehind`).
+    has_arguments_behind: bool,
     /// The letters that write a position: the axes without the incremental ones (`U`, `W`).
     position_letters: HashSet<String>,
     has_empty_closes: bool,
@@ -1353,6 +1386,9 @@ pub struct ModalInterpreter<'a> {
     /// The programs the control runs after every move, the last one called last: Okuma `MODIN`
     /// (`sets.callAfterMoves`), Sinumerik `MCALL` with a program behind it. Not in the state.
     modal_programs: Vec<String>,
+    /// The modal macro calls in force, the last one written last, by the place of their entry;
+    /// followed only where the database has `argumentsBehind`. Not in the state.
+    macro_calls: Vec<usize>,
     /// `machineValue` (Okuma `G15 H0`): the code that selected the machine coordinate system,
     /// while it is in force. Not in the state.
     machine_system: Option<CodeAt>,
@@ -1414,6 +1450,11 @@ pub struct ModalInterpreter<'a> {
     block_upper_limit: bool,
     block_lower_limit: bool,
     block_owner: Option<usize>,
+    /// The macro call of an earlier block whose arguments the words of this block are, by the
+    /// place of its entry (`argumentsBehind`).
+    block_arguments: Option<usize>,
+    /// The words of the block are the arguments of a macro.
+    block_macro: bool,
     /// The block started the modal cycle in force.
     block_started: bool,
 }
@@ -1533,6 +1574,7 @@ impl<'a> ModalInterpreter<'a> {
             has_axis_frames: codes.iter().any(|entry| entry.get("frameByAxis").is_true()),
             has_start_frames: codes.iter().any(from_start),
             has_rates_for: codes.iter().any(|entry| rates_for(entry).is_some()),
+            has_arguments_behind: entries.iter().any(|entry| entry.arguments_behind),
             position_letters: position_letters(addresses),
             has_empty_closes: codes.iter().any(|entry| empty_closes_of(entry).is_some()),
             has_block_feed: codes.iter().any(|entry| entry.get("blockFeed").is_true()),
@@ -1573,6 +1615,7 @@ impl<'a> ModalInterpreter<'a> {
             modal_call: None,
             mcall: None,
             modal_programs: Vec::new(),
+            macro_calls: Vec::new(),
             machine_system: None,
             machine_spans: Vec::new(),
             unknown_system: None,
@@ -1621,6 +1664,8 @@ impl<'a> ModalInterpreter<'a> {
             block_upper_limit: false,
             block_lower_limit: false,
             block_owner: None,
+            block_arguments: None,
+            block_macro: false,
             block_started: false,
         };
         interp.has_machine_values = interp
@@ -1678,6 +1723,7 @@ impl<'a> ModalInterpreter<'a> {
         self.modal_call = None;
         self.mcall = None;
         self.modal_programs.clear();
+        self.macro_calls.clear();
         self.block_modal_next = false;
         self.frames.clear();
         self.position_written = false;
@@ -1802,7 +1848,7 @@ impl<'a> ModalInterpreter<'a> {
             _ => false,
         });
         let same_block = self.continued || continued;
-        let (codes, ends_continued) = self.block_codes(tokens);
+        let (mut codes, ends_continued) = self.block_codes(tokens);
         self.continued = ends_continued;
         if !same_block {
             if let Some((feed, word)) = self.feed_back.take() {
@@ -1818,6 +1864,9 @@ impl<'a> ModalInterpreter<'a> {
                 }
             }
             self.clear_block();
+        }
+        if self.has_arguments_behind {
+            self.follow_macro_calls(tokens, &mut codes);
         }
 
         // Two passes, because a block is not a sentence: every code of the block is applied
@@ -1878,16 +1927,70 @@ impl<'a> ModalInterpreter<'a> {
                 self.owned.clear();
             }
         }
-        let elsewhere = self.has_rates_for
-            && codes
-                .iter()
-                .any(|(_, place)| rates_for(&self.codes[*place]).is_some());
+        let mut elsewhere = self.block_arguments.is_some();
+        self.block_macro |= elsewhere;
+        if self.has_rates_for {
+            for (_, place) in &codes {
+                let rates = rates_for(&self.codes[*place]);
+                elsewhere |= rates.is_some();
+                self.block_macro |= rates == Some("macro");
+            }
+        }
         if !elsewhere {
             self.apply_words(tokens, line);
         }
-        if !masked.is_empty() {
+        // The `T` of a macro call is a variable of the macro (`G65 P9010 T5`: #20).
+        if !masked.is_empty() && !self.block_macro {
             self.apply_tool(tokens, masked, line);
         }
+    }
+
+    /// `argumentsBehind`: between Fanuc `G66.1` and `G67` every block is read as if `G65` with
+    /// the same program stood in front of it. Its words are arguments and are not executed; only
+    /// its modal G codes stay in force for the blocks behind it (B-64694EN, p. 486-487; Mazak
+    /// H740PB6043G, p. 284). The calls nest, and each `G67` ends the last one.
+    fn follow_macro_calls(&mut self, tokens: &[Token], codes: &mut Vec<(String, usize)>) {
+        let first = tokens.iter().find(|token| token.kind != Kind::Whitespace);
+        if first.is_some_and(|token| token.kind == Kind::ProgramMarker) {
+            self.macro_calls.clear();
+        }
+        let marked = |place: &&usize| self.entries[**place].arguments_behind;
+        self.block_arguments = self.macro_calls.iter().rev().find(marked).copied();
+        for (_, place) in codes.iter() {
+            let entry = self.entries[*place];
+            if entry.modal_data() {
+                self.macro_calls.push(*place);
+                continue;
+            }
+            let group = |place: usize| self.facts[place].group.as_deref();
+            let last = self.macro_calls.last();
+            if entry.modal && last.is_some_and(|last| group(*last) == group(*place)) {
+                self.macro_calls.pop();
+                self.block_arguments = None;
+            }
+        }
+        if self.block_arguments.is_some() {
+            codes.retain(|(code, place)| code.starts_with(['G', 'g']) && self.entries[*place].modal);
+        }
+    }
+
+    /// The entry of the macro call of an earlier block whose arguments `tokens` are, a line of
+    /// the block just applied (Fanuc `G66.1`), or `None`. A block that writes no word calls
+    /// nothing.
+    pub fn arguments_of(&self, tokens: &[Token]) -> Option<&'a Json> {
+        let place = self.arguments_place(tokens)?;
+        Some(&self.codes[place])
+    }
+
+    fn arguments_place(&self, tokens: &[Token]) -> Option<usize> {
+        let words = || tokens.iter().any(|token| token.kind == Kind::Word);
+        self.block_arguments.filter(|_| words())
+    }
+
+    /// The words of the block just applied are the arguments of a macro, on its own code
+    /// (`G65`) or on one of an earlier block (`G66.1`): no speed, no feed and no tool.
+    pub fn words_to_macro(&self) -> bool {
+        self.block_macro
     }
 
     /// Forgets what the block just applied said about itself (the §7.4 `block` flags).
@@ -1900,6 +2003,8 @@ impl<'a> ModalInterpreter<'a> {
         self.block_upper_limit = false;
         self.block_lower_limit = false;
         self.block_owner = None;
+        self.block_arguments = None;
+        self.block_macro = false;
         self.block_system = None;
         self.system_waits = None;
         self.block_started = false;
@@ -3102,6 +3207,12 @@ impl<'a> ModalInterpreter<'a> {
             self.last_tool_unload = self.tool_from_before && ignored;
         }
         if !is_tool {
+            // Okuma `TD=0 M423` gives the mounted tool back.
+            if puts_away(&chars, cp).is_some() {
+                self.tool = None;
+                self.last_tool = None;
+                self.last_tool_unload = false;
+            }
             return;
         }
         if self.tool_from_before {
@@ -3855,6 +3966,8 @@ impl<'a> FeedModeTracker<'a> {
     /// block owns is no code of its own.
     fn written_of(&self, tokens: &[Token]) -> Vec<(usize, Kind)> {
         let mut out = Vec::new();
+        // The control reads the block as if the call of the macro stood in front of it.
+        out.extend(self.interp.arguments_place(tokens).map(|place| (place, Kind::Word)));
         for (i, token) in tokens.iter().enumerate() {
             let place = match token.kind {
                 Kind::Word => {

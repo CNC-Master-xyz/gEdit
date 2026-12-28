@@ -690,6 +690,14 @@ export interface CodeEntry {
    */
   wordsAreData?: boolean;
   /**
+   * Only on a modal code with `wordsAreData`: the words of the blocks behind the code are its
+   * arguments too, until a code of its group ends it (Fanuc `G66.1` … `G67`; the control reads
+   * every block in between as if `G65` stood in front of it). The commands of the Rust crate then
+   * read such a block as they read the block of the code itself, and `S`, `F`, `T` and the M codes
+   * in it change nothing in the modal state. Read by both modal interpreters and by the program map.
+   */
+  argumentsBehind?: boolean;
+  /**
    * P9 (roadmap R3, §7.2, §7.16). What the **axis** words of a block with this code are,
    * where they are not a move to a position in the program's own frame. The block's
    * feed and speed words keep their meaning (that is the difference to `wordsAreData`):

@@ -590,6 +590,10 @@ function readEntry(
   // 2026-09: the scripts read these two from the loaded database as well.
   if (flag(raw.tapping, `${path}.tapping`, report)) entry.tapping = true;
   if (flag(raw.wordsAreData, `${path}.wordsAreData`, report)) entry.wordsAreData = true;
+  if (flag(raw.argumentsBehind, `${path}.argumentsBehind`, report)) {
+    if (raw.wordsAreData === true && raw.modal === true) entry.argumentsBehind = true;
+    else report({ path: `${path}.argumentsBehind`, message: `argumentsBehind of ${entry.code} needs modal and wordsAreData` });
+  }
   if (flag(raw.mayStopShort, `${path}.mayStopShort`, report)) entry.mayStopShort = true;
   const keeps = oneOf(raw.keepsCycle, KEEPS_CYCLE, `${path}.keepsCycle`, report);
   if (keeps !== undefined) entry.keepsCycle = keeps;

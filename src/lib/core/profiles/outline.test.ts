@@ -16,7 +16,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { macroLinesOf } from '$lib/core/codes/macroCalls';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
+import { viewOf } from '../../../../tests/unit/helpers/inspectView';
 import { editorText, listFixtures, openFixture } from '../../../../tests/unit/helpers/fixtures';
 import { compileProfile } from './compile';
 import { detectProfile } from './detect';
@@ -1048,6 +1050,48 @@ describe('a tool number that is a variable', () => {
       [2, 'T1 — WAS T#5', '1'],
       [5, 'T3', '3'],
     ]);
+  });
+});
+
+// 5b-12, 5b-06: the words of a macro call are variables of the macro (Fanuc `T` is #20).
+describe('the T of a macro call', () => {
+  const rows = (id: string, program: string[]) => {
+    const { cp, db } = viewOf(id);
+    const outline = new OutlineIndex(cp, macroLinesOf(db));
+    outline.reset(program);
+    return outline.items().map((item) => `${item.kind} ${item.text}@${item.line}`).filter((row) => row.startsWith('tool '));
+  };
+
+  it.each(['fanuc-gcode', 'haas', 'brother', 'mazak'])('%s: is not the tool of the next M6, nor a tool of its own', (id) => {
+    expect(rows(id, ['T1 M6', 'G65 P9010 T5', 'M6', 'G65 P9010 T7 M6', 'G066P9010T6', 'G67', 'M6'])).toEqual(['tool T1@1', 'tool T1@3', 'tool T1@7']);
+  });
+
+  it.each(['fanuc-lathe', 'mazak-t'])('%s: is no tool call', (id) => {
+    const second = id === 'mazak-t' ? 'T002T000 M6' : 'T0202';
+    expect(rows(id, ['G65 P9010 T0303', second])).toHaveLength(1);
+  });
+
+  it.each(['fanuc-gcode', 'haas', 'mazak'])('%s: is an argument in every block between G66.1 and G67', (id) => {
+    expect(rows(id, ['T1 M6', 'G66.1 P9010 T9', 'X1. T5', 'T6 M6', 'G67', 'M6'])).toEqual(['tool T1@1', 'tool T1@6']);
+    // G66 runs its macro behind the moves only: its blocks are blocks of the program.
+    expect(rows(id, ['T1 M6', 'G66 P9010 T9', 'T6 M6', 'G67'])).toEqual(['tool T1@1', 'tool T6@3']);
+    // The calls nest, each G67 ends the last one, and a new program starts without any.
+    expect(rows(id, ['G66.1 P1', 'G66 P2', 'G67', 'T4 M6', 'G67', 'T5 M6'])).toEqual(['tool T5@6']);
+    expect(rows(id, ['O1', 'G66.1 P1', 'M30', 'O2', 'T4 M6'])).toEqual(['tool T4@5']);
+  });
+
+  it('reads the same after an edit as from the start', () => {
+    const { cp, db } = viewOf('fanuc-gcode');
+    const outline = new OutlineIndex(cp, macroLinesOf(db));
+    outline.reset(['T1 M6', 'X1.', 'T6 M6']);
+    outline.items();
+    outline.applyChange(2, 2, ['G66.1 P1']);
+    expect(outline.items().filter((item) => item.kind === 'tool').map((item) => item.line)).toEqual([1]);
+  });
+
+  it('keeps every T where the code data has no macro call', () => {
+    expect(macroLinesOf(viewOf('heidenhain-klartext').db)).toBeNull();
+    expect(macroLinesOf(viewOf('okuma-osp').db)?.read('T0101') ?? null).toBeNull();
   });
 });
 

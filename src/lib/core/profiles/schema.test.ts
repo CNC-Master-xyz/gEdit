@@ -721,7 +721,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
     'tool', 'feed', 'rapid', 'spindle', 'axes', 'arcCenter', 'arcCenterMode', 'incremental', 'diameter', 'angular', 'feedUnitWords',
     'speedLimitWords', 'offsetWords', 'sharedSpindleWord', 'mainSpindle', 'arcDirectionWords', 'storedFeedMax', 'feedInchStep',
   ])],
-  ['toolCall', members<Profile['toolCall']>()(['trigger', 'tool', 'toolFrom', 'ignore', 'unsettled', 'next'])],
+  ['toolCall', members<Profile['toolCall']>()(['trigger', 'tool', 'toolFrom', 'ignore', 'unsettled', 'putsAway', 'next'])],
   ['program', members<Profile['program']>()(['start', 'end', 'endRecord', 'callsAfterEnd', 'partStart'])],
   ['outline[]', members<Profile['outline'][number]>()(['kind', 'pattern'])],
   ['numbering', members<NumberingOptions>()([

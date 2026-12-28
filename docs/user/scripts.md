@@ -627,7 +627,10 @@ with a note.
 A speed or feed written **before** the turret indexes (`G97 S1500 M03`, then `T0202`)
 belongs to the new tool: a value counts for the tool that moves next. Only a tool that has not
 moved since its own call keeps what stands behind that call (`T5 M6`, `S500 M3`, then `T6 M6`:
-the 500 is the speed of T5). A dwell is in no range,
+the 500 is the speed of T5). A call, a repeat and a cycle count as a move, because they may cut
+with the tool in use. Where gEdit cannot know that (a jump, a `G200` or `M200` of the machine
+builder), the list gives the value to neither tool, and a line under the table names it. A dwell is
+in no range,
 and neither is a driven tool's `SB=` or a numbered spindle's `S3=`: the speed column is the
 plain `S` of the main spindle, so a driven tool shows no speed of its own. On Sinumerik and
 Fagor an `S` beside `M19` is the angle the spindle turns to and no speed; one with the number of
@@ -635,10 +638,13 @@ a spindle (`M19 S2=45`) is named under the table.
 
 The `S` and `F` of a macro call (`G65 P9010 S600`, `G66`) are values for the macro and no speed or
 feed of a tool: they are in no row. One line under the table says how many such blocks there are
-and where the first is. A `T` in such a call is still read as a tool word, and a line says so.
+and where the first is. A `T` in such a call is a value for the macro as well: it is no tool of the
+list, of the program map or of a later `M6`. Between `G66.1` and `G67` every word of every block goes
+to the macro; the list, the scale commands, Address Arithmetic and the reports leave these blocks out.
 
-A speed by a parameter or a calculation (`S#5`, `SQ5`, `S=R5*2`) has a value only when the program
-runs. It is not in the range, and a line under the table names it.
+A speed or feed by a parameter or a calculation (`S#5`, `SQ5`, `S=R5*2`, `F#5`, `FQ5`, `F=R5`) has a
+value only when the program runs. It is not in the range, and a line under the table names it, one
+line for the speeds and one for the feeds of a tool.
 
 A range is in one unit: the one the control starts in — per revolution on a lathe, marked
 `/rev` — or, for a tool with no value in that unit, the one it has (`/tooth` and `surface`

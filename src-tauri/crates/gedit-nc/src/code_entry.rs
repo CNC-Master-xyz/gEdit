@@ -130,6 +130,10 @@ pub struct CodeEntry<'c> {
     pub modal: bool,
     /// `wordsAreData`: every word of a block with this code is data, no position.
     pub words_are_data: bool,
+    /// `argumentsBehind`: the words of the blocks behind the code are its arguments too, until
+    /// a code of its group ends it (Fanuc `G66.1` … `G67`). Only on a modal code whose words are
+    /// data.
+    pub arguments_behind: bool,
     /// What the axis words of a block with this code are: `data` (also for
     /// [`CodeEntry::words_are_data`]), `machine` (`axisWords`), or `None`: positions in the
     /// program's own frame.
@@ -202,6 +206,7 @@ impl<'c> CodeEntry<'c> {
             program_number_addressed: false,
             modal: false,
             words_are_data: false,
+            arguments_behind: false,
             axis_words: None,
             axis_words_truthy: false,
             may_stop_short: false,
@@ -244,6 +249,7 @@ impl<'c> CodeEntry<'c> {
                 }
                 "modal" => read.modal = value.is_true(),
                 "wordsAreData" => read.words_are_data = value.is_true(),
+                "argumentsBehind" => read.arguments_behind = value.is_true(),
                 "axisWords" => axis_words = value,
                 "mayStopShort" => read.may_stop_short = value.is_true(),
                 "keepsCycle" => read.keeps_cycle = one_of(value, &["always", "start-block"]),
@@ -273,6 +279,7 @@ impl<'c> CodeEntry<'c> {
         } else {
             one_of(axis_words, &["data", "machine"])
         };
+        read.arguments_behind = read.arguments_behind && read.modal_data();
         read.axis_words_truthy = axis_words.truthy();
         read.threads_truthy = threads;
         read

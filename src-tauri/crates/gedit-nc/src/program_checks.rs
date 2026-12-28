@@ -555,6 +555,8 @@ struct Block<'a> {
     /// A line of a data entry (Fanuc `G10 L52` … `G11`, without the end line): its words are
     /// parameter numbers and table values, so no check of a block applies.
     data: bool,
+    /// Its words are the arguments of a macro, so a `T` or an `M6` among them changes no tool.
+    to_macro: bool,
 }
 
 impl<'a> Block<'a> {
@@ -1540,8 +1542,12 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
             written: Vec::new(),
             cycle_before: run.interp.active_cycle().map(str::to_string),
             data: place == Place::Data,
+            to_macro: false,
         });
         run.interp.update(&tokens, number, &masked, Some(lead));
+        current.to_macro |= run.interp.words_to_macro();
+        // The blocks between `G66.1` and `G67` write arguments only.
+        current.data |= run.interp.arguments_of(&tokens).is_some();
         let base = current.tokens.len();
         let written = written_codes(&tokens, run, number, base);
         open_block = tokens.iter().any(|t| t.kind == Kind::Continuation);
@@ -1795,6 +1801,7 @@ fn line_checks(
         && run.tool_address.is_some()
         && run.tool_trigger.is_some()
         && !place.inside()
+        && !run.interp.words_to_macro()
     {
         check_tool_words(run, number, tokens);
     }
@@ -2358,7 +2365,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                 run.cancel_reported = true;
             }
         }
-        for i in &words {
+        for i in words.iter().filter(|_| !block.to_macro) {
             let t = &tokens[*i];
             if Some(upper(address_of(t))) != run.tool_address
                 || t.value.is_none()
@@ -3535,6 +3542,9 @@ fn station_in(pattern: &Regex, chars: &[char], found: &Match) -> String {
 
 /// A tool line of the profile's tool rule (`toolCall.trigger`, not `toolCall.ignore`).
 fn is_tool_change(run: &Run, block: &Block) -> bool {
+    if block.to_macro {
+        return false;
+    }
     let trigger = match run.tool_trigger {
         Some(trigger) => trigger,
         None => return false,

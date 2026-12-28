@@ -923,6 +923,12 @@ export interface Profile {
      */
     unsettled?: Pattern;
     /**
+     * A line without a tool change that takes the tool away (Okuma `TD=0 M423`): what is written
+     * behind it, up to the next tool change, belongs to no tool. The group `word` is the word the
+     * Tool List names. Asked last, and read by the modal state and the Tool List.
+     */
+    putsAway?: Pattern;
+    /**
      * A tool change that also selects the tool of the change after it (Brother `G100 T1 L2`:
      * T1 is loaded, T2 is next). Carries the named group `tool`, which may be a variable: that
      * tool is then not known. Read on tool change lines only; a following change that writes no
@@ -1202,6 +1208,8 @@ export interface CompiledProfile {
     toolIgnore?: RegExp;
     /** `toolCall.unsettled`: a trigger line whose tool word gEdit cannot say the meaning of. */
     toolUnsettled?: RegExp;
+    /** `toolCall.putsAway`: a line that takes the tool away. */
+    toolPutsAway?: RegExp;
     /** `toolCall.next`: the tool a tool change line selects for the change after it. */
     toolNext?: RegExp;
     tool: RegExp;

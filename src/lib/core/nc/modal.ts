@@ -44,7 +44,7 @@ import { maskComments } from './mask';
 import { tokenizeLine } from './tokenizer';
 import { namesNoTool, nextTool } from './nextTool';
 import { isAssignment, isSuffixed, numberedSpeed, spindleAngleWords, spindleNumber } from './spindleAngle';
-import { unreadTool } from './unreadTool';
+import { putsAway, unreadTool } from './unreadTool';
 import type { LineState, ModalState, ModalValue, NcToken, WordSeen } from './types';
 
 /** How many lines lie between two snapshots of a `ModalIndex` (Phase 2 plan AD-19). */
@@ -266,6 +266,15 @@ interface Inner {
   modalCall: { code: string; line: number } | null;
   /** Rule 11b: the cycle a `'call-modal-next'` word made modal (Sinumerik `MCALL CYCLE81(…)`). */
   mcall: Cycle | null;
+  /**
+   * The modal macro calls in force, the last one written last; followed only where the database
+   * has `argumentsBehind` (Fanuc `G66.1`).
+   */
+  macroCalls: readonly CodeEntry[];
+  /** The words of the block are the arguments of a macro, on its own code or on one of an earlier block. */
+  blockMacro: boolean;
+  /** The words of the block are the arguments of a macro call of an earlier block. */
+  blockArguments: boolean;
   frames: Frame[];
   /** `frameFromStart`: an earlier block wrote a position. */
   positionWritten: boolean;
@@ -375,6 +384,8 @@ export class ModalInterpreter {
   private readonly hasStartFrames: boolean;
   /** The database has a code whose `S` and `F` are for something else (`ratesFor`). */
   private readonly hasRatesFor: boolean;
+  /** The database has a code whose arguments go on in the blocks behind it (`argumentsBehind`). */
+  private readonly hasArgumentsBehind: boolean;
   /** The letters that write a position: the axes without the incremental ones (`U`, `W`). */
   private readonly positionLetters: Set<string>;
   private readonly hasEmptyCloses: boolean;
@@ -455,6 +466,7 @@ export class ModalInterpreter {
     this.hasAxisFrames = codes.some((e) => e.frameByAxis === true);
     this.hasStartFrames = codes.some((e) => e.frameFromStart === true);
     this.hasRatesFor = codes.some((e) => e.ratesFor !== undefined);
+    this.hasArgumentsBehind = codes.some((e) => e.argumentsBehind === true);
     const twins = new Set(Object.keys(record(addresses.incremental)).map((letter) => letter.toUpperCase()));
     this.positionLetters = new Set([...this.axes].filter((letter) => !twins.has(letter)));
     const prefix = record(profile.syntax).incrementalPrefix;
@@ -523,6 +535,9 @@ export class ModalInterpreter {
       definedCycle: null,
       modalCall: null,
       mcall: null,
+      macroCalls: [],
+      blockMacro: false,
+      blockArguments: false,
       frames: [],
       positionWritten: false,
       tcp: null,
@@ -619,7 +634,7 @@ export class ModalInterpreter {
     // before a single address word is read (rules 4 and 6 depend on it).
     this.axisPlane = false;
     this.readValues(tokens);
-    const codes = this.writtenCodes(tokens);
+    const codes = this.hasArgumentsBehind ? this.followMacroCalls(tokens, this.writtenCodes(tokens)) : this.writtenCodes(tokens);
     // Rule 11b: a `'call-modal-next'` word ends the modal call in force; the cycle written
     // behind it in the same block (if any) becomes the new one.
     this.modalNext = this.hasModalNext && codes.some((code) => this.entryOf(code)?.sets?.cycle === 'call-modal-next');
@@ -638,8 +653,43 @@ export class ModalInterpreter {
       if (s.blockOwner !== null || codes.some((code) => this.isOwner(code)) || tokens.some(isSuffixed)) this.markOwned(tokens);
       else this.owned = null;
     }
-    if (!(this.hasRatesFor && codes.some((code) => this.entryOf(code)?.ratesFor !== undefined))) this.applyWords(tokens, line);
-    if (masked !== '') this.applyTool(tokens, masked, line);
+    let elsewhere = s.blockArguments;
+    if (s.blockArguments) s.blockMacro = true;
+    if (this.hasRatesFor) {
+      for (const code of codes) {
+        const rates = this.entryOf(code)?.ratesFor;
+        if (rates !== undefined) elsewhere = true;
+        if (rates === 'macro') s.blockMacro = true;
+      }
+    }
+    if (!elsewhere) this.applyWords(tokens, line);
+    // The `T` of a macro call is a variable of the macro (`G65 P9010 T5`: #20).
+    if (masked !== '' && !s.blockMacro) this.applyTool(tokens, masked, line);
+  }
+
+  /**
+   * `argumentsBehind`: between Fanuc `G66.1` and `G67` every block is read as if `G65` with the
+   * same program stood in front of it. Its words are arguments and are not executed; only its
+   * modal G codes stay in force for the blocks behind it (B-64694EN, p. 486-487; Mazak
+   * H740PB6043G, p. 284). The calls nest, and each `G67` ends the last one. Answers the codes of
+   * the block that count (`follow_macro_calls`).
+   */
+  private followMacroCalls(tokens: readonly NcToken[], codes: string[]): string[] {
+    const s = this.s;
+    if (tokens.find((token) => token.kind !== 'whitespace')?.kind === 'programMarker') s.macroCalls = [];
+    s.blockArguments = s.macroCalls.some((entry) => entry.argumentsBehind === true);
+    for (const code of codes) {
+      const entry = this.entryOf(code);
+      if (entry?.modal !== true) continue;
+      if (entry.wordsAreData === true) {
+        s.macroCalls = [...s.macroCalls, entry];
+      } else if (s.macroCalls.at(-1)?.group === entry.group) {
+        s.macroCalls = s.macroCalls.slice(0, -1);
+        s.blockArguments = false;
+      }
+    }
+    if (!s.blockArguments) return codes;
+    return codes.filter((code) => /^g/i.test(code) && this.entryOf(code)?.modal === true);
   }
 
   private clearBlock(): void {
@@ -658,6 +708,8 @@ export class ModalInterpreter {
     s.blockUpper = false;
     s.blockLower = false;
     s.blockOwner = null;
+    s.blockMacro = false;
+    s.blockArguments = false;
   }
 
   /**
@@ -1301,7 +1353,15 @@ export class ModalInterpreter {
       s.lastTool = found;
       s.lastToolUnload = this.toolFromBefore && re.toolIgnore !== undefined && re.toolIgnore.test(subject);
     }
-    if (!isTool) return;
+    if (!isTool) {
+      // Okuma `TD=0 M423` gives the mounted tool back.
+      if (putsAway(masked, this.cp)) {
+        s.tool = null;
+        s.lastTool = null;
+        s.lastToolUnload = false;
+      }
+      return;
+    }
     if (this.toolFromBefore) {
       // D3-4c `toolFrom: last-before`: the change loads the tool selected before this line; a
       // `T` on the line itself is the next one (it is already `lastTool`). Nothing selected
