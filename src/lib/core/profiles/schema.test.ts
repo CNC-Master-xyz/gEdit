@@ -370,6 +370,7 @@ const BROKEN: BrokenCase[] = [
   { name: 'an arc direction word twice apart from case', base: mill, patch: (p) => (obj(p, 'addresses').arcDirectionWords = { 'DR+': 'ccw', 'dr+': 'cw' }), vo: 'unique-ignoring-case' },
   { name: 'a main spindle "S-1"', base: mill, patch: (p) => (obj(p, 'addresses').mainSpindle = 'S-1') },
   { name: 'a stored feed number of 0', base: mill, patch: (p) => (obj(p, 'addresses').storedFeedMax = 0) },
+  { name: 'a shared spindle word written as text', base: mill, patch: (p) => (obj(p, 'addresses').sharedSpindleWord = 'yes') },
   { name: 'a feed step of 0 in an inch program', base: mill, patch: (p) => (obj(p, 'addresses').feedInchStep = '0.0') },
   { name: 'a feed step written as a number', base: mill, patch: (p) => (obj(p, 'addresses').feedInchStep = 0.1) },
   { name: 'a stored feed number of 2.5', base: mill, patch: (p) => (obj(p, 'addresses').storedFeedMax = 2.5) },
@@ -718,7 +719,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
   ['syntax.comments[]', members<Profile['syntax']['comments'][number]>()(['start', 'end'])],
   ['addresses', members<Profile['addresses']>()([
     'tool', 'feed', 'rapid', 'spindle', 'axes', 'arcCenter', 'arcCenterMode', 'incremental', 'diameter', 'angular', 'feedUnitWords',
-    'speedLimitWords', 'offsetWords', 'mainSpindle', 'arcDirectionWords', 'storedFeedMax', 'feedInchStep',
+    'speedLimitWords', 'offsetWords', 'sharedSpindleWord', 'mainSpindle', 'arcDirectionWords', 'storedFeedMax', 'feedInchStep',
   ])],
   ['toolCall', members<Profile['toolCall']>()(['trigger', 'tool', 'toolFrom', 'ignore', 'unsettled', 'next'])],
   ['program', members<Profile['program']>()(['start', 'end', 'endRecord', 'callsAfterEnd', 'partStart'])],

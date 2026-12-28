@@ -850,6 +850,15 @@ export interface Profile {
      */
     offsetWords?: string[];
     /**
+     * 5b-04. The machine builder starts further spindles (a second spindle, driven tools) with `M`
+     * codes of his own, and all spindles take their speed from the plain spindle word (Fanuc lathe
+     * and Mazak: `S500 M3`, `S1000 M203`). An `S` beside an `M` code that the code database does not
+     * know may then be the speed of another spindle, so Scale Spindle Speeds leaves every speed a
+     * tap could run at. Where the code database knows the codes of all spindles (Mazak series T),
+     * these are read instead. Read by the Rust crate's `tap_words.rs` only.
+     */
+    sharedSpindleWord?: boolean;
+    /**
      * 2026-09 (owner decision of 2026-09-27). The number of the machine's main spindle
      * (Sinumerik `'1'`). A plain `S` while this spindle is the master (the default, or
      * after `SETMS(1)`) and the spindle word with this number (`S1=`) are the main

@@ -4593,6 +4593,68 @@ fn a_speed_beside_an_unknown_m_code_can_be_another_spindles() {
     hold(&taps);
 }
 
+/// A profile of the user that extends a shipped one has an id of its own and the members of its
+/// parent: the rules above hold there too (5b-04).
+#[test]
+fn an_own_profile_keeps_the_rules_of_the_one_it_extends() {
+    let own = |entry: &str| {
+        let mut dialect = dialect(entry);
+        let mut profile = dialect.profile.as_obj().expect("a profile").clone();
+        let parent = profile.get("id").cloned().unwrap_or(Json::Null);
+        profile.insert("id", Json::from("my-machine"));
+        profile.insert("extends", parent);
+        dialect.profile = Json::Obj(profile);
+        dialect
+    };
+    let left = |entry: &str, command: &str, program: &[&str]| {
+        let lines = lines_of(program);
+        let answer = run(command, &own(entry), &halving(command), &lines, None);
+        let (text, _, found) = answer.expect("a run");
+        let changed = (1..).zip(text.iter().zip(&lines));
+        let changed = changed.filter(|(_, (new, old))| new != old);
+        let changed: Vec<i64> = changed.map(|(line, _)| line).collect();
+        (
+            changed,
+            found.iter().map(|(line, _)| *line).collect::<Vec<_>>(),
+        )
+    };
+    let two = [
+        "G97 S500 M3",
+        "G97 S1000 M203",
+        "G84 Z-10. R2. F1.25",
+        "G80",
+    ];
+    for entry in ["fanuc-lathe/defaults", "mazak/defaults"] {
+        assert_eq!(left(entry, SPEED, &two), (vec![], vec![1, 2]), "{entry}");
+    }
+    // Series T has the mark of its parent, the Fanuc lathe, and reads its own codes.
+    let known = [
+        "G97 S900 M3",
+        "G97 S500 M3",
+        "G97 S1000 M203",
+        "G84 Z-10. F1.25",
+        "G80",
+    ];
+    for dialect in [dialect("mazak-t/defaults"), own("mazak-t/defaults")] {
+        let (_, _, found) = run(SPEED, &dialect, &half(), &lines_of(&known), None).expect("a run");
+        let said: Vec<&(i64, String)> = found.iter().collect();
+        assert!(said.iter().any(|(line, _)| *line == 3), "{said:?}");
+        assert!(
+            said.iter()
+                .all(|(_, text)| !text.contains("gEdit does not know M")),
+            "{said:?}"
+        );
+    }
+    // On a mill one spindle takes the `S`.
+    assert_eq!(left("fanuc-gcode/defaults", SPEED, &two).0, [1]);
+    // The feed of a tap that writes none stays, whatever the id says about the manual.
+    let modal = ["G98 G97 S500 M3", "G1 Z5. F625.", "G84 Z-10.", "G80"];
+    assert_eq!(
+        left("fanuc-lathe/defaults", FEED, &modal),
+        (vec![], vec![2])
+    );
+}
+
 /// Speeds of more than one spindle are scaled together, and one finding says which they are (5d-23).
 #[test]
 fn a_run_says_when_it_scales_the_speeds_of_more_than_one_spindle() {

@@ -1653,6 +1653,12 @@
           "pattern": "^(?=.*[1-9])[0-9]+([.][0-9]+)?$",
           "x-gedit-advanced": true
         },
+        "sharedSpindleWord": {
+          "title": "Spindles share the speed word",
+          "description": "Turn this on for a machine where the machine builder starts a second spindle or driven tools with M codes of his own, and all spindles take their speed from the same word: S500 M3 and S1000 M203 on many lathes. Scale Spindle Speeds then leaves every speed a tap could run at when an S stands beside an M code gEdit does not know. Left out: such an S replaces the one before it.",
+          "type": "boolean",
+          "x-gedit-advanced": true
+        },
         "mainSpindle": {
           "title": "Main spindle number",
           "description": "The number of the main spindle where spindles are numbered, for example \"1\" on Siemens (S1= is then the main spindle).",

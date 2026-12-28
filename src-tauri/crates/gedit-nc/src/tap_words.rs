@@ -414,8 +414,9 @@ pub fn find<'a>(
     let feeds = reader.feeds();
     // Mazak series T: its threads keep their words the way a tap does.
     let mut series_t = SeriesT::of(codes, &cp.profile);
-    // The other controls where another spindle can share the word `S`.
-    let mut builder = SeriesT::of_builder(&cp.profile).filter(|_| !feeds);
+    // The other controls where another spindle can share the word `S`. Series T is read above: its
+    // code file knows the codes of all spindles, also where the profile has the mark from its parent.
+    let mut builder = SeriesT::of_builder(&cp.profile).filter(|_| !feeds && series_t.is_none());
     // On the other controls a thread keeps the feed only.
     let threads = feeds || series_t.is_some();
     // A tap is written with its code, so a program whose text names none cannot have one.
@@ -1258,7 +1259,8 @@ impl SeriesT {
     }
 
     /// A control whose machine builder starts the other spindles with `M` codes of his own and gives
-    /// them all the word `S`. Only the start of the first one is in the code files.
+    /// them all the word `S` (`addresses.sharedSpindleWord`, inherited by an own profile). Only the
+    /// start of the first one is in the code files.
     ///
     /// The numbers mean something else on every machine: with a Fanuc control `M203` is the second
     /// spindle and `M13` the driven tool on one lathe (Mori Seiki NL, PX-NL-A0DEEN, p. 213), `M53`
@@ -1267,8 +1269,8 @@ impl SeriesT {
     /// milling codes, `M203` is the turning spindle and on the series T the milling spindle
     /// (docs/planning/syntax/mazak-integrex.md, 1.2).
     fn of_builder(profile: &Json) -> Option<SeriesT> {
-        let id = profile.get("id").as_str().unwrap_or("");
-        ["fanuc-lathe", "mazak"].contains(&id).then(|| SeriesT {
+        let shared = profile.get("addresses").get("sharedSpindleWord").is_true();
+        shared.then(|| SeriesT {
             part_start: None,
             parts: Vec::new(),
             turning: BTreeSet::new(),

@@ -556,6 +556,9 @@ milling spindle on a Mazak series T and the turning spindle on an Integrex e. Wi
 `S1000 M203` / `G84` gEdit cannot tell which of the two speeds the tap runs at, so it leaves both,
 and the finding names the `M` code. An `M` code beside the start of the main spindle (`S500 M3
 M41`) changes nothing, and a program that starts only one spindle has only one speed for its tap.
+A profile of your own that extends one of the two does the same. For another machine of this kind,
+write `"addresses": { "sharedSpindleWord": true }` in its profile.
+
 On **Mazak series T** gEdit knows the codes, but not which `S` a spindle takes when it starts again
 without one, so there too every speed the tap could run at is left.
 
