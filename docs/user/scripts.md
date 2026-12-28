@@ -1941,12 +1941,20 @@ where the lines above leave the tool. In `G0 X30. Y10. Z50.` / `G1 Z-5. F100.` /
 second line, the tool would plunge beside the turned contour. Rotate and mirror refuse that
 (`selection-start`). When the point comes from a rapid move of the same tool, the row names that line: start
 the selection there. Otherwise write X and Y in a move of its own in front of the plunge (`G0 X30. Y10.`), and start the selection
-at that move. Written into the plunge itself, they would make it a ramp from the unturned point. A feed move up is
+at that move. Written into the plunge itself, they would make it a ramp from the unturned point. `POS[Z]=-5` on a
+Sinumerik counts as a feed move. A feed move up is
 allowed, and so is a plunge at a point the run leaves where it is (on the mirror line, in the centre of the
 rotation). A rapid move along Z (`G43 H2 Z50.`, `L Z+100 R0 FMAX`, `G91 G28 Z0.`) is no plunge when the
 first move in X or Y is at rapid too, so you can select one tool from its change to the next. When that move
-is at feed (`G0 Z-5.` / `G1 X50. F100.`), the tool would go down at the point above the selection and cut
-from there: that is refused, unless the rapid move goes up.
+is at feed (`G0 Z-5.` / `G1 X50. F100.`, or `L X+50 Y+5 F100 M99`), the tool would go down at the point above
+the selection and cut from there: that is refused, unless the rapid move goes up or the tool is back at its
+first height before the cut.
+
+Whether a move goes up has to show on every way to the block (a jump, a loop, a `/` line). Behind a tool
+change, a retract such as `G30 P2` or `M140 MB MAX`, a new zero point and a Sinumerik or Klartext cycle the
+height is not known, and the move counts as one down. Behind a Fanuc drilling cycle the tool stands at the
+`R` point (`G99`) or at the height in front of the cycle (`G98`). A feed move down is allowed where the same
+tool has already been as low at the same point and the next move in X or Y is at rapid.
 
 **Behind a new zero point** (`G54` to `G59`, `G54.1 P2`, `G154 P3`, `G52`, Okuma `G15 H2`, Sinumerik `G505`,
 Klartext `CYCL DEF 247`) the last X and Y still count from the old one. Rotate needs both words of a move,

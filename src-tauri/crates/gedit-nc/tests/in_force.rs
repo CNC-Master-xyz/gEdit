@@ -3528,7 +3528,7 @@ fn a_row_says_only_what_the_program_shows() {
         "L X+5 Y+5 Z+50 R0 FMAX",
         "LBL 10",
         "L Z-5 F100",
-        "L Y+5",
+        "L Y+5 Z+50",
         "CALL LBL 10 REP 2",
         "M30",
     ];
@@ -3658,4 +3658,390 @@ fn the_only_zero_point_of_a_program_again_is_no_change() {
     let late = ["G17 G21 G90 G0 X30. Y7. Z50.", "G54", "G0 X5.", "M30"];
     let expected = (3, "position-unknown", "line 2 (G54) sets the zero point");
     leaves(MILL, "rotate", &late, None, expected);
+}
+
+const OKUMA: &str = "okuma-osp-mill/preset-okuma-10um";
+const UNTURNED: &str = "the tool cuts along Z where";
+
+/// The programs are changed, by Mirror and by Rotate.
+fn both_change(entry: &str, lines: &[&str], selection: (usize, usize)) {
+    for name in ["mirror", "rotate"] {
+        let answer = run(entry, name, lines, Some(selection));
+        assert!(
+            !answer.changed.is_empty(),
+            "{lines:?}: {:?}",
+            answer.findings
+        );
+    }
+}
+
+fn both_leave(entry: &str, lines: &[&str], selection: (usize, usize), line: i64, said: &str) {
+    for name in ["mirror", "rotate"] {
+        leaves(
+            entry,
+            name,
+            lines,
+            Some(selection),
+            (line, "selection-start", said),
+        );
+    }
+}
+
+/// Behind a tool change and behind a retract the lines above do not say how high the tool stands:
+/// a feed move there may go down, whatever Z they wrote last (5a-38).
+#[test]
+fn a_height_from_in_front_of_a_tool_change_or_a_retract_is_not_known() {
+    let start = "G17 G90 G54 G0 X30. Y7. Z50.";
+    let own = |away: &'static str| [start, "G1 Z-20. F100.", away, "G1 Z-5.", "X50.", "M30"];
+    for (entry, away) in [
+        (MILL, "G30 P2"),
+        (MILL, "G91 G28 Z0. G90"),
+        (HAAS, "T2 M6"),
+        (MAZAK, "T2 M6"),
+        (BROTHER, "T2 M6"),
+        (SINUMERIK, "T2 M6"),
+        (SINUMERIK, "SUPA G0 Z=300 D0"),
+    ] {
+        both_leave(entry, &own(away), (4, 5), 4, UNTURNED);
+    }
+    for away in ["L M140 MB MAX", "TOOL CALL 2 Z S3000"] {
+        let klartext = [
+            "TOOL CALL 1 Z S3000",
+            "L X+30 Y+7 Z+50 R0 FMAX",
+            "L Z-20 F100",
+            away,
+            "L Z-5 F100",
+            "L X+50",
+            "M30",
+        ];
+        both_leave(KLARTEXT, &klartext, (5, 6), 5, UNTURNED);
+    }
+    // Without the change the way goes up from Z-20.
+    both_change(MILL, &own("M8"), (4, 5));
+    let okuma = |away: &'static str| {
+        let start = "G17 G90 G15 H1 G0 X30. Y7. Z50.";
+        [start, "G1 Z-20. F100.", away, "G1 Z-5.", "X50. Y9.", "M02"]
+    };
+    both_leave(OKUMA, &okuma("T2 M06"), (4, 5), 4, UNTURNED);
+    both_change(OKUMA, &okuma("M08"), (4, 5));
+}
+
+/// `POS[Z]=` moves the tool along Z at its own feed, and a measuring `G37 Z` goes down there too
+/// (5a-39).
+#[test]
+fn a_way_down_written_in_another_way_counts() {
+    let start = "G17 G90 G54 G0 X30 Y7 Z50";
+    for down in [
+        "POS[Z]=-5",
+        "POSA[Z]=-5 FA[Z]=100",
+        "POS[Z]=IC(-55)",
+        "POSP[Z]=(-5,2,2)",
+    ] {
+        for next in ["G1 X50 Y9 F100", "G0 X50 Y9"] {
+            let lines = [start, down, next, "M30"];
+            both_leave(SINUMERIK, &lines, (2, 3), 2, UNTURNED);
+        }
+    }
+    for up in ["POS[Z]=80", "POS[Z]=IC(5)"] {
+        both_change(SINUMERIK, &[start, up, "G1 X50 Y9 F100", "M30"], (2, 3));
+    }
+    // It says how high the tool stands, too.
+    both_change(
+        SINUMERIK,
+        &[start, "POS[Z]=-5", "G1 Z2 F100", "G0 X50 Y9", "M30"],
+        (3, 4),
+    );
+    let start = "G17 G90 G54 G0 X30. Y7. Z50.";
+    for (entry, measure) in [(HAAS, "G37 Z-5. H1"), (MAZAK, "G37 Z-5.")] {
+        let said = "the tool goes down at rapid where line 1";
+        let lines = [start, measure, "G1 X50. F100.", "Y9.", "M30"];
+        both_leave(entry, &lines, (2, 4), 2, said);
+    }
+}
+
+/// The block a Sinumerik or Klartext cycle is called at is a move with its own feed. A cycle of the
+/// Fanuc kind goes to its hole at rapid (5a-44).
+#[test]
+fn a_cut_to_the_hole_of_a_called_cycle_starts_at_the_unturned_point() {
+    let said = "the tool goes down at rapid where line";
+    let sinumerik = |to: &'static str| {
+        let start = "G17 G90 G71 G54 G0 X30 Y7 Z50";
+        [
+            start,
+            "G0 Z-5",
+            "MCALL CYCLE81(5,0,2,-9)",
+            to,
+            "MCALL",
+            "M30",
+        ]
+    };
+    both_leave(SINUMERIK, &sinumerik("G1 X50 Y5 F100"), (2, 5), 2, said);
+    both_change(SINUMERIK, &sinumerik("G0 X50 Y5"), (2, 5));
+    let cycle =
+        "CYCL DEF 200 DRILLING Q200=2 Q201=-5 Q206=150 Q202=5 Q210=0 Q203=+0 Q204=50 Q211=0";
+    let klartext = |to: &'static str| {
+        let start = "L X+30 Y+7 Z+50 R0 FMAX";
+        [
+            "TOOL CALL 1 Z S3000",
+            start,
+            cycle,
+            "L Z-5 R0 FMAX",
+            to,
+            "M30",
+        ]
+    };
+    for to in [
+        "L X+50 Y+5 F100 M99",
+        "L X+50 Y+5 F100 M89",
+        "CYCL CALL POS X+50 Y+5 Z+0 F100",
+    ] {
+        both_leave(KLARTEXT, &klartext(to), (3, 5), 4, said);
+    }
+    both_change(KLARTEXT, &klartext("L X+50 Y+5 FMAX M99"), (3, 5));
+    let start = "G17 G90 G54 G0 X30. Y7. Z50.";
+    let fanuc = [
+        start,
+        "G0 Z5.",
+        "G1 G81 X50. Y5. Z-9. R2. F100.",
+        "G80",
+        "M30",
+    ];
+    both_change(MILL, &fanuc, (2, 4));
+    both_change(HAAS, &fanuc, (2, 4));
+}
+
+/// What stands in front of a rapid move down, and what comes next, is asked on every way
+/// (5a-45).
+#[test]
+fn a_rapid_move_down_is_judged_on_every_way() {
+    let start = "G17 G90 G54 G0 X30. Y7. Z50.";
+    let said = "the tool goes down at rapid where";
+    // The program that is called may leave the tool anywhere.
+    let called = |next: &'static str| [start, "G0 Z-5.", "M98 P2", "G0 Z-5.", next, "M30"];
+    for name in ["mirror", "rotate"] {
+        for entry in [MILL, HAAS] {
+            let cut = run(entry, name, &called("G1 X50. Y5. F100."), Some((4, 5)));
+            let warned = |answer: &Answer| {
+                let mut found = answer.findings.iter();
+                found.any(|(line, reason, _)| (*line, reason.as_str()) == (4, "start-unwritten"))
+            };
+            assert!(
+                warned(&cut) && !cut.changed.is_empty(),
+                "{:?}",
+                cut.findings
+            );
+            let air = run(entry, name, &called("G0 X50. Y5."), Some((4, 5)));
+            assert!(
+                !warned(&air) && !air.changed.is_empty(),
+                "{:?}",
+                air.findings
+            );
+        }
+    }
+    // The second pass comes down from Z90.
+    let pass = |first: &'static str, next: &'static str| {
+        let head = [start, "G0 Z-5.", "WHILE[#1LT3]DO1", first, next];
+        [&head[..], &["G0 Z90.", "X30. Y7.", "END1", "M30"]].concat()
+    };
+    let other = "the program can also come to the selection from line 8 (END1)";
+    both_leave(MILL, &pass("G0 Z2.", "G1 X50. Y5. F100."), (4, 5), 4, other);
+    both_leave(MILL, &pass("G1 Z2. F50.", "G0 X50. Y5."), (4, 5), 4, other);
+    both_change(MILL, &pass("G0 Z90.", "G1 X50. Y5. F100."), (4, 5));
+    // The jump goes past the rapid move.
+    let jump = |cut: &'static str| {
+        [
+            start,
+            "G0 Z-5.",
+            "IF[#1EQ1]GOTO5",
+            "G0 X50. Y5.",
+            cut,
+            "M30",
+        ]
+    };
+    both_leave(MILL, &jump("N5 G1 X60. Y8. F100."), (2, 5), 2, said);
+    both_change(MILL, &jump("N5 G0 X60. Y8."), (2, 5));
+    let sinumerik = [
+        "G17 G90 G54 G0 X30 Y7 Z50",
+        "G0 Z-5",
+        "IF R1==1 GOTOF LAB5",
+        "G0 X50 Y5",
+        "LAB5: G1 X60 Y8 F100",
+        "M30",
+    ];
+    both_leave(SINUMERIK, &sinumerik, (2, 5), 2, said);
+    let klartext = [
+        "TOOL CALL 1 Z S3000",
+        "L X+30 Y+7 Z+50 R0 FMAX",
+        "L Z-5 R0 FMAX",
+        "FN 9: IF +Q1 EQU +1 GOTO LBL 5",
+        "L X+50 Y+5 FMAX",
+        "LBL 5",
+        "L X+60 Y+8 F100",
+        "M30",
+    ];
+    both_leave(KLARTEXT, &klartext, (3, 7), 3, said);
+}
+
+/// A number that is a distance on one way and a point on another is a way up only where it is one as
+/// both (5a-46).
+#[test]
+fn a_way_up_by_a_distance_that_is_a_point_on_another_way() {
+    let cut = "G1 Z5. F100.";
+    let end = "G90 G0 X50. Y5.";
+    let unknown = "G17 G90 G54 G0 X30. Y7.";
+    let low = "G17 G90 G54 G0 X30. Y7. Z2.";
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        both_leave(
+            entry,
+            &[unknown, "/G91", cut, end, "M30"],
+            (3, 4),
+            3,
+            UNTURNED,
+        );
+        both_change(entry, &[low, "/G91", cut, end, "M30"], (3, 4));
+        both_change(entry, &[unknown, "G91", cut, end, "M30"], (3, 4));
+    }
+    let jump = [unknown, "IF[#1EQ1]GOTO5", "G91", "N5", cut, end, "M30"];
+    both_leave(MILL, &jump, (5, 6), 5, UNTURNED);
+    let pass = [
+        unknown,
+        "G91",
+        "N5",
+        cut,
+        end,
+        "G0 Z50. X30. Y7.",
+        "IF[#1LT3]GOTO5",
+        "M30",
+    ];
+    let other = "the program can also come to the selection from line 7 (IF[#1LT3]GOTO5)";
+    both_leave(MILL, &pass, (4, 5), 4, other);
+    // The word says itself that it is a distance.
+    let own = [
+        "G17 G90 G54 G0 X30 Y7",
+        "/G91",
+        "G1 Z=IC(5) F100",
+        "G90 G0 X50 Y5",
+        "M30",
+    ];
+    both_change(SINUMERIK, &own, (3, 4));
+}
+
+/// Where the text shows how high the tool stands, a way up behind a cycle and a call passes, and so
+/// does a way down in the air where the same tool has been lower at the same point (5a-43).
+#[test]
+fn a_way_the_text_shows_to_be_free_is_changed() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    let drilled = |cycle: &'static str, up: &'static str, next: &'static str| {
+        [start, cycle, "G80", up, next, "M30"]
+    };
+    let (to_r, to_start) = (
+        "G99 G81 X30. Y7. Z-5. R2. F100.",
+        "G98 G81 X30. Y7. Z-5. R2. F100.",
+    );
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        both_change(
+            entry,
+            &drilled(to_r, "G1 Z30. F5000.", "G0 X60. Y9."),
+            (4, 5),
+        );
+        both_change(entry, &drilled(to_start, "G0 Z50.", "G1 X5. F100."), (4, 5));
+        both_leave(
+            entry,
+            &drilled(to_r, "G1 Z1. F100.", "G0 X60. Y9."),
+            (4, 5),
+            4,
+            UNTURNED,
+        );
+        // The tool stands at Z50, and it has been at the R point.
+        both_change(
+            entry,
+            &drilled(to_start, "G1 Z30. F5000.", "G0 X60. Y9."),
+            (4, 5),
+        );
+        both_leave(
+            entry,
+            &drilled(to_start, "G1 Z1. F100.", "G0 X60. Y9."),
+            (4, 5),
+            4,
+            UNTURNED,
+        );
+    }
+    // The mode is not written: the tool stands at Z50 or at Z2.
+    let either = "G81 X30. Y7. Z-5. R2. F100.";
+    both_change(MILL, &drilled(either, "G0 Z50.", "G1 X5. F100."), (4, 5));
+    both_leave(
+        MILL,
+        &drilled(either, "G1 Z30. F100.", "G1 X60. Y9."),
+        (4, 5),
+        4,
+        UNTURNED,
+    );
+
+    let start = "G17 G90 G54 G0 X30. Y7. Z50.";
+    // The program that is called stands in the file.
+    let called = [
+        start,
+        "M98 P2",
+        "G1 Z30. F5000.",
+        "G0 X60. Y9.",
+        "M30",
+        "O2",
+        "G0 Z20.",
+        "M99",
+    ];
+    for name in ["mirror", "rotate"] {
+        let answer = run(MILL, name, &called, Some((3, 4)));
+        let warned = answer
+            .findings
+            .iter()
+            .any(|(_, reason, _)| reason == "start-unwritten");
+        assert!(
+            !warned && !answer.changed.is_empty(),
+            "{:?}",
+            answer.findings
+        );
+    }
+    // The tool goes back up in front of the cut.
+    for up in ["G0 Z50.", "G91 G28 Z0."] {
+        both_change(
+            MILL,
+            &[start, "G0 Z-5.", up, "G90 G1 X60. Y9. F100.", "M30"],
+            (2, 4),
+        );
+    }
+    let said = "the tool goes down at rapid where";
+    let low = [start, "G0 Z-5.", "G0 Z20.", "G1 X60. Y9. F100.", "M30"];
+    both_leave(MILL, &low, (2, 4), 2, said);
+    // The same tool has been lower at the same point.
+    let again = [
+        start,
+        "G1 Z-5. F100.",
+        "G91 G28 Z0.",
+        "G90",
+        "G1 Z10. F5000.",
+        "G0 X60. Y9.",
+    ];
+    both_change(MILL, &again, (4, 6));
+    // Another tool may be wider: behind a drill this is a counterbore.
+    let change = [
+        "T2 M6",
+        "G43 H2 Z50.",
+        "G1 Z10. F5000.",
+        "G0 X60. Y9.",
+        "M30",
+    ];
+    let hole = [start, "G1 Z-5. F100.", "G0 Z100."];
+    both_leave(MILL, &[&hole[..], &change].concat(), (4, 7), 6, UNTURNED);
+    both_leave(MILL, &[&[start][..], &change].concat(), (2, 5), 4, UNTURNED);
+}
+
+/// `Z-31` without a point is 31 mm on one machine and 0.031 mm on another: whether it is above
+/// `Z-3.5` nobody can say until a machine is chosen.
+#[test]
+fn a_height_that_depends_on_the_machine_is_no_way_up() {
+    let start = "G17 G90 G54 G0 X30. Y7. Z50.";
+    for (above, below) in [("G1 Z-3.5 F100.", "G1 Z-31"), ("G1 Z-31 F100.", "G1 Z-3.5")] {
+        let lines = [start, above, below, "G0 X40. Y9.", "M30"];
+        both_leave(MILL, &lines, (3, 4), 3, UNTURNED);
+    }
 }
