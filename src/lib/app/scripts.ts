@@ -150,6 +150,7 @@ const MSG = {
     params: { script },
   }),
   noLastScript: (): Msg => ({ key: 'scripts.noLastScript' }),
+  lastReplaced: (script: string): Msg => ({ key: 'scripts.lastReplaced', params: { script } }),
   running: (script: string): Msg => ({ key: 'scripts.running', params: { script } }),
   cancelling: (): Msg => ({ key: 'scripts.cancelling' }),
   cancelFailed: (): Msg => ({ key: 'scripts.cancelFailed' }),
@@ -184,6 +185,7 @@ export const SCRIPT_STATUS_KEYS: readonly string[] = [
   'scripts.needsSelection',
   'scripts.noInputToReplace',
   'scripts.noLastScript',
+  'scripts.lastReplaced',
   'scripts.running',
   'scripts.cancelling',
   'scripts.cancelFailed',
@@ -809,10 +811,24 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
     run,
 
     async runLast(): Promise<void> {
-      const scriptId = get(lastScriptId) ?? get(deps.uiState.state).lastScript;
-      if (scriptId === null) {
+      const last = get(lastScriptId) ?? get(deps.uiState.state).lastScript;
+      if (last === null) {
         say(MSG.noLastScript(), { error: true });
         return;
+      }
+      // A script of the same file name in a later folder (Copy to My Scripts) takes the place of
+      // the one that ran, and is the one the list offers. A script that is gone is not replaced by
+      // another: `run` says it is not there.
+      let scriptId = last;
+      const listed = get(scriptList);
+      const before = listed.find((candidate) => candidate.id === last);
+      if (before?.shadowed === true) {
+        const now = listed.filter((c) => !c.shadowed && c.builtIn !== true && c.fileName === before.fileName);
+        if (now.length !== 1) {
+          say(MSG.lastReplaced(scriptLabel(before)), { error: true });
+          return;
+        }
+        scriptId = now[0].id;
       }
       // The remembered values are used, not asked for again: "run the last one again" is
       // the point of the command. A script whose parameters should change is started from
@@ -822,12 +838,15 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
       // (`initialValues` drops a value whose type no longer suits its field). Without it
       // the two ways in disagreed about the same stored record: the form discarded a
       // stale value and this handed it straight to the script (G8 M5).
-      const fields = get(scriptList).find((candidate) => candidate.id === scriptId)?.meta?.params ?? [];
-      const remembered = deps.uiState.getLastParams(formKey(scriptId));
+      const fields = listed.find((candidate) => candidate.id === scriptId)?.meta?.params ?? [];
+      // The values of the run that is repeated, also when another file does it now.
+      const remembered = deps.uiState.getLastParams(formKey(last));
       const values = initialValues(fields, remembered);
       // A prefilled parameter is the machine's, not a remembered value (`startingValues`).
       for (const field of fields) if (prefillMemberOf(field) !== null) delete values[field.id];
       await run(scriptId, { skipForm: true, params: values });
+      // Once it has run, they are that script's values, so the next Run Last has them too.
+      if (scriptId !== last && get(lastScriptId) === scriptId) deps.uiState.setLastParams(formKey(scriptId), remembered ?? {});
     },
 
     async cancel(): Promise<void> {
