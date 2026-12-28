@@ -539,7 +539,8 @@ first call says so: *M98 P100 calls a program or a part that is not in this file
 scaled and is in force there. In what it calls, a tap or a thread that writes no S of its own runs
 at the new speed: check it by hand.* It also counts the other calls of this kind. A program that
 writes its own `S` and `F` is not affected. An interrupt program (`M96 P9010`) gets a warning of
-its own, because a signal can start it at any time. Scale Feed Rates and Address Arithmetic on `F`
+its own, because a signal can start it at any time. A Sinumerik cycle that gEdit does not know
+(`CYCLE899(…)`) is named as such, because it may tap. Scale Feed Rates and Address Arithmetic on `F`
 say the same for the feed.
 
 **Which spindle taps.** A tap runs at the speed of the master spindle. Where the program names

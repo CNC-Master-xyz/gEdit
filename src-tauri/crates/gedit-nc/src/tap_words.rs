@@ -19,6 +19,7 @@ use std::rc::Rc;
 
 use crate::block::{self, BlockFlags, BlockLine, BlockReader};
 use crate::code_entry::{params_of, CodeEntries};
+use crate::control_names::{control_name, ControlName};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
@@ -477,6 +478,9 @@ pub fn find<'a>(
     // The blocks that call one at every move from there on.
     let mut later: HashSet<usize> = HashSet::new();
     let mut standing: HashMap<usize, Standing> = HashMap::new();
+    // The blocks with a statement of the control (`WRITE(...)`), and with a cycle of its own that
+    // the code data does not have.
+    let (mut statements, mut cycles) = (HashSet::new(), HashSet::new());
     // The line of every block.
     let mut lines: Vec<usize> = Vec::new();
     // The code of the definition under a keyword (`CYCL DEF 207`) that is the last one written.
@@ -492,6 +496,8 @@ pub fn find<'a>(
         let (mut names, mut call_line) = (false, false);
         // The call as it is written, where the block calls no cycle gEdit knows.
         let mut leaves: Option<String> = None;
+        // What the control has under the name the block calls.
+        let mut called = ControlName::Unknown;
         // From which line and character on a word may not run.
         let mut optional: Option<(usize, usize)> = None;
         // The tap the block defines and the ones it runs alone.
@@ -638,6 +644,10 @@ pub fn find<'a>(
                 let heads = ways::heads_a_program(line.tokens.iter());
                 leaves = found.filter(|_| !known && !heads);
             }
+            let known = line.written.iter().any(|(_, kind)| *kind == Kind::Call);
+            if let Some(name) = called_name(&line.tokens).filter(|_| !known) {
+                called = control_name(name, cp);
+            }
             let header = ways::heads_a_program(line.tokens.iter());
             position = position || writes_position(&line.tokens, &positions);
             moves = moves || moves_axis(&line.tokens, &axes);
@@ -659,7 +669,14 @@ pub fn find<'a>(
             };
             standing.insert(node, change);
         }
-        if leaves.is_some() || away.is_some() {
+        let own_name = matches!(called, ControlName::Setting | ControlName::Action);
+        if own_name {
+            statements.insert(node);
+        }
+        if called == ControlName::Cycle {
+            cycles.insert(node);
+        }
+        if (leaves.is_some() || away.is_some()) && !own_name {
             let written = block.iter().find(|line| {
                 let blank = |token: &Token| matches!(token.kind, Kind::Whitespace | Kind::Comment);
                 !line.tokens.iter().all(blank)
@@ -672,6 +689,7 @@ pub fn find<'a>(
                     _ => Leaves::Call,
                 },
                 text: leaves.unwrap_or_else(|| written().chars().take(40).collect()),
+                cycle: false,
             });
         }
 
@@ -896,6 +914,7 @@ pub fn find<'a>(
                     node,
                     leaves: Leaves::Back(last.map_or(0, |tap| tap.line)),
                     text: String::new(),
+                    cycle: false,
                 });
             }
         }
@@ -1167,10 +1186,12 @@ pub fn find<'a>(
     // The calls gEdit follows know best what is not here: `G66 P9010`, `MCALL TAPSUB`, `M98 P#1`.
     let listed: HashSet<usize> = exits.iter().map(|exit| exit.node).collect();
     let open = (0..ways.end()).filter(|node| ways.calls_away(*node) && !listed.contains(node));
+    let open = open.filter(|node| !statements.contains(node));
     let open = open.map(|node| Exit {
         node,
         leaves: Leaves::Call,
         text: ways.text(node).to_string(),
+        cycle: false,
     });
     exits.extend(open.collect::<Vec<_>>());
     exits.retain(|exit| {
@@ -1180,6 +1201,7 @@ pub fn find<'a>(
         matches!(exit.leaves, Leaves::Interrupt | Leaves::Back(_)) || !here
     });
     for exit in &mut exits {
+        exit.cycle = cycles.contains(&exit.node);
         if exit.leaves == Leaves::Call && later.contains(&exit.node) {
             exit.leaves = Leaves::CallAfterMoves;
         }
@@ -1789,6 +1811,27 @@ fn behind(
     now
 }
 
+/// The name at the head of a block (`TAPSUB`, `WRITE(...)`), also behind `MCALL`.
+fn called_name(tokens: &[Token]) -> Option<&str> {
+    let head = |token: &&Token| match token.kind {
+        Kind::Whitespace | Kind::BlockNumber | Kind::Skip | Kind::Label => true,
+        Kind::Keyword => token.address.as_deref() == Some("MCALL"),
+        _ => false,
+    };
+    let first = tokens.iter().find(|token| !head(token))?;
+    let address = first.address.as_deref();
+    address.filter(|_| first.kind == Kind::Call)
+}
+
+/// Whether the text may end in a name alone in its block. `BRISK` passes too: the tokens tell.
+fn name_alone(masked: &str) -> bool {
+    let text = masked.split(';').next().unwrap_or("").trim_end();
+    let is_name = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let name = text.rsplit(|c| !is_name(c)).next().unwrap_or("");
+    let letter = |byte: &u8| !byte.is_ascii_digit();
+    name.as_bytes().windows(2).any(|two| two.iter().all(letter))
+}
+
 /// Whether a line of the text can call a program of another file or name one for an interrupt.
 fn may_leave(lines: &[&str], calls: &[&Regex], cp: &CompiledProfile) -> bool {
     let rules = ways::call_triggers(&cp.profile);
@@ -1808,6 +1851,7 @@ fn may_leave(lines: &[&str], calls: &[&Regex], cp: &CompiledProfile) -> bool {
         let text: Vec<char> = masked.chars().collect();
         let mut all = calls.iter().copied().chain(&rules);
         modal && masked.contains("MCALL")
+            || modal && name_alone(&masked)
             || calls_klartext()
             || all.any(|call| call.is_match(&text))
     })

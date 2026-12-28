@@ -176,6 +176,7 @@ fn same_as_whole(
 fn handed_over(message: &str) -> bool {
     message.contains("check it by hand.") && message.contains("of its own runs at the new")
         || message.contains("a tap at the next position there runs at the new")
+        || message.contains("gEdit does not know what the cycle ")
 }
 
 struct Case {
@@ -5053,6 +5054,89 @@ fn blanks_in_a_call_and_the_change_of_a_lead() {
             says: &[(2, "F0.1: the change of the lead of the thread (G34)")],
         },
     ]);
+}
+
+/// On a Sinumerik a name alone in a block calls the program of that name. The statements of the
+/// control are no programs, and a cycle of the control that gEdit does not know is named as one
+/// (840D sl NC programming, SW 4.94, p. 1241-1275).
+#[test]
+fn a_name_alone_calls_a_program_but_a_statement_of_the_control_does_not() {
+    const MILL: &str = "sinumerik-mill/defaults";
+    const CALLS: &str = "calls a program or a part that is not in this file. S500 (line 1)";
+    let half: &[(usize, &str)] = &[(1, "S250 M3")];
+    let said = |program, says| Tap {
+        entry: MILL,
+        command: SPEED,
+        program,
+        changed: half,
+        says,
+    };
+    hold(&[
+        said(&["S500 M3", "TAPSUB", "G1 X1", "M30"], &[(2, CALLS)]),
+        said(
+            &["S500 M3", "N20 tapsub ; now", "G1 X1", "M30"],
+            &[(2, CALLS)],
+        ),
+        said(&["S500 M3", "/TAPSUB", "G1 X1", "M30"], &[(2, CALLS)]),
+        // The statement above the call is not the one that is named.
+        said(
+            &[
+                "S500 M3",
+                "GROUP_BEGIN(0,\"X\",0,0)",
+                "WALIMON",
+                "TAPSUB(3)",
+                "M30",
+            ],
+            &[(4, "TAPSUB calls a program or a part")],
+        ),
+        said(
+            &["S500 M3", "CYCLE899(1,2)", "TAPSUB", "M30"],
+            &[
+                (
+                    2,
+                    "gEdit does not know what the cycle CYCLE899 does. S500 (line 1)",
+                ),
+                (3, CALLS),
+            ],
+        ),
+        said(
+            &["S500 M3", "MCALL POCKET1(1,2)", "X1", "MCALL", "M30"],
+            &[(2, "gEdit does not know what the cycle")],
+        ),
+    ]);
+    hands_nothing_over(
+        MILL,
+        &[
+            (
+                &["S500 M3", "GROUP_BEGIN(0,\"X\",0,0)", "G1 X1", "M30"],
+                half,
+            ),
+            (
+                &[
+                    "S500 M3",
+                    "WORKPIECE(,\"\",,\"BOX\",112,0,-10,-80,0,0,100,100)",
+                    "G1 X1",
+                    "M30",
+                ],
+                half,
+            ),
+            (&["S500 M3", "SETAL(65000)", "G1 X1", "M30"], half),
+            (
+                &["S500 M3", "WRITE(ERR,\"LOG\",\"T\")", "G1 X1", "M30"],
+                half,
+            ),
+            (&["S500 M3", "MMC(\"X\",\"A\")", "G1 X1", "M30"], half),
+            (&["S500 M3", "COUPDEF(S2,S1,1,1)", "G1 X1", "M30"], half),
+            (&["S500 M3", "COUPON(S2,S1)", "G1 X1", "M30"], half),
+            (&["S500 M3", "TRAILON(V,Y)", "G1 X1", "M30"], half),
+            (&["S500 M3", "LEADON(X,Y)", "G1 X1", "M30"], half),
+            (&["S500 M3", "SPCON(1)", "G1 X1", "M30"], half),
+            (&["S500 M3", "GETD(X)", "G1 X1", "M30"], half),
+            (&["S500 M3", "WALIMON", "G1 X1", "M30"], half),
+            (&["S500 M3", "BRISK", "G1 X1", "M30"], half),
+            (&["S500 M3", "STOPRE", "G1 X1", "M30"], half),
+        ],
+    );
 }
 
 /// Sinumerik `G70` switches the positions to inch, and `F` stays in the basic system of the control

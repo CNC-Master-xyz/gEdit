@@ -30,6 +30,8 @@ pub struct Exit {
     pub leaves: Leaves,
     /// The call or the return as it is written.
     pub text: String,
+    /// What it calls is a cycle of the control the code data does not have (`CYCLE899`).
+    pub cycle: bool,
 }
 
 /// The blocks where programs of other files take over, with what is in force there.
@@ -67,6 +69,7 @@ const LAST_EXIT: usize = 62;
 pub struct Found {
     pub leaves: Leaves,
     pub text: String,
+    pub cycle: bool,
     pub line: i64,
     /// The changed values in force there, in the order of the program; empty where there are too
     /// many ways to name one.
@@ -93,8 +96,8 @@ impl Outside {
         self.words.values().flatten().map(|word| word.place)
     }
 
-    /// The blocks where a value of `changed` is handed over: at most one for the calls, one for the
-    /// interrupts and one for the returns.
+    /// The blocks where a value of `changed` is handed over: at most one for the calls, one for
+    /// the unknown cycles of the control, one for the interrupts and one for the returns.
     pub fn find(&self, changed: &HashSet<Place>) -> Vec<Found> {
         if self.exits.is_empty() || changed.is_empty() {
             return Vec::new();
@@ -140,13 +143,14 @@ impl Outside {
                     Leaves::Interrupt => 1,
                     Leaves::Back(_) => 2,
                 };
-                kind(found.leaves) == kind(exit.leaves)
+                kind(found.leaves) == kind(exit.leaves) && found.cycle == exit.cycle
             });
             match known {
                 Some(found) => found.more += 1,
                 None => out.push(Found {
                     leaves: exit.leaves,
                     text: exit.text.clone(),
+                    cycle: exit.cycle,
                     line: self.lines[exit.node],
                     values: match written {
                         Some(place) => vec![*place],
@@ -329,6 +333,11 @@ fn text(found: &Found, changed: &Changed, named: Named) -> String {
         more => format!(" The same holds for {more} more {one}s."),
     };
     match found.leaves {
+        Leaves::Call | Leaves::CallAfterMoves if found.cycle => format!(
+            "gEdit does not know what the cycle {call} does. {values}. If the cycle taps or cuts a \
+             thread and has no {word} of its own, it runs at the new {what}: check it by hand.{}",
+            more("cycle")
+        ),
         Leaves::Call | Leaves::CallAfterMoves => format!(
             "{call} calls a program or a part that is not in this file. {values}. In what it \
              calls, {runs}{}",
