@@ -184,7 +184,7 @@ describe('removeSpaces rules', () => {
   it('leaves the spaces around a name the program gives itself', () => {
     expect(run('N70 IF XNOW<=XBOT GOTOF LAST_CUT', sinumerik)).toBe('N70 IF XNOW<=XBOT GOTOF LAST_CUT');
     // The value of an assignment runs to the end of its word, so `X=XNOWF0.2` would be a
-    // different value: the guard keeps the whole line as written.
-    expect(run('N60 G0 X=XNOW F0.2', sinumerik)).toBe('N60 G0 X=XNOW F0.2');
+    // different value: that blank stays. `N60G0X=` is read word by word (5d-66).
+    expect(run('N60 G0 X=XNOW F0.2', sinumerik)).toBe('N60G0X=XNOW F0.2');
   });
 });
