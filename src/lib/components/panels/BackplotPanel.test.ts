@@ -191,7 +191,7 @@ describe('the Backplot panel', () => {
       [9, 'start-unknown'],
       [12, 'brand-new'],
     ]);
-    expect(html).toContain('Subprogram calls are not followed');
+    expect(html).toContain('A subprogram call that is not followed');
     expect(html).toContain('The start of the move is not known');
     expect(html).toContain('>brand-new<');
     expect(html).toContain('what it is');

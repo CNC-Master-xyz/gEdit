@@ -4014,6 +4014,12 @@ impl<'a> ModalInterpreter<'a> {
         self.active_cycle_state().map(|cycle| cycle.code.as_str())
     }
 
+    /// Whether the cycle in force is one that a call word repeats at every position (`MCALL`,
+    /// `M89`). A motion code does not end it, as it ends the others (rule 2).
+    pub fn cycle_is_called(&self) -> bool {
+        self.active_cycle.is_none() && self.active_cycle_state().is_some()
+    }
+
     /// The cycle a call runs: the one defined last, or `None` before one (rule 11). It may be one
     /// the database does not describe ([`ModalInterpreter::is_undescribed`]).
     pub fn defined_cycle(&self) -> Option<&Cycle> {
