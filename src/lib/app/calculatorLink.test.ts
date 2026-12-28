@@ -1,9 +1,11 @@
 // The commands between the program and the calculator, through the service: Monaco's own text model behind a
 // fake editor. The program lines were written for this test.
 
-import { get, writable } from 'svelte/store';
+import { get, readable, writable } from 'svelte/store';
 import { describe, expect, it } from 'vitest';
+import { builtinCards, limitFlags, solveCard } from '$lib/core/calculator/cards';
 import {
+  DEFAULT_ROUNDING,
   LINK_REASONS,
   type CardDef,
   type CardSession,
@@ -18,6 +20,7 @@ import { createLineLinks } from '$lib/monaco/lineLinks';
 import { calculatorRig, tapeRig, type RigOptions } from '../../../tests/unit/helpers/calculatorRig';
 import { sent } from '../../../tests/unit/helpers/calculatorProgram';
 import { preset } from '../../../tests/unit/helpers/inspectView';
+import { createCardSession } from './calculatorCards';
 import { createCalculatorContext } from './calculatorContext';
 import { createCalculatorLink } from './calculatorLink';
 
@@ -36,7 +39,7 @@ function open(o: RigOptions) {
       fill: (values) => {
         filled.push(values);
         const fields = get(session).card?.fields ?? [];
-        return fields.filter((f) => f.state !== undefined && values[f.state] !== undefined).map((f) => f.id);
+        return { filled: fields.filter((f) => f.state !== undefined && values[f.state] !== undefined).map((f) => f.id), emptied: [], otherUnits: [] };
       },
     },
     context: createCalculatorContext(rig.contextDeps()),
@@ -51,6 +54,35 @@ function open(o: RigOptions) {
     session.set({ card: { id: 'c', title: 'Card', group: 'cutting', fields } as CardDef } as CardSession);
   };
   return { rig, tape, link, filled, card, shown: () => shown };
+}
+
+/** The same program with the shipped cards behind Use State at Cursor, and `cardId` open. */
+function withCards({ rig, tape }: ReturnType<typeof open>, cardId: string) {
+  const context = createCalculatorContext(rig.contextDeps());
+  const cards = createCardSession({
+    cards: builtinCards(),
+    solve: solveCard,
+    flags: limitFlags,
+    context: readable(context.now()),
+    rounding: readable(DEFAULT_ROUNDING),
+    add: () => [],
+    current: tape.current,
+    materials: { state: readable({ loaded: true, rows: [], problems: [], blocked: null }), last: readable(null), pick: () => {} },
+  });
+  cards.open(cardId);
+  const link = createCalculatorLink({
+    ...rig.contextDeps(),
+    editor: rig.editor,
+    calculator: tape,
+    cards,
+    context,
+    links: createLineLinks({ editor: rig.editor, docs: rig.docs }),
+    showCalculator: () => {},
+    applyLines: rig.applyLines,
+    status: rig.status,
+    t,
+  });
+  return { cards, link };
 }
 
 const row = (value: string, o: Partial<TapeValueRow> = {}): TapeValueRow => ({ type: 'value', id: 1, name: 'r1', value, unit: null, source: { kind: 'typed', text: value }, ...o });
@@ -199,6 +231,55 @@ describe('Use State at Cursor', () => {
   });
 });
 
+// Roadmap 5f-20: with the shipped cards, the program behind both and the text of the status bar.
+describe('Use State at Cursor at a second block', () => {
+  const at = (text: string, card: string) => {
+    const x = open({ text });
+    const real = withCards(x, card);
+    /** The fields of the card after Use State at Cursor in `line`, and what the status bar says. */
+    const use = (line: number) => {
+      x.rig.moveTo(line);
+      x.rig.statuses.length = 0;
+      expect(real.link.useState()).toEqual({ ok: true });
+      return { values: get(real.cards.session).values, said: x.rig.statuses.join('|') };
+    };
+    return { ...real, use };
+  };
+
+  it('never leaves the speed of one block beside the feed of another, and says what it did not take', () => {
+    const { use } = at('G21 G94 G97 S3000 M3\nG1 X5. F500\nG1 X6. S#101 F800', 'power-milling');
+    expect(use(2)).toMatchObject({ values: { n: '3000', vf: '500' }, said: '' });
+    expect(use(3)).toMatchObject({
+      values: { n: '', vf: '800' },
+      said: 'S#101 is a variable or a calculation of the control. Its value is not known here. Emptied, because the value came from another block: Spindle speed.',
+    });
+    expect(use(2)).toMatchObject({ values: { n: '3000', vf: '500' }, said: '' });
+  });
+
+  it('empties the feed when the units switch keeps the new one out', () => {
+    const { use, cards } = at('G21 G94 G97 S3000 M3\nG1 X5. F500\nG1 X6. S900 F800', 'power-milling');
+    use(2);
+    cards.setUnits('inch');
+    expect(use(3)).toMatchObject({
+      values: { n: '900', vf: '' },
+      said: 'Not filled: Feed per minute. The card is in inch and the program in mm. Emptied, because the value came from another block: Feed per minute.',
+    });
+    cards.setUnits('mm');
+    expect(get(cards.session).values).toMatchObject({ n: '900', vf: '' });
+  });
+
+  it('keeps what the user typed beside the value of the program', () => {
+    const { use, cards } = at('G21 G94 G97 S3000 M3\nG1 X5. F500', 'feed-per-tooth');
+    cards.setValue('fz', '0.1');
+    cards.setValue('z', '4');
+    expect(use(2)).toMatchObject({ values: { fz: '0.1', z: '4', n: '3000' }, said: '' });
+  });
+
+  it('does not speak of a feed on a card that takes a speed only', () => {
+    expect(at('G21 G94 G97 S3000 M3\nG1 X5. F#102', 'dwell').use(2).said).toBe('');
+  });
+});
+
 describe('every refusal', () => {
   const okuma = (id: string) => ({ profile: 'okuma-osp-mill', params: { numberInput: preset('okuma-osp-mill', id) } });
   type Try = [o: RigOptions, run: (x: ReturnType<typeof open>) => LinkOutcome];
@@ -255,12 +336,20 @@ describe('every refusal', () => {
     roundsToZero: [{ text: 'G1 X5.' }, replace('X5.', '0.0004')],
     noCard: [{ text: 'M3' }, ({ link }) => link.useState()],
     nothingToFill: [{ text: 'M3' }, ({ link, card }) => (card('speed'), link.useState())],
+    cardUnits: [
+      { text: 'G21 G94 G1 X5. F200' },
+      (x) => {
+        const real = withCards(x, 'power-milling');
+        real.cards.setUnits('inch');
+        return real.link.useState();
+      },
+    ],
     changed: [
       { text: 'X1.' },
       ({ rig }) => {
         rig.select(1, 'X1.');
         const stuck = { ...rig.contextDeps(), editor: rig.editor, calculator: tapeRig(), links: createLineLinks({ editor: rig.editor, docs: rig.docs }) };
-        const rest = { cards: { session: writable({ card: null } as CardSession), fill: () => [] }, context: createCalculatorContext(rig.contextDeps()), showCalculator: () => {} };
+        const rest = { cards: { session: writable({ card: null } as CardSession), fill: () => ({ filled: [], emptied: [], otherUnits: [] }) }, context: createCalculatorContext(rig.contextDeps()), showCalculator: () => {} };
         return createCalculatorLink({ ...stuck, ...rest, applyLines: () => ({ changedLines: 0 }), status: rig.status, t }).replace(row('2'));
       },
     ],

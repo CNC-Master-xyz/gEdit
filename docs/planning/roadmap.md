@@ -85,7 +85,7 @@ The owner asked on 2026-12-28 for the phase to be done as fast as possible, with
 | cycles | Expand Drilling Cycles, Extents, Statistics and Time, Edit Cycle, the Backplot | 5c-01, 5c-02, 5c-04, 5c-14 to 5c-18, 5c-22 to 5c-26; 5d-03, 5d-04, 5d-05, 5d-07, 5d-13, 5d-17, 5d-18, 5d-19, 5d-21, 5d-27, 5d-28 |
 | checks | Check Program, Check Wait Codes, Renumber, the Fanuc data lines, the program map | 5c-03, 5c-05 to 5c-12, 5c-19 to 5c-21; 5d-06, 5d-20, 5d-29, 5d-30, 5d-32, 5d-36, 5d-44, 5d-45, 5d-48, 5d-50, 5d-53 |
 | dialects | How a program is read, coloured, searched and recognised | 5d-09, 5d-16, 5d-22, 5d-24, 5d-31, 5d-33, 5d-38, 5d-39, 5d-40, 5d-42, 5d-43, 5d-46, 5d-49, 5d-52, 5d-54, 5d-55, 5d-56 |
-| app | The app window, the settings dialog and code leftovers | 5f-01 to 5f-19 |
+| app | The app window, the settings dialog and code leftovers | 5f-01 to 5f-20 |
 | help | Code entries and templates | 5h-01 to 5h-10; 5d-01, 5d-11 |
 | ci | Tests, CI and the runtime suite on GitHub | 5g-01 to 5g-05; of 5g-10 and 5g-11 what a hosted runner can answer |
 | design | The design notes of the features, for the owner to read | one note for each of 5i-01 to 5i-11 and 5k-01 to 5k-07 |
@@ -409,6 +409,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [x] 5f-17 **Machines, an extra axis can be named like a reserved Siemens word** (`AP`, `RP`, `TURN`, `POS`, `POSA`): the clash list does not have them (NC-6 of P4h). *Done 2026-12-28:* A machine cannot name an extra axis like a word of the Sinumerik language that takes a value; the list is in `src/lib/core/machines/sinumerikWords.ts` with the pages of the programming manual.
 - [x] 5f-18 **`@lucide/svelte`:** the icons still come from `lucide-svelte`. The dependency may be downloaded and the imports moved (the owner's answer 5.0-12). *Done 2026-12-28:* Every icon comes from `@lucide/svelte` 1.96.0, `lucide-svelte` and the `asIcon()` cast are gone, and the licence list is written again.
 - [x] 5f-19 **Calculator, the materials table does not name its source** (the owner's answer 5.0-10): the name of the book goes out of `STARTER_LIST` in `src/lib/core/calculator/materials.ts`, out of the tests that expect it and out of the user guide ([calculator.md](../user/calculator.md)). The rows stay *verify*, as typical values to check against the user's own data. *Done 2026-12-28:* The note under the table says what the values are good for and names no source.
+- [x] 5f-20 **Calculator, Use State at Cursor can mix two blocks on one card without a word:** at a block whose speed is a variable (`S#101 F800`) the speed of the block before stays beside the new feed, and the pair can be written into a program. *Done 2026-12-28:* A field that an earlier use filled and this one does not is emptied, a value typed by hand stays, and the status bar names what was not taken and why.
 
 ### 5g Tests, CI and checks in the app window
 

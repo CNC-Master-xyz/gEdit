@@ -19,6 +19,7 @@ import {
   CALCULATOR_PAGE_ID,
   CALCULATOR_PANEL_ID,
   type CalcIssue,
+  type CalcUnits,
   type CalculatorContextService,
   type CalculatorLinkService,
   type CalculatorService,
@@ -148,21 +149,29 @@ export function createCalculatorLink(deps: CalculatorLinkDeps): CalculatorLinkSe
   function useState(): LinkOutcome {
     const at = program();
     if (!at.ok) return refuse(at.issue);
-    const { card } = get(deps.cards.session);
+    const { card, units, result } = get(deps.cards.session);
     if (card === null) return refuse({ reason: 'noCard' });
     const { state } = deps.context.now();
     if (!state.ready) return refuse({ reason: 'stateNotReady' });
     const values: Partial<Record<ModalQuantity, DecimalText>> = {};
     for (const [quantity, value] of Object.entries(state.values)) values[quantity as ModalQuantity] = value.value;
-    const filled = Object.keys(values).length === 0 ? [] : deps.cards.fill(values);
-    if (filled.length > 0) {
-      // The card is on the page: a fill from the ribbon or the palette has to be seen.
-      deps.showCalculator({ page: true });
-      return OK;
+    const labels = (ids: readonly string[]): string => card.fields.flatMap((f) => (ids.includes(f.id) ? [f.label] : [])).join(', ');
+    const { filled, emptied, otherUnits } = deps.cards.fill(values);
+    // A card is told why the speed or the feed in force cannot be taken when it has a field for one.
+    // The result field takes none: on a card that was filled, that is no news.
+    const takers = card.fields.filter((f) => f.state !== undefined && (filled.length === 0 || f.id !== result));
+    const why: CalcIssue[] = state.issues.filter(({ of }) => takers.some((f) => (f.state?.startsWith('feed') ? 'feed' : 'speed') === of));
+    if (otherUnits.length > 0) {
+      const name = (u: CalcUnits): string => deps.t(`calculatorCards.units.${u}`);
+      why.push({ reason: 'cardUnits', params: { fields: labels(otherUnits), card: name(units), program: name(units === 'mm' ? 'inch' : 'mm') } });
     }
-    // A card that takes a speed or a feed is told why the one in force cannot be taken.
-    const takesState = card.fields.some((field) => field.state !== undefined);
-    return refuse(takesState && state.issues.length > 0 ? state.issues[0] : { reason: 'nothingToFill' });
+    if (filled.length === 0) return refuse(why[0] ?? { reason: 'nothingToFill' });
+    // The card is on the page: a fill from the ribbon or the palette has to be seen.
+    deps.showCalculator({ page: true });
+    const left = why.map(text);
+    if (emptied.length > 0) left.push(deps.t('calculatorLink.stateEmptied', { fields: labels(emptied) }));
+    if (left.length > 0) deps.status.show(left.join(' '), { error: true });
+    return OK;
   }
 
   // -- into the program ------------------------------------------------------------------
