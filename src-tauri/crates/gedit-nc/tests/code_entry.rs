@@ -282,8 +282,20 @@ fn the_own_spindle_of_a_cycle_is_one_of_two_words() {
     };
     assert_eq!(own("\"starts\"").as_deref(), Some("starts"));
     assert_eq!(own("\"orients\"").as_deref(), Some("orients"));
-    assert_eq!(CodeEntry::read(&json(r#"{"code": "G1"}"#)).own_spindle, None);
-    for odd in ["\"\"", "\"Starts\"", "\"stops\"", "true", "1", "null", "[\"starts\"]", "{}"] {
+    assert_eq!(
+        CodeEntry::read(&json(r#"{"code": "G1"}"#)).own_spindle,
+        None
+    );
+    for odd in [
+        "\"\"",
+        "\"Starts\"",
+        "\"stops\"",
+        "true",
+        "1",
+        "null",
+        "[\"starts\"]",
+        "{}",
+    ] {
         assert_eq!(own(odd), None, "{}", odd);
     }
 }

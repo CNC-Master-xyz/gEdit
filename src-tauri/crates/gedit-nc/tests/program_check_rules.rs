@@ -76,11 +76,7 @@ impl Control {
                 "document": {"path": null, "name": "input", "encoding": "utf-8",
                              "hasBom": false, "lineEnding": "lf", "modified": false}}"#,
         );
-        let document = with(
-            context.get("document"),
-            "profile",
-            Json::from(self.dialect),
-        );
+        let document = with(context.get("document"), "profile", Json::from(self.dialect));
         context = with(&context, "document", document);
         let (from, to) = selection.unwrap_or((1, program.len()));
         let mut input = json(r#"{"scope": "document"}"#);
@@ -95,7 +91,10 @@ impl Control {
         context = with(&context, "profile", self.profile.clone());
         context = with(&context, "codes", self.codes.clone());
         context = with(&context, "machine", self.machine.clone());
-        let lines: Vec<String> = program[from - 1..to].iter().map(|l| l.to_string()).collect();
+        let lines: Vec<String> = program[from - 1..to]
+            .iter()
+            .map(|l| l.to_string())
+            .collect();
         let outcome = commands::run("program_checks", &context, &lines).expect("a command");
         assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
         json(&outcome.stdout)
@@ -110,7 +109,11 @@ impl Control {
     /// calls a tool, starts the spindle and ends; the first line of `body` is 1.
     fn in_body(&self, check: &str, body: &[&str]) -> Vec<String> {
         let numbered: Vec<String> = if self.dialect == KLARTEXT {
-            let head = ["0 BEGIN PGM T MM", "1 TOOL CALL 5 Z S1000", "2 L Z+100 FMAX M3"];
+            let head = [
+                "0 BEGIN PGM T MM",
+                "1 TOOL CALL 5 Z S1000",
+                "2 L Z+100 FMAX M3",
+            ];
             let head = head.iter().map(|l| l.to_string());
             let lines = body.iter().map(|l| match l.strip_prefix('Q') {
                 Some(_) => format!("  {l}"),
@@ -254,7 +257,12 @@ fn the_reading_of_a_feed_without_a_point_is_the_choice_of_the_machine() {
 fn a_thread_lead_is_no_feed_per_minute() {
     // `F` of a thread is a lead, whatever feed mode is in force.
     let own = Control::new("fanuc-lathe", "preset-is-b").own_machine(FINE_FEEDS);
-    let program = ["G98 G97 S500 M03", "G00 X50. Z5.", "G92 X40. Z-20. F200", "M30"];
+    let program = [
+        "G98 G97 S500 M03",
+        "G00 X50. Z5.",
+        "G92 X40. Z-20. F200",
+        "M30",
+    ];
     let lead = "F200: 0.2 mm/rev on machine 'Mill 1'; F200. would be 200 mm/rev";
     assert_eq!(
         own.found("machineReading", &program),
@@ -262,7 +270,12 @@ fn a_thread_lead_is_no_feed_per_minute() {
     );
     // What the feed of a tap is under feed per minute is not said.
     let mill = Control::new("fanuc-gcode", "preset-is-b").own_machine(FINE_FEEDS);
-    let program = ["G94 S500 M03", "G98 G84 X1. Y1. Z-10. R2. F200", "G80", "M30"];
+    let program = [
+        "G94 S500 M03",
+        "G98 G84 X1. Y1. Z-10. R2. F200",
+        "G80",
+        "M30",
+    ];
     assert_eq!(mill.found("machineReading", &program), []);
 }
 
@@ -307,16 +320,20 @@ fn an_okuma_mill_takes_the_last_of_two_tool_words() {
         "T1 T2 T3 M6: 3 tool numbers in one block; the control takes the last one (T3) and ignores T1 and T2; the tool change brings T3 into the spindle"
     );
     // One number, the same number twice, a number gEdit cannot read.
-    for block in ["T1 M6", "T1 T01 M6", "T1 T1", "T=V1 M6 T2", "T1 M6 T=V1", "CALL O100 T1 T2"] {
+    for block in [
+        "T1 M6",
+        "T1 T01 M6",
+        "T1 T1",
+        "T=V1 M6 T2",
+        "T1 M6 T=V1",
+        "CALL O100 T1 T2",
+    ] {
         assert_eq!(found(block), [], "{block}");
     }
     // The control has no such rule elsewhere: `T1 T2 M6` changes to T1 and prepares T2.
     let fanuc = Control::new("fanuc-gcode", "defaults");
     assert_eq!(fanuc.found("blockWords", &["T1 T2 M6", "M30"]), []);
-    assert_eq!(
-        fanuc.found("blockWords", &["T1 T2", "M30"])[0].0,
-        "1 error"
-    );
+    assert_eq!(fanuc.found("blockWords", &["T1 T2", "M30"])[0].0, "1 error");
 }
 
 // -- a tool call while M128 is on (5d-36) ------------------------------------------
@@ -349,14 +366,23 @@ fn a_tool_call_under_m128_gets_a_warning() {
     let tcpm = "FUNCTION TCPM F TCP AXIS POS PATHCTRL AXIS";
     let off = "FUNCTION RESET TCPM";
     for control in [&klartext, &iso] {
-        let call = if control.dialect == KLARTEXT { "TOOL CALL 6 Z" } else { "T6 G17" };
+        let call = if control.dialect == KLARTEXT {
+            "TOOL CALL 6 Z"
+        } else {
+            "T6 G17"
+        };
         assert_eq!(control.in_body(REFUSED, &[tcpm, call]), ["2 warning"]);
         assert_eq!(control.in_body(REFUSED, &[tcpm, off, call]), NONE);
         assert_eq!(control.in_body(REFUSED, &["M128", "M129", call]), NONE);
     }
     let found = klartext.found(
         REFUSED,
-        &["0 BEGIN PGM T MM", "1 M128", "2 TOOL CALL 6 Z", "3 END PGM T MM"],
+        &[
+            "0 BEGIN PGM T MM",
+            "1 M128",
+            "2 TOOL CALL 6 Z",
+            "3 END PGM T MM",
+        ],
     );
     assert_eq!(
         found,
@@ -406,7 +432,14 @@ fn where_the_state_of_m128_is_not_certain_nothing_is_said() {
     let branch = ["FN 9: IF +Q1 EQU +1 GOTO LBL 5", "M128", "LBL 5", call];
     assert_eq!(klartext.in_body(REFUSED, &branch), NONE);
     // The way through the program without a jump is certain.
-    let label = ["M128", "LBL 5", "CYCL DEF 200 DRILLING ~", "Q200=2", "CYCL CALL", call];
+    let label = [
+        "M128",
+        "LBL 5",
+        "CYCL DEF 200 DRILLING ~",
+        "Q200=2",
+        "CYCL CALL",
+        call,
+    ];
     assert_eq!(klartext.in_body(REFUSED, &label), ["6 warning"]);
 
     let iso = Control::new(DIN_ISO, "defaults");
@@ -414,7 +447,13 @@ fn where_the_state_of_m128_is_not_certain_nothing_is_said() {
     for block in ["T6 G17 S2000 M129", "T6 G17 S2000 M128"] {
         assert_eq!(iso.in_body(REFUSED, &["M128", block]), NONE, "{block}");
     }
-    for between in ["L3,0", "%CHANGE", "G392 Q1=2", "D09 P01 +Q1 P02 +0 P03 4", "G01 X+1 M777"] {
+    for between in [
+        "L3,0",
+        "%CHANGE",
+        "G392 Q1=2",
+        "D09 P01 +Q1 P02 +0 P03 4",
+        "G01 X+1 M777",
+    ] {
         let body = ["M128", between, "T6 G17"];
         assert_eq!(iso.in_body(REFUSED, &body), NONE, "{between}");
     }
@@ -426,7 +465,10 @@ fn where_the_state_of_m128_is_not_certain_nothing_is_said() {
 fn a_tnc_takes_four_m_codes_in_one_block_and_an_older_one_two() {
     let four = [
         (KLARTEXT, "L X+1 F100 M3 M8 M126 M140 MB 50"),
-        (KLARTEXT, "L X+1 F100 M8 M128 F1000 M103 F0.5 M94 C ; M1 M2 M3 M4 M5"),
+        (
+            KLARTEXT,
+            "L X+1 F100 M8 M128 F1000 M103 F0.5 M94 C ; M1 M2 M3 M4 M5",
+        ),
         (DIN_ISO, "G01 X+1 F100 M3 M8 M126 M90"),
     ];
     for (dialect, block) in four {
@@ -480,21 +522,52 @@ fn a_cycle_that_starts_the_spindle_itself_needs_no_m3_before_its_call() {
     };
     for cycle in ["17.0", "18.0", "207", "209", "241"] {
         let define = format!("CYCL DEF {cycle} CUT");
-        quiet(&klartext, &["TOOL CALL 1 Z S500", &define, "L X+1 R0 FMAX", "CYCL CALL"]);
-        quiet(&klartext, &["TOOL CALL 1 Z S500", &define, "L X+1 R0 FMAX M99"]);
+        quiet(
+            &klartext,
+            &["TOOL CALL 1 Z S500", &define, "L X+1 R0 FMAX", "CYCL CALL"],
+        );
+        quiet(
+            &klartext,
+            &["TOOL CALL 1 Z S500", &define, "L X+1 R0 FMAX M99"],
+        );
         // An M3 before it is no fault.
-        quiet(&klartext, &["TOOL CALL 1 Z S500", "L Z+5 FMAX M3", &define, "CYCL CALL"]);
+        quiet(
+            &klartext,
+            &["TOOL CALL 1 Z S500", "L Z+5 FMAX M3", &define, "CYCL CALL"],
+        );
         // The call starts no spindle for what follows.
-        one(&klartext, &["TOOL CALL 1 Z S500", &define, "CYCL CALL", "L X+10 R0 F100"]);
+        one(
+            &klartext,
+            &["TOOL CALL 1 Z S500", &define, "CYCL CALL", "L X+10 R0 F100"],
+        );
         // A feed move in the block of the call is a cut of its own.
-        one(&klartext, &["TOOL CALL 1 Z S500", &define, "L X+1 R0 F100 M99"]);
+        one(
+            &klartext,
+            &["TOOL CALL 1 Z S500", &define, "L X+1 R0 F100 M99"],
+        );
     }
     for cycle in ["2.0", "200", "206", "262", "263", "264", "265", "267"] {
         let define = format!("CYCL DEF {cycle} CUT");
         one(&klartext, &["TOOL CALL 1 Z S500", &define, "CYCL CALL"]);
         // The cycle defined last is the one that runs.
-        one(&klartext, &["TOOL CALL 1 Z S500", "CYCL DEF 18.0 CUT", &define, "CYCL CALL"]);
-        quiet(&klartext, &["TOOL CALL 1 Z S500", &define, "CYCL DEF 18.0 CUT", "CYCL CALL"]);
+        one(
+            &klartext,
+            &[
+                "TOOL CALL 1 Z S500",
+                "CYCL DEF 18.0 CUT",
+                &define,
+                "CYCL CALL",
+            ],
+        );
+        quiet(
+            &klartext,
+            &[
+                "TOOL CALL 1 Z S500",
+                &define,
+                "CYCL DEF 18.0 CUT",
+                "CYCL CALL",
+            ],
+        );
     }
     for cycle in ["G85", "G86", "G207", "G209", "G241"] {
         quiet(&iso, &["T1 G17 S500", cycle, "G00 X+1", "G79"]);
@@ -510,18 +583,42 @@ fn after_a_spindle_orientation_nothing_is_said_of_a_standing_spindle() {
     let klartext = Control::new(KLARTEXT, "defaults");
     let iso = Control::new(DIN_ISO, "defaults");
     let none: [String; 0] = [];
-    let turned = ["TOOL CALL 1 Z S500", "CYCL DEF 13.0 ORIENTATION", "CYCL DEF 13.1 ANGLE 0"];
+    let turned = [
+        "TOOL CALL 1 Z S500",
+        "CYCL DEF 13.0 ORIENTATION",
+        "CYCL DEF 13.1 ANGLE 0",
+    ];
     let cut = "L X+10 R0 F100";
-    assert_eq!(standing(&klartext, &[&turned[..], &["M19", cut]].concat()), none);
-    assert_eq!(standing(&klartext, &[&turned[..], &[cut]].concat()), none);
-    assert_eq!(standing(&iso, &["T1 G17 S500", "G36 S0", "M19", "G01 X+10 F100"]), none);
-    // Until the next M5 or tool call.
-    assert_eq!(standing(&klartext, &[&turned[..], &["M19", "M5", cut]].concat()).len(), 1);
     assert_eq!(
-        standing(&klartext, &[&turned[..], &["M19", "TOOL CALL 2 Z S500", cut]].concat()).len(),
+        standing(&klartext, &[&turned[..], &["M19", cut]].concat()),
+        none
+    );
+    assert_eq!(standing(&klartext, &[&turned[..], &[cut]].concat()), none);
+    assert_eq!(
+        standing(&iso, &["T1 G17 S500", "G36 S0", "M19", "G01 X+10 F100"]),
+        none
+    );
+    // Until the next M5 or tool call.
+    assert_eq!(
+        standing(&klartext, &[&turned[..], &["M19", "M5", cut]].concat()).len(),
         1
     );
-    assert_eq!(standing(&iso, &["T1 G17 S500", "G36 S0", "M19", "M05", "G01 X+10 F100"]).len(), 1);
+    assert_eq!(
+        standing(
+            &klartext,
+            &[&turned[..], &["M19", "TOOL CALL 2 Z S500", cut]].concat()
+        )
+        .len(),
+        1
+    );
+    assert_eq!(
+        standing(
+            &iso,
+            &["T1 G17 S500", "G36 S0", "M19", "M05", "G01 X+10 F100"]
+        )
+        .len(),
+        1
+    );
 }
 
 // -- a cycle call and the cycle it calls (5d-45) ------------------------------------
@@ -533,11 +630,21 @@ fn a_cycle_that_works_where_it_is_defined_is_none_to_call() {
     let check = "cycleUndefined";
     for cycle in ["7.0", "9.0", "10.0", "13.0", "14.0", "20", "32.0", "247"] {
         let define = format!("CYCL DEF {cycle} NAME");
-        assert_eq!(klartext.in_body(check, &[&define, "CYCL CALL"]), ["2 error"], "{cycle}");
+        assert_eq!(
+            klartext.in_body(check, &[&define, "CYCL CALL"]),
+            ["2 error"],
+            "{cycle}"
+        );
         // Between the definition and the call it does no harm.
-        assert_eq!(klartext.in_body(check, &["CYCL DEF 200 DRILLING", &define, "CYCL CALL"]), NONE, "{cycle}");
+        assert_eq!(
+            klartext.in_body(check, &["CYCL DEF 200 DRILLING", &define, "CYCL CALL"]),
+            NONE,
+            "{cycle}"
+        );
     }
-    for cycle in ["G54", "G37", "G62", "G120", "G270", "G271", "G285", "G400", "G431", "G480", "G1410"] {
+    for cycle in [
+        "G54", "G37", "G62", "G120", "G270", "G271", "G285", "G400", "G431", "G480", "G1410",
+    ] {
         assert_eq!(iso.in_body(check, &[cycle, "G79"]), ["2 error"], "{cycle}");
         assert_eq!(iso.in_body(check, &["G200", cycle, "G79"]), NONE, "{cycle}");
     }
@@ -549,12 +656,24 @@ fn a_cycle_that_may_be_one_to_call_gives_no_fault() {
     let iso = Control::new(DIN_ISO, "defaults");
     let check = "cycleUndefined";
     // Called ones without data of their own, cycles of the machine builder, numbers nobody knows.
-    for cycle in ["1.0", "4.0", "15.0", "210", "230", "274", "291", "880", "821", "300", "350", "1010", "999", "12.0"] {
+    for cycle in [
+        "1.0", "4.0", "15.0", "210", "230", "274", "291", "880", "821", "300", "350", "1010",
+        "999", "12.0",
+    ] {
         let define = format!("CYCL DEF {cycle} NAME");
-        assert_eq!(klartext.in_body(check, &[&define, "CYCL CALL"]), NONE, "{cycle}");
+        assert_eq!(
+            klartext.in_body(check, &[&define, "CYCL CALL"]),
+            NONE,
+            "{cycle}"
+        );
     }
-    assert_eq!(klartext.in_body(check, &["SEL CYCLE \"TNC:\\CUT.H\"", "CYCL CALL"]), NONE);
-    for cycle in ["G83", "G274", "G291", "G821", "G880", "G300", "G350", "G999", "G1010", "G239"] {
+    assert_eq!(
+        klartext.in_body(check, &["SEL CYCLE \"TNC:\\CUT.H\"", "CYCL CALL"]),
+        NONE
+    );
+    for cycle in [
+        "G83", "G274", "G291", "G821", "G880", "G300", "G350", "G999", "G1010", "G239",
+    ] {
         assert_eq!(iso.in_body(check, &[cycle, "G79"]), NONE, "{cycle}");
     }
     assert_eq!(klartext.in_body(check, &["CYCL CALL"]), ["1 error"]);

@@ -834,9 +834,13 @@ impl TcpSigns {
         };
         Some(TcpSigns {
             jump: regex(r"(?<![A-Z_])(?:GOTO(?![A-Z_])|D(?:0?9|1[0-2])(?!\d))")?,
-            label: regex(r"^\s*(?:\d+\s+)?(?:/\s*)?LBL(?![A-Z_])(?!\s*0(?![\d.]))|(?<![A-Z_])G98\s*L(?!\s*0(?![\d.]))")?,
+            label: regex(
+                r"^\s*(?:\d+\s+)?(?:/\s*)?LBL(?![A-Z_])(?!\s*0(?![\d.]))|(?<![A-Z_])G98\s*L(?!\s*0(?![\d.]))",
+            )?,
             selects_cycle: regex(r"SEL\s+CYCLE")?,
-            other: regex(r"CYCL\s+DEF\s+12(?!\d)|(?<![A-Z_])G39(?!\d)|SEL\s+CYCLE|CALL\s+SELECTED|FUNCTION\s+MODE")?,
+            other: regex(
+                r"CYCL\s+DEF\s+12(?!\d)|(?<![A-Z_])G39(?!\d)|SEL\s+CYCLE|CALL\s+SELECTED|FUNCTION\s+MODE",
+            )?,
         })
     }
 }
@@ -1004,7 +1008,10 @@ impl<'a> Run<'a> {
                 .get("keywords")
                 .items()
                 .iter()
-                .any(|word| word.as_str().is_some_and(|word| upper(word) == "FUNCTION TCPM"))
+                .any(|word| {
+                    word.as_str()
+                        .is_some_and(|word| upper(word) == "FUNCTION TCPM")
+                })
                 .then(TcpSigns::new)
                 .flatten(),
 
@@ -1187,16 +1194,16 @@ impl<'a> Run<'a> {
             }
         }
         self.tool_forms = runs.len() == 2;
-        self.rightmost_tool =
-            self.tool_address
-                .as_ref()
-                .zip(self.tool_pattern)
-                .is_some_and(|(address, pattern)| {
-                    let two = chars_of(&format!("{address}1 {address}2"));
-                    pattern.search(&two).is_some_and(|found| {
-                        named_group(pattern, &two, &found, "tool").as_deref() == Some("2")
-                    })
-                });
+        self.rightmost_tool = self
+            .tool_address
+            .as_ref()
+            .zip(self.tool_pattern)
+            .is_some_and(|(address, pattern)| {
+                let two = chars_of(&format!("{address}1 {address}2"));
+                pattern.search(&two).is_some_and(|found| {
+                    named_group(pattern, &two, &found, "tool").as_deref() == Some("2")
+                })
+            });
 
         let decl = profile.get("machineParams");
         // A profile whose presets disagree about a number written with a point is a unit
@@ -2724,8 +2731,12 @@ fn check_tool_under_tcp(run: &mut Run, block: &Block, tool_called: bool, emit: b
     let Some(signs) = &run.tcp_signs else {
         return;
     };
-    let on_a_line =
-        |regex: &Regex| -> bool { block.lines.iter().any(|line| regex.search(&line.masked).is_some()) };
+    let on_a_line = |regex: &Regex| -> bool {
+        block
+            .lines
+            .iter()
+            .any(|line| regex.search(&line.masked).is_some())
+    };
     let jumps = on_a_line(&signs.jump);
     let jumped = run.jumped || jumps;
     let uncertain = jumps
@@ -4293,7 +4304,11 @@ fn read_numbers<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
         if class == "feedPerMin" {
             // A thread lead is no feed per minute, whatever the feed mode in force says.
             let codes = &run.interp.entries;
-            if entries.iter().chain(&in_force).any(|e| codes.of(e).pitch_feed) {
+            if entries
+                .iter()
+                .chain(&in_force)
+                .any(|e| codes.of(e).pitch_feed)
+            {
                 continue;
             }
         }
