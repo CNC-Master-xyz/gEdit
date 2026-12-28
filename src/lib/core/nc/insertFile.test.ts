@@ -259,7 +259,7 @@ describe('an end inserted into a structure, and structures with a skip mark (5f-
     const doc = ['PROC PART', 'IF R1==1', 'M30', 'ELSE', 'G0 X1', 'ENDIF', 'G1 X9'];
     expect(insertAt(doc, 6, SINU, ['M30'])).toEqual([{ kind: 'programFrame', end: true, line: 6, text: 'M30' }]);
     expect(insertAt(['PROC PART', 'IF R1==1', 'G0 X1', 'ELSE', 'M30', 'ENDIF', 'G1 X9'], 4, SINU, ['M30'])).toEqual([{ kind: 'programFrame', end: true, line: 4, text: 'M30' }]);
-    expect(insertAt(doc, 6, SINU, ['/M30'])).toEqual([]);
+    expect(insertAt(doc, 6, SINU, ['/M30'])).toEqual([{ kind: 'possibleEnd', line: 6, text: '/M30' }]);
     expect(insertAt(['PROC PART', 'IF R1==1', 'M30', 'ELSE', 'G0 X1', 'ENDIF'], 6, SINU, ['M30'])).toEqual([]);
   });
 
@@ -276,6 +276,19 @@ describe('an end inserted into a structure, and structures with a skip mark (5f-
     expect(below(['PROC PART', '/IF R1==1', '/M30', '/ENDIF'], SINU)).toEqual([]);
     expect(below(['PROC PART', '/2IF R1==1', '/M30', '/2ENDIF'], SINU)).toEqual([{ kind: 'afterPossibleEnd', line: 3 }]);
     expect(below(['PROC PART', '/IF R1==1', 'M30', '/ELSE', 'M17', '/ENDIF'], SINU)).toEqual([{ kind: 'afterProgramEnd', line: 5 }]);
+  });
+
+  it('an end with a skip mark still may end the program when its structure is closed', () => {
+    const maybe = (line: number) => [{ kind: 'afterPossibleEnd', line }];
+    expect(below(['PROC PART', 'LOOP', '/M30', 'ENDLOOP'], SINU)).toEqual(maybe(3));
+    expect(below(['PROC PART', 'REPEAT', '/M30', 'UNTIL R1>3'], SINU)).toEqual(maybe(3));
+    expect(below(['O1', 'DO1', '/M30', 'END1'], FANUC)).toEqual(maybe(3));
+    expect(below(['PROC PART', 'LOOP', '/IF R1==1', 'M30', '/ENDIF', 'ENDLOOP'], SINU)).toEqual(maybe(4));
+    expect(below(['PROC PART', 'IF R1==1', '/M30', 'ELSE', 'M30', 'ENDIF'], SINU)).toEqual(maybe(5));
+    expect(insertAt(['PROC PART', 'LOOP', 'G0 X1', 'ENDLOOP', 'G1 X9'], 4, SINU, ['/M30'])).toEqual([{ kind: 'possibleEnd', line: 4, text: '/M30' }]);
+    // A branch without an end, or a loop that may not run at all: still none.
+    expect(below(['PROC PART', 'IF R1==1', '/M30', 'ELSE', 'G0 X1', 'ENDIF'], SINU)).toEqual([]);
+    expect(below(['PROC PART', 'WHILE R1>0', '/M30', 'ENDWHILE'], SINU)).toEqual([]);
   });
 
   it('Fanuc: the one statement behind ELSE is conditional too', () => {

@@ -188,7 +188,7 @@ export interface EndReader {
 
 /**
  * Reads a program line by line and knows which ends count behind them. An end inside a structure that is closed again
- * is none, unless every branch of it ends the program. A structure that is still open holds the block behind the
+ * is none, unless every branch of it has one; it is sure when all of them are. A structure that is still open holds the block behind the
  * lines read as well, so the end of the branch being read counts.
  */
 export function endReader(cp: CompiledProfile): EndReader {
@@ -217,8 +217,10 @@ export function endReader(cp: CompiledProfile): EndReader {
     if (frame === undefined) return;
     const ends = frame.branches.filter((end) => end !== null);
     const last = frame.branches.at(-1);
-    if (last && (RUNS_ONCE.has(frame.kind) || frame.otherwise) && frame.branches.every((end) => end?.sure === true)) {
-      add({ ...last, by: ends.flatMap((end) => end.by) });
+    if (last && (RUNS_ONCE.has(frame.kind) || frame.otherwise) && ends.length === frame.branches.length) {
+      // Every way through has an end. It is a sure one only when each of them is.
+      const skip = ends.every((end) => end.skip === last.skip) ? last.skip : null;
+      add({ line: last.line, sure: ends.every((end) => end.sure), by: ends.flatMap((end) => end.by), skip });
     } else {
       leftOver(frame).forEach(add);
     }
