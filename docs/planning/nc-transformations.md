@@ -476,7 +476,7 @@ Lists the tools in order of first use: number, description, line of the first ca
 - Up to two extra fields extracted by regex from the call line (for example a radius or length word).
 - Normalization: collapse lathe offset digits (`T0101` → tool 1), drop leading zeros, list each tool once.
 
-Output: a table in the panel, or text/CSV in a new document for setup sheets. Template-based HTML output is a backlog item.
+Output: a table in the panel, or text/CSV in a new document for setup sheets. A printed sheet is proposed in [5i-06](program-views.md#note-5i-06).
 
 ### Combined tool list
 `P2 · S · Script`
@@ -583,7 +583,7 @@ It works for all thirteen dialects, because Check Program does. Where positions 
 Unscheduled ideas. They are good first contributions as scripts:
 
 - ~~Split multi-channel lathe programs into one document per channel, and check that wait codes match across channels~~ (shipped in M12; see [Channels](../user/channels.md)).
-- Chart of axis positions and feed over the program (needs UI, uses the modal interpreter).
+- Chart of axis positions and feed over the program: the note [5i-07](program-views.md#note-5i-07) proposes to close it.
 - Apply a tool radius offset to the path (geometrically hard; CAM already does this).
 - Convert Klartext ↔ ISO for simple motion code, and ISO ↔ ISO dialect conversion (re-posting from CAM is the proper way).
-- Tool list output through a text/HTML template for printable setup sheets.
+- Tool list output through a template for printable setup sheets: the note [5i-06](program-views.md#note-5i-06).

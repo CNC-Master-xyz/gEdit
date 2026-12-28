@@ -38,6 +38,7 @@ These documents say how gEdit is built and why, what was planned and what became
 | [dialect-profiles.md](dialect-profiles.md) | Design note: profile model and JSON schema with Fanuc and Heidenhain examples |
 | [scripting.md](scripting.md) | Design note: script contract, metadata header, parameters, output modes, the former bundled library (since 2026-12-06 the commands are built in, in Rust, and Python is the user's own; see the note at its top); external commands (cut) and script packages (built in P4g) |
 | [settings-ui.md](settings-ui.md) | Design note: preferences, storage layout, themes, shortcuts, UI layout |
+| [program-views.md](program-views.md) | Design notes, proposed 2026-12-28: the path coloured by a value, path compare, operation cards, time strip, the printed tool sheet and the setup sheet with a picture |
 | [backplot.md](backplot.md) | Design note and record of the Backplot (built 2026-12-06) |
 
 **Archived** (finished records, kept because they are cited; see [archive/](archive/README.md)):
