@@ -4499,8 +4499,7 @@ fn spindle_cut_checks(
     } else if run.turning_sure {
         run.add_gated(check, block.line, "warning", message, gate);
     } else {
-        run.turning_rows
-            .push((check, block.line, message, gate));
+        run.turning_rows.push((check, block.line, message, gate));
     }
     run.stop_reported = true;
 }

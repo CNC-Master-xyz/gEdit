@@ -7,7 +7,6 @@ use gedit_nc::commands;
 use gedit_nc::json::Json;
 
 const MILL: &str = "fanuc-gcode";
-const LATHE: &str = "fanuc-lathe";
 const KLARTEXT: &str = "heidenhain-klartext";
 const SINUMERIK: &str = "sinumerik-mill";
 const NONE: [&str; 0] = [];
@@ -148,7 +147,15 @@ fn the_finding_goes_to_the_first_cut_a_run_comes_to() {
 fn a_subprogram_runs_with_the_spindle_of_its_caller() {
     let program = |start: &'static str, second: &'static str| {
         [
-            "O0001", start, "M98 P100", second, "M30", "O0100", "G1 X10. F100.", "M5", "M3 S900",
+            "O0001",
+            start,
+            "M98 P100",
+            second,
+            "M30",
+            "O0100",
+            "G1 X10. F100.",
+            "M5",
+            "M3 S900",
             "M99",
         ]
     };
@@ -257,30 +264,7 @@ fn a_selection_asks_the_lines_around_it() {
     assert_eq!(of(&away), NONE);
 }
 
-// -- a call of a program that is not in the file (5c-68) ----------------------------
-
-#[test]
-fn behind_a_program_of_another_file_the_spindle_is_not_known() {
-    for call in ["M98 P100", "M198 P100", "G65 P9010 A1.", "M98 P#1"] {
-        let program = ["O0001", "M3 S500", "M5", call, "G1 X10. F100.", "M30"];
-        assert_eq!(spindle(MILL, &program), NONE, "{call}");
-        let change = ["O0001", "T2 M6", call, "G1 X10. F100.", "M30"];
-        assert_eq!(spindle(MILL, &change), NONE, "{call}");
-        // The program stops it again behind the call.
-        let again = ["O0001", "M3 S500", call, "M5", "G1 X10. F100.", "M30"];
-        assert_eq!(spindle(MILL, &again), ["5 spindleOff"], "{call}");
-    }
-    let klartext = [
-        "0 BEGIN PGM T MM",
-        "1 TOOL CALL 5 Z S1000",
-        "2 CALL PGM START",
-        "3 L X+10 F100",
-        "4 END PGM T MM",
-    ];
-    assert_eq!(spindle(KLARTEXT, &klartext), NONE);
-    let sinumerik = ["%_N_PART_MPF", "M5", "START_UP", "G1 X10 F100", "M3", "M30"];
-    assert_eq!(spindle(SINUMERIK, &sinumerik), NONE);
-}
+// -- calls of a program in the file ------------------------------------------------
 
 #[test]
 fn a_program_in_the_file_says_what_it_does_with_the_spindle() {
@@ -297,15 +281,9 @@ fn a_program_in_the_file_says_what_it_does_with_the_spindle() {
         ]
     };
     assert_eq!(spindle(MILL, &program("M3 S500")), NONE);
-    assert_eq!(
-        spindle(MILL, &program("G0 Z100.")),
-        ["4 toolChangeSpindle"]
-    );
+    assert_eq!(spindle(MILL, &program("G0 Z100.")), ["4 toolChangeSpindle"]);
     // `/` may leave the start out.
-    assert_eq!(
-        spindle(MILL, &program("/M3 S500")),
-        ["4 toolChangeSpindle"]
-    );
+    assert_eq!(spindle(MILL, &program("/M3 S500")), ["4 toolChangeSpindle"]);
     let klartext = |body: &'static str| {
         [
             "0 BEGIN PGM T MM",
@@ -362,29 +340,4 @@ fn a_repeated_part_is_no_program_of_another_file() {
         "6 END PGM T MM",
     ];
     assert_eq!(spindle(KLARTEXT, &program), ["6 toolChangeSpindle"]);
-}
-
-#[test]
-fn the_cancelled_offset_and_the_speed_limit_behind_a_call() {
-    let cut = |call: &'static str| ["O0001", "T0101", "M3 S500", "T0100", call, "G1 X10. F0.2", "M30"];
-    let offset = |call| found_in(LATHE, &["offsetCancelCut"], &cut(call), None);
-    assert_eq!(offset("G0 X50."), ["6 offsetCancelCut"]);
-    assert_eq!(offset("M98 P100"), NONE);
-
-    let speed = |call: &'static str| ["O0001", "T0101", call, "G96 S200 M3", "M30"];
-    let limit = |call| found_in(LATHE, &["cssClamp"], &speed(call), None);
-    assert_eq!(limit("G0 X50."), ["4 cssClamp"]);
-    assert_eq!(limit("M98 P100"), NONE);
-}
-
-#[test]
-fn the_compensation_stays_as_the_program_wrote_it_behind_a_call() {
-    let program = [
-        "O0001",
-        "G41 D1 G1 X5. F100.",
-        "M98 P100",
-        "G31 Z-5. F50.",
-        "M30",
-    ];
-    assert_eq!(conflicts(MILL, &program), ["4 stateConflicts"]);
 }

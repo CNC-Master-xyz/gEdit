@@ -3,8 +3,7 @@
 //! The checks read the program from top to bottom. A finding that rests on something further up (the
 //! `M5` in front of a cut, the `G41` in front of a `G28`) also says what it rests on ([`Gate`]).
 //! Here the program is read along its jumps, loops and calls ([`Ways`]), and a finding stays only
-//! where what it rests on reaches it. Behind a call of a program that is not in the text the spindle,
-//! the tool offset, the cycle and the speed limit are not known ([`State::lost`]).
+//! where what it rests on reaches it.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
@@ -50,18 +49,6 @@ pub enum State {
     /// A code or a frame in force. What closes it depends on what else is open, so it is only asked
     /// whether a run comes from its line.
     Place,
-}
-
-impl State {
-    /// A program that is not in the text may change it, and often does. The compensation, the
-    /// frames and the tool centre point control are left as the program wrote them.
-    fn lost(self) -> bool {
-        use State::*;
-        matches!(
-            self,
-            Spindle | Cycle | Offset | ZeroSpeed | Limit | Defined
-        )
-    }
 }
 
 /// Where a state was made.
@@ -201,14 +188,11 @@ impl Trace {
         node: &dyn Fn(i64) -> Option<usize>,
     ) -> Option<Vec<Option<u64>>> {
         let mut effects: HashMap<usize, Effect> = HashMap::new();
-        let (mut first, mut lost) = (0, 0);
+        let mut first = 0;
         let mut of: BTreeMap<State, u64> = BTreeMap::new();
         for (place, (state, since)) in facts.iter().enumerate() {
             let bit = 1 << place;
             *of.entry(*state).or_default() |= bit;
-            if state.lost() {
-                lost |= bit;
-            }
             match since {
                 Since::Start => first |= bit,
                 Since::Line(line) => {
@@ -224,9 +208,6 @@ impl Trace {
                     effects.entry(node).or_default().ends |= bits;
                 }
             }
-        }
-        for node in &program.calls {
-            effects.entry(*node).or_default().lost = lost;
         }
         for node in &program.optional {
             effects.entry(*node).or_default().optional = true;
@@ -351,7 +332,11 @@ fn is_jump(line: &BlockLine) -> bool {
     line.entries.iter().any(known)
         || written.into_iter().any(known)
         || first.is_some_and(|t| {
-            let number = t.value_text.as_deref().unwrap_or("").trim_start_matches('0');
+            let number = t
+                .value_text
+                .as_deref()
+                .unwrap_or("")
+                .trim_start_matches('0');
             t.address.as_deref() == Some("D") && ["9", "10", "11", "12"].contains(&number)
         })
 }

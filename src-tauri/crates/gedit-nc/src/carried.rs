@@ -192,7 +192,13 @@ impl<'w> Carried<'w> {
                 }
                 // A return behind a skip mark or an `IF` may not run.
                 if !back || effects.get(&node).is_some_and(|effect| effect.optional) {
-                    to.extend(self.steps.get(&node).into_iter().flatten().map(|n| (*n, after)));
+                    to.extend(
+                        self.steps
+                            .get(&node)
+                            .into_iter()
+                            .flatten()
+                            .map(|n| (*n, after)),
+                    );
                     if self.written.get(node + 1) == Some(&true) {
                         to.push((node + 1, after));
                     }
@@ -201,7 +207,9 @@ impl<'w> Carried<'w> {
             for (target, bits) in to {
                 let mut known = parts[part].before.get(&target).copied();
                 if join(&mut known, bits) {
-                    parts[part].before.extend(known.map(|known| (target, known)));
+                    parts[part]
+                        .before
+                        .extend(known.map(|known| (target, known)));
                     open.push((part, target));
                 }
             }
