@@ -59,7 +59,8 @@ const BY_HAND = [
   'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
   // 5h-31: probing (640z p.631-892) and the camera (640z p.817-824).
   'G400', 'G401', 'G402', 'G403', 'G404', 'G405', 'G408', 'G409', 'G410', 'G411', 'G412', 'G413', 'G414', 'G415', 'G416', 'G417', 'G418',
-  'G419', 'G420', 'G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430', 'G431', 'G1410', 'G1411', 'G1420',
+  'G419', 'G420', 'G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430', 'G431', 'G440', 'G441', 'G444', 'G460', 'G461', 'G462',
+  'G463', 'G480', 'G481', 'G482', 'G483', 'G484', 'G485', 'G1410', 'G1411', 'G1420',
 ];
 
 /** Words an older generation does not have, so the hover must not call them required. */
@@ -534,5 +535,37 @@ describe('5h-31: the probing cycles', () => {
     // p.762, 766: the slot starts in plus, the ridge in minus.
     expect(entry('G425').description).toContain('first point is always probed in the plus direction');
     expect(entry('G426').description).toContain('first point is always probed in the minus direction');
+  });
+
+  it('calibration: say where the probe has to stand, and what is written into the tables (640z p.784-805, 872-894)', () => {
+    // p.789-790: it moves nothing and holds until the end of the program.
+    expect(entry('G441').description).toMatch(/no axis moves\. The settings hold until M2, M30 or the end of the program/);
+    expect(param('G441', 'Q396')).toMatchObject({ unit: 'feed', min: 0 });
+    // p.791-805: the calibration starts from where the probe stands.
+    expect(entry('G460').description).toContain('over the middle of the sphere');
+    expect(entry('G461').description).toContain('machine table is Z0');
+    expect(entry('G462').description).toContain('in the middle of the ring at the height to measure at');
+    expect(entry('G463').description).toContain('over the middle of the pin');
+    // p.795-797 prints 9.9999 for the ring and p.798-800 99.9999 for the pin: no upper limit for the ring until that is settled.
+    expect([param('G462', 'Q407')?.max, param('G463', 'Q407')?.max]).toEqual([undefined, 99.9999]);
+    // p.800-805 describes 0, though its range begins at 1.
+    expect(param('G460', 'Q455')).toMatchObject({ min: 0, max: 30 });
+    // p.785-787: the normal of a face has a sign, and the tolerance is a text.
+    for (const q of ['Q581', 'Q582', 'Q583']) expect(param('G444', q), q).toMatchObject({ min: -10, max: 10, decimals: true });
+    expect(label('G444', 'QS400')).toContain('as text');
+  });
+
+  it('tool measuring: say which value is written, and which one locks the tool (640z p.880-891, 340590-11 p.313-317)', () => {
+    for (const [code, delta] of [['G481', 'DL'], ['G482', 'DR'], ['G483', 'DL and DR']]) {
+      expect(label(code, 'Q340'), code).toContain(`set ${delta} to 0, 1 write the deviation as ${delta} and lock the tool`);
+      expect(param(code, 'Q340'), code).toMatchObject({ min: 0, max: 2 });
+      expect(entry(code).description, code).toContain('Q199 tells the state: 0 good, 1 worn, 2 broken');
+      expect(param(code, 'Q341'), code).toMatchObject({ min: 0, max: 1 });
+    }
+    // 340590-11 p.317: a turning tool has two lengths, and the third choice locks the tool too.
+    expect(label('G485', 'Q340')).toMatch(/2 change no length but lock such a tool/);
+    // Only the iTNC 530 describes 440 (606420-01 p.453-455), only the measuring manual 485.
+    expect(entry('G440').description).toContain('Described for the iTNC 530');
+    expect(entry('G485').description).toContain('from software 34059x-11 on');
   });
 });

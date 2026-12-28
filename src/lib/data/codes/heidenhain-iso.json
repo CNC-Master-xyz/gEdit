@@ -8491,7 +8491,32 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure the axis shift",
-      "description": "Serves the probing itself. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Finds how far the axes of the machine have drifted: a calibrating tool of exactly known size touches the tool touch probe, first to calibrate and later to measure. The deviations are in Q185 to Q187. Calibrate and measure in the same directions; before that, G480 has to have run. It runs where it is written and is never called. The tool call of the calibrating tool stands before it. Described for the iTNC 530; the TNC 640 manual does not have it.",
+      "params": [
+        {
+          "address": "Q363",
+          "label": "0 calibrate, 1 measure",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q364",
+          "label": "Directions in the plane, main and second axis: 0 main +, 1 second +, 2 main -, 3 second -, 4 main + second +, 5 main + second -, 6 main - second +, 7 main - second -",
+          "min": 0,
+          "max": 7,
+          "unit": "count"
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the plate of the touch probe, added to the machine setting",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        }
+      ]
     },
     {
       "code": "G441",
@@ -8499,7 +8524,36 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Fast probing",
-      "description": "Serves the probing itself. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Sets how the probing cycles behind it move, stop and turn the probe; no axis moves. The settings hold until M2, M30 or the end of the program. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q396",
+          "label": "Positioning feed rate of the probe",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q397",
+          "label": "Positioning of the probe: 0 with Q396, 1 with rapid traverse of the machine",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q399",
+          "label": "Orient the probe before each point: 0 no, 1 yes, more exact; the machine has to allow it",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q400",
+          "label": "After a cycle that measures the part: 0 never stop, 1 stop and show the values until NC start",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G444",
@@ -8507,7 +8561,65 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Probing in 3-D",
-      "description": "Serves the probing itself. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes one point on a free-form face and stores how far it lies from its target along the normal of the face, in Q164; minus means too small. The position is in Q151 to Q153, the state of the part in Q183: 0 good, 1 rework, 2 scrap. The normal points away from the face and comes from the CAM system. G28 and G72 before it stop the program with a message. It sets no datum. It runs where it is written and is never called. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q263",
+          "label": "Target point, main axis, as an absolute position"
+        },
+        {
+          "address": "Q264",
+          "label": "Target point, second axis, as an absolute position"
+        },
+        {
+          "address": "Q294",
+          "label": "Target point, probe axis, as an absolute position"
+        },
+        {
+          "address": "Q581",
+          "label": "Normal of the face, part along the main axis",
+          "min": -10,
+          "max": 10,
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "Q582",
+          "label": "Normal of the face, part along the second axis",
+          "min": -10,
+          "max": 10,
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "Q583",
+          "label": "Normal of the face, part along the tool axis",
+          "min": -10,
+          "max": 10,
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the probe axis, as an absolute position"
+        },
+        {
+          "address": "QS400",
+          "label": "Tolerance along the normal, as text: \"0.4-0.1\" is 0.4 above and 0.1 below; empty or \"0\" checks nothing"
+        },
+        {
+          "address": "Q309",
+          "label": "Out of tolerance: 0 go on, 1 stop with a message, 2 stop only when the point lies below the target",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G450",
@@ -8547,7 +8659,59 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the touch probe on a sphere",
-      "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the touch probe on an exact sphere: the radius, with Q433 also the length and with Q455 how the stylus bends in each direction. Before it the probe has to stand over the middle of the sphere, about the safety distance above it. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q407",
+          "label": "Exact radius of the calibration sphere",
+          "min": 0.0001,
+          "max": 99.9999
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q380",
+          "label": "Angle of the first point, from the main axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q433",
+          "label": "Calibrate the length too: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q434",
+          "label": "Centre of the sphere in the probe axis, for the length, as an absolute position"
+        },
+        {
+          "address": "Q455",
+          "label": "Points from the pole to the equator for the 3-D calibration; 0 none",
+          "min": 0,
+          "max": 30,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G461",
@@ -8555,7 +8719,13 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the touch probe length",
-      "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the length of the touch probe: it probes down from where it stands and goes back there. Before it the probe has to stand over the ring or gauge, and the datum has to be set so that the machine table is Z0. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q434",
+          "label": "Height the length refers to, for example the top of the ring, as an absolute position"
+        }
+      ]
     },
     {
       "code": "G462",
@@ -8563,7 +8733,33 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the touch probe in a ring",
-      "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the radius of the ball in a ring. When the probe can be turned, its centre offset too. Before it the probe has to stand in the middle of the ring at the height to measure at. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q407",
+          "label": "Radius of the ring",
+          "min": 0
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q380",
+          "label": "Angle of the first point, from the main axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G463",
@@ -8571,7 +8767,41 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the touch probe on a stud",
-      "description": "Calibrates the touch probe. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the radius of the ball on a stud or pin. When the probe can be turned, its centre offset too. Before it the probe has to stand over the middle of the pin, about the safety distance above it. The values are in force at once, without a new tool call. It runs where it is written and is never called. The tool call of the touch probe stands before it, and G53, G54, G28, G72 and G73 have to be off. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q407",
+          "label": "Radius of the pin",
+          "min": 0,
+          "max": 99.9999
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q301",
+          "label": "Between the points: 0 at the probing height, 1 at the clearance height",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q380",
+          "label": "Angle of the first point, from the main axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G480",
@@ -8579,7 +8809,13 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the tool touch probe",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the touch probe that measures tools, with an exact cylindrical pin as the tool. Its exact length and radius have to be in the tool table, and it has to stand over the middle of the touch probe. The spindle turns by 180 degrees halfway through. It runs where it is written and is never called. The tool call of the pin stands before it. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q260",
+          "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
+        }
+      ]
     },
     {
       "code": "G481",
@@ -8587,7 +8823,27 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure the tool length",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the length of the tool on the tool touch probe: rotating, standing still or tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. The deviation is in Q115. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q340",
+          "label": "0 write the length into the tool table and set DL to 0, 1 write the deviation as DL and lock the tool when it is worn or broken, 2 only compare",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
+        },
+        {
+          "address": "Q341",
+          "label": "Measure every tooth: 0 no, 1 yes, 20 at most",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G482",
@@ -8595,7 +8851,27 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure the tool radius",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the radius of the tool on the tool touch probe while it rotates, with Q341 also tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. The deviation is in Q116. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q340",
+          "label": "0 write the radius into the tool table and set DR to 0, 1 write the deviation as DR and lock the tool when it is worn or broken, 2 only compare",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
+        },
+        {
+          "address": "Q341",
+          "label": "Measure every tooth: 0 no, 1 yes, 20 at most",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G483",
@@ -8603,7 +8879,27 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure tool length and radius",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the length and the radius of the tool on the tool touch probe, with Q341 also tooth by tooth. Q199 tells the state: 0 good, 1 worn, 2 broken. The deviations are in Q115 and Q116. The tool to be measured is called before it, with its rough length and radius, its number of teeth and its cutting direction in the tool table. It runs where it is written and is never called. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q340",
+          "label": "0 write length and radius into the tool table and set DL and DR to 0, 1 write the deviation as DL and DR and lock the tool when it is worn or broken, 2 only compare",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
+        },
+        {
+          "address": "Q341",
+          "label": "Measure every tooth: 0 no, 1 yes, 20 at most",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G484",
@@ -8611,7 +8907,16 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Calibrate the infrared tool touch probe",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Calibrates the tool touch probe, for example a wireless one, with an exact cylindrical pin as the tool. Its exact length and radius have to be in the tool table. With Q536 at 1 it starts from where the pin stands, which has to be over the touch probe. The spindle turns by 180 degrees halfway through. It runs where it is written and is never called. The tool call of the pin stands before it. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q536",
+          "label": "0 stop first, to move the tool over the touch probe by hand, 1 start at once",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G485",
@@ -8619,7 +8924,20 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure a turning tool",
-      "description": "Works with the touch probe that measures tools. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the lengths ZL and XL of a turning tool on a tool touch probe with a square stylus. Q199 tells the state: 0 good, 1 worn, 2 broken. The lengths in the turning tool table have to be right to within 2 mm before it. It runs where it is written and is never called. The tool call with axis Z stands before it. G28 and G72 have to be off. It runs in milling mode only. Described for the TNC 640 from software 34059x-11 on.",
+      "params": [
+        {
+          "address": "Q340",
+          "label": "0 write ZL and XL into the turning tool table and set DZL and DXL to 0, 1 write the deviations as DZL and DXL and lock the tool when it is worn or broken, 2 change no length but lock such a tool",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        },
+        {
+          "address": "Q260",
+          "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
+        }
+      ]
     },
     {
       "code": "G600",

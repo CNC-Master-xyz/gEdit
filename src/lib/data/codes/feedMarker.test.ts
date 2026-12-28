@@ -143,7 +143,7 @@ describe('the feed marker (T210)', () => {
       // D7.4: the cycle feeds, the feeds of G24, G25 and G26, and the approach feeds. G60 names
       // its feeds in the text only: the manuals number its words in two ways.
       // 5h-06: with the feeds of the turning, dressing and grinding cycles.
-      'heidenhain-iso': 207,
+      'heidenhain-iso': 208,
       // 5h-06: the F of G107 and G108.
       okuma: 14,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
