@@ -663,6 +663,43 @@ fn a_macro_of_the_machine_builder_hides_the_positions_behind_it() {
     translate((5, 0, 0), &program, Some((8, 8))).wrote(&["G0 X35 Y5"]);
 }
 
+/// `G501` to `G580` are macros too, of either kind: a setting of the machine changes them
+/// between `MODIN` and `CALL` (11-277), and no page names what ends one. They were unknown
+/// codes, so Address Arithmetic wrote the `X10` behind `G501` as `X15`. The end of another
+/// macro frees no position behind them.
+#[test]
+fn a_macro_that_may_run_once_or_after_every_move_hides_what_follows() {
+    for on in ["G501", "G501 A5", "G580 X7"] {
+        let program = [
+            "G15 H1 G17 G90",
+            "G0 X0 Y0",
+            on,
+            "X10",
+            "G300",
+            "G100",
+            "MODOUT",
+            "G0 X20 Y5",
+        ];
+        let answer = add(5, &["X"], &program, None);
+        let mut after = program;
+        after[1] = "G0 X5 Y0";
+        answer.wrote(&after);
+        assert_eq!(
+            answer.findings(),
+            [
+                "3 cycle-not-reviewed",
+                "4 cycle-not-reviewed",
+                "8 cycle-not-reviewed"
+            ]
+        );
+        translate((5, 0, 0), &program, Some((4, 4))).refused(&["4 call"]);
+        translate((5, 0, 0), &program, Some((8, 8))).refused(&["8 call"]);
+        translate((5, 0, 0), &program, Some((2, 2))).wrote(&["G0 X5 Y0"]);
+        rotate(&program, Some((8, 8))).refused(&["8 call"]);
+        mirror(&program, Some((8, 8))).refused(&["8 call"]);
+    }
+}
+
 /// Every command reads a macro of the machine builder as it reads one of the user: the same
 /// text, the same rows, the same messages.
 #[test]
@@ -716,6 +753,14 @@ fn every_command_reads_the_builder_macros_like_the_user_macros() {
             .replace("G300", "G100")
             .replace("G350", "G111");
         assert_eq!(read, answer(&user), "{}", command);
+        // A `G501` reads like a `G101` that nothing ends.
+        let open = |on: &str| -> Vec<String> {
+            let mut lines = program(on, "(NO END)", "G111");
+            lines[8] = "(NO SECOND CALL)".to_string();
+            lines
+        };
+        let read = answer(&open("G501")).replace("G501", "G101");
+        assert_eq!(read, answer(&open("G101")), "{}", command);
     }
 }
 

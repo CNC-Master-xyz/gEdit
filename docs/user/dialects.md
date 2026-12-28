@@ -443,7 +443,7 @@ columns as the turning one, with the differences in
 | Program start / end | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | the `%_N_NAME_MPF` or `%NAME_MPF` header or `PROC name` / `M30`, `M2`, and `M17` or `RET` for a subprogram |
 | Renumber defaults | start 10, step 10, no padding, at most 9999 and then it stops, restart at each `O` program, skip `$`, `%`, `O` and comment lines; a name such as `NLAP1` is never renumbered | start 10, step 10, no padding, at most 99999 and then it stops, restart at each `O` program, skip `$`, `&`, `%`, `O` and comment lines | start 10, step 10, no padding, at most 2147483647 (the control's limit) and then it stops (the control wants every number once), restart at each program start, skip `%`, `;`, `PROC`, `DEF` and `EXTERN` lines; a label is never renumbered |
 | Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTO N…` and `IF […] N…` | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
-| Code help entries | 204 codes (6 not verified yet) and 42 addresses | 533 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
+| Code help entries | 204 codes (6 not verified yet) and 42 addresses | 613 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
 
 **Mazak series T** has the values of the Fanuc lathe column; what differs is in [its
 section](#the-mazak-series-t-turning-profile). **Heidenhain DIN/ISO** is not in these tables; its [own section](#heidenhain-diniso) says
@@ -1779,11 +1779,12 @@ programs. It was **not tried on a machine**, and OSP-P300 and newer controls are
 
 `G80` ends a drilling cycle and stops the spindle, unless `G0` or `G1` ended the cycle first.
 
-**Code help.** 533 codes (274 G codes, 207 M codes and 52 words) and 31 templates, all marked
+**Code help.** 613 codes (354 G codes, 207 M codes and 52 words) and 31 templates, all marked
 *Review pending*. Many special functions (five-axis, high-speed, turning on the mill) are named
 in the manual's tables only; their entries give the name and no words. The macros of the machine
 builder (`G300` to `G399`) have entries that say how such a code runs; what it does stands in the
-documentation of your machine. Ten are marked not
+documentation of your machine. So have the macros `G501` to `G580`; the manual says only that a
+setting of the machine runs them once or after every move. Ten are marked not
 verified: `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`.
 
 ### Presets: the unit system of the machine
@@ -1813,7 +1814,8 @@ current state.
 | One-digit feeds, `F1`–`F9` without a point | Scale Feed leaves them as written and writes no result that would read as one. The tool list shows them apart from the feed range (`stored F5`). Statistics and Time does not time a move at one: it counts it as not estimated. Address arithmetic on `F` leaves a stored feed with a row and writes a result that lands on one digit with a point (`F5.`). The hover and the inspector show *A feed stored on the machine* and no rate; the inspector does not edit such a word |
 | An `S` after `G297` (a position of the spindle, until `G296`) | Scale Spindle Speed leaves it as written. The tool list keeps it out of the speed range and Check Program does not compare it with the top speed. In the inspector the speed in force stays the last real speed, and the position has a row of its own, *Spindle position* |
 | Nested `MODIN`; `G101`–`G110`, `G301`–`G349`, `CALIN` | The blocks count as under a call until the last `MODOUT` (`G100`, `G300`, `CALOUT`) |
-| An `F`, an `S` or a `T` beside a macro code (`G101`–`G120`, `G301`–`G399`) | It hands a value to the macro. Scale Feed and Scale Spindle Speed leave it as written, and the feed and speed in force stay the last ones of the program |
+| `G501`–`G580` | gEdit cannot see whether your machine runs the macro once or after every move, so it takes the second. The manual names no code that ends it: the blocks count as under a call to the end of the program |
+| An `F`, an `S` or a `T` beside a macro code (`G101`–`G120`, `G301`–`G399`, `G501`–`G580`) | It hands a value to the macro. Scale Feed and Scale Spindle Speed leave it as written, and the feed and speed in force stay the last ones of the program |
 
 **Refused or left.** Translate, rotate and mirror change nothing and list the blocks. Address
 arithmetic changes the rest and lists the blocks it left. The text you see is in the second column.
@@ -1825,7 +1827,7 @@ arithmetic changes the rest and lists the blocks it left. The text you see is in
 | From a hole pattern (`LAA`, `BHC`, …) until `G80`, also when `G0` ended the pattern | gEdit does not work out the positions of the pattern (*BHC (line 4) is in force here, …*) |
 | A block with `NOEX` and a position or `R`, and what follows it until `G80` | The control reads the block and moves nothing |
 | `G147`, the arcs `G172`/`G173`, `G175`–`G174` and the turning mode `G431`–`G430` | gEdit cannot read these positions as positions of the program |
-| From `G101`–`G110` to `G100`, from `G301`–`G349` to `G300`, and from `CALIN` to `CALOUT`; `CALL`, `G111`–`G120`, `G350`–`G399`, `M201`–`M210` and from `MODIN` to `MODOUT` | A subprogram or macro call: the called program's positions are not in this document |
+| From `G101`–`G110` to `G100`, from `G301`–`G349` to `G300`, and from `CALIN` to `CALOUT`; everything behind a `G501`–`G580`; `CALL`, `G111`–`G120`, `G350`–`G399`, `M201`–`M210` and from `MODIN` to `MODOUT` | A subprogram or macro call: the called program's positions are not in this document |
 | The area milling words `FMILR` … `RMILI`, the thread cycles `G33`, `G178`, `G179` | A cycle whose parameters gEdit has not been told about |
 | `G92`, and `G22` with limits | It sets or shifts the coordinate system, or has positions of its own |
 | A drilling cycle that writes `U`, `V` or `W`, when the change concerns the axis it runs along | These words can stand for `X`, `Y` and `Z` in a cycle |

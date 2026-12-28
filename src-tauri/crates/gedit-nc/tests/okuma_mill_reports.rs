@@ -960,7 +960,7 @@ fn address_arithmetic_leaves_a_stored_feed_and_writes_none() {
 
 #[test]
 fn the_words_of_a_macro_are_no_feed_speed_or_tool() {
-    for call in ["G111", "G350", "G101", "G301"] {
+    for call in ["G111", "G350", "G101", "G301", "G501", "G580"] {
         let line = format!("{} F200 S90 T5", call);
         let program = [
             "G15 H1",

@@ -3936,6 +3936,1126 @@
       "review": "pending"
     },
     {
+      "call": true,
+      "code": "G501",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G502",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G503",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G504",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G505",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G506",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G507",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G508",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G509",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G510",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G511",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G512",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G513",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G514",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G515",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G516",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G517",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G518",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G519",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G520",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G521",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G522",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G523",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G524",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G525",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G526",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G527",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G528",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G529",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G530",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G531",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G532",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G533",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G534",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G535",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G536",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G537",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G538",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G539",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G540",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G541",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G542",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G543",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G544",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G545",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G546",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G547",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G548",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G549",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G550",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G551",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G552",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G553",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G554",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G555",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G556",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G557",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G558",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G559",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G560",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G561",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G562",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G563",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G564",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G565",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G566",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G567",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G568",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G569",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G570",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G571",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G572",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G573",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G574",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G575",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G576",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G577",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G578",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G579",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
+      "call": true,
+      "code": "G580",
+      "description": "Runs a program: the machine is set to run it once, like CALL, or after every following move, like MODIN. The control manual does not say which program, how the machine is set or what ends it, so gEdit leaves the positions behind it as they are. Your machine's documentation says what it does. The other words of the block are values for that program, not moves.",
+      "group": "switchMacro",
+      "label": "Macro, once or after every move",
+      "modal": true,
+      "ratesFor": "macro",
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
+      "wordsAreData": true
+    },
+    {
       "code": "M0",
       "description": "Stops the program, the spindle and the coolant until the operator starts it again.",
       "group": "program",
