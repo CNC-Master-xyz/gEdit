@@ -2222,6 +2222,58 @@ fn a_block_of_packed_words_that_ends_in_an_equals_word_is_read() {
     }
 }
 
+/// A `/` behind the variable of a block is a block skip mark where no operand of a division stands
+/// behind it (`#1=5 /Z5.`): the word is behind the formula, and no command passes it in silence.
+#[test]
+fn a_word_behind_a_skip_mark_and_a_variable_is_named() {
+    let up = [("dz", Json::Int(1))];
+    let program = |line| {
+        [
+            "G90 G17",
+            "G0 X1. Y1. Z50.",
+            "G1 Z40. F100.",
+            line,
+            "G1 Z9.",
+            "M30",
+        ]
+    };
+    for (dialect, line) in [
+        ("fanuc-gcode", "#1=5 /Z5."),
+        ("fanuc-gcode", "#1=5./Z5."),
+        ("fanuc-gcode", "#1=#2/Z5."),
+        ("fanuc-gcode", "#1=[#2+1] /Z5."),
+        ("fanuc-gcode", "#1=5 /2 Z5."),
+        ("fanuc-gcode", "X10. /#1=5 /Z5."),
+        ("haas", "#1=5 /Z5."),
+        (SINUMERIK, "R1=5 /Z5"),
+        ("okuma-osp-mill", "VC1=5 /Z5."),
+    ] {
+        let program = program(line);
+        run("translate", dialect, &up, &program, None).refused(&["4 word-unknown"]);
+        let moved = add(dialect, &["Z"], &program, None);
+        assert_eq!(moved.findings(), ["4 word-unread"], "{dialect} {line}");
+        assert_eq!(moved.text().split('\n').nth(3), Some(line));
+    }
+    // A division stays one value.
+    for (dialect, line) in [
+        ("fanuc-gcode", "#1=#2/#3"),
+        ("fanuc-gcode", "#1=5/2"),
+        ("fanuc-gcode", "#1=5 / 2"),
+        ("fanuc-gcode", "#1=#2/SIN[#3]"),
+        (SINUMERIK, "R1=R2/2"),
+        (SINUMERIK, "R1=R2/LAENGE"),
+        ("okuma-osp-mill", "VC1=VC2/[VC3+1]"),
+        ("okuma-osp-mill", "VC1=VC2/DIA1"),
+    ] {
+        let program = program(line);
+        let moved = add(dialect, &["Z"], &program, None);
+        assert_eq!(moved.findings(), [""; 0], "{dialect} {line}");
+        let answer = run("translate", dialect, &up, &program, None);
+        assert_ne!(answer.text(), answer.before, "{dialect} {line}");
+        assert_eq!(answer.text().split('\n').nth(3), Some(line));
+    }
+}
+
 /// A word behind a variable, a closed bracket or a function is a word of its own without a blank
 /// too: a parameter of this control is `R` with a number, and no name begins with one letter.
 #[test]
@@ -2417,6 +2469,10 @@ fn a_word_left_unread_leaves_no_height_to_rotate_and_mirror() {
         ("okuma-osp-mill", "VC1=5"),
         ("fanuc-gcode", "#1=5"),
         ("fanuc-gcode", "#1=#2+5"),
+        ("fanuc-gcode", "#1=#2/#3"),
+        ("fanuc-gcode", "#1=5/2"),
+        (SINUMERIK, "R1=R2/2"),
+        ("okuma-osp-mill", "VC1=VC2/[VC3+1]"),
         ("fanuc-gcode", "#1=5 G1 F200."),
     ] {
         for (command, answer) in between(machine, block) {
@@ -2443,6 +2499,11 @@ fn a_word_left_unread_leaves_no_height_to_rotate_and_mirror() {
         ("fanuc-gcode", "#1=5 G1 Z70."),
         ("fanuc-gcode", "#1=5 Z40."),
         ("fanuc-gcode", "#1=5 T2"),
+        ("fanuc-gcode", "#1=5 /Z40."),
+        ("fanuc-gcode", "#1=5 /2 Z40."),
+        ("fanuc-gcode", "#1=#2/Z40."),
+        (SINUMERIK, "R1=5 /Z40"),
+        ("okuma-osp-mill", "VC1=5 /Z40."),
     ] {
         for (command, answer) in between(machine, block) {
             let said = answer.findings();

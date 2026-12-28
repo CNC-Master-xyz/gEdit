@@ -11,6 +11,7 @@ use std::collections::HashSet;
 
 use crate::json::Json;
 use crate::lex::{CompiledProfile, Kind, Token};
+use crate::mid_skip;
 use crate::re::Regex;
 
 fn address_of(token: &Token) -> &str {
@@ -286,14 +287,20 @@ fn begins_behind_formula(tokens: &[Token], at: usize) -> bool {
 }
 
 /// Where the value of an assignment to a variable ends (5d-68); it begins at `from`, behind the `=`.
-/// A comment ends it, and so does a word of the block behind the formula.
+/// A comment ends it, and so do a word of the block behind the formula and a block skip mark.
 pub fn formula_end(tokens: &[Token], from: usize) -> usize {
-    (from..tokens.len())
+    let skips = skip_mark(tokens, from).unwrap_or(tokens.len());
+    (from..skips)
         .find(|at| {
             matches!(tokens[*at].kind, Kind::Comment | Kind::Continuation)
                 || *at > from && begins_behind_formula(tokens, *at)
         })
-        .unwrap_or(tokens.len())
+        .unwrap_or(skips)
+}
+
+/// The skip mark in the block from `from` on: the `/` of `#1=5 /Z5.`, which is no division.
+fn skip_mark(tokens: &[Token], from: usize) -> Option<usize> {
+    mid_skip::slash(tokens.get(from..)?).map(|at| from + at)
 }
 
 /// The places of the words behind the assignment to a variable in the same line (5d-68): the `Z5.`
@@ -305,13 +312,18 @@ pub fn behind_assignment(tokens: &[Token]) -> Vec<usize> {
     let mut variable = false;
     let mut assigned = false;
     let mut behind = false;
+    let mut skips = None;
     for (at, token) in tokens.iter().enumerate() {
         match token.kind {
             Kind::Whitespace | Kind::Comment => continue,
             Kind::Continuation => (assigned, behind) = (false, false),
-            Kind::Operator if variable && token.text.trim() == "=" => assigned = true,
+            Kind::Operator if variable && token.text.trim() == "=" => {
+                assigned = true;
+                skips = skip_mark(tokens, at + 1);
+            }
             _ => {
-                behind = behind || assigned && begins_behind_formula(tokens, at);
+                let ends = || skips == Some(at) || begins_behind_formula(tokens, at);
+                behind = behind || assigned && ends();
                 if behind && matches!(token.kind, Kind::Word | Kind::Call) {
                     out.push(at);
                 }
