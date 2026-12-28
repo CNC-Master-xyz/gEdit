@@ -4663,6 +4663,11 @@ pub fn cuts(step: &Step, tracker: &PathTracker) -> bool {
     step.cycle.is_some() || !rapid(&block_of(step, tracker))
 }
 
+/// The block moves at rapid, whatever cycle it calls.
+pub fn at_rapid(step: &Step, tracker: &PathTracker) -> bool {
+    rapid(&block_of(step, tracker))
+}
+
 /// The block moves at rapid (`_rapid`).
 fn rapid(block: &Block) -> bool {
     if motion_sets(block.tracker, block.motion)
