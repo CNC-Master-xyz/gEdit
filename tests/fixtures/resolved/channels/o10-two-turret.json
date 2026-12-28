@@ -686,6 +686,8 @@
         "RTS",
         "MODIN",
         "MODOUT",
+        "COPY",
+        "COPYE",
         "GET",
         "PUT",
         "READ",
