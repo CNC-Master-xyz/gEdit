@@ -60,6 +60,7 @@ import { axisWordsOf, isAssignmentWord, lookupCode, lookupWord } from './lookup'
 import type { CodeDb, CodeEntry, CodeParam } from './types';
 import {
   blockEntries,
+  entriesFor,
   feedUnitSource,
   inForceEntries,
   incrementalAxisOf,
@@ -71,7 +72,7 @@ import {
   paramOf,
   valueWordEntry,
   readWord,
-  unitsAfter,
+  unitsOfWord,
   type WordReading,
 } from './wordValue';
 
@@ -819,7 +820,7 @@ function notesOf(
   } else if (reading.value !== null && token.value) {
     // The hover's wording: a machine that scales a word with a point too counts every
     // number in its unit; one that reads only a point-less word in increments says so.
-    const units = unitsAfter(after, machine);
+    const units = unitsOfWord(token, reading.cls, after, view);
     const scaled = stepOf(reading.cls, view, units, true);
     const increments = scaled === null && !token.value.hasPoint ? stepOf(reading.cls, view, units, false) : null;
     if (scaled !== null) notes.push({ key: 'inspector.note.scaled', params: { step: scaled, unit: reading.unit ?? '' } });
@@ -909,7 +910,6 @@ export function inspectBlock(
   // in front of the cycle are the words of the move.
   const cycleCode = positionsUnread(profile) && cycleEntry !== null ? blockTokens.find((token) => blockEntries([token], db)[0] === cycleEntry) : undefined;
   const beforeCycle = new Set(cycleCode === undefined ? [] : blockTokens.slice(0, blockTokens.indexOf(cycleCode)));
-  const units = unitsAfter(after, view.machine);
 
   const words: InspectedWord[] = [];
   const push = (line: number, token: NcToken, kind: InspectedKind, meaning: string | null, param: CodeParam | null): void => {
@@ -939,7 +939,7 @@ export function inspectBlock(
           ? { storedFeedMax: profile.addresses.storedFeedMax }
           : {}),
         params: view.machine.params,
-        units,
+        units: unitsOfWord(token, reading.cls, after, view),
         fmt: profile.numberFormat ?? FORMAT_AS_WRITTEN,
         readings: reading.readings,
       };
@@ -1065,7 +1065,7 @@ export function inspectBlock(
             push(line, token, 'cycleParam', cycleParam.label, cycleParam);
             return;
           }
-          const param = paramFor(token.address, null, blockCodes.filter((e) => e !== cycleEntry), inForce);
+          const param = paramFor(token.address, null, entriesFor(token, blockTokens, blockCodes, db).filter((e) => e !== cycleEntry), inForce);
           push(line, token, lookup?.unknown && !param ? 'unknown' : 'address', param?.label ?? lookup?.address?.label ?? null, param);
           return;
         }

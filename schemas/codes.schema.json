@@ -389,6 +389,11 @@
           "title": "Feed for this block only",
           "description": "true when the feed word of the block is the feed of that block only."
         },
+        "namesMainSpindle": {
+          "$ref": "#/$defs/flag",
+          "title": "Names the main spindle",
+          "description": "true when the spindle named behind the code is the main spindle from here on (#MASTER S2)."
+        },
         "shift": {
           "$ref": "#/$defs/flag",
           "title": "Shifts the coordinates",
@@ -1201,6 +1206,13 @@
           "enum": [
             "mm",
             "inch"
+          ]
+        },
+        "unitsFor": {
+          "title": "What the units are for",
+          "description": "With \"units\" only: \"positions\" when the code leaves the units of the feed as they are (Sinumerik G70, G71).",
+          "enum": [
+            "positions"
           ]
         },
         "plane": {

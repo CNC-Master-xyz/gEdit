@@ -14,6 +14,7 @@ import { readable } from 'svelte/store';
 import type { Readable } from 'svelte/store';
 import { createDocumentContext } from '$lib/app/documentContext';
 import { modal as appModal } from '$lib/app/modalService';
+import { lookupCode } from '$lib/core/codes/lookup';
 import { isFeedWord } from '$lib/core/codes/wordValue';
 import { canonicalDecimal } from '$lib/core/machines/numbers';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
@@ -157,6 +158,10 @@ function takeWord(source: ProgramSource, seen: WordSeen | null, after: ModalStat
   if (block.after.feedUnit !== after.feedUnit) return otherMode;
   // The lead of a thread and the feed of a tap are no cutting feeds.
   if (block.after.block.pitchFeed || block.after.activeCycle?.pitchFeed === true || block.after.pitchFeedAmbiguous !== null) return otherMode;
+  // Fagor `G84` under `G95`: the active feed is the pitch (8070 canned cycles, Ref. 0809), and the
+  // code data does not say so of the cycle, because under `G94` it is a feed.
+  const tap = block.after.block.cycle ?? block.after.activeCycle?.code;
+  if (cls === 'feedPerRev' && tap !== undefined && lookupCode(view.db, tap)?.tapping === true) return otherMode;
   const quantity = cls === null ? undefined : FEEDS[cls];
   return quantity === undefined ? otherMode : { quantity, value: state };
 }

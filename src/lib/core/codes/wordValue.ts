@@ -134,22 +134,22 @@ export function keywordEntry(
   return { entry: lookupCode(db, name), joined: null };
 }
 
-const NO_WORDS: ReadonlySet<NcToken> = new Set();
+const NO_WORDS: ReadonlyMap<NcToken, CodeEntry> = new Map();
 
 /**
- * The words of the block that belong to a code in front of them (`ownWords`): the `M2` of the Fagor
+ * The words of the block that belong to a code in front of them (`ownWords`), with that code: the `M2` of the Fagor
  * pocket `G87 … M2` is the kind of corner and no end of the program.
  * Where the entry says so (`ownWordsBefore`) the words in front of the code too: `S45 M19`.
  */
-export function ownedWords(tokens: readonly NcToken[], db: CodeDb): ReadonlySet<NcToken> {
-  let out: Set<NcToken> | null = null;
-  let owner: Set<string> | null = null;
+export function ownedWords(tokens: readonly NcToken[], db: CodeDb): ReadonlyMap<NcToken, CodeEntry> {
+  let out: Map<NcToken, CodeEntry> | null = null;
+  let owner: { entry: CodeEntry; words: Set<string> } | null = null;
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     let entry: CodeEntry | null = null;
     if (token.kind === 'word' && token.address !== undefined && token.valueText !== undefined && !isAssignmentWord(token)) {
-      if (owner?.has(token.address.toUpperCase())) {
-        (out ??= new Set()).add(token);
+      if (owner?.words.has(token.address.toUpperCase())) {
+        (out ??= new Map()).set(token, owner.entry);
         continue;
       }
       entry = lookupCode(db, token.address + token.valueText);
@@ -157,15 +157,29 @@ export function ownedWords(tokens: readonly NcToken[], db: CodeDb): ReadonlySet<
       entry = keywordEntry(tokens, i, db).entry;
     }
     if (entry?.ownWords !== undefined) {
-      owner = new Set(entry.ownWords.map((word) => word.toUpperCase()));
+      owner = { entry, words: new Set(entry.ownWords.map((word) => word.toUpperCase())) };
       if (entry.ownWordsBefore === true) {
         for (const word of tokens.slice(0, i)) {
-          if (word.kind === 'word' && !isAssignmentWord(word) && owner.has((word.address ?? '').toUpperCase())) (out ??= new Set()).add(word);
+          if (word.kind === 'word' && !isAssignmentWord(word) && owner.words.has((word.address ?? '').toUpperCase())) (out ??= new Map()).set(word, entry);
         }
       }
     }
   }
   return out ?? NO_WORDS;
+}
+
+/**
+ * The entries of `blockCodes` that can say what `token` is. The code that owns the word comes first,
+ * and one that owns another word with this address is left out: in `L X+5 F125 M103 F20` the F20 is
+ * the percentage of `M103`, and the F125 the feed of the block.
+ */
+export function entriesFor(token: NcToken, blockTokens: readonly NcToken[], blockCodes: readonly CodeEntry[], db: CodeDb): readonly CodeEntry[] {
+  const address = upper(token.address);
+  const owns = (entry: CodeEntry): boolean => entry.ownWords?.some((word) => word.toUpperCase() === address) === true;
+  if (address === '' || isAssignmentWord(token) || !blockCodes.some(owns)) return blockCodes;
+  const owner = ownedWords(blockTokens, db).get(token);
+  const others = blockCodes.filter((entry) => !owns(entry));
+  return owner === undefined ? others : [owner, ...others];
 }
 
 /**
@@ -426,6 +440,15 @@ export function unitsAfter(after: ModalState | null, machine: EffectiveMachine):
 }
 
 /**
+ * The units the word `token` of class `cls` is read in. A feed word can have units of its own (Sinumerik
+ * `F500` after `G70`); the lead of a thread there (`K1.5`) is a length and follows the positions.
+ */
+export function unitsOfWord(token: NcToken, cls: ResolvedClass, after: ModalState | null, { profile, machine }: Pick<WordView, 'profile' | 'machine'>): 'mm' | 'inch' {
+  const own = CLASSES_OF_FEED.has(cls) && isFeedWord(profile, upper(token.address)) ? after?.feedUnits : undefined;
+  return unitsAfter(own === undefined || after === null ? after : { ...after, units: own }, machine);
+}
+
+/**
  * What a written "1" of a feed of class `cls` is worth in inch/min in an inch program, where the
  * profile says so for the control (`addresses.feedInchStep`, Heidenhain `0.1`); null where the
  * feed is as written or the machine's own number format decides.
@@ -447,7 +470,7 @@ function movesRotaryAxesOnly(blockTokens: readonly NcToken[], profile: Profile):
 
 /**
  * The feed word stands behind an M function the database does not describe, whose own word it may
- * be (Klartext `M103 F20`, a percentage): read as tenths of an inch, an edit would write it times ten.
+ * be (a percentage, say): read as tenths of an inch, an edit would write it times ten.
  */
 function behindUnknownFunction(token: NcToken, blockTokens: readonly NcToken[], db: CodeDb): boolean {
   const last = blockTokens.slice(0, blockTokens.indexOf(token)).findLast((t) => t.kind === 'word' && upper(t.address) === 'M' && !isAssignmentWord(t));
@@ -480,11 +503,12 @@ export function readWord(
   const feedWord = isFeedWord(profile, address);
 
   const cycleBlock = blockCycleOf(blockCodes, blockTokens);
-  let cls = numberClassOf(address, { profile, feedUnit: after.feedUnit, blockCodes, pitchFeed, inForce, cycleBlock });
+  const readBy = entriesFor(token, blockTokens, blockCodes, db);
+  let cls = numberClassOf(address, { profile, feedUnit: after.feedUnit, blockCodes: readBy, pitchFeed, inForce, cycleBlock });
   // Rule 2: a cycle in force whose number is a threading cycle elsewhere tells nothing about F.
   if (feedWord && after.pitchFeedAmbiguous !== null && after.pitchFeedAmbiguous !== undefined) cls = null;
 
-  const units = unitsAfter(after, machine);
+  const units = unitsOfWord(token, cls, after, view);
   // 5b-14: no count of tenths of an inch where the feed is no feed of a path in inches.
   if (feedInchStepOf(cls, machine, units) !== null && (movesRotaryAxesOnly(blockTokens, profile) || behindUnknownFunction(token, blockTokens, db))) cls = null;
   const literal = token.value ?? null;

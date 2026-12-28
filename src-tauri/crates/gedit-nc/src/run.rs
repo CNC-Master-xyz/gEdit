@@ -2520,9 +2520,12 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         let entries: Vec<&Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
         if let Some((group, entry)) = &self.inherited_comp {
-            if entries
-                .iter()
-                .any(|e| e.get("group").as_str() == Some(group.as_str()))
+            // A code of the group, or one that ends the compensation from outside it (Brother
+            // `G100`).
+            if self.tracker.interp.group_code(group).is_none()
+                || entries
+                    .iter()
+                    .any(|e| e.get("group").as_str() == Some(group.as_str()))
             {
                 self.inherited_comp = None;
             } else if !step.moves.is_empty() {

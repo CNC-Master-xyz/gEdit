@@ -36,6 +36,8 @@ const SETS_VALUES = {
   speedUnit: ['rpm', 'surface'],
   distance: ['absolute', 'incremental'],
   units: ['mm', 'inch'],
+  // Sinumerik `G70`/`G71`: checked against `units` in `readSets`.
+  unitsFor: ['positions'],
   plane: ['XY', 'ZX', 'YZ'],
   // P9: `define`, `call` and `call-modal` are the "defined cycle" of §7.4 (Klartext);
   // Phase 3: `call-modal-next` makes the cycle written behind it modal (Sinumerik `MCALL`).
@@ -531,6 +533,10 @@ function readSets(raw: unknown, path: string, report: (p: CodeDbProblem) => void
     report({ path: `${path}.speedLimitBound`, message: 'speedLimitBound needs speedLimit: true' });
     delete out.speedLimitBound;
   }
+  if (out.unitsFor !== undefined && out.units === undefined) {
+    report({ path: `${path}.unitsFor`, message: 'unitsFor needs units' });
+    delete out.unitsFor;
+  }
   // Phase 4 (plan §6.2): a direction belongs to an arc and a side to a compensation that is
   // on; carried anywhere else, a mirror would swap a code that cuts no arc or compensates
   // nothing.
@@ -690,6 +696,7 @@ function readEntry(
   // P4b fix batch 3 (NC-6): a feed for this block only (`CYCL CALL POS … F300`); the modal
   // interpreters read it from the loaded database (rule 17).
   if (flag(raw.blockFeed, `${path}.blockFeed`, report)) entry.blockFeed = true;
+  if (flag(raw.namesMainSpindle, `${path}.namesMainSpindle`, report)) entry.namesMainSpindle = true;
   if (flag(raw.shift, `${path}.shift`, report)) entry.shift = true;
   // P4a integration (§7 #299): a shift whose all-zero block is the reset (the Rust crate's `geom.rs` reads it).
   // P4a fix B1 (CODE-13): only on a shift or a data code of the offset group, as types.ts says.

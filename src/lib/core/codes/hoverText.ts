@@ -53,6 +53,7 @@ import { cycleBlockOf, declaresBlocks, paramOfBlock, paramsOfBlock, type CycleBl
 import { inspectBlock, splitFeedKeyword, type InspectInput, type InspectView, type InspectedCycle } from './inspect';
 import {
   blockEntries,
+  entriesFor,
   ownedWords,
   spindleAngleParam,
   feedInchStepOf,
@@ -63,7 +64,7 @@ import {
   isFeedWord,
   paramOf,
   readWord,
-  unitsAfter,
+  unitsOfWord,
   valueWordEntry,
   type WordReading,
 } from './wordValue';
@@ -1023,7 +1024,7 @@ function valueParagraph(x: LineInputs, t: Translate): string | null {
   }
 
   if (reading.value === null) return null;
-  const units = unitsAfter(after, machine);
+  const units = unitsOfWord(token, reading.cls, after, view);
   // 5b-14: the control itself counts the feed of an inch program in steps, whatever the machine.
   const step = feedInchStepOf(reading.cls, machine, units);
   if (step !== null) return escapeMarkdown(say(t, 'value.feedInch', { word, value: reading.value, unit, step }));
@@ -1083,6 +1084,6 @@ function contextParagraphs(
   const cycleEntry = word.kind === 'cycleParam' && inspection.cycle ? lookupCode(db, inspection.cycle.code) : null;
   const ownEntry = inspection.cycle && inspection.cycle.role !== 'calls' ? lookupCode(db, inspection.cycle.code) : null;
   const ownCycle = ownEntry ? { entry: ownEntry, block: inspection.cycle?.part?.index ?? null } : null;
-  const x: LineInputs = { token: word.token, reading, after, view, blockCodes: blockEntries(blockTokens, db), cycleEntry, ownCycle };
+  const x: LineInputs = { token: word.token, reading, after, view, blockCodes: entriesFor(word.token, blockTokens, blockEntries(blockTokens, db), db), cycleEntry, ownCycle };
   return [contextLine(x, t), valueParagraph(x, t)].filter((p): p is string => p !== null);
 }

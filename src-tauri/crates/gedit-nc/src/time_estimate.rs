@@ -1090,6 +1090,21 @@ impl<'a, 'p> Walk<'a, 'p> {
         }
     }
 
+    /// The units the feed of the block is in: those of its positions, or the basic system of the
+    /// control where a code switched the positions alone (Sinumerik `G70`, `G71`).
+    fn feed_units(&self, step: &Step) -> String {
+        match self
+            .tracker
+            .interp
+            .feed_units()
+            .map(|own| own.value.as_str())
+        {
+            None => self.block_units(step),
+            Some(units @ ("mm" | "inch")) => units.to_string(),
+            Some(_) => self.report_units.clone(),
+        }
+    }
+
     fn to_report(&self, value: &Decimal, units: &str) -> Decimal {
         if units == self.report_units {
             return value.clone();
@@ -1862,7 +1877,7 @@ impl<'a, 'p> Walk<'a, 'p> {
     /// How a feed move of the block is timed, or a [`Skip`].
     fn feed_of(&mut self, step: &Step, written: Option<&str>) -> R<Feed> {
         let unit = self.tracker.interp.feed_unit().to_string();
-        let units = self.block_units(step);
+        let units = self.feed_units(step);
         // `number` is the value as written, behind the address.
         let (literal, shown, number) = match written {
             Some(written) => {

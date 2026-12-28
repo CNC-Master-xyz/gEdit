@@ -228,7 +228,7 @@ The rest:
 
 Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked against the code on 2026-12-28:
 
-- [ ] 5b-22 **Klartext `VC:`** (a cutting speed) does not reset the spindle speed in force: an `S` from before stays.
+- [x] 5b-22 **Klartext `VC:`** (a cutting speed) does not reset the spindle speed in force: an `S` from before stays. *Done 2026-12-28:* a word that stands for a cutting speed (`VC:`, Sinumerik `SVC=`) takes the old `S` out of force, on both sides.
 - [ ] 5b-23 **A number word with a point that the control reads without one** (NC-3 of P4h): on a machine that counts increments the word is read as written. It should have no value, and a line in Check Program.
 - [ ] 5b-24 **Klartext, `DEP` does not end the radius compensation in the modal state.** `L X+10 Y+10 RL F500` / `DEP LCT X-20 Y-20 R8`: the control ends the compensation with the `DEP` block (TNC 640 Klartext 892903-18, 2019, p. 148), but the entries of `DEP` in the code data set only the motion, so `RL` still counts as on. By the code (not probed yet) the readers are the inspector, Check Program, Expand Drilling Cycles, Mirror and the paths of a program: they refuse or report too much. Reported by the lane design on 2026-12-28.
 - [x] 5b-25 **Address Arithmetic on `F` changes the lead a thread writes itself** (Fanuc lathe, `G32 Z-10. F1.5` multiplied by 0.5 becomes `F0.75`), without a word. Only Mazak series T kept it; the feed of a tap was left on every dialect. Found 2026-12-28 with 5b-03. *Done 2026-12-28:* the `F` a thread takes as its lead stays as written on every dialect and is listed as the lead of the thread; an `F` beside a lead in another word (Sinumerik `G33 K2 F100`) is a feed and is changed.

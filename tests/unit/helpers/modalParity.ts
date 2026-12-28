@@ -81,6 +81,8 @@ export function goldenView(state: ModalState): GoldenView {
     speed: state.speed === null ? null : { ...state.speed },
     speedLimit: state.speedLimit === null ? null : { ...state.speedLimit },
     // Only on a database with a code that makes the spindle word a position (Okuma `G297`).
+    // Only where a code switched the units of the positions alone (Sinumerik `G70`).
+    ...(state.feedUnits !== undefined ? { feedUnits: marked(state.feedUnits.value, state.feedUnits) } : {}),
     ...(state.spindleAngle !== undefined ? { spindleAngle: state.spindleAngle && { ...state.spindleAngle } } : {}),
   };
 }
@@ -113,7 +115,7 @@ export function claimDiffers(view: GoldenView, after: Record<string, unknown>): 
           if (!same(got[member], value)) out.push(`${key}.${member}: ${JSON.stringify(got[member])} ≠ ${JSON.stringify(value)}`);
         }
       }
-    } else if (!same(view[key], want)) {
+    } else if (!same(view[key] ?? null, want)) {
       out.push(`${key}: ${JSON.stringify(view[key])} ≠ ${JSON.stringify(want)}`);
     }
   }

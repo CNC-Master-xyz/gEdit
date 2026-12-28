@@ -425,6 +425,11 @@ export interface CodeSets {
   speedUnit?: 'rpm' | 'surface';
   distance?: 'absolute' | 'incremental';
   units?: 'mm' | 'inch';
+  /**
+   * Beside `units`: the code switches the units of the positions alone, and `F` stays in the units
+   * the machine is set up for (Sinumerik `G70`, `G71`; `G700` and `G710` switch both).
+   */
+  unitsFor?: 'positions';
   plane?: 'XY' | 'ZX' | 'YZ';
   /**
    * The entry starts or cancels a cycle. A `'start'` on a **non-modal** entry (the Fanuc
@@ -896,6 +901,12 @@ export interface CodeEntry {
    * without a feed word runs at the program's feed again. Only `true`.
    */
   blockFeed?: boolean;
+  /**
+   * The spindle named behind this code is the main spindle from here on (Fagor `#MASTER S2`): the
+   * modal interpreter reads the speed in force from the words of that spindle (`S2=1500`). Only
+   * `true`.
+   */
+  namesMainSpindle?: boolean;
   /**
    * M10 review (NC-7). The axis words of this code shift or set the program's coordinate
    * system (Fanuc `G52`, `G92`, the lathe `G50`, `G10`; Sinumerik `TRANS`, `ATRANS`; Okuma

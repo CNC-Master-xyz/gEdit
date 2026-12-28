@@ -493,7 +493,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
     const ENTRY = [
       'code', 'blocks', 'aliases', 'group', 'modal', 'pitchFeed', 'pitchFeedAmbiguous', 'tappingElsewhere', 'label', 'description',
       'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'axisWords', 'mayStopShort', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'frameEndsGroups', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
-      'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed',
+      'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed', 'namesMainSpindle',
       'shift', 'shiftZeroIsNone', 'frameIdentity', 'flow', 'blank', 'positionsRotary', 'expand', 'dwell', 'orient', 'machineType', 'replace',
       'usedBy',
     ];
@@ -502,7 +502,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
       'keepsRotary', 'turnsRotary', 'frameZero', 'machineValue', 'frameCloses', 'signOf', 'lengthAlong', 'lengthInForce', 'toolOffsetValues', 'twin', 'expandRole',
     ];
     const SETS = [
-      'feedUnit', 'speedUnit', 'distance', 'units', 'plane', 'cycle', 'speedLimit', 'speedLimitBound', 'diameter', 'tcp', 'planeFromAxisWord',
+      'feedUnit', 'speedUnit', 'distance', 'units', 'unitsFor', 'plane', 'cycle', 'speedLimit', 'speedLimitBound', 'diameter', 'tcp', 'planeFromAxisWord',
       'spindle', 'toolSpindle', 'motion', 'path', 'arcDirection', 'radiusComp', 'compSide', 'lengthComp', 'exitSpeed', 'language', 'cycleReturn', 'callAfterMoves', 'spindleWord', 'home',
     ];
     const SCHEMA = ['kind', 'steps', 'returnBy', 'relativeDepth', 'leaves', 'defaults', 'feedOutZero'];

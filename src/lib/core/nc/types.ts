@@ -174,6 +174,11 @@ export interface ModalState {
   distance: 'absolute' | 'incremental' | 'unknown';
   /** The power-on value is assumed; `G20`/`G21` set it with their line. */
   units: { value: 'mm' | 'inch' | 'unknown'; line: number; assumed: boolean; from?: ParamSource };
+  /**
+   * The units of `F`, only where they are not `units`: Sinumerik `G70` and `G71` switch the
+   * positions, and the control goes on reading `F` in its basic system (the units of the machine).
+   */
+  feedUnits?: { value: 'mm' | 'inch' | 'unknown'; line: number; assumed: boolean; from?: ParamSource };
   /** P10: also set by the bare tool-axis letter of a `sets.planeFromAxisWord` block (Klartext `TOOL CALL 1 Z`). */
   plane: 'XY' | 'ZX' | 'YZ' | 'unknown';
   /**

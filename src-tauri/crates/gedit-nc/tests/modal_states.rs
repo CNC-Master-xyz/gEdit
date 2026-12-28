@@ -91,6 +91,10 @@ fn render(state: &Json) -> Json {
         "units",
         marked(state.get("units").get("value"), state.get("units")),
     );
+    // Only where a code switched the units of the positions alone (Sinumerik `G70`).
+    if let Some(own) = state.as_obj().and_then(|obj| obj.get("feedUnits")) {
+        out.insert("feedUnits", marked(own.get("value"), own));
+    }
     out.insert(
         "diameter",
         marked(state.get("diameter").get("mode"), state.get("diameter")),

@@ -43,7 +43,7 @@ import type { ParamSource } from '$lib/core/machines/types';
 import { maskComments } from './mask';
 import { tokenizeLine } from './tokenizer';
 import { namesNoTool, nextTool } from './nextTool';
-import { isAssignment, isSuffixed, spindleAngleWords } from './spindleAngle';
+import { isAssignment, isSuffixed, numberedSpeed, spindleAngleWords, spindleNumber } from './spindleAngle';
 import { unreadTool } from './unreadTool';
 import type { LineState, ModalState, ModalValue, NcToken, WordSeen } from './types';
 
@@ -77,6 +77,7 @@ const PLANE_OF_TOOL_AXIS: Readonly<Record<string, 'XY' | 'ZX' | 'YZ'>> = { Z: 'X
 /** The written codes of the memo, at most; past it the memo starts over (a bound, not an LRU). */
 const MEMO_MAX = 4096;
 
+const LETTERS = /^[A-Za-z]+$/;
 const DIGITS = /^[0-9]+$/;
 
 /** A Python `float()` literal (`+0`, `-0.000`, `1_0e2`, `.5`), without `inf`/`nan`, which are never zero (`py_float` in `modal.rs` reads the same set). */
@@ -271,6 +272,8 @@ interface Inner {
   tcp: { code: string; line: number; group: string | null } | null;
   modalAmbiguous: string | null;
   units: Units;
+  /** The units of `F` where a code switched those of the positions alone; null: the same units. */
+  feedUnits: Units | null;
   diameter: Diameter | null;
   /** The line just applied ends in a continuation: the next one is the same block. */
   continued: boolean;
@@ -283,6 +286,9 @@ interface Inner {
   blockDefined: Cycle | null;
   blockUpper: boolean;
   blockLower: boolean;
+  /** The spindle whose speed is in force (`''` the plain `S`), and the one the program named as the main one, or null. */
+  speedSpindle: string;
+  mainNamed: string | null;
   /** Rule 16: the last code of the block that owns words; it lasts to the end of the block. */
   blockOwner: Owner | null;
   /**
@@ -291,6 +297,11 @@ interface Inner {
    * null while no such block is open (`_feed_back`).
    */
   feedBack: { feed: WordSeen | null; unitWord: string | null } | null;
+  /**
+   * Rule 17b: the code of a group before a code that a colon ties to a `blockFeed` code
+   * (DIN/ISO `G79:G01 X+3`), put back when the next block starts; null when there is none.
+   */
+  groupBack: { group: string; value: ModalValue | null } | null;
 }
 
 function emptyBlock(): Block {
@@ -320,11 +331,13 @@ function cloneInner(s: Inner): Inner {
     frames: s.frames.map((f) => (f.nonzero === undefined ? { ...f } : { ...f, nonzero: [...f.nonzero] })),
     tcp: copyOf(s.tcp),
     units: { ...s.units },
+    feedUnits: copyOf(s.feedUnits),
     diameter: copyOf(s.diameter),
     block: { ...s.block },
     blockRun: copyOf(s.blockRun),
     blockDefined: copyOf(s.blockDefined),
     feedBack: s.feedBack === null ? null : { feed: copyOf(s.feedBack.feed), unitWord: s.feedBack.unitWord },
+    groupBack: s.groupBack === null ? null : { group: s.groupBack.group, value: copyOf(s.groupBack.value) },
   };
 }
 
@@ -369,6 +382,17 @@ export class ModalInterpreter {
   private readonly hasModalNext: boolean;
   /** Rule 17: the database has a `blockFeed` code at all (only then is a block searched for one). */
   private readonly hasBlockFeed: boolean;
+  /** The units the program starts in: those a control reads `F` in where a code switches the positions alone. */
+  private basicUnits: Units = { value: 'unknown', line: 0, assumed: false };
+  /** The database has a code that names the main spindle (`namesMainSpindle`). */
+  private readonly namesSpindle: boolean;
+  /**
+   * The words that give a cutting speed with their own value (`sets.speedUnit: 'surface'` on an
+   * address: Klartext `VC:120`, Sinumerik `SVC=100`), upper case.
+   */
+  private readonly surfaceWords: Set<string>;
+  /** The modal groups with a code that switches the radius compensation on (`G41`, Okuma `G44`). */
+  private readonly compGroups: Set<string>;
   /** Rule 11b: the block being applied holds a `'call-modal-next'` word. */
   private modalNext = false;
   /** The first letters a code of the database starts with, normalized: `G`, `M`, `C` (`CYCL DEF`, `CYCLE81`). */
@@ -438,6 +462,9 @@ export class ModalInterpreter {
     this.hasEmptyCloses = codes.some((e) => emptyClosesOf(e) !== null);
     this.hasModalNext = codes.some((e) => e.sets?.cycle === 'call-modal-next');
     this.hasBlockFeed = codes.some((e) => e.blockFeed === true);
+    this.namesSpindle = codes.some((e) => e.namesMainSpindle === true);
+    this.surfaceWords = new Set(codes.flatMap((e) => (e.sets?.speedUnit === 'surface' && LETTERS.test(e.code) ? [e.code.toUpperCase()] : [])));
+    this.compGroups = new Set(codes.flatMap((e) => (e.sets?.radiusComp === 'on' && typeof e.group === 'string' ? [e.group] : [])));
     this.heads = new Set();
     for (const entry of codes) {
       const words = Array.isArray(entry.ownWords)
@@ -501,6 +528,9 @@ export class ModalInterpreter {
       tcp: null,
       modalAmbiguous: null,
       units: { value: 'unknown', line: 0, assumed: false },
+      feedUnits: null,
+      speedSpindle: '',
+      mainNamed: null,
       diameter: null,
       continued: false,
       block: emptyBlock(),
@@ -513,6 +543,7 @@ export class ModalInterpreter {
       blockLower: false,
       blockOwner: null,
       feedBack: null,
+      groupBack: null,
     };
     this.owned = null;
     const fromOf = (key: string): ParamSource | undefined => {
@@ -536,6 +567,8 @@ export class ModalInterpreter {
     // `modal.units` and `modal.diameter` are what `applyMachine` wrote (AD-31): the authority.
     const units = modal.units;
     if (units === 'mm' || units === 'inch') this.s.units = withFrom({ value: units, line: 0, assumed: true }, fromOf('units'));
+    this.s.feedUnits = null;
+    this.basicUnits = { ...this.s.units };
     const diameter = modal.diameter;
     if (diameter === 'on' || diameter === 'off' || diameter === 'absolute-only') {
       this.s.diameter = withFrom<Diameter>({ mode: diameter, line: 0, assumed: true }, fromOf('diameter'));
@@ -572,6 +605,13 @@ export class ModalInterpreter {
         s.feedUnitWord = s.feedBack.unitWord;
         s.feedBack = null;
       }
+      if (s.groupBack !== null) {
+        // Rule 17b: the move of `G79:G01` was that block's alone.
+        const { group, value } = s.groupBack;
+        if (value === null) delete s.groups[group];
+        else s.groups[group] = value;
+        s.groupBack = null;
+      }
       this.clearBlock();
     }
 
@@ -584,6 +624,7 @@ export class ModalInterpreter {
     // behind it in the same block (if any) becomes the new one.
     this.modalNext = this.hasModalNext && codes.some((code) => this.entryOf(code)?.sets?.cycle === 'call-modal-next');
     if (this.modalNext) s.mcall = null;
+    if (this.hasBlockFeed && s.groupBack === null) s.groupBack = this.tiedGroup(tokens);
     for (const code of codes) this.applyCode(code, line);
     if (this.hasStartFrames && !s.positionWritten) s.positionWritten = this.writesPosition(tokens, codes);
     if (this.hasBlockFeed && s.feedBack === null && codes.some((code) => this.entryOf(code)?.blockFeed === true)) {
@@ -676,6 +717,25 @@ export class ModalInterpreter {
     this.owned = owned;
   }
 
+  /**
+   * Rule 17b: the group, with its code so far, of a modal code that a colon ties to a `blockFeed`
+   * code in front of it (DIN/ISO `G79:G01 X+3 Y+4 Z+5`: the way the call goes to its position), or
+   * null. That code is part of the call: it says how this block moves, and the code in force
+   * before it goes on behind the block (iTNC 530 DIN/ISO, SW 340 490-04, p. 303-304: the block
+   * gives the start position of one cycle, and its feed is for that way alone).
+   */
+  private tiedGroup(tokens: readonly NcToken[]): { group: string; value: ModalValue | null } | null {
+    for (let i = 2; i < tokens.length; i++) {
+      const [call, colon, code] = [tokens[i - 2], tokens[i - 1], tokens[i]];
+      if (colon.text !== ':' || call.kind !== 'word' || code.kind !== 'word') continue;
+      if (this.entryOf((call.address ?? '') + (call.valueText ?? ''))?.blockFeed !== true) continue;
+      const entry = this.entryOf((code.address ?? '') + (code.valueText ?? ''));
+      const group = nonEmpty(entry?.group);
+      if (entry?.modal === true && group !== null) return { group, value: this.s.groups[group] ?? null };
+    }
+    return null;
+  }
+
   /** The M function owns the speed word, which is then an angle (`M19 S45`). */
   private orientsSpindle(code: string): boolean {
     const entry = this.entryOf(code);
@@ -755,6 +815,7 @@ export class ModalInterpreter {
     // Rule 1: a modal entry becomes the active code of its group.
     if (modal && group !== null) s.groups[group] = { code: canonical, line, assumed: false };
 
+    if (sets?.radiusComp === 'off') this.endCompensation(group);
     this.applySets(sets, line, false);
     if (sets?.spindleWord === 'angle') s.spindleAngle = { code: canonical, line, position: null };
     else if (sets?.spindleWord === 'speed') s.spindleAngle = null;
@@ -819,6 +880,20 @@ export class ModalInterpreter {
     if (ambiguous) s.blockAmbiguous = canonical;
   }
 
+  /**
+   * A code with `sets.radiusComp: 'off'` ends the radius compensation in force, whatever its own
+   * group is: the DIN/ISO rotation `G73` ends `G41` (its data names the page). A group that has a
+   * compensation of its own (Okuma machining centre, `G43` and `G44` in three dimensions) ends no
+   * other: `G43` leaves `G41` on.
+   */
+  private endCompensation(group: string | null): void {
+    const { groups } = this.s;
+    const only = group !== null && this.compGroups.has(group) ? group : null;
+    for (const name of Object.keys(groups)) {
+      if ((only === null || name === only) && this.entryOf(groups[name].code)?.sets?.radiusComp === 'on') delete groups[name];
+    }
+  }
+
   /** `_read_values` (rule 13): the block's bare calls, whether it writes a value, its angle words and sub-blocks. */
   private readValues(tokens: readonly NcToken[]): void {
     this.blockValues = false;
@@ -851,6 +926,7 @@ export class ModalInterpreter {
     if (!this.hasBareFrames && !this.hasZeroCalls) return;
     this.callsBare.clear();
     this.callArgs.clear();
+    if (this.hasZeroCalls) this.readFactors(tokens);
     for (const token of tokens) {
       if (token.kind === 'call' && token.address) {
         this.callsBare.set(normalizeCode(token.address), (token.valueText ?? '').trim() === '');
@@ -861,6 +937,23 @@ export class ModalInterpreter {
         this.blockValues = true;
       }
     }
+  }
+
+  /**
+   * D6-5 for a code that is no call: the argument that can close its frame stands behind it, in
+   * brackets (Fagor `#SCALE [1]`) or in the word of its parameter (`G72 S1`).
+   */
+  private readFactors(tokens: readonly NcToken[]): void {
+    tokens.forEach((token, i) => {
+      if (token.kind !== 'keyword' && token.kind !== 'word') return;
+      const code = token.kind === 'keyword' ? token.text : (token.address ?? '') + (token.valueText ?? '');
+      const entry = this.entryOf(code);
+      const param = entry?.params?.[0];
+      if (param === undefined || (param.frameZero === undefined && param.frameCloses === undefined)) return;
+      const next = nextCodeToken(tokens, i + 1);
+      if (next?.kind === 'expression' && /^\[.*\]$/.test(next.text)) this.callArgs.set(normalizeCode(code), next.text.slice(1, -1));
+      else if (next?.kind === 'word' && next.address?.toUpperCase() === param.address) this.callArgs.set(normalizeCode(code), next.valueText ?? '');
+    });
   }
 
   /** Rule 13: the code is written without values — `CYCLE800()`, or `TRANS` alone. */
@@ -1054,7 +1147,12 @@ export class ModalInterpreter {
     if (sets.speedUnit === 'rpm' || sets.speedUnit === 'surface') s.speedUnit = sets.speedUnit;
     if (sets.distance === 'absolute' || sets.distance === 'incremental') s.distance = sets.distance;
     if (sets.plane === 'XY' || sets.plane === 'ZX' || sets.plane === 'YZ') s.plane = sets.plane;
-    if (sets.units === 'mm' || sets.units === 'inch') s.units = { value: sets.units, line, assumed };
+    if (sets.units === 'mm' || sets.units === 'inch') {
+      s.units = { value: sets.units, line, assumed };
+      // Sinumerik `G70`/`G71`: the feed stays in the basic system of the control (840D sl/828D
+      // Grundlagen, 2013, p. 166-167), which is what the machine is set to; `G700`/`G710` switch both.
+      s.feedUnits = sets.unitsFor === 'positions' ? { ...this.basicUnits } : null;
+    }
     if (sets.diameter === 'on' || sets.diameter === 'off' || sets.diameter === 'absolute-only') {
       s.diameter = { mode: sets.diameter, line, assumed };
     }
@@ -1066,16 +1164,44 @@ export class ModalInterpreter {
     }
   }
 
+  /**
+   * `namesMainSpindle` (Fagor `#MASTER S2`; 8065 programming manual, Ref. 1309, p. 116): from here
+   * on the speed in force is that of the spindle named, unknown until the program writes it. A name
+   * that cannot be read leaves it unknown too. The answer holds the names, which are no speeds.
+   */
+  private nameMainSpindle(tokens: readonly NcToken[]): ReadonlySet<NcToken> {
+    const s = this.s;
+    const names = new Set<NcToken>();
+    tokens.forEach((token, i) => {
+      if (token.kind !== 'keyword' || this.entryOf(token.text)?.namesMainSpindle !== true) return;
+      const behind = nextCodeToken(tokens, i + 1);
+      if (behind) names.add(behind);
+      const name = behind?.text.trim().toUpperCase() ?? '';
+      const number = name.startsWith(this.speedAddress) ? name.slice(this.speedAddress.length) : '?';
+      s.mainNamed = number === '' || DIGITS.test(number) ? spindleNumber(number) : '?';
+      if (s.mainNamed !== s.speedSpindle) s.speed = null;
+    });
+    return names;
+  }
+
+  /** The spindle a speed word is for: `''` for the plain `S` (and any other word), its number for `S2=`. */
+  private spindleOf(token: NcToken, address: string): string {
+    return address === this.speedAddress ? '' : (numberedSpeed(token, this.speedAddress) ?? '');
+  }
+
   /** The address words of the block: the feed, the speed and the clamp. */
   private applyWords(tokens: readonly NcToken[], line: number): void {
     const s = this.s;
+    const names = this.namesSpindle ? this.nameMainSpindle(tokens) : null;
     const owned = this.owned;
     // `M19 S1=45`: the angle of a spindle, so the speed in force stays.
     const angles = this.orients ? spindleAngleWords(tokens, this.speedAddress, (code) => this.orientsSpindle(code)) : null;
+    let surface = false;
     for (const token of tokens) {
       if (token.kind !== 'word') continue;
       let address = (token.address ?? '').toUpperCase();
-      if (address === '') continue;
+      if (address === '' || names?.has(token)) continue;
+      if (token.index === undefined && this.surfaceWords.has(address)) surface = true;
       // Rule 16: a function's own word (`M128 F800`) is skipped as a whole: no feed in force,
       // and no return to the modal feed unit either.
       if (owned !== null && owned.has(token)) continue;
@@ -1085,6 +1211,15 @@ export class ModalInterpreter {
       if (token.index !== undefined && !main) continue;
       // P10 (decision 3): `S1=` and `S[1]=` are the main spindle's speed, read like the plain `S`.
       if (main) address = this.speedAddress;
+      const spindle = this.namesSpindle ? this.spindleOf(token, address) : '';
+      if (spindle !== '' || s.mainNamed !== null) {
+        // The word is the speed in force where it is that of the main spindle; while the program
+        // has not named one, that of a numbered spindle counts only as long as no plain `S` does.
+        if (address.startsWith(this.speedAddress)) {
+          if (s.mainNamed !== null ? spindle !== s.mainNamed : s.speed !== null && s.speedSpindle === '') continue;
+          address = this.speedAddress;
+        }
+      }
       if (this.feedUnitWords.has(address)) {
         // Rule 5: the word says which unit its own value is in.
         s.feedUnitWord = address;
@@ -1107,9 +1242,14 @@ export class ModalInterpreter {
           s.spindleAngle = { ...s.spindleAngle, position: seen(token, line).valueText };
         } else {
           s.speed = seen(token, line);
+          s.speedSpindle = spindle;
         }
       }
     }
+    // A cutting speed takes the place of the spindle speed: the control works the speed out
+    // (TNC 640 Klartext 892903-18, 2019, p. 527: `S` counts while no constant cutting speed is
+    // on). An `S` beside it is not in force either; one in a later block is.
+    if (surface) s.speed = null;
   }
 
   /**
@@ -1234,6 +1374,7 @@ export class ModalInterpreter {
       speedUnit: s.speedUnit,
       distance: s.distance,
       units: Object.freeze({ ...s.units }),
+      ...(s.feedUnits !== null && s.feedUnits.value !== s.units.value ? { feedUnits: Object.freeze({ ...s.feedUnits }) } : {}),
       plane: s.plane,
       diameter: freeze(s.diameter),
       tool: freeze(s.tool),
