@@ -7,11 +7,13 @@
 //! carry the `M5` in front of one call to the block behind another call. Here every called program
 //! is read once for what it gives and what it lets through, and each call gets back what it sent.
 
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::ways::{Kin, Ways};
 
-/// How often a block is read again on the average, before the program is given up.
+/// How often a block is read on the average, for all the bits together, before the program is given
+/// up: thousands of programs that call each other in a ring.
 const PASSES: usize = 60;
 /// The steps a short program has at least.
 const LEAST: usize = 1_000_000;
@@ -120,6 +122,8 @@ pub struct Carried<'w> {
     /// The blocks that only go to the next one: no jump, no call, no return.
     straight: Vec<bool>,
     calls: bool,
+    /// The steps taken so far.
+    steps_taken: Cell<usize>,
 }
 
 impl<'w> Carried<'w> {
@@ -131,6 +135,7 @@ impl<'w> Carried<'w> {
             written: Vec::new(),
             straight: vec![true; ways.end() + 1],
             calls: false,
+            steps_taken: Cell::new(0),
         };
         // The places no block stands at are found from the blocks they lead to.
         let mut places: Vec<usize> = Vec::new();
@@ -207,7 +212,7 @@ impl<'w> Carried<'w> {
     }
 
     /// The bits that can hold before each block, `None` where no run comes. A run begins with
-    /// `first`. `None` for a program with too many ways.
+    /// `first`. `None` for a program with too many ways: the steps of all calls count together.
     pub fn before(&self, effects: &HashMap<usize, Effect>, first: u64) -> Option<Vec<Option<u64>>> {
         let ways = self.ways;
         let mut parts = vec![Part {
@@ -247,7 +252,7 @@ impl<'w> Carried<'w> {
             let place = effect_of.get(node).copied().unwrap_or(0);
             effects[place as usize].optional
         };
-        let mut steps = 0;
+        let mut steps = self.steps_taken.get();
         let most = LEAST + PASSES * ways.end();
         loop {
             let Some((part, mut node)) = open.pop() else {
@@ -345,20 +350,29 @@ impl<'w> Carried<'w> {
 
         // What every called program is entered with.
         let mut entered = vec![0u64; parts.len()];
-        let mut changed = true;
-        while changed {
-            changed = false;
-            for part in 1..parts.len() {
-                let mut bits = entered[part];
-                for (caller, node) in &parts[part].callers {
-                    let before = parts[*caller].before.get(*node).unwrap_or_default();
-                    let ((gives, lets), _) = own(*node, before);
-                    bits |= gives | lets & entered[*caller];
-                }
-                changed = changed || bits != entered[part];
-                entered[part] = bits;
+        let mut calls_of: Vec<Vec<(usize, u64, u64)>> = vec![Vec::new(); parts.len()];
+        for (called, part) in parts.iter().enumerate().skip(1) {
+            for (caller, node) in &part.callers {
+                let before = parts[*caller].before.get(*node).unwrap_or_default();
+                let ((gives, lets), _) = own(*node, before);
+                calls_of[*caller].push((called, gives, lets));
             }
         }
+        let mut open: Vec<usize> = (0..parts.len()).collect();
+        while let Some(caller) = open.pop() {
+            steps += calls_of[caller].len();
+            if steps > most {
+                return None;
+            }
+            for (called, gives, lets) in &calls_of[caller] {
+                let bits = entered[*called] | gives | lets & entered[caller];
+                if bits != entered[*called] {
+                    entered[*called] = bits;
+                    open.push(*called);
+                }
+            }
+        }
+        self.steps_taken.set(steps);
         let mut out: Vec<Option<u64>> = vec![None; ways.end() + 1];
         for (part, entered) in parts.iter().zip(entered) {
             part.before.each(|node, (gives, lets)| {
