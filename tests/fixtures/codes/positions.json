@@ -170,6 +170,8 @@
       { "code": "G3", "params": [["R", null], ["P", "none"]] },
       { "code": "G2.1", "params": [["X", "other"], ["Y", "other"], ["Z", "other"], ["I", "other"], ["J", "other"], ["K", "other"], ["P", "other"]] },
       { "code": "G3.1", "params": [["X", "other"], ["Y", "other"], ["Z", "other"], ["I", "other"], ["J", "other"], ["K", "other"], ["P", "other"]] },
+      { "code": "G2.2", "params": [["X", "other"], ["Y", "other"], ["Z", "other"], ["I", "other"], ["J", "other"], ["K", "other"], ["R", "none"]] },
+      { "code": "G3.2", "params": [["X", "other"], ["Y", "other"], ["Z", "other"], ["I", "other"], ["J", "other"], ["K", "other"], ["R", "none"]] },
       { "code": "G34.1", "params": [["X", "other"], ["Y", "other"], ["I", "other"], ["J", "other"], ["K", "other"]] },
       { "code": "G35", "params": [["X", "other"], ["Y", "other"], ["I", "other"], ["J", "other"], ["K", "other"]] },
       { "code": "G36", "params": [["X", "other"], ["Y", "other"], ["I", "other"], ["J", "other"], ["P", "other"], ["K", "other"]] },

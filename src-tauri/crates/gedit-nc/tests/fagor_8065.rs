@@ -936,3 +936,28 @@ fn the_tool_list_says_where_it_does_not_follow_the_program() {
     let said = row(14, "\"NEXT\" can change the tool, and so can 1 more line");
     assert_eq!(list_says(&program[..13], &program[13..]), [said]);
 }
+
+/// 5h-06: `G160` to `G162` have no word `F` (8070 cycles, p.48-56), `G163` to `G165` have one, the
+/// feed along the circle. Neither takes a point to leave out for a tool or a speed.
+#[test]
+fn a_hole_pattern_gives_the_tool_no_other_speed() {
+    for (line, row) in [
+        ("G160 A30 X100 K5 S3", "T1||2||1000"),
+        ("G161 X100 I25 Y60 J20 S3", "T1||2||1000"),
+        ("G162 X100 I25 Y60 J20 S3", "T1||2||1000"),
+        ("G163 X30 Y0 K6 C1 F400 S3", "T1||2|400|1000"),
+        ("G164 X30 Y0 B120 K4 C2 F400 S3", "T1||2|400|1000"),
+        ("G165 X30 Y0 A20 C1 F400", "T1||2|400|1000"),
+    ] {
+        let program = [
+            "%P",
+            "T1 M6",
+            "G0 X0 Y0 S1000 M3",
+            "G81 Z2 I-20",
+            line,
+            "G80",
+            "M30",
+        ];
+        assert_eq!(tools(&[], &program), [row], "{line}");
+    }
+}

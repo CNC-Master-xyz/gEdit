@@ -311,9 +311,12 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
       LOADED[dialect as keyof typeof LOADED].codes.filter((e) => e.actsAtDefinition === true).map((e) => e.code);
     expect(actsAtDefinition('heidenhain').sort()).toEqual(['CYCL DEF 13', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 32']);
     const iso = actsAtDefinition('heidenhain-iso');
-    expect(iso.filter((c) => !/^G(4\d\d|14\d\d)$/.test(c)).sort()).toEqual(['G120', 'G270', 'G271', 'G285', 'G37', 'G55', 'G62']);
-    // Not proved in a manual, so not marked: the workspace cycles 600 and 601, 239, 800, 801.
-    for (const code of ['G600', 'G601', 'G239', 'G800', 'G801']) expect(iso, code).not.toContain(code);
+    // 5h-06: the table of all cycles (TNC 640 cycles p. 897-901) marks 239, 600, 601, 800, 801, 892 and the grinding cycles as DEF-active.
+    expect(iso.filter((c) => !/^G(4\d\d|14\d\d)$/.test(c)).sort()).toEqual([
+      'G1000', 'G1001', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033', 'G120', 'G239', 'G270', 'G271', 'G285', 'G37', 'G55', 'G600', 'G601', 'G62', 'G800', 'G801', 'G892',
+    ]);
+    // Page 423 calls 238 CALL-active and the table DEF-active, so it is not marked.
+    expect(iso).not.toContain('G238');
     for (const dialect of DIALECTS) {
       if (!dialect.startsWith('heidenhain')) expect(actsAtDefinition(dialect), dialect).toEqual([]);
       for (const e of LOADED[dialect].codes) if (e.actsAtDefinition) expect(e.sets?.cycle, `${dialect} ${e.code}`).toBeUndefined();

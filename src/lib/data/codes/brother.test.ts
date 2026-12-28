@@ -313,6 +313,10 @@ describe('coordinates', () => {
       expect(param(code, 'P')?.required, code).toBeUndefined();
     }
     expect(entry('G54.2')).toMatchObject({ requires: ['P'], modal: true });
+    expect(param('G54.2', 'P')).toMatchObject({ min: 0, max: 8 });
+    expect(entry('G54.2').description).toMatch(/go clear of the part first/);
+    // CNC-C00 advanced operation 2015 p.604-605: at P0 the axes stay, whatever the parameter says.
+    expect(entry('G54.2').description).toMatch(/At P0 the axes stay and the coordinates change/);
   });
 
   it('G10 names the tool tables it knows and writes data only; G210 and G22 are data too', () => {
@@ -509,7 +513,11 @@ describe('measuring and threads', () => {
       expect(entry(code).description, code).toMatch(/lathe option/);
     }
     expect(param('G376', 'I')).toMatchObject({ unit: 'count' });
+    // The letter of the start angle cannot be read in the manual.
     expect(entry('G376').verify).toBe(true);
+    // 5h-06: M497 stands in a second manual with the same meaning.
+    expect(entry('M497').verify).toBeUndefined();
+    expect(entry('M497').label).toBe('No tool washing at the next tool change');
     expect(TEMPLATES.filter((t) => /G(33|376|392)\b/.test(t.body))).toEqual([]);
   });
 });

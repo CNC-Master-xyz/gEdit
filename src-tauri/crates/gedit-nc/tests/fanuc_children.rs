@@ -1813,3 +1813,63 @@ fn a_cylinder_opens_without_the_word_of_its_axis() {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// The Mazak codes of roadmap item 5h-06
+// ---------------------------------------------------------------------------
+
+/// `commands` with their form, for the codes that hold a path back.
+fn path_commands() -> [(&'static str, Vec<(&'static str, Json)>); 3] {
+    [
+        (
+            "translate",
+            vec![("dx", Json::Int(5)), ("dy", Json::Int(3))],
+        ),
+        ("rotate", vec![("angle", Json::Int(90))]),
+        ("mirror", vec![("about", Json::from("y-axis"))]),
+    ]
+}
+
+/// 5h-06: the involutes `G2.2` and `G3.2` (SmoothG, H749PB0026E p.121-125) are modal. They and
+/// the blocks behind them are refused, on the whole program and on a selection behind the code;
+/// `G1` ends it.
+#[test]
+fn an_involute_of_a_mazak_is_never_moved() {
+    let mazak = Dialect::new(MAZAK);
+    for code in ["G2.2", "G3.2"] {
+        let block = format!("{} X40. Y10. I-20. J0. R10. F150", code);
+        let program = [
+            "G21 G90 G17",
+            "G0 X20. Y0. Z5.",
+            &block,
+            "X50. Y30.",
+            "G1 X60. Y20.",
+        ];
+        for (command, params) in path_commands() {
+            let answer = mazak.run(command, &params, &program, None);
+            answer.refused(&["3 frame", "4 frame"]);
+            let behind = mazak.run(command, &params, &program, Some((4, 5)));
+            assert_eq!(behind.text(), behind.before, "{} {}", command, code);
+            assert_eq!(reasons(&behind, 4), ["frame"], "{} {}", command, code);
+        }
+        let extents = mazak.run("extents", &[], &program, None);
+        assert_eq!(reasons(&extents, 3), ["frame"], "{}", code);
+        assert!(reasons(&extents, 5).is_empty(), "{}", code);
+    }
+}
+
+/// `G10.1` (command address off) is a line in a list, `G10.9` changes between diameter and radius
+/// input (SmoothG, H749PB0026E p.41, 52-53). Neither has an entry: no mark says that a code changes
+/// what the words behind it are worth, and an entry without one would be moved past in silence.
+#[test]
+fn a_mazak_code_that_changes_the_reading_stays_unknown() {
+    let mazak = Dialect::new(MAZAK);
+    for block in ["G10.1", "G10.9 X1"] {
+        let program = ["G21 G90 G17", "G0 X20. Y0. Z5.", block, "G1 X60. Y20. F100"];
+        for (command, params) in path_commands() {
+            let answer = mazak.run(command, &params, &program, None);
+            assert_eq!(answer.text(), answer.before, "{} {}", command, block);
+            assert_eq!(reasons(&answer, 3).len(), 1, "{} {}", command, block);
+        }
+    }
+}

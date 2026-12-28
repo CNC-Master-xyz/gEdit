@@ -647,8 +647,8 @@ list it stands under its own name, **Mazak EIA/ISO milling**, after *Fanuc (ISO)
   rewrites `H` for the program's own blocks; with `P` or a name in `<…>` it points into the
   called program and is left as written.
 
-**Codes.** gEdit knows 225 codes (7 not verified yet) and 26 addresses for this dialect. The
-Mazak file adds 67 entries, replaces 59 Fanuc ones and removes 15 that the Mazak manuals do not
+**Codes.** gEdit knows 227 codes (7 not verified yet) and 26 addresses for this dialect. The
+Mazak file adds 67 entries, replaces 61 Fanuc ones and removes 15 that the Mazak manuals do not
 list, and a control of this kind answers a code outside its list with an alarm: `G4.1`, `G5.1`,
 `G5.4`, `G8`, `G25`, `G26`, `G28.2`, `G30.2`, `G41.3`, `G41.6`, `G42.6`, `G53.2`, `G53.6`,
 `G69.1` and `G92.1`. There are 43 templates ([Writing with templates](templates.md#what-ships)).
@@ -752,7 +752,7 @@ its own name, **Brother CNC-C00 milling**.
   speed (tapping), not a count.
 - **Up to three `M` codes and 128 characters in a block.** Check Program reports more.
 
-**Codes.** gEdit knows 325 codes (9 not verified yet) and 26 addresses for this dialect. The
+**Codes.** gEdit knows 325 codes (8 not verified yet) and 26 addresses for this dialect. The
 Brother file adds 204 entries, replaces 71 Fanuc ones and removes 52 that the control does not
 have, among them `G20`, `G21`, `M29`, tool centre point control (`G43.4`, `G43.5`) and the
 tilted plane (`G68.2`, `G53.1`). There are 30 templates
@@ -844,6 +844,14 @@ them.
 - **Alarms Check Program does not report:** some codes under scaling, mirroring or rotation
   (`G10 L2`, `L20`, `L98`, `L99`, corner `C` and `R`, spiral and cone), and `G17` to `G19` under
   `G68`. It allows three `M` codes in a block although your control may be set to one.
+
+**A code of your own machine.**
+
+- **Macro calls set up as a G or M code.** The settings of a CNC-C00 can give a G or an M number to a
+  macro program. gEdit cannot know these numbers: it reports the code as unknown and leaves its words.
+  With call type 2 in the settings the macro runs again after every block that follows, until `G67`. You can
+  describe such a code in [a code file of your own](profiles.md), with `wordsAreData` and `call`, and for
+  call type 2 with the members that `G66` has in the built-in set.
 
 **Refused more than needed.**
 
@@ -1163,8 +1171,9 @@ A script of yours that lists dialects in `profiles` needs `heidenhain-iso` added
 gEdit knows about 423 codes and 105 addresses for this dialect. The 36 cycles that
 Klartext also has (from `G200` on with the same number, the contour cycles 20 to 25 as `G120`
 to `G125`) have the same words as there, each checked against a manual page of its cycle.
-102 entries, mostly probing, turning and grinding, have a name and one sentence only:
-gEdit has no help for their words yet. 10 entries are not checked and the hover leaves
+The turning, dressing and grinding cycles (`G800` to `G1033`) have their words from the cycle manual of the
+TNC 640. 61 entries, mostly probing, have a name and one sentence only: gEdit has no help for their
+words yet. 10 entries are not checked and the hover leaves
 them out, `D25` and `FMAXT` among them. Every entry is marked *review pending*. Where a code
 differs between the control generations, one help text covers them.
 
@@ -1174,7 +1183,12 @@ the inspector and the tool list. **Edit Cycle** changes values that are written;
 add or remove a parameter and does not insert a new cycle in this dialect yet, because the
 manuals do not say how a file writes such a definition. It has no form for the point patterns
 (`G220`, `G221`, `G224`), the contour data `G120` and `G270`, `G247`, `G418` and `G800`, and a comment
-line between two value lines hides the values below it. There are **no templates**.
+line between two value lines hides the values below it.
+
+There are seven **templates**, for drilling, reaming, tapping and bore milling (`G200`, `G201`, `G203`,
+`G205` to `G208`). Each writes the definition as one block on one line, as the manual of the TNC 426
+and TNC 430 prints it, and a position with `M99` that calls it. No manual shows whether a newer control
+takes this line without the name of the cycle: try it on the control or a programming station first.
 
 ### Heidenhain DIN/ISO: not read yet
 
@@ -1211,7 +1225,7 @@ Check these by hand.
 - **After `G79:G01 X+3 F500`** the inspector shows `G01` as still in force, and after `G73` it still shows the
   radius compensation, which `G73` ends. Check Program reads `G73` correctly.
 - **A tool call while `M128` is on** is not reported, although the control wants `M128` off first.
-- **Templates:** none ship.
+- **Templates** ship for seven drilling and tapping cycles only; there is no program start.
 
 ## Fagor CNC 8065 and 8070
 
@@ -1347,13 +1361,18 @@ formulas, and 26 addresses. Every entry is marked *review pending*.
 - **The words of the drilling, pocket and pattern cycles** (`G81` to `G88`, `G160` to `G165`) **come
   from manuals of the CNC 8070**; the 8065 manual names these cycles and refers to a cycle manual we do
   not have. The help text of each cycle says so.
+- **The hole patterns on a circle** (`G163` to `G165`): `X` and `Y` go from the first point to the centre,
+  with their sign, like the `I` and `J` of an arc. Points to leave out are written `4` or `10.013`, the
+  points 10 to 13, always with three digits behind the point.
 - **`G210`, `G211` and `G212`** (bore and thread milling) have a name only. **`#PROBE`** has a
-  description, also from a manual of the CNC 8070, and no form.
+  description of each cycle by its number, also from a manual of the CNC 8070, and no form.
 - **`G84`** (tapping) has no word for the pitch: it works with the `F` and the `S` in force.
 - `G180` to `G189` and `G380` to `G399` call subroutines of the machine builder. gEdit cannot know what
   they do.
 
-There are **no templates** and no machine configuration for this dialect.
+There are eight **templates**, for `G81` to `G88`: the position with `F` and `S`, the cycle in the next block,
+and `G80`. Their words come from the CNC 8070 too; the text of each says so. There is no program start
+and no machine configuration for this dialect.
 
 ### Fagor: not read yet
 

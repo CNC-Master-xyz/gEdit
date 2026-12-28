@@ -1,6 +1,6 @@
 # Review: the built-in templates
 
-290 templates, in twelve sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
+305 templates, in fourteen sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
 
 How to work through it:
 
@@ -27,7 +27,9 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Mazak EIA/ISO milling | 38 |
 | Brother milling | 29 |
 | Mazak EIA/ISO, series T | 19 |
-| **Total** | **290** |
+| Heidenhain DIN/ISO | 7 |
+| Fagor CNC 8065/8070 milling | 8 |
+| **Total** | **305** |
 
 ## Fanuc mill
 
@@ -421,3 +423,33 @@ mirror, because a child cannot drop a parent's template and this control has no 
 | [ ] | `local-call`: Subprogram in this file (M98 H) | Runs a part of this same program, from the block with this number to the next M99. Put that part behind the end of the main program (M30), so that it runs only when it is called. | syntax note §10 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `tool-end`: Tool end | Coolant off, Z to the reference point (G91 G28 Z0.), back to absolute positions, and an optional stop before the next tool. The spindle keeps turning until the tool change; write M5 when no change follows. | syntax note §10 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `program-end`: Program end | Coolant and spindle off, Z to the reference point, absolute positions again, end of program. M30 stands alone in its block: another code beside it is an alarm. | syntax note §10 | The order of the words and the codes against your control; every number is a sample. |
+
+## Heidenhain DIN/ISO
+
+Set `heidenhain-iso.json`, 7 templates, added 2026-12-28 (5h-06). `426` is the DIN/ISO manual of the
+TNC 426/430. There is no program start and end.
+
+| Done | Template | What it inserts | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `drill`: Drilling (G200) | One block with the definition, then the position with `M99`. | 426 p.164-165 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `ream`: Reaming (G201) | One block with the definition, then the position with `M99`. | 426 p.165 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `universal-drill`: Universal drilling (G203) | One block with the definition, then the position with `M99`. | 426 p.167-168 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `deep-drill`: Deep-hole drilling (G205) | One block with the definition, then the position with `M99`. | 426 p.171-172 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `tap-floating`: Tapping with a floating holder (G206) | One block with the definition, then the position with `M99`. | 426 p.175-177 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `rigid-tap`: Rigid tapping (G207) | One block with the definition, then the position with `M99`. | 426 p.178-180 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+| [ ] | `bore-mill`: Bore milling (G208) | One block with the definition, then the position with `M99`. | 426 p.173-174 | That your control takes the block without the name of the cycle; the order and number of the words on a control newer than the TNC 426/430. |
+
+## Fagor CNC 8065/8070 milling
+
+Set `fagor-8065.json`, 8 templates, added 2026-12-28 (5h-06). There is no program start and end.
+
+| Done | Template | What it inserts | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `drill`: Drilling (G81) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.20-21 | That an 8065 has the same words. |
+| [ ] | `drill-decreasing`: Peck drilling, smaller pecks (G82) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.22-25 | That an 8065 has the same words. |
+| [ ] | `peck-drill`: Deep-hole drilling (G83) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.26-28 | That `I` is one peck and `J` the number of pecks. That an 8065 has the same words. |
+| [ ] | `tapping`: Tapping (G84) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.29-31 | That `F` is the pitch times `S` under `G94`: the manual prints no rule for it. That an 8065 has the same words. |
+| [ ] | `ream`: Reaming (G85) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.32-33 | That an 8065 has the same words. |
+| [ ] | `bore`: Boring (G86) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.34-35 | That an 8065 has the same words. |
+| [ ] | `rectangular-pocket`: Rectangular pocket (G87) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.36-40 | Half length and half width; the corner words `M` and `Q`; the sign of `J` as the direction. That an 8065 has the same words. |
+| [ ] | `circular-pocket`: Round pocket (G88) | The position with `F` and `S`, the cycle, `G80`. | CNC 8070 cycles manual p.41-46 | The sign of `J` as the direction. That an 8065 has the same words. |

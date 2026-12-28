@@ -53,6 +53,10 @@ const DERIVED: [string, string][] = [...SAME.map((n): [string, string] => [`G${n
 const BY_HAND = [
   'G55', 'G56', 'G57', 'G58', 'G59', 'G60', 'G74', 'G75', 'G76', 'G77', 'G78', 'G83', 'G84', 'G85', 'G86', 'G39', 'G37', 'G62',
   'G127', 'G128', 'G129', 'G139', 'G210', 'G211', 'G212', 'G213', 'G214', 'G215', 'G230', 'G231', 'G270',
+  // 5h-06: turning (640z p.440-571), dressing and grinding (640z p.585-603), G238 and G239 (640z p.422-425).
+  'G238', 'G239', 'G800', 'G810', 'G811', 'G812', 'G813', 'G814', 'G815', 'G820', 'G821', 'G822', 'G823', 'G824', 'G830', 'G831',
+  'G832', 'G840', 'G841', 'G842', 'G850', 'G851', 'G852', 'G860', 'G861', 'G862', 'G870', 'G871', 'G872', 'G880', 'G883', 'G892',
+  'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
 ];
 
 /** Words an older generation does not have, so the hover must not call them required. */
@@ -117,8 +121,33 @@ describe('the file', () => {
     expect(validate.errors ?? []).toEqual([]);
   });
 
-  it('has no templates: which file form to write is still open', () => {
-    expect('templates' in raw).toBe(false);
+  it('writes the drilling and tapping cycles in the one-line form a manual prints, and says that it is that one (5h-06)', () => {
+    // 426 p.164-180: `N70 G200 Q200=2 Q201=-15 … *`; the call in the position block: 426 p.159, 182.
+    const own = raw.templates as { id: string; body: string; description: string }[];
+    expect(own.map((template) => /G2\d\d/.exec(template.body)?.[0])).toEqual(['G200', 'G201', 'G203', 'G205', 'G206', 'G207', 'G208']);
+    for (const template of own) {
+      const lines = template.body.split('\n');
+      expect(lines, template.id).toHaveLength(2);
+      expect(lines[0], template.id).toMatch(/^\{\{N\}\}G2\d\d Q200=.* \*$/);
+      expect(lines[1], template.id).toMatch(/^\{\{N\}\}G00 G40 G90 .*M99 \*$/);
+      expect(template.description, template.id).toMatch(/TNC 426 and TNC 430/);
+      expect(template.description, template.id).toMatch(/not confirmed/);
+      expect(template.description, template.id).toMatch(/Before it: the tool call, the spindle on/);
+    }
+    // 426 p.162, 171, 173, 176, 179: a TNC 426/430 has these four with software 280 474 only.
+    const withSoftware = own.filter((template) => /software 280 474 only/.test(template.description)).map((template) => template.id);
+    expect(withSoftware).toEqual(['deep-drill', 'tap-floating', 'rigid-tap', 'bore-mill']);
+    // 426 p.176, 180.
+    expect(own.find((t) => t.id === 'tap-floating')?.description).toContain('M4 for a left-hand one');
+    expect(own.find((t) => t.id === 'rigid-tap')?.description).toContain('The spindle stands at the end');
+  });
+
+  it('Q208 at 0 is rapid on an old TNC 426 for G203 and the plunging feed for G201 (5h-06)', () => {
+    // 426 p.165, 168; 340490-04 p.320-321.
+    const own = raw.templates as { id: string; params: { id: string; help?: string }[] }[];
+    const help = (id: string) => own.find((t) => t.id === id)?.params.find((p) => p.id === 'q208')?.help;
+    expect(help('universal-drill')).toMatch(/^0: at rapid on a TNC 426/);
+    expect(help('ream')).toBe('0: the plunging feed Q206.');
   });
 
   it('names each code once, with a label and a help text, and waits for the review of the owner', () => {
@@ -224,8 +253,8 @@ describe('what the marks may say', () => {
   it('keeps speed and feed of a tap together', () => {
     // 426 175 (G84), 178 (G85), 176 (G206), 179 (G207); 640z 141 (G209).
     expect(codesWith((e) => e.tapping === true)).toEqual(['G84', 'G85', 'G206', 'G207', 'G209']);
-    // 426 181: G86 cuts a thread, it does not tap.
-    expect(codesWith((e) => e.pitchFeed === true)).toEqual(['G84', 'G85', 'G86', 'G206', 'G207', 'G209']);
+    // 426 181: G86 cuts a thread, it does not tap. 640z 556-567: Q472 of the turned threads is the pitch.
+    expect(codesWith((e) => e.pitchFeed === true)).toEqual(['G84', 'G85', 'G86', 'G206', 'G207', 'G209', 'G830', 'G831', 'G832']);
   });
 
   it('tells the cycles that wait for a call from the calls and from those that act at once', () => {
@@ -362,5 +391,65 @@ describe('groups and modality', () => {
     expect(codesWith((e) => e.sets?.tcp !== undefined)).toEqual(['M128', 'M129', 'FUNCTION TCPM', 'FUNCTION RESET TCPM']);
     // 426 139: M91 and M92 count for their block.
     expect([entry('M91').modal, entry('M92').modal]).toEqual([undefined, undefined]);
+  });
+});
+
+describe('5h-06: turning, dressing and grinding cycles', () => {
+  const TURNING = [
+    'G810', 'G811', 'G812', 'G813', 'G814', 'G815', 'G820', 'G821', 'G822', 'G823', 'G824', 'G830', 'G831', 'G832', 'G840', 'G841',
+    'G842', 'G850', 'G851', 'G852', 'G860', 'G861', 'G862', 'G870', 'G871', 'G872', 'G880', 'G883',
+  ];
+
+  it('the turning cycles wait for a call, as the table of all cycles says (640z p.898)', () => {
+    for (const code of TURNING) {
+      expect(entry(code).sets, code).toEqual({ cycle: 'define' });
+      expect(entry(code).actsAtDefinition, code).toBeUndefined();
+      expect(entry(code).description, code).toMatch(/runs at the next G79, M99 or M89/);
+    }
+  });
+
+  it('these run where they are defined (640z p.897-901)', () => {
+    for (const code of [
+      'G239', 'G600', 'G601', 'G800', 'G801', 'G892', 'G1000', 'G1001', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
+    ]) {
+      expect(entry(code).actsAtDefinition, code).toBe(true);
+      expect(entry(code).sets, code).toBeUndefined();
+    }
+    // p.423 calls 238 CALL-active, p.897 DEF-active: the text says so and the mark stays as it was.
+    expect(entry('G238')).toMatchObject({ sets: { cycle: 'define' }, description: expect.stringContaining('Two pages of the manual disagree') });
+  });
+
+  it('the pitch of a turned thread is no feed, the feeds of the other cycles are', () => {
+    for (const code of ['G830', 'G831', 'G832']) {
+      expect(param(code, 'Q472'), code).toBeDefined();
+      expect(param(code, 'Q472')?.unit, code).not.toBe('feed');
+      expect((entry(code).params ?? []).filter((p) => p.unit === 'feed'), code).toEqual([]);
+    }
+    for (const code of ['G810', 'G842', 'G862', 'G880']) for (const address of ['Q478', 'Q505']) expect(param(code, address)?.unit, `${code} ${address}`).toBe('feed');
+  });
+
+  it('calls no word required: one software version is not all of them', () => {
+    for (const code of [...TURNING, 'G800', 'G892', 'G1000', 'G1010']) expect((entry(code).params ?? []).filter((p) => p.required), code).toEqual([]);
+  });
+
+  it('names what has to stand before a turning cycle', () => {
+    // iTNC 530 DIN/ISO p.435: %:CNT chooses the program with the contour; SEL CONTOUR is the Klartext word.
+    for (const code of ['G810', 'G815', 'G820', 'G830', 'G840', 'G850', 'G860', 'G870', 'G883']) expect(entry(code).description, code).toContain('comes from G37 or %:CNT:');
+    expect(db.codes.filter((e) => /SEL CONTOUR/.test(e.description ?? '')).map((e) => e.code)).toEqual([]);
+    // 640z p.446, 451, 459, 564, 570.
+    expect(entry('G800').description).toMatch(/with 0, M144, M128 or FUNCTION TCPM has to be on before it/);
+    expect(entry('G880').description).toContain('FUNCTION MODE MILL');
+    expect(entry('G883').description).toContain('FUNCTION TCPM with REFPNT TIP-CENTER');
+    expect(entry('G830').description).toMatch(/runs on behind the contour by Q466/);
+  });
+
+  it('a plus in Q1011 turns the dresser the opposite way to the wheel (640z p.593)', () => {
+    for (const code of ['G1010', 'G1015']) expect(param(code, 'Q1011')?.label, code).toMatch(/plus turns the opposite way to the wheel, minus the same way/);
+  });
+
+  it('says what a zero or a minus one stands for in the grinding cycles', () => {
+    expect(param('G1002', 'Q1005')).toMatchObject({ min: 0, max: 1 });
+    expect(param('G1030', 'Q1006')).toBeDefined();
+    for (const code of ['G1010', 'G1015', 'G1032', 'G1033']) expect(param(code, 'Q330'), code).toMatchObject({ min: -1, decimals: true });
   });
 });

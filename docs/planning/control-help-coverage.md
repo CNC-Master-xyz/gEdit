@@ -27,18 +27,18 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 |---|---|---|---|---|---|
 | Fanuc machining centre | 204 | 45 | 15 (14) | 10 | 29 |
 | Haas milling | 285 | 149 | 34 (32) | 0 | 35 of its own |
-| Mazak EIA/ISO milling | 225 | 126 | 22 (21) | 0 | 38 of its own |
+| Mazak EIA/ISO milling | 227 | 128 | 22 (21) | 0 | 38 of its own |
 | Brother CNC-C00 milling | 325 | 276 | 43 (42) | 0 | 29 of its own |
 | Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
 | Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
 | Heidenhain Klartext | 164 | 11 | 45 (37) | 10 | 29 |
-| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (67) | 0 | 0 |
-| Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 0 |
+| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (106) | 0 | 7 |
+| Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 211 | 33 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 613 | 613 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **2182** | | **50** | **290** |
+| **Together** | | **2184** | | **50** | **305** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -96,21 +96,43 @@ centres ([the syntax note](syntax/syntax-haas.md)). The dialect is a child of th
 115 new entries, 33 replaced, 29 removed. Everything is review pending; nothing was tried on a
 control or on real output. The lathes and the newer control generation are not covered.
 
-Gaps: `G35`, `G36`, `G37`, `G136`, `G141`, `G143` and `G153` have a group and a short meaning
-only; the values of `G10 L` are not readable, so no template writes a work offset; every code
-below `G154` rests on the booklet alone; Expand Drilling Cycles writes out `G73`, `G81` and
-`G85` only.
+Gaps:
+
+- open reading work, the manual is there: pages 1 to 160 of the German VF manual are pictures and need
+  text recognition. They should hold the words of `G35`, `G36`, `G37`, `G136`, `G141`, `G143` and
+  `G153` (their help says what they do, which setting they read and which `M` code watches them) and the
+  values of `G10 L`, so no template writes a work offset yet;
+- waiting for a manual: a second source for every code below `G154`, which rests on the booklet alone.
+
+Expand Drilling Cycles writes out `G73`, `G81` and `G85` only. That is a limit of the command and
+no gap of the help.
 
 ## Mazak EIA/ISO milling
 
 Sources: the programming manuals for Fusion 640M, Matrix, Matrix 2 and SmoothG
 ([the syntax note](syntax/syntax-mazak.md)). The dialect is a child of the Fanuc mill: 67 new
-entries, 59 replaced, 28 removed. Everything is review pending; nothing was tried on a control
+entries, 61 replaced, 26 removed. Everything is review pending; nothing was tried on a control
 or on real output. Mazatrol and turning are not covered.
 
-Gaps: codes named but not described in the manuals (`G10.1`, `G61.4`, `G2.2`, `G3.2`), the
-turning and multi-tasking codes and the builder's M codes; where only a figure explains a word of
-a cycle, the text sends the reader to the figure; no cycle is written out.
+The involute `G2.2` and `G3.2` has entries since 2026-12-28 (SmoothG, by option) and no template: it
+is rare, and only a CAM system writes its values.
+
+Gaps:
+
+- open reading work, the manual is there: the words of a cycle that only a figure explains (`D` of
+  `G75` to `G79`, `I` and `K` of the boring cycles, `Q` of `G71.1` and `G72.1`; SmoothG p.251-268).
+  Until then the text sends the reader to the figure;
+- waiting for a manual: what `G10.1` and `G61.4` do; the builder's M codes, which stand in the
+  machine's own papers.
+
+Two points are no gaps of the help. The turning and multi-tasking codes (`G270` to `G294` and
+others) are a decision: a program with them is for a machine that also turns, and reading it needs the
+diameters and contour blocks of a turning dialect. Single entries would not give that. No cycle is
+written out: that is a limit of Expand Drilling Cycles.
+
+`G10.9` (diameter or radius input) and `G10.1` (command address off) have no entry on purpose. Both can
+change how the positions behind them count, and no mark of gEdit can say it: Translate and Rotate refuse
+a program with an unknown code, and with an entry they would change it without a word.
 
 ## Mazak EIA/ISO, G-code series T (turning)
 
@@ -119,8 +141,14 @@ paper](syntax/mazak-integrex.md)). The dialect is a child of the Fanuc lathe: 65
 replaced, 70 removed, 19 templates of its own. Everything is review pending; nothing was tried on a
 control or on a real program.
 
-Gaps: the M code list of the machine; codes that the G list names and no page describes (`G41.2`,
-`G42.2`, `G43.4`, `G43.5`, `G10.1`); no cycle is written out. The template for a
+`G43.4` and `G43.5` say since 2026-12-28 which words they take and what is an alarm under them.
+
+The alarm list names `G49`, alone in its block, as their end (Matrix, alarm 974); the list of the turning
+codes has no `G49`. So they stay marked as open: gEdit leaves the blocks behind them alone.
+
+Gaps, waiting for a manual: the M code list of the machine; a page that says which of the two is right
+about the end of `G43.4` and `G43.5`; what `G41.2`, `G42.2` and `G10.1` do here. No cycle is written out: that is a limit of
+Expand Drilling Cycles and no gap of the help. The template for a
 contour on a cylinder (`G7.1`) is not offered: the manual sets `G18` in milling mode in its example
 (p.97) and gives an alarm for it in the chapter of the planes (p.73).
 
@@ -132,10 +160,22 @@ note](syntax/syntax-brother.md)). The dialect is a child of the Fanuc mill: 204 
 replaced, 79 removed, 29 templates of its own. Everything is review pending; nothing was tried on
 a control or on output of a CAM system.
 
-Gaps: the A00 and B00 controls only as far as their mostly unreadable manuals agree; no
-programming manual for the machines from 2015 on, so `G54.2`, macro calls set up as G or M codes
-and any tilted-plane function there are open; feeds in cycle words other than `F` are not scaled;
-Expand Drilling Cycles writes out `G73`, `G81`, `G82` and `G83` only; spirals are not computed.
+Macro calls set up as G or M codes are settings of one machine, so no entry of gEdit can name them;
+[the user guide](../user/dialects.md#brother-check-these-by-hand) says what gEdit does with them and how to
+describe one.
+
+Gaps:
+
+- waiting for a manual: the programming manual (NC language) of the CNC-C00 machines from 2015 on: how
+  the values of `G54.2` are written from a program, and any function there for a tilted plane;
+- open reading work, the manuals are there: the letter of the start angle of `G376`, on one page of the
+  thread cycle paper whose format line is a picture (the entry stays marked as not verified); and the
+  scanned manuals of the A00 and B00 controls, which need text recognition. The help covers these two
+  controls only as far as the readable pages agree.
+
+Three points of the older list are no gaps of the help: feeds in cycle words other than `F` are left
+by the owner's decision, with a note; which cycles Expand Drilling Cycles writes out and that spirals
+are not computed are limits of the commands.
 
 ## Fanuc lathe (G-code systems A and B)
 
@@ -215,15 +255,30 @@ entry: their contour lies on the unrolled surface, and nothing yet tells the tra
 Sources: the German DIN/ISO programming manuals of the TNC 426/430, iTNC 530, TNC 620 and
 TNC 640, with the TNC 640 cycle and probing manuals ([the syntax
 note](syntax/syntax-heidenhain-iso.md)). The dialect ships in a **first version**: gEdit reads
-the program and not its positions. 423 entries and 105 addresses in a code file of its own, no
+the program and not its positions. 423 entries and 106 addresses in a code file of its own, and 7
 templates. 36 cycles are derived from the Klartext entries and checked against a page each;
-102 entries (mostly probing, turning and grinding) have a name and one sentence only; 10 are
+61 entries (mostly probing) have a name and one sentence only; 10 are
 marked not verified. Everything is review pending; nothing was tried on a control or on a real
 program.
 
-Gaps: nothing for the TNC7; turning and grinding codes beyond their names; how a cycle
-definition over several lines stands in a file (so no templates, and Edit Cycle only changes
-written values).
+The turning, dressing and grinding cycles (`G800` to `G1033`) have their words since 2026-12-28, from the
+cycle manual of the TNC 640. Its table of all cycles (p.896-901) says which of them wait for a call and
+which run where they are defined.
+
+The seven templates (`G200`, `G201`, `G203`, `G205` to `G208`) write one block on one line, the form
+that a manual of the TNC 426/430 prints (p.164-180), with the words it prints. The text of each says
+that a newer control was not confirmed. There is no program start and no template for a cycle with
+words only a newer control has: no page shows how its file writes them.
+
+Gaps:
+
+- waiting for a manual or a real program: how a newer control writes a cycle definition over several
+  lines in a file (so Edit Cycle only changes written values); anything for the TNC7;
+- open reading work, the manuals are there (roadmap 5h-31): the words of the contour cycles `G271` to `G276`, of the
+  probing cycles `G400` to `G485` and `G1410` to `G1420`, of the gears `G285` to `G287`, of `G291` and
+  `G292`, and of the camera cycles `G600` and `G601` (TNC 640 cycles p.817-824);
+- a question the manual leaves open: whether `G238` needs a call (p.423 says yes, the table on p.897
+  no), and the same for `G270` and `G271` (p.897 against the pages of the cycles).
 
 ## Fagor CNC 8065/8070 milling
 
@@ -231,12 +286,25 @@ Sources: the CNC 8065 programming manual (Ref. 1309) and, for the 8070, the quic
 0706), the milling cycles manual (Ref. 0809), the error list (Ref. 0804) and the examples (Ref.
 0402); [the syntax note](syntax/syntax-fagor.md), with the page of every entry in its section 12.
 The dialect ships in a **first version**: gEdit reads the program and neither its positions nor its
-speeds. 344 entries and 26 addresses in a code file of its own, no templates. Everything is
+speeds. 344 entries and 26 addresses in a code file of its own, and 8 templates. Everything is
 review pending; nothing was tried on a control or on a real program.
 
-Gaps: the cycle words come from the 8070 manual, because the 8065 cycle manual is missing; `G210`,
-`G211` and `G212` have no words; those of `#PROBE` are named in its help and not listed; the lathe model, the conversational cycles and the
-machine builder's `G180`–`G189` and `G380`–`G399` are not described.
+The templates write `G81` to `G88` in the form the 8070 cycles manual prints (p.15-46): the position
+with `F`, the cycle in a block of its own, `G80`. The text of each says that the words are not
+confirmed for the 8065. There is no program start: no page shows a whole program as a CAM system
+writes it.
+
+Gaps:
+
+- waiting for a manual: the cycles manual of the CNC 8065, for its own words of `G81` to `G88` and
+  `G160` to `G165` and for any word of `G210`, `G211` and `G212`;
+- open reading work, the manual is there: the lathe model, in the quick guide of the CNC 8070 (p.18-26).
+  Its cycles give the same numbers another meaning, so it needs a dialect of its own (roadmap 5d-47).
+
+Three points are no gaps of the help. The words of `#PROBE` depend on the number behind it, and the
+profile reads the number as a word of its own, so its help explains them and Edit Cycle has no form.
+The conversational cycles are no text in a program. `G180` to `G189` and `G380` to `G399` call
+subroutines of the machine builder.
 
 ## Okuma OSP lathe
 

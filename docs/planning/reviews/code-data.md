@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-565 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+565 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -21,14 +21,14 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Sinumerik (turning and milling) | `sinumerik.json` | 208 |
 | Okuma machining centre | `okuma-mill.json` | 613 |
 | Haas milling | `haas.json` | 149 |
-| Mazak EIA/ISO milling | `mazak.json` | 126 |
+| Mazak EIA/ISO milling | `mazak.json` | 128 |
 | Brother milling | `brother.json` | 276 |
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2628** |
+| **Total** | | **2630** |
 
-The 290 templates have their own page: [templates.md](templates.md).
+The 305 templates have their own page: [templates.md](templates.md).
 
 ## Added in the v1.2.0 NC fix round
 
@@ -880,6 +880,7 @@ whole group is read; write the codes that are wrong beside it.
 |---|---|---|---|---|
 | [ ] | G codes | 80 | syntax note §5, §7 | Label, description, group and words. `G49` has its own text since 2026-12-28: `M30` drops the length offset too (96-0107 p.169). `G89`: the booklet contradicts itself on the way out. |
 | [ ] | M codes | 69 | syntax note §6 | Label and description. |
+| [ ] | Changed 2026-12-28 (5h-06): `G31`, `G35`, `G36`, `G37`, `G136`, `G143`, `M75`, `M78`, `M79` | (of the above) | 96-0107 (2006) p.161-192, p.206-211, settings 59 to 63, 116 and 117 | Which setting each code reads, and that `M78` and `M79` may stand in a later block. |
 | [ ] | Address texts | 11 | syntax note §2 | The meaning of each letter; `E` is new. |
 | [ ] | Removed Fanuc codes: `G7.1`, `G12.1`, `G13.1` | 3 | syntax note §4, §5.2 | That your control writes these functions as `G107`, `G112`, `G113`. |
 | [ ] | Removed Fanuc codes, 2026-12-28 (roadmap 5h-06) | 26 | syntax note §4, §5.2 | That your control does not have them, or not with the Fanuc meaning: `G2.1` to `G2.4`, `G3.1` to `G3.4`, `G27`, `G40.1`, `G41.1`, `G42.1`, `G45`, `G46`, `G48`, `G72.1`, `G72.2`, `G75`, `G78`, `G79`, `G80.4`, `G80.5`, `G81.1`, `G81.4`, `G81.5`, `G160`. Neither readable source names them. |
@@ -887,18 +888,20 @@ whole group is read; write the codes that are wrong beside it.
 
 ## Mazak EIA/ISO milling: added with D7.2
 
-File `mazak.json`: 126 entries (67 new, 59 replacing a Fanuc entry), every one
+File `mazak.json`: 128 entries (67 new, 61 replacing a Fanuc entry), every one
 `"review": "pending"` (counted in the file). The manual pages are in
 [the syntax note](../syntax/syntax-mazak.md), by section; the code file names none. The manuals
 differ between control generations; where they do, the description says so.
 
 | Done | Entries | Count | Source | What to check |
 |---|---|---|---|---|
-| [ ] | G codes | 101 | syntax note §5, §7 | Label, description, group and words, and the generation it is said to hold for. |
+| [ ] | G codes | 103 | syntax note §5, §7 | Label, description, group and words, and the generation it is said to hold for. |
 | [ ] | M codes | 25 | syntax note §6 | Label and description. |
 | [ ] | Address texts | 11 | syntax note §2, §3 | The meaning of each letter; `E` is new. |
 | [ ] | Removed Fanuc codes (15) | 15 | syntax note §5.3 | That your control answers each with an alarm: `G4.1`, `G5.1`, `G5.4`, `G8`, `G25`, `G26`, `G28.2`, `G30.2`, `G41.3`, `G41.6`, `G42.6`, `G53.2`, `G53.6`, `G69.1`, `G92.1`. |
-| [ ] | Removed Fanuc codes, 2026-12-28 (roadmap 5h-06) | 13 | syntax note §3 to §5 | `G2.2`, `G3.2` (in the G list, but no page describes them), `G2.3`, `G3.3`, `G2.4`, `G3.4`, `G72.2`, `G80.4`, `G80.5`, `G81.4`, `G81.5`, `G160`, `G161`. |
+| [ ] | Added 2026-12-28 (5h-06): `G2.2`, `G3.2` | 2 (of the above) | SmoothG, H749PB0026E p.39, p.121-125 | On which machines the involute is there; that `I`, `J`, `K` point to the centre of the base circle and `R` is its radius. |
+| [ ] | Changed 2026-12-28 (5h-06): `G74`, `G84`, `G75`, `G76` | (of the above) | Fusion 640M parameter F94 bit 6; parameter I14 bits 3 and 4 | What a missing `H` does on a Fusion 640M; the direction of `Q`. |
+| [ ] | Removed Fanuc codes, 2026-12-28 (roadmap 5h-06) | 11 | syntax note §3 to §5 | `G2.3`, `G3.3`, `G2.4`, `G3.4`, `G72.2`, `G80.4`, `G80.5`, `G81.4`, `G81.5`, `G160`, `G161`. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-mazak) | That none refuses or moves a block your programs need. |
 
 ## Brother milling: added with D7.3
@@ -916,7 +919,8 @@ from the CNC-C00 manuals of 2012 to 2014. Registered on the branch of step D7.3,
 | [ ] | Removed Fanuc codes (52) | 52 | syntax note §3, §4 | That your control answers each with an alarm, among them `G20`, `G21`, `G43.4`, `G68.2`, `M29`. `M7` is removed because it does not switch coolant here, although the control accepts it. |
 | [ ] | Removed Fanuc codes, 2026-12-28 (roadmap 5h-06) | 27 | syntax note §3, §4 | That your control does not have them: `G2.1` to `G2.4`, `G3.1` to `G3.4`, `G27`, `G40.1`, `G41.1`, `G42.1`, `G45` to `G48`, `G72.1`, `G72.2`, `G75`, `G79`, `G80.4`, `G80.5`, `G81.1`, `G81.4`, `G81.5`, `G160`, `G161`. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-brother) | That none refuses or moves a block your programs need. |
-| [ ] | Entries marked not verified | 2 | syntax note §11 | `G376` (the letter of the start angle cannot be read) and `M497` (the manuals contradict each other). |
+| [ ] | Entries marked not verified | 1 | syntax note §11 | `G376`: the letter of the start angle cannot be read; it is probably `L`. |
+| [ ] | Changed 2026-12-28 (5h-06): `M497`, `G54.2` | (of the above) | tool washing: B09 p.236, B11 p.249, B08D p.240, C p.275 against the list C p.185 (short names of the syntax note) | `M497` is no longer marked: five papers say *off for the next tool change*, one list prints *on*. That X, Y and Z can move at `G54.2` at once, and that they stay at `P0` while the coordinates change (advanced operation 2015 p.601-605). |
 
 ## Mazak EIA/ISO, G-code series T: added with D7.7
 
@@ -932,19 +936,23 @@ H740PB0031E; the PDF page of each entry stands in the test `src/lib/data/codes/m
 | [ ] | M codes | 37 | `PAGES` in the test, mostly samples of the manual | Label and description against the M code list of your machine, which was not available. |
 | [ ] | Address texts | 18 | paper §2, §3 | The meaning of each letter. |
 | [ ] | Removed codes | 70 | the G list, pages 34 to 37 | That your control does not have them: 60 G codes (19 of them learned by the Fanuc files on 2026-12-28), `M7`, `M19`, `M29`, `M198` and six macro functions. |
+| [ ] | Changed 2026-12-28 (5h-06): `G43.4`, `G43.5` | (of the above) | H740PB0031E p.35; the alarm list of the Matrix p.482-483, alarms 970 to 975 | The words that are an alarm. How the function is ended on your machine: the alarm list names `G49`, the list of the turning codes has none. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-mazak-series-t) | That none refuses or moves a block your programs need. |
 
 ## Heidenhain DIN/ISO: added with D7.4
 
 File `heidenhain-iso.json`: 423 entries and 105 addresses, every entry `"review": "pending"`
-(counted in the file), 10 of them also marked not verified. No templates. The manual pages are
+(counted in the file), 10 of them also marked not verified. Seven templates
+([their rows](templates.md#heidenhain-diniso)). The manual pages are
 in [the syntax note](../syntax/syntax-heidenhain-iso.md), by section; the code file names none.
 Written from the DIN/ISO manuals of the TNC 426/430 to TNC 640, not tried on a control or on a
 real program.
 
 | Done | Entries | Count | Source | What to check |
 |---|---|---|---|---|
-| [ ] | G codes | 217 | syntax note §4, §5 | Label, description, group and words. 102 of them have a name and one sentence only. |
+| [ ] | G codes | 217 | syntax note §4, §5 | Label, description, group and words. 61 of them have a name and one sentence only. |
+| [ ] | Turning cycles `G810` to `G872`, `G880`, `G883`, changed 2026-12-28 (5h-06) | 28 (of the above) | TNC 640 cycles 892905-18 p.440-571, table p.898 | Every word with its text. That they wait for `G79` or `M99`. That `Q472` of `G830` to `G832` is the pitch, so Scale Feed leaves it. No word is marked as required. |
+| [ ] | `G800`, `G801`, `G892`, `G1000` to `G1033`, `G239`, `G600`, `G601`, changed 2026-12-28 (5h-06) | 14 (of the above) | 892905-18 p.446-455, p.464-466, p.585-603, p.424-425, tables p.897-901 | The words, and that each runs where it is written, without a call. **Open question:** `G238`: p.423 says that it needs a call, p.897 that it does not. |
 | [ ] | M codes | 67 | syntax note §4.9 | Label and description. |
 | [ ] | `D` functions | 29 | syntax note §6.3 | Label, description and words. |
 | [ ] | Klartext words and other entries | 110 | syntax note §4.6, §6 | Label, description and words. |
@@ -955,17 +963,18 @@ real program.
 ## Fagor CNC 8065/8070 milling: added with D7.7
 
 File `fagor-8065.json`: 344 entries and 26 addresses, every entry `"review": "pending"`
-(counted in the file), 3 of them also marked not verified. No templates. The manual and the page of
+(counted in the file), 3 of them also marked not verified. Eight templates
+([their rows](templates.md#fagor-cnc-80658070-milling)). The manual and the page of
 every entry are in [the syntax note, section 12](../syntax/syntax-fagor.md#12-where-each-code-entry-comes-from).
 Written from the 8065 programming manual and, for the words of the cycles, the 8070 cycle manual;
 not tried on a control or on a real program.
 
 | Done | Entries | Count | What to check |
 |---|---|---|---|
-| [ ] | G codes | 146 | Label, description, group, and what is active at power-on. The words of `G81` to `G88` and `G160` to `G165` are those of the 8070: are they the same on an 8065? |
+| [ ] | G codes | 146 | Label, description, group, and what is active at power-on. The words of `G81` to `G88` and `G160` to `G165` are those of the 8070: are they the same on an 8065? **Changed 2026-12-28 (5h-06):** `X` and `Y` of `G163` to `G165` go from the first point **to** the centre (cycles manual p.57-65), the text had it the other way round; `A` of `G165` is the angle of the line that halves the chord, not of the chord (p.63-65); `G160` to `G162` have no `F` (p.47-56); the points to leave out are written `10.013`; better texts for `G81` to `G88` (p.13-46). |
 | [ ] | M codes | 17 | Label and description; `M8` and `M9` are named in the manual and not explained. |
 | [ ] | `#` statements | 139 | Label and description. |
 | [ ] | `$` words | 17 | Label and description. |
 | [ ] | Functions and the call word | 25 | Label and description. |
 | [ ] | Address texts | 26 | The meaning of each letter. |
-| [ ] | Not verified | 3 | `G210`, `G211` and `G212`: which words do they take? `#PROBE` is described from the 8070 quick guide |
+| [ ] | Not verified | 3 | `G210`, `G211` and `G212`: which words do they take? `#PROBE` is described from the 8070 quick guide (p.27-31), its words since 2026-12-28 cycle by cycle |

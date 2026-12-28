@@ -78,18 +78,20 @@ const PROFILE_DBS: { profile: string; db: string }[] = [
   { profile: 'okuma-osp-mill', db: 'okuma-mill' },
   { profile: 'sinumerik', db: 'sinumerik' },
   { profile: 'sinumerik-mill', db: 'sinumerik-mill' },
+  { profile: 'fagor-8065', db: 'fagor-8065' },
+  { profile: 'heidenhain-iso', db: 'heidenhain-iso' },
 ];
 
 /**
- * D7.4: databases that ship no template, with the reason. Heidenhain DIN/ISO: the manuals show how a
- * cycle definition is typed in, not how the file writes it (one line, lines joined by `~`, or a line per
- * value), so a template could write a form the control does not take.
+ * 5h-06: databases with templates for cycles only, no Program start and end, with the reason. Their
+ * cycle templates write the form a page prints and say what is not confirmed: Fagor the words of the
+ * CNC 8070, Heidenhain DIN/ISO the one-line form of the TNC 426/430 (a newer control may write the
+ * definition over several lines, and no page shows that file).
  */
-const WITHOUT_TEMPLATES: Record<string, string> = {
-  'fagor-8065': 'the words of the cycles are known from a manual of the CNC 8070 only',
-  'heidenhain-iso': 'the file form of a cycle definition is not settled',
+const CYCLES_ONLY: Record<string, string> = {
+  'fagor-8065': 'no page shows a whole program of the 8065 as a CAM system writes it',
+  'heidenhain-iso': 'no page settles how a newer control writes the lines behind the program start',
 };
-const WITH_TEMPLATES = (db: string): boolean => !(db in WITHOUT_TEMPLATES);
 
 /** Profiles that read a database's own templates through a child database (`extends`): the goldens of these templates may render with them. */
 const THROUGH_CHILD: Record<string, string[]> = { sinumerik: ['sinumerik-mill'] };
@@ -206,14 +208,15 @@ describe('the built-in templates load', () => {
     expect(PROBLEMS).toEqual([]);
   });
 
-  it('only Heidenhain DIN/ISO and Fagor ship none, and no inherited one either', () => {
-    expect(Object.keys(FILES).filter((db) => (DBS[db].templates ?? []).length === 0)).toEqual(['fagor-8065', 'heidenhain-iso']);
-    expect(Object.keys(WITHOUT_TEMPLATES)).toEqual(['fagor-8065', 'heidenhain-iso']);
-    expect(FILES['fagor-8065'].templates).toBeUndefined();
-    expect(FILES['heidenhain-iso'].templates).toBeUndefined();
+  it('every database has templates; only Heidenhain DIN/ISO and Fagor have them for cycles alone', () => {
+    expect(Object.keys(FILES).filter((db) => (DBS[db].templates ?? []).length === 0)).toEqual([]);
+    const cyclesOnly = Object.keys(FILES).filter((db) => !(DBS[db].templates ?? []).some((t) => t.id === PROGRAM_START_TEMPLATE_ID || t.id === 'program-end'));
+    expect(cyclesOnly).toEqual(Object.keys(CYCLES_ONLY));
+    // Each of them says in its text what is not confirmed.
+    for (const db of cyclesOnly) for (const t of ownTemplates(db)) expect(t.description, `${db}/${t.id}`).toMatch(/not confirmed/);
   });
 
-  it.each(Object.keys(FILES).filter(WITH_TEMPLATES))('%s: every template of the file passes the loader as it is', (db) => {
+  it.each(Object.keys(FILES))('%s: every template of the file passes the loader as it is', (db) => {
     const problems: TemplateProblem[] = [];
     const loaded = loadTemplates(FILES[db].templates, (p) => problems.push(p));
     expect(problems).toEqual([]);
@@ -221,7 +224,7 @@ describe('the built-in templates load', () => {
     expect(loaded.length).toBeGreaterThan(0);
   });
 
-  it.each(PROFILE_DBS)('$profile reading $db sees program-start and program-end', ({ profile: id, db }) => {
+  it.each(PROFILE_DBS.filter(({ db }) => !(db in CYCLES_ONLY)))('$profile reading $db sees program-start and program-end', ({ profile: id, db }) => {
     const seen = templatesForMachine(DBS[db].templates, profile(id).profile.machineType).map((t) => t.id);
     expect(seen).toContain(PROGRAM_START_TEMPLATE_ID);
     expect(seen).toContain('program-end');
@@ -368,6 +371,9 @@ describe('the goldens', () => {
     'sinumerik-mill': 'tool-change',
   };
 
+  /** A program around a Fagor cycle: the name line, the tool with its offset, a local variable. */
+  const FAGOR_PROGRAM = ['%PART', 'N10 #TIME [1]', 'N20 T1 D1 M6', 'N30 G0 G90 X0 Y0 Z50 S1000 M3'];
+
   it.each(Object.keys(READ_AS_PARENT))('%s: the templates read as the parent are exactly those without a marker line', (db) => {
     const markers = profile(db).re.detectContent.filter((rule) => rule.weight === MARKER);
     expect(markers.length).toBeGreaterThan(0);
@@ -377,7 +383,7 @@ describe('the goldens', () => {
     expect(unmarked.sort()).toEqual([...READ_AS_PARENT[db].templates].sort());
   });
 
-  it.each(GOLDENS)('$db/$id: in a program made of its database\'s templates, it is detected as its profile', ({ db, id }) => {
+  it.each(GOLDENS.filter(({ db }) => !(db in CYCLES_ONLY)))('$db/$id: in a program made of its database\'s templates, it is detected as its profile', ({ db, id }) => {
     const g = golden(db, id);
     // A child set takes what it does not write from its parent (system B its program end from A,
     // the Sinumerik milling set everything but its program start); a Sinumerik milling template
@@ -395,6 +401,13 @@ describe('the goldens', () => {
     // made of the set, so a template of the list is read as the parent only where that change is too.
     const changeListed = READ_AS_PARENT[set]?.templates.includes(FIRST_TOOL[set]) === true;
     expect(program([start, tool, body, from('program-end')])).toBe(listed && changeListed ? READ_AS_PARENT[set].parent : g.profile);
+  });
+
+  it('5h-06: a cycle alone is recognised for Heidenhain DIN/ISO; the Fagor lines need a program around them', () => {
+    const id = (lines: string[]) => detectResult(PROFILES, null, lines.join('\n'), 'none').id;
+    for (const g of GOLDENS.filter((x) => x.db === 'heidenhain-iso')) expect(id([golden(g.db, g.id).expected]), g.id).toBe('heidenhain-iso');
+    // `G98 X… Y…` and `G81 Z… I…` hold nothing only a Fagor writes; the tool block with its offset does.
+    for (const g of GOLDENS.filter((x) => x.db === 'fagor-8065')) expect(id([...FAGOR_PROGRAM, golden(g.db, g.id).expected, 'N900 M30']), g.id).toBe('fagor-8065');
   });
 });
 

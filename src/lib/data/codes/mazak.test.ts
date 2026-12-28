@@ -73,10 +73,10 @@ describe('the Mazak code file', () => {
 
   // Two manuals say that a G code outside their list stops with an alarm (Matrix 2 p. 40,
   // SmoothG p. 42); there is no such sentence about M codes, so M29 and M198 stay.
-  it('removes the 15 Fanuc G codes that neither G list holds, the 13 of 5h-06 without a page, and nothing else', () => {
+  it('removes the 15 Fanuc G codes that neither G list holds, the 11 of 5h-06 without a page, and nothing else', () => {
     const gone = ['G4.1', 'G5.1', 'G5.4', 'G8', 'G25', 'G26', 'G28.2', 'G30.2', 'G41.3', 'G41.6', 'G42.6', 'G53.2', 'G53.6', 'G69.1', 'G92.1'];
-    // G2.2 and G3.2 stand in the G list, but no page says what they do; the others are in neither list.
-    const without = ['G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4', 'G72.2', 'G80.4', 'G80.5', 'G81.4', 'G81.5', 'G160', 'G161'];
+    // In neither list. G2.2 and G3.2 have pages of their own (SmoothG), so the file writes them.
+    const without = ['G2.3', 'G3.3', 'G2.4', 'G3.4', 'G72.2', 'G80.4', 'G80.5', 'G81.4', 'G81.5', 'G160', 'G161'];
     expect((mazakJson as { remove?: string[] }).remove).toEqual([...gone, ...without]);
     for (const code of without) expect([lookupCode(DBS.fanuc, code) === null, lookupCode(DBS.mazak, code)], code).toEqual([false, null]);
     for (const code of gone) {
@@ -90,7 +90,7 @@ describe('the Mazak code file', () => {
 
   it('knows the codes only this control writes', () => {
     for (const code of [
-      'G2.1', 'G3.1', 'G6.1', 'G7', 'G27', 'G31.1', 'G34.1', 'G35', 'G36', 'G37', 'G37.1', 'G54.2', 'G60', 'G61.1', 'G61.2',
+      'G2.1', 'G3.1', 'G2.2', 'G3.2', 'G6.1', 'G7', 'G27', 'G31.1', 'G34.1', 'G35', 'G36', 'G37', 'G37.1', 'G54.2', 'G60', 'G61.1', 'G61.2',
       'G71.1', 'G72.1', 'G77', 'G81.1', 'G92.5', 'G130', 'M173', 'M544', 'M821', 'M830', 'M998', 'M999',
     ]) {
       expect(entry(code).description?.length ?? 0, code).toBeGreaterThan(0);
@@ -582,5 +582,29 @@ describe('the templates', () => {
         }
       }
     }
+  });
+});
+
+describe('5h-06: the involute, and codes left unknown on purpose', () => {
+  it('G2.2 and G3.2 need the base circle and hold every command back until a motion code', () => {
+    // SmoothG programming manual, involute interpolation; not on Matrix, Matrix 2 and Fusion 640M.
+    for (const code of ['G2.2', 'G3.2']) {
+      expect(entry(code), code).toMatchObject({ group: 'motion', modal: true, frame: 'open', conflicts: ['tcp', 'surfaceSpeed', 'code:G95', 'code:G68'] });
+      expect(param(code, 'R'), code).toMatchObject({ required: true, unit: 'length', position: 'none' });
+      expect(entry(code).description, code).toMatch(/SmoothG, by option; not on Matrix, Matrix 2 and Fusion 640M/);
+      expect(entry(code).sets, code).toEqual({ motion: 'feed' });
+      // SmoothG p.121-125, alarm 1906.
+      expect(entry(code).description, code).toMatch(/Every block of the curve needs R and the two centre letters/);
+    }
+    for (const code of ['G0', 'G1', 'G2', 'G3']) expect(frameOf(entry(code)), code).toBe('close');
+  });
+
+  it('G10.1 and G10.9 stay unknown: they may change how the positions behind them count, and only an unknown code is refused', () => {
+    // G10.1 is one line of the list (command address off); G10.9 X1 or X0 is diameter or radius input (SmoothG p.41, 52-53).
+    for (const code of ['G10.1', 'G10.9', 'G61.4']) expect(lookupCode(DBS.mazak, code), code).toBeNull();
+  });
+
+  it('G74 and G84 say what a missing H does on a Fusion 640M', () => {
+    for (const code of ['G74', 'G84']) expect(entry(code).description, code).toMatch(/Fusion 640M parameter F94 bit 6 decides what a missing H means/);
   });
 });

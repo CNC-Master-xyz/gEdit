@@ -4354,19 +4354,38 @@
     },
     {
       "code": "G238",
-      "description": "Measures the state of machine parts such as an axis or the spindle. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Moves several axes, also at rapid, and measures the state of the machine for its builder. Two pages of the manual disagree on whether it is called with G79 or M99 or runs at once: ask the machine builder. With Q570 at 1 the override knobs do nothing. Described for the TNC 640, with option 155.",
       "group": "cycle",
       "label": "Measure the machine state",
+      "params": [
+        {
+          "address": "Q570",
+          "label": "0 test run, 1 measure",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
       "review": "pending",
       "sets": {
         "cycle": "define"
       }
     },
     {
+      "actsAtDefinition": true,
       "code": "G239",
-      "description": "Finds out with a weighing run how heavily the table is loaded, so the control can adapt to it. gEdit has no help for its words yet.",
+      "description": "Finds out with a weighing run how heavily the table is loaded, and adapts the control to it. Several axes can move at rapid. It acts from its definition on and is never called. Described for the TNC 640, with option 143.",
       "group": "cycle",
       "label": "Ascertain the load",
+      "params": [
+        {
+          "address": "Q570",
+          "label": "1 weighing run, 0 back to the values without a load",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
@@ -6355,6 +6374,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G600",
       "description": "Checks the working space with a camera. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6362,6 +6382,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G601",
       "description": "Checks the working space with a camera. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet.",
       "group": "cycle",
@@ -6369,276 +6390,3134 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G800",
-      "description": "Sets up the coordinate system for a turning tool. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Lines the coordinate system up with a turning tool that stands tilted, and turns the milling spindle so that the cutting edge faces the contour. With Q530 1 or 2 the rotary axes move at once; with 0, M144, M128 or FUNCTION TCPM has to be on before it. A tool turned over by Q498 is back as in the tool table after the next tool call. The coordinates behind it count in this system until G801 or another G800. The machine has to be prepared for it, and it works in turning mode only. It acts from its definition on and is never called. Described for the TNC 640, with option 50 and, for eccentric turning, 135.",
       "group": "cycle",
       "label": "Adapt the turning coordinate system",
+      "params": [
+        {
+          "address": "Q497",
+          "label": "Angle the coordinate system turns by about the spindle axis",
+          "max": 359.9999,
+          "min": 0,
+          "unit": "angle"
+        },
+        {
+          "address": "Q498",
+          "label": "Tool turned over for inside or outside work: 0 no, 1 yes",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q530",
+          "label": "Tilted work: 0 the axes stand right already, 1 they move and the tool tip follows, 2 they move without the tip, 3 they do not move and the angles go to Q120, Q121 and Q122",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q531",
+          "label": "Angle between the tool and the turning spindle",
+          "max": 180,
+          "min": -180,
+          "unit": "angle"
+        },
+        {
+          "address": "Q532",
+          "label": "Feed of the rotary axis",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q533",
+          "label": "Which of the possible tilt positions: 0 the nearest, -1 between 0 and -180 degrees, +1 between 0 and +180, -2 between -90 and -180, +2 between +90 and +180",
+          "max": 2,
+          "min": -2,
+          "unit": "count"
+        },
+        {
+          "address": "Q535",
+          "label": "Eccentric turning, linear axes coupled to the spindle: 0 off, 1 on about the active preset, 2 on about the active datum, 3 leave as it is",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q536",
+          "label": "Before the axes are coupled: 0 stop and show the eccentricity, 1 no stop",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G801",
-      "description": "Takes back what G800 set. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Takes back the angle, the turned tool and the speed limit of G800. The tool itself stays where G800 turned it to. It has no words of its own. It acts from its definition on and is never called. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Reset the turning coordinate system",
       "review": "pending"
     },
     {
       "code": "G810",
-      "description": "A turning cycle that clears material. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A turning cycle that clears material. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The contour comes from G37 or %:CNT:, written before it. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: contour, lengthwise",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q499",
+          "label": "Direction of the contour: 0 as written, 1 the other way round, 2 the other way round with the tool position adapted",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q487",
+          "label": "Undercuts: 0 leave them, 1 machine them",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q488",
+          "label": "Feed for plunging; 0 or left out, the feed of the turning",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q479",
+          "label": "Limits of the cut: 0 off, 1 on",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q480",
+          "label": "Limit in X, as a diameter"
+        },
+        {
+          "address": "Q482",
+          "label": "Limit in Z"
+        },
+        {
+          "address": "Q506",
+          "label": "Smoothing the contour: 0 after each cut, 1 after the last cut, 2 none; 1 and 2 lift off at 45 degrees",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G811",
-      "description": "A turning cycle that clears material. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A turning cycle that clears material. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: shoulder, lengthwise",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q506",
+          "label": "Smoothing the contour: 0 after each cut, 1 after the last cut, 2 none; 1 and 2 lift off at 45 degrees",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G812",
-      "description": "A turning cycle that clears material. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A turning cycle that clears material. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: shoulder, lengthwise, extended",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q491",
+          "label": "Contour start, X as a diameter"
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q495",
+          "label": "Angle between the turned surface and the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q501",
+          "label": "Element at the contour start: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q502",
+          "label": "Size of the element at the contour start",
+          "min": 0
+        },
+        {
+          "address": "Q500",
+          "label": "Radius of the inside corner; none given, the radius of the insert",
+          "min": 0
+        },
+        {
+          "address": "Q496",
+          "label": "Angle between the face and the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q503",
+          "label": "Element at the contour end: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q504",
+          "label": "Size of the element at the contour end",
+          "min": 0
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q506",
+          "label": "Smoothing the contour: 0 after each cut, 1 after the last cut, 2 none; 1 and 2 lift off at 45 degrees",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G813",
-      "description": "A turning cycle that clears material. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A turning cycle that clears material. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: plunging, lengthwise",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q491",
+          "label": "Contour start, X as a diameter"
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q495",
+          "label": "Angle of the plunging flank, from the line at a right angle to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q506",
+          "label": "Smoothing the contour: 0 after each cut, 1 after the last cut, 2 none; 1 and 2 lift off at 45 degrees",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G814",
-      "description": "A turning cycle that clears material. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A turning cycle that clears material. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: plunging, lengthwise, extended",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q491",
+          "label": "Contour start, X as a diameter"
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q495",
+          "label": "Angle of the plunging flank, from the line at a right angle to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q501",
+          "label": "Element at the contour start: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q502",
+          "label": "Size of the element at the contour start",
+          "min": 0
+        },
+        {
+          "address": "Q500",
+          "label": "Radius of the inside corner; none given, the radius of the insert",
+          "min": 0
+        },
+        {
+          "address": "Q496",
+          "label": "Angle between the face and the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q503",
+          "label": "Element at the contour end: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q504",
+          "label": "Size of the element at the contour end",
+          "min": 0
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q506",
+          "label": "Smoothing the contour: 0 after each cut, 1 after the last cut, 2 none; 1 and 2 lift off at 45 degrees",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G815",
-      "description": "A turning cycle that clears material. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A turning cycle that clears material. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The contour comes from G37 or %:CNT:, written before it. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: parallel to the contour",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q485",
+          "label": "Allowance of the blank, parallel to the contour",
+          "min": 0
+        },
+        {
+          "address": "Q486",
+          "label": "Cut lines: 0 constant chip section, 1 evenly spaced",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q499",
+          "label": "Direction of the contour: 0 as written, 1 the other way round, 2 the other way round with the tool position adapted",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G820",
-      "description": "A turning cycle that clears material. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A turning cycle that clears material. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The contour comes from G37 or %:CNT:, written before it. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: contour, facing",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q499",
+          "label": "Direction of the contour: 0 as written, 1 the other way round, 2 the other way round with the tool position adapted",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, in Z",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q487",
+          "label": "Undercuts: 0 leave them, 1 machine them",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q488",
+          "label": "Feed for plunging; 0 or left out, the feed of the turning",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q479",
+          "label": "Limits of the cut: 0 off, 1 on",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q480",
+          "label": "Limit in X, as a diameter"
+        },
+        {
+          "address": "Q482",
+          "label": "Limit in Z"
+        },
+        {
+          "address": "Q506",
+          "label": "Smoothing the contour: 0 after each cut, 1 after the last cut, 2 none; 1 and 2 lift off at 45 degrees",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G821",
-      "description": "A turning cycle that clears material. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A turning cycle that clears material. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: shoulder, facing",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, in Z",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q506",
+          "label": "Smoothing the contour: 0 after each cut, 1 after the last cut, 2 none; 1 and 2 lift off at 45 degrees",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G822",
-      "description": "A turning cycle that clears material. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A turning cycle that clears material. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: shoulder, facing, extended",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q491",
+          "label": "Contour start, X as a diameter"
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q495",
+          "label": "Angle between the face and the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q501",
+          "label": "Element at the contour start: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q502",
+          "label": "Size of the element at the contour start",
+          "min": 0
+        },
+        {
+          "address": "Q500",
+          "label": "Radius of the inside corner; none given, the radius of the insert",
+          "min": 0
+        },
+        {
+          "address": "Q496",
+          "label": "Angle between the turned surface and the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q503",
+          "label": "Element at the contour end: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q504",
+          "label": "Size of the element at the contour end",
+          "min": 0
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, in Z",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q506",
+          "label": "Smoothing the contour: 0 after each cut, 1 after the last cut, 2 none; 1 and 2 lift off at 45 degrees",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G823",
-      "description": "A turning cycle that clears material. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A turning cycle that clears material. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: plunging, facing",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q491",
+          "label": "Contour start, X as a diameter"
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q495",
+          "label": "Angle of the plunging flank, from the line parallel to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, in Z",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q506",
+          "label": "Smoothing the contour: 0 after each cut, 1 after the last cut, 2 none; 1 and 2 lift off at 45 degrees",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G824",
-      "description": "A turning cycle that clears material. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A turning cycle that clears material. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: plunging, facing, extended",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q491",
+          "label": "Contour start, X as a diameter"
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q495",
+          "label": "Angle of the plunging flank, from the line parallel to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q501",
+          "label": "Element at the contour start: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q502",
+          "label": "Size of the element at the contour start",
+          "min": 0
+        },
+        {
+          "address": "Q500",
+          "label": "Radius of the inside corner; none given, the radius of the insert",
+          "min": 0
+        },
+        {
+          "address": "Q496",
+          "label": "Angle between the turned surface and the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q503",
+          "label": "Element at the contour end: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q504",
+          "label": "Size of the element at the contour end",
+          "min": 0
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, in Z",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q506",
+          "label": "Smoothing the contour: 0 after each cut, 1 after the last cut, 2 none; 1 and 2 lift off at 45 degrees",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G830",
-      "description": "A cycle that cuts a thread in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a thread in turning mode. The control keeps the feed and the spindle in step from the pitch Q472, so the feed override does nothing during a cut. Q472 is no feed. The contour comes from G37 or %:CNT:, written before it. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. The tool runs on behind the contour by Q466: keep that way free, the control does not check it. With the start point at a negative X, outside and inside change places in Q471. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Thread turning: parallel to the contour",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q471",
+          "label": "Thread: 0 outside, 1 inside",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q461",
+          "label": "Direction of the thread: 0 lengthwise, 1 across",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance at a right angle to the pitch",
+          "min": 0
+        },
+        {
+          "address": "Q472",
+          "label": "Pitch of the thread"
+        },
+        {
+          "address": "Q473",
+          "label": "Depth of the thread on the radius; 0 the depth of a metric thread with this pitch",
+          "min": 0
+        },
+        {
+          "address": "Q474",
+          "label": "Length of the run-out, on which the tool lifts off at the end of the thread",
+          "min": 0
+        },
+        {
+          "address": "Q465",
+          "label": "Run-up in the direction of the pitch, outside the thread",
+          "min": 0
+        },
+        {
+          "address": "Q466",
+          "label": "Run-over in the direction of the pitch; it goes on behind the contour",
+          "min": 0
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, at a right angle to the pitch",
+          "min": 0
+        },
+        {
+          "address": "Q467",
+          "label": "Infeed angle; never larger than the flank angle of the thread",
+          "unit": "angle"
+        },
+        {
+          "address": "Q468",
+          "label": "Infeed: 0 constant chip section, 1 constant depth",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q470",
+          "label": "Spindle angle at which the thread starts",
+          "unit": "angle"
+        },
+        {
+          "address": "Q475",
+          "label": "Number of starts",
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q476",
+          "label": "Number of passes without infeed at the full depth",
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "pitchFeed": true,
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G831",
-      "description": "A cycle that cuts a thread in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a thread in turning mode. The control keeps the feed and the spindle in step from the pitch Q472, so the feed override does nothing during a cut. Q472 is no feed. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. With the start point at a negative X, outside and inside change places in Q471. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Thread turning: lengthwise",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q471",
+          "label": "Thread: 0 outside, 1 inside",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; along the axis it is also the run-up",
+          "min": 0
+        },
+        {
+          "address": "Q491",
+          "label": "Diameter of the thread"
+        },
+        {
+          "address": "Q472",
+          "label": "Pitch of the thread"
+        },
+        {
+          "address": "Q473",
+          "label": "Depth of the thread on the radius; 0 the depth of a metric thread with this pitch",
+          "min": 0
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z, with the run-out"
+        },
+        {
+          "address": "Q474",
+          "label": "Length of the run-out, on which the tool lifts off at the end of the thread",
+          "min": 0
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "min": 0
+        },
+        {
+          "address": "Q467",
+          "label": "Infeed angle; never larger than the flank angle of the thread",
+          "unit": "angle"
+        },
+        {
+          "address": "Q468",
+          "label": "Infeed: 0 constant chip section, 1 constant depth",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q470",
+          "label": "Spindle angle at which the thread starts",
+          "unit": "angle"
+        },
+        {
+          "address": "Q475",
+          "label": "Number of starts",
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q476",
+          "label": "Number of passes without infeed at the full depth",
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "pitchFeed": true,
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G832",
-      "description": "A cycle that cuts a thread in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a thread in turning mode. The control keeps the feed and the spindle in step from the pitch Q472, so the feed override does nothing during a cut. Q472 is no feed. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. With the start point at a negative X, outside and inside change places in Q471. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Thread turning: extended",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q471",
+          "label": "Thread: 0 outside, 1 inside",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q461",
+          "label": "Direction of the thread: 0 lengthwise, 1 across",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance at a right angle to the pitch",
+          "min": 0
+        },
+        {
+          "address": "Q472",
+          "label": "Pitch of the thread"
+        },
+        {
+          "address": "Q473",
+          "label": "Depth of the thread on the radius; 0 the depth of a metric thread with this pitch",
+          "min": 0
+        },
+        {
+          "address": "Q464",
+          "label": "How the taper is given: 0 start and end point, 1 end point, start X and angle, 2 end point, start Z and angle, 3 start point, end X and angle, 4 start point, end Z and angle",
+          "max": 4,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q491",
+          "label": "Contour start, X as a diameter"
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q469",
+          "label": "Angle of the taper",
+          "unit": "angle"
+        },
+        {
+          "address": "Q474",
+          "label": "Length of the run-out, on which the tool lifts off at the end of the thread",
+          "min": 0
+        },
+        {
+          "address": "Q465",
+          "label": "Run-up in the direction of the pitch, outside the thread",
+          "min": 0
+        },
+        {
+          "address": "Q466",
+          "label": "Run-over in the direction of the pitch; it goes on behind the contour",
+          "min": 0
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, at a right angle to the pitch",
+          "min": 0
+        },
+        {
+          "address": "Q467",
+          "label": "Infeed angle; never larger than the flank angle of the thread",
+          "unit": "angle"
+        },
+        {
+          "address": "Q468",
+          "label": "Infeed: 0 constant chip section, 1 constant depth",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q470",
+          "label": "Spindle angle at which the thread starts",
+          "unit": "angle"
+        },
+        {
+          "address": "Q475",
+          "label": "Number of starts",
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q476",
+          "label": "Number of passes without infeed at the full depth",
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "pitchFeed": true,
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G840",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The contour comes from G37 or %:CNT:, written before it. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recess turning, radial, contour",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q488",
+          "label": "Feed for plunging; 0 or left out, the feed of the turning",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q479",
+          "label": "Limits of the cut: 0 off, 1 on",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q480",
+          "label": "Limit in X, as a diameter"
+        },
+        {
+          "address": "Q482",
+          "label": "Limit in Z"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "min": 0
+        },
+        {
+          "address": "Q507",
+          "label": "Cutting direction: 0 both ways, 1 one way",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q508",
+          "label": "Offset width: shortens each cut by this much",
+          "min": 0
+        },
+        {
+          "address": "Q509",
+          "label": "Correction of the depth for finishing"
+        },
+        {
+          "address": "Q499",
+          "label": "Direction of the contour: 0 as written, 1 the other way round",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G841",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recess turning, radial, simple",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "min": 0
+        },
+        {
+          "address": "Q507",
+          "label": "Cutting direction: 0 both ways, 1 one way",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q508",
+          "label": "Offset width: shortens each cut by this much",
+          "min": 0
+        },
+        {
+          "address": "Q509",
+          "label": "Correction of the depth for finishing"
+        },
+        {
+          "address": "Q488",
+          "label": "Feed for plunging; 0 or left out, the feed of the turning",
+          "min": 0,
+          "unit": "feed"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G842",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recess turning, radial, extended",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q491",
+          "label": "Contour start, X as a diameter"
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q495",
+          "label": "Angle of the flank at the contour start, from the line at a right angle to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q501",
+          "label": "Element at the contour start: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q502",
+          "label": "Size of the element at the contour start",
+          "min": 0
+        },
+        {
+          "address": "Q500",
+          "label": "Radius of the inside corner; none given, the radius of the insert",
+          "min": 0
+        },
+        {
+          "address": "Q496",
+          "label": "Angle of the flank at the contour end, from the line at a right angle to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q503",
+          "label": "Element at the contour end: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q504",
+          "label": "Size of the element at the contour end",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "min": 0
+        },
+        {
+          "address": "Q507",
+          "label": "Cutting direction: 0 both ways, 1 one way",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q508",
+          "label": "Offset width: shortens each cut by this much",
+          "min": 0
+        },
+        {
+          "address": "Q509",
+          "label": "Correction of the depth for finishing"
+        },
+        {
+          "address": "Q488",
+          "label": "Feed for plunging; 0 or left out, the feed of the turning",
+          "min": 0,
+          "unit": "feed"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G850",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The contour comes from G37 or %:CNT:, written before it. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recess turning, axial, contour",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q488",
+          "label": "Feed for plunging; 0 or left out, the feed of the turning",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q479",
+          "label": "Limits of the cut: 0 off, 1 on",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q480",
+          "label": "Limit in X, as a diameter"
+        },
+        {
+          "address": "Q482",
+          "label": "Limit in Z"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut",
+          "min": 0
+        },
+        {
+          "address": "Q507",
+          "label": "Cutting direction: 0 both ways, 1 one way",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q508",
+          "label": "Offset width: shortens each cut by this much",
+          "min": 0
+        },
+        {
+          "address": "Q509",
+          "label": "Correction of the depth for finishing"
+        },
+        {
+          "address": "Q499",
+          "label": "Direction of the contour: 0 as written, 1 the other way round",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G851",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recess turning, axial, simple",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut",
+          "min": 0
+        },
+        {
+          "address": "Q507",
+          "label": "Cutting direction: 0 both ways, 1 one way",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q508",
+          "label": "Offset width: shortens each cut by this much",
+          "min": 0
+        },
+        {
+          "address": "Q509",
+          "label": "Correction of the depth for finishing"
+        },
+        {
+          "address": "Q488",
+          "label": "Feed for plunging; 0 or left out, the feed of the turning",
+          "min": 0,
+          "unit": "feed"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G852",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recess turning, axial, extended",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q491",
+          "label": "Contour start, X as a diameter"
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q495",
+          "label": "Angle of the flank at the contour start, from the line parallel to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q501",
+          "label": "Element at the contour start: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q502",
+          "label": "Size of the element at the contour start",
+          "min": 0
+        },
+        {
+          "address": "Q500",
+          "label": "Radius of the inside corner; none given, the radius of the insert",
+          "min": 0
+        },
+        {
+          "address": "Q496",
+          "label": "Angle of the flank at the contour end, from the line parallel to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q503",
+          "label": "Element at the contour end: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q504",
+          "label": "Size of the element at the contour end",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut",
+          "min": 0
+        },
+        {
+          "address": "Q507",
+          "label": "Cutting direction: 0 both ways, 1 one way",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q508",
+          "label": "Offset width: shortens each cut by this much",
+          "min": 0
+        },
+        {
+          "address": "Q509",
+          "label": "Correction of the depth for finishing"
+        },
+        {
+          "address": "Q488",
+          "label": "Feed for plunging; 0 or left out, the feed of the turning",
+          "min": 0,
+          "unit": "feed"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G860",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The contour comes from G37 or %:CNT:, written before it. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recessing, radial, contour",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q479",
+          "label": "Limits of the cut: 0 off, 1 on",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q480",
+          "label": "Limit in X, as a diameter"
+        },
+        {
+          "address": "Q482",
+          "label": "Limit in Z"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of one plunge",
+          "min": 0
+        },
+        {
+          "address": "Q510",
+          "decimals": true,
+          "label": "Side step as a part of the cutting width of the tool, 0.001 to 1",
+          "max": 1,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q511",
+          "decimals": true,
+          "label": "Feed in percent when the full width plunges, 0.001 to 150",
+          "max": 150,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q462",
+          "label": "Way back: 0 along the contour, 1 obliquely away from it first",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q211",
+          "decimals": true,
+          "label": "Dwell at the bottom in turns of the spindle, not in seconds",
+          "max": 999.9999,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G861",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recessing, radial, simple",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of one plunge",
+          "min": 0
+        },
+        {
+          "address": "Q510",
+          "decimals": true,
+          "label": "Side step as a part of the cutting width of the tool, 0.001 to 1",
+          "max": 1,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q511",
+          "decimals": true,
+          "label": "Feed in percent when the full width plunges, 0.001 to 150",
+          "max": 150,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q462",
+          "label": "Way back: 0 along the contour, 1 obliquely away from it first",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q211",
+          "decimals": true,
+          "label": "Dwell at the bottom in turns of the spindle, not in seconds",
+          "max": 999.9999,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G862",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recessing, radial, extended",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q491",
+          "label": "Contour start, X as a diameter"
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q495",
+          "label": "Angle of the flank at the contour start, from the line at a right angle to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q501",
+          "label": "Element at the contour start: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q502",
+          "label": "Size of the element at the contour start",
+          "min": 0
+        },
+        {
+          "address": "Q500",
+          "label": "Radius of the inside corner; none given, the radius of the insert",
+          "min": 0
+        },
+        {
+          "address": "Q496",
+          "label": "Angle of the flank at the contour end, from the line at a right angle to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q503",
+          "label": "Element at the contour end: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q504",
+          "label": "Size of the element at the contour end",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of one plunge",
+          "min": 0
+        },
+        {
+          "address": "Q510",
+          "decimals": true,
+          "label": "Side step as a part of the cutting width of the tool, 0.001 to 1",
+          "max": 1,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q511",
+          "decimals": true,
+          "label": "Feed in percent when the full width plunges, 0.001 to 150",
+          "max": 150,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q462",
+          "label": "Way back: 0 along the contour, 1 obliquely away from it first",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q211",
+          "decimals": true,
+          "label": "Dwell at the bottom in turns of the spindle, not in seconds",
+          "max": 999.9999,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G870",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The contour comes from G37 or %:CNT:, written before it. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recessing, axial, contour",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q479",
+          "label": "Limits of the cut: 0 off, 1 on",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q480",
+          "label": "Limit in X, as a diameter"
+        },
+        {
+          "address": "Q482",
+          "label": "Limit in Z"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of one plunge",
+          "min": 0
+        },
+        {
+          "address": "Q510",
+          "decimals": true,
+          "label": "Side step as a part of the cutting width of the tool, 0.001 to 1",
+          "max": 1,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q511",
+          "decimals": true,
+          "label": "Feed in percent when the full width plunges, 0.001 to 150",
+          "max": 150,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q462",
+          "label": "Way back: 0 along the contour, 1 obliquely away from it first",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q211",
+          "decimals": true,
+          "label": "Dwell at the bottom in turns of the spindle, not in seconds",
+          "max": 999.9999,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G871",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recessing, axial, simple",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of one plunge",
+          "min": 0
+        },
+        {
+          "address": "Q510",
+          "decimals": true,
+          "label": "Side step as a part of the cutting width of the tool, 0.001 to 1",
+          "max": 1,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q511",
+          "decimals": true,
+          "label": "Feed in percent when the full width plunges, 0.001 to 150",
+          "max": 150,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q462",
+          "label": "Way back: 0 along the contour, 1 obliquely away from it first",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q211",
+          "decimals": true,
+          "label": "Dwell at the bottom in turns of the spindle, not in seconds",
+          "max": 999.9999,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G872",
-      "description": "A cycle that cuts a groove in turning mode. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "A cycle that cuts a groove in turning mode. It cuts the area between the start point and the contour, for outside and inside turning, in turning mode only. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Turning: recessing, axial, extended",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance; the manual calls it reserved, without a function at present",
+          "min": 0
+        },
+        {
+          "address": "Q491",
+          "label": "Contour start, X as a diameter"
+        },
+        {
+          "address": "Q492",
+          "label": "Contour start, Z"
+        },
+        {
+          "address": "Q493",
+          "label": "Contour end, X as a diameter"
+        },
+        {
+          "address": "Q494",
+          "label": "Contour end, Z"
+        },
+        {
+          "address": "Q495",
+          "label": "Angle of the flank at the contour start, from the line parallel to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q501",
+          "label": "Element at the contour start: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q502",
+          "label": "Size of the element at the contour start",
+          "min": 0
+        },
+        {
+          "address": "Q500",
+          "label": "Radius of the inside corner; none given, the radius of the insert",
+          "min": 0
+        },
+        {
+          "address": "Q496",
+          "label": "Angle of the flank at the contour end, from the line parallel to the turning axis",
+          "unit": "angle"
+        },
+        {
+          "address": "Q503",
+          "label": "Element at the contour end: 0 none, 1 chamfer, 2 radius",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q504",
+          "label": "Size of the element at the contour end",
+          "min": 0
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q484",
+          "label": "Allowance in Z"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of one plunge",
+          "min": 0
+        },
+        {
+          "address": "Q510",
+          "decimals": true,
+          "label": "Side step as a part of the cutting width of the tool, 0.001 to 1",
+          "max": 1,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q511",
+          "decimals": true,
+          "label": "Feed in percent when the full width plunges, 0.001 to 150",
+          "max": 150,
+          "min": 0.001,
+          "unit": "count"
+        },
+        {
+          "address": "Q462",
+          "label": "Way back: 0 along the contour, 1 obliquely away from it first",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q211",
+          "decimals": true,
+          "label": "Dwell at the bottom in turns of the spindle, not in seconds",
+          "max": 999.9999,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G880",
-      "description": "Cuts a gear with a hob while the part turns. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Cuts an outside gear with a hob: the tool spindle and the turning table run in step. It runs in milling mode (FUNCTION MODE MILL) as well as in turning mode. One of Q540, Q541 and Q542 may be 0; the control works it out from the other two. The rotary axes move, so the tool has to stand clear on the side of Q550. The coordinate system stays turned afterwards: write G801 and M145 behind it. It runs at the next G79, M99 or M89. Described for the TNC 640, with options 50 and 131.",
       "group": "cycle",
       "label": "Gear hobbing (turning mode)",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing to size, 3 finishing to the allowance",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q540",
+          "label": "Module of the gear",
+          "max": 99.9999,
+          "min": 0
+        },
+        {
+          "address": "Q541",
+          "label": "Number of teeth",
+          "max": 99999,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q542",
+          "label": "Outside diameter of the finished gear",
+          "min": 0
+        },
+        {
+          "address": "Q543",
+          "label": "Tip clearance to the mating gear",
+          "max": 9.9999,
+          "min": 0
+        },
+        {
+          "address": "Q544",
+          "label": "Helix angle of the teeth; 0 for straight teeth",
+          "max": 60,
+          "min": -60,
+          "unit": "angle"
+        },
+        {
+          "address": "Q545",
+          "label": "Lead angle of the hob, in decimal degrees",
+          "max": 60,
+          "min": -60,
+          "unit": "angle"
+        },
+        {
+          "address": "Q546",
+          "label": "Direction of the hob: 3 as M3, 4 as M4",
+          "max": 4,
+          "min": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q547",
+          "label": "Angle the part is turned by at the start",
+          "max": 180,
+          "min": -180,
+          "unit": "angle"
+        },
+        {
+          "address": "Q550",
+          "label": "Side of the work: 0 the positive, 1 the negative side of the main axis",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q533",
+          "label": "Which of the possible tilt positions: 0 the nearest, -1 between 0 and -180 degrees, +1 between 0 and +180, -2 between -90 and -180, +2 between +90 and +180",
+          "max": 2,
+          "min": -2,
+          "unit": "count"
+        },
+        {
+          "address": "Q530",
+          "label": "Tilting: 1 the tool tip follows, 2 it does not",
+          "max": 2,
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for tilting and pre-positioning",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q260",
+          "label": "Height at which nothing can collide, absolute"
+        },
+        {
+          "address": "Q553",
+          "label": "How far along the hob its working part starts",
+          "max": 999.9999,
+          "min": 0
+        },
+        {
+          "address": "Q551",
+          "label": "Start in Z"
+        },
+        {
+          "address": "Q552",
+          "label": "End in Z"
+        },
+        {
+          "address": "Q463",
+          "label": "Largest depth of cut, on the radius",
+          "min": 0
+        },
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q488",
+          "label": "Feed of the infeed",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q478",
+          "label": "Feed for roughing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q483",
+          "label": "Allowance on the diameter",
+          "min": 0
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
       "code": "G883",
-      "description": "Finishes a turned contour while the tool angle changes. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Finishes a turned contour while the angle between the tool and the part changes. The contour comes from G37 or %:CNT:, written before it. FUNCTION TCPM with REFPNT TIP-CENTER has to be on before the call. The control does not watch for collisions of the tool with the part. Q565 and Q566 are not written together with Q567. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next G79, M99 or M89. Described for the TNC 640, with options 50 and 158.",
       "group": "cycle",
       "label": "Simultaneous finishing (turning)",
-      "review": "pending"
+      "params": [
+        {
+          "address": "Q460",
+          "label": "Safety clearance for the way back and the pre-positioning",
+          "min": 0
+        },
+        {
+          "address": "Q499",
+          "label": "Direction of the contour: 0 as written, 1 the other way round, 2 the other way round with the tool position adapted",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q558",
+          "label": "Angle by which the contour is lengthened at its start",
+          "unit": "angle"
+        },
+        {
+          "address": "Q559",
+          "label": "Angle by which the contour is lengthened at its end",
+          "unit": "angle"
+        },
+        {
+          "address": "Q505",
+          "label": "Feed for finishing, per minute; with M136 per turn",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q556",
+          "label": "Smallest angle allowed between the tool and the turning spindle",
+          "unit": "angle"
+        },
+        {
+          "address": "Q557",
+          "label": "Largest angle allowed between the tool and the turning spindle",
+          "unit": "angle"
+        },
+        {
+          "address": "Q555",
+          "label": "Step for working out the angles",
+          "max": 9.99,
+          "min": 0.5,
+          "unit": "angle"
+        },
+        {
+          "address": "Q537",
+          "label": "Given angles: 0 none, 1 at both ends, 2 at the contour start, 3 at the contour end",
+          "max": 3,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q538",
+          "label": "Angle at the contour start",
+          "unit": "angle"
+        },
+        {
+          "address": "Q539",
+          "label": "Angle at the contour end",
+          "unit": "angle"
+        },
+        {
+          "address": "Q565",
+          "label": "Allowance on the diameter that stays"
+        },
+        {
+          "address": "Q566",
+          "label": "Allowance in Z that stays"
+        },
+        {
+          "address": "Q567",
+          "label": "Allowance parallel to the contour that stays"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
     },
     {
+      "actsAtDefinition": true,
       "code": "G892",
-      "description": "Checks the unbalance of the part on the turning table. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Turns the turning spindle faster and faster up to Q451 and measures the unbalance of the part. When it is larger than Q450, the program stops with an error. What it does in detail is set by the machine builder. It acts from its definition on and is never called. Described for the TNC 640, with option 50.",
       "group": "cycle",
       "label": "Check the unbalance",
+      "params": [
+        {
+          "address": "Q450",
+          "label": "Largest runout allowed, in mm",
+          "min": 0
+        },
+        {
+          "address": "Q451",
+          "label": "Speed up to which it is measured, 1/min",
+          "min": 0,
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G1000",
-      "description": "A grinding cycle. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Defines a stroke up and down in the tool axis that is laid over all moves written behind it. With Q1004 at 1 it starts at once, from where the tool stands. G1002 or M30 ends it, M0 does not. While it runs the working plane cannot be tilted and collisions are not watched for. It acts from its definition on and is never called. Described for the TNC 640, with option 156.",
       "group": "cycle",
       "label": "Define a reciprocating stroke",
+      "params": [
+        {
+          "address": "Q1000",
+          "label": "Length of the stroke",
+          "max": 9999.9999,
+          "min": 0
+        },
+        {
+          "address": "Q1001",
+          "label": "Feed of the stroke",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q1002",
+          "label": "Where the tool stands now: 0 in the middle and -1 at the top, both go down first; +1 at the bottom, goes up first",
+          "max": 1,
+          "min": -1,
+          "unit": "count"
+        },
+        {
+          "address": "Q1004",
+          "label": "Start: 0 define only, 1 start at once",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G1001",
-      "description": "A grinding cycle. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Starts the stroke that G1000 defined or G1002 stopped. Without a G1000 before it, the control stops with an error. It has no words of its own. It acts from its definition on and is never called. Described for the TNC 640, with option 156.",
       "group": "cycle",
       "label": "Start the reciprocating stroke",
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G1002",
-      "description": "A grinding cycle. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Stops the stroke up and down that G1000 or G1001 started. It acts from its definition on and is never called. Described for the TNC 640, with option 156.",
       "group": "cycle",
       "label": "Stop the reciprocating stroke",
+      "params": [
+        {
+          "address": "Q1005",
+          "label": "Definition of the stroke: 0 keep it, 1 delete it",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q1010",
+          "label": "Stop: 0 at the start position, 1 where the tool is",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G1010",
-      "description": "A grinding cycle. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Dresses the diameter of a grinding wheel. It stands in dressing mode (FUNCTION DRESS), behind the G1030 that names the wheel edge. The axes may move the other way round there. It acts from its definition on and is never called. Described for the TNC 640, with option 156.",
       "group": "cycle",
       "label": "Dress the diameter",
+      "params": [
+        {
+          "address": "Q1013",
+          "label": "Amount taken off, on the radius",
+          "max": 9.99999,
+          "min": 0
+        },
+        {
+          "address": "Q1018",
+          "label": "Feed for dressing",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "Q1016",
+          "label": "Way: 0 both ways, 1 towards the active edge, 2 away from it",
+          "max": 2,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q1019",
+          "label": "Number of infeeds",
+          "max": 999,
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q1020",
+          "label": "Number of strokes without infeed afterwards",
+          "max": 99,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q1022",
+          "label": "Dress only at every so many-th call of the cycle; 0 each time",
+          "max": 99,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q330",
+          "decimals": true,
+          "label": "Dressing tool, by number or name; -1 when it is active already",
+          "min": -1,
+          "unit": "count"
+        },
+        {
+          "address": "Q1011",
+          "decimals": true,
+          "label": "Cutting speed of the dresser as a factor of the wheel: 0 stands still, plus turns the opposite way to the wheel, minus the same way",
+          "max": 3,
+          "min": -3,
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G1015",
-      "description": "A grinding cycle. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Dresses a grinding wheel to a profile that is written in a program of its own. The profile has to end where it starts. It stands in dressing mode (FUNCTION DRESS), behind the G1030 that names the wheel edge. The axes may move the other way round there. It acts from its definition on and is never called. Described for the TNC 640, with option 156.",
       "group": "cycle",
       "label": "Profile dressing",
+      "params": [
+        {
+          "address": "Q1013",
+          "label": "Amount taken off, on the radius",
+          "max": 9.99999,
+          "min": 0
+        },
+        {
+          "address": "Q1023",
+          "label": "Angle of the infeed: 0 on the diameter only, 90 in the tool axis only",
+          "max": 90,
+          "min": 0,
+          "unit": "angle"
+        },
+        {
+          "address": "Q1018",
+          "label": "Feed for dressing",
+          "min": 0,
+          "unit": "feed"
+        },
+        {
+          "address": "QS1000",
+          "label": "Program with the profile, in quotes",
+          "unit": "count"
+        },
+        {
+          "address": "Q1019",
+          "label": "Number of infeeds",
+          "max": 999,
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q1020",
+          "label": "Number of strokes without infeed afterwards",
+          "max": 99,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q1022",
+          "label": "Dress only at every so many-th call of the cycle; 0 each time",
+          "max": 99,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q330",
+          "decimals": true,
+          "label": "Dressing tool, by number or name; -1 when it is active already",
+          "min": -1,
+          "unit": "count"
+        },
+        {
+          "address": "Q1011",
+          "decimals": true,
+          "label": "Cutting speed of the dresser as a factor of the wheel: 0 stands still, plus turns the opposite way to the wheel, minus the same way",
+          "max": 3,
+          "min": -3,
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G1030",
-      "description": "A grinding cycle. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Names the edge of the grinding wheel that counts for the moves behind it. In dressing mode it puts the datum on that edge. It acts from its definition on and is never called. Described for the TNC 640, with option 156.",
       "group": "cycle",
       "label": "Activate a wheel edge",
+      "params": [
+        {
+          "address": "Q1006",
+          "label": "Number of the edge, from the picture in the manual of the control",
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G1032",
-      "description": "A grinding cycle. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Changes the length of a grinding wheel in the tool table. It acts from its definition on and is never called. Described for the TNC 640, with option 156.",
       "group": "cycle",
       "label": "Correct the grinding wheel length",
+      "params": [
+        {
+          "address": "Q1012",
+          "label": "Q1008 as: 0 the new value, 1 a change of the old one",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q1008",
+          "label": "Length or change of the length",
+          "max": 999.99999,
+          "min": 0
+        },
+        {
+          "address": "Q330",
+          "decimals": true,
+          "label": "Grinding wheel, by number or name",
+          "min": -1,
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "G1033",
-      "description": "A grinding cycle. Described for the TNC 640. gEdit has no help for its words yet.",
+      "description": "Changes the radius of a grinding wheel in the tool table. It acts from its definition on and is never called. Described for the TNC 640, with option 156.",
       "group": "cycle",
       "label": "Correct the grinding wheel radius",
+      "params": [
+        {
+          "address": "Q1012",
+          "label": "Q1007 as: 0 the new value, 1 a change of the old one",
+          "max": 1,
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q1007",
+          "label": "Radius or change of the radius",
+          "max": 999.99999,
+          "min": -999.99999
+        },
+        {
+          "address": "Q330",
+          "decimals": true,
+          "label": "Grinding wheel, by number or name",
+          "min": -1,
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
@@ -9143,5 +12022,845 @@
     }
   ],
   "dialect": "heidenhain-iso",
+  "templates": [
+    {
+      "body": "{{N}}G200 Q200={{q200}} Q201={{q201}} Q206={{q206}} Q202={{q202}} Q210={{q210}} Q203={{q203}} Q204={{q204}} *\n{{N}}G00 G40 G90 {{x}} {{y}} M99 *",
+      "description": "Defines the drilling cycle and calls it at the first hole. Q211, the dwell at the bottom, is left out: the TNC 426 knows it from later software on. Before it: the tool call, the spindle on (M3), the tool clear above the part. Each further hole is a position block with M99. This one-line form is printed for the TNC 426 and TNC 430; for a newer control the line without the name of the cycle is not confirmed: try it there first.",
+      "group": "Drilling",
+      "id": "drill",
+      "label": "Drilling (G200)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-15",
+          "help": "Measured from the surface.",
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "max": 0,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "250",
+          "id": "q206",
+          "label": "Q206 Plunging feed (mm/min)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "5",
+          "help": "Equal to or deeper than Q201: one pass.",
+          "id": "q202",
+          "label": "Q202 Peck depth",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "q210",
+          "label": "Q210 Dwell at the top (s)",
+          "max": 3600,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "id": "x",
+          "label": "First hole X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "X",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "y",
+          "label": "First hole Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "Y",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending",
+      "toolbar": true
+    },
+    {
+      "body": "{{N}}G201 Q200={{q200}} Q201={{q201}} Q206={{q206}} Q211={{q211}} Q208={{q208}} Q203={{q203}} Q204={{q204}} *\n{{N}}G00 G40 G90 {{x}} {{y}} M99 *",
+      "description": "Defines the reaming cycle and calls it at the first hole. The tool comes out at the feed Q208. Before it: the tool call, the spindle on (M3), the tool clear above the part. Each further hole is a position block with M99. This one-line form is printed for the TNC 426 and TNC 430; for a newer control the line without the name of the cycle is not confirmed: try it there first.",
+      "group": "Drilling",
+      "id": "ream",
+      "label": "Reaming (G201)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-15",
+          "help": "Measured from the surface.",
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "max": 0,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "150",
+          "id": "q206",
+          "label": "Q206 Plunging feed (mm/min)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.25",
+          "id": "q211",
+          "label": "Q211 Dwell at the bottom (s)",
+          "max": 3600,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "500",
+          "help": "0: the plunging feed Q206.",
+          "id": "q208",
+          "label": "Q208 Feed for the way out (mm/min)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "id": "x",
+          "label": "First hole X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "X",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "y",
+          "label": "First hole Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "Y",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G203 Q200={{q200}} Q201={{q201}} Q206={{q206}} Q202={{q202}} Q210={{q210}} Q203={{q203}} Q204={{q204}} Q212={{q212}} Q213={{q213}} Q205={{q205}} Q211={{q211}} Q208={{q208}} *\n{{N}}G00 G40 G90 {{x}} {{y}} M99 *",
+      "description": "Defines the universal drilling cycle, with pecks that get smaller and chip breaks, and calls it at the first hole. Before it: the tool call, the spindle on (M3), the tool clear above the part. Each further hole is a position block with M99. This one-line form is printed for the TNC 426 and TNC 430; for a newer control the line without the name of the cycle is not confirmed: try it there first.",
+      "group": "Drilling",
+      "id": "universal-drill",
+      "label": "Universal drilling (G203)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-15",
+          "help": "Measured from the surface.",
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "max": 0,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "250",
+          "id": "q206",
+          "label": "Q206 Plunging feed (mm/min)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "5",
+          "help": "Equal to or deeper than Q201: one pass.",
+          "id": "q202",
+          "label": "Q202 Peck depth",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "q210",
+          "label": "Q210 Dwell at the top (s)",
+          "max": 3600,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.2",
+          "id": "q212",
+          "label": "Q212 How much smaller each peck gets",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 3,
+          "id": "q213",
+          "label": "Q213 Chip breaks before the tool comes out",
+          "max": 99999,
+          "min": 0,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "id": "q205",
+          "label": "Q205 Smallest peck",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.25",
+          "id": "q211",
+          "label": "Q211 Dwell at the bottom (s)",
+          "max": 3600,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "500",
+          "help": "0: at rapid on a TNC 426 or TNC 430 with older software, on later controls at the plunging feed Q206.",
+          "id": "q208",
+          "label": "Q208 Feed for the way out (mm/min)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "id": "x",
+          "label": "First hole X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "X",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "y",
+          "label": "First hole Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "Y",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G205 Q200={{q200}} Q201={{q201}} Q206={{q206}} Q202={{q202}} Q203={{q203}} Q204={{q204}} Q212={{q212}} Q205={{q205}} Q258={{q258}} Q259={{q259}} Q257={{q257}} Q256={{q256}} Q211={{q211}} *\n{{N}}G00 G40 G90 {{x}} {{y}} M99 *",
+      "description": "Defines the deep-hole drilling cycle, with pecks, chip breaks and a controlled way back in, and calls it at the first hole. Before it: the tool call, the spindle on (M3), the tool clear above the part. Each further hole is a position block with M99. This one-line form is printed for the TNC 426 and TNC 430 with software 280 474 only; for a newer control the line without the name of the cycle is not confirmed: try it there first.",
+      "group": "Drilling",
+      "id": "deep-drill",
+      "label": "Deep-hole drilling (G205)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-80",
+          "help": "Measured from the surface.",
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "max": 0,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "250",
+          "id": "q206",
+          "label": "Q206 Plunging feed (mm/min)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "15",
+          "help": "Equal to or deeper than Q201: one pass.",
+          "id": "q202",
+          "label": "Q202 Peck depth",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.2",
+          "id": "q212",
+          "label": "Q212 How much smaller each peck gets",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "id": "q205",
+          "label": "Q205 Smallest peck",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.5",
+          "id": "q258",
+          "label": "Q258 Stop distance above, for the way back in",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1",
+          "id": "q259",
+          "label": "Q259 Stop distance below, for the way back in",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "5",
+          "help": "0: no chip breaks.",
+          "id": "q257",
+          "label": "Q257 Depth between two chip breaks",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.2",
+          "id": "q256",
+          "label": "Q256 Way back for a chip break",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.25",
+          "id": "q211",
+          "label": "Q211 Dwell at the bottom (s)",
+          "max": 3600,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "id": "x",
+          "label": "First hole X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "X",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "y",
+          "label": "First hole Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "Y",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G206 Q200={{q200}} Q201={{q201}} Q206={{q206}} Q211={{q211}} Q203={{q203}} Q204={{q204}} *\n{{N}}G00 G40 G90 {{x}} {{y}} M99 *",
+      "description": "Defines the tapping cycle for a compensating chuck and calls it at the first hole. The feed Q206 is the pitch times the speed. Before it: the tool call, the spindle on (M3 for a right-hand thread, M4 for a left-hand one), the tool clear above the part. Each further hole is a position block with M99. This one-line form is printed for the TNC 426 and TNC 430 with software 280 474 only; for a newer control the line without the name of the cycle is not confirmed: try it there first.",
+      "group": "Tapping",
+      "id": "tap-floating",
+      "label": "Tapping with a floating holder (G206)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "5",
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-15",
+          "help": "Measured from the surface.",
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "max": 0,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "500",
+          "id": "q206",
+          "label": "Q206 Feed (mm/min): pitch times speed",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.25",
+          "help": "0 to 0.5 s, so that the tap does not jam on the way out.",
+          "id": "q211",
+          "label": "Q211 Dwell at the bottom (s)",
+          "max": 3600,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "id": "x",
+          "label": "First hole X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "X",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "y",
+          "label": "First hole Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "Y",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G207 Q200={{q200}} Q201={{q201}} Q239={{q239}} Q203={{q203}} Q204={{q204}} *\n{{N}}G00 G40 G90 {{x}} {{y}} M99 *",
+      "description": "Defines tapping without a compensating chuck and calls it at the first hole. Feed and spindle stay in step from the pitch. The spindle stands at the end: write M3 or M4 before the next cut. Before it: the tool call, the spindle on (M3), the tool clear above the part. Each further hole is a position block with M99. This one-line form is printed for the TNC 426 and TNC 430 with software 280 474 only; for a newer control the line without the name of the cycle is not confirmed: try it there first.",
+      "group": "Tapping",
+      "id": "rigid-tap",
+      "label": "Rigid tapping (G207)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "5",
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-15",
+          "help": "Measured from the surface.",
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "max": 0,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1",
+          "help": "Plus for a right-hand thread, minus for a left-hand one.",
+          "id": "q239",
+          "label": "Q239 Pitch",
+          "max": 99.9999,
+          "min": -99.9999,
+          "plusSign": true,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "id": "x",
+          "label": "First hole X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "X",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "y",
+          "label": "First hole Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "Y",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G208 Q200={{q200}} Q201={{q201}} Q206={{q206}} Q334={{q334}} Q203={{q203}} Q204={{q204}} Q335={{q335}} *\n{{N}}G00 G40 G90 {{x}} {{y}} M99 *",
+      "description": "Defines the cycle that mills a hole on a helix and calls it at the first hole. Before it: the tool call, the spindle on (M3), the tool clear above the part. Each further hole is a position block with M99. This one-line form is printed for the TNC 426 and TNC 430 with software 280 474 only; for a newer control the line without the name of the cycle is not confirmed: try it there first.",
+      "group": "Milling",
+      "id": "bore-mill",
+      "label": "Bore milling (G208)",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-15",
+          "help": "Measured from the surface.",
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "max": 0,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "250",
+          "id": "q206",
+          "label": "Q206 Plunging feed (mm/min)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1.5",
+          "id": "q334",
+          "label": "Q334 Depth per turn of the helix",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "25",
+          "id": "q335",
+          "label": "Q335 Diameter of the hole",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "id": "x",
+          "label": "First hole X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "X",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "y",
+          "label": "First hole Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "plusSign": true,
+          "prefix": "Y",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    }
+  ],
   "version": 1
 }
