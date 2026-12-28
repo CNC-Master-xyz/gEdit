@@ -516,8 +516,8 @@ The manager opens on **New template from the selection**, with the lines in a bo
 
 - **The block numbers become `{{N}}`**, the next block number, so that the template numbers
   itself wherever it is inserted. A Klartext block number and a Fanuc `N` both qualify. A
-  block number behind a block-delete slash (`/N40`) stays as written, and the draft says so;
-  check it before you insert the template into the same program.
+  block number behind a block-delete slash is numbered like any other: `/N40` becomes
+  `/{{N}}`, and the slash with its level (`/2`) stays.
 - **A block that the selection points at keeps its pointer.** When a line of the selection
   points at a block of the selection (a lathe `G71 P120 Q140` and its contour `N120` … `N140`,
   a `GOTO 70` and its `N70`, a Sinumerik `GOTOF N60`, an Okuma `G85 NLAP1` and its `NLAP1`),

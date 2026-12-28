@@ -448,7 +448,7 @@ Code entries and templates. Everything written here comes from the manuals knowl
 - [ ] 5h-11 **New Template from Selection offers the names of the partial contours of `CONTOUR DEF`** (`P1`, `I2`) as numbers to tick; a ticked one changes the index, not a value. Found with 5h-09.
 - [ ] 5h-12 **New Template from Selection, `BLK FORM ROTATION … LBL n`:** the label stays as written, but there is no note when it is outside the selection, and `LBL QS…` there does not keep the other labels. Found with 5h-09.
 - [ ] 5h-13 **New Template from Selection, `CALL LBL QS1`** is noted, but the numbered labels of the selection still become fields, although the string may name one of them. Found with 5h-09.
-- [ ] 5h-14 **User guide, templates:** the page says a block number behind a block-delete slash (`/N40`) stays as written; it is written `/{{N}}` when nothing points at it. Found with 5h-09.
+- [x] 5h-14 **User guide, templates:** the page says a block number behind a block-delete slash (`/N40`) stays as written; it is written `/{{N}}` when nothing points at it. Found with 5h-09. *Done 2026-12-28:* the page says so now.
 
 ### 5i Backlog features
 
