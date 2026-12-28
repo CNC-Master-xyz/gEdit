@@ -2584,7 +2584,9 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     /// The code goes in force in its modal group and opens or ends frames: all that
-    /// [`ModalInterpreter::touched`] asks again.
+    /// [`ModalInterpreter::touched`] asks again. It writes `groups` and `frames` and nothing else, and
+    /// reads beside them only the words of the block and the database, none of what `apply_sets` and
+    /// the rest of `apply_code` write.
     fn apply_in_force(&mut self, canonical: &str, line: i64, place: usize) {
         let entry: &'a Json = &self.codes[place];
         let facts = &self.facts[place];
@@ -5129,5 +5131,358 @@ impl RotaryState {
             }
         }
         (turned, unwritten)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::{Path, PathBuf};
+
+    /// Everything of the interpreter but the database and the profile. Written without `..`, so
+    /// that a new field has to be named here.
+    fn whole(interp: &ModalInterpreter) -> String {
+        let ModalInterpreter {
+            cp: _,
+            codes: _,
+            entries: _,
+            index: _,
+            facts: _,
+            profile: _,
+            owners: _,
+            owner_heads: _,
+            feed_address,
+            speed_address,
+            main_spindle,
+            feed_unit_words,
+            speed_limit_words,
+            read_addresses,
+            diameter_words,
+            axes,
+            tool_from_before,
+            tool_from_last,
+            axis_aware,
+            collapse_offsets,
+            has_distance,
+            has_bare_frames,
+            has_zero_calls,
+            has_zero_frames,
+            zero_prefix,
+            has_axis_frames,
+            has_start_frames,
+            has_rates_for,
+            has_arguments_behind,
+            macro_group,
+            position_letters,
+            has_empty_closes,
+            has_block_feed,
+            line_codes,
+            names_spindle,
+            surface_words,
+            comp_groups,
+            has_modal_next,
+            has_definitions,
+            has_g_definitions,
+            groups,
+            feed_unit_group,
+            feed_unit_word,
+            speed_unit,
+            plane,
+            distance,
+            tool,
+            last_tool,
+            last_tool_unload,
+            programs,
+            feed,
+            speed,
+            speed_limit,
+            active_cycle,
+            group_back,
+            feed_back,
+            defined_cycle,
+            modal_call,
+            mcall,
+            block_modal_next,
+            modal_programs,
+            macro_calls,
+            machine_system,
+            machine_spans,
+            unknown_system,
+            unknown_spans,
+            block_system,
+            system_waits,
+            has_machine_values,
+            orients,
+            has_spindle_words,
+            spindle_angle,
+            has_level_returns,
+            return_level,
+            frames,
+            position_written,
+            tcp,
+            axis_plane,
+            calls_bare,
+            call_args,
+            block_values,
+            block_words,
+            block_subs,
+            modal_ambiguous,
+            owned,
+            data_entry,
+            place,
+            continued,
+            units,
+            basic_units,
+            feed_units,
+            speed_spindle,
+            speed_names,
+            main_named,
+            main_named_line,
+            diameter,
+            block,
+            block_ambiguous,
+            block_dwell,
+            block_run,
+            block_defined,
+            block_undescribed,
+            block_upper_limit,
+            block_lower_limit,
+            block_owner,
+            block_arguments,
+            block_macro,
+            block_started,
+        } = interp;
+        let parts: Vec<&dyn std::fmt::Debug> = vec![
+            feed_address,
+            speed_address,
+            main_spindle,
+            feed_unit_words,
+            speed_limit_words,
+            read_addresses,
+            diameter_words,
+            axes,
+            tool_from_before,
+            tool_from_last,
+            axis_aware,
+            collapse_offsets,
+            has_distance,
+            has_bare_frames,
+            has_zero_calls,
+            has_zero_frames,
+            zero_prefix,
+            has_axis_frames,
+            has_start_frames,
+            has_rates_for,
+            has_arguments_behind,
+            macro_group,
+            position_letters,
+            has_empty_closes,
+            has_block_feed,
+            line_codes,
+            names_spindle,
+            surface_words,
+            comp_groups,
+            has_modal_next,
+            has_definitions,
+            has_g_definitions,
+            groups,
+            feed_unit_group,
+            feed_unit_word,
+            speed_unit,
+            plane,
+            distance,
+            tool,
+            last_tool,
+            last_tool_unload,
+            programs,
+            feed,
+            speed,
+            speed_limit,
+            active_cycle,
+            group_back,
+            feed_back,
+            defined_cycle,
+            modal_call,
+            mcall,
+            block_modal_next,
+            modal_programs,
+            macro_calls,
+            machine_system,
+            machine_spans,
+            unknown_system,
+            unknown_spans,
+            block_system,
+            system_waits,
+            has_machine_values,
+            orients,
+            has_spindle_words,
+            spindle_angle,
+            has_level_returns,
+            return_level,
+            frames,
+            position_written,
+            tcp,
+            axis_plane,
+            calls_bare,
+            call_args,
+            block_values,
+            block_words,
+            block_subs,
+            modal_ambiguous,
+            owned,
+            data_entry,
+            place,
+            continued,
+            units,
+            basic_units,
+            feed_units,
+            speed_spindle,
+            speed_names,
+            main_named,
+            main_named_line,
+            diameter,
+            block,
+            block_ambiguous,
+            block_dwell,
+            block_run,
+            block_defined,
+            block_undescribed,
+            block_upper_limit,
+            block_lower_limit,
+            block_owner,
+            block_arguments,
+            block_macro,
+            block_started,
+        ];
+        format!("{parts:?}")
+    }
+
+    fn fixtures() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures")
+    }
+
+    fn json(path: &Path) -> Json {
+        let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+        Json::parse(&text).unwrap_or_else(|e| panic!("{path:?}: {e}"))
+    }
+
+    /// The parts of `watch` that are open in the state.
+    fn open_parts(interp: &ModalInterpreter, watch: &Watch) -> Vec<bool> {
+        let parts = watch.parts.iter().map(|(code, hold)| {
+            let mut frames = interp.frames.iter();
+            let frame = frames.find(|frame| frame.code == *code);
+            match hold {
+                Hold::Group => interp.groups.iter().any(|(_, value)| value.code == *code),
+                Hold::Frame => frame.is_some_and(|frame| frame.nonzero.is_empty()),
+                Hold::Word(word) => frame.is_some_and(|frame| frame.nonzero.contains(word)),
+            }
+        });
+        parts.collect()
+    }
+
+    /// Lines that open and end the frames and the modes, for what the programs lack.
+    const LINES: [&str; 26] = [
+        "G51.1 X0. Y0.",
+        "G50.1 X0.",
+        "G50.1",
+        "G7.1 C20.",
+        "G7.1 C0",
+        "G107 C20.",
+        "G68 X0 Y0 R30.",
+        "G41 D1 G1 X10. F100",
+        "G68.2 X0 Y0 Z0 I0 J30. K0",
+        "G69",
+        "G69.1",
+        "G51 X0 Y0 P2.",
+        "G50",
+        "G12.1",
+        "G13.1",
+        "G54.1 P1",
+        "G54",
+        "G95",
+        "G94 G40",
+        "G66 P1 X1.",
+        "G67",
+        "M30",
+        "G11 X10 P30",
+        "G10",
+        "COPY X10 Y10 P30 Q4",
+        "COPYE X5",
+    ];
+
+    /// `touched` asks the state and leaves all of it as it is, and what it says of a line is what
+    /// the line does: over the programs of the modal fixtures and the lines above, in every dialect.
+    #[test]
+    fn what_a_line_touches_is_read_without_a_change() {
+        let mut asked = 0;
+        for folder in std::fs::read_dir(fixtures().join("modal")).expect("the programs") {
+            let folder = folder.expect("a folder").path();
+            if !folder.is_dir() {
+                continue;
+            }
+            let dialect = folder.file_name().and_then(|n| n.to_str()).expect("a name");
+            let effective = format!("resolved/effective/{dialect}/defaults.json");
+            let effective = json(&fixtures().join(effective));
+            let cp = lex::compile_profile(effective.get("profile")).expect("a profile");
+            let codes = effective.get("codes").as_str().expect("a code database");
+            let codes = json(&fixtures().join(format!("resolved/codes/{codes}.json")));
+            let codes = codes.get("codes").items();
+            let mut programs: Vec<String> = vec![LINES.join("\n")];
+            for file in std::fs::read_dir(&folder).expect("the programs of a dialect") {
+                let file = file.expect("a file").path();
+                if file.extension().is_none_or(|end| end != "json") {
+                    let bytes = std::fs::read(&file).expect("a program");
+                    programs.push(String::from_utf8_lossy(&bytes).into_owned());
+                }
+            }
+            for program in programs {
+                let mut interp = ModalInterpreter::new(Some(&cp), codes);
+                let names = |key: &str| -> HashSet<&str> {
+                    let names = codes.iter().filter_map(|entry| entry.get(key).as_str());
+                    names.collect()
+                };
+                let fresh = whole(&interp);
+                let watch = interp.watch(&names("group"), &names("code"));
+                assert_eq!(whole(&interp), fresh, "{dialect}");
+                let mut state = None;
+                for (line, text) in (1..).zip(program.lines()) {
+                    let (tokens, next) = lex::tokenize_line(text, &cp, state);
+                    state = Some(next);
+                    let chars: Vec<char> = text.chars().collect();
+                    let masked = lex::mask_chars(&chars, &cp);
+                    interp.update(&tokens, line, &masked, None);
+                    let applied = whole(&interp);
+                    // The line once more, on a state that is known in front of it.
+                    let above = open_parts(&interp, &watch);
+                    let touched = interp.touched(&watch).unwrap_or_default();
+                    assert_eq!(whole(&interp), applied, "{dialect} {line}: {text}");
+                    asked += usize::from(touched != Touched::default());
+                    for place in interp.line_codes.clone() {
+                        let code = interp.facts[place].canonical.clone().unwrap_or_default();
+                        interp.apply_in_force(&code, line, place);
+                    }
+                    let behind = open_parts(&interp, &watch);
+                    for (part, (code, hold)) in watch.parts.iter().enumerate() {
+                        let opens = touched.opens.contains(&part);
+                        let goes_on = above[part] && !touched.ends.contains(&part);
+                        let mut held = watch.parts.iter().zip(&behind);
+                        if *hold == Hold::Frame
+                            && held.any(|((other, hold), open)| {
+                                *open && other == code && matches!(hold, Hold::Word(_))
+                            })
+                        {
+                            // Its words hold it open.
+                            continue;
+                        }
+                        assert_eq!(
+                            behind[part],
+                            opens || goes_on,
+                            "{dialect} {line}: {text}: {code} {hold:?}"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(asked > 100, "{asked}");
     }
 }
