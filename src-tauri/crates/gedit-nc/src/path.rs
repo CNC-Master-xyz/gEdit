@@ -1990,7 +1990,7 @@ impl<'a> PathTracker<'a> {
     }
 
     /// The drilling cycle that runs at the next position.
-    fn running(&self) -> Option<Running> {
+    pub fn running(&self) -> Option<Running> {
         let interp = &self.interp;
         interp.active_cycle()?;
         Some(if interp.cycle_is_called() {
@@ -2001,7 +2001,7 @@ impl<'a> PathTracker<'a> {
     }
 
     /// A line that always runs and ends the cycle that is on on another way.
-    fn ends_running(&self, step: &Step<'a>, running: Running) -> bool {
+    pub fn ends_running(&self, step: &Step<'a>, running: Running) -> bool {
         if step.tokens.iter().any(|token| token.kind == Kind::Skip) {
             return false;
         }

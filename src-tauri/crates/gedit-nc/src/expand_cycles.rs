@@ -16,7 +16,7 @@ use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
 use crate::modal::{self, py_str};
-use crate::path::{PathTracker, Step, Ways};
+use crate::path::{PathTracker, Running, Step, Ways};
 use crate::run::{
     self, count_text, decimal_value, entry_params, machine_note, prepare, quote, splice, trim,
     unprimed_envelope, Findings,
@@ -392,6 +392,9 @@ struct Writer<'a> {
     /// The motion code, and the feed, are not the same on every way to this place (`/F150.`
     /// above).
     varies: (bool, bool),
+    /// The first `G` code the code database does not have since a cycle was started, and its
+    /// line: it may end that cycle or start another one.
+    unread: Option<(String, i64)>,
     /// The last line with a `/` that is not at its start ([`split_at`]).
     split: Option<i64>,
     /// `MCALL CYCLE...` lines by number: the places of the tokens that leave when a block
@@ -502,6 +505,7 @@ impl<'a> Writer<'a> {
             pending_feed: None,
             meeting: (None, None),
             varies: (false, false),
+            unread: None,
             split: None,
             mcall_lines: BTreeMap::new(),
             mcall_used: BTreeSet::new(),
@@ -604,6 +608,16 @@ impl<'a> Writer<'a> {
                 let read = cycles::last_read(&self.tracker).cloned();
                 match read {
                     None => self.refuse_at(li, "no-schema", ""),
+                    Some(_) if self.unread.is_some() => {
+                        if let Some((code, line)) = self.unread.take() {
+                            let detail = format!(
+                                "{} on line {} is not in the code database, and it may end this cycle or start another one",
+                                code, line
+                            );
+                            self.refuse_at(li, "call-form", &detail);
+                        }
+                        self.follow(&step);
+                    }
                     Some(_) if split_at(&step).is_some() || self.split.is_some() => {
                         self.refuse_split(li, &step);
                         self.follow(&step);
@@ -709,6 +723,16 @@ impl<'a> Writer<'a> {
             self.meeting.1 = Some(step.line);
         }
         self.varies = (step.ways.motion_varies, step.ways.feed_varies);
+        if self.tracker.ends_running(step, Running::Motion) {
+            self.unread = None;
+        }
+        if let (Some(code), Some(Running::Motion), None) = (
+            step.unknown_codes.first(),
+            self.tracker.running(),
+            &self.unread,
+        ) {
+            self.unread = Some((code.clone(), step.line));
+        }
         if split_at(step).is_some_and(|at| !only_stops(&step.tokens[at..])) {
             self.split = Some(step.line);
         }

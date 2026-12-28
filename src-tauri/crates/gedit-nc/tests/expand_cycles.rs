@@ -1634,3 +1634,41 @@ fn extents_lists_a_pattern_and_a_pocket_without_a_plane_code() {
         assert!(listed(&plane).contains(&wanted), "{:?}", plane);
     }
 }
+
+// ---------------------------------------------------------------------------
+// A code gEdit does not know under a cycle (5c-51)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_hole_behind_an_unknown_g_code_is_refused_until_the_cycle_is_written_again() {
+    let drill = "G81 X5. Y5. Z-5. R2. F100.";
+    for dialect in [FANUC, HAAS] {
+        for (body, refused) in [
+            (vec!["G181", "X30.", "G80"], Some(5)),
+            (vec!["G181", "M8", "X30.", "X40.", "G80"], Some(6)),
+            (vec!["/G181", "X30.", "G80"], Some(5)),
+            // A cycle, a cancel code or a motion code that gEdit knows follows.
+            (vec!["G181", "G85 X30. Z-5. R2.", "X40.", "G80"], None),
+            (vec!["G181", "G80", "X30."], None),
+            (vec!["G181", "G0 X30.", "G80"], None),
+            (vec!["G181", "G80", drill, "G80"], None),
+            // No cycle is on, or the code is known, or it is an `M` code.
+            (vec!["G80", "G181", drill, "G80"], None),
+            (vec!["G4 P100", "X30.", "G80"], None),
+            (vec!["G61", "X30.", "G80"], None),
+            (vec!["M181", "X30.", "G80"], None),
+        ] {
+            let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3", drill];
+            program.extend(&body);
+            let answer = expand(dialect, &program, None);
+            match refused {
+                Some(line) => {
+                    answer.refused(&[&format!("{} call-form", line)]);
+                    let why = "G181 on line 4 is not in the code database";
+                    assert!(answer.why().contains(why), "{}", answer.why());
+                }
+                None => assert_eq!(answer.findings(), [""; 0], "{:?}", body),
+            }
+        }
+    }
+}

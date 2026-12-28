@@ -1053,6 +1053,9 @@ Left empty, the values are read in the units of the program.
   distance** (`CYCLE85(1,0,2,…)`). The cycle comes out to the safety distance first, and the manuals
   do not say what the control does when the retraction plane lies below it. Statistics and Time and
   the Backplot list such a cycle.
+- **A hole behind a `G` code the code database does not have** (`G181` alone on a line under
+  `G81`): the code may end the cycle or start another one. Write the cycle or `G80` again behind it,
+  or add the code to your dialect.
 - **`G43`, `G44` or `G49` in a cycle block.** A tool length offset in the block of the cycle
   is refused, because it changes the levels the cycle uses.
 - **Levels and depths that cannot be right.** A set-up clearance or a return distance below
