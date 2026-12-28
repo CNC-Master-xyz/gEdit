@@ -3043,7 +3043,15 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let up = at(&step.before)
             .zip(at(&step.after))
             .is_some_and(|(from, to)| to >= from && self.z_high.as_ref().is_none_or(|z| to >= z));
-        step.kind == "move" && !up && step.reads.iter().any(|read| read.axis == "Z")
+        let mut reads = step.reads.iter().filter(|read| read.axis == "Z").peekable();
+        // A distance up is a way up from every height.
+        let rise = |read: &path::WordRead| {
+            let token = step.tokens.get(read.token);
+            let value = token.and_then(|token| token.value.as_ref());
+            read.incremental == Some(true)
+                && value.is_some_and(|value| lex::decimal_of(value) >= Decimal::zero())
+        };
+        step.kind == "move" && !up && reads.peek().is_some() && !reads.all(rise)
     }
 
     /// Whether the first move behind the selection takes the point the run has changed.

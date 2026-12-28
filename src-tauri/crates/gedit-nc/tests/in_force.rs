@@ -3254,6 +3254,12 @@ fn a_rapid_move_along_z_in_front_of_the_first_point_is_no_plunge() {
             "G17 G90 G54 G0 X5. Y5. Z50.\nG1 Z-5. F100.".to_string(),
             "G1 Z5.\nG0 X60. Y40.",
         ),
+        // A distance up from a height the text does not give.
+        (
+            MILL,
+            "G17 G90 G54 G0 X5. Y5.".to_string(),
+            "G91 G1 Z50. F100.\nG90 G0 X60. Y40.",
+        ),
         (KLARTEXT, format!("{tool}\nL Z+250 FMAX"), next),
         (KLARTEXT, format!("{tool}\nL Z-1 R0 FMAX M91"), next),
         (KLARTEXT, format!("{tool}\nL M140 MB MAX"), next),
