@@ -3,8 +3,7 @@
 // ./README.md. Owner: Materials. Palette only, no key; the material picker of a card runs it too.
 // A save of `materials.json` in the editor reads the table again.
 
-import Boxes from 'lucide-svelte/icons/boxes';
-import { asIcon } from '$lib/app/icons';
+import Boxes from '@lucide/svelte/icons/boxes';
 import { files } from '$lib/app/fileOps';
 import { modals } from '$lib/app/modals';
 import SettingsDialog, { MATERIALS_TAB, settingsModal } from '$lib/components/dialogs/SettingsDialog.svelte';
@@ -24,7 +23,7 @@ export default {
       id: 'materials.manage',
       title: 'materials.edit',
       category: 'materials.category',
-      icon: asIcon(Boxes),
+      icon: Boxes,
       global: true,
       run: () => openMaterialsPage(),
     },

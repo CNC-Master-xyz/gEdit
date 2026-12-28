@@ -168,30 +168,67 @@ describe('use state at cursor', () => {
 
   it('fills the fields that take a value and never the result', () => {
     const { service, now } = speed();
-    expect(service.fill(state)).toEqual(['vc']);
+    expect(service.fill(state).filled).toEqual(['vc']);
     expect(now().values.vc).toBe('180');
     expect(now().solution.values.n.shown).toBe('1432');
     service.setResult('vc');
-    expect(service.fill(state)).toEqual(['n']);
+    expect(service.fill(state).filled).toEqual(['n']);
     expect(now().values.n).toBe('2000');
   });
 
   it('answers nothing without a card or a field for the values', () => {
     const { service } = fakeCards();
-    expect(service.fill(state)).toEqual([]);
+    expect(service.fill(state).filled).toEqual([]);
     service.open('dwell');
-    expect(service.fill(state)).toEqual([]);
+    expect(service.fill(state).filled).toEqual([]);
   });
 
   it('leaves out a value in the units of the program while the switch says otherwise', () => {
     const { service, program, now } = speed();
     program({ units: { value: 'mm', assumed: false } });
     service.setUnits('inch');
-    expect(service.fill(state)).toEqual([]);
+    expect(service.fill(state).filled).toEqual([]);
     expect(now().values.vc).toBe('');
     service.setResult('vc');
     // rev/min is the same in both.
-    expect(service.fill(state)).toEqual(['n']);
+    expect(service.fill(state).filled).toEqual(['n']);
+  });
+});
+
+describe('use state at cursor, a second time', () => {
+  it('empties what the first time filled and the second does not, and keeps what was typed', () => {
+    const { service, now } = speed();
+    service.fill({ 'surface-speed': '180' });
+    // The diameter was typed; the cutting speed is of the first block.
+    service.setResult('d');
+    expect(service.fill({ speed: '2000' })).toEqual({ filled: ['n'], emptied: ['vc'], otherUnits: [] });
+    expect(now().values).toEqual({ vc: '', n: '2000' });
+    service.setValue('vc', '200');
+    expect(service.fill({ speed: '900' })).toEqual({ filled: ['n'], emptied: [], otherUnits: [] });
+    expect(now().values).toEqual({ vc: '200', n: '900' });
+  });
+
+  it('keeps a calculated value once the result mark was moved away from it', () => {
+    const { service, now } = speed();
+    service.fill({ 'surface-speed': '180' });
+    service.setResult('vc');
+    service.setResult('d');
+    expect(now().values).toEqual({ vc: '180', n: '1432' });
+    expect(service.fill({ 'surface-speed': '100' })).toEqual({ filled: ['vc'], emptied: [], otherUnits: [] });
+    expect(now().values).toEqual({ vc: '100', n: '1432' });
+  });
+
+  it('empties the value kept for the other units too, and changes nothing when it fills nothing', () => {
+    const { service, now } = speed();
+    service.setResult('d');
+    service.fill({ 'surface-speed': '180', speed: '2000' });
+    expect(service.fill({})).toEqual({ filled: [], emptied: [], otherUnits: [] });
+    expect(now().values).toEqual({ vc: '180', n: '2000' });
+    service.setUnits('inch');
+    // The form shows no cutting speed in ft/min, so none was emptied there.
+    expect(service.fill({ speed: '900' })).toEqual({ filled: ['n'], emptied: [], otherUnits: [] });
+    service.setUnits('mm');
+    expect(now().values).toEqual({ vc: '', n: '900' });
   });
 });
 

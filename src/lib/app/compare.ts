@@ -128,7 +128,7 @@ import { isoSwitch } from '$lib/core/profiles/isoSwitch';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import type { EffectiveMachine, EffectiveProfile } from '$lib/core/machines/types';
 import { channelNameOf, cutLines, scopeOf, setOfLines, type Cut } from '$lib/core/channels/scope';
-import type { ChannelSet } from '$lib/core/channels/types';
+import type { ChannelProblem, ChannelSet } from '$lib/core/channels/types';
 import { channels as appChannels } from '$lib/stores/channels';
 import type {
   CompareService,
@@ -315,6 +315,8 @@ export interface CompareDeps {
    * (the saved version of a program). Optional: without it a comparison cannot be limited to a channel.
    */
   channelSet?(docId: DocId, lines?: readonly string[]): ChannelSet;
+  /** 5f-05: the background reader over text that `channelSet` is about to read (`channels.guardLines`). */
+  channelGuard?(docId: DocId, lines: readonly string[]): Promise<ChannelProblem | null>;
   /** `ui.lastParams.compare`, untrusted (§7.11). */
   memory: {
     read(): unknown;
@@ -1206,6 +1208,13 @@ export function createCompareService(deps: CompareDeps): CompareController {
 
     // P4.31: the cut is worked out before anything on screen changes, so a refusal leaves the editor as it was.
     let scoped: { cuts: { modified: Cut; original: Cut }; name: string } | null = null;
+    // 5f-05: the saved version is cut by reading it with the machine's patterns; the background reader reads it first.
+    if (o?.channel !== undefined && source.kind === 'saved' && original.kind !== 'document' && deps.channelGuard !== undefined) {
+      const stopped = await deps.channelGuard(docId, linesOf(original.text));
+      if (mine !== openSeq) return false;
+      if (!deps.docs.get(docId)) return fail('compare.noDocument');
+      if (stopped !== null) return fail(stopped.message.key, stopped.message.params);
+    }
     if (o?.channel !== undefined) {
       const made = cutSides(doc, source, original, o.channel);
       if (made === false) return false;
@@ -1524,7 +1533,7 @@ export function createCompareService(deps: CompareDeps): CompareController {
     to.pushStackElement();
     to.pushEditOperations(null, [operation], () => null);
     to.pushStackElement();
-    if (warning !== null) deps.status.show(warning, { error: true });
+    if (warning !== null) deps.status.show(warning, { warning: true });
     // The aligned view has two real editors: the target takes the focus, so Cmd+Z undoes this.
     if (isAlignedHandle(handle)) handle.focusSide(direction === 'toModified' ? 'modified' : 'original');
 
@@ -1615,7 +1624,7 @@ export function createCompareService(deps: CompareDeps): CompareController {
       () => null,
     );
     to.pushStackElement();
-    if (warning !== null) deps.status.show(warning, { error: true });
+    if (warning !== null) deps.status.show(warning, { warning: true });
     handle.focusSide(plan.target);
     return true;
   }
@@ -1805,6 +1814,7 @@ export const compareController: CompareController = createCompareService({
   modalSnapshotAt: (docId, line, expect) => appModal.snapshotAt(docId, line, expect),
   versionOf: (docId) => appEditor.versionId(docId),
   codesFor: (profileId) => appCodes.forProfile(profileId),
+  channelGuard: (docId, lines) => appChannels.guardLines(docId, lines),
   channelSet: (docId, lines) => {
     if (lines === undefined) return appChannels.fresh(docId);
     const view = appMachines.effective(docId);

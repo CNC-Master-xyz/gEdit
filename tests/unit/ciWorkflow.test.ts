@@ -57,6 +57,69 @@ describe('ci.yml: the checks job', () => {
   });
 });
 
+describe('ci.yml: a pull request of documentation only needs no macOS runner', () => {
+  it('asks the script on the merge commit of the pull request and its parents', () => {
+    const changes = job(CI, 'changes');
+    expect(changes).toContain('run: node scripts/ci-docs-only.mjs');
+    expect(changes).toContain('fetch-depth: 2\n');
+    expect(changes).toContain('code: ${{ steps.paths.outputs.code }}');
+  });
+
+  it('leaves out the Rust and bundle jobs only when the script said so', () => {
+    // `!= 'false'`, never `== 'true'`: a job that failed says nothing, and then everything runs.
+    expect(job(CI, 'rust')).toContain("if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}");
+    expect(job(CI, 'bundle')).toContain("needs.changes.outputs.code != 'false'");
+    expect(job(CI, 'bundle')).toContain("needs.checks.result == 'success'");
+  });
+
+  it('never leaves out the checks, which hold the docs link and changelog checks', () => {
+    expect(job(CI, 'checks')).not.toContain('needs.changes');
+  });
+});
+
+describe('ci.yml: which systems the Rust and bundle jobs run on', () => {
+  /** The matrix expression of the job `rust`, evaluated as GitHub does for strings with && and ||. */
+  function rustSystems(event: string, ref: string): string[] {
+    const expression = /os: \$\{\{ (fromJSON\(.*\)) \}\}\n/.exec(job(CI, 'rust'))?.[1];
+    if (!expression) throw new Error('the job rust has no matrix expression');
+    const run = new Function('github', 'fromJSON', `return ${expression.replaceAll('==', '===')};`) as (github: object, fromJSON: (text: string) => string[]) => string[];
+    return run({ event_name: event, ref }, (text) => JSON.parse(text) as string[]);
+  }
+
+  it('runs Rust on Windows and Linux only on a pull request, which takes no macOS runner', () => {
+    expect(rustSystems('pull_request', 'refs/pull/1/merge')).toEqual(['windows-latest', 'ubuntu-22.04']);
+    expect(job(CI, 'bundle')).toContain('os: [windows-latest, ubuntu-22.04]\n');
+  });
+
+  it.each([
+    ['a push to dev', 'push', 'refs/heads/dev'],
+    ['a push to main', 'push', 'refs/heads/main'],
+    ['a run by hand', 'workflow_dispatch', 'refs/heads/dev'],
+    ['a release tag', 'push', 'refs/tags/v1.3.0'],
+  ])('runs Rust on all three on %s', (_what, event, ref) => {
+    expect(rustSystems(event, ref)).toEqual(['macos-15', 'windows-latest', 'ubuntu-22.04']);
+  });
+
+  it('asks for a macOS runner in the job rust only', () => {
+    for (const name of ['changes', 'checks', 'python', 'bundle']) expect(job(CI, name), name).not.toMatch(/^(?!\s*#).*macos/m);
+  });
+
+  it('builds the macOS bundle in the macOS leg, also when a test step failed, and not when a release asks to leave it out', () => {
+    const rust = job(CI, 'rust');
+    expect(rust).toContain("if: ${{ !cancelled() && runner.os == 'macOS' && steps.packages.outcome == 'success' && !inputs.skip-bundles }}\n        run: npx tauri build --debug\n");
+    expect(rust).toContain('- id: packages\n        run: npm ci\n');
+    expect(rust).toContain("if: ${{ !cancelled() && steps.debug-bundle.outcome == 'success' }}");
+    expect(rust).toContain('src-tauri/target/debug/bundle/dmg/*.dmg');
+    // after every test, so that a failed bundle keeps no test from running
+    expect(rust.indexOf('npx tauri build --debug')).toBeGreaterThan(rust.lastIndexOf('cargo test'));
+    expect(rust).toContain("timeout-minutes: ${{ matrix.os == 'macos-15' && 105 || 45 }}\n");
+  });
+
+  it('builds no bundle in the job bundle on a push to dev, which builds the macOS one only', () => {
+    expect(job(CI, 'bundle')).toContain("&& !(github.event_name == 'push' && github.ref == 'refs/heads/dev') && !inputs.skip-bundles");
+  });
+});
+
 describe('ci.yml: the python job', () => {
   const python = job(CI, 'python');
 
@@ -104,6 +167,12 @@ describe('harness.yml', () => {
     expect(clippy).toBeGreaterThan(sync);
     expect(suite).toBeGreaterThan(clippy);
   });
+
+  it('runs the Rust tests of harness.rs after the build and before the suite, which relies on their guard', () => {
+    const tests = HARNESS.indexOf('tests/runtime/rust-tests.sh');
+    expect(tests).toBeGreaterThan(HARNESS.indexOf('tests/runtime/sync.sh'));
+    expect(HARNESS.indexOf('tests/runtime/suite.sh')).toBeGreaterThan(tests);
+  });
 });
 
 describe('what the workflows run exists', () => {
@@ -112,7 +181,7 @@ describe('what the workflows run exists', () => {
 
   it('names at least the new scripts', () => {
     expect(commands).toEqual(expect.arrayContaining(['scripts/check-bundle.mjs', 'scripts/check-license-list.mjs', 'scripts/check-control-bytes.mjs']));
-    expect(shells).toEqual(expect.arrayContaining(['tests/runtime/clippy.sh', 'tests/runtime/sync.sh']));
+    expect(shells).toEqual(expect.arrayContaining(['tests/runtime/clippy.sh', 'tests/runtime/rust-tests.sh', 'tests/runtime/sync.sh']));
   });
 
   it.each([...new Set([...commands, ...shells])])('%s is a file', (path) => {

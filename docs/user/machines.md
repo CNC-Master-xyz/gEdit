@@ -380,6 +380,9 @@ it. Once a file has a choice, it keeps it: making another machine the default la
 not change that file. `Settings ▸ Files ▸ Remember where you were in each file` turns the
 memory off, and the dialect's default machine takes over again.
 
+A default machine that cannot be used is left out in the same way, and gEdit says so once for
+each document: the program is then read with the dialect's defaults.
+
 A remembered machine that is no longer there — you removed it, or you replaced
 `machines.json` with a copy that does not have it — is not used: the document falls back to
 the dialect's default machine, or to none, and gEdit says so once. Changing a document's
@@ -844,7 +847,10 @@ colour of such a word in the editor does not change: the colouring belongs to th
 not to the machine.
 
 A name may not be a word the dialect already reads: an axis, centre, feed or tool address, a
-keyword such as `TRANS` or `MCALL`, or a code. The form says what the word already is.
+keyword such as `TRANS` or `MCALL`, a code, or a word of the Sinumerik language that takes a value,
+such as `AP`, `RP`, `TURN`, `POS` or `POSA`. The control does not take its fixed words (`POS`) as an
+axis name either. Some addresses (`AP`, `TURN`) the machine builder can rename; gEdit cannot see
+that and refuses them all. The form says what the word already is.
 The scripts that move a program treat an extra axis like the axes they do not move (a Fanuc
 mill's `U`, `V` or `W`): **Translate, Rotate and Mirror leave its words as written.** Translate
 says so in an information row that names the words it left, so that a user whose `AA` runs along
@@ -864,7 +870,10 @@ script that needs to know what a block does still refuses it.
 ## Motion and limits
 
 The page **Motion and limits** of the machine form holds what the machine's own documentation
-says about how fast it moves, how far it goes and how strong its spindle is. Three built-in
+says about how fast it moves, how far it goes and how strong its spindle is. The page has two halves,
+**Motion** (the rates, the tool change and the peck values) and **Limits** (the spindle and the
+travel); the buttons under **Units** show one or the other. A half with a value that cannot be
+saved has a `!` on its button. Three built-in
 commands read it: [Statistics and Time](scripts.md#statistics-and-time) for the estimated time,
 [Expand Drilling Cycles](scripts.md#expand-drilling-cycles) for the two peck values, and the
 **Spindle speed limit** and **Travel** checks of

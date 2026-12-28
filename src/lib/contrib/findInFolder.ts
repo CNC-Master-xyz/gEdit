@@ -12,8 +12,7 @@
 // slow pattern (the rows found so far stay), and from the Stop button of the status bar. The
 // rows open their file on a click: `openRow` grants the one file, opens it and reveals the line.
 
-import Search from 'lucide-svelte/icons/folder-search';
-import { asIcon } from '$lib/app/icons';
+import Search from '@lucide/svelte/icons/folder-search';
 import { dialogs } from '$lib/app/dialogs';
 import { files } from '$lib/app/fileOps';
 import { modals } from '$lib/app/modals';
@@ -188,7 +187,7 @@ export function startSearch(form: FolderForm, prepared: Prepared): Running {
   const run = async (): Promise<void> => {
     const rows: FolderRow[] = [];
     let hitCount = 0;
-    const outcome: FolderOutcome = { summary: null, stoppedByUser: false, capped: false, slowFile: null, undecoded: 0, queryRefused: [] };
+    const outcome: FolderOutcome = { summary: null, stoppedByUser: false, capped: false, slowFile: null, undecoded: 0, queryRefused: [], gaveUp: [] };
     const parsed = new Map<string, ReturnType<typeof parseQuery>>();
     let runner: GuardRunner | null = null;
     try {
@@ -241,6 +240,7 @@ export function startSearch(form: FolderForm, prepared: Prepared): Running {
         halt();
         return;
       }
+      if (found.gaveUp !== undefined) outcome.gaveUp.push({ file: file.rel, line: found.gaveUp });
       if (found.hits.length > 0) {
         rows.push(...hitRows(file, form.root, found.hits));
         hitCount += found.hits.length;
@@ -288,7 +288,8 @@ export function startSearch(form: FolderForm, prepared: Prepared): Running {
     outcome.stoppedByUser = stoppedByUser;
     for (const row of rows) row.search = id;
     results.show(reportOf(form, prepared, rows, outcome));
-    status.show(t(rows.length === 0 ? 'findInFolder.foundNone' : 'findInFolder.found', { count: rows.length }));
+    if (outcome.gaveUp.length > 0) status.show(t('findInFolder.foundIncomplete'), { warning: true });
+    else status.show(t(rows.length === 0 ? 'findInFolder.foundNone' : 'findInFolder.found', { count: rows.length }));
   };
 
   const handle: Running = { stop, done: run().catch((err: unknown) => {
@@ -429,7 +430,7 @@ export default {
       id: 'search.findInFolder',
       title: 'findInFolder.command',
       category: 'search.category',
-      icon: asIcon(Search),
+      icon: Search,
       run: findInFolder,
     },
   ],

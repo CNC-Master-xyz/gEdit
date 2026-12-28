@@ -945,6 +945,13 @@ describe('the parts of the machine form', () => {
     expect(source.match(/section = 'general';\n\s+draft = /g)).toHaveLength(3);
   });
 
+  // The page has no DOM here to change a preset in, so the level is held in the source.
+  it('says the power-on codes a change dropped as a warning (5f-14)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('./MachinesPage.svelte', import.meta.url), 'utf8');
+    expect(source).toMatch(/t\('machines\.page\.modalDropped',[^\n]*\{ warning: true \}\)/);
+  });
+
   it('names its own button apart from the Save of the dialog, which stands right under it', async () => {
     const { t, hasKey } = await import('$lib/i18n');
     expect(hasKey('common.save')).toBe(true);

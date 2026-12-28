@@ -20,10 +20,9 @@
 // A form that does not parse is asked again with what was typed, so a slip in a regex
 // costs one correction and not the whole form.
 
-import Replace from 'lucide-svelte/icons/replace';
-import ScanSearch from 'lucide-svelte/icons/scan-search';
-import Search from 'lucide-svelte/icons/search';
-import { asIcon } from '$lib/app/icons';
+import Replace from '@lucide/svelte/icons/replace';
+import ScanSearch from '@lucide/svelte/icons/scan-search';
+import Search from '@lucide/svelte/icons/search';
 import { modals } from '$lib/app/modals';
 import { status } from '$lib/app/status';
 import { transforms } from '$lib/app/transforms';
@@ -169,6 +168,8 @@ async function findAll(context: CommandContext): Promise<void> {
   const rows: Record<string, unknown>[] = [];
   let dropped = 0;
   let skipped = 0;
+  // 5f-09: where the engine gave up; the list is then not complete and says so.
+  const gaveUp: { line: number; document: string }[] = [];
   for (const target of targets) {
     const scope = scopeFor(target, channelId);
     if (scope.skipped) {
@@ -186,12 +187,23 @@ async function findAll(context: CommandContext): Promise<void> {
       say(found.refused, true);
       return;
     }
+    if (found.gaveUp !== undefined) gaveUp.push({ line: found.gaveUp, document: target.title });
     for (const hit of found.hits) rows.push(rowOf(hit, target));
     if (found.truncated) dropped += countHits(lines, view.cp, query, { codes: view.codes, ranges: scope.ranges }) - found.hits.length;
   }
 
+  const complete = gaveUp.length === 0;
+  const notes = [
+    ...gaveUp.map((g) => (answers.scope === 'open' ? t('search.gaveUpIn', { line: g.line, document: g.document }) : t('search.gaveUp', { line: g.line }))),
+    ...(channelId === null ? [] : [scopeMessage(channelId, offered, skipped)]),
+  ];
+  const count = rows.length + dropped;
+  const title =
+    rows.length === 0
+      ? t(complete ? 'search.titleNone' : 'search.titleIncomplete', { query: text })
+      : t(complete ? 'search.title' : 'search.titleAtLeast', { count, query: text });
   const report: ReportData = {
-    title: rows.length === 0 ? t('search.titleNone', { query: text }) : t('search.title', { count: rows.length + dropped, query: text }),
+    title,
     columns: [
       ...(answers.scope === 'open' ? [{ key: 'document', label: t('search.columnDocument') }] : []),
       { key: 'line', label: t('search.columnLine') },
@@ -200,10 +212,11 @@ async function findAll(context: CommandContext): Promise<void> {
     rows,
     docId: activeId,
     ...(dropped > 0 ? { dropped } : {}),
-    ...(channelId === null ? {} : { message: scopeMessage(channelId, offered, skipped) }),
+    ...(notes.length === 0 ? {} : { message: notes.join(' ') }),
   };
   results.show(report);
-  status.show(rows.length === 0 ? t('search.foundNone') : t('search.found', { count: rows.length + dropped }));
+  if (!complete) status.show(t('search.foundIncomplete'), { warning: true });
+  else status.show(rows.length === 0 ? t('search.foundNone') : t('search.found', { count }));
 }
 
 /** The Results message of a search limited to a channel: which one, and the documents that had none of it. */
@@ -302,7 +315,7 @@ export default {
       id: 'search.findAll',
       title: 'search.findAll',
       category: 'search.category',
-      icon: asIcon(Search),
+      icon: Search,
       keys: 'Mod+Shift+F',
       global: true,
       enabled: hasDocument,
@@ -312,7 +325,7 @@ export default {
       id: 'search.replace',
       title: 'search.replace',
       category: 'search.category',
-      icon: asIcon(Replace),
+      icon: Replace,
       enabled: hasDocument,
       run: replaceAll,
     },
@@ -320,7 +333,7 @@ export default {
       id: 'search.wholeAddressInFind',
       title: 'search.wholeAddressInFind',
       category: 'search.category',
-      icon: asIcon(ScanSearch),
+      icon: ScanSearch,
       enabled: hasDocument,
       run: wholeAddressInFind,
     },

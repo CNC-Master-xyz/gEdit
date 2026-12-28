@@ -71,6 +71,10 @@ describe('a refused file', () => {
     expect(tags(markup, 'import-group')).toEqual([]);
   });
 
+  it('shows the row of a cut list as "and more", not as a refusal of the whole file (5f-03)', () => {
+    expect(refusalText({ path: '', reason: 'more' }, t)).toBe(t('configuration.preview.moreRefusals'));
+  });
+
   it('names the whole file when a refusal has no entry', () => {
     expect(refusalText({ path: '', reason: 'not-zip' }, t)).toBe(
       `${t('configuration.preview.wholeFile')}: ${t('configuration.refusal.notZip')}`,

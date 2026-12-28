@@ -1249,6 +1249,7 @@ name = "gedit"
 version = "1.2.0"
 dependencies = [
  "gedit-nc",
+ "icu_normalizer",
  "libc",
  "objc2",
  "serde",

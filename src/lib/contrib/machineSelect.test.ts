@@ -112,7 +112,8 @@ vi.mock('$lib/stores/fileMemory', () => ({
 
 vi.mock('$lib/app/status', () => ({
   status: {
-    show: (text: string, o?: { error?: boolean }) => fake.shown.push({ text, error: o?.error === true }),
+    show: (text: string, o?: { error?: boolean; warning?: boolean }) =>
+      fake.shown.push({ text, error: o?.error === true, ...(o?.warning === true ? { warning: true } : {}) }),
   },
 }));
 
@@ -322,6 +323,17 @@ describe('picking a machine', () => {
     await contrib.commands[0].run();
     expect(fake.setForDoc).toHaveBeenCalledWith(id, 'lathe-2');
     expect(fake.shown.at(-1)?.text).toContain('Lathe 2');
+  });
+
+  it('says it as a warning when the machine is of another type than the program (5f-14)', async () => {
+    const { machines } = await import('$lib/stores/machines');
+    fake.setList([LATHE_2]);
+    addDoc('/nc/part.nc');
+    const spy = vi.spyOn(machines, 'typeMismatch').mockReturnValue({ name: 'Lathe 2', machineType: 'lathe', documentType: 'mill' });
+    fake.answers.push({ kind: 'machine', id: 'lathe-2' });
+    await contrib.commands[0].run();
+    expect(fake.shown.at(-1)).toMatchObject({ error: false, warning: true });
+    spy.mockRestore();
   });
 
   it('records an explicit "none"', async () => {

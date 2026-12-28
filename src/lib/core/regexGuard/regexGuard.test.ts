@@ -46,7 +46,7 @@ describe('runGuardJob', () => {
 
   it('tells the caller which probe starts', () => {
     const seen: string[] = [];
-    runGuardJob(job([probe({ id: 'a' }), probe({ id: 'b' })], ['x']), (id) => seen.push(id));
+    runGuardJob(job([probe({ id: 'a' }), probe({ id: 'b' })], ['x']), { onProbe: (id) => seen.push(id) });
     expect(seen).toEqual(['a', 'b']);
   });
 });

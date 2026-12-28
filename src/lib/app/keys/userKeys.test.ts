@@ -14,7 +14,7 @@ const def = (id: string, keys?: CommandDef['keys']): CommandDef => ({ id, title:
 function setup(file: Partial<KeybindingsLoad> = {}, over: Partial<UserKeysDeps> = {}) {
   const applied: UserBindings[] = [];
   const saved: Record<string, unknown>[] = [];
-  const shown: { text: string; error: boolean; detail?: string }[] = [];
+  const shown: { text: string; error: boolean; warning?: boolean; detail?: string }[] = [];
   const deps: UserKeysDeps = {
     load: async () => ({ keybindings: {}, error: null, readOnly: false, ...file }),
     save: async (f) => {
@@ -22,7 +22,7 @@ function setup(file: Partial<KeybindingsLoad> = {}, over: Partial<UserKeysDeps> 
     },
     declared: () => [def('file.save', 'Mod+S'), def('misc'), def('other', { mac: 'Mod+O', other: 'Ctrl+O' })],
     apply: (b) => applied.push(b),
-    show: (text, o) => shown.push({ text, error: o?.error === true, ...(o?.detail === undefined ? {} : { detail: o.detail }) }),
+    show: (text, o) => shown.push({ text, error: o?.error === true, ...(o?.warning === true ? { warning: true } : {}), ...(o?.detail === undefined ? {} : { detail: o.detail }) }),
     isMac: false,
     available: true,
     ...over,
@@ -49,6 +49,7 @@ describe('load', () => {
     expect(shown).toHaveLength(1);
     expect(shown[0].text).toBe('1 entry in the key file was ignored. It stays in the file unless you change that command.');
     expect(shown[0].detail).toContain('bindings.file');
+    expect(shown[0]).toMatchObject({ error: false, warning: true }); // 5f-14
   });
 
   it('a file from a newer gEdit is read, applied and not written', async () => {
@@ -56,6 +57,7 @@ describe('load', () => {
     await service.load();
     expect(applied).toEqual([{ misc: 'Mod+K' }]);
     expect(shown[0].text).toContain('newer gEdit');
+    expect(shown[0]).toMatchObject({ error: false, warning: true }); // 5f-14
     await expect(service.setKey('misc', 'Mod+J')).resolves.toBe(false);
     expect(saved).toEqual([]);
     expect(applied).toHaveLength(1);
@@ -143,6 +145,7 @@ describe('edits', () => {
     await expect(service.setKey('misc', 'Mod+S')).resolves.toBe(true);
     expect(saved).toHaveLength(1);
     expect(shown.at(-1)?.text).toMatch(/^Saved\. 1 key is used twice/);
+    expect(shown.at(-1)).toMatchObject({ error: false, warning: true }); // 5f-14
   });
 
   it('a clean save is quiet', async () => {
@@ -258,5 +261,24 @@ describe('entries the reader dropped', () => {
     await service.resetAll();
     // `misc` was bound on both systems: this one's key goes, the other system's stays.
     expect(saved.at(-1)).toEqual({ bindings: { misc: { mac: 'Mod+K' }, typo: 'Mod+Shft+K' } });
+  });
+});
+
+describe('a key that moves to another command (a script copied to the user folder, 5f-07)', () => {
+  it('takes both platforms along, with what the reader could not take', async () => {
+    const { service, saved } = setup({ keybindings: { bindings: { misc: 'Mod+L', 'script.run:extra0:a.py': { mac: 'Mod+J', other: 'Mod+Shft+J' } } } });
+    await service.load();
+    await expect(service.move('script.run:extra0:a.py', 'script.run:user:a.py')).resolves.toBe(true);
+    expect(saved.at(-1)).toEqual({ bindings: { misc: 'Mod+L', 'script.run:user:a.py': { mac: 'Mod+J', other: 'Mod+Shft+J' } } });
+    expect(get(service.state).bindings).toEqual({ misc: 'Mod+L', 'script.run:user:a.py': { mac: 'Mod+J' } });
+  });
+
+  it('writes nothing when there is no key, or the new command has one of its own', async () => {
+    const { service, saved } = setup({ keybindings: { bindings: { old: 'Mod+K', taken: 'Mod+J' } } });
+    await service.load();
+    await expect(service.move('none', 'new')).resolves.toBe(true);
+    await expect(service.move('old', 'taken')).resolves.toBe(true);
+    expect(saved).toEqual([]);
+    expect(get(service.state).bindings).toEqual({ old: 'Mod+K', taken: 'Mod+J' });
   });
 });

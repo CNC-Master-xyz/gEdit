@@ -4,18 +4,17 @@
 // This file declares the two surfaces and the commands that show them; what goes between the
 // program and the calculator is `calculatorLink.ts`. The engine and the tape are `app/calculator.ts`.
 
-import CalculatorIcon from 'lucide-svelte/icons/calculator';
-import Eraser from 'lucide-svelte/icons/eraser';
+import CalculatorIcon from '@lucide/svelte/icons/calculator';
+import Eraser from '@lucide/svelte/icons/eraser';
 import { get } from 'svelte/store';
 import { calculator } from '$lib/app/calculator';
-import { asIcon } from '$lib/app/icons';
 import { notifyContextChanged } from '$lib/app/registry/commands';
 import { panels } from '$lib/app/registry/panels';
 import CalculatorPage from '$lib/components/calculator/CalculatorPage.svelte';
 import CalculatorPanel from '$lib/components/calculator/CalculatorPanel.svelte';
 import { shownRightPanel } from '$lib/contrib/backplot';
 import { CALCULATOR_PAGE_ID, CALCULATOR_PANEL_ID } from '$lib/core/calculator/types';
-import { layout } from '$lib/stores/layout';
+import { layout, panelOnShow } from '$lib/stores/layout';
 import { pages } from '$lib/stores/pages';
 import type { Contribution, Disposable } from '$lib/app/types';
 
@@ -34,7 +33,7 @@ export default {
       id: 'calculator.open',
       title: 'calculator.command.open',
       category: 'calculator.category',
-      icon: asIcon(CalculatorIcon),
+      icon: CalculatorIcon,
       global: true,
       run: () => void pages.show(CALCULATOR_PAGE_ID),
     },
@@ -42,15 +41,16 @@ export default {
       id: 'view.toggleCalculator',
       title: 'calculator.command.toggle',
       category: 'view.category',
-      icon: asIcon(CalculatorIcon),
+      icon: CalculatorIcon,
       global: true,
+      pressed: () => panelOnShow(CALCULATOR_PANEL_ID),
       run: () => toggleCalculator(),
     },
     {
       id: 'calculator.clearTape',
       title: 'calculator.command.clearTape',
       category: 'calculator.category',
-      icon: asIcon(Eraser),
+      icon: Eraser,
       global: true,
       enabled: hasRows,
       run: () => calculator.clear(),
@@ -61,12 +61,12 @@ export default {
       id: CALCULATOR_PANEL_ID,
       region: 'right',
       title: 'calculator.title',
-      icon: asIcon(CalculatorIcon),
+      icon: CalculatorIcon,
       component: CalculatorPanel,
       order: 20,
     },
   ],
-  pages: [{ id: CALCULATOR_PAGE_ID, title: 'calculator.title', icon: asIcon(CalculatorIcon), component: CalculatorPage }],
+  pages: [{ id: CALCULATOR_PAGE_ID, title: 'calculator.title', icon: CalculatorIcon, component: CalculatorPage }],
   // Tools tab, group Calculator: 50 to 56, shared with `calculatorLink.ts` (51 to 55).
   ribbon: [
     { tab: 'tools', group: 'calculator.group', command: 'calculator.open', order: 50, size: 'large' },

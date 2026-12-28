@@ -121,6 +121,11 @@ export default {
     /** Documentation note on an entry that still carries `verify: true`. */
     unverified: 'Not verified yet. Check it against the documentation of your control.',
     required: 'Required: {list}',
+    /** A cycle written in two blocks: the words the inserted text leaves out, because they stand in the other block. */
+    requiredInFirst: 'The first block of this cycle needs: {list}',
+    requiredInSecond: 'This cycle has a second block, with the same code. It needs: {list}',
+    /** The same, for a code file that does not say which word belongs to which block. */
+    requiredInTwo: 'This cycle is written in two blocks. They need: {list}',
     modal: 'modal',
   },
   /** Database group ids. The key is built at runtime; an unknown group keeps its raw name. */

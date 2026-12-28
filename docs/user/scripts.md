@@ -1931,7 +1931,9 @@ same on every way. When it is not, because the loop steps on, the run is refused
 (`position-unknown`) and the row names the block that has to write `X` and `Y`. When the text does not say where the tool stands (behind `M98 P2`, or behind `G0 X#1`) and the
 first move is a distance or an arc, the selection is changed and one warning names that block
 (`start-unwritten`) and the line that leaves the point open: the moves are turned or mirrored as they are written, the point they start
-from is not. If you rotate the middle of a program, start the selection at such a block. The lines
+from is not. A first move that leaves out the mirrored axis there (`G0 X#1` / `G0 Y20.`, mirrored in X) is refused by mirror
+(`position-unknown`), because it would run at the old X; where no line above writes that axis at all, it gets
+the same warning instead. If you rotate the middle of a program, start the selection at such a block. The lines
 before and after stay where they were.
 
 A feed move down in front of the first X and Y of the selection, or a drilling cycle there, runs at the point
@@ -2760,8 +2762,8 @@ A problem says where it is, for example *package shop-a: lathe.json*.
 **A package script cannot be edited in place.** Its commands in the Scripts tab are listed
 under the package's name. **Edit Script** asks whether to copy it to your scripts folder and edit the copy, and
 **Copy to My Scripts** in the palette makes the same copy. The copy goes
-to your own folder, shadows the original, and is yours to change. To change the package itself,
-edit the files in its folder.
+to your own folder, shadows the original, and is yours to change. A keyboard shortcut you gave the
+original runs the copy from then on. To change the package itself, edit the files in its folder.
 
 **Trust.** A package is as trusted as a script you wrote: its scripts run with your rights (see
 [Security](#security)). Switching a package on is your decision, and nothing runs just because a

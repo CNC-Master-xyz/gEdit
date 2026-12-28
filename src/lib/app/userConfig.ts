@@ -100,7 +100,7 @@ export interface UserConfigDeps {
   /** The head of a document, for detection; empty while it has no model. */
   text(id: string): string;
   setProfile(id: string, profileId: string): void;
-  status(text: string): void;
+  status(text: string, o?: { warning?: boolean }): void;
   report(data: ReportData): void;
   /** The two user folders (`config_load`), or null before they are known. */
   paths: Readable<ConfigPaths | null>;
@@ -112,7 +112,17 @@ export interface UserConfigDeps {
 export interface UserConfigPackages {
   /** The package folders of the last load with their manifests; null until the first load has asked. */
   readonly packages: Readable<PackageList | null>;
+  /**
+   * Start-up only (CODE-4): asks for the folders' contents now, before the settings are in.
+   * Nothing is applied and nothing is said; the next `load()` takes the answer instead of asking.
+   */
+  readAhead(): void;
 }
+
+/** What one wave of round trips brought back. */
+type Wave =
+  | { ok: true; listing: { kind: UserFileKind; files: Listed[] }[]; packaged: { kind: UserFileKind; files: Listed[] }[]; packages: Promise<void> }
+  | { ok: false; error: unknown; packages: Promise<void> };
 
 /** One file of the user's own folder or of a package, as it was listed. */
 interface Listed {
@@ -329,13 +339,11 @@ export function createUserConfig(deps: UserConfigDeps): UserConfigService & User
     }
   }
 
-  async function run(): Promise<ProfileProblem[]> {
-    if (!deps.available()) return get(problemList);
-
-    let listing: { kind: UserFileKind; files: Listed[] }[];
-    let packaged: { kind: UserFileKind; files: Listed[] }[] = [];
-    // One wave of round trips (WY-CODE-4): the user lists, the packages' lists and the packages'
-    // own list are asked together, not one after the other. The packages' list never rejects.
+  /**
+   * One wave of round trips (WY-CODE-4): the user lists, the packages' lists and the packages'
+   * own list are asked together, not one after the other. Never rejects.
+   */
+  async function readWave(): Promise<Wave> {
     const packages = refreshPackages();
     try {
       const [mine, theirs] = await Promise.all([
@@ -346,16 +354,31 @@ export function createUserConfig(deps: UserConfigDeps): UserConfigService & User
               KINDS.map(async (kind) => ({ kind, files: layerSorted(await deps.listPackageFiles!(kind)) })),
             ),
       ]);
-      listing = mine;
-      packaged = theirs;
+      return { ok: true, listing: mine, packaged: theirs, packages };
     } catch (error) {
+      return { ok: false, error, packages };
+    }
+  }
+
+  /** The wave `readAhead` started, until the first load takes it. */
+  let early: Promise<Wave> | null = null;
+
+  async function run(): Promise<ProfileProblem[]> {
+    if (!deps.available()) return get(problemList);
+
+    const wave = await (early ?? readWave());
+    early = null;
+    const { packages } = wave;
+    if (!wave.ok) {
       await packages;
       // The folder cannot be listed: nothing changes, and the user is told why.
+      const { error } = wave;
       const message = `the folder could not be read: ${error instanceof Error ? error.message : String(error)}`;
       const problems = [{ origin: 'user' as const, file: null, profileId: null, path: '', message }];
       publish(problems, true);
       return problems;
     }
+    const { listing, packaged } = wave;
 
     // The packages' list (manifests, counts) follows every load, even one that changes nothing.
     await packages;
@@ -430,7 +453,7 @@ export function createUserConfig(deps: UserConfigDeps): UserConfigService & User
 
     const back = restore();
     const moved = redetect();
-    if (moved > 0) deps.status(t('userConfig.load.redetected', { count: moved }));
+    if (moved > 0) deps.status(t('userConfig.load.redetected', { count: moved }), { warning: true });
     else if (back > 0) deps.status(t('userConfig.load.restored', { count: back }));
     const capped = capProblems(problems);
     publish(capped.problems, true, capped.dropped);
@@ -441,6 +464,10 @@ export function createUserConfig(deps: UserConfigDeps): UserConfigService & User
     files: { subscribe: fileList.subscribe },
     problems: { subscribe: problemList.subscribe },
     packages: { subscribe: packageList.subscribe },
+
+    readAhead(): void {
+      if (deps.available()) early ??= readWave();
+    },
 
     load(): Promise<ProfileProblem[]> {
       const next = tail.then(run, run).catch((error: unknown) => {
@@ -481,7 +508,7 @@ export const userConfig: UserConfigService & UserConfigPackages = createUserConf
   docs: () => appDocs.all(),
   text: (id) => (appEditor.hasModel(id) ? appEditor.getLines(id, 1, DETECT_LINES).join('\n') : ''),
   setProfile: (id, profileId) => appFiles.setProfile(id, profileId),
-  status: (text) => appStatus.show(text),
+  status: (text, o) => appStatus.show(text, o),
   report: (data) => appResults.show(data),
   paths: appSettings.paths,
   caseInsensitivePaths: isMacPlatform() || isWindowsPlatform(),

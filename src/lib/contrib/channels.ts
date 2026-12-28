@@ -24,14 +24,13 @@
 //
 // Channel names are the machine's own text and stay untranslated (README rule 3).
 
-import ArrowLeftRight from 'lucide-svelte/icons/arrow-left-right';
-import Columns2 from 'lucide-svelte/icons/columns-2';
-import Hourglass from 'lucide-svelte/icons/hourglass';
-import Merge from 'lucide-svelte/icons/merge';
-import Save from 'lucide-svelte/icons/save';
-import Split from 'lucide-svelte/icons/split';
+import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+import Columns2 from '@lucide/svelte/icons/columns-2';
+import Hourglass from '@lucide/svelte/icons/hourglass';
+import Merge from '@lucide/svelte/icons/merge';
+import Save from '@lucide/svelte/icons/save';
+import Split from '@lucide/svelte/icons/split';
 import ChannelStatus from '$lib/components/status/ChannelStatus.svelte';
-import { asIcon } from '$lib/app/icons';
 import { dialogs } from '$lib/app/dialogs';
 import { files } from '$lib/app/fileOps';
 import { modals } from '$lib/app/modals';
@@ -460,11 +459,24 @@ async function checkSync(): Promise<void> {
   const machine = machines.effective(id).machine;
   // M12 fix F4: a resolution that ran out of its time is said, never an empty report.
   const slow = tooSlow(set);
+  // 5f-05: a pattern that was stopped turned the channels off; say that, not "no channel settings".
+  const off = patternProblem(set);
+  if (off !== null) {
+    say(off.message, true);
+    return;
+  }
   if (params === null || (set.layout === 'none' && !slow)) {
     say({ key: 'channels.report.noChannels' }, true);
     return;
   }
-  const result = slow ? { findings: [], truncated: true, checked: [], notChecked: [], otherMachines: [], abandoned: true } : channels.check(id);
+  // 5f-05: the other open channels are read by the background reader before the check reads them.
+  const checked = slow ? null : await channels.checkGuarded(id);
+  if (checked !== null && 'stopped' in checked) {
+    say(checked.stopped.message, true);
+    return;
+  }
+  if (docs.get(id) === undefined) return; // closed while the reader worked
+  const result = checked === null ? { findings: [], truncated: true, checked: [], notChecked: [], otherMachines: [], abandoned: true } : checked.result;
   const names = new Map(params.list.map((c) => [c.id, c.name]));
   const report = checkReport({
     machine: machine.name ?? t('channels.report.noMachine'),
@@ -502,6 +514,11 @@ async function checkSync(): Promise<void> {
     }
   }
   if (changed) await checkSync();
+}
+
+/** The problem of a set whose channels are off because a pattern of the machine's was stopped or given up on, else null. */
+function patternProblem(set: ChannelSet): ChannelProblem | null {
+  return set.problems.find((p) => p.message.key === 'channels.problems.patternStopped' || p.message.key === 'channels.problems.patternGaveUp') ?? null;
 }
 
 // --- the tester --------------------------------------------------------------------
@@ -748,6 +765,32 @@ export function mergeBack(deps: MergeBackDeps, activeId: DocId): void {
   deps.say({ key: 'channels.merge.done', params: { count: answer.merged.length } });
 }
 
+/**
+ * `mergeBack` after the background reader (5f-05): the merged program is made of the lines of the
+ * program and of its channel documents, so the machine's patterns read all of them there first.
+ * A pattern that does not come through is said, and nothing is merged.
+ */
+export async function mergeBackGuarded(
+  deps: MergeBackDeps & { guardLines(id: DocId, lines: readonly string[]): Promise<ChannelProblem | null> },
+  activeId: DocId,
+): Promise<void> {
+  const records = splitRecords.forDoc(activeId);
+  const sourceId = records[0]?.sourceId;
+  if (sourceId !== undefined && deps.docs.get(sourceId) !== undefined) {
+    const read = (id: DocId): string[] => (deps.docs.get(id) === undefined ? [] : deps.editor.getLines(id, 1, deps.editor.getLineCount(id)));
+    const channelDocs = new Set(records.flatMap((record) => record.channels.map((c) => c.docId)));
+    // One document at a time, so a line a message names is that document's.
+    for (const docId of [sourceId, ...channelDocs]) {
+      const stopped = await deps.guardLines(sourceId, read(docId));
+      if (stopped !== null) {
+        deps.say(stopped.message, true);
+        return;
+      }
+    }
+  }
+  mergeBack(deps, activeId);
+}
+
 // --- the channel files on disk (P4.31) ------------------------------------------------
 
 /** Everything `saveChannelFiles` touches, so a test can drive it without the app. */
@@ -847,7 +890,7 @@ export default {
       id: 'channels.nextSyncPoint',
       title: 'channels.nextSyncPoint',
       category: 'channels.category',
-      icon: asIcon(Hourglass),
+      icon: Hourglass,
       keys: 'Alt+F7',
       global: true,
       enabled: hasDocument,
@@ -857,7 +900,7 @@ export default {
       id: 'channels.prevSyncPoint',
       title: 'channels.prevSyncPoint',
       category: 'channels.category',
-      icon: asIcon(Hourglass),
+      icon: Hourglass,
       keys: 'Shift+Alt+F7',
       global: true,
       enabled: hasDocument,
@@ -867,7 +910,7 @@ export default {
       id: 'channels.gotoPartner',
       title: 'channels.gotoPartner',
       category: 'channels.category',
-      icon: asIcon(ArrowLeftRight),
+      icon: ArrowLeftRight,
       keys: 'Mod+Alt+P',
       global: true,
       enabled: hasDocument,
@@ -893,7 +936,7 @@ export default {
       id: 'channels.checkSync',
       title: 'channels.checkSync',
       category: 'channels.category',
-      icon: asIcon(Hourglass),
+      icon: Hourglass,
       global: true,
       enabled: hasDocument,
       run: () => checkSync(),
@@ -902,7 +945,7 @@ export default {
       id: 'channels.splitToDocuments',
       title: 'channels.splitToDocuments',
       category: 'channels.category',
-      icon: asIcon(Split),
+      icon: Split,
       global: true,
       enabled: (c) => c.activeDocId !== null && channels.forDoc(c.activeDocId).layout === 'single-file',
       run: () => splitToDocuments(),
@@ -911,13 +954,13 @@ export default {
       id: 'channels.mergeBack',
       title: 'channels.mergeBack',
       category: 'channels.category',
-      icon: asIcon(Merge),
+      icon: Merge,
       global: true,
       enabled: (c) => c.activeDocId !== null && splitRecords.forDoc(c.activeDocId).length > 0,
       run: () => {
         const id = docs.getActiveId();
         if (id === null) return;
-        mergeBack(
+        return mergeBackGuarded(
           {
             docs,
             editor,
@@ -925,6 +968,7 @@ export default {
             resolve: resolveLines,
             applyLines,
             say,
+            guardLines: (id, lines) => channels.guardLines(id, lines),
           },
           id,
         );
@@ -934,7 +978,7 @@ export default {
       id: 'channels.saveChannelFiles',
       title: 'channelScope.saveFiles',
       category: 'channels.category',
-      icon: asIcon(Save),
+      icon: Save,
       global: true,
       enabled: (c) => c.activeDocId !== null && splitRecords.forDoc(c.activeDocId).length > 0,
       run: () => {
@@ -955,7 +999,7 @@ export default {
       id: 'channels.testOnDocument',
       title: 'channels.testOnDocument',
       category: 'channels.category',
-      icon: asIcon(Columns2),
+      icon: Columns2,
       global: true,
       enabled: hasDocument,
       run: () => testOnDocument(),

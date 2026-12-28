@@ -9,8 +9,9 @@ import { resolveCodeDbFiles } from '$lib/core/codes/resolve';
 import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { cpOf } from '../../../../tests/unit/helpers/profiles';
 
-const cp = cpOf('fanuc-gcode');
-const db = loadCodeDb(resolveCodeDbFiles(BUILTIN_CODE_DB_JSON)['fanuc']);
+const view = (profile: string, codes: string) => ({ cp: cpOf(profile), db: loadCodeDb(resolveCodeDbFiles(BUILTIN_CODE_DB_JSON)[codes]) });
+const mill = view('fanuc-gcode', 'fanuc');
+let shown = mill;
 
 const fake = vi.hoisted(() => ({
   inserted: [] as string[],
@@ -39,7 +40,7 @@ vi.mock('$lib/monaco/editorService', () => ({
 }));
 vi.mock('$lib/stores/documents', () => ({ docs: { getActiveId: () => 'd1' } }));
 vi.mock('$lib/stores/settings', () => ({ settings: { get: () => 'auto' } }));
-vi.mock('./hover', () => ({ viewOf: () => ({ cp, db, docId: 'd1' }), stateBefore: () => undefined }));
+vi.mock('./hover', () => ({ viewOf: () => ({ ...shown, docId: 'd1' }), stateBefore: () => undefined }));
 
 const { acceptTemplateCompletion, registerCompletion, TEMPLATE_COMPLETION_COMMAND } = await import('./completion');
 
@@ -108,5 +109,21 @@ describe('accepting a form template (CODE-15)', () => {
     await acceptTemplateCompletion({ insert: async () => false, restorePrefix: (p) => restored.push(p) }, 'x', 'ab');
     await acceptTemplateCompletion({ insert: async () => true, restorePrefix: (p) => restored.push(p) }, 'x', 'cd');
     expect(restored).toEqual(['ab']);
+  });
+});
+
+describe('a cycle written in two blocks (5f-16)', () => {
+  it('reads the block above from the model', () => {
+    shown = view('fanuc-lathe', 'fanuc-lathe');
+    try {
+      const lines = ['O1', 'G71 U2. R.5', 'G71'];
+      const model = { getLineContent: (line: number) => lines[line - 1] };
+      const text = (lineNumber: number) =>
+        setup().provider().provideCompletionItems(model, { lineNumber, column: 4 }).suggestions.find((s) => s.label === 'G71')?.insertText;
+      expect(text(3)).toBe('G71 P${1} Q${2}');
+      expect(text(2)).toBe('G71');
+    } finally {
+      shown = mill;
+    }
   });
 });

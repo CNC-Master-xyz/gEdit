@@ -153,3 +153,40 @@ describe('a regular expression that really runs away (the real worker entry)', (
     }
   });
 });
+
+// 5f-09: the engine gave up on a line, so "no match" there means nothing.
+describe('a line the engine gives up on', () => {
+  /** A reader that reports a give-up on line `index` (from 0) of the lines it is given. */
+  const givesUp = (index: number) => {
+    const jobs: GuardJob[] = [];
+    const runner: GuardRunner = {
+      run(job) {
+        jobs.push(job);
+        return Promise.resolve({ status: 'done', result: { probes: [{ id: 'query', status: 'ok', matchedLines: 1, gaveUp: index }] } });
+      },
+      dispose() {},
+    };
+    return { runner, jobs };
+  };
+
+  it('Find All lists what was found and names the line', async () => {
+    const q = query('G\\d+', { regex: true });
+    const out = await findInLinesGuarded(givesUp(1).runner, LINES, fanuc, q);
+    expect(out).toEqual({ ...findInLines(LINES, fanuc, q), gaveUp: 2 });
+  });
+
+  it('names the line of the document when only some ranges are searched', async () => {
+    const q = query('G\\d+', { regex: true });
+    const { runner, jobs } = givesUp(1);
+    const out = await findInLinesGuarded(runner, LINES, fanuc, q, { ranges: [{ startLine: 2, endLine: 2 }, { startLine: 4, endLine: 4 }] });
+    expect(jobs[0].lines).toEqual([LINES[1], LINES[3]]);
+    expect(out).toMatchObject({ gaveUp: 4 });
+  });
+
+  it('Replace All changes nothing and says where', async () => {
+    const q = query('G\\d+', { regex: true });
+    const refusal = { key: 'search.errorRegexGaveUp', params: { line: 3 } };
+    expect(await guardQuery(givesUp(2).runner, LINES, q)).toEqual(refusal);
+    expect(await replaceInLinesGuarded(givesUp(2).runner, LINES, fanuc, q, 'G0')).toEqual({ refused: refusal });
+  });
+});

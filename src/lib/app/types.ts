@@ -118,6 +118,12 @@ export interface CommandDef {
   contextMenu?: { group: string; order: number };
   /** Default: always enabled. */
   enabled?: (c: CommandContext) => boolean;
+  /**
+   * Only on a command that switches something on and off: whether it is on now. The ribbon button
+   * then shows it (`aria-pressed`). Read the thing itself, and call `notifyContextChanged` when it
+   * changes by a way the command context does not see.
+   */
+  pressed?: (c: CommandContext) => boolean;
   run: (c: CommandContext, arg?: unknown) => unknown | Promise<unknown>;
 }
 
@@ -199,6 +205,8 @@ export interface CommandRegistry {
   get(id: string): CommandDef | undefined;
   list(): CommandDef[];
   isEnabled(id: string): boolean;
+  /** Whether the toggle is on; undefined for an unknown command and for one that is no toggle. */
+  isPressed(id: string): boolean | undefined;
   /** False when the id is unknown or the command is disabled (a status message is shown); an error becomes a status error plus `console.error`. */
   run(id: string, arg?: unknown): Promise<boolean>;
   context(): CommandContext;
@@ -849,12 +857,13 @@ export interface StatusAction {
 
 /** app/status.ts → `export const status: StatusService` */
 export interface StatusService {
-  readonly current: Readable<{ text: string; error: boolean; detail?: string; action?: StatusAction } | null>;
+  readonly current: Readable<{ text: string; error: boolean; warning?: boolean; detail?: string; action?: StatusAction } | null>;
   /**
-   * `text` is already translated. Messages clear after 4 s, errors after 8 s, a message with
-   * an `action` after 10 s (time to reach the button).
+   * `text` is already translated. Messages clear after 4 s, warnings and errors after 8 s, a
+   * message with an `action` after 10 s (time to reach the button). `error`: what was asked
+   * for was not done. `warning`: nothing failed, but the user has to check something.
    */
-  show(text: string, o?: { error?: boolean; sticky?: boolean; detail?: string; action?: StatusAction }): void;
+  show(text: string, o?: { error?: boolean; warning?: boolean; sticky?: boolean; detail?: string; action?: StatusAction }): void;
   clear(): void;
 }
 
