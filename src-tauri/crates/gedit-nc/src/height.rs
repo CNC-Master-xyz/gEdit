@@ -279,19 +279,122 @@ const MACHINE: [&str; 11] = [
     "G28", "G28.2", "G30", "G30.1", "G30.2", "G53", "G74", "G153", "SUPA", "M91", "M92",
 ];
 /// Words between the parts of a jump, a loop or a calculation.
-const BETWEEN: [&str; 23] = [
+const BETWEEN: [&str; 24] = [
     "IF", "THEN", "WHILE", "DO", "END", "TO", "EQ", "NE", "GT", "LT", "GE", "LE", "AND", "OR",
-    "XOR", "EOR", "NOT", "MOD", "DEF", "INT", "REAL", "BOOL", "REP",
+    "XOR", "EOR", "NOT", "MOD", "DIV", "DEF", "INT", "REAL", "BOOL", "REP",
+];
+
+/// The functions of a calculation: they only give a value. The code data has those of the Fanuc kind;
+/// the others are in 840D sl NC programming, SW 4.94, PDF p. 387 (`SIN(R1)`), OSP-P200M
+/// MG33-018-R11, PDF p. 253 (`SIN[VC1]`), and TNC 640 Klartext 340590-05, PDF p. 341 (`SIN Q2`).
+const FUNCTIONS: [&str; 34] = [
+    "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "ATAN2", "ATN", "SQRT", "SQR", "SQ", "POT", "ABS",
+    "SGN", "NEG", "INT", "FRAC", "TRUNC", "ROUND", "RND", "FIX", "FUP", "DROUND", "DFIX", "DFUP",
+    "LN", "LOG", "EXP", "POW", "BIN", "BCD", "ADP", "MOD", "PI",
 ];
 
 /// The ends of a program.
 const ENDS: [&str; 5] = ["M2", "M17", "M30", "M99", "RET"];
 
+/// The numbers in force at a block, where the text gives them: written again they change nothing.
+#[derive(Clone, Debug, Default)]
+pub struct Kept {
+    /// `D1`: the edge of the tool.
+    edge: Option<Decimal>,
+    /// `G43` and its `H1`.
+    length: Option<(String, Decimal)>,
+    /// `G54`, `G54.1 P2`.
+    zero: Option<String>,
+}
+
+impl Kept {
+    /// Takes over what the block writes. `rig` is what [`rig_of`] says of it with these numbers.
+    pub fn follow(&mut self, step: &Step, tracker: &PathTracker, rig: Rig) {
+        if rig == Rig::Same {
+            return;
+        }
+        let mut entries = step.entries.iter().map(|(entry, _, _)| *entry);
+        if rig == Rig::Unknown || entries.any(|entry| group_of(entry) == "units") {
+            *self = Kept::default();
+            return;
+        }
+        let sure = !geom::may_not_run(step);
+        let mut entries = step.entries.iter().map(|(entry, _, _)| *entry);
+        let tool = step.word("T").is_some()
+            || entries.any(|entry| group_of(entry) == "tool" || triggers(code_of(entry), tracker));
+        if tool {
+            (self.edge, self.length) = (None, None);
+        } else {
+            if step.word("D").is_some() {
+                self.edge = number_of(step, "D").filter(|_| sure);
+            }
+            let zero = step
+                .entries
+                .iter()
+                .any(|(entry, _, _)| group_of(entry) == "offset");
+            if writes_length(step) || (step.word("H").is_some() && !zero) {
+                self.length = length_in(step).filter(|_| sure);
+            }
+        }
+        if let Some(zero) = geom::system_in(step, tracker) {
+            self.zero = zero.filter(|_| sure);
+        }
+    }
+
+    fn has_length(&self, step: &Step) -> bool {
+        self.length.is_some() && length_in(step) == self.length
+    }
+
+    fn has_zero(&self, step: &Step, tracker: &PathTracker) -> bool {
+        self.zero.is_some() && geom::system_in(step, tracker) == Some(self.zero.clone())
+    }
+}
+
+/// A whole number that is not 0: `D0` and `H0` switch the offset off.
+fn number_of(step: &Step, address: &str) -> Option<Decimal> {
+    let number = lex::decimal_of(step.word(address)?.value.as_ref()?);
+    (number > Decimal::zero()).then_some(number)
+}
+
+fn writes_length(step: &Step) -> bool {
+    let mut entries = step.entries.iter();
+    entries.any(|(entry, _, _)| entry.get("group").as_str() == Some("lengthComp"))
+}
+
+/// `G43 H1`.
+fn length_in(step: &Step) -> Option<(String, Decimal)> {
+    let mut entries = step.entries.iter().map(|(entry, _, _)| *entry);
+    let code = entries.find(|entry| entry.get("group").as_str() == Some("lengthComp"))?;
+    Some((code_of(code).to_string(), number_of(step, "H")?))
+}
+
+/// `R2=SIN(R1)`: the block is written like a call, but it only calculates.
+pub fn only_calculates(step: &Step, tracker: &PathTracker) -> bool {
+    !step.calls.is_empty()
+        && step.calls.iter().all(|at| is_function(*at, step))
+        && step.moves.is_empty()
+        && rig_of(step, tracker, false, None) == Rig::Same
+}
+
+/// The block starts with a variable.
+fn calculates(step: &Step) -> bool {
+    let first = step.tokens.iter().find(|token| !is_silent(token));
+    first.is_some_and(|token| token.kind == Kind::Variable)
+}
+
+/// The token is the name of a function, behind the start of a calculation.
+fn is_function(at: usize, step: &Step) -> bool {
+    let token = &step.tokens[at];
+    let text = token.text.split('(').next().unwrap_or("").trim();
+    let written = token.value.is_none() && FUNCTIONS.contains(&&*text.to_uppercase());
+    written && step.tokens[..at].iter().any(|token| !is_silent(token))
+}
+
 /// What the block does to the tool, the table and the zero. A block counts as [`Rig::Same`] only
 /// when each of its codes and words is known here; a new code is [`Rig::Unknown`]. `followed`: the
 /// caller goes through the programs of the text the way they run, so a call and an end of a program
-/// change nothing themselves.
-pub fn rig_of(step: &Step, tracker: &PathTracker, followed: bool) -> Rig {
+/// change nothing themselves. `kept`: the numbers in force in front of the block.
+pub fn rig_of(step: &Step, tracker: &PathTracker, followed: bool, kept: Option<&Kept>) -> Rig {
     let mut tokens = step.tokens.iter().filter(|token| !is_silent(token));
     let Some(first) = tokens.next() else {
         return Rig::Same;
@@ -331,11 +434,14 @@ pub fn rig_of(step: &Step, tracker: &PathTracker, followed: bool) -> Rig {
     };
     let codes = step.entries.iter().map(|(entry, _, _)| *entry);
     let rig = codes
-        .map(|entry| rig_of_code(entry, step, tracker, followed))
+        .map(|entry| rig_of_code(entry, step, tracker, followed, kept))
         .max()
         .unwrap_or(Rig::Same);
     let words = (0..step.tokens.len()).filter(|at| !step.code_ids.contains(at));
-    let words = words.map(|at| rig_of_token(at, step, cycle, followed));
+    let words = words.map(|at| match rig_of_token(at, step, cycle, followed) {
+        Rig::New if stays(at, step, tracker, kept) => Rig::Same,
+        rig => rig,
+    });
     let rig = words.fold(rig, Rig::max);
     // `G28` alone: no manual says which axes go.
     if step.kind == "machine"
@@ -409,7 +515,33 @@ pub fn parts_programs(step: &Step, tracker: &PathTracker) -> bool {
             .any(|token| token.kind == Kind::ProgramMarker)
 }
 
-fn rig_of_code(entry: &Json, step: &Step, tracker: &PathTracker, followed: bool) -> Rig {
+/// The word writes the number that is in force.
+fn stays(at: usize, step: &Step, tracker: &PathTracker, kept: Option<&Kept>) -> bool {
+    let (Some(kept), Some(address)) = (kept, step.tokens[at].address.as_deref()) else {
+        return false;
+    };
+    let zero = || {
+        let mut entries = step.entries.iter();
+        entries.any(|(entry, _, _)| entry.get("group").as_str() == Some("offset"))
+    };
+    match address {
+        "D" => kept.edge.is_some() && number_of(step, "D") == kept.edge,
+        "H" if zero() => kept.has_zero(step, tracker),
+        "H" => {
+            let number = kept.length.as_ref().map(|(_, number)| number);
+            number.is_some() && number_of(step, "H").as_ref() == number
+        }
+        _ => false,
+    }
+}
+
+fn rig_of_code(
+    entry: &Json,
+    step: &Step,
+    tracker: &PathTracker,
+    followed: bool,
+    kept: Option<&Kept>,
+) -> Rig {
     let read = tracker.entries.of(entry);
     let code = code_of(entry);
     let leaves = leaves(entry, tracker);
@@ -426,7 +558,12 @@ fn rig_of_code(entry: &Json, step: &Step, tracker: &PathTracker, followed: bool)
     }
     let known = match entry.get("group").as_str().unwrap_or("") {
         "tool" if only_names_a_tool(step, tracker) => return Rig::New,
+        "lengthComp" if kept.is_some_and(|kept| kept.has_length(step)) => true,
+        "offset" if kept.is_some_and(|kept| kept.has_zero(step, tracker)) => true,
         "units" | "lengthComp" | "offset" => return Rig::New,
+        "macro" if FUNCTIONS.contains(&code) => true,
+        // `Q1 = LN Q2` is the logarithm, no move.
+        "motion" if code == "LN" && step.moves.is_empty() && calculates(step) => true,
         "motion" if ARCS.contains(&code) || LINES.contains(&code) => true,
         // Brother: the tool change is a move of its own.
         "motion" if triggers(code, tracker) => return Rig::New,
@@ -456,6 +593,9 @@ fn rig_of_code(entry: &Json, step: &Step, tracker: &PathTracker, followed: bool)
 /// The same for a token that is no code. `cycle` is the drilling cycle that runs in the block.
 fn rig_of_token(at: usize, step: &Step, cycle: Option<&Json>, followed: bool) -> Rig {
     let token = &step.tokens[at];
+    if is_function(at, step) {
+        return Rig::Same;
+    }
     match token.kind {
         Kind::Variable => return rig_of_variable(&step.tokens[at..]),
         Kind::Expression | Kind::Operator | Kind::String => return Rig::Same,
@@ -673,6 +813,10 @@ fn machine_z(step: &Step, entry: &Json) -> Option<bool> {
     }
     let measures = ["G35", "G36", "G37", "G136"];
     measures.contains(&code_of(entry)).then_some(false)
+}
+
+fn group_of(entry: &Json) -> &str {
+    entry.get("group").as_str().unwrap_or("")
 }
 
 fn code_of(entry: &Json) -> &str {

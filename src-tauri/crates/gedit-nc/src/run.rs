@@ -29,7 +29,7 @@ use crate::channels;
 use crate::code_entry::{self, CodeEntries};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom::{self, Op, Refusal, WordRole, Wrote};
-use crate::height::{self, Across, Drill, Lift, Rig, Trace, ZWord};
+use crate::height::{self, Across, Drill, Kept, Lift, Rig, Trace, ZWord};
 use crate::in_force::{self, InForce};
 use crate::json::{float_repr, py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -1926,6 +1926,8 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     drill: Drill,
     /// The block changes the zero point.
     zero_here: bool,
+    /// The offsets in force, while the height is followed.
+    kept: Kept,
     /// The whole program has one zero point: selecting it again is no change.
     one_zero: bool,
     /// What each block above the selection and in it does to the height, while the program has other
@@ -2030,6 +2032,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             floor: None,
             drill: Drill::default(),
             zero_here: false,
+            kept: Kept::default(),
             one_zero: false,
             traces: Vec::new(),
             aside: RefCell::new(None),
@@ -2083,7 +2086,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             geom::observe(&step, &mut self.tracker);
             self.note_zero(&step);
             self.settle_zero(&step);
-            let calls = geom::forget_after_call(&step, &mut self.tracker);
+            let calls = !height::only_calculates(&step, &self.tracker)
+                && geom::forget_after_call(&step, &mut self.tracker);
             self.follow_height(&step, calls);
             if self.selection {
                 self.note_opened(&step, text);
@@ -2135,7 +2139,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             self.settle_zero(&step);
             geom::note_tool(&mut self.plane_above, &step, &self.tracker);
             self.blocks.push(block);
-            let calls = geom::forget_after_call(&step, &mut self.tracker);
+            let calls = !height::only_calculates(&step, &self.tracker)
+                && geom::forget_after_call(&step, &mut self.tracker);
             self.follow_height(&step, calls);
             if self.selection {
                 self.note_opened(&step, text);
@@ -3328,7 +3333,12 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
     }
 
     fn same_rig(&self, step: &Step<'a>) -> bool {
-        height::rig_of(step, &self.tracker, false) == Rig::Same
+        height::rig_of(step, &self.tracker, false, self.kept_at(step.line)) == Rig::Same
+    }
+
+    /// The numbers in force in front of the block. Another way can bring others.
+    fn kept_at(&self, line: i64) -> Option<&Kept> {
+        (!self.met.contains(&line)).then_some(&self.kept)
     }
 
     fn height_on_ways(&self, line: i64) -> Option<Decimal> {
@@ -3462,8 +3472,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         } else {
             !self.one_zero && self.in_force.sets_zero(step.line)
         };
-        let away = self.in_force.calls_away(step.line);
-        let rig = height::rig_of(step, tracker, self.has_ways() && !away);
+        let away = self.in_force.calls_away(step.line) && !height::only_calculates(step, tracker);
+        let kept = self.kept_at(step.line).filter(|_| walked);
+        let rig = height::rig_of(step, tracker, self.has_ways() && !away, kept);
         let unknown = rig == Rig::Unknown || away;
         if unknown || (zero && !matches!(lift, Lift::To(_))) {
             lift = Lift::Open;
@@ -3491,7 +3502,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             || self.falls.iter().any(|fall| !fall.cuts);
         if !open && !self.has_ways() {
             (self.height, self.floor, self.zero_here) = (None, None, false);
-            self.drill = Drill::default();
+            (self.drill, self.kept) = (Drill::default(), Kept::default());
             return;
         }
         let mut drill = std::mem::take(&mut self.drill);
@@ -3501,10 +3512,16 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         self.zero_here = false;
         if self.met.contains(&step.line) {
             (self.height, self.floor) = (None, None);
+            self.kept = Kept::default();
         }
         // The next line of the text is not the next block there.
         let parts = self.has_ways() && height::parts_programs(step, &self.tracker);
         let same = trace.rig == Rig::Same && !parts;
+        if parts || calls {
+            self.kept = Kept::default();
+        } else {
+            self.kept.follow(step, &self.tracker, trace.rig);
+        }
         let here = self.height.take().filter(|_| same);
         self.floor = self.floor.take().filter(|_| same);
         // A program that starts here has not written Z.
@@ -3530,8 +3547,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let plane = |read: &path::WordRead| PLANE.contains(&&*read.axis);
         let nowhere = step.kind == "machine" && step.reads.is_empty();
         // `G4 X1.` is a dwell.
-        let data = |entry: &Json| modal::axis_words_of(entry) == Some("data");
-        let waits = step.entries.iter().any(|(entry, _, _)| data(entry));
+        let mut codes = step.entries.iter().map(|(entry, _, _)| entry.get("code"));
+        let waits = !step.entries.is_empty() && codes.all(|code| code.as_str() == Some("G4"));
         if polar || nowhere || (step.reads.iter().any(plane) && !waits) {
             // At its hole a drilling cycle has the tool at the R point.
             let drills = step.cycle.is_some() && !height::only_stores(step, &self.tracker);

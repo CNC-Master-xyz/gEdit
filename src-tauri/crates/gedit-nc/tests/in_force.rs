@@ -4035,8 +4035,9 @@ fn a_way_the_text_shows_to_be_free_is_changed() {
     both_leave(MILL, &[&[start][..], &change].concat(), (2, 5), 4, UNTURNED);
 }
 
-/// A guard: this held before the rule about the heights, too. `Z-31` without a point is 31 mm on one machine and 0.031 mm on another: whether it is above
-/// `Z-3.5` nobody can say until a machine is chosen.
+/// A guard: this held before the rule about the heights, too. `Z-31` without a point is 31 mm on
+/// one machine and 0.031 mm on another: whether it is above `Z-3.5` nobody can say until a machine
+/// is chosen.
 #[test]
 fn a_height_that_depends_on_the_machine_is_no_way_up() {
     let start = "G17 G90 G54 G0 X30. Y7. Z50.";
@@ -4355,4 +4356,140 @@ fn a_return_without_an_axis_is_no_way_up() {
         }
         both_change(entry, &back("G91 G28 Z0."), (2, 4));
     }
+}
+
+/// A dwell in the block of a move does not hide the move (5a-43).
+#[test]
+fn a_move_with_a_dwell_goes_to_another_point() {
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        for between in [
+            "G0 X40. G4 P500",
+            "G4 P500 G0 X40.",
+            "G1 X40. F100. G4 P500",
+        ] {
+            let (lines, at) = cuts_again(entry, &[between]);
+            // A Haas says that the point is not known, as it did before the rule.
+            not_silent(entry, &lines, at);
+            if entry != HAAS {
+                both_leave(entry, &lines, at, at.0 as i64, UNTURNED);
+            }
+        }
+        let (lines, at) = cuts_again(entry, &["G4 X1."]);
+        both_change(entry, &lines, at);
+    }
+}
+
+/// A calculation changes no tool, no table and no zero, whatever functions it uses (5a-43).
+#[test]
+fn a_calculation_with_a_function_keeps_the_height() {
+    let known: &[(&str, &[&str])] = &[
+        (
+            MILL,
+            &[
+                "#2=20.*COS[#1]",
+                "#2=SQRT[ABS[#1]]",
+                "#2=#5023",
+                "#2=LN[#1]",
+            ],
+        ),
+        (HAAS, &["#2=COS[#1]"]),
+        (MAZAK, &["#2=COS[#1]"]),
+        (BROTHER, &["#2=COS[#1]"]),
+        (OKUMA, &["VC1=SIN[30]", "V1=SQRT[V2]"]),
+        (
+            SINUMERIK,
+            &["R2=R1 DIV 2", "R2=SIN(R1)", "R2=2*PI", "R2=ABS(R1)+POT(R3)"],
+        ),
+        (
+            KLARTEXT,
+            &[
+                "Q1 = SIN Q2 * 5",
+                "Q1 = LN Q2",
+                "Q1 = PI * Q2",
+                "Q1 = SQRT Q2",
+            ],
+        ),
+    ];
+    for (entry, between) in known {
+        for between in *between {
+            let (lines, at) = cuts_again(entry, &[between]);
+            both_change(entry, &lines, at);
+        }
+    }
+    for (entry, between) in [
+        (MILL, "#5223=COS[#1]"),
+        (OKUMA, "VZOFZ[1]=ABS[V1]"),
+        (SINUMERIK, "$P_UIFR[1,Z,TR]=ABS(R1)"),
+        (SINUMERIK, "SIN2(R1)"),
+    ] {
+        let (lines, at) = cuts_again(entry, &[between]);
+        not_silent(entry, &lines, at);
+    }
+}
+
+/// An offset or a zero point written again while it is in force changes nothing (5a-43).
+#[test]
+fn an_offset_that_is_in_force_already_keeps_the_height() {
+    let sinumerik = |between: &'static [&'static str]| {
+        let head = ["G17 G90 G54 G0 X30 Y7 Z50 D1", "G1 Z-5 F100"];
+        let tail = ["G1 Z2 F2000", "G0 X60 Y9", "M30"];
+        let first = head.len() + between.len() + 1;
+        ([&head[..], between, &tail].concat(), (first, first + 1))
+    };
+    for between in [
+        &["G41 D1 X40", "Y20", "G40 X30"][..],
+        &["D1"],
+        &["G54"],
+        &["/D1"],
+    ] {
+        let (lines, at) = sinumerik(between);
+        both_change(SINUMERIK, &lines, at);
+    }
+    for between in [
+        &["D2"][..],
+        &["D2", "D1"],
+        &["D0", "D1"],
+        &["/D2", "D1"],
+        &["T2", "D1"],
+        &["T2 M6", "D1"],
+        &["$TC_DP3[1,1]=50", "D1"],
+        &["D=R1"],
+        &["IF R1==1 GOTOF E1", "D2", "E1:", "D1"],
+    ] {
+        let (lines, at) = sinumerik(between);
+        not_silent(SINUMERIK, &lines, at);
+    }
+    let fanuc = |between: &'static [&'static str]| {
+        let head = ["G17 G90 G54 G0 X30. Y7.", "G43 H1 Z50.", "G1 Z-5. F100."];
+        let tail = ["G1 Z2. F2000.", "G0 X60. Y9.", "M30"];
+        let first = head.len() + between.len() + 1;
+        ([&head[..], between, &tail].concat(), (first, first + 1))
+    };
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        for between in [&["G43 H1"][..], &["H1"], &["G54"]] {
+            let (lines, at) = fanuc(between);
+            both_change(entry, &lines, at);
+        }
+        for between in [
+            &["G43 H2"][..],
+            &["H2", "H1"],
+            &["G44 H1"],
+            &["G49", "G43 H1"],
+            &["T2 M6", "G43 H1"],
+            &["M98 P2", "G43 H1"],
+            &["G55", "G54", "X30. Y7."],
+        ] {
+            let (lines, at) = fanuc(between);
+            not_silent(entry, &lines, at);
+        }
+    }
+    // A Haas refuses `G10` by another rule.
+    let (lines, at) = fanuc(&["G10 L10 P1 R50.", "G43 H1"]);
+    not_silent(MILL, &lines, at);
+    let (start, cut, _) = begins(OKUMA);
+    let okuma = |zero: &'static str| {
+        let tail = [zero, "G1 Z2. F2000.", "G0 X60. Y9.", "M02"];
+        [start, &[cut], &tail].concat()
+    };
+    both_change(OKUMA, &okuma("G15 H1"), (5, 6));
 }
