@@ -374,6 +374,66 @@ fn a_k0_line_without_a_cycle_code_stays_while_its_cycle_is_still_on() {
 }
 
 // ---------------------------------------------------------------------------
+// A cycle in force above the selection (5c-35)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_first_written_move_ends_a_cycle_from_above_the_selection() {
+    // Without the `G0` the control would drill the cycle of line 3 at X18 Y8. The feed is written
+    // again as well: it is the one of the cycle.
+    for (dialect, cancel) in [(FANUC, "G80"), (HAAS, "G80"), (BROTHER, "G80")] {
+        let program = [
+            "G17 G90 G94 G98 G40 G80",
+            "G0 X0. Y0. Z10. S1000 M3",
+            "G81 X24. Y1. Z-17. R3. F80.",
+            "G81 X18. Y8. Z-6. R4. F80.",
+            cancel,
+        ];
+        expand(dialect, &program, Some((4, 5))).wrote(&[
+            "G0 X18. Y8.",
+            "Z4.",
+            "G1 Z-6. F80.",
+            "G0 Z10.",
+            "G80",
+        ]);
+    }
+}
+
+#[test]
+fn a_cycle_that_ended_above_the_selection_asks_for_no_g0() {
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 X24. Y1. Z-17. R3. F80.",
+        "G80",
+        "G81 X18. Y8. Z-6. R4. F80.",
+        "G80",
+    ];
+    expand(FANUC, &program, Some((5, 6))).wrote(&[
+        "X18. Y8.",
+        "Z4.",
+        "G1 Z-6.",
+        "G0 Z10.000",
+        "G80",
+    ]);
+}
+
+#[test]
+fn a_position_under_mcall_that_runs_a_cycle_from_above_the_selection_too_is_refused() {
+    // The `MCALL` of line 5 leaves the program with its hole, and the one of line 4 stays on.
+    let program = [
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X0 Y0 Z20",
+        "MCALL CYCLE81(20,0,2,-5)",
+        "MCALL CYCLE81(20,0,2,-9)",
+        "X10 Y10",
+        "MCALL",
+    ];
+    expand(SINUMERIK, &program, Some((5, 7))).refused(&["6 selection-inside"]);
+}
+
+// ---------------------------------------------------------------------------
 // A negative peck depth (5d-21)
 // ---------------------------------------------------------------------------
 

@@ -1232,6 +1232,13 @@ impl<'a> Writer<'a> {
             .filter(|t| !matches!(t.kind, Kind::Comment | Kind::Skip))
             .map(|t| lex::py_strip(&t.text).to_string())
             .collect();
+        if let (Some((code, line)), true) = (&self.cycle_on, read.keep_block) {
+            // The position stays as written, and the control would run its own cycle there too.
+            let detail = format!("{} (line {}) is still in force here", code, line);
+            self.refuse_at(li, "selection-inside", &detail);
+            self.follow(step);
+            return;
+        }
         if read.keep_block {
             let inserts = self.restore(li, step, &read.removed);
             let mut edits = removal_edits(&step.tokens, &read.removed);
@@ -1252,9 +1259,9 @@ impl<'a> Writer<'a> {
             motion: self.out_motion.clone(),
             feed: self.out_feed.clone(),
         };
-        if self.cycle_kept.is_some() {
-            // A block left as written above (`K0`) keeps the cycle in force on the control. The
-            // first move written here carries its motion code, which ends the cycle there as
+        if self.cycle_on.is_some() {
+            // A cycle from above the selection, or a block left as written (`K0`), is in force on
+            // the control. The first move written here carries its motion code, which ends the cycle there as
             // `G80` does, and its feed, so it never runs the cycle or a cleared value.
             state = OutState {
                 motion: None,

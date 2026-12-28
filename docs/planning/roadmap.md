@@ -275,6 +275,7 @@ The Backplot, from the open points of [its design note](backplot.md#open-points)
 - [ ] 5c-32 **The message for an arc that is not resolved can name the wrong thing:** it takes the first code of the block (`G91` for `G91 G2 … L3`, `G18` for `G18 G2 …`), for a Brother arc with `Q` it names the centre and not the turns, and `G91 G2 Z-1. L3` is called a straight move.
 - [ ] 5c-33 **Edit Cycle reads back only the values it changed,** not the untouched words of the block. No fault is known (34,650 random edits left the other words alone); a comparison of the whole block would be a further safety net.
 - [x] 5c-34 **Expand Drilling Cycles, a kept `Z-20. K0` below a hole written out** ran down to Z-20 at rapid, because the `G0` of the hole had ended the cycle. *Done 2026-12-28:* a `K0` line (Haas `L0`) without a cycle code of its own is refused there; it stays while its cycle is still on.
+- [x] 5c-35 **Expand Drilling Cycles, a cycle still on above the selection:** the first written move had no `G0`, so the control drilled that cycle at the new position. *Done 2026-12-28:* the move carries `G0` and the feed is written again (Fanuc, Haas, Brother); under a Sinumerik `MCALL` from above the selection the position is refused.
 - [ ] 5c-37 **Sinumerik `TURN=1.5`,** which the control does not allow, counts 2.5 turns in Statistics and Time and 2 in the Backplot.
 
 ### 5d The dialects added since v1.2.0
