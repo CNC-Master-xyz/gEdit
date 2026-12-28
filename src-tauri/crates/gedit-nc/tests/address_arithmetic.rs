@@ -1,6 +1,7 @@
 //! Address Arithmetic, what stays with the words a run changes and what is said: the lead of a
 //! thread (5a-18), the surface of a Klartext `PATTERN DEF` (5a-68), its distances (5a-69), a
-//! keyword gEdit does not know (5a-06). Every program is synthetic.
+//! keyword gEdit does not know (5a-06), a cycle that `/` can skip (5a-21). Every program is
+//! synthetic.
 
 use std::path::PathBuf;
 
@@ -440,4 +441,40 @@ fn a_keyword_nobody_described_is_named_in_the_whole_program() {
     let answer = run("fanuc-gcode/defaults", "+5", &["X"], &program, None);
     assert_eq!(answer.found, ["2 unknown-code-note"]);
     assert!(answer.messages.contains("in 2 blocks"));
+}
+
+// A cycle on some ways only --------------------------------------------------------------------
+
+/// `/` can skip the `MCALL`: the position behind it is the same with and without the cycle.
+#[test]
+fn a_position_behind_a_skipped_mcall_is_changed() {
+    let program = [
+        "N10 G17 G90 G0 X0 Y0 Z10",
+        "/N40 MCALL CYCLE81(10,0,2,-5)",
+        "N50 X10 Y10",
+        "N60 MCALL",
+        "N70 X0 Y0",
+    ];
+    let moved = [
+        "1: N10 G17 G90 G0 X5 Y0 Z10",
+        "3: N50 X15 Y10",
+        "5: N70 X5 Y0",
+    ];
+    for entry in ["sinumerik-mill/defaults", "sinumerik/defaults"] {
+        let answer = run(entry, "+5", &["X"], &program, None);
+        if entry == "sinumerik-mill/defaults" {
+            assert_eq!(answer.changed, moved);
+        }
+        let other = answer.found.iter().any(|row| row.ends_with("other-way"));
+        assert!(!other, "{entry}: {:?}", answer.found);
+    }
+    // The depth of the hole and the height of the move are not the same thing.
+    let program = [
+        "N10 G17 G90 G0 X0 Y0 Z10",
+        "/N40 MCALL CYCLE81(10,0,2,-5)",
+        "N50 X10 Y10 Z20",
+        "N60 MCALL",
+    ];
+    let answer = run("sinumerik-mill/defaults", "+5", &["Z"], &program, None);
+    assert_eq!(answer.found, ["2 other-way", "3 other-way"]);
 }

@@ -6262,6 +6262,11 @@ impl<'a> Run<'a> {
                 format!("the plane is {}, not {}", there.plane, main.plane),
             );
         }
+        // A position the control runs a called cycle behind (Sinumerik `MCALL CYCLE81(...)`): without
+        // the call it is a plain move to the same position (5a-21).
+        let called = block.group.map(|group| self.groups[group].kind) == Some(GroupKind::Call);
+        let plain = called && there.cycle.is_none() && block.calls.is_empty();
+        let cycle = cycle && !(plain && block.cycle_changed == 0);
         if there.cycle != main.cycle && (cycle || words.contains(TOOL_AXIS)) {
             return because(
                 "other-way",
