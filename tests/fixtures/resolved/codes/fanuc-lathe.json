@@ -145,6 +145,7 @@
     {
       "code": "G2",
       "description": "Arc to the target in the active plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. R is a size in the plane: a move or a turn keeps it, a scale would have to change it.",
+      "frame": "close",
       "group": "motion",
       "label": "Circular move, clockwise",
       "modal": true,
@@ -177,6 +178,7 @@
     {
       "code": "G3",
       "description": "Arc to the target in the active plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. R is a size in the plane: a move or a turn keeps it, a scale would have to change it.",
+      "frame": "close",
       "group": "motion",
       "label": "Circular move, counter-clockwise",
       "modal": true,
@@ -1293,6 +1295,7 @@
     {
       "code": "G32",
       "description": "Cuts one straight or tapered threading pass to the end point in the block. F is the thread lead per revolution, not a feed rate, so scaling the feed would change the thread. G-code system B spells this G33.",
+      "frame": "close",
       "group": "motion",
       "label": "Thread cutting pass",
       "modal": true,
@@ -1351,6 +1354,7 @@
     {
       "code": "G34",
       "description": "Cuts a thread whose lead grows or shrinks by K with every spindle revolution. F is the lead at the start point, not a feed rate, so scaling the feed would change the thread.",
+      "frame": "close",
       "group": "motion",
       "label": "Thread cutting with a variable lead",
       "modal": true,
@@ -3185,6 +3189,7 @@
     {
       "code": "G90",
       "description": "Cuts one outside or inside turning pass, straight or tapered, and returns to the start point. It belongs to the motion group, so the next G00 or G01 ends it. X, Z and R stay in force for the next pass blocks, shared by the three single passes, until a block writes them again. On a mill and in G-code system B the same number means absolute positions instead.",
+      "frame": "close",
       "group": "motion",
       "label": "Turning pass",
       "modal": true,
@@ -3218,6 +3223,7 @@
     {
       "code": "G92",
       "description": "Cuts one threading pass, straight or tapered, and returns to the start point, so a thread is written as a list of X values. X, Z and R stay in force for the next pass blocks, shared by the three single passes, until a block writes them again. F is the thread lead per revolution, not a feed rate. On a mill and in G-code system B the same number sets the coordinate system and clamps the spindle speed instead. A threading pass carries no S word, so gEdit reads the S of a G92 block as that speed clamp rather than as a speed to scale — which is what protects a system-B program opened with a system-A machine.",
+      "frame": "close",
       "group": "motion",
       "label": "Threading pass as a cycle",
       "modal": true,
@@ -3283,6 +3289,7 @@
     {
       "code": "G94",
       "description": "Cuts one facing pass, square or tapered, and returns to the start point. It belongs to the motion group, so the next G00 or G01 ends it. X, Z and R stay in force for the next pass blocks, shared by the three single passes, until a block writes them again. On a mill and in G-code system B the same number means feed per minute instead; on a lathe in system A the feed modes are G98 and G99.",
+      "frame": "close",
       "group": "motion",
       "label": "Facing pass",
       "modal": true,

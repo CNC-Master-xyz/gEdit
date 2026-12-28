@@ -1595,6 +1595,121 @@ fn a_state_of_the_new_codes_holds_until_its_end() {
     }
 }
 
+/// 5h-24: a code of G code group 01 ends a curve or a grinding cycle of that group, so the blocks
+/// behind it are changed again (30i-B: mill B-64484EN p.64-66; lathe B-64484EN-1 p.25-28, per G code
+/// system, and p.32, where `G32` stays in force in the next block). A frame of another group stays
+/// open, and a curve that goes on is still refused.
+#[test]
+fn a_code_of_group_01_ends_a_curve_and_nothing_else() {
+    let system_b = || {
+        let mut lathe = Dialect::new("fanuc-lathe");
+        let resolved =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
+        let file = "effective/fanuc-lathe/variant-gcodeSystem-B.json";
+        lathe.profile = load(&resolved.join(file)).get("profile").clone();
+        let codes = load(&resolved.join("codes/fanuc-lathe-b.json"));
+        lathe.codes = codes.get("codes").items().to_vec();
+        lathe
+    };
+    let mill_curves: &[&str] = &[
+        "G2.1 X30. Y10. Z-3. I10. J0. L1 F1.",
+        "G3.2 X30. Y30. I5. J5. R3. F100.",
+        "G2.3 X30. Y30. Z0. I30. J10. R2. F100.",
+        "G3.4 X30. Y3. Z-3. I20. J5. K2. F100.",
+        "G75 I5. J2. K3. X10. R1. F20.",
+        "G77 I5. J2. K3. X10. R1. F20.",
+        "G78 I5. J2. K3. X10. R1. F20.",
+        "G79 I5. J2. K3. X10. R1. F20.",
+    ];
+    let lathe_curves: &[&str] = &[
+        "G2.2 X30. Z-10. I5. K5. R10. F1.",
+        "G3.3 X30. Z-10. I30. J10. R2. F1.",
+        "G2.4 X30. Y3. Z-10. I30. J10. K2. F1.",
+    ];
+    type Case<'c> = (
+        Dialect,
+        &'c [&'c str],
+        &'c [&'c str],
+        &'c [&'c str],
+        &'c str,
+    );
+    let cases: [Case; 3] = [
+        (
+            Dialect::new(FANUC),
+            mill_curves,
+            &[
+                "G2 X40. Y12. R50. F100.",
+                "G3 X40. Y12. R50. F100.",
+                "G34 X40. Y12. Z-5. F2. K0.1",
+            ],
+            &["G68 X0 Y0 R30.", "G51.1 X0", "G68.2 X0 Y0 Z0 I0 J30. K0"],
+            "G3.2 X42. Y14. I5. J5. R3.",
+        ),
+        (
+            Dialect::new("fanuc-lathe"),
+            lathe_curves,
+            &[
+                "G2 X40. Z-12. R50. F1.",
+                "G3 X40. Z-12. R50. F1.",
+                "G32 X40. Z-12. F2.",
+                "G34 X40. Z-12. F2. K0.1",
+                "G90 X40. Z-12. F1.",
+                "G92 X40. Z-12. F2.",
+                "G94 X40. Z-12. F1.",
+            ],
+            &["G68.1 X0 Z0 R30.", "G51.1 Z0", "G68.2 X0 Y0 Z0 I0 J30. K0"],
+            "G3.2 X42. Z-14. I5. K5. R10.",
+        ),
+        (
+            system_b(),
+            lathe_curves,
+            &[
+                "G2 X40. Z-12. R50. F1.",
+                "G3 X40. Z-12. R50. F1.",
+                "G33 X40. Z-12. F2.",
+                "G34 X40. Z-12. F2. K0.1",
+                "G77 X40. Z-12. F1.",
+                "G78 X40. Z-12. F2.",
+                "G79 X40. Z-12. F1.",
+            ],
+            &["G68.1 X0 Z0 R30.", "G51.1 Z0", "G68.2 X0 Y0 Z0 I0 J30. K0"],
+            "G3.2 X42. Z-14. I5. K5. R10.",
+        ),
+    ];
+    let shift = [
+        ("dx", Json::Int(4)),
+        ("dy", Json::Int(0)),
+        ("dz", Json::Int(0)),
+    ];
+    for (dialect, curves, codes, frames, more) in &cases {
+        let refused = |program: &[&str], line: i64| {
+            let answer = dialect.run("translate", &shift, program, None);
+            assert_eq!(answer.text(), answer.before, "{program:?}");
+            reasons(&answer, line).contains(&"frame".to_string())
+        };
+        let start = "G0 X50. Z5.";
+        for curve in *curves {
+            for code in *codes {
+                let program = [start, *curve, *code, "X44.", "G0 X60."];
+                assert!(refused(&program, 2), "{curve}");
+                for line in [3, 4, 5] {
+                    assert!(!refused(&program, line), "{line}: {program:?}");
+                }
+            }
+            for goes_on in ["X42.", *more] {
+                let program = [start, *curve, goes_on, "X44.", "G0 X60."];
+                assert!(refused(&program, 3) && refused(&program, 4), "{program:?}");
+            }
+        }
+        for frame in *frames {
+            for code in *codes {
+                let program = [start, *frame, curves[0], *code, "X44."];
+                assert!(refused(&program, 4) && refused(&program, 5), "{program:?}");
+            }
+        }
+    }
+}
+
 /// A move of one block between the holes of a drilling cycle: the holes behind it are not
 /// written out from a place nobody knows.
 #[test]

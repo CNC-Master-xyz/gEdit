@@ -995,6 +995,7 @@
     {
       "code": "G34",
       "description": "Cuts a thread whose lead grows or shrinks by K with every spindle revolution. F is the lead at the start point, not a feed rate, so scaling the feed would change the thread.",
+      "frame": "close",
       "group": "motion",
       "label": "Thread cutting with a variable lead",
       "modal": true,

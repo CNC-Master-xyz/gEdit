@@ -214,7 +214,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // The mirror is the one frame that opens and closes axis by axis.
     expect(codesWith('fanuc', (e) => e.frameByAxis === true)).toEqual(['G51.1']);
     expect(codesWith('fanuc', (e) => e.frame === 'close')).toEqual([
-      'G0', 'G1', 'G13.1', 'G15', 'G33', 'G40.1', 'G50', 'G50.1', 'G69', 'G69.1', 'G80.4', 'G80.5', 'G160',
+      'G0', 'G1', 'G2', 'G3', 'G13.1', 'G15', 'G33', 'G34', 'G40.1', 'G50', 'G50.1', 'G69', 'G69.1', 'G80.4', 'G80.5', 'G160',
     ]);
   });
 

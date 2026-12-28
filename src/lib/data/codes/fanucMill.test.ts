@@ -49,11 +49,13 @@ describe('5h-06: the new codes of the Fanuc mill', () => {
     }
   });
 
-  it('a curve or a grinding cycle of group 01 is closed by G0, G1 and G33', () => {
+  it('a curve or a grinding cycle of group 01 is closed by G0 to G3, G33 and G34', () => {
     for (const code of ['G2.1', 'G2.2', 'G2.3', 'G2.4', 'G75', 'G77', 'G78', 'G79']) {
       expect([entry(code).group, entry(code).frame, entry(code).frameUnread], code).toEqual(['motion', 'open', true]);
     }
-    for (const code of ['G0', 'G1', 'G33']) expect([entry(code).group, entry(code).frame], code).toEqual(['motion', 'close']);
+    for (const code of ['G0', 'G1', 'G2', 'G3', 'G33', 'G34']) expect([entry(code).group, entry(code).frame], code).toEqual(['motion', 'close']);
+    // 5h-24: G6.2 keeps its own words, and G32 is not in the G code list of the mill (B-64484EN p.64-65).
+    for (const code of ['G6.2', 'G32', 'G31']) expect(entry(code).frame, code).toBeUndefined();
   });
 });
 

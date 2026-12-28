@@ -11,6 +11,8 @@
     "fanuc": [
       { "code": "G0", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
       { "code": "G1", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G2", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G3", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
       { "code": "G2.1", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G3.1", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G2.2", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
@@ -36,6 +38,7 @@
       { "code": "G30.1", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G30.2", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G33", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G34", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
       { "code": "G40.1", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
       { "code": "G41.1", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G42.1", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
@@ -80,6 +83,7 @@
     ],
     "fanuc-lathe": [
       { "code": "G4", "declared": {"axisWords": "data"}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G32", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
       { "code": "G36", "declared": {"wordsAreData": true, "shift": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G37", "declared": {"wordsAreData": true, "shift": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G37.1", "declared": {"wordsAreData": true, "shift": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
@@ -100,10 +104,16 @@
       { "code": "G71", "declared": {"axisWords": "data"}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G72", "declared": {"axisWords": "data"}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G73", "declared": {"axisWords": "data"}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
-      { "code": "G92", "declared": {"sets": {"speedLimit": true}}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": "upper", "tcp": null} }
+      { "code": "G90", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G92", "declared": {"frame": "close", "sets": {"speedLimit": true}}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": "upper", "tcp": null} },
+      { "code": "G94", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} }
     ],
     "fanuc-lathe-b": [
+      { "code": "G33", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
       { "code": "G50", "declared": {"axisWords": "data", "frame": "close", "sets": {"speedLimit": true}}, "reads": {"axisWords": "data", "frame": "close", "speedLimitBound": "upper", "tcp": null} },
+      { "code": "G77", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G78", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G79", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
       { "code": "G92", "declared": {"axisWords": "data", "shift": true, "sets": {"speedLimit": true}}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": "upper", "tcp": null} },
       { "code": "G92.1", "declared": {"axisWords": "data", "shift": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} }
     ],
@@ -875,6 +885,8 @@
       { "code": "G79", "why": "By design. The Mazak number is a cycle of its own (syntax-mazak.md, the cycles of the milling set), no grinding cycle of a Fanuc." }
     ],
     "haas": [
+      { "code": "G2", "why": "By design. The mark ends the curves G2.1 to G2.4 of a Fanuc. The Haas set has none of them, so its own arc has nothing to end." },
+      { "code": "G3", "why": "By design. As G2." },
       {"code": "G50", "why": "By design. The Haas G50 only ends the scaling of G51; the control's sources give it no spindle speed limit, so no S word in its block is a clamp. It still closes the scaling."},
       {"code": "G92", "why": "By design. The Haas G92 sets or shifts the coordinate system (setting 33); the sources describe no spindle speed limit with S, so the Fanuc clamp is not carried over (syntax-haas.md, marked verify)."},
       { "code": "G77", "why": "By design. The Haas G77 is the back boring cycle, no grinding cycle." },
@@ -894,12 +906,14 @@
       {"code": "G68", "why": "By design. On the lathe the number is the mirror image for the second turret, which has no centre or angle words; the mill's G68 carries the centre of the rotation."},
       {"code": "G92", "why": "By design. In G-code system A the number is the threading cycle: X and Z are the end of the pass, positions in the program's frame."},
       {"code": "G75", "why": "By design. On the lathe the number is the grooving cycle, no cycle of the motion group: it does not end a curve such as G2.2, so the commands keep refusing until G0 to G3."},
-      {"code": "G77", "why": "By design. On the lathe the number is the turning pass of G-code system B, not a grinding cycle. Whether it ends a curve such as G2.2 is not proven, so the commands keep refusing until G0 to G3."},
+      {"code": "G77", "why": "By design. On the lathe the number is the turning pass of G-code system B, not a grinding cycle. It ends a curve such as G2.2 only in system B, whose file has the mark; in system A the code is not in the G code list (B-64484EN p.71)."},
       {"code": "G78", "why": "By design. As G77, for the threading pass of G-code system B."},
       {"code": "G79", "why": "By design. As G77, for the facing pass of G-code system B."}
     ],
     "fanuc-lathe-b": [
-      {"code": "G33", "why": "By design. System B's threading stroke, as G32 of system A: whether it ends a curve such as G2.2 is not proven for the lathe, so the commands keep refusing until G0 to G3."}
+      {"code": "G90", "why": "By design. In G-code system B the number is the absolute mode, no pass of the motion group; the passes are G77 to G79 there and end a curve."},
+      {"code": "G92", "why": "By design. In G-code system B the number sets the coordinate system or clamps the speed, no pass of the motion group; the threading pass is G78 there."},
+      {"code": "G94", "why": "By design. In G-code system B the number is the feed per minute, no pass of the motion group; the facing pass is G79 there."}
     ]
   }
 }

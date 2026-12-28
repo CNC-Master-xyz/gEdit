@@ -141,6 +141,7 @@
     {
       "code": "G2",
       "description": "Arc to the target in the active plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. R is a size in the plane: a move or a turn keeps it, a scale would have to change it.",
+      "frame": "close",
       "group": "motion",
       "label": "Circular move, clockwise",
       "modal": true,
@@ -173,6 +174,7 @@
     {
       "code": "G3",
       "description": "Arc to the target in the active plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. R is a size in the plane: a move or a turn keeps it, a scale would have to change it.",
+      "frame": "close",
       "group": "motion",
       "label": "Circular move, counter-clockwise",
       "modal": true,
@@ -1546,6 +1548,7 @@
     {
       "code": "G34",
       "description": "Cuts a thread whose lead grows or shrinks by K with every spindle revolution. F is the lead at the start point, not a feed rate, so scaling the feed would change the thread.",
+      "frame": "close",
       "group": "motion",
       "label": "Thread cutting with a variable lead",
       "modal": true,

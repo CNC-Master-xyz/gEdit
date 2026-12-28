@@ -407,6 +407,14 @@ describe('the lathe database of G-code system A (§8.2)', () => {
     expect(entry(A, 'G94')?.sets).toEqual({ motion: 'feed', path: 'cycle' });
   });
 
+  it('5h-24: the threads and passes of G code group 01 end a curve such as G2.2, each in its own system', () => {
+    // B-64484EN-1 p.25-28: G32, G90, G92, G94 of system A are G33, G77, G78, G79 of system B.
+    const closes = (dialect: string, codes: string[]) => codes.filter((code) => entry(dialect, code)?.frame === 'close');
+    const SHARED = ['G0', 'G1', 'G2', 'G3', 'G34'];
+    expect(closes(A, [...SHARED, 'G32', 'G90', 'G92', 'G94', 'G77', 'G78', 'G79', 'G6.2', 'G31'])).toEqual([...SHARED, 'G32', 'G90', 'G92', 'G94']);
+    expect(closes(B, [...SHARED, 'G33', 'G77', 'G78', 'G79', 'G90', 'G92', 'G94', 'G6.2', 'G31'])).toEqual([...SHARED, 'G33', 'G77', 'G78', 'G79']);
+  });
+
   it('knows that G92 is a thread here and not a coordinate set', () => {
     // The one entry that decides whether a thread survives feed scaling on this dialect.
     expect(entry(A, 'G92')?.pitchFeed).toBe(true);
