@@ -911,7 +911,7 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       // Wave Y (T107): the macro calls G65 and G66 need P.
       // The command-fault round (2026-12-25): G54 lists P, the number of an additional offset.
       'G53.6', 'G54', 'G54.4', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4',
-      'G73', 'G81', 'G82', 'G83', 'G85', 'G86', 'G89', 'G92.1', 'G98', 'G99', 'M96', 'M97',
+      'G73', 'G81', 'G82', 'G83', 'G85', 'G86', 'G89', 'G92.1', 'G98', 'G99', 'M19', 'M96', 'M97',
       // P4a fix B1 (§7 #312): the flow codes.
       'GOTO', 'DO', 'END',
     ]);
@@ -978,7 +978,7 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       // Wave Y (T093-T095): the pattern calls 220 and 221 (224 since: it runs a tap as they do), face milling 233 and the contour data of cycle 20.
       'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
       'PLANE SPATIAL', 'PLANE PROJECTED', 'PLANE EULER', 'PLANE VECTOR', 'PLANE POINTS', 'PLANE RELATIV',
-      'PLANE AXIAL', 'PLANE RESET', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
+      'PLANE AXIAL', 'PLANE RESET', 'M103', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
       // v1.2.0 manual-check fix round (D6-8): the words that choose between the two rotary solutions.
       'SEQ+', 'SEQ-', 'SYM+', 'SYM-',
     ]);
@@ -1006,7 +1006,7 @@ describe('B1: the words a code owns (`ownWords`, package A6)', () => {
     // the loaded entries, would read every one of these F words as a path feed.
     const owning = heidenhain.db.codes.filter((e) => e.ownWords !== undefined).map((e) => e.code).sort();
     expect(owning).toEqual([
-      'CYCL DEF 19', 'M128', 'M140', 'PLANE AXIAL', 'PLANE EULER', 'PLANE POINTS', 'PLANE PROJECTED',
+      'CYCL DEF 19', 'M103', 'M128', 'M140', 'PLANE AXIAL', 'PLANE EULER', 'PLANE POINTS', 'PLANE PROJECTED',
       'PLANE RELATIV', 'PLANE RESET', 'PLANE SPATIAL', 'PLANE VECTOR',
     ]);
     for (const code of owning) expect(lookupCode(heidenhain.db, code)?.ownWords, code).toEqual(['F']);
@@ -1425,6 +1425,22 @@ describe('P4b follow-ups (v1.2.0)', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[2].blockFeed']);
   });
 
+  it('5b-15, 5d-51: reads unitsFor beside units only, and namesMainSpindle true', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G70', label: 'Inch', sets: { units: 'inch', unitsFor: 'positions' } },
+        { code: 'G71', label: 'mm', sets: { units: 'mm', unitsFor: 'feed' } },
+        { code: 'G90', label: 'Absolute', sets: { distance: 'absolute', unitsFor: 'positions' } },
+        { code: '#MASTER', label: 'Main spindle', namesMainSpindle: true },
+        { code: '#LINK', label: 'Link', namesMainSpindle: 'S2' },
+      ],
+    });
+    expect(db.codes.map((e) => e.sets?.unitsFor ?? e.namesMainSpindle ?? null)).toEqual(['positions', null, null, true, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].sets.unitsFor', 'codes[2].sets.unitsFor', 'codes[4].namesMainSpindle']);
+  });
+
   it('P4b fix batch 3 (NC-1, NC-6): the subprogram calls carry call, and CYCL CALL POS a feed for its block only', () => {
     const calls = (db: CodeDb): string[] => db.codes.filter((e) => e.call === true).map((e) => e.code);
     expect(calls(heidenhain.db)).toEqual(['CALL LBL', 'CALL PGM']);
@@ -1443,6 +1459,9 @@ describe('P4b follow-ups (v1.2.0)', () => {
       // the feed programmed before it is in force again). G79: the feed of `G79:G01 … F500` counts for
       // the move to the point only (iTNC 530 DIN/ISO manual 340490-04 p. 304).
       'heidenhain-iso': ['G24', 'G25', 'G79'],
+      // 5b-17: the feed between the points of a hole pattern; after the pattern the program goes on as before
+      // (8070 canned cycles, Ref. 0809, p. 47-48).
+      'fagor-8065': ['G160', 'G161', 'G162', 'G163', 'G164', 'G165'],
     };
     for (const raw of Object.values(BUILTIN_CODE_DB_JSON)) {
       const db = load(raw).db;

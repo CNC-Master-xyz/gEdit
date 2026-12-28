@@ -1728,3 +1728,136 @@ fn an_okuma_tool_word_with_a_decimal_point_calls_no_tool() {
         assert!(message.contains("1 tool"), "{}: {}", line, message);
     }
 }
+
+// ---------------------------------------------------------------------------
+// The end of a radius compensation, and the units of a feed
+// ---------------------------------------------------------------------------
+
+/// 5b-24: a `DEP` block ends the compensation (TNC 640 Klartext 892903-18, 2019, p. 148), and so
+/// does the definition of a rotation (TNC 640 cycles 892905-18, 2019, p. 235-236).
+#[test]
+fn a_klartext_departure_ends_the_compensation_for_a_cycle() {
+    let program = |leave: &'static str| {
+        drilling(&[
+            "4 L X+10 Y+10 RL F500",
+            leave,
+            "6 L X+5 Y+5 Z+50 FMAX",
+            "7 CYCL CALL",
+            "8 END PGM A MM",
+        ])
+    };
+    for leave in [
+        "5 DEP LCT X-20 Y-20 R8",
+        "5 DEP LT LEN5",
+        "5 L X-20 Y-20 R0",
+    ] {
+        let answer = expand(KLARTEXT, &program(leave), None);
+        assert_ne!(
+            answer.text(),
+            answer.before,
+            "{leave}: {:?}",
+            answer.findings()
+        );
+        assert!(!answer.payload.dump().contains("radius-comp"), "{leave}");
+    }
+    let answer = expand(KLARTEXT, &program("5 L X-20 Y-20"), None);
+    assert!(answer.payload.dump().contains("radius-comp"));
+}
+
+/// Brother `G100` ends `G41`, though it is a motion code: the cycle behind it can be expanded, and
+/// a selection may start under the `G41` when it holds the `G100`.
+#[test]
+fn a_tool_change_ends_the_compensation_from_outside_its_group() {
+    let brother = "brother";
+    let program = |change: &'static str| {
+        [
+            "G90 G17 G54 G94",
+            "G100 T1 X0. Y0. Z50. S3000 M3",
+            "G41 D1 G1 X10. F500.",
+            change,
+            "G0 X0. Y0. Z50.",
+            "G98 G81 X10. Y10. Z-10. R2. F100.",
+            "G80",
+        ]
+    };
+    let ended = expand(brother, &program("G100 T2 X0. Y0. Z50. S3000 M3"), None);
+    assert_ne!(ended.text(), ended.before, "{}", ended.payload.dump());
+    let held = expand(brother, &program("X20."), None);
+    assert!(held.payload.dump().contains("radius-comp"));
+
+    let mirror = |change| mirror_x(brother, &program(change), Some((4, 5)));
+    let held = mirror("X20.");
+    assert!(held.payload.dump().contains("selection-mode"));
+    let ended = mirror("G100 T2");
+    assert!(
+        !ended.payload.dump().contains("selection-mode"),
+        "{}",
+        ended.payload.dump()
+    );
+}
+
+fn mirror_x(dialect: &str, program: &[&str], selection: Option<(usize, usize)>) -> Answer {
+    let params = [("about", Json::from("y-axis"))];
+    run("mirror", dialect, &params, program, selection)
+}
+
+/// 5b-15: after `G70` the feed stays in mm/min on a control whose basic system is metric; only
+/// `G700` switches it (840D sl/828D Grundlagen, 2013, p. 166-167).
+#[test]
+fn the_time_of_a_feed_after_g70_is_that_of_the_basic_system() {
+    let time = |code: &str, x: &str| -> String {
+        let (units, end) = (format!("{code} G90 G94 G17"), format!("G1 X{x} F500"));
+        let program = [units.as_str(), "G0 X0 Y0 Z0", end.as_str()];
+        let params = [
+            ("motionUnits", Json::from("mm")),
+            ("rapidX", Json::Int(30000)),
+            ("rapidY", Json::Int(30000)),
+            ("rapidZ", Json::Int(20000)),
+            ("rapidKind", Json::from("straight")),
+            ("toolChange", Json::Int(4)),
+        ];
+        let answer = run("time_estimate", SINUMERIK, &params, &program, None);
+        let message = answer.payload.get("message").as_str().unwrap_or("");
+        message.to_string()
+    };
+    // 1000 mm at 500 mm/min take two minutes, in either unit of the position.
+    let metric = time("G71", "1000");
+    assert!(metric.contains("2:00"), "{metric}");
+    assert_eq!(time("G710", "1000"), metric);
+    let inches = time("G70", "39.3700787401574803");
+    assert!(inches.contains("2:00"), "{inches}");
+    let both = time("G700", "39.3700787401574803");
+    assert!(!both.contains("2:00"), "{both}");
+}
+
+/// 5b-16, 5b-41: the percentage behind `M103` and the angle beside `M19` are no rates. They were
+/// scaled, and the time was that of a feed of 20 mm/min.
+#[test]
+fn the_percentage_of_m103_and_the_angle_of_m19_are_no_rates() {
+    let half = [("percent", Json::Int(50))];
+    let program = [
+        "TOOL CALL 1 Z S3000 F400",
+        "L X+50 F120 M103 F20",
+        "L X+90 M103 F30",
+    ];
+    let answer = run("scale_feed", KLARTEXT, &half, &program, None);
+    answer.wrote(&[
+        "TOOL CALL 1 Z S3000 F200",
+        "L X+50 F60 M103 F20",
+        "L X+90 M103 F30",
+    ]);
+    let program = ["G21 G90 S800 M3", "M19 S90", "S45 M19"];
+    let answer = run("scale_speed", FANUC, &half, &program, None);
+    answer.wrote(&["G21 G90 S400 M3", "M19 S90", "S45 M19"]);
+
+    let program = [
+        "T1 M6",
+        "S800 M3",
+        "G1 X1. F100.",
+        "M19 S90",
+        "G1 X2.",
+        "M30",
+    ];
+    let list = run("tool_list", FANUC, &[], &program, None).payload.dump();
+    assert!(list.contains("\"800\"") && !list.contains("90"), "{list}");
+}

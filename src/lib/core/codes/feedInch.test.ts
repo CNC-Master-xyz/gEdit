@@ -49,6 +49,28 @@ function typed(view: InspectView, text: string, written: string, number: string)
   return result.ok ? result.line : `refused: ${result.reason.key}`;
 }
 
+describe('the feed after a Sinumerik G70 or G71 (5b-15)', () => {
+  const SINUMERIK = viewOf('sinumerik-mill');
+  // 840D sl/828D Grundlagen, 2013, p. 166-167: F500 stays 500 mm/min after G70 on a metric control.
+  it('stays in the units the machine is set to; G700 and G710 switch it', () => {
+    const shown = (codes: string) => value(SINUMERIK, `G90 G94\n${codes} G1 X1 F500`, 'F500')[2];
+    expect(['G70', 'G71', 'G700', 'G710'].map(shown)).toEqual(['mm/min', 'mm/min', 'inch/min', 'mm/min']);
+    expect(value(SINUMERIK, 'G90 G94\nG70 G1 X1 F500', 'X1')[2]).toBe('inch');
+  });
+
+  it('is in inch on a machine that is set to inch', () => {
+    const inches = viewOf('sinumerik-mill', { name: 'M', params: { units: 'inch' } });
+    const shown = (codes: string) => value(inches, `G90 G94\n${codes} G1 X1 F500`, 'F500')[2];
+    expect(['G70', 'G71', 'G700', 'G710'].map(shown)).toEqual(['inch/min', 'inch/min', 'inch/min', 'mm/min']);
+  });
+
+  it('is in the same units in the hover', () => {
+    const { after, line } = at(SINUMERIK, 'G90 G94\nG70 G1 X1 F500');
+    const text = hoverAt(line, line.indexOf('F500'), SINUMERIK.cp, SINUMERIK.db, t, undefined, { context: { before: null, after, profile: SINUMERIK.profile, machine: SINUMERIK.machine } })?.markdown ?? '';
+    expect(text).not.toContain('inch');
+  });
+});
+
 describe('the feed of a Heidenhain inch program', () => {
   it('is shown in inch per minute by the inspector, and the row says what one step is', () => {
     expect(value(KLARTEXT, inch('L X+1 F100'), 'F100')).toEqual(['feedPerMin', '10', 'inch/min']);
@@ -73,12 +95,28 @@ describe('the feed of a Heidenhain inch program', () => {
   });
 
   it('has no value for rotary axes alone (degrees per minute) and behind an M function nobody describes', () => {
-    for (const line of ['L A+90 F100', 'L IC+90 F100', 'L X+1 M103 F100']) {
+    for (const line of ['L A+90 F100', 'L IC+90 F100', 'L X+1 M47 F100']) {
       expect(value(KLARTEXT, inch(line), 'F100'), line).toEqual([null, null, null]);
       expect(typed(KLARTEXT, inch(line), 'F100', '30'), line).toBe(line.replace('F100', 'F30'));
     }
     expect(value(KLARTEXT, inch('L X+1 A+90 F100'), 'F100')).toEqual(['feedPerMin', '10', 'inch/min']);
     expect(value(KLARTEXT, inch('L X+1 M3 F100'), 'F100')).toEqual(['feedPerMin', '10', 'inch/min']);
+  });
+
+  it('is the feed of the block in front of M103, and its own feed in front of M128', () => {
+    for (const [view, line] of [[KLARTEXT, 'BEGIN PGM A MM\nL X+5 F125 M103 F20'], [ISO, iso('N20 G01 X+5 F125 M103 F20 *', 'G71')]] as const) {
+      expect(value(view, line, 'F125'), line).toEqual(['feedPerMin', '125', 'mm/min']);
+      expect(word(view, line, 'F125').meaning, line).not.toMatch(/Percentage/);
+      expect(word(view, line, 'F20').meaning, line).toMatch(/Percentage/);
+    }
+    expect(word(KLARTEXT, 'BEGIN PGM A MM\nL X+5 F125 M128 F1000', 'F125').meaning).not.toBe(word(KLARTEXT, 'BEGIN PGM A MM\nL X+5 F125 M128 F1000', 'F1000').meaning);
+  });
+
+  it('is no feed at all behind M103, which takes a percentage (5b-41)', () => {
+    for (const text of [inch('L X+1 M103 F20'), 'BEGIN PGM A MM\nL X+1 M103 F20']) {
+      expect(value(KLARTEXT, text, 'F20'), text).toEqual(value(ISO, iso('N20 G01 X+1 M103 F20 *'), 'F20'));
+      expect(word(KLARTEXT, text, 'F20').meaning, text).toBe('Percentage of the feed for downward moves');
+    }
   });
 
   it('is said by the hover, in an inch program only', () => {

@@ -671,17 +671,18 @@ In the reading of the program that the calculator builds on:
 - **Heidenhain inch programs, the feed of a cycle.** No manual we found says whether `Q206` and the
   other feeds of a cycle count tenths of an inch there, as `F` does. The calculator **refuses** them, to
   the tape and into the program.
-- **Sinumerik, `G70` and `G71`.** gEdit takes them as the unit of `F` too, but the control reads `F`
-  in its basic system; only `G700` and `G710` switch the feed. The calculator **refuses** a feed after
-  `G70` or `G71` while the program's units differ from those of the machine. It cannot know the basic
-  system of your control: set the units of the machine to it. If they do not match, a feed after `G70`
-  or `G71` can be **taken** in the wrong unit.
-- **`M19 S90`** is a spindle position. On Fanuc and similar controls the calculator **takes** it as a
-  spindle speed of 90: it arrives on the tape so, **Use State at Cursor** fills it, and a speed can be
-  written over it.
+- **Sinumerik, `G70` and `G71`.** After them the control goes on reading `F` in its basic system; only
+  `G700` and `G710` switch the feed. gEdit takes the units of the machine for the basic system, in mm
+  when no machine is chosen, but it cannot know that of your control: set the units of the machine to it.
+  The calculator **refuses** a feed after `G70` or `G71` while the program's units differ from those of
+  the machine. If the machine is set wrong, a feed can be **taken** in the wrong unit.
+- **`M19 S90`** is a spindle position on a Fanuc mill or lathe, a Mazak mill, Sinumerik and Fagor: an
+  angle, and the speed written before stays in force. On an Okuma lathe gEdit does not know what an `S`
+  beside `M19` is, and takes it for a speed.
 - **`M103 F20`** in Klartext is a percentage. The calculator sends it as a plain number and writes no
-  card feed there. gEdit still keeps it as the last feed, so **Use State at Cursor** fills no feed until
-  the program has the next one.
+  card feed there, and **Use State at Cursor** goes on with the feed written before.
+- **`VC:120`** in Klartext is a cutting speed. The `S` written before it is not in force any more, so
+  **Use State at Cursor** fills no speed until the program has the next `S`.
 - **Arguments of a macro** (Fanuc `G65 P9010 S5 F3.`, Mazak `G136 S5`). They are no speed and no feed:
   the speed and the feed written above the call stay in force, and **Use State at Cursor** fills those.
   What the macro itself sets, gEdit does not know. The calculator sends the arguments as plain numbers,
