@@ -1588,7 +1588,6 @@
       "frame": "open",
       "conflicts": [
         "radiusComp",
-        "lengthComp",
         "cycle",
         "surfaceSpeed",
         "frame:frame",
@@ -1599,14 +1598,16 @@
       ],
       "review": "pending",
       "label": "Tilted working plane from the tool direction",
-      "description": "Makes the coordinate system whose Z axis is the present direction of the tool the one the program is written in. X, Y and Z give its origin in absolute values (the present position when left out); R turns it about its Z axis. G69 ends it, and it has to be written before another G68.2 or G68.3.",
+      "description": "Makes the coordinate system whose Z axis is the present direction of the tool the one the program is written in. X, Y and Z give its origin in absolute values; R turns it about its Z axis. A word that is 0 may be left out. Write it alone in its block; G69 alone in its block ends it, and it has to be written before another G68.2 or G68.3. Radius compensation and cycles have to be off. A tool length offset may stay on.",
       "params": [
         {
           "address": "R",
           "label": "Turn about the new Z axis",
           "unit": "angle"
         }
-      ]
+      ],
+      "wordsAreData": true,
+      "alone": true
     },
     {
       "code": "G68.4",

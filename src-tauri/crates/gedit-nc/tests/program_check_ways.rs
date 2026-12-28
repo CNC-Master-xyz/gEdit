@@ -1388,6 +1388,31 @@ fn a_mazak_refuses_a_tilted_plane_in_a_tilted_plane_p563() {
     );
 }
 
+/// The modes a Mazak takes `G68.2` and `G68.3` in are a list: a tool length offset is in it, radius
+/// compensation, a cycle and constant surface speed are not (H749PB0026E, p. 558). No other G code
+/// may stand in the block (p. 541, note 4).
+#[test]
+fn a_mazak_takes_a_tilted_plane_under_a_length_offset_p558_p541() {
+    for plane in [PLANE, "G68.3 X0 Y0 Z0 R30."] {
+        let program = |before: &'static str| ["O0001", before, plane, "G69", "M30"];
+        for before in ["G43 H1 Z50.", "G44 H1 Z50.", "G49", "G40", "G80"] {
+            assert_eq!(conflicts(MAZAK, &program(before)), NONE, "{before} {plane}");
+        }
+        for before in ["G41 D1 X1.", "G81 Z-5. R2. F100", "G96 S100"] {
+            let found = conflicts(MAZAK, &program(before));
+            assert_eq!(found, ["3 stateConflicts"], "{before} {plane}");
+        }
+        let alone = |block: &str| {
+            let program = ["O0001", block, "G69", "M30"];
+            found_in(MAZAK, &["aloneInBlock"], &program, None)
+        };
+        assert_eq!(alone(plane), NONE, "{plane}");
+        for block in [format!("{plane} G0"), format!("G90 {plane}")] {
+            assert_eq!(alone(&block), ["2 aloneInBlock"], "{block}");
+        }
+    }
+}
+
 /// `P2` and `P3` give one plane in several blocks (H749PB0026E, p. 546 and p. 548).
 #[test]
 fn the_blocks_of_one_plane_of_a_mazak_are_no_second_plane_p546_p548() {

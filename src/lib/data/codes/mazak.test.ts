@@ -287,14 +287,19 @@ describe('what the second reading found', () => {
 
   it('a code that stands alone may have its own words (run: program_checks, G5 P2, G53.1 P0, G68.2 X...)', () => {
     // The check leaves out the words an entry names itself, and every word of a block that is data.
-    for (const code of ['G5', 'G53.1', 'G68.2', 'G68.4']) expect(entry(code), code).toMatchObject({ alone: true, wordsAreData: true });
+    // G68.3: H749PB0026E p. 541, note 4.
+    for (const code of ['G5', 'G53.1', 'G68.2', 'G68.3', 'G68.4']) expect(entry(code), code).toMatchObject({ alone: true, wordsAreData: true });
     // 5h-04: H740PB6043G p. 512, alarm 1815 with anything beside it.
     expect(entry('G54.4').alone).toBe(true);
     expect(addresses('G54.4')).toEqual(['P']);
   });
 
   it('a tilted plane may be set under a length offset, and G68.4 needs one in force (run: program_checks)', () => {
-    for (const code of ['G68.2', 'G68.4']) expect(entry(code).conflicts, code).not.toContain('lengthComp');
+    // H749PB0026E p. 558 (G68.2, G68.3) and p. 559 (G68.4) list G43 and G44, and only G40.
+    for (const code of ['G68.2', 'G68.3', 'G68.4']) {
+      expect(entry(code).conflicts, code).not.toContain('lengthComp');
+      expect(entry(code).conflicts, code).toContain('radiusComp');
+    }
     expect(entry('G68.4').conflicts).toContain('!frame:frame');
     expect(text('G68.4')).toMatch(/without one the control stops with an alarm/);
     expect(text('G68.4')).not.toMatch(/depends on the machine/);
