@@ -262,6 +262,9 @@ function limitOverlay(overlay: ProfileOverlay | undefined): Record<string, unkno
   for (const field of OVERLAY_FIELDS) {
     if (overlay[field] !== undefined) out[field] = clone(overlay[field]);
   }
+  // 5d-44: of the syntax only the number of M codes in a block is a setting of the machine.
+  const maxMCodes: unknown = isRecord(overlay.syntax) ? overlay.syntax.maxMCodes : undefined;
+  if (maxMCodes !== undefined) out.syntax = { maxMCodes };
   return out;
 }
 

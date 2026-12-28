@@ -274,7 +274,7 @@ that machine.
 
 1. **Add…**, and pick the dialect this machine runs. It cannot be changed afterwards — a
    machine is a setup of one dialect. (Only dialects that have machine parameters are
-   offered. Klartext, Heidenhain DIN/ISO and Fagor have none, so there is nothing to configure there. A [profile of
+   offered. Fagor has none, so there is nothing to configure there. A [profile of
    yours](profiles.md) is offered when the profile it starts from has them, with the same
    fields as that profile.)
 2. Fill in the form. What it offers comes from the dialect, so a lathe gets fields a mill

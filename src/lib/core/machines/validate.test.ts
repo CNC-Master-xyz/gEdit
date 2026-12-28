@@ -142,8 +142,8 @@ describe('a record against its base profile', () => {
   });
 
   it('refuses a machine for a profile that has no machine parameters at all', () => {
-    // Klartext declares none, so it has no machine item (§8.8) and no machines either.
-    const problems = check(machine({ profile: 'heidenhain-klartext' }), KLARTEXT);
+    // Fagor declares none, so it has no machine item (§8.8) and no machines either.
+    const problems = check(machine({ profile: 'fagor-8065' }), profile('fagor-8065'));
     expect(problems[0]).toContain('no machine parameters');
   });
 
@@ -244,8 +244,7 @@ describe('the stored number input', () => {
 
   it('refuses a number input on a profile that does not read numbers by a setting', () => {
     const m = machine({ profile: 'heidenhain-klartext', params: { numberInput: { mode: 'calculator', incrementMm: '1' } } });
-    // Klartext has no `machineParams` at all, so the record is refused one step earlier.
-    expect(check(m, KLARTEXT)[0]).toContain('no machine parameters');
+    expect(check(m, KLARTEXT)[0]).toContain('does not read numbers by a setting');
   });
 
   it('takes the whole value of a preset, per-class overrides included', () => {

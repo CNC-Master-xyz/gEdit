@@ -260,6 +260,40 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     }
   });
 
+  it('marks the cycles that start the spindle themselves and the codes that stop it at an angle (5c-03)', () => {
+    // TNC 640 cycles p. 136 (207), 142 (209), 120 (241), 427 (18); TNC 426 p. 259; iTNC 530 DIN/ISO p. 359.
+    const OWN: Record<string, Record<string, string[]>> = {
+      heidenhain: {
+        starts: ['CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 207', 'CYCL DEF 209', 'CYCL DEF 241'],
+        orients: ['CYCL DEF 13'],
+      },
+      'heidenhain-iso': { starts: ['G207', 'G209', 'G241', 'G85', 'G86'], orients: ['G36', 'M19', 'M20'] },
+    };
+    for (const dialect of DIALECTS) {
+      for (const kind of ['starts', 'orients'] as const) {
+        const marked = LOADED[dialect].codes.filter((e) => e.ownSpindle === kind).map((e) => e.code);
+        expect(marked.sort(), `${dialect} ${kind}`).toEqual(OWN[dialect]?.[kind] ?? []);
+      }
+      // Only a cycle a call runs can start the spindle at that call.
+      for (const e of LOADED[dialect].codes) if (e.ownSpindle === 'starts') expect(e.sets?.cycle, e.code).toBe('define');
+    }
+  });
+
+  it('marks the cycles that work where they are defined (5d-45)', () => {
+    // TNC 640 cycles p. 64: 14, 20, 32, 220, 221, the coordinate cycles and the touch probe cycles; 270, 271, 285 at the cycle.
+    const actsAtDefinition = (dialect: string) =>
+      LOADED[dialect as keyof typeof LOADED].codes.filter((e) => e.actsAtDefinition === true).map((e) => e.code);
+    expect(actsAtDefinition('heidenhain').sort()).toEqual(['CYCL DEF 13', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 32']);
+    const iso = actsAtDefinition('heidenhain-iso');
+    expect(iso.filter((c) => !/^G(4\d\d|14\d\d)$/.test(c)).sort()).toEqual(['G120', 'G270', 'G271', 'G285', 'G37', 'G55', 'G62']);
+    // Not proved in a manual, so not marked: the workspace cycles 600 and 601, 239, 800, 801.
+    for (const code of ['G600', 'G601', 'G239', 'G800', 'G801']) expect(iso, code).not.toContain(code);
+    for (const dialect of DIALECTS) {
+      if (!dialect.startsWith('heidenhain')) expect(actsAtDefinition(dialect), dialect).toEqual([]);
+      for (const e of LOADED[dialect].codes) if (e.actsAtDefinition) expect(e.sets?.cycle, `${dialect} ${e.code}`).toBeUndefined();
+    }
+  });
+
   it('Okuma lathe: MODIN and the macros G161 to G170 run a program after every move, until MODOUT or G224', () => {
     // On the machining centre G169 and G170 switch the tool-tip compensation; it has a file of its own.
     const macros = Array.from({ length: 10 }, (_, i) => `G${161 + i}`);
