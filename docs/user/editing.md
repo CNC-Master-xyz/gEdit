@@ -259,8 +259,8 @@ lines 40–51. Undo takes them back.*
   lone `%` is not a program end. Neither is an end that a condition decides about: a `RET`
   between `IF` and `ENDIF`, or in a `WHILE` or `FOR` loop, warns only when you insert right
   behind it, in the same branch. When every branch ends the program, it counts. Where gEdit
-  cannot tell (the block, or its `IF` and `ENDIF`, has a skip mark `/`, or an `ENDIF` has no `IF`), it says *The program
-  may end at line 38 …* and leaves the check to you. A file of several programs does not warn when the insert is in the
+  cannot tell (the block, or its `IF`, `ELSE` or `ENDIF`, has a skip mark `/`, or an `ENDIF` has no `IF`), it says *The
+  program may end at line 38 …* and leaves the check to you. A file of several programs does not warn when the insert is in the
   second, and neither does a file that starts a program of its own.
 - **After the `%` that ends the tape.** The insert point is below the last `%` of the
   program: *The % at line 90 ends the tape. The control reads nothing after it, so it does

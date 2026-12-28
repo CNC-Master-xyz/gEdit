@@ -140,6 +140,7 @@ export default {
   notForProfile: '{script} is not offered for {profile}',
   noProfile: 'The dialect profile {profile} is not available',
   noLastScript: 'No script has been run yet',
+  lastReplaced: 'More than one script now takes the place of {script}. Pick the one you want with F9',
   busy: 'A script is already running',
   needsSelection: '{script} needs a selection',
   noInputToReplace: '{script} has no input to replace; check its header',
