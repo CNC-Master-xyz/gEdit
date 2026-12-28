@@ -1484,3 +1484,135 @@ fn the_peck_of_a_tap_is_kept_when_its_hole_is_turned() {
         ]);
     }
 }
+
+/// `block` between two moves of the lathe `dialect`: what Translate, Mirror for the counter
+/// spindle, Address Arithmetic and Extents say to it, as `line reason`.
+fn lathe_reasons(dialect: &'static str, block: &str) -> [Vec<String>; 4] {
+    let lathe = Dialect::new(dialect);
+    let program = ["G0 X40. Z5.", block, "G0 X60. Z8."];
+    let shift = [
+        ("dx", Json::Int(0)),
+        ("dy", Json::Int(0)),
+        ("dz", Json::Int(1)),
+    ];
+    let add = [
+        ("operation", Json::from("add")),
+        ("operand", Json::Int(1)),
+        ("addresses", texts(&["X", "Z", "C", "R", "Q", "F"])),
+    ];
+    let of = |command: &str, params: &[(&str, Json)]| {
+        lathe.run(command, params, &program, None).findings()
+    };
+    [
+        of("translate", &shift),
+        of("mirror", &[("about", Json::from("z"))]),
+        of("address_arithmetic", &add),
+        of("extents", &[]),
+    ]
+}
+
+/// The codes the lathe learned with roadmap 5h-06 (0i-F Plus lathe B-64694EN-1 p.233-237,
+/// p.31-36, p.93-104): before, each of these blocks was refused or reported as an unknown code
+/// or word, and an entry may not make a command quieter.
+#[test]
+fn a_new_code_of_the_lathe_never_passes_without_a_word() {
+    for block in ["G36 X30.", "G37 Z-5.", "G37.1 X30.", "G37.2 Z-5."] {
+        let shift = vec!["2 coordinate-shift".to_string()];
+        let data = vec!["2 data".to_string()];
+        assert_eq!(
+            lathe_reasons("fanuc-lathe", block),
+            [shift.clone(), shift, data.clone(), data],
+            "{block}"
+        );
+    }
+    // Left out, or codes of the mill the lathe does not have: still unknown to every command.
+    for block in [
+        "G35 X30. Z-5. R5. F1.",
+        "G2.1 X30. Z-5. R5.",
+        "G27 X200.",
+        "G45 X30.",
+        "G60 X30.",
+        "G81.1 X30. Q2. R1. F100.",
+    ] {
+        let unknown = vec!["2 unknown-code".to_string()];
+        assert_eq!(
+            lathe_reasons("fanuc-lathe", block),
+            [unknown.clone(), unknown.clone(), unknown.clone(), unknown],
+            "{block}"
+        );
+    }
+    for block in ["G96.1 P1 R90.", "G96.2 P1 R90."] {
+        let [translate, mirror, ..] = lathe_reasons("fanuc-lathe", block);
+        assert_eq!(
+            [translate, mirror],
+            [["2 unknown-code"], ["2 unknown-code"]]
+        );
+    }
+    // Series T of Mazak has none of them.
+    for block in [
+        "G36 X30.",
+        "G37 Z-5.",
+        "G37.1 X30.",
+        "G45 X30.",
+        "G2.2 X30.",
+    ] {
+        let [translate, mirror, ..] = lathe_reasons("mazak-t", block);
+        assert_eq!(
+            [translate, mirror],
+            [["2 unknown-code"], ["2 unknown-code"]],
+            "{block}"
+        );
+    }
+}
+
+/// The hole angle `C`, the clamp code `M`, the way back `,D`, the peck `Q` and the start angle of
+/// a thread have a reading now: positions are calculated, the other words stay and are listed.
+#[test]
+fn the_other_words_of_a_lathe_cycle_are_no_sizes() {
+    let lathe = Dialect::new("fanuc-lathe");
+    let add = [
+        ("operation", Json::from("add")),
+        ("operand", Json::Int(1)),
+        ("addresses", texts(&["X", "Z", "C", "R", "Q", "F"])),
+    ];
+    let of = |block: &str| {
+        let program = ["G0 X40. Z5.", block];
+        let answer = lathe.run("address_arithmetic", &add, &program, None);
+        let block = answer.text().split('\n').nth(1).unwrap_or("").to_string();
+        (block, answer.findings())
+    };
+    let (block, kept) = of("G88 X30. R-5. F1.5 C90. M31");
+    assert_eq!(block, "G88 X31. R-5. F1.5 C91. M31");
+    assert_eq!(kept, ["2 data", "2 data"]);
+    let (block, kept) = of("G83 Z-20. R-4. Q5000 F0.1 C90. M31 ,D1.");
+    assert_eq!(block, "G83 Z-19. R-4. Q5000 F0.1 C91. M31 ,D1.");
+    assert_eq!(kept, ["2 data", "2 data", "2 data"]);
+    let (block, kept) = of("G32 Z-20. F1.5 Q180000");
+    assert_eq!(block, "G32 Z-19. F2.5 Q180000");
+    assert_eq!(kept, ["2 count"]);
+}
+
+/// `G7.1 C0` ends the cylinder (B-64694EN p.89-93): behind it the commands work again, as they
+/// do on series T of Mazak. Before, everything behind the first `G7.1` was refused.
+#[test]
+fn the_cylinder_of_a_fanuc_lathe_ends_with_c0() {
+    let lathe = Dialect::new("fanuc-lathe");
+    let program = [
+        "G0 X54. Z-20.",
+        "G7.1 C25.",
+        "G1 Z-30. C40. F200.",
+        "G7.1 C0",
+        "G0 X60.",
+    ];
+    let shift = [
+        ("dx", Json::Int(0)),
+        ("dy", Json::Int(0)),
+        ("dz", Json::Int(1)),
+    ];
+    let all = lathe.run("translate", &shift, &program, None);
+    all.refused(&["2 frame", "3 frame"]);
+    // Without the mark the frame stays to the end.
+    let open = Dialect::new("fanuc-lathe").entry("G7.1", "frameZeroWords", Json::Null);
+    let all = open.run("translate", &shift, &program, None);
+    all.refused(&["2 frame", "3 frame", "4 frame", "5 frame"]);
+}
