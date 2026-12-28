@@ -1054,6 +1054,21 @@
           "x-gedit-kind": "text-list",
           "x-gedit-advanced": true
         },
+        "bracketNames": {
+          "title": "Names with words in brackets",
+          "description": "Names whose number is followed by words in round brackets, without the number, for example \"POS\" in POS1 (X+25 Y+33) on Heidenhain.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z]+$"
+          },
+          "x-gedit-kind": "text-list",
+          "x-gedit-advanced": true
+        },
         "callTargets": {
           "title": "Called program names",
           "description": "A program name written behind a call keyword, for example CALL OABCD on Okuma.",

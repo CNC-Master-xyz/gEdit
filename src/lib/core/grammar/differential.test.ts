@@ -193,8 +193,8 @@ const WAIVERS: Waiver[] = [
   },
   {
     profiles: ['heidenhain-klartext'],
-    reason: 'the brackets of a PATTERN DEF end a word for the grammar (5d-71); the tokenizer waits, because Extents would take the points for moves',
-    applies: (token, role, line) => token.kind === 'unknown' && (role === 'axis' || role === 'operator') && /[A-Za-z]\d+\s*\(\s*I?[XYZ][+-]/i.test(line),
+    reason: 'a line that begins with the point of a pattern (POS1( X+10 ...) has colours; the tokenizer does not read a block that begins so (5d-71)',
+    applies: (token, role, line) => token.kind === 'unknown' && (role === 'axis' || role === 'operator') && /^\s*\d*\s*[A-Za-z]+\d+\s*\(\s*I?[XYZ][+-]/i.test(line),
   },
   {
     profiles: ['heidenhain-klartext'],

@@ -1000,6 +1000,10 @@ findings under the table say which and why, once per kind:
 - A **move that may end somewhere else than at its words**: tool measuring (Fanuc `G37`, on the
   lathe also `G36`), `G45` to `G48`, `G60`, `G27` and the stroke of `G81.1`.
 
+A Klartext `PATTERN DEF` moves nothing, so its points are in no range. A call on the pattern
+(`CYCL CALL PAT`) is listed as not resolved, and behind it the position is not known until the
+program writes it.
+
 Klartext polar moves are worked out from the pole `CC`; with no pole, or no radius or angle
 to start from, they are not resolved. Blocks whose words are values and not positions
 (`G92`, `G52`, the `X` of a dwell, `CYCL DEF 7`, `BLK FORM`) are left out of the ranges and
