@@ -933,7 +933,9 @@ computed number gets the decimals of the longest word of the cycle. Nothing is r
 value that does not fit its word refuses the cycle.
 
 **The pecks.** A peck depth is measured from the surface of the hole, which on Fanuc is the
-R point, in Klartext `Q203` and on Sinumerik the reference plane. Two values of a
+R point, in Klartext `Q203` and on Sinumerik the reference plane. A negative `Q` in `G73` or
+`G83` is read without its sign on Brother, as its manual says; on Fanuc and Haas, whose manuals
+do not say it clearly, it is refused. Two values of a
 peck cycle are settings of the control and not of the program: how far a high-speed peck
 cycle (`G73`) pulls back between pecks, and how far above the last depth a deep peck cycle
 (`G83`) comes back down at rapid. The form asks for both. They are **prefilled from the

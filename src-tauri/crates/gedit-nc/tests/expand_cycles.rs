@@ -11,6 +11,8 @@ use gedit_nc::commands;
 use gedit_nc::json::{Json, Obj};
 
 const FANUC: &str = "fanuc-gcode";
+const BROTHER: &str = "brother";
+const HAAS: &str = "haas";
 
 fn load(path: &Path) -> Json {
     let text =
@@ -229,4 +231,69 @@ fn a_kept_k0_block_with_a_value_from_a_line_written_out_is_refused() {
         "G80",
     ];
     expand_to(&program, 5).refused(&["5 selection-inside"]);
+}
+
+// ---------------------------------------------------------------------------
+// A negative peck depth (5d-21)
+// ---------------------------------------------------------------------------
+
+/// A Brother or Haas program with one hole, drilled by `cycle`.
+fn one_hole(cycle: &str) -> [&str; 5] {
+    [
+        "G17 G90 G94 G98 G40 G80",
+        "S1000 M3",
+        "G0 X0. Y0. Z10.",
+        cycle,
+        "G80",
+    ]
+}
+
+#[test]
+fn brother_reads_a_peck_depth_without_its_sign() {
+    for (minus, plus) in [
+        (
+            "G83 X5. Y5. Z-10. R2. Q-5. F100.",
+            "G83 X5. Y5. Z-10. R2. Q5. F100.",
+        ),
+        (
+            "G73 X5. Y5. Z-10. R2. Q-5. F100.",
+            "G73 X5. Y5. Z-10. R2. Q5. F100.",
+        ),
+    ] {
+        let answer = expand(BROTHER, &one_hole(minus), None);
+        assert_eq!(answer.findings(), [""; 0]);
+        assert_ne!(answer.text(), answer.before);
+        assert_eq!(answer.text(), expand(BROTHER, &one_hole(plus), None).text());
+    }
+    let answer = expand(BROTHER, &one_hole("G83 X5. Y5. Z-10. R2. Q-5. F100."), None);
+    answer.wrote(&[
+        "G17 G90 G94 G98 G40 G80",
+        "S1000 M3",
+        "G0 X0. Y0. Z10.",
+        "X5. Y5.",
+        "Z2.",
+        "G1 Z-3.000 F100.",
+        "G0 Z2.",
+        "Z-2.000",
+        "G1 Z-8.000",
+        "G0 Z2.",
+        "Z-7.000",
+        "G1 Z-10.",
+        "G0 Z10.",
+        "G80",
+    ]);
+}
+
+#[test]
+fn a_peck_depth_of_zero_or_a_negative_one_on_another_control_is_refused() {
+    for q in ["Q0", "Q-0."] {
+        let cycle = format!("G83 X5. Y5. Z-10. R2. {} F100.", q);
+        expand(BROTHER, &one_hole(&cycle), None).refused(&["4 value-missing"]);
+    }
+    // Fanuc: "negative values are ignored" may mean the word; the other cycle and Haas say
+    // nothing.
+    for (dialect, code) in [(FANUC, "G83"), (FANUC, "G73"), (HAAS, "G73")] {
+        let cycle = format!("{} X5. Y5. Z-10. R2. Q-5. F100.", code);
+        expand(dialect, &one_hole(&cycle), None).refused(&["4 value-missing"]);
+    }
 }

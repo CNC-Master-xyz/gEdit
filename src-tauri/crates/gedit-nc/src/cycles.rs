@@ -176,6 +176,13 @@ const COUNT_ROLES: [&str; 3] = ["repeat", "chip-breaks", "spindle-direction"];
 /// The levels a role gives directly as an absolute coordinate on the tool axis.
 pub const LEVEL_WORD_ROLES: [&str; 5] = ["r-plane", "surface", "depth", "return", "first-peck"];
 
+/// The profiles whose control reads the peck depth `Q` of `G73` and `G83` without its sign.
+///
+/// Brother says so for both cycles (S500X1/S700X1 canned cycles, p. 7 and 14). Fanuc says that a
+/// negative `Q` of `G83` is ignored, not that its sign is, and nothing for `G73` (0i-F Plus
+/// B-64694EN-2, p. 42 and 51); Haas has no page. There a negative `Q` stays refused.
+const PECK_SIGN_IGNORED: [&str; 1] = ["brother"];
+
 /// The working plane the expansion knows, and its axes.
 const PLANE: &str = "XY";
 const PLANE_AXES: [&str; 2] = ["X", "Y"];
@@ -1795,6 +1802,11 @@ impl<'t, 'a> Block<'t, 'a> {
         self.tracker.profile
     }
 
+    /// The profile of the program is one of `ids`.
+    fn profile_is(&self, ids: &[&str]) -> bool {
+        one_of(self.profile().get("id"), ids)
+    }
+
     fn roles(&mut self, entry: &Json) -> OrdMap<&'static str> {
         roles(self.memory, &self.tracker.entries, entry)
     }
@@ -2492,7 +2504,11 @@ impl<'t, 'a> Block<'t, 'a> {
                 let (text, _) = self.tracker.readings.get(literal, Some("length"), &units);
                 match text {
                     Some(text) => {
-                        values.insert(role, Decimal::parse(&text).expect("a reading is a number"))
+                        let mut value = Decimal::parse(&text).expect("a reading is a number");
+                        if role == "peck" && value < zero() && self.profile_is(&PECK_SIGN_IGNORED) {
+                            value = sub(&zero(), &value);
+                        }
+                        values.insert(role, value)
                     }
                     None => self.refuse("machine-dependent", text_of(token)),
                 }
