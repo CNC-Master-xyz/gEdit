@@ -663,6 +663,33 @@ fn a_check_that_reports_once_looks_at_the_later_blocks() {
     ];
     let found = found_in(LATHE, &["threadUnderCss"], &behind, None);
     assert_eq!(found, ["7 threadUnderCss"]);
+    // A loop comes back to a block above the finding, and another program of the file may start
+    // with no clamp although the one above it has one.
+    let behind = [
+        "O1000",
+        "N10 G92 X20. Z-10. F1.5",
+        "G96 S200 M3",
+        "GOTO 10",
+        "G96 S200 M3",
+        "G92 X20. Z-10. F1.5",
+        "M30",
+    ];
+    let found = found_in(LATHE, &["threadUnderCss"], &behind, None);
+    assert_eq!(found, ["2 threadUnderCss"]);
+    let behind = [
+        "O1000",
+        "M30",
+        "G96 S200 M3",
+        "M30",
+        "O2000",
+        "G50 S2000",
+        "M99",
+        "O3000",
+        "G96 S200 M3",
+        "M99",
+    ];
+    let found = found_in(LATHE, &["cssClamp"], &behind, None);
+    assert_eq!(found, ["9 cssClamp"]);
     // Which move leaves the tapping is another one on every way: the finding stays as written.
     let tap = [
         "S500 M3",

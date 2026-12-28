@@ -182,11 +182,19 @@ pub struct Gate {
     pub from_start: bool,
 }
 
-/// A later block a finding is true for as well.
+/// Another block a finding is true for as well.
 pub struct Later {
     pub line: i64,
     /// What the finding names there; `None` for the text of the block.
     pub names: Option<String>,
+}
+
+/// A check that reports once: its last finding, and the blocks above the first one where it can
+/// stand too.
+#[derive(Default)]
+pub struct Once {
+    gate: Option<usize>,
+    above: Vec<Later>,
 }
 
 /// What becomes of a finding.
@@ -268,6 +276,22 @@ impl Trace {
         if later.len() < LATER {
             later.push(Later { line, names });
         }
+    }
+
+    /// A block where a check that reports once finds nothing, because of what is written above it.
+    /// A run can come there another way.
+    pub fn quiet(&mut self, once: &mut Once, line: i64, names: Option<String>) {
+        match once.gate {
+            Some(gate) => self.later(gate, line, names),
+            None if once.above.len() < LATER => once.above.push(Later { line, names }),
+            None => {}
+        }
+    }
+
+    /// The check has reported `gate`.
+    pub fn reported(&mut self, once: &mut Once, gate: usize) {
+        self.gates[gate].later = std::mem::take(&mut once.above);
+        once.gate = Some(gate);
     }
 
     /// The codes a finding can rest on instead of the noted one.

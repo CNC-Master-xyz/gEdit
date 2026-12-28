@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::channels;
-use crate::check_ways::{self, Cause, Rests, State, Trace, Verdict};
+use crate::check_ways::{self, Cause, Once, Rests, State, Trace, Verdict};
 use crate::code_entry::{CodeEntries, CodeEntry, OffsetInUse, WordConflict};
 use crate::cycles;
 use crate::data_entry::{DataEntry, Place};
@@ -827,8 +827,8 @@ struct Run<'a> {
     clamp_reported: bool,
     css_thread_reported: bool,
     /// The findings of these two checks, which later blocks are true for as well.
-    clamp_gate: Option<usize>,
-    css_thread_gate: Option<usize>,
+    clamp_once: Once,
+    css_thread_once: Once,
     defined_seen: bool,
     defined_known: bool,
     /// What the cycle defined last does with the spindle at its call (a TNC); `None` before one.
@@ -1200,8 +1200,8 @@ impl<'a> Run<'a> {
             zero_speed: None,
             clamp_reported: false,
             css_thread_reported: false,
-            clamp_gate: None,
-            css_thread_gate: None,
+            clamp_once: Once::default(),
+            css_thread_once: Once::default(),
             defined_seen: false,
             defined_known: false,
             called_cycle: None,
@@ -1586,8 +1586,6 @@ impl<'a> Run<'a> {
         self.zero_speed = None;
         self.clamp_reported = false;
         self.css_thread_reported = false;
-        self.clamp_gate = None;
-        self.css_thread_gate = None;
         self.defined_seen = false;
         self.defined_known = known;
         self.called_cycle = None;
@@ -2946,25 +2944,26 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     }
     let surface = busy.iter().find(|w| facts(w).surface);
     if let Some(code) = surface {
-        let unlimited = run.interp.speed_limit().is_none() && !run.clamp_reported;
-        if run.has_clamp && run.from_start && (unlimited || run.clamp_gate.is_some()) {
+        if run.has_clamp && run.from_start {
+            let limited = run.interp.speed_limit().is_some();
             let written = shown(&tokens[code.token].text);
-            // A clamp written above a later one may be jumped over too.
-            if let Some(gate) = run.clamp_gate.filter(|_| emit) {
-                run.trace.later(gate, line, Some(written));
+            if (limited || run.clamp_reported) && emit {
+                // The clamp written above it may be jumped over.
+                run.trace.quiet(&mut run.clamp_once, line, Some(written));
             } else if emit {
                 let tail = ": constant surface speed with no spindle speed clamp before it; the spindle speeds up as the diameter shrinks";
                 let rests = Some(Rests::on_start(State::Limit));
-                run.clamp_gate = Some(run.add_once(CSS_CLAMP, line, written, tail, rests));
+                let gate = run.add_once(CSS_CLAMP, line, written, tail, rests);
+                run.trace.reported(&mut run.clamp_once, gate);
             }
-            run.clamp_reported = true;
+            run.clamp_reported |= !limited;
         }
     }
     let surface_speed = run.interp.speed_unit() == "surface";
     if busy.iter().any(|w| facts(w).thread) && !(surface_speed && !run.css_thread_reported) {
         // The `G97` written above it may be jumped over.
-        if let Some(gate) = run.css_thread_gate.filter(|_| emit) {
-            run.trace.later(gate, line, None);
+        if emit {
+            run.trace.quiet(&mut run.css_thread_once, line, None);
         }
     } else if busy.iter().any(|w| facts(w).thread) {
         if emit {
@@ -2975,7 +2974,8 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                 Rests::on(State::SpeedUnit, &cause, |_| String::new())
             });
             let written = shown(&block.text());
-            run.css_thread_gate = Some(run.add_once(THREAD_UNDER_CSS, line, written, tail, rests));
+            let gate = run.add_once(THREAD_UNDER_CSS, line, written, tail, rests);
+            run.trace.reported(&mut run.css_thread_once, gate);
         }
         run.css_thread_reported = true;
     }
