@@ -19,6 +19,7 @@ use crate::re::{Match, Regex};
 use crate::run::{self, Finding, Group, IsoLines};
 use crate::script::{self, Outcome};
 use crate::unread;
+use crate::unseen::Unseen;
 use crate::word_marks::{set_spindle_word, stored_feed, stored_feed_max, Angle};
 
 /// Between the tool and its description in the summary counts.
@@ -2279,6 +2280,34 @@ fn column(key: &str, label: &str) -> Json {
     Json::Obj(obj)
 }
 
+/// Fagor: a stored text, a called part or a turned turret can change the tool where the list does
+/// not see it ([`Unseen`]). One finding for the run, at the first such line.
+fn unseen_finding(
+    cp: &CompiledProfile,
+    preceding: &[&str],
+    lines: &[&str],
+    base: i64,
+) -> Option<Finding> {
+    let unseen = Unseen::of(cp, preceding.iter().chain(lines).copied())?;
+    let changes = unseen.places.iter().filter(|(_, (_, does))| does.tool);
+    let mut places: Vec<(usize, &str)> = changes
+        .filter_map(|(index, (text, _))| Some((index.checked_sub(preceding.len())?, text.as_str())))
+        .collect();
+    places.sort_unstable();
+    let (first, text) = places.first()?;
+    let more = match places.len() - 1 {
+        0 => String::new(),
+        1 => ", and so can 1 more line".to_string(),
+        more => format!(", and so can {more} more lines"),
+    };
+    let message = format!(
+        "{text} can change the tool{more}. The list reads each line where it stands and does not \
+         follow stored texts, called parts and the turret: a tool can be missing here, and a feed \
+         or a speed can stand with another tool."
+    );
+    Some(Finding::new(base + *first as i64, "warning", message))
+}
+
 /// The command's name in an error on stderr.
 const SCRIPT: &str = "Tool list";
 
@@ -2404,6 +2433,10 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             }
             findings.sort_by_key(|finding| finding.line);
         }
+    }
+    if let Some(finding) = unseen_finding(cp, &preceding_refs, &line_refs, base_line) {
+        findings.push(finding);
+        findings.sort_by_key(|finding| finding.line);
     }
     let rows: Vec<&Row> = grouped.iter().flat_map(|(_, rows)| rows.iter()).collect();
 

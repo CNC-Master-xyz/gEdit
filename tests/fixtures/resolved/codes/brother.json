@@ -142,7 +142,18 @@
       "review": "pending",
       "sets": {
         "motion": "feed"
-      }
+      },
+      "wordConflicts": [
+        {
+          "conflicts": [
+            "frame:scaling"
+          ],
+          "words": [
+            ",C",
+            ",R"
+          ]
+        }
+      ]
     },
     {
       "code": "G2",
@@ -189,7 +200,28 @@
         "arcDirection": "cw",
         "motion": "feed",
         "path": "arc"
-      }
+      },
+      "wordConflicts": [
+        {
+          "conflicts": [
+            "frame:scaling"
+          ],
+          "words": [
+            ",C",
+            ",R"
+          ]
+        },
+        {
+          "conflicts": [
+            "frame:scaling",
+            "frame:mirror"
+          ],
+          "words": [
+            "L",
+            "Q"
+          ]
+        }
+      ]
     },
     {
       "code": "G3",
@@ -236,7 +268,28 @@
         "arcDirection": "ccw",
         "motion": "feed",
         "path": "arc"
-      }
+      },
+      "wordConflicts": [
+        {
+          "conflicts": [
+            "frame:scaling"
+          ],
+          "words": [
+            ",C",
+            ",R"
+          ]
+        },
+        {
+          "conflicts": [
+            "frame:scaling",
+            "frame:mirror"
+          ],
+          "words": [
+            "L",
+            "Q"
+          ]
+        }
+      ]
     },
     {
       "axisWords": "data",
@@ -298,20 +351,69 @@
       ],
       "review": "pending",
       "shift": true,
+      "wordConflicts": [
+        {
+          "conflicts": [
+            "frame:scaling",
+            "frame:mirror"
+          ],
+          "offsetInUse": {
+            "codes": [
+              "G54",
+              "G55",
+              "G56",
+              "G57",
+              "G58",
+              "G59"
+            ],
+            "word": "P"
+          },
+          "values": [
+            "2",
+            "99"
+          ],
+          "words": [
+            "L"
+          ]
+        },
+        {
+          "conflicts": [
+            "frame:scaling",
+            "frame:mirror"
+          ],
+          "offsetInUse": {
+            "word": "P"
+          },
+          "values": [
+            "20",
+            "98"
+          ],
+          "words": [
+            "L"
+          ]
+        }
+      ],
       "wordsAreData": true
     },
     {
       "code": "G17",
-      "description": "Selects XY as the working plane. Arcs use I and J, and a drilling cycle feeds along Z.",
+      "conflicts": [
+        "frame:frame"
+      ],
+      "description": "Selects XY as the working plane. Arcs use I and J. Drilling cycles, hole patterns and measuring need it. Rotation has to be off, except for one that starts in the same block.",
       "group": "plane",
       "label": "XY plane",
       "modal": true,
+      "review": "pending",
       "sets": {
         "plane": "XY"
       }
     },
     {
       "code": "G18",
+      "conflicts": [
+        "frame:frame"
+      ],
       "description": "Selects ZX as the working plane. Arcs use I and K. Drilling cycles, hole patterns and measuring need G17. Rotation has to be off.",
       "group": "plane",
       "label": "ZX plane",
@@ -323,6 +425,9 @@
     },
     {
       "code": "G19",
+      "conflicts": [
+        "frame:frame"
+      ],
       "description": "Selects YZ as the working plane. Arcs use J and K. Drilling cycles, hole patterns and measuring need G17. Rotation has to be off.",
       "group": "plane",
       "label": "YZ plane",

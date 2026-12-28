@@ -355,7 +355,7 @@ describe('the fields (rule 3)', () => {
     const at = cycleFormAt(doc.input, view, doc.after);
     if (!at?.ok) throw new Error('no form');
     const q = at.form.fields.find((f) => f.id === 'Q');
-    expect(q).toMatchObject({ id: 'Q', type: 'number', label: 'Q — Peck depth', required: true, min: 0, default: '4.' });
+    expect(q).toMatchObject({ id: 'Q', type: 'number', label: 'Q — Peck depth', required: true, min: 0.000001, default: '4.' });
     expect(at.form.fields.find((f) => f.id === 'K')).toMatchObject({ type: 'integer', default: '' });
   });
 
@@ -635,6 +635,39 @@ describe('P3b fix NC', () => {
     expect(cycleFormAt(pair.input, lathe, pair.after)).toMatchObject({ ok: true, form: { part: 1 } });
   });
 
+  it('5h-02: the deep-hole words LD and LK of the Okuma synchronized tapping are read, changed, added and inserted', () => {
+    const view = viewOf('okuma-osp', { numberInput: 'okuma-1mm' });
+    const { form, doc } = formAt(view, ['N10 G0 X60 Z5', 'N20 G178 X50 Z-20 K3 F1200 L10 LD5 LK1', 'N30 G180'], 2);
+    expect(form.values).toMatchObject({ L: '10', LD: '5', LK: '1' });
+    expect(form.kept).toEqual([]);
+    expect(applyCycleForm(form, { LD: '4' }, doc.input, view, doc.after)).toMatchObject({ ok: true, lines: ['N20 G178 X50 Z-20 K3 F1200 L10 LD4 LK1'] });
+    expect(applyCycleForm(form, { LK: '' }, doc.input, view, doc.after)).toMatchObject({ ok: true, lines: ['N20 G178 X50 Z-20 K3 F1200 L10 LD5'] });
+    const short = formAt(view, ['N10 G0 X60 Z5', 'N20 G179 X50 Z-20 K3 F1200', 'N30 G180'], 2);
+    expect(applyCycleForm(short.form, { LD: '5', LK: '1' }, short.doc.input, view, short.doc.after)).toMatchObject({
+      ok: true,
+      lines: ['N20 G179 X50 Z-20 K3 F1200 LD5 LK1'],
+    });
+  });
+
+  it('5h-03: an Okuma groove without F can be edited, and its peck D cannot be cleared', () => {
+    const view = viewOf('okuma-osp', { numberInput: 'okuma-1mm' });
+    const { form, doc } = formAt(view, ['G95 G1 X60 Z5 F0.1', 'G73 X40 Z-20 K3 D2'], 2);
+    const required = form.fields.filter((f) => f.required).map((f) => f.id);
+    // The feed in force from the block above is a legal form, so the empty F asks for nothing.
+    expect(required).toEqual(['X', 'Z', 'D']);
+    expect(applyCycleForm(form, { K: '4' }, doc.input, view, doc.after)).toMatchObject({ ok: true, lines: ['G73 X40 Z-20 K4 D2'] });
+    const cleared = applyCycleForm(form, { D: '' }, doc.input, view, doc.after);
+    expect(cleared).toMatchObject({ ok: false });
+    if (!cleared.ok) expect(keyed(cleared.errors)).toEqual({ D: 'cycleForm.refused.required' });
+  });
+
+  it('5h-03: a second Okuma G183 without its own peck D can still be edited', () => {
+    const view = viewOf('okuma-osp', { numberInput: 'okuma-1mm' });
+    const { form, doc } = formAt(view, ['G94 G0 X60 Z5', 'G183 X30 Z-24 C0 K3 D6 F120', 'G183 X30 Z-24 C90 K3'], 3);
+    expect(form.fields.filter((f) => f.required)).toEqual([]);
+    expect(applyCycleForm(form, { K: '4' }, doc.input, view, doc.after)).toMatchObject({ ok: true, lines: ['G183 X30 Z-24 C90 K4'] });
+  });
+
   it('NC-16: a value written as a variable is refused when it is changed, in every layout', () => {
     const view = viewOf('sinumerik');
     const { form, doc } = formAt(view, ['N10 G0 X0 Z5', 'N30 CYCLE81(R1,0,2,-35)'], 2);
@@ -725,7 +758,7 @@ describe('a new word whose address is written with = (5c-04)', () => {
     }
     for (const code of ['G73', 'G74']) {
       expect(edit(lathe, `${code} X40. Z-30. I5. K4. D3. F0.1`, { DA: '0.5' }), code).toEqual([`${code} X40. Z-30. I5. K4. D3. F0.1 DA=0.5`]);
-      expect(insert(lathe, code, { X: '40.', Z: '-30.', DA: '0.5' }), code).toEqual([`${code} X40. Z-30. DA=0.5`]);
+      expect(insert(lathe, code, { X: '40.', Z: '-30.', D: '3.', DA: '0.5' }), code).toEqual([`${code} X40. Z-30. D3. DA=0.5`]);
     }
   });
 

@@ -294,6 +294,20 @@ describe('the kinds', () => {
     expect(index(text, lathe).toolLines()).toEqual([3]);
   });
 
+  // 5c-19: Fanuc 30i-B B-64484EN, p. 1146 to 1148; `M98 Q30` has no such form with M198.
+  it.each([FANUC, 'fanuc-lathe'])('lists the external call M198 of %s with its program or its name', (id) => {
+    const text = ['O1', 'M198 P1234', 'G0 X1. M0198P1234 L3', 'M198 <PART_M30> L2', 'M198', 'M198 P#1', 'M198 Q30', 'M1980 P5', '(M198 P7)', 'M30'].join('\n');
+    const flat = index(text, compiled(id))
+      .items()
+      .flatMap((item) => [item, ...(item.children ?? [])]);
+    expect(flat.filter((item) => item.kind !== 'program' && item.kind !== 'comment').map((item) => `${item.kind}@${item.line}: ${item.text}`)).toEqual([
+      'subprogram-call@2: M198 P1234',
+      'subprogram-call@3: M0198P1234 L3',
+      'subprogram-call@4: M198 <PART_M30> L2',
+      'end@10: M30',
+    ]);
+  });
+
   it('never reads a program or a call out of a comment, and keeps the blanks a comment leaves', () => {
     const fanuc = compiled(FANUC);
     const flat = index(['(<NOT_A_PROGRAM>)', 'G1 X1. (M98 <NOT_A_CALL>)', 'M98 <SUB_A> (X) L2'].join('\n'), fanuc)
