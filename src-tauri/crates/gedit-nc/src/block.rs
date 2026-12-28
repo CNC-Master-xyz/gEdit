@@ -187,9 +187,12 @@ pub fn assignment_word(token: &Token) -> bool {
     }
 }
 
-/// The code-database entries of the codes these tokens write, in written order.
+/// The code-database entries of the codes these tokens write, in written order. In front of them
+/// stands the macro call whose arguments the words are, when `tracker` has read the line and the
+/// call is one of an earlier block (Fanuc `G66.1`).
 pub fn block_entries<'a>(tokens: &[Token], tracker: &FeedModeTracker<'a>) -> Vec<&'a Json> {
     let mut out = Vec::new();
+    out.extend(tracker.interpreter().arguments_of(tokens));
     for (i, token) in tokens.iter().enumerate() {
         let written: String = match token.kind {
             Kind::Word => {

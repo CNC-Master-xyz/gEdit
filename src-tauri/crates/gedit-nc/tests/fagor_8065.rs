@@ -746,6 +746,127 @@ fn a_named_spindle_is_no_missing_spindle_start() {
     assert!(findings(&[], &stopped).is_empty());
 }
 
+/// 5d-51: every spindle is counted under its name. A finding comes where the only spindle that can
+/// turn is stopped; nothing is said where another one still turns or where the master, a parameter
+/// of the machine, decides it.
+#[test]
+fn a_named_spindle_that_is_stopped_is_a_stopped_spindle() {
+    let cut = |lines: &[&str]| {
+        let mut program = vec!["%A"];
+        program.extend(lines);
+        program.extend(["G1 X10 F100", "M30"]);
+        findings(&[], &program)
+    };
+    for (lines, stop) in [
+        (&["S1=1000 M3.S1", "M5.S1"][..], "M5.S1 on line 3"),
+        // Whichever spindle is the master: `M5` and a tool change are for the one that turns.
+        (&["S1=1500 M3.S1", "M5"], "M5 on line 3"),
+        (&["S1=1500 M3", "M5"], "M5 on line 3"),
+        (
+            &["S1000 M3.S", "S1=500 M4.S1", "M5.S1", "M5.S"],
+            "M5.S on line 5",
+        ),
+        (
+            &["S1000 M3.S", "S1=500 M4.S1", "M5", "M5.S1", "M5.S"],
+            "M5.S on line 6",
+        ),
+        // `M3` starts the spindle whose S stands in the block, else the master (p. 130).
+        (&["S1000 M3", "M5.S"], "M5.S on line 3"),
+        (&["S1=1500 M3", "M5.S1"], "M5.S1 on line 3"),
+        (&["S1=1500", "M3", "M5.S1"], "M5.S1 on line 4"),
+        (&["#MASTER S2", "M3", "M5.S2"], "M5.S2 on line 4"),
+        (&["#MASTER S1", "S1000 M3", "M5"], "M5 on line 4"),
+        (
+            &["#MASTER S1", "S1=900 M3.S1", "S2=900 M3.S2", "M5.S2", "M5"],
+            "M5 on line 6",
+        ),
+        // The last one that stopped a spindle is named.
+        (&["S1=1000 M3.S1", "M5.S1", "M5.S2"], "M5.S1 on line 3"),
+        (
+            &["S1000 M3.POS", "S1=1000 M3.S1", "M5.S1"],
+            "M5.S1 on line 4",
+        ),
+    ] {
+        let at = lines.len() + 2;
+        let said = format!("{at}: G1 X10 F100: a cut while the spindle is stopped ({stop})");
+        assert_eq!(cut(lines), [said], "{lines:?}");
+    }
+    for running in [
+        &["S1=1000 M3.S1"][..],
+        &["S1000 M3", "S1=1000 M3.S1", "M5.S1"],
+        &["S1000 M3.S", "S1=1000 M3.S1", "M5.S"],
+        &["S1000 M3", "M5.S1"],
+        &["S1=900 M3.S1", "S2=900 M3.S2", "M5"],
+        &["S1=900 M3.S1", "S2=900 M3.S2", "M5", "M5"],
+        // The master is S1 or it is not.
+        &["S1=900 M3.S1", "S2=900 M3.S2", "M5", "M5.S1"],
+        &["M3", "M5.S1"],
+        &["#MASTER S2", "S1=900 M3.S1", "M5"],
+        &["S1000 M3", "M5", "M3.POS"],
+        &["S1=1000 M3.S1", "M5.S1", "M3.POS"],
+        &["S1=1000 M3.S1", "M5.S1", "\"START\""],
+        &["S1=1000 M3.S1", "\"STOP\"", "M5.S1"],
+    ] {
+        assert!(cut(running).is_empty(), "{running:?}: {:?}", cut(running));
+    }
+}
+
+/// 5d-51: a tool change stops the spindle that turns, whatever its name; of two it stops one.
+#[test]
+fn a_tool_change_stops_a_named_spindle() {
+    let program = |lines: &[&str]| {
+        let mut program = vec!["%P", "T1 M6"];
+        program.extend(lines);
+        program.extend(["T2 M6", "G1 X2", "M30"]);
+        findings(&[], &program)
+    };
+    let said = |at: usize| {
+        let change = at - 1;
+        format!(
+            "{at}: G1 X2: the first cut after the tool change on line {change} (T2 M6), and no \
+             spindle start between them"
+        )
+    };
+    let one = ["S1=1500 M3.S1", "G1 X1 F100"];
+    assert_eq!(program(&one), [said(6)]);
+    assert_eq!(program(&["S1500 M3.S", "G1 X1 F100"]), [said(6)]);
+    // A stop of a spindle that does not turn is no other stop.
+    let mut stop = vec!["%P", "T1 M6", "S1=1500 M3.S1", "G1 X1 F100"];
+    stop.extend(["T2 M6", "M5.S2", "G1 X2", "M30"]);
+    assert_eq!(findings(&[], &stop).len(), 1);
+    assert!(findings(&[], &stop)[0].contains("after the tool change on line 5"));
+    // Each tool with the spindle it runs in.
+    let two = ["S1=900 M3.S1", "G1 X1 F100", "T3 M6", "S2=900 M3.S2", "X3"];
+    assert_eq!(program(&two), [said(9)]);
+    // Of two that turn one goes on turning, also behind the next change.
+    let both = ["S1=900 M3.S1", "S2=900 M3.S2", "G1 X1 F100"];
+    assert_eq!(program(&both), Vec::<String>::new());
+    let both = ["S1=900 M3.S1", "S2=900 M3.S2", "G1 X1 F100", "T3 M6", "X3"];
+    assert_eq!(program(&both), Vec::<String>::new());
+}
+
+/// 5d-51: the next program starts with no spindle in force; behind an end nobody can know.
+#[test]
+fn the_end_of_a_program_with_two_spindles() {
+    let first = ["%A", "S1=900 M3.S1", "S2=900 M3.S2", "G1 X1 F100", "M30"];
+    let next = ["%B", "G1 X2 F100", "S1=900 M3.S1", "X3", "M30"];
+    assert_eq!(
+        findings(&[], &[first, next].concat()),
+        ["7: G1 X2 F100: a cut before the program starts a spindle"]
+    );
+    let behind = [
+        "%A",
+        "S1=900 M3.S1",
+        "S2=900 M3.S2",
+        "M5.S1",
+        "M30",
+        "G1 X1 F100",
+        "M30",
+    ];
+    let said = findings(&[], &behind);
+    assert!(said.iter().all(|row| !row.contains("spindle")), "{said:?}");
+}
+
 // -- what is not read where it runs (5d-50) ------------------------------------
 
 fn no_part(name: &str) -> String {

@@ -867,6 +867,15 @@ export interface Profile {
      */
     offsetWords?: string[];
     /**
+     * 5b-04. The machine builder starts further spindles (a second spindle, driven tools) with `M`
+     * codes of his own, and all spindles take their speed from the plain spindle word (Fanuc lathe
+     * and Mazak: `S500 M3`, `S1000 M203`). An `S` beside an `M` code that the code database does not
+     * know may then be the speed of another spindle, so Scale Spindle Speeds leaves every speed a
+     * tap could run at. Where the code database knows the codes of all spindles (Mazak series T),
+     * these are read instead. Read by the Rust crate's `tap_words.rs` only.
+     */
+    sharedSpindleWord?: boolean;
+    /**
      * 2026-09 (owner decision of 2026-09-27). The number of the machine's main spindle
      * (Sinumerik `'1'`). A plain `S` while this spindle is the master (the default, or
      * after `SETMS(1)`) and the spindle word with this number (`S1=`) are the main
@@ -881,6 +890,14 @@ export interface Profile {
      * result that reads as one.
      */
     storedFeedMax?: number;
+    /**
+     * 5b-14. What a written "1" of the feed word (`feed`) is worth in inch per minute in an inch
+     * program, as decimal text, where that is not 1: `0.1` on Heidenhain, where `F100` is
+     * 10 inch/min. Only a feed per minute, only the feed word itself and only a control that
+     * declares no `machineParams.numberInput` (that one says it with `incrementInch`). A feed per
+     * revolution or per tooth and a feed in millimetres are as written.
+     */
+    feedInchStep?: string;
     /**
      * Phase 4 (P4a prelude; Phase 4 plan §6.2, AD-42). The words that give an arc its
      * direction in a dialect that writes no `G2`/`G3` (Klartext `{ "DR+": "ccw", "DR-": "cw" }`):
@@ -922,6 +939,12 @@ export interface Profile {
      * tool of such a line is not known, unless the word names the tool in use. `ignore` is asked first.
      */
     unsettled?: Pattern;
+    /**
+     * A line without a tool change that takes the tool away (Okuma `TD=0 M423`): what is written
+     * behind it, up to the next tool change, belongs to no tool. The group `word` is the word the
+     * Tool List names. Asked last, and read by the modal state and the Tool List.
+     */
+    putsAway?: Pattern;
     /**
      * A tool change that also selects the tool of the change after it (Brother `G100 T1 L2`:
      * T1 is loaded, T2 is next). Carries the named group `tool`, which may be a variable: that
@@ -1205,6 +1228,8 @@ export interface CompiledProfile {
     toolIgnore?: RegExp;
     /** `toolCall.unsettled`: a trigger line whose tool word gEdit cannot say the meaning of. */
     toolUnsettled?: RegExp;
+    /** `toolCall.putsAway`: a line that takes the tool away. */
+    toolPutsAway?: RegExp;
     /** `toolCall.next`: the tool a tool change line selects for the change after it. */
     toolNext?: RegExp;
     tool: RegExp;

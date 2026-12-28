@@ -622,6 +622,31 @@ fn a_macro_after_every_move_refuses_until_its_own_end() {
     translate((5, 0, 0), &program, Some((4, 4))).refused(&["4 call"]);
 }
 
+/// 5b-50: neither the end of a builder's macro nor that of a user macro ends a `MODIN`, on the way
+/// of a jump back either. The block was moved and mirrored without a word, though `O2` runs behind
+/// it in the second pass.
+#[test]
+fn the_end_of_another_kind_of_call_leaves_modin_on_behind_a_jump() {
+    let program = |end: &'static str| {
+        [
+            "O1",
+            "G15 H1 G17 G90",
+            "G0 X0 Y0 Z50",
+            "N10 G0 X20 Y5",
+            "MODIN O2",
+            end,
+            "IF[V1 LT 3]N10",
+            "MODOUT",
+            "M30",
+        ]
+    };
+    for end in ["G300", "G100", "V2=1"] {
+        translate((5, 0, 0), &program(end), Some((4, 4))).refused(&["4 jump"]);
+        rotate(&program(end), Some((4, 4))).refused(&["4 jump"]);
+    }
+    translate((5, 0, 0), &program("MODOUT"), Some((4, 4))).wrote(&["N10 G0 X25 Y5"]);
+}
+
 /// `G301` to `G349` run a program of the machine builder after every move until `G300`, `G350`
 /// to `G399` run one once (11-195, 11-277; 05-176). They were unknown codes, so Address
 /// Arithmetic wrote the `X10` behind `G301` as `X15` and said only that it does not know `G301`.

@@ -99,8 +99,12 @@ pub struct Ways {
     callers: HashMap<usize, Vec<usize>>,
     /// Blocks that call a program and may run on without it.
     passes: HashSet<usize>,
+    /// Blocks that run a part of this text again in which they stand themselves.
+    repeats: HashSet<usize>,
     /// Blocks that call a program this text does not have, or may not have.
     open: HashSet<usize>,
+    /// The blocks of [`Ways::open`] that only jump: to a target that is not here or not known.
+    lost: HashSet<usize>,
     texts: HashMap<usize, String>,
     /// The places that stand for one name written at many blocks.
     named: HashSet<usize>,
@@ -165,9 +169,21 @@ impl Ways {
         self.bodies(node).is_empty() || self.passes.contains(&node)
     }
 
+    /// Whether the block runs a part of this text again in which it stands itself (`CALL LBL 1 REP2`
+    /// below `LBL 1`): it has no [`Ways::bodies`], and nothing is missing.
+    pub fn repeats(&self, node: usize) -> bool {
+        self.repeats.contains(&node)
+    }
+
     /// Whether the block calls a program that this text does not have.
     pub fn open(&self, node: usize) -> bool {
         self.open.contains(&node)
+    }
+
+    /// Whether the block may call a program or a part that this text does not have. A jump stays in
+    /// its own program (`GOTO #1`), so its block is [`Ways::open`] and calls nothing.
+    pub fn calls_away(&self, node: usize) -> bool {
+        self.open(node) && !self.lost.contains(&node)
     }
 
     /// Whether the number is a place no block stands at.
@@ -350,7 +366,7 @@ enum Nest {
 
 /// A call that runs after every move that follows, until a block ends it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AfterMoves {
+pub enum AfterMoves {
     /// Whether a new call takes the place of the one before (`MCALL`) or runs besides it.
     On(bool),
     Off,
@@ -379,6 +395,16 @@ struct Site {
     /// The block jumps, and nothing on it is a condition.
     jumps: bool,
     text: String,
+    /// The block names a program that is not looked for in this file, and a signal starts it
+    /// (`M96 P9010`) or the block does (`M198 P100`).
+    away: Option<Away>,
+}
+
+/// How a program that is not looked for in this file is started.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Away {
+    Call,
+    Interrupt,
 }
 
 /// A rule of `numbering.calls`: a word that names a program by its number.
@@ -411,6 +437,8 @@ enum Return {
 pub struct WaysReader<'c> {
     cp: &'c CompiledProfile,
     calls: Vec<CallRule>,
+    /// The rules for the programs that are not looked for here: trigger, address, how they start.
+    away: Vec<(Regex, String, Away)>,
     locals: Vec<LocalRule>,
     names: bool,
     iso: bool,
@@ -529,7 +557,8 @@ fn is_plain(tokens: &[&Token]) -> bool {
         Kind::BlockNumber | Kind::Operator | Kind::Variable | Kind::Expression => true,
         Kind::Keyword => MOVES.contains(&address(token).as_str()),
         Kind::Word => match token.address.as_deref().map(upper).as_deref() {
-            None | Some("M" | "L" | "D" | "P" | "O" | "H" | "T") => false,
+            // `CALL SELECTED PGM` is no keyword of a profile.
+            None | Some("M" | "L" | "D" | "P" | "O" | "H" | "T" | "CALL") => false,
             Some("G") => value(token).parse::<f64>().is_ok_and(|code| code < 60.0),
             Some(_) => true,
         },
@@ -537,16 +566,57 @@ fn is_plain(tokens: &[&Token]) -> bool {
     })
 }
 
+/// `TNC:\WORK\TAP.H`: the name of the program without its folder and its type.
+fn name_in_path(path: &str) -> String {
+    let file = unquoted(path);
+    let file = file.rsplit(['\\', '/', ':']).next().unwrap_or(file);
+    let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+    program_name(stem)
+}
+
+/// DIN/ISO `%:CNT NAME` selects a contour, `%:TAB:` and `%:PAT:` a table (iTNC 530,
+/// DIN/ISO, NC software 340490-04, p. 361, 434, 462): no program is called.
+pub fn selects_a_file(text: &[char]) -> bool {
+    let start: String = text.iter().take(5).collect();
+    start.starts_with("%:") && upper(&start) != "%:PGM"
+}
+
+/// A call as Klartext writes it, also in a DIN/ISO program: the path behind `CALL PGM`, or `None` for
+/// `CALL SELECTED PGM`, which runs the program a `SEL PGM` above has chosen.
+fn klartext_call(block: &[char]) -> Option<Option<String>> {
+    let line: String = block.iter().collect();
+    let line = line.split(['*', ';']).next()?;
+    // `CALL  PGM  B.H`: more than one blank between the words.
+    let mut words = line.split_whitespace();
+    if !words.next()?.eq_ignore_ascii_case("CALL") {
+        return None;
+    }
+    let second = words.next()?;
+    if second.eq_ignore_ascii_case("SELECTED") {
+        return words.next()?.eq_ignore_ascii_case("PGM").then_some(None);
+    }
+    let path: Vec<&str> = words.collect();
+    (second.eq_ignore_ascii_case("PGM") && !path.is_empty()).then(|| Some(path.join(" ")))
+}
+
+/// The trigger of a rule of `numbering.calls` or `numbering.references`.
+fn trigger_of(rule: &Json) -> Option<Regex> {
+    let flags = Flags {
+        ignore_case: false,
+        ecma: false,
+    };
+    Regex::new(&unicode_spaces(rule.get("trigger").as_str()?), flags).ok()
+}
+
+/// The triggers of `numbering.calls`, those of programs that are not looked for in the file too.
+pub fn call_triggers(profile: &Json) -> Vec<Regex> {
+    let rules = profile.get("numbering").get("calls").items().iter();
+    rules.filter_map(trigger_of).collect()
+}
+
 impl<'c> WaysReader<'c> {
     pub fn new(cp: &'c CompiledProfile) -> WaysReader<'c> {
         let numbering = cp.profile.get("numbering");
-        let compiled = |rule: &Json| {
-            let flags = Flags {
-                ignore_case: false,
-                ecma: false,
-            };
-            Regex::new(&unicode_spaces(rule.get("trigger").as_str()?), flags).ok()
-        };
         let text = |rule: &Json, key: &str| rule.get(key).as_str().map(upper);
         let calls = numbering.get("calls").items().iter();
         let calls = calls
@@ -555,7 +625,7 @@ impl<'c> WaysReader<'c> {
             .filter(|rule| !rule.get("external").is_true() && !rule.get("interrupt").is_true())
             .filter_map(|rule| {
                 Some(CallRule {
-                    trigger: compiled(rule)?,
+                    trigger: trigger_of(rule)?,
                     address: text(rule, "address")?,
                     count: text(rule, "repeatAddress").unwrap_or_else(|| "L".to_string()),
                     local: text(rule, "localAddress"),
@@ -563,6 +633,15 @@ impl<'c> WaysReader<'c> {
                 })
             })
             .collect();
+        let away = numbering.get("calls").items().iter();
+        let away = away.filter_map(|rule| {
+            let how = match rule.get("interrupt").is_true() {
+                true => Away::Interrupt,
+                false => rule.get("external").is_true().then_some(Away::Call)?,
+            };
+            Some((trigger_of(rule)?, text(rule, "address")?, how))
+        });
+        let away = away.collect();
         let locals = numbering.get("references").items().iter();
         let locals = locals
             // The block of a called program is the call rule's; a contour a cycle names between two
@@ -573,7 +652,7 @@ impl<'c> WaysReader<'c> {
                     let address = upper(one.as_str()?);
                     let single = address.chars().count() == 1 && address != "N";
                     Some(LocalRule {
-                        trigger: compiled(rule).filter(|_| single)?,
+                        trigger: trigger_of(rule).filter(|_| single)?,
                         address,
                         caller: rule.get("program").as_str() == Some("caller"),
                     })
@@ -584,6 +663,7 @@ impl<'c> WaysReader<'c> {
         WaysReader {
             cp,
             calls,
+            away,
             locals,
             names: cp.profile.get("syntax").get("calls").is_true(),
             iso: run::positions_unread(&cp.profile),
@@ -617,12 +697,42 @@ impl<'c> WaysReader<'c> {
             || site.nest.is_some()
             || site.end
             || site.label_end
-            || site.after_moves.is_some();
+            || site.after_moves.is_some()
+            || site.away.is_some();
         let ends = site.end;
         if found {
             self.sites.push(site);
         }
         ends
+    }
+
+    /// How the block added last starts a program that is not looked for in this file.
+    pub fn away(&self) -> Option<Away> {
+        self.site()?.away
+    }
+
+    /// What the block added last does to the calls that run at every move from there on.
+    pub fn call_at_moves(&self) -> Option<AfterMoves> {
+        self.site()?.after_moves
+    }
+
+    /// Whether the block ends the interrupt program (`M97`): a modal code of the group of `M96` that
+    /// names none, where the control has such programs.
+    pub fn ends_interrupt(&self, block: &[BlockLine], codes: &CodeEntries) -> bool {
+        let interrupts = self.away.iter().any(|(_, _, how)| *how == Away::Interrupt);
+        let mut written = block.iter().flat_map(|line| &line.written);
+        let mut ends = || {
+            written.any(|(entry, _)| {
+                codes.of(entry).modal && entry.get("group").as_str() == Some("program")
+            })
+        };
+        interrupts && self.away() != Some(Away::Interrupt) && ends()
+    }
+
+    /// What the block added last does, `None` where that is nothing.
+    fn site(&self) -> Option<&Site> {
+        let last = self.sites.last()?;
+        Some(last).filter(|site| site.node + 1 == self.moves.len())
     }
 
     fn line(&mut self, line: &BlockLine, codes: &CodeEntries, site: &mut Site) {
@@ -686,6 +796,12 @@ impl<'c> WaysReader<'c> {
         let heads = self.names && heads_a_program(tokens.iter().copied());
         if !heads && !(self.iso && (starts || ends)) {
             self.program_calls(line, tokens, &text, site);
+        }
+        for (trigger, named, how) in &self.away {
+            let names = |t: &&Token| t.kind == Kind::Word && address(t) == *named;
+            if trigger.search(&text).is_some() && tokens.iter().any(names) {
+                site.away = site.away.or(Some(*how));
+            }
         }
         site.repeats = site.repeats || site.goes.len() > goes && self.counts(tokens, &text);
         self.after_moves(line, codes, site.goes.len() > goes, site);
@@ -986,6 +1102,11 @@ impl<'c> WaysReader<'c> {
         }
         let first = tokens[0];
         let next = tokens.get(1);
+        let klartext = klartext_call(&text[first.start..]);
+        if klartext == Some(None) {
+            site.goes.push(Go::Unknown(Reach::Program));
+            return;
+        }
         if first.kind == Kind::Keyword {
             match address(first).as_str() {
                 "CALL LBL" => {
@@ -994,12 +1115,8 @@ impl<'c> WaysReader<'c> {
                 }
                 "CALL PGM" | "SEL PGM" => {
                     if let Some(next) = next {
-                        // `TNC:\WORK\TAP.H`: the name without its folder and its type.
-                        let file = unquoted(&next.text);
-                        let file = file.rsplit(['\\', '/', ':']).next().unwrap_or(file);
-                        let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
                         site.goes
-                            .push(program(vec![program_name(stem)], None, true));
+                            .push(program(vec![name_in_path(&next.text)], None, true));
                     }
                 }
                 _ => {}
@@ -1023,8 +1140,14 @@ impl<'c> WaysReader<'c> {
                 };
                 site.goes
                     .push(named.map_or(Go::Unknown(Reach::LabelCall), Go::Local));
+            } else if let Some(Some(path)) = klartext {
+                site.goes
+                    .push(program(vec![name_in_path(&path)], None, true));
             } else if let Some(at) = text.iter().position(|c| *c == '%') {
                 let line: String = text[at + 1..].iter().collect();
+                if selects_a_file(&text[at..]) {
+                    return;
+                }
                 let name = line.trim_start_matches(":PGM").trim_start_matches(':');
                 let name = lex::py_strip(name)
                     .split([' ', '*', ';'])
@@ -1169,7 +1292,10 @@ impl<'c> WaysReader<'c> {
                             match end {
                                 Some(end) => calls.push((node, Call::Part(*start, *end))),
                                 // From the label to the repeat itself.
-                                None => map.step(node, *start),
+                                None => {
+                                    map.step(node, *start);
+                                    map.ways.repeats.insert(node);
+                                }
                             }
                         }
                     }
@@ -1230,6 +1356,13 @@ impl<'c> WaysReader<'c> {
             }
             if missing && !found {
                 map.ways.open.insert(node);
+                let jump = |go: &Go| {
+                    use Reach::{Label, Missing, Own};
+                    matches!(go, Go::To(_) | Go::Unknown(Own | Missing | Label))
+                };
+                if site.goes.iter().all(jump) {
+                    map.ways.lost.insert(node);
+                }
                 map.ways.passes.insert(node);
                 if more {
                     map.link(node, count, Kin::Call, false);
@@ -1363,6 +1496,7 @@ impl<'c> WaysReader<'c> {
                             // A label called again from below repeats the lines between.
                             map.step(node, *start);
                             map.ways.passes.insert(node);
+                            map.ways.repeats.insert(node);
                             continue;
                         }
                         map.body_of(&found)
