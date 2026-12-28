@@ -8627,7 +8627,27 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Save the kinematics",
-      "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Saves the kinematics of the machine, restores a saved one, or lists or deletes the 16 places. Restoring changes the datum: set it anew. It runs where it is written and is never called. No axis is probed. It runs in milling and turning mode. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q410",
+          "label": "0 save, 1 restore, 2 show what is saved, 3 delete",
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q409",
+          "label": "Number of the saved place",
+          "min": 0,
+          "max": 99999,
+          "unit": "count"
+        },
+        {
+          "address": "QS409",
+          "label": "Name of the saved place instead of Q409, as text of up to 16 characters; to restore or delete it may hold the wildcards ?, $, # and *"
+        }
+      ]
     },
     {
       "code": "G451",
@@ -8635,7 +8655,150 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Measure the kinematics",
-      "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the rotary axes on a calibration sphere on the table and, with Q406 at 1 to 3, corrects the kinematics of the machine. The rotary axes turn by themselves. After a correction the datum has to be set anew, or with Q431; save the kinematics with G450 first. The tilted plane is on afterwards, as the axes stand. It runs where it is written and is never called. G53, G54, G28, G72, G73 and M128 have to be off, and the tool axis is Z. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q406",
+          "label": "0 check only, 1 correct the positions, 2 the angles and positions, 3 the machine datum too; 2 and 3 need an option",
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q407",
+          "label": "Exact radius of the calibration sphere",
+          "min": 0.0001,
+          "max": 99.9999
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q408",
+          "label": "Height the spindle axis goes to before a rotary axis turns; 0 goes to none, as an absolute position",
+          "min": 0
+        },
+        {
+          "address": "Q253",
+          "label": "Positioning feed rate",
+          "min": 0.0001,
+          "unit": "feed"
+        },
+        {
+          "address": "Q380",
+          "label": "Basic rotation in which the points are taken; it can widen the range of an axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q411",
+          "label": "First angle of A",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q412",
+          "label": "Last angle of A",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q413",
+          "label": "Angle A stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q414",
+          "label": "Number of positions of A; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q415",
+          "label": "First angle of B",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q416",
+          "label": "Last angle of B",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q417",
+          "label": "Angle B stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q418",
+          "label": "Number of positions of B; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q419",
+          "label": "First angle of C",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q420",
+          "label": "Last angle of C",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q421",
+          "label": "Angle C stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q422",
+          "label": "Number of positions of C; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q431",
+          "label": "Set the active datum to the centre of the sphere: 0 no, 1 before, 2 after, 3 before and after the measurement; 1 and 3 with the probe over the sphere at the start",
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        },
+        {
+          "address": "Q432",
+          "label": "Overtravel to measure the backlash; 0 measures none",
+          "min": -3,
+          "max": 3,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G452",
@@ -8643,7 +8806,136 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Preset compensation",
-      "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Measures the rotary axes on a calibration sphere and corrects the kinematics so that the active datum lies in the centre of the sphere again, for changeable heads or against drift. The rotary axes turn by themselves. The datum has to be in the centre of the sphere before it; set it anew afterwards, and save the kinematics with G450 first. The tilted plane is on afterwards, as the axes stand. It runs where it is written and is never called. G53, G54, G28, G72, G73 and M128 have to be off, and the tool axis is Z. No tilted plane before it. It runs in milling mode only. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q407",
+          "label": "Exact radius of the calibration sphere",
+          "min": 0.0001,
+          "max": 99.9999
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q408",
+          "label": "Height the spindle axis goes to before a rotary axis turns; 0 goes to none, as an absolute position",
+          "min": 0
+        },
+        {
+          "address": "Q253",
+          "label": "Positioning feed rate",
+          "min": 0.0001,
+          "unit": "feed"
+        },
+        {
+          "address": "Q380",
+          "label": "Basic rotation in which the points are taken; it can widen the range of an axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q411",
+          "label": "First angle of A",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q412",
+          "label": "Last angle of A",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q413",
+          "label": "Angle A stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q414",
+          "label": "Number of positions of A; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q415",
+          "label": "First angle of B",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q416",
+          "label": "Last angle of B",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q417",
+          "label": "Angle B stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q418",
+          "label": "Number of positions of B; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q419",
+          "label": "First angle of C",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q420",
+          "label": "Last angle of C",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q421",
+          "label": "Angle C stands at while the other axes are measured",
+          "min": -359.999,
+          "max": 359.999,
+          "unit": "angle"
+        },
+        {
+          "address": "Q422",
+          "label": "Number of positions of C; 0 leaves this axis out",
+          "min": 0,
+          "max": 12,
+          "unit": "count"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q432",
+          "label": "Overtravel to measure the backlash; 0 measures none",
+          "min": -3,
+          "max": 3,
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G453",
@@ -8651,7 +8943,59 @@
       "actsAtDefinition": true,
       "review": "pending",
       "label": "Kinematics grid",
-      "description": "Measures or stores the geometry of the machine's rotary axes. It is a probing cycle: it runs where it is written and is never called. gEdit has no help for its words yet."
+      "description": "Probes a calibration sphere at the positions of the rotary axes the machine builder chose and, with Q406 at 1, writes the errors of the tool tip into the compensation table, in force at once. The rotary axes turn by themselves. The tilted plane is on afterwards, as the axes stand. It runs where it is written and is never called. G53, G54, G28, G72, G73 and M128 have to be off, and the tool axis is Z. It runs in milling mode only. The machine has to be prepared for it. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q406",
+          "label": "-1 set the compensation table to 0 without probing, 0 check only, 1 compensate",
+          "min": -1,
+          "max": 1,
+          "unit": "count"
+        },
+        {
+          "address": "Q407",
+          "label": "Exact radius of the calibration sphere",
+          "min": 0.0001,
+          "max": 99.9999
+        },
+        {
+          "address": "Q320",
+          "label": "Extra distance between the point and the ball, added to SET_UP of the touch probe table",
+          "min": 0
+        },
+        {
+          "address": "Q408",
+          "label": "Height the spindle axis goes to before a rotary axis turns; 0 goes to none, as an absolute position",
+          "min": 0
+        },
+        {
+          "address": "Q253",
+          "label": "Positioning feed rate",
+          "min": 0.0001,
+          "unit": "feed"
+        },
+        {
+          "address": "Q380",
+          "label": "Basic rotation in which the points are taken; it can widen the range of an axis",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        },
+        {
+          "address": "Q423",
+          "label": "Number of points on the circle",
+          "min": 3,
+          "max": 8,
+          "unit": "count"
+        },
+        {
+          "address": "Q431",
+          "label": "Set the active datum to the centre of the sphere: 0 no, 1 before, 2 after, 3 before and after the measurement; 1 and 3 with the probe over the sphere at the start",
+          "min": 0,
+          "max": 3,
+          "unit": "count"
+        }
+      ]
     },
     {
       "code": "G460",

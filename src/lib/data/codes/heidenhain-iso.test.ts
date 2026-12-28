@@ -59,8 +59,8 @@ const BY_HAND = [
   'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
   // 5h-31: probing (640z p.631-892) and the camera (640z p.817-824).
   'G400', 'G401', 'G402', 'G403', 'G404', 'G405', 'G408', 'G409', 'G410', 'G411', 'G412', 'G413', 'G414', 'G415', 'G416', 'G417', 'G418',
-  'G419', 'G420', 'G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430', 'G431', 'G440', 'G441', 'G444', 'G460', 'G461', 'G462',
-  'G463', 'G480', 'G481', 'G482', 'G483', 'G484', 'G485', 'G1410', 'G1411', 'G1420',
+  'G419', 'G420', 'G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430', 'G431', 'G440', 'G441', 'G444', 'G450', 'G451', 'G452',
+  'G453', 'G460', 'G461', 'G462', 'G463', 'G480', 'G481', 'G482', 'G483', 'G484', 'G485', 'G1410', 'G1411', 'G1420',
 ];
 
 /** Words an older generation does not have, so the hover must not call them required. */
@@ -567,5 +567,22 @@ describe('5h-31: the probing cycles', () => {
     // Only the iTNC 530 describes 440 (606420-01 p.453-455), only the measuring manual 485.
     expect(entry('G440').description).toContain('Described for the iTNC 530');
     expect(entry('G485').description).toContain('from software 34059x-11 on');
+  });
+
+  it('kinematics: say what changes the machine, and that the datum has to be set anew (640z p.834-870)', () => {
+    for (const code of ['G450', 'G451', 'G452']) expect(entry(code).description, code).toMatch(/set it anew|datum has to be set anew/);
+    for (const code of ['G451', 'G452', 'G453']) {
+      expect(entry(code).description, code).toContain('The rotary axes turn by themselves.');
+      expect(entry(code).description, code).toContain('G53, G54, G28, G72, G73 and M128 have to be off');
+      expect(param(code, 'Q253'), code).toMatchObject({ unit: 'feed', min: 0.0001 });
+      expect(param(code, 'Q408'), code).toMatchObject({ min: 0 });
+    }
+    // p.837-870: only 451 and 453 have a mode and a choice for the datum; 453 can only check, compensate or clear.
+    expect([param('G451', 'Q406')?.max, param('G452', 'Q406'), param('G453', 'Q406')?.min, param('G453', 'Q406')?.max]).toEqual([3, undefined, -1, 1]);
+    expect([param('G451', 'Q431')?.max, param('G452', 'Q431'), param('G453', 'Q431')?.max]).toEqual([3, undefined, 3]);
+    // p.837-862: each rotary axis has a start, an end, an angle of rest and a number of positions, 0 leaves it out.
+    for (const code of ['G451', 'G452']) for (const q of ['Q414', 'Q418', 'Q422']) expect(param(code, q), `${code} ${q}`).toMatchObject({ min: 0, max: 12 });
+    // p.862-870: 453 takes the positions from the machine builder.
+    expect(param('G453', 'Q411')).toBeUndefined();
   });
 });
