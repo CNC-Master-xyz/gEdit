@@ -30,6 +30,7 @@ import type {
   NumberInput,
   ParamSource,
 } from './types';
+import { unnumberedSectionsOf } from './validate';
 
 /** The members a variant overlay may touch (AD-31); anything else is dropped here and reported by WP6.1. */
 const OVERLAY_FIELDS = ['modal', 'toolCall', 'numbering', 'addresses'] as const;
@@ -90,7 +91,7 @@ function defaultNumberInput(decl: MachineParamsDecl | undefined): NumberInput | 
 /**
  * What this profile assumes when no machine says otherwise (§8.8).
  *
- * For a profile without `machineParams` (Klartext) it is the profile's own JSON: no number
+ * For a profile without `machineParams` (Fagor) it is the profile's own JSON: no number
  * input to choose, no diameter parameter, and the units the profile states.
  */
 export function defaultParams(p: Profile): MachineParams {
@@ -215,7 +216,10 @@ export function effectiveMachine(
     variants: variantSources,
     modalInitial: modalSources,
   };
+  // 5d-53. A dialect that numbers consecutively wants a number on every block, and has no such lines.
+  const sections = p.numbering?.mode === 'consecutive' ? null : unnumberedSectionsOf(m?.params?.channels);
   return {
+    ...(sections !== null && { unnumberedSections: sections }),
     id: m?.id ?? null,
     name: m?.name ?? null,
     choice,
@@ -258,6 +262,9 @@ function limitOverlay(overlay: ProfileOverlay | undefined): Record<string, unkno
   for (const field of OVERLAY_FIELDS) {
     if (overlay[field] !== undefined) out[field] = clone(overlay[field]);
   }
+  // 5d-44: of the syntax only the number of M codes in a block is a setting of the machine.
+  const maxMCodes: unknown = isRecord(overlay.syntax) ? overlay.syntax.maxMCodes : undefined;
+  if (maxMCodes !== undefined) out.syntax = { maxMCodes };
   return out;
 }
 

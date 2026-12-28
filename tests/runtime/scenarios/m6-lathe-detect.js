@@ -22,7 +22,7 @@
 //      be shown as assumed, not as read.
 
 import { scenario } from '../lib/index.js'
-import { KLARTEXT, LATHE, MILL, context, machineItem, machineText, openFixture, pickEntry, readPicker, tooltipLine } from './m6-common.js'
+import { FAGOR, KLARTEXT, LATHE, MILL, context, machineItem, machineText, openFixture, pickEntry, readPicker, tooltipLine } from './m6-common.js'
 
 /** The Phase 1 fixtures whose dialect M6 may not move, and the folders they live in. */
 const P1_FIXTURES = [
@@ -183,9 +183,18 @@ scenario('m6-lathe-detect', { timeout: 420 }, async (h) => {
   ctx.docs.activate(klartextId)
   await h.waitFor(() => h.q('editor-host')?.dataset.docId === klartextId, { timeout: 8000 })
   await h.idle()
-  h.check('a Klartext document has no machine item at all: that dialect declares no machine parameters', machineItem(h) === null && ctx.docs.get(klartextId)?.profileId === KLARTEXT, {
+  // 5d-44: Klartext declares one machine parameter, how many M functions a block takes.
+  h.check(
+    'a Klartext document has a machine item, and it names the M functions in one block',
+    machineText(h) === 'Machine: none (assumed)' && tooltipLine(h, 'M functions in one block') !== '' && ctx.docs.get(klartextId)?.profileId === KLARTEXT,
+    { item: machineText(h), line: tooltipLine(h, 'M functions in one block'), profile: ctx.docs.get(klartextId)?.profileId },
+  )
+  const fagor = await openFixture(h, 'nc/fagor-8065/f02-jumps.nc')
+  await h.waitFor(() => h.q('editor-host')?.dataset.docId === fagor.id, { timeout: 8000 })
+  await h.idle()
+  h.check('a Fagor document has no machine item at all: that dialect declares no machine parameters', machineItem(h) === null && ctx.docs.get(fagor.id)?.profileId === FAGOR, {
     item: machineItem(h)?.outerHTML?.slice(0, 120) ?? null,
-    profile: ctx.docs.get(klartextId)?.profileId,
+    profile: ctx.docs.get(fagor.id)?.profileId,
   })
   const mill = { id: p1Opened['nc/fanuc/f01-mill-3tools.nc'] }
   ctx.docs.activate(mill.id)

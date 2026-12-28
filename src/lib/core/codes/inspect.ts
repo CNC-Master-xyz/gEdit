@@ -49,6 +49,7 @@ import type { EffectiveMachine, ParamSource, Reading, ResolvedClass } from '$lib
 import { parseNumber } from '$lib/core/nc/numbers';
 import type { RewriteHow } from '$lib/core/nc/rewriteWord';
 import { closesBlock } from '$lib/core/nc/blockEnd';
+import { dataEntryOf, endsEntry } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { positionsUnread } from '$lib/core/profiles/positionsUnread';
 import type { CompiledProfile, NumberFormatOptions, Profile } from '$lib/core/profiles/types';
@@ -98,6 +99,7 @@ export type InspectedKind =
   | 'call' // a call the database describes (`CYCLE83(…)`)
   | 'variable' // a variable or an expression; its value is not known without running the program
   | 'assignment' // a word written with `=` that is a value, never a code (`S3=2400`, `SB=800`, `#1=5`)
+  | 'data' // a word of a data entry (Fanuc `G10 L52` … `G11`): a value the control stores, whatever its letter means elsewhere
   | 'unknown'; // a word the database does not describe (or describes with `verify`)
 
 /** The unit of an effective value. P3.2a added the per-tooth and inverse-time feeds. */
@@ -716,6 +718,7 @@ function notesOf(
   const notes: Msg[] = [];
   if (kind === 'unknown') return [{ key: 'inspector.note.notDescribed' }];
   if (kind === 'variable') return [{ key: 'inspector.note.variable' }];
+  if (kind === 'data') return [{ key: 'inspector.note.dataEntry', params: { code: after?.dataEntry ?? '' } }];
   if (!after || !reading || token.address === undefined) return notes;
   const { profile, db, machine } = view;
   const address = upper(token.address);
@@ -880,6 +883,18 @@ function valueOfReading(reading: WordReading | null): InspectedValue | null {
 }
 
 /**
+ * True for a word of a data entry (Fanuc `G10 L52` … `G11`; `after` is the state after its line): a value the
+ * control stores, no block number, tool, feed or position. Of the line that ends the entry the codes stay codes,
+ * as the modal state reads them (rule 18).
+ */
+export function isDataWord(token: NcToken, tokens: readonly NcToken[], after: ModalState | null, view: Pick<InspectView, 'cp' | 'db'>): boolean {
+  if (after?.dataEntry === undefined) return false;
+  if (token.kind !== 'word' && token.kind !== 'blockNumber') return false;
+  const rule = dataEntryOf(view.cp);
+  return rule === null || !endsEntry(tokens, rule) || !codeAddressesOf(view.db).has(upper(token.address));
+}
+
+/**
  * The inspector's rows for the block at the cursor. `after` is the state after the block's
  * last line, in which every word of the block is read (AD-35); `before` the state after the
  * line before the block, only to mark the state rows the block changed. Either is null while
@@ -899,7 +914,7 @@ export function inspectBlock(
   const blockTokens = lines.flatMap((l) => l.tokens);
   const blockCodes = blockEntries(blockTokens, db);
   const inForce = after ? inForceEntries(after, blockCodes, db, profile) : [];
-  const found = findCycle(input, view, lines, blockCodes, after, first, last);
+  const found = after?.dataEntry !== undefined ? null : findCycle(input, view, lines, blockCodes, after, first, last);
   const cycleEntry = found?.entry ?? null;
   const cycleBlock = found?.block ?? null;
   const codeAddresses = codeAddressesOf(db);
@@ -948,6 +963,10 @@ export function inspectBlock(
     const consumed = new Set<number>();
     tokens.forEach((token, i) => {
       if (consumed.has(i)) return;
+      if (isDataWord(token, tokens, after, view)) {
+        push(line, token, 'data', null, null);
+        return;
+      }
       switch (token.kind) {
         case 'blockNumber':
         case 'programMarker':
@@ -1209,6 +1228,7 @@ function stateRows(after: ModalState, before: ModalState | null, first: number, 
  */
 export function checkEdit(word: InspectedWord): { ok: true } | { ok: false; reason: Msg } {
   const no = (key: string): { ok: false; reason: Msg } => ({ ok: false, reason: { key: `inspector.why.${key}` } });
+  if (word.kind === 'data') return no('dataEntry');
   if (word.token.kind === 'blockNumber') return no('blockNumber');
   if (word.token.kind === 'programMarker') return no('programNumber');
   switch (word.kind) {

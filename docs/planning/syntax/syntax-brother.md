@@ -224,7 +224,7 @@ Two user parameters decide, independently of each other (C 17–18):
 | `G10 L99 P1`–`P6 X Y Z Q1`–`Q4` | work offset from a measured value; `L98 P1`–`P48` for the extra offsets | C 52–53; B08D 203–204 |
 | `G10 L97 P… Q R W V F S U J` | tool list of the control: `Q` counting method 1–4, `R` life, `W` warning, `V` first or end life, `F` feed per minute, `S` speed, `U` highest speed, `J` 0–3 washing and coolant through the tool | C 53 |
 
-`G90` replaces the value, `G91` adds to it (C 50–52). There is no `G11`.
+`G90` replaces the value, `G91` adds to it (C 50–52). There is no `G11`, so the profile switches off the data entry it would inherit from the Fanuc mill (`syntax.blockNumber.dataEntry` is `null`).
 
 `P`, `L`, `Q` (`L97`, `L98`, `L99`), `T` and `J` are numbers here, `R` in `L97` is a life. None of them may be scaled, shifted or converted to inch. The example in CE 442 writes tool data with `L2 P1 R200`; that contradicts C 50 and is taken as a misprint.
 

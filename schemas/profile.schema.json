@@ -2271,10 +2271,25 @@
           "modal",
           "toolCall",
           "numbering",
-          "addresses"
+          "addresses",
+          "syntax"
         ]
       },
       "properties": {
+        "syntax": {
+          "title": "Syntax",
+          "description": "Of the syntax, only the most M codes the control takes in one block.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxMCodes": {
+              "title": "Most M codes in a block",
+              "description": "The most M codes the control takes in one block with this choice, for example 2 on an iTNC 530.",
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
         "modal": {
           "title": "Power-on state",
           "description": "The power-on codes this choice sets, by modal group, for example { \"initial\": { \"feedmode\": \"G99\" } }.",
@@ -2333,7 +2348,7 @@
         },
         "overlay": {
           "title": "Changes",
-          "description": "What this choice changes in the profile: only the power-on state, the tool change, the block numbers and the addresses.",
+          "description": "What this choice changes in the profile: only the power-on state, the tool change, the block numbers, the addresses and the most M codes in a block.",
           "$ref": "#/$defs/overlay"
         },
         "detect": {

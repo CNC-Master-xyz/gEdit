@@ -745,6 +745,7 @@
     {
       "code": "CYCL DEF 13",
       "group": "cycle",
+      "actsAtDefinition": true,
       "sets": {},
       "review": "pending",
       "label": "Spindle orientation",
@@ -753,6 +754,7 @@
     {
       "code": "CYCL DEF 17",
       "group": "cycle",
+      "ownSpindle": "starts",
       "sets": { "cycle": "define" },
       "pitchFeed": true,
       "tapping": true,
@@ -763,6 +765,7 @@
     {
       "code": "CYCL DEF 18",
       "group": "cycle",
+      "ownSpindle": "starts",
       "sets": { "cycle": "define" },
       "pitchFeed": true,
       "tapping": true,
@@ -821,6 +824,7 @@
     {
       "code": "CYCL DEF 32",
       "group": "cycle",
+      "actsAtDefinition": true,
       "sets": {},
       "label": "Tolerance cycle",
       "description": "Sets how far the path may leave the programmed contour, which is what decides accuracy against speed on a fast contour. It is written in numbered sub-blocks: 32.0 carries the name, 32.1 the tolerance T in millimetres, and 32.2 the HSC-MODE, 0 for accuracy and 1 for speed, together with TA for the rotary axes."
@@ -1482,6 +1486,7 @@
     {
       "code": "CYCL DEF 207",
       "group": "cycle",
+      "ownSpindle": "starts",
       "pitchFeed": true,
       "tapping": true,
       "sets": { "cycle": "define" },
@@ -1593,6 +1598,7 @@
     {
       "code": "CYCL DEF 209",
       "group": "cycle",
+      "ownSpindle": "starts",
       "pitchFeed": true,
       "tapping": true,
       "sets": { "cycle": "define" },
@@ -1722,6 +1728,7 @@
     {
       "code": "CYCL DEF 241",
       "group": "cycle",
+      "ownSpindle": "starts",
       "sets": { "cycle": "define" },
       "review": "pending",
       "label": "Single-lip deep-hole drilling cycle",
@@ -4012,8 +4019,18 @@
       ]
     },
     {
+      "code": "CYCL DEF 291",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "ownSpindle": "orients",
+      "review": "pending",
+      "label": "Turning by interpolation, coupling",
+      "description": "Couples the spindle to the movement of the axes for turning by interpolation, or takes the coupling back. It stops the spindle and turns it to the centre itself, so no M3 is written. It runs at the next CYCL CALL, M99 or M89. gEdit has no help for its words yet."
+    },
+    {
       "code": "CYCL DEF 14",
       "group": "cycle",
+      "actsAtDefinition": true,
       "sets": {},
       "review": "pending",
       "label": "Contour",
@@ -4022,6 +4039,7 @@
     {
       "code": "CYCL DEF 20",
       "group": "cycle",
+      "actsAtDefinition": true,
       "sets": {},
       "usedBy": ["CYCL DEF 21", "CYCL DEF 22", "CYCL DEF 23", "CYCL DEF 24"],
       "review": "pending",
@@ -4644,6 +4662,7 @@
       "code": "M92",
       "group": "program",
       "axisWords": "machine",
+      "builderDatum": true,
       "conflicts": ["tcp"],
       "label": "Builder reference point for this block",
       "description": "The positions in this block are read from a reference point that the machine builder set, and the tool length is not applied. It counts for this block only."

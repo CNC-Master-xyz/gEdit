@@ -116,7 +116,6 @@ A block-skip mark is not copied to the new line.
 
 - **Fanuc, between `G10 L52` and `G11`:** the new line gets no number, because `N` is a
   parameter number there ([more](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)).
-  gEdit looks at most 5,000 lines up for the `G10`.
 
 **When there is no number, the line break still happens.** The status bar says why, in one
 sentence:
