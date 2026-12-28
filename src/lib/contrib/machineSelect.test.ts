@@ -418,7 +418,7 @@ describe('picking a machine', () => {
     await contrib.commands[0].run();
     expect(fake.picks).toHaveLength(0);
     expect(fake.shown.at(-1)?.text).toBe(
-      t('machines.noParams', { profile: 'Fagor CNC 8065/8070, milling' }),
+      t('machines.noParams', { profile: 'Fagor CNC 8065/8070' }),
     );
   });
 

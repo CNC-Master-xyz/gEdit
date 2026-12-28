@@ -915,10 +915,12 @@
       }
     },
     {
+      "actsAtDefinition": true,
       "code": "CYCL DEF 13",
       "description": "Gives, in sub-block 13.1, the angle from 0 to 360 degrees the spindle is stopped at. It does not turn the spindle by itself: M19 or M20 does, depending on the machine. Cycles 202, 204 and 209 use it inside, so define it again after them if you need your own angle.",
       "group": "cycle",
       "label": "Spindle orientation",
+      "ownSpindle": "orients",
       "review": "pending",
       "sets": {}
     },
@@ -927,6 +929,7 @@
       "description": "Cuts a thread without a compensating chuck. Sub-block 17.3 gives the thread pitch, and the control works out the feed from it and the spindle speed. It does not position itself: blocks before it bring the tool over the hole and to the clearance height. It is written as numbered sub-blocks and runs at the next CYCL CALL, M99 or M89. Cycle 207 is the newer form.",
       "group": "cycle",
       "label": "Rigid tapping (older cycle)",
+      "ownSpindle": "starts",
       "pitchFeed": true,
       "review": "pending",
       "sets": {
@@ -939,6 +942,7 @@
       "description": "Runs the tool with a controlled spindle at the speed in force from where it stands to the thread depth and stops there. The control works out the feed from the speed and the pitch in sub-block 18.2 and switches the spindle on and off itself. The moves to the hole and back are written apart from it, mostly in a cycle of the machine builder.",
       "group": "cycle",
       "label": "Thread cutting with a controlled spindle",
+      "ownSpindle": "starts",
       "pitchFeed": true,
       "review": "pending",
       "sets": {
@@ -1038,6 +1042,7 @@
       "review": "pending"
     },
     {
+      "actsAtDefinition": true,
       "code": "CYCL DEF 32",
       "description": "Sets how far the path may leave the programmed contour, which is what decides accuracy against speed on a fast contour. It is written in numbered sub-blocks: 32.0 carries the name, 32.1 the tolerance T in millimetres, and 32.2 the HSC-MODE, 0 for accuracy and 1 for speed, together with TA for the rotary axes.",
       "group": "cycle",
@@ -1788,6 +1793,7 @@
       "description": "Cuts a thread without a compensating chuck: the control keeps the spindle and the feed in step from the pitch. The sign of the pitch decides right- or left-hand.",
       "group": "cycle",
       "label": "Rigid tapping cycle",
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "Q200",
@@ -1903,6 +1909,7 @@
       "description": "Cuts a thread without a compensating chuck and pulls back now and then to break the chip.",
       "group": "cycle",
       "label": "Rigid tapping cycle with chip breaking",
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "Q200",
@@ -2036,6 +2043,7 @@
       "description": "Drills deep holes with a single-lip drill: it goes into a pilot hole slowly turning or stopped, switches to the drilling speed and the coolant there, and drills to depth. The spindle speeds and the coolant M functions are parameters of the cycle. Q401, Q202, Q212 and Q205 are written by newer software only.",
       "group": "cycle",
       "label": "Single-lip deep-hole drilling cycle",
+      "ownSpindle": "starts",
       "params": [
         {
           "address": "Q200",
@@ -4362,6 +4370,7 @@
       }
     },
     {
+      "actsAtDefinition": true,
       "code": "CYCL DEF 14",
       "description": "Lists, in sub-block 14.1, the labels of up to 12 subprograms whose contours are laid over each other into one contour for the SL cycles that follow (21 to 25). It acts from its definition on and is never called.",
       "group": "cycle",
@@ -4370,6 +4379,7 @@
       "sets": {}
     },
     {
+      "actsAtDefinition": true,
       "code": "CYCL DEF 20",
       "description": "Gives the SL cycles 21 to 24 their depth, allowances, surface, clearances and direction. It acts from its definition on and is never called: the cycles 21 to 24 that follow use its values until cycle 20 is defined again. Q5 and Q7 are absolute positions on the tool axis.",
       "group": "cycle",
