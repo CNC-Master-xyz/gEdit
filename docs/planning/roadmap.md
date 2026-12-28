@@ -256,9 +256,9 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 - [ ] 5c-16 **Expand Drilling Cycles writes out `G86` only under `M3`,** not under another spindle code.
 - [ ] 5c-17 **Expand Drilling Cycles refuses the Fanuc `,D`** of `G73` and `G83`.
 - [ ] 5c-18 **Expand Drilling Cycles refuses `CYCLE83` with `_DIS1` = 0.**
-- [ ] 5c-19 **Fanuc `M198`:** the code entry and the call rule are there; the pattern of the program map for subprogram calls has only `M98` and `G65` (WY-NC-8).
+- [x] 5c-19 **Fanuc `M198`:** the code entry and the call rule are there; the pattern of the program map for subprogram calls has only `M98` and `G65` (WY-NC-8). *Done 2026-12-28:* The program map and the call rules of Fanuc, mill and lathe, know `M198 P…` and `M198 <NAME>`, so Scale Feed Rates, Scale Spindle Speeds and Check Program treat it as a call.
 - [x] 5c-20 **Check Program, the rows on how the machine reads numbers** are built from the number presets only; the Point-less feeds choice of the machine is not in them. *Done 2026-12-28:* A feed without a point gets its row by the machine's Point-less feeds choice.
-- [ ] 5c-21 **Renumber, what it does not know:** a caller without a name, `M198 P` as a file number (parameter 3404), `M96` given another meaning (parameter 6033), and a program that two open documents hold (nothing is listed then).
+- [x] 5c-21 **Renumber, what it does not know:** a caller without a name, `M198 P` as a file number (parameter 3404), `M96` given another meaning (parameter 6033), and a program that two open documents hold (nothing is listed then). *Done 2026-12-28:* One row says when a return was rewritten only because of an `M198`, or left because of an `M96`; a caller without a name is found in the other open documents, and a program that is open twice gets a row. An interrupt with another M code (parameter 6033) is not seen.
 
 The Backplot, from the open points of [its design note](backplot.md#open-points):
 
@@ -272,6 +272,7 @@ The Backplot, from the open points of [its design note](backplot.md#open-points)
 - [ ] 5c-65 **Renumber, a number kept on a section line is given out again** (a machine whose section lines take no number, 5d-53): `N5 G0 X0` / `N10 $1` / `N15 GOTO 10` becomes `N10 G0 X0` / `N10 $1` / `N20 GOTO 10`, so the jump finds another block first. The results warn about it.
 - [ ] 5c-66 **Renumber, the end pattern of a section is matched outside a section too** (5d-53): with an end pattern that finds `M99`, a line `IF [#1 EQ 1] M99` in front of the first `$1` gets no number, and the results call it a section line.
 - [ ] 5c-67 **Check Wait Codes, a false *Shares its block*:** Fanuc `/2 /3 M901 P3`, with a blank between two skip marks, gets this warning.
+- [ ] 5c-68 **Check Program, a false *cut while the spindle is stopped* behind a subprogram call** (read in the code, not probed): Fanuc `M5` / `M98 P100` / `G1 X10. F100`, where `O100` starts the spindle. The spindle check has no rule for a call, so `M5` still counts at the cut. It makes no difference whether `O100` stands in the open file: its lines are read where they stand, and each program start sets the state back. The same holds for the first cut after a tool change (`M6` / `M98 P100` / cut), and by the same code for the calls of the other dialects. Fagor forgets the state behind a call since 5d-50.
 
 ### 5d The dialects added since v1.2.0
 
@@ -360,9 +361,9 @@ Dialect `heidenhain-iso` ([D7.4](more-dialects.md#d74-heidenhain-diniso)), a fir
 Dialect `fagor-8065` ([D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26); [the syntax note](syntax/syntax-fagor.md)), milling, a first version with positions, feeds and speeds not read.
 
 - [ ] 5d-47 **Second step:** Scale Spindle Speeds (an `S` behind `G72`, with `M19`, in `G160`, behind `G180` or `#PCALL` is no speed), then a lathe profile of its own (`G66`, `G68`, `G69`, `G81` to `G89` and `G160` to `G163` mean other things there).
-- [ ] 5d-48 **`#ABORT` with its target above the main program:** Renumber refuses, because no manual says how the numbers of the two parts are told apart. To follow it, the two parts have to be numbered as one.
+- [x] 5d-48 **`#ABORT` with its target above the main program:** Renumber refuses, because no manual says how the numbers of the two parts are told apart. To follow it, the two parts have to be numbered as one. *Done 2026-12-28:* Renumber follows `#ABORT` into another part when its number stands once in the file, and numbers the parts as one where that keeps it clear; it refuses when the number stands more than once.
 - [ ] 5d-49 **Later:** the waits between channels in separate files (`#MEET`, `#WAIT`, `#SIGNAL`); positions, only with real programs.
-- [ ] 5d-50 **Stored texts** (`#DEF "NAME"="…"`), called programs and `#ROTATEMZ`: a tool change or an end in one is not seen by the Tool List and Check Program. A missing `%L` part is not reported.
+- [x] 5d-50 **Stored texts** (`#DEF "NAME"="…"`), called programs and `#ROTATEMZ`: a tool change or an end in one is not seen by the Tool List and Check Program. A missing `%L` part is not reported. *Done 2026-12-28:* Check Program reports `LL NAME` without its part and takes the state behind a call, a stored text or `#ROTATEMZ` as not known; the Tool List says in one row that they can change the tool. They are not followed.
 - [ ] 5d-51 **Inspector:** a scale stays shown after `#SCALE [1]`; `S1=1500` does not change the speed shown; `G1 X=P1` has no motion colour. The spindle check is silent after `M3.S1`.
 - [ ] 5d-52 **The refusal sentence** reads "… of Fagor CNC 8065/8070, milling programs yet", because it takes the name of the dialect as it is.
 

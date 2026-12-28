@@ -1000,3 +1000,28 @@ fn a_brother_refuses_some_words_under_scaling_and_a_mirror() {
         assert_eq!(rows(body), none, "{body:?}");
     }
 }
+
+/// Fanuc 21i-TB, B-63604EN-01, p. 172: no subprogram can be called between the first and the last
+/// block of a profile. `M198` calls one of an external device (30i-B, B-64484EN, p. 1146-1148).
+#[test]
+fn the_external_call_is_a_call_in_a_profile_too() {
+    let lathe = Control::new("fanuc-lathe", "defaults");
+    for call in ["M98 P1234", "M198 P1234", "M198 <PART>"] {
+        let program = [
+            "O1",
+            "G71 U2. R1.",
+            "G71 P10 Q20 U0.5 W0.1 F0.2",
+            "N10 G0 X20.",
+            call,
+            "N20 G1 Z-20.",
+            "M30",
+        ];
+        let message =
+            "a subprogram call inside the profile N10 to N20 that G71 on line 3 runs".to_string();
+        assert_eq!(
+            lathe.found("callInProfile", &program),
+            [("5 error".to_string(), message)],
+            "{call}"
+        );
+    }
+}

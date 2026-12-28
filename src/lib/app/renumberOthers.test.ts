@@ -297,6 +297,23 @@ describe('afterRenumber: the list, Results and the status bar', () => {
     ]);
   });
 
+  it('names a program without a name, one that is open twice, and says once what an M198 leaves open (5c-21)', () => {
+    const h = harness();
+    const rest = { program: '', external: true } as const;
+    h.answer = [
+      [{ ...ref(B_LINES, 2, '30', '300'), ...rest }, { ...ref(B_LINES, 4, '40', '400'), ...rest }],
+      [ref(C_LINES, 2, '50', null, 'twice')],
+    ];
+    // Only a program without a name was renumbered: the other documents are read all the same.
+    const blocks = { changed: new Map<number | string, string | null>([[30, '300']]), created: new Set<string>(), duplicated: new Set<string>() };
+    h.service.afterRenumber(h.a, wrote({ renumbered: { byText: false, prefix: 'N', programs: [], nameless: [blocks] } }));
+    const what = (report()?.rows ?? []).map((row) => String(row.what));
+    expect(what).toHaveLength(3);
+    expect(what[0]).toBe(`30 becomes 300 (program without a name). ${t('renumberOthers.row.external')}`);
+    expect(what[1]).toBe('40 becomes 400 (program without a name).');
+    expect(what[2]).toContain('Program 1000 is in the open documents more than once');
+  });
+
   it('puts one row per reference into Results, each with its own document and line, below the renumber\'s own rows', () => {
     const h = harness();
     listed(h);

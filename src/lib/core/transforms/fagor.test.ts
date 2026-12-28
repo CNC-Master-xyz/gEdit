@@ -169,18 +169,21 @@ describe('Renumber and Remove Block Numbers refuse, and name the line', () => {
     }
   });
 
-  it('Renumber: a target of #ABORT that stands before the main program', () => {
-    for (const main of [['N1 #ABORT N500', 'N2 G1 X1', 'N500 G0 X0'], ['N1 #ABORT N500', 'N2 G1 X1']]) {
-      const program = ['N500: T1 D1', 'M30', '%MAIN', ...main, 'N7 M30'];
+  it('Renumber: a number of #ABORT that stands more than once in the file (5d-48)', () => {
+    for (const program of [
+      ['N500: T1 D1', 'M30', '%MAIN', 'N1 #ABORT N500', 'N2 G1 X1', 'N500 G0 X0', 'N7 M30'],
+      ['N500: T1 D1', 'M30', '%MAIN', 'N1 #ABORT N500', 'N500: G0 X0', 'M30'],
+      ['N500: T1 D1', '%L SUB', 'N500: X1', 'N1 #ABORT N500', 'M17', '%MAIN', 'M30'],
+      ['N500: T1 D1', 'N500: T2 D1', '%MAIN', 'N1 #ABORT N500', 'M30'],
+      ['N500 T1 D1', 'M30', '%MAIN', 'N1 #ABORT N500', 'N500 G0 X0', 'M30'],
+    ]) {
       const result = run(renumber, program);
       expect(result.lines).toEqual(program);
-      expect(result.summary).toEqual({ key: 'ncNumbering.renumber.refused.reference', params: { line: 4, text: 'N1 #ABORT N500' } });
+      expect(result.summary).toEqual({ key: 'ncNumbering.renumber.refused.numberTwice', params: { line: 4, text: 'N1 #ABORT N500' } });
       expect(result.asked).toBeNull();
       // Remove Block Numbers keeps every number that is named, whatever part it stands in.
-      expect(run(removeBlockNumbers, program).lines[0]).toBe('N500: T1 D1');
+      expect(run(removeBlockNumbers, program).lines[0]).toBe(program[0]);
     }
-    const own = run(renumber, ['N500: T1 D1', 'M30', '%MAIN', 'N1 #ABORT N500', 'N500: G0 X0', 'M30']);
-    expect(own.lines.slice(3)).toEqual(['N10 #ABORT N20', 'N20: G0 X0', 'N30 M30']);
   });
 
   it('follow a stored text that the program defines, also behind a keyword', () => {
@@ -193,6 +196,56 @@ describe('Renumber and Remove Block Numbers refuse, and name the line', () => {
     const result = run(renumber, document.slice(1, 3), {}, { firstLine: 2, document });
     expect(result.lines).toEqual(document.slice(1, 3));
     expect(result.summary.params?.line).toBe(4);
+  });
+});
+
+describe('Renumber follows #ABORT into the whole file (5d-48)', () => {
+  const one = 'ncNumbering.renumber.numberedAsOne';
+  const keys = (result: { warnings: { key: string }[] }): string[] => result.warnings.map((w) => w.key);
+
+  it('a target above the main program: the parts are numbered in one run', () => {
+    const result = run(renumber, ['N500: T1 D1', 'M30', '%MAIN', 'N1 #ABORT N500', 'N2 G1 X1', 'N7 M30']);
+    expect(result.lines).toEqual(['N10: T1 D1', 'N20 M30', '%MAIN', 'N30 #ABORT N10', 'N40 G1 X1', 'N50 M30']);
+    expect(result.asked).toBeNull();
+    expect(result.warnings.find((w) => w.key === one)?.params).toEqual({ line: 4, text: 'N1 #ABORT N500' });
+  });
+
+  it('a target in a %L part, and one without its colon', () => {
+    const result = run(renumber, ['%L SUB', 'N1 X1', 'N500: X2', 'N3 M17', '%MAIN', 'N1 #ABORT N500', 'N2 M30']);
+    expect(result.lines).toEqual(['%L SUB', 'N10 X1', 'N20: X2', 'N30 M17', '%MAIN', 'N40 #ABORT N20', 'N50 M30']);
+    expect(run(renumber, ['N500 T1 D1', 'M30', '%MAIN', 'N1 #ABORT N500', 'M30']).lines).toEqual(['N10 T1 D1', 'N20 M30', '%MAIN', 'N30 #ABORT N10', 'N40 M30']);
+  });
+
+  it('the same number in another part without the colon is no target: the one of the own part is followed', () => {
+    const plain = run(renumber, ['%L SUB', 'N1 X1', 'N500 M17', '%MAIN', 'N1 #ABORT N500', 'N500: G0 X0', 'M30']);
+    expect(plain.lines).toEqual(['%L SUB', 'N10 X1', 'N20 M17', '%MAIN', 'N10 #ABORT N20', 'N20: G0 X0', 'N30 M30']);
+    expect(keys(plain)).not.toContain(one);
+  });
+
+  it('a target in its own part: the parts are numbered as one only where another colon would get its number', () => {
+    const marked = run(renumber, ['%L SUB', 'N1 X1', 'N2: X2', 'N3 $GOTO N2', 'M17', '%MAIN', 'N1 #ABORT N500', 'N500: G0 X0', 'M30']);
+    expect(marked.lines).toEqual(['%L SUB', 'N10 X1', 'N20: X2', 'N30 $GOTO N20', 'N40 M17', '%MAIN', 'N50 #ABORT N60', 'N60: G0 X0', 'N70 M30']);
+    expect(keys(marked)).toContain(one);
+    // N10: of the first part and N20: of the second one: each part starts over, as before.
+    const apart = run(renumber, ['%L SUB', 'N2: X2', 'N3 $GOTO N2', 'M17', '%MAIN', 'N1 #ABORT N500', 'N500: G0 X0', 'M30']);
+    expect(apart.lines).toEqual(['%L SUB', 'N10: X2', 'N20 $GOTO N10', 'N30 M17', '%MAIN', 'N10 #ABORT N20', 'N20: G0 X0', 'N30 M30']);
+    expect(keys(apart)).not.toContain(one);
+  });
+
+  it('without a number to follow, each part starts over as before', () => {
+    for (const abort of ['#ABORT OFF', '#ABORT ["OTHER.NC"]', '#ABORT [OUT]']) {
+      const result = run(renumber, ['N5: T1 D1', 'M30', '%MAIN', `N1 ${abort}`, 'M30']);
+      expect(result.lines).toEqual(['N10: T1 D1', 'N20 M30', '%MAIN', `N10 ${abort}`, 'N20 M30']);
+    }
+  });
+
+  it('refuses a selection after which the number would stand twice', () => {
+    const document = ['N10: T1 D1', 'M30', '%MAIN', 'N1 #ABORT N500', 'N500: X1', 'M30'];
+    const bad = run(renumber, document.slice(3), { start: 5, step: 5 }, { firstLine: 4, document });
+    expect(bad.lines).toEqual(document.slice(3));
+    expect(bad.summary).toEqual({ key: 'ncNumbering.renumber.refused.numberTwiceAfter', params: { line: 4, text: 'N1 #ABORT N500' } });
+    const good = run(renumber, document.slice(3), { start: 100 }, { firstLine: 4, document });
+    expect(good.lines).toEqual(['N100 #ABORT N110', 'N110: X1', 'N120 M30']);
   });
 });
 

@@ -24,6 +24,7 @@ use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
 use crate::tap_words;
 use crate::unread;
+use crate::unseen::{Does, Unseen};
 
 const TITLE: &str = "Program checks";
 
@@ -826,6 +827,9 @@ struct Run<'a> {
     tcp_sure: Option<i64>,
     /// A jump stands above in this program, so a label may be reached with another state.
     jumped: bool,
+    /// What the program runs that does not stand where it runs (Fagor), and the number of the
+    /// first line it was read from.
+    unseen: Option<(Rc<Unseen>, i64)>,
 }
 
 /// What makes the state of `M128` uncertain in a TNC program, on the masked line.
@@ -1173,6 +1177,7 @@ impl<'a> Run<'a> {
             work_range: Vec::new(),
             tcp_sure: None,
             jumped: false,
+            unseen: None,
         };
         run.read_profile();
         run.read_database();
@@ -1691,6 +1696,8 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
     let mut state: Option<LineState> = None;
     let mut block: Option<Block<'a>> = None;
     let mut open_block = false;
+    let texts = above.iter().chain(lines.iter()).map(String::as_str);
+    run.unseen = Unseen::of(cp, texts).map(|unseen| (Rc::new(unseen), start));
     let mut doc = Document::new(run);
     let mut data_entry = DataEntry::of(cp);
     // D7.7: the line of the `#COMMENT BEGIN` that is open.
@@ -2303,6 +2310,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     if block.data {
         return;
     }
+    forget_unseen(run, block);
     let emit = block.line >= run.first;
     let line = block.line;
     let tokens = &block.tokens;
@@ -3978,6 +3986,47 @@ fn writes_speed(run: &Run, token: &Token) -> bool {
     modal::names_main_spindle(token, &run.speed_address, run.main_spindle.as_deref())
 }
 
+// -- what is not read where it runs (Fagor) -------------------------------------
+
+/// What the program runs on a line that is not read there ([`Unseen`]).
+fn unseen_at(run: &Run, line: i64) -> Option<Does> {
+    let (unseen, first) = run.unseen.as_ref()?;
+    let index = usize::try_from(line - first).ok()?;
+    unseen.places.get(&index).map(|(_, does)| *does)
+}
+
+/// Behind a stored text, a call or a turned turret the state is not what the lines above left:
+/// the motion always, the spindle and the rest where it may have changed.
+fn forget_unseen(run: &mut Run, block: &Block) {
+    for line in block.line..block.line + block.lines.len() as i64 {
+        let Some(does) = unseen_at(run, line) else {
+            continue;
+        };
+        run.motion_modal = None;
+        if does.state {
+            run.after_end();
+        }
+    }
+}
+
+/// `LL NAME` without a part `%L NAME` in the file (Fagor 8065, error 1160).
+fn check_local_parts(run: &mut Run) {
+    let Some((unseen, first)) = run.unseen.clone() else {
+        return;
+    };
+    for (index, name) in &unseen.missing {
+        run.add(
+            JUMP_TARGETS,
+            first + *index as i64,
+            "error",
+            format!(
+                "LL {name}: no part %L {name} in this file. LL finds a part of the same file only; \
+                 the control stops here with an error"
+            ),
+        );
+    }
+}
+
 // -- the spindle ---------------------------------------------------------------
 
 /// `spindleOff` and `toolChangeSpindle`: a cut while no spindle runs.
@@ -4809,6 +4858,8 @@ struct Program {
     jumps: Vec<Jump>,
     profiles: Vec<(i64, Option<String>, Option<String>, String)>,
     calls: Vec<i64>,
+    /// The last code line runs something that is not read and may end the program ([`Unseen`]).
+    may_end: bool,
     dos: Vec<(String, i64)>,
     /// D7.7: every block number written with the mark of a jump target (`N90:`).
     marked: HashMap<String, Vec<i64>>,
@@ -5071,7 +5122,7 @@ impl Document {
         self.ended = false;
         let whole = self.whole;
         let program = self.current();
-        if program.code_lines > 0 && !program.any_end && whole {
+        if program.code_lines > 0 && !program.any_end && !program.may_end && whole {
             let named = match &program.start_text {
                 Some(start) if !start.is_empty() => {
                     format!(" ({}, line {})", shown(start), program.line)
@@ -5188,6 +5239,7 @@ impl Document {
         }
         program.code_lines += 1;
         program.ends_in_jump = ends_in_jump(tokens);
+        program.may_end = unseen_at(run, number).is_some_and(|does| does.ends);
         if let (Some(hard), Some(name)) =
             (&hard, program.name.clone().filter(|name| !name.is_empty()))
         {
@@ -5287,7 +5339,7 @@ impl Document {
             }
             return;
         }
-        if program.code_lines == 0 || program.any_end {
+        if program.code_lines == 0 || program.any_end || program.may_end {
             return;
         }
         if run.end_record {
@@ -5675,6 +5727,7 @@ impl Document {
             check_jumps(run, program, &self.programs);
             check_tnc_labels(run, program);
         }
+        check_local_parts(run);
     }
 }
 

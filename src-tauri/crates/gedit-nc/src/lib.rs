@@ -79,6 +79,7 @@ pub mod tool_list;
 pub mod translate;
 mod unicode_names;
 mod unread;
+mod unseen;
 pub mod walker;
 mod ways;
 mod word_marks;

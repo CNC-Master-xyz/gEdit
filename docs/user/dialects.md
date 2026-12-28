@@ -481,7 +481,7 @@ a profile of your own can change either one.
 The program map lists what each profile calls worth listing:
 
 - for **Fanuc**, the program number, whole-line comments, `M0`/`M1` stops, subprogram calls
-  and the program end;
+  (`M98`, `G65`, and `M198` from a memory card or data server) and the program end;
 - for **Klartext**, the `*` section headings, `;` comments, the program header, labels,
   subprogram calls, `STOP` and the program end;
 - for **Heidenhain DIN/ISO**, the first line, `;` comments and `* -` headings, labels (not
@@ -503,7 +503,7 @@ The program map lists what each profile calls worth listing:
 Tool calls are in all of them.
 
 **A Fanuc program can be named instead of numbered.** `<PARTS_1>` in angle brackets, at the
-start of a program or right after `M98`, `G65`, `G66`, `G66.1`, `M96`, `G72.1` or `G72.2`, is
+start of a program or right after `M98`, `M198`, `G65`, `G66`, `G66.1`, `M96`, `G72.1` or `G72.2`, is
 read as one name — up to 32 letters, digits, `-`, `+`, `_` and `.` — never letter by letter.
 It starts the program the way `O1234` does, `M98 <PARTS_1>` calls it, the map shows the name
 as written, and the cleanups and scripts leave its letters and digits alone: scale feed does
@@ -1275,10 +1275,10 @@ and offer **Change Dialect…**.
 | | |
 |---|---|
 | **Reading** | Colouring, code help, the inspector and the program map (the parts that start with `%`, comments and messages, `[NAME]` labels, calls, stops and ends) |
-| **Tool List** | The `T` of the `M6` block, or the last `T` before it, with feed and speed. It does not see a tool change inside a stored text (`"NAME"`), inside a called program, or by `#ROTATEMZ`. The words behind `#PCALL`, `#MCALL`, `#PROBE` and `G180` to `G189`, and the point numbers of `G160` to `G165`, are no tool, no feed and no speed, and the `S` of `M19` and the `S` behind `G72`, `G74`, `G112`, `G130`, `G132` and `G174` is no speed. An `S` in front of these `G` functions is the spindle speed, and so is an `S` beside `G92`. The `S` in a block with `G192` is the speed limit: the list leaves it out and says so, also when a speed stands in front of `G192`. A spindle word with a number beside `M19` (`M19 S1=45`) is an angle too: the list leaves it out and says so |
+| **Tool List** | The `T` of the `M6` block, or the last `T` before it, with feed and speed. It reads each line where it stands and does not follow a stored text (`"NAME"`), a part called with `LL` or `#CALL`, or `#ROTATEMZ`; where one of them can change the tool, one row in the results says so. About a called file (`L NAME`) it says nothing. The words behind `#PCALL`, `#MCALL`, `#PROBE` and `G180` to `G189`, and the point numbers of `G160` to `G165`, are no tool, no feed and no speed, and the `S` of `M19` and the `S` behind `G72`, `G74`, `G112`, `G130`, `G132` and `G174` is no speed. An `S` in front of these `G` functions is the spindle speed, and so is an `S` beside `G92`. The `S` in a block with `G192` is the speed limit: the list leaves it out and says so, also when a speed stands in front of `G192`. A spindle word with a number beside `M19` (`M19 S1=45`) is an angle too: the list leaves it out and says so |
 | **Renumber** | Numbers the blocks and changes the numbers behind `$GOTO`, `#ABORT` and in `#RPT [N30,N40]` with them. See [below](#fagor-block-numbers) |
 | **Remove Block Numbers** | Removes the numbers and keeps every one that a jump, a repeat or `#ABORT` names. A number with a colon (`N90:`) goes too when nothing names it |
-| **Check Program** | Part of it: `$` words in pairs, `#COMMENT BEGIN` and `END` in pairs, jump targets (a target of `$GOTO` or `#ABORT` needs its colon; a target of `#ABORT` whose number stands in two parts of the file is a note), brackets, the program frame, words in a block, spindle, stops and others. A missing `M30` is not reported, because the control does not need it. Checks that need a position or a machine setting do not run |
+| **Check Program** | Part of it: `$` words in pairs, `#COMMENT BEGIN` and `END` in pairs, jump targets (a target of `$GOTO` or `#ABORT` needs its colon; a target of `#ABORT` whose number stands in two parts of the file is a note), a part called with `LL` that the file does not have, brackets, the program frame, words in a block, spindle, stops and others. A missing `M30` is not reported, because the control does not need it. Checks that need a position or a machine setting do not run |
 | **Insert Spaces** | Puts a blank between packed words. Names, paths, texts, `NR3` and `M3.S1` stay in one piece |
 | **Remove Comments** | `(…)`, `; …` and whole comments from `#COMMENT BEGIN` to `#COMMENT END`. Texts in quotes stay |
 | **Convert Case** | Changes the code. Labels, variables with a name (also in `X[V.P.Len]`), names, paths, texts and a bracket that stands on its own (`$IF [V.P.Len>P1]`) stay as written, also while you type. Lower case asks first: the manuals do not say that the control reads it |
@@ -1300,9 +1300,14 @@ no block number, no tool, no upper case while you type.
   block numbers (`V.G.BLKN`), a stored text the program uses but does not define, any stored text run
   with `#EXBLK`, and a comment over several lines that is not closed. The same goes for `G66`, `G68` and
   `G69` with the words `S` and `E`, which name blocks on the lathe.
-- **`#ABORT` with its target above the main program** (`N500:` in front of the `%` line): Remove Block
-  Numbers keeps the target. Renumber refuses, because no manual says how the control tells the numbers
-  of the two parts apart. A target in the same part is followed.
+- **`#ABORT` may name a block of another part of the file**, such as `N500:` in front of the `%` line.
+  Renumber follows it when the number stands **once** in the whole file. Where the target would not
+  stay clear otherwise, it numbers the parts in one run, without starting over at each `%`; a message
+  says so. When the number stands more than once, Renumber refuses and names the line,
+  also when one of the two stands in the same part as the `#ABORT`: no manual says which one the
+  control takes. Only when the number has its colon in the same part and stands without one in the
+  others is it clear, because the target needs the colon. A run on a selection is refused when the
+  number would stand twice after it. Remove Block Numbers keeps the target.
 - When only a part is selected, the jumps in the whole program are looked at.
 
 Example. Before and after Renumber:
@@ -1357,9 +1362,17 @@ Check these by hand.
 - **Several channels.** `#MEET`, `#WAIT` and `#SIGNAL` have help, but gEdit does not compare the waits
   of two files.
 - **Called programs.** `L`, `LL`, `#CALL`, `#PCALL`, `#MCALL` and `#EXEC` are read as calls and not
-  followed. A missing `%L` part is not reported.
+  followed. `LL NAME` without a part `%L NAME` in the file is an error in Check Program. `L`, `#CALL`,
+  `#PCALL` and `#MCALL` may name a file, so nothing is said about them.
 - **Stored texts** (`#DEF "NAME"="…"`) are not put in place, so a tool, a stop or an end in one is not
-  seen by the Tool List and Check Program.
+  seen. The Tool List says in one row that such a text, a called part or `#ROTATEMZ` can change the
+  tool. Check Program takes the spindle and the other states as not known from there on, and says
+  nothing about them until the program sets them again; a part whose last line may hold the end is not
+  reported as a part without an end.
+- **A part called with `#MCALL`** runs again after every move. Check Program counts only the line of
+  the call, so a finding on the moves below it can be wrong when the part starts the spindle.
+- **A drilling cycle that a called part switches off** (`G80` in the part) still counts as on behind the
+  call.
 - **The state shown by the hover and the inspector.** After `#SCALE [1]` a scale is still shown as on.
   `S1=1500` does not change the speed shown.
 - **The spindle check** says nothing after `M3.S1`, `M5.S2` or a stored text, because gEdit does not

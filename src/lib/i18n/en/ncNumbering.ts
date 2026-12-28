@@ -50,6 +50,10 @@ export default {
       doesNotFit:
         'Not renumbered: {count} blocks from {start} do not fit at or below the maximum {max}, not even in steps of 1. Use a smaller start value or a larger maximum.',
       noTrigger: 'Not renumbered: no line here contains "{text}", so numbering has nowhere to start.',
+      /** 5d-48: a reference into the whole file (Fagor `#ABORT`) whose number stands twice, before the run or after it. */
+      numberTwice: 'Not renumbered: the block number that line {line} names ({text}) stands more than once in this file, so gEdit cannot tell which block it means. Nothing was changed.',
+      numberTwiceAfter:
+        'Not renumbered: after this run, the block number that line {line} names ({text}) would stand more than once in this file. Renumber the whole file, not a part of it. Nothing was changed.',
       /** D7.7: a program the run cannot be sure of (`numbering.refuse`); it names the line. */
       reference: 'Not renumbered: line {line} depends on a block number in a way gEdit does not follow ({text}). Nothing was changed.',
       numberInBlock: 'Not renumbered: in line {line}, {text} does not stand at the start of the block, and gEdit cannot tell what it is. Nothing was changed.',
@@ -114,6 +118,9 @@ export default {
       '{count} block numbers are now on more than one block of a program, because lines the renumber left alone (outside the selection, skipped, or above the start line) have them too. A control takes the first one it finds, so block search, GOTO and M99 P may go to the wrong block. The table lists the lines.',
     duplicatesMadeAlarm_other:
       '{count} block numbers are now on more than one block of a program, because lines the renumber left alone (outside the selection, skipped, or above the start line) have them too. The control stops with an alarm at a jump to a number that stands twice. The table lists the lines.',
+    /** 5d-48: the option to start over at each program was not used, and why. */
+    numberedAsOne:
+      'The programs in this file were numbered in one run, without starting over at each one. Line {line} ({text}) names a block number, and that number may stand only once in the file.',
     alignTabs: 'Some lines have a tab in front of the code. A tab counts as one character, so these lines may not line up on the screen.',
     /** M6: the three outcomes of a reference. Rewritten is good news and says so plainly. */
     referencesRewritten_one: '{count} jump, return or cycle was rewritten with the new block number.',
@@ -180,6 +187,11 @@ export default {
     /** P4d review NC-2: a return in a program that an interrupt (Fanuc M96) may start. */
     referenceInterruptRow:
       'This return is in a program that an interrupt (M96) starts. An interrupt returns into whichever program it interrupted, so which block is meant cannot be told; it was left as it is.',
+    /** 5c-21: a word whose meaning the machine sets, once per run, on the line with the word. */
+    externalMeaningRow:
+      'The return on line {line} was rewritten because {call} is read as a call of program {program}. On some machines the P behind M198 is the number of a file (Fanuc parameter 3404), or M198 has another meaning (parameter 6030). If that is so on yours, check the returns of program {program} yourself.',
+    interruptMeaningRow:
+      '{call} is read as an interrupt here, so the return on line {line} was not rewritten. On some machines M96 means something else (Fanuc parameters 6003, 6033 and 6034). If that is so on yours, check that return yourself.',
     /** P4d review NC-4: a block number the run put on several blocks of one program. */
     duplicateMadeRow:
       'After this renumber, this block number is on more than one block of this program: a line the renumber left alone (outside the selection, skipped, or above the start line) has it too. A control takes the first one it finds.',
