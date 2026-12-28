@@ -1257,8 +1257,13 @@ fn run_block(
             target[a] = s.at[a];
         }
         if line.machine && wrote[a] {
-            target[a] = to[a];
-            tag[a] = Tag::Machine;
+            // Under G91 a Sinumerik goes on by the distance; elsewhere G53 is for G90.
+            if !distance[a] {
+                target[a] = to[a];
+                tag[a] = Tag::Machine;
+            } else if !d.siemens() {
+                tag[a] = Tag::Unknown;
+            }
         }
     }
     if iso {
@@ -1602,6 +1607,7 @@ fn judge(seen: &Seen, old: &[Step], new: &[Step], misses: &mut Vec<Miss>, notes:
     let (from, to) = seen.selection;
     // The height at which the program comes into the selection.
     let mut entry: Option<f64> = None;
+    let mut base = None;
     for (o, n) in old.iter().zip(new) {
         if o.line != n.line || std::mem::discriminant(&o.kind) != std::mem::discriminant(&n.kind) {
             miss("flow", o, n);
@@ -1610,9 +1616,12 @@ fn judge(seen: &Seen, old: &[Step], new: &[Step], misses: &mut Vec<Miss>, notes:
         let selected = (from..=to).contains(&o.line);
         if !selected {
             entry = None;
-        } else if entry.is_none() {
+        } else if entry.is_none() || base != Some(o.base) {
+            // Behind another zero point only what goes down there counts: a cut from a place of the
+            // one zero point to a place of the other is as the program has it.
             entry = Some(n.from[2]);
         }
+        base = Some(o.base);
         if o.kind == Kind::Home {
             // The height in front of a cut is counted from the last retract.
             if selected && n.to[2] != n.from[2] {
@@ -1723,7 +1732,8 @@ fn judge(seen: &Seen, old: &[Step], new: &[Step], misses: &mut Vec<Miss>, notes:
         {
             let flips = selected && matches!(seen.change, Change::Mirror(..));
             if (clockwise != flips) != now {
-                miss("arc-side", o, n);
+                // An arc behind the selection that takes its G2 or G3 from there.
+                miss(if selected { "arc-side" } else { "behind-side" }, o, n);
                 continue;
             }
             let known = o.from_tag[0] != Tag::Unknown && o.from_tag[1] != Tag::Unknown;
@@ -3016,7 +3026,7 @@ impl Gen {
                     continue;
                 }
                 let mark = match d {
-                    D::Klartext => "/",
+                    D::Klartext | D::Brother | D::OkumaT => "/",
                     _ if d.siemens() => self.r.pick(&["/", "/", "/", "/1", "/0"]),
                     _ => self.r.pick(&["/", "/", "/", "/2"]),
                 };
@@ -3265,7 +3275,9 @@ fn show(id: &str, families: &[&'static str]) {
         let line = |text: &str| text.parse::<usize>().expect("a line");
         (lines, shapes, selection.map(|(a, b)| (line(a), line(b))))
     };
-    let case = Case::new(d, lines.clone()).expect("a program");
+    let Some(case) = Case::new(d, lines.clone()) else {
+        return println!("{id}\n  not judged: a word the simulator does not know, or an alarm");
+    };
     let command = if own { parts[1] } else { parts[2] };
     let mut bench = Bench::new(d, &[command]);
     let verdict = bench.run((command, seed % 3 == 0), &case, selection);
@@ -3712,6 +3724,15 @@ fn the_simulator_follows_a_program_of_every_dialect() {
     let marks = "G90 G0 X0 Y0 Z0\n/0 X5\n/ Y5\n/1 Z5\nM30";
     let expected = ["1 rapid 0 0 0", "4 rapid 0 0 5"];
     assert_eq!(path(D::Sinumerik, marks, first, [0.0; 3]), expected);
+    // `G53` under `G91` goes on by the distance.
+    let machine = "G90 G0 X0 Y0 Z50\nG91 G53 Z0\nX1\nG90 G53 Z0\nM30";
+    let expected = [
+        "1 rapid 0 0 50",
+        "2 home 0 0 50",
+        "3 rapid 1 0 50",
+        "4 home 1 0 h",
+    ];
+    assert_eq!(path(D::Sinumerik, machine, OFF, [0.0; 3]), expected);
 
     let klartext = "BEGIN PGM A MM
         TOOL CALL 1 Z S3000
