@@ -663,11 +663,12 @@ const MARKS: [&str; 18] = [
 
 /// Reads of a mark name that are no read of a code entry: `(file, the text up to the name)`.
 /// The profile has a `modal` section of its own.
-const OTHER_READS: [(&str, &str); 4] = [
+const OTHER_READS: [(&str, &str); 5] = [
     ("block.rs", r#"cp.profile.get("modal""#),
     ("machine.rs", r#"= profile.get("modal""#),
     ("machine.rs", r#"choice.get("overlay").get("modal""#),
     ("modal.rs", r#"self.profile.get("modal""#),
+    ("run.rs", r#"|profile: &Json| profile.get("modal""#),
 ];
 
 /// The modules that read an entry a caller lends them (`CodeEntry::read`, `Sets::of`,

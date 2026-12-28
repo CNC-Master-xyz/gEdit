@@ -124,7 +124,8 @@ Double-click an NC file, choose gEdit in *Open With*, or drop it on the program'
 gEdit opens it. The files gEdit offers itself for are those with the extensions `.nc`,
 `.tap`, `.cnc`, `.eia`, `.ncc`, `.ptp`, `.min`, `.ssb`, `.mpf`, `.spf` and `.i` (Heidenhain
 DIN/ISO). `.i` is also a file of a C compiler, so on macOS gEdit is registered for it as a
-second choice, behind a program that claims the files as its own. Windows has no such setting:
+second choice, behind a program that claims the files as its own, and on Linux a file type that
+names `.i` comes first. Windows has no such setting:
 there `.i` is registered like the others. Not `.txt`, `.h` (a Klartext program, but also a C
 header), `.iso` or `.sub`: they are not only NC programs, and gEdit does not take them from
 other programs. A file with another name opens through *Open With* or **File ▸ Open** as
