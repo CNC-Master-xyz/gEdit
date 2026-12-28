@@ -155,3 +155,15 @@ describe('ChannelsForm: blocks and lists the form must survive', () => {
     }
   });
 });
+
+describe('ChannelsForm: section lines without a block number (5d-53)', () => {
+  const value = preset('okuma-osp', decl('okuma-osp').presets[0].id);
+
+  it('has the tick under Advanced beside the section patterns, and opens Advanced when it is set', () => {
+    const off = markup(value);
+    expect(off.indexOf('data-field="sectionLinesUnnumbered"')).toBeGreaterThan(off.indexOf('data-field="sectionStart"'));
+    expect(off).toContain('Section lines take no block number');
+    expect(off).not.toMatch(/<details[^>]*\bopen\b/);
+    expect(markup({ ...value, sectionLinesUnnumbered: true })).toMatch(/<details[^>]*\bopen\b/);
+  });
+});
