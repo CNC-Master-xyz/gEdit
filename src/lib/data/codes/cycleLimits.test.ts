@@ -103,7 +103,8 @@ describe('the depths of the Fanuc lathe cycles', () => {
     expect(mayBeZero(dialect, 'G74')).toEqual(['P2']);
     expect(mayBeZero(dialect, 'G75')).toEqual(['Q2']);
     expect(mayBeZero(dialect, 'G76')).toEqual(['P1', 'Q1']);
-    expect(mayBeZero(dialect, 'G83')).toEqual(['Q', 'P', 'K']);
+    // 5h-06: ,D, the way back between the pecks, too.
+    expect(mayBeZero(dialect, 'G83')).toEqual(['Q', 'P', 'K', ',D']);
   });
 
   it.each<Lathe>(['fanuc-lathe', 'fanuc-lathe-b'])('%s: the label says what a 0 means', (dialect) => {

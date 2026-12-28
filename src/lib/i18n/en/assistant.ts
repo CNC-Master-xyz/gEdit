@@ -171,6 +171,11 @@ export default {
     setupError: 'Workpiece set-up error',
     spindleCheck: 'Spindle speed check',
     polygon: 'Polygon turning',
+    /** 5h-06: Fanuc options, each a modal group of its own. */
+    normalDirection: 'Tool square to the path',
+    gearBox: 'Electronic gear box',
+    gearBoxPair: 'Electronic gear box for two axes',
+    infeed: 'Infeed on a signal',
     /** Control help round: Sinumerik G450/G451, how an outside corner is passed under radius compensation. */
     corner: 'Corner behaviour',
     /** D7.7: Fagor, modal groups of their own. */
