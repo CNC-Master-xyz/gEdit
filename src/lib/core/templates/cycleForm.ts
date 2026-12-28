@@ -97,7 +97,7 @@ import type { Msg } from '$lib/app/types';
 import { blockRange, checkEdit, checkValue, countedStep, inspectBlock, type InspectInput, type InspectView, type InspectedWord } from '$lib/core/codes/inspect';
 import { lookupCode } from '$lib/core/codes/lookup';
 import type { CodeDb, CodeEntry, CodeParam } from '$lib/core/codes/types';
-import { declaresBlocks, paramOfBlock, paramsOfBlock, type CycleBlock } from '$lib/core/codes/blocks';
+import { declaresBlocks, definesWhereItRuns, paramOfBlock, paramsOfBlock, type CycleBlock } from '$lib/core/codes/blocks';
 import { blockEntries, isAxisWord, isFeedWord, paramOf, storedFeedNumber } from '$lib/core/codes/wordValue';
 import type { FieldSpec } from '$lib/core/forms/types';
 import { valueOf, WRITE_BACK_ERRORS } from '$lib/core/machines/numbers';
@@ -162,7 +162,12 @@ function formParams(form: Pick<CycleForm, 'entry' | 'part'>): CodeParam[] {
 }
 
 function isCycle(entry: CodeEntry): boolean {
-  return entry.sets?.cycle === 'start' || entry.sets?.cycle === 'define';
+  return entry.sets?.cycle === 'start' || isDefinition(entry);
+}
+
+/** A Heidenhain definition, one parameter per line: called later, or run where it stands (a probing cycle, 5h-34). */
+export function isDefinition(entry: CodeEntry): boolean {
+  return entry.sets?.cycle === 'define' || definesWhereItRuns(entry);
 }
 
 /**
@@ -200,7 +205,7 @@ export function cycleEntries(db: CodeDb, machineType?: string): CodeEntry[] {
 type Layout = 'words' | 'klartext' | 'call';
 
 function layoutOf(entry: CodeEntry, view: InspectView): Layout {
-  if (entry.sets?.cycle === 'define') return 'klartext';
+  if (isDefinition(entry)) return 'klartext';
   const probe = tokenizeLine(`${entry.code}(1)`, view.cp).tokens[0];
   return probe?.kind === 'call' && upper(probe.address) === upper(entry.code) ? 'call' : 'words';
 }

@@ -532,10 +532,48 @@ describe('5h-06: the cycles added from the manuals', () => {
     for (const n of [238, 239, 270, 800, 801, 892]) expect(raw(`CYCL DEF ${n}`), `${n}`).toBeUndefined();
   });
 
-  it('the probing cycles have no entry, whatever their number (5h-34)', () => {
-    // With one the blocks behind lose the warning about an unknown code, and no mark says "the datum
-    // or the rotation comes from a measurement". The answers are held in the crate, undescribed_cycles.rs.
-    expect(RAW.filter((e) => /^TCH\b/.test(e.code)).map((e) => e.code)).toEqual([]);
-    expect(entry('TCH PROBE')).toBeNull();
+  it('a probing cycle nobody could read a page of has no entry (5h-34)', () => {
+    // 482 and the rest of the 4xx are there; a number of the machine builder is not.
+    for (const code of ['TCH PROBE', 'TCH PROBE 499', 'TCH PROBE 5']) expect(entry(code), code).toBeNull();
+  });
+});
+
+describe('the probing cycles (5h-34)', () => {
+  const probes = RAW.filter((e) => e.code.startsWith('TCH PROBE '));
+  const number = (e: { code: string }) => Number(e.code.split(' ').at(-1));
+  const iso = (isoJson as { codes: (CodeEntry & { review?: string })[] }).codes.filter((e) => /^G(4\d\d|14\d\d|60[01])$/.test(e.code));
+
+  it('has the cycles of DIN/ISO under their number, and the old ones of the TNC 640 and the iTNC 530', () => {
+    const old = probes.filter((e) => number(e) < 400).map(number);
+    // TNC 640 cycles 892905-18 p. 736-783, 878-891; 2 and 9: iTNC 530 cycles 670388-12 p. 461-462.
+    expect(old).toEqual([0, 1, 2, 3, 4, 9, 30, 31, 32, 33]);
+    expect(probes.filter((e) => number(e) >= 400).map(number)).toEqual(iso.map((e) => Number(e.code.slice(1))).sort((a, b) => a - b));
+    for (const n of [2, 9]) expect(entry(`TCH PROBE ${n}`)?.description, `${n}`).toContain('Described for the iTNC 530.');
+  });
+
+  it('says that its positions are not read, on every one but 441, which only sets how the probe moves', () => {
+    // 892905-18 p. 789; 340590-11 p. 231: 441 moves nothing.
+    for (const e of probes) {
+      expect(e.effectUnread, e.code).toBe(e.code === 'TCH PROBE 441' ? undefined : true);
+      expect([e.group, e.actsAtDefinition, e.review], e.code).toEqual(['cycle', true, 'pending']);
+      expect(e.sets, e.code).toBeUndefined();
+      expect(e.positions, e.code).toBeUndefined();
+    }
+  });
+
+  it('has the words of the DIN/ISO cycle, in Klartext', () => {
+    for (const e of probes) {
+      const twin = iso.find((other) => other.code === `G${number(e)}`);
+      if (twin) {
+        expect(e.label, e.code).toBe(twin.label);
+        const words = (of: CodeEntry) => (of.params ?? []).map(({ label: _, ...rest }) => rest);
+        expect(words(e), e.code).toEqual(words(twin));
+      }
+      for (const text of [e.description ?? '', ...(e.params ?? []).map((p) => p.label)]) expect(text, e.code).not.toMatch(/\bG\d/);
+    }
+    // 892905-18 p. 648: cycles 7, 8, 10, 11 and 26 have to be off.
+    expect(entry('TCH PROBE 410')?.description).toContain('cycles 7, 8, 11 and 26 have to be off');
+    expect(entry('TCH PROBE 420')?.description).toContain('cycles 7, 8, 10, 11 and 26 have to be off');
+    expect(entry('TCH PROBE 410')?.description).toContain('needs cycle 247, a line of the datum table cycle 7');
   });
 });

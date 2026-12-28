@@ -32,6 +32,17 @@ function paramsOf(entry: CodeEntry | null | undefined): CodeParam[] {
   return Array.isArray(params) ? params.filter((p) => p && typeof p.address === 'string' && p.address !== '') : [];
 }
 
+/**
+ * A cycle that runs where it is defined and writes its values as Q parameters (Heidenhain
+ * `TCH PROBE 410`, `CYCL DEF 20`, DIN/ISO `G410`): the form and the hover's table read it like a
+ * definition, and nothing calls it. Not the ones with words of their own (`CYCL DEF 32`: `T`).
+ */
+export function definesWhereItRuns(entry: CodeEntry | null | undefined): boolean {
+  if (entry?.group !== 'cycle' || entry.actsAtDefinition !== true || entry.sets?.cycle !== undefined) return false;
+  const params = paramsOf(entry);
+  return params.length > 0 && params.every((p) => /^Q[LRS]?\d+$/i.test(p.address));
+}
+
 /** The entry is a two-block cycle that says which parameter belongs to which block. */
 export function declaresBlocks(entry: CodeEntry | null | undefined): boolean {
   return entry?.blocks === 2 && paramsOf(entry).some((p) => p.block === 1 || p.block === 2);

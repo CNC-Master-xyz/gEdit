@@ -55,7 +55,7 @@ import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { positionsUnread } from '$lib/core/profiles/positionsUnread';
 import type { CompiledProfile, NumberFormatOptions, Profile } from '$lib/core/profiles/types';
 import type { LineState, ModalState, ModalValue, NcToken } from '$lib/core/nc/types';
-import { cycleBlockOf, paramOfBlock, paramsOfBlock, type CycleBlock } from './blocks';
+import { cycleBlockOf, definesWhereItRuns, paramOfBlock, paramsOfBlock, type CycleBlock } from './blocks';
 import { codeAddressesOf, extraAxisOf, isBuilderCode } from './hoverText';
 import { axisWordsOf, isAssignmentWord, lookupCode, lookupWord } from './lookup';
 import type { CodeDb, CodeEntry, CodeParam } from './types';
@@ -607,7 +607,7 @@ function findCycle(
   last: number,
 ): CycleFound | null {
   const { db } = view;
-  const own = blockCodes.find((entry) => entry.sets?.cycle === 'start' || entry.sets?.cycle === 'define');
+  const own = blockCodes.find((entry) => entry.sets?.cycle === 'start' || entry.sets?.cycle === 'define') ?? blockCodes.find(definesWhereItRuns);
   // A cycle written behind a word that makes it modal (`MCALL CYCLE81(…)`) runs nothing on
   // its own line: the line defines what the positions after it run.
   const madeModal = blockCodes.some((entry) => entry.sets?.cycle === 'call-modal-next');

@@ -49,6 +49,7 @@ import {
   CYCLE_FORM_REFUSALS,
   CYCLE_FORM_WHOLE,
   TEMPLATE_TEST_IDS,
+  isDefinition,
   writesDefinitions,
   type CycleForm,
 } from '$lib/core/templates';
@@ -157,7 +158,7 @@ export function createCycleEditor(deps: CycleEditDeps): { editCycle(): Promise<C
     if (found === null) {
       const all = cycleEntries(view.db, view.profile.machineType);
       // A definition this dialect's profile does not say how to write is not offered.
-      const entries = writesDefinitions(view.profile) ? all : all.filter((entry) => entry.sets?.cycle !== 'define');
+      const entries = writesDefinitions(view.profile) ? all : all.filter((entry) => !isDefinition(entry));
       if (entries.length === 0 && all.length > 0) {
         sayMsg(CYCLE_FORM_REFUSALS.definitionForm, true);
         return 'refused';

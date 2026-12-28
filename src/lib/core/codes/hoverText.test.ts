@@ -93,6 +93,15 @@ describe('hoverText: codes', () => {
     expect(klartextHover('15 L X+10 F100', 'F100')).toContain('**F** — Feed');
   });
 
+  it('explains a probing cycle and its words (5h-34)', () => {
+    const line = '14 TCH PROBE 410 DATUM INSIDE RECTAN. ~';
+    for (const at of ['TCH', 'PROBE', '410']) expect(klartextHover(line, at), at).toContain('**TCH PROBE 410** — ');
+    // The old form: the number with .0 is the cycle.
+    expect(klartextHover('5 TCH PROBE 0.0 REF. PLANE Q5 X-', 'TCH')).toContain('**TCH PROBE 0** — Touch probe: reference plane');
+    const doc = openDoc('heidenhain-klartext', ['5 TCH PROBE 410 DATUM INSIDE RECTAN. ~', '  Q321=+50 ;CENTER IN 1ST AXIS ~', '  Q322=+50 ;CENTER IN 2ND AXIS'].join('\n'));
+    expect(read(doc, 2, 'Q321')).toContain('Q321 — Centre of the pocket, main axis, as an absolute position (TCH PROBE 410)');
+  });
+
   it('joins a Klartext cycle with its number, from either half', () => {
     const line = '14 CYCL DEF 200 DRILLING';
     expect(klartextHover(line, 'CYCL')).toContain('**CYCL DEF 200** — Drilling cycle');

@@ -469,6 +469,10 @@ describe('the klartext grammar, free text and colon words', () => {
     expect(pieces('12 CYCL DEF 207 TAP.-RIGID NEW ~')).toEqual([
       'blockNumber:12', ': ', 'keyword:CYCL DEF', ': ', 'number:207', ': ', ':TAP.-RIGID NEW', ': ', 'operator:~',
     ]);
+    // A probing cycle as well (5h-34).
+    expect(pieces('5 TCH PROBE 410 DATUM INSIDE RECTAN. ~')).toEqual([
+      'blockNumber:5', ': ', 'keyword:TCH PROBE', ': ', 'number:410', ': ', ':DATUM INSIDE RECTAN.', ': ', 'operator:~',
+    ]);
     expect(at('0 BEGIN PGM 7-AXLE PART MM')).toEqual(['blockNumber:0', 'keyword:BEGIN PGM', 'keyword:MM']);
     expect(at('99 END PGM 7-AXLE PART MM')).toEqual(['blockNumber:99', 'keyword:END PGM', 'keyword:MM']);
     expect(at('5 END PGM 2.5D_MILLING MM')).toEqual(['blockNumber:5', 'keyword:END PGM', 'keyword:MM']);

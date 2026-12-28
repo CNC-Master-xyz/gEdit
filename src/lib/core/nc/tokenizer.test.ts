@@ -1478,6 +1478,17 @@ describe('text the control keeps and shows (`freeText`, `text` tokens)', () => {
     expect(pairsOf('/5 CYCL DEF 200 DRILLING', klartext).at(-1)).toBe('text:DRILLING');
   });
 
+  it('reads a probing cycle as its keyword, its number and its name (5h-34)', () => {
+    expect(pairsOf('5 TCH PROBE 410 DATUM INSIDE RECTAN. ~', klartext)).toEqual([
+      'blockNumber:5', 'keyword:TCH PROBE', 'word:410', 'text:DATUM INSIDE RECTAN.', 'continuation:~',
+    ]);
+    // The old form: the result parameter and the direction stand behind the name, the values in the blocks 0.1 and on.
+    expect(pairsOf('5 TCH PROBE 0.0 REF. PLANE Q5 X-', klartext).slice(1, 5)).toEqual(['keyword:TCH PROBE', 'word:0.0', 'text:REF. PLANE', 'variable:Q5']);
+    expect(pairsOf('6 TCH PROBE 0.1 X+5 Y+0 Z-5', klartext).slice(1)).toEqual(['keyword:TCH PROBE', 'word:0.1', 'word:X+5', 'word:Y+0', 'word:Z-5']);
+    expect(kindsOf('7 TCH PROBE 400 Q263=+10', klartext)).toEqual(['blockNumber', 'keyword', 'word', 'variable', 'operator', 'word']);
+    expect(kindsOf('8 TCH PROBE 31.2 HEIGHT: +120', klartext)).not.toContain('text');
+  });
+
   it('leaves the values of a sub-block, an empty cycle line and a cycle in the middle of a block alone', () => {
     expect(kindsOf('6 CYCL DEF 7.1 X+12.5', klartext)).toEqual(['blockNumber', 'keyword', 'word', 'word']);
     expect(kindsOf('7 CYCL DEF 19.1', klartext)).toEqual(['blockNumber', 'keyword', 'word']);

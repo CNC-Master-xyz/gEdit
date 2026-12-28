@@ -394,6 +394,30 @@ describe('the fields (rule 3)', () => {
     expect(ka.form.fields.find((f) => f.id === 'Q206')).toMatchObject({ readOnly: true, default: 'FAUTO' });
   });
 
+  it('opens a probing cycle and writes its words (5h-34)', () => {
+    const k = viewOf('heidenhain-klartext');
+    const offered = cycleEntries(k.db).map((e) => e.code);
+    expect(offered).toEqual(expect.arrayContaining(['TCH PROBE 410', 'TCH PROBE 1410', 'CYCL DEF 20']));
+    // Words of their own in numbered sub-blocks: no form writes them.
+    for (const code of ['TCH PROBE 0', 'TCH PROBE 31', 'CYCL DEF 32']) expect(offered, code).not.toContain(code);
+    const kl = ['0 BEGIN PGM X MM', '1 TCH PROBE 417 DATUM IN TS AXIS ~', '   Q263=+25 ;X ~', '   Q264=+30 ;Y ~', '   Q294=+25 ;Z ~', '   Q320=0 ;SET-UP ~', '   Q260=+50 ;HEIGHT ~', '   Q305=0 ;NUMBER ~', '   Q333=+0 ;DATUM ~', '   Q303=+1 ;TRANSFER', '2 END PGM X MM'];
+    const doc = docOf(k, kl, 2);
+    const at = cycleFormAt(doc.input, k, doc.after);
+    if (!at?.ok) throw new Error('no form');
+    expect(at.form.fields.map((f) => f.id)).toEqual(['Q263', 'Q264', 'Q294', 'Q320', 'Q260', 'Q305', 'Q333', 'Q303']);
+    const changed = applyCycleForm(at.form, { Q264: '31' }, doc.input, k, doc.after);
+    expect(changed.ok && changed.lines.join('\n')).toContain('1 TCH PROBE 417 DATUM IN TS AXIS ~');
+    expect(changed.ok && changed.lines.join('\n')).toMatch(/Q264=\+?31 ;Y ~/);
+
+    // DIN/ISO: a written value is changed where it stands.
+    const g = viewOf('heidenhain-iso');
+    const gd = docOf(g, ['%T G71 *', 'N10 G417 Q263=+25 Q264=+30 Q294=+25 Q320=0 Q260=+50 Q305=0 Q333=+0 Q303=+1 *', 'N99999999 %T G71 *'], 2);
+    const ga = cycleFormAt(gd.input, g, gd.after);
+    if (!ga?.ok) throw new Error('no form');
+    const other = applyCycleForm(ga.form, { Q264: '31' }, gd.input, g, gd.after);
+    expect(other.ok && other.lines.join('\n')).toMatch(/^N10 G417 Q263=\+25 Q264=\+?31 Q294=\+25 /);
+  });
+
   it('refuses what is no number, a value under the minimum and a fraction in a count', () => {
     const view = viewOf('fanuc-gcode');
     const doc = docOf(view, F01, 39);
