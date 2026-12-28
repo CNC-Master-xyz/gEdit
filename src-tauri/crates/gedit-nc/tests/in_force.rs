@@ -5254,6 +5254,25 @@ fn a_sinumerik_word_that_is_not_read_moves_the_tool_away() {
     );
 }
 
+/// A straight line with an angle writes one axis, and the control calculates the other (`ANG=`, 840D
+/// sl NC programming, SW 4.94, p. 211-215; Mazak `,A45.`). What the block writes counts.
+#[test]
+fn a_line_with_an_angle_moves_the_axis_it_leaves_out() {
+    not_known_behind(SINUMERIK, &["G1 X60 ANG=45 F500"]);
+    not_known_behind(SINUMERIK, &["G1 ANG=45 F500", "X60 ANG=10"]);
+    not_known_behind(SINUMERIK, &["AX[Y]=60"]);
+    not_known_behind(SINUMERIK, &["OS[Y]=1"]);
+    not_known_behind(SINUMERIK, &["POLY PO[X]=(60) PO[Y]=(40,2)"]);
+    not_known_behind(MAZAK, &["G1 X60. ,A45. F500."]);
+    known_behind(SINUMERIK, &["G1 Y40 ANG=45 F500"], "40");
+    known_behind(SINUMERIK, &["G1 X60 Y40 ANG=45 F500"], "40");
+    // Words that say something else about the move.
+    known_behind(SINUMERIK, &["G1 X60 FFWON FA[Y]=100 F=500"], "50");
+    known_behind(SINUMERIK, &["G1 X60 S2=500 M1=3 OVR=50 D1 F500"], "50");
+    known_behind(HAAS, &["G1 X60. ,R5. F500."], "50");
+    known_behind(KLARTEXT, &["L X+60 R0 F AUTO M8 M120 LA3"], "50");
+}
+
 /// A free contour element ends where the control calculates it, its pole moves nothing, and a
 /// probing cycle ends where its data says (Klartext).
 #[test]

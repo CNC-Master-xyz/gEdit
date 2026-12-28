@@ -3538,7 +3538,31 @@ fn forget_beside(step: &Step, tracker: &mut PathTracker) -> Vec<&'static str> {
     if beside || on_a_pattern {
         axes.extend(["X", "Y"]);
     }
+    axes.extend(left_out_by_an_angle(step, tracker));
     tracker.forget_axes(&axes);
+    axes
+}
+
+/// The axes a straight line with an angle leaves out: the control calculates them, from the angle or
+/// from the line below (Sinumerik `G1 X60 ANG=45`, 840D sl NC programming, SW 4.94, p. 211-215;
+/// Fanuc and Mazak `G1 X60. ,A45.`). A rule for every word gEdit cannot place would hit plain
+/// programs (`M1=3`, `OVR=50`, `F AUTO`, `M120 LA3`).
+fn left_out_by_an_angle(step: &Step, tracker: &mut PathTracker) -> Vec<&'static str> {
+    let written = |names: &[&str]| {
+        let mut words = step.tokens.iter().filter(|t| t.kind == Kind::Word);
+        words.any(|t| {
+            let address = t.address.as_deref().unwrap_or("").to_uppercase();
+            names.contains(&address.as_str())
+        })
+    };
+    if !written(&["ANG", ",A"]) {
+        return Vec::new();
+    }
+    ensure_data(tracker);
+    let lathe = data(tracker).lathe;
+    let mut axes = vec!["X", "Y"];
+    axes.extend(lathe.then_some("Z"));
+    axes.retain(|axis| !written(&[axis]));
     axes
 }
 
@@ -3552,7 +3576,7 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
     let mut axes: Vec<&'static str> = Vec::new();
     if tracker.interp.code_entry("MCALL").is_some() {
         // Sinumerik: the polar words, an axis by the name the machine gives it (`G74 X1=0`), an
-        // axis that moves on its own (`POS[X]=20`).
+        // axis that moves on its own (`POS[X]=20`), swings (`OS[X]=1`) or ends a polynomial.
         if written(&["AP", "RP"]) {
             axes.extend(["X", "Y"]);
         }
@@ -3562,7 +3586,7 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
             axes.extend(["X", "Y", "Z"].into_iter().filter(|axis| written(&[axis])));
         }
         for (address, token) in words() {
-            let own = ["POS", "POSA", "POSP", "MOV"].contains(&address.as_str());
+            let own = ["POS", "POSA", "POSP", "MOV", "AX", "OS", "PO"].contains(&address.as_str());
             let name = match &token.index {
                 Some(index) if own => index.trim().to_uppercase(),
                 _ => address,
