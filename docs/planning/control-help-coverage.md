@@ -32,7 +32,7 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
 | Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
-| Heidenhain Klartext | 207 | 53 | 92 (53) | 10 | 47 |
+| Heidenhain Klartext | 207 | 53 | 92 (81) | 10 | 47 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (117) | 0 | 7 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 233 | 55 | 34 (29) | 8 | 29 |
@@ -246,7 +246,7 @@ cycle 256, `Q376` of cycle 257, and cycle 233 itself on an iTNC 530, where cycle
 | Special cycles | 9, 12, 13, 18, 32, 225, 238, 239 | all but 238 and 239 | 9, 32 on and off, 225 (new) |
 | Program parts | `LBL`, `CALL LBL`, `REP` | yes | subprogram, call, repeat (new) |
 | Turning by interpolation | 291, 292 | both (292 new) | none |
-| Turning, gear cutting | 8xx, 285–287 | 28 turning cycles and 285–287 (new), the turning cycles by name only | none |
+| Turning, gear cutting | 8xx, 285–287 | 28 turning cycles and 285–287 (new) | none |
 | Probing | `TCH PROBE` 0 to 9, 30 to 33, 4xx and newer | none | none |
 
 Gaps, and why the entry is enough or missing. **No entry, because gEdit would become less careful:**
@@ -264,8 +264,7 @@ cycles with a dozen each, and are a step of their own (roadmap 5h-34).
 **An entry without a template:** the cylinder surface cycles (the builder prepares the machine, and
 the contour lies on the unrolled surface; no position of them is reviewed, so the transformations
 refuse them), 271 to 276 (options, for a contour of your own), the turning and gear cycles (options
-of mill-turn machines, a dozen parameters each; the DIN/ISO file has the words of the turning cycles
-already, roadmap 5h-33), turning by interpolation with 291 and 292 (an option; 292 reads a contour
+of mill-turn machines, a dozen parameters each), turning by interpolation with 291 and 292 (an option; 292 reads a contour
 of its own with X as the radius), 13 (`M19` or `M20`, by machine), 18 (207 does it better), 204,
 224, 258 and 263 to 267 (rare or special tools).
 

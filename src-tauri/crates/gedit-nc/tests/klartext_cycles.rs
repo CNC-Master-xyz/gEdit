@@ -139,9 +139,8 @@ fn probes() -> Vec<(&'static str, Json)> {
 
 const CYLINDER: &str = "Q1=-10 Q3=+0 Q6=2 Q10=3 Q11=100 Q12=350 Q16=25 Q17=0";
 
-/// The cycles that run at the next call, with the words the control writes; the ones without words
-/// are only named by their entry.
-const CALLED: [(&str, &str); 15] = [
+/// The cycles that run at the next call, with the words the control writes.
+const CALLED: [(&str, &str); 16] = [
     ("CYCL DEF 27", CYLINDER),
     (
         "CYCL DEF 28",
@@ -184,9 +183,22 @@ const CALLED: [(&str, &str); 15] = [
         "CYCL DEF 292",
         "Q560=1 Q336=0 Q546=3 Q529=0 Q221=0 Q441=0.5 Q449=2000 Q491=+15 Q357=2 Q445=+50",
     ),
-    ("CYCL DEF 810", "Q215=0 Q460=2 Q499=0"),
-    ("CYCL DEF 862", "Q215=0 Q460=2 Q493=+50 Q494=-10"),
-    ("CYCL DEF 880", "Q215=0 Q260=+100 Q553=10"),
+    (
+        "CYCL DEF 810",
+        "Q215=0 Q460=2 Q499=0 Q463=1 Q478=0.3 Q483=0.4 Q484=+0.2 Q505=0.2 Q487=1 Q488=+0 Q479=0 Q480=+0 Q482=+0 Q506=0",
+    ),
+    (
+        "CYCL DEF 831",
+        "Q471=0 Q460=2 Q491=+75 Q472=+2 Q473=+0 Q492=+0 Q494=-20 Q474=+0 Q463=1 Q467=+30 Q468=0 Q470=+0 Q475=1 Q476=1",
+    ),
+    (
+        "CYCL DEF 862",
+        "Q215=0 Q460=2 Q491=+75 Q492=+0 Q493=+50 Q494=-20 Q495=+5 Q501=1 Q502=0.5 Q500=1.5 Q496=+5 Q503=1 Q504=0.5 Q478=0.3 Q483=0.4 Q484=+0.2 Q505=0.2 Q463=1 Q510=0.8 Q511=100 Q462=0 Q211=3",
+    ),
+    (
+        "CYCL DEF 880",
+        "Q215=0 Q540=0 Q541=20 Q542=0 Q543=0.1 Q544=+0 Q545=+0 Q546=3 Q547=+0 Q550=1 Q533=0 Q530=2 Q253=750 Q260=+100 Q553=10 Q551=+0 Q552=-10 Q463=1 Q460=2 Q488=+0 Q478=0.3 Q483=0.4 Q505=0.2",
+    ),
 ];
 const OCM_DATA: (&str, &str) = (
     "CYCL DEF 271",
@@ -335,6 +347,19 @@ fn the_levels_of_the_ocm_data_move_with_z() {
             "{line} is not in\n{}",
             answer.text
         );
+    }
+}
+
+/// p. 547-567: 830 to 832 cut a thread, so a speed scaled for them is said on their block (5h-33).
+/// Before, Scale Spindle Speeds passed them without a word.
+#[test]
+fn a_speed_scaled_for_a_turned_thread_is_said() {
+    let klartext = Klartext::new();
+    let half = object(&[("percent", Json::Int(50))]);
+    for code in ["CYCL DEF 830", "CYCL DEF 831", "CYCL DEF 832"] {
+        let (program, next) = program((code, "Q471=0 Q460=2 Q472=+2"), &CALLS);
+        let answer = klartext.run("scale_speed", &half, &program, None);
+        assert!(blocks(&answer, next).contains(&FIRST), "{code}");
     }
 }
 

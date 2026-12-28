@@ -146,7 +146,8 @@ describe('built-in code databases', () => {
     expect(fanuc.db.codes.find((e) => e.code === 'G76')?.pitchFeed).toBeUndefined();
 
     const klartextPitch = heidenhain.db.codes.filter((e) => e.pitchFeed).map((e) => e.code);
-    expect(klartextPitch.sort()).toEqual(['CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 2', 'CYCL DEF 206', 'CYCL DEF 207', 'CYCL DEF 209']);
+    // 5h-33: 830 to 832 turn a thread (892905-18 p. 547-567).
+    expect(klartextPitch.sort()).toEqual(['CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 2', 'CYCL DEF 206', 'CYCL DEF 207', 'CYCL DEF 209', 'CYCL DEF 830', 'CYCL DEF 831', 'CYCL DEF 832']);
   });
 
   // Owner decision of 2026-09-27: the speed of a tap is not scaled. `tapping` is what
@@ -288,6 +289,11 @@ describe('built-in code databases', () => {
       'CYCL DEF 274': ['QS438'],
       'CYCL DEF 275': ['Q369', 'Q439'],
       'CYCL DEF 276': ['Q18', 'QS18', 'Q446', 'Q447', 'Q448'],
+      // 5h-33: the manual says what holds without them (892905-18 p. 473, 512, 524).
+      ...Object.fromEntries([810, 820, 840, 841, 850, 851].map((n) => [`CYCL DEF ${n}`, ['Q488']])),
+      ...Object.fromEntries([812, 814, 822, 824, 862, 872].map((n) => [`CYCL DEF ${n}`, ['Q500']])),
+      'CYCL DEF 842': ['Q488', 'Q500'],
+      'CYCL DEF 852': ['Q488', 'Q500'],
       // Control help: not in the iTNC 530 cycle manual of 2011, but in the TNC 640 one of 2019.
       'CYCL DEF 225': ['Q367', 'Q574'],
       'CYCL DEF 241': ['Q401', 'Q202', 'Q212', 'Q205'],
