@@ -135,6 +135,13 @@ const GOLDENS: { name: string; profileId: string; golden: Golden }[] = readdirSy
       })),
   );
 
+describe('a call of a cycle the code data does not describe (5c-42)', () => {
+  it.each(['CYCL DEF 272 OCM', 'CYCL DEF 880 HOB', 'SEL CYCLE "X.H"'])('%s: the call is a cycle, and no thread of the tap before it', (cycle) => {
+    const lines = ['CYCL DEF 207 TAP', 'L X+1 R0 FMAX M99', cycle, 'L X+2 R0 FMAX M99', 'L X+3 R0 FMAX M89', 'L X+4 R0 FMAX', 'CYCL CALL', 'L X+5 R0 FMAX'];
+    expect(kindsOf('heidenhain-klartext', lines)).toEqual([null, 'thread', null, 'cycle', 'cycle', 'cycle', 'cycle', 'rapid']);
+  });
+});
+
 describe('the motion goldens', () => {
   it('cover every built-in profile, the lathe in both G-code systems', () => {
     const covered = new Set(GOLDENS.map((g) => g.profileId));

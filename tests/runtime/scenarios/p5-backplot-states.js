@@ -4,17 +4,25 @@
 //   A. not drawn   what cannot be placed is listed by reason with its line; a real click on a row goes to that line
 //   B. refused     a program the backend does not read says why and draws nothing; the edit that removes the cause
 //                  draws it
-//   C. long        a program of more than 20,000 lines is drawn when shown, is marked out of date after an edit and is
+//   C. not NC      a JSON file has no plot, only the note; the program's plot comes back with its tab, and a program
+//                  opened from the JSON tab is drawn. (The panel once threw here; the run's own check for console errors
+//                  watches it.)
+//   D. comparing   while a comparison stands in the editor's place and shows the plotted program, a real click on the
+//                  plot and one on a Not drawn row put the comparison's cursor on the block
+//   E. long        a program of more than 20,000 lines is drawn when shown, is marked out of date after an edit and is
 //                  not recomputed by itself; Refresh computes it
-//   D. channels    a program with two channel sections shows one at a time, the one of the cursor first
-//
-// Not here: a file that is not an NC program (JSON) opened while the panel is on show. In the web view the panel then
-// throws (`bind:this` is null, not undefined, once the canvas is gone) and stays without a drawing; the section belongs
-// here once that is mended.
+//   F. channels    a program with two channel sections shows one at a time, the one of the cursor first
 
 import { scenario } from '../lib/index.js'
+import { openPath } from './m3-common.js'
+import { closeCompare, diffEditor, monacoRegistry, openCompare, paneLine, paneText, setMode } from './m11-common.js'
 import { LATHE as LATHE_PROFILE, channelMachines } from './m12-common.js'
 import {
+  LATHE as TURNING,
+  LATHE_MOVES,
+  MILL,
+  MILL_MOVES,
+  clickAt,
   clickRibbonButton,
   clickTool,
   context,
@@ -23,6 +31,7 @@ import {
   guard,
   inkTotal,
   latheView,
+  millView,
   newDoc,
   painted,
   painting,
@@ -95,6 +104,33 @@ const CHANNELS = {
   syncMarks: [],
 }
 
+/**
+ * Opens the Not drawn list and its groups by reason with real clicks.
+ * @param {import('../lib/api.js').Harness} h
+ */
+async function openNotDrawn(h) {
+  const list = /** @type {HTMLDetailsElement} */ (h.q('backplot-notdrawn'))
+  for (const details of [list, .../** @type {HTMLDetailsElement[]} */ ([...list.querySelectorAll(':scope > details')])]) {
+    if (details.open) continue
+    const summary = /** @type {HTMLElement} */ (details.querySelector(':scope > summary'))
+    summary.scrollIntoView({ block: 'nearest' })
+    await h.nativeClick(summary)
+    await h.idle()
+  }
+}
+
+/**
+ * A real click on the Not drawn row of a line.
+ * @param {import('../lib/api.js').Harness} h
+ * @param {number} line
+ */
+async function clickRow(h, line) {
+  const row = /** @type {HTMLElement | null} */ (h.q('backplot-notdrawn-row', { line }))
+  row?.scrollIntoView({ block: 'nearest' })
+  await h.idle()
+  await h.nativeClick(row)
+}
+
 scenario('p5-backplot-states', { timeout: 600 }, async (h) => {
   const ctx = context(h)
   await ready(h)
@@ -107,13 +143,7 @@ scenario('p5-backplot-states', { timeout: 600 }, async (h) => {
     await h.idle()
     const list = /** @type {HTMLDetailsElement} */ (h.q('backplot-notdrawn'))
     h.check('the panel has a Not drawn list, closed at first', !!list && !list.open, list?.dataset.count)
-    await h.nativeClick(/** @type {HTMLElement} */ (list.querySelector(':scope > summary')))
-    await h.idle()
-    for (const summary of list.querySelectorAll(':scope > details > summary')) {
-      summary.scrollIntoView({ block: 'nearest' })
-      await h.nativeClick(/** @type {HTMLElement} */ (summary))
-      await h.idle()
-    }
+    await openNotDrawn(h)
     const rows = h.qa('backplot-notdrawn-row').map((row) => `${row.dataset.line}:${row.dataset.reason}`)
     for (const [line, reason, what] of /** @type {const} */ ([
       [3, 'start-unknown', 'the first positioning, whose start is not known'],
@@ -128,10 +158,7 @@ scenario('p5-backplot-states', { timeout: 600 }, async (h) => {
 
     await goToLine(h, id, 1)
     for (const line of [8, 5]) {
-      const row = /** @type {HTMLElement | null} */ (h.q('backplot-notdrawn-row', { line }))
-      row?.scrollIntoView({ block: 'nearest' })
-      await h.idle()
-      await h.nativeClick(row)
+      await clickRow(h, line)
       h.check(`a click on the row of line ${line} goes to that line`, await waitLine(h, line), cursorLine(h))
     }
   })
@@ -158,8 +185,63 @@ scenario('p5-backplot-states', { timeout: 600 }, async (h) => {
     h.check('after the edit the program is drawn', plotStatus(h) === 'ready' && inkTotal(h) > 0 && toolButton(h, 'fit')?.disabled === false, { status: plotStatus(h), text: statusText(h) })
   })
 
-  // ============================================================ C. a long program
-  await guard(h, 'C. a program of over 20,000 lines', async () => {
+  // ============================================================ C. not an NC program
+  await guard(h, 'C. a file that is not an NC program', async () => {
+    const mill = await newDoc(h, MILL, 'fanuc-gcode')
+    h.check('the milling program is drawn first', await waitDrawn(h, MILL_MOVES), statusText(h))
+    const path = `${h.cfg.run}/notes.json`
+    await h.disk.write(path, '{ "a": 1 }\n')
+    const { id: json } = await openPath(h, path)
+    await h.waitFor(() => plotStatus(h) === 'not-nc', { timeout: 10000 })
+    await h.idle()
+    h.check('a JSON file has no plot, only the note', plotStatus(h) === 'not-nc' && h.q('backplot-status')?.dataset.status === 'empty' && statusText(h) === ctx.t('backplot.notNc'), { status: plotStatus(h), text: statusText(h) })
+    h.check('and no drawing and no buttons', h.q('backplot-canvas') === null && toolButton(h, 'fit') === null && toolButton(h, 'refresh') === null)
+    ctx.docs.activate(mill)
+    h.check('back on the program its plot is there again', await waitDrawn(h, MILL_MOVES), statusText(h))
+    await painting(h, () => inkTotal(h) > 200)
+    h.check('on a canvas that is painted again', inkTotal(h) > 200, inkTotal(h))
+
+    ctx.docs.activate(json)
+    await h.waitFor(() => plotStatus(h) === 'not-nc' && h.q('backplot-canvas') === null, { timeout: 10000 })
+    await h.idle()
+    await newDoc(h, TURNING, 'fanuc-lathe')
+    h.check('a program opened from the JSON tab is drawn', await waitDrawn(h, LATHE_MOVES), { status: plotStatus(h), text: statusText(h) })
+    await painting(h, () => inkTotal(h) > 200)
+    h.check('and painted', inkTotal(h) > 200, inkTotal(h))
+  })
+
+  // ============================================================ D. while comparing
+  await guard(h, 'D. clicks while a comparison is open', async () => {
+    const other = await newDoc(h, MILL.replace('M30', 'M2'), 'fanuc-gcode')
+    const id = await newDoc(h, MILL, 'fanuc-gcode')
+    h.check('the plotted program is drawn before the comparison', await waitDrawn(h, MILL_MOVES), statusText(h))
+    const reg = monacoRegistry(h)
+    await openCompare(h, reg, id, { kind: 'document', docId: other })
+    // Raw shows the programs as written, so a line of the pane is a line of the program.
+    await setMode(h, 'raw')
+    const shown = paneText(reg, 'modified')?.split(/\r?\n/).join('\n')
+    h.check("the comparison stands in the editor's place, shows the plotted program, and the plot stays", !h.q('editor-host') && shown === MILL && plotStatus(h) === 'ready', { editor: !!h.q('editor-host'), shown: shown === MILL, status: plotStatus(h) })
+
+    // Top fits the path to the panel as it is now.
+    await clickTool(h, 'view-top')
+    const v = millView(h, 'top')
+    // The middle of the side that line 6 programs: it starts where line 5 ends, so a click on it goes to line 5.
+    const side = v.at([60, 40, 0])
+    await painting(h, () => painted(h, side))
+    diffEditor(reg).getModifiedEditor().setPosition({ lineNumber: 1, column: 1 })
+    h.check("the comparison's cursor is on line 1 before the click", paneLine(reg, 'modified') === 1, paneLine(reg, 'modified'))
+    await clickAt(h, side)
+    h.check('a click on the plot goes to line 5 in the comparison', !!(await h.waitFor(() => paneLine(reg, 'modified') === 5, { timeout: 8000 })), paneLine(reg, 'modified'))
+
+    await openNotDrawn(h)
+    await clickRow(h, 3)
+    h.check('a click on the Not drawn row of line 3 goes to line 3 in the comparison', !!(await h.waitFor(() => paneLine(reg, 'modified') === 3, { timeout: 8000 })), paneLine(reg, 'modified'))
+    h.check('the comparison is still open', !!h.q('compare-view') && !h.q('editor-host'))
+    await closeCompare(h)
+  })
+
+  // ============================================================ E. a long program
+  await guard(h, 'E. a program of over 20,000 lines', async () => {
     const id = await newDoc(h, LONG, 'fanuc-gcode')
     h.check('a long program is drawn when it is shown', await waitDrawn(h, LONG_MOVES, 180000), statusText(h))
     h.check('it is up to date', toolButton(h, 'refresh')?.dataset.stale === '0')
@@ -179,8 +261,8 @@ scenario('p5-backplot-states', { timeout: 600 }, async (h) => {
     await h.idle()
   })
 
-  // ============================================================ D. channels
-  await guard(h, 'D. channels', async () => {
+  // ============================================================ F. channels
+  await guard(h, 'F. channels', async () => {
     const machines = channelMachines(h)
     await machines.add('backplot twin', CHANNELS, { profile: LATHE_PROFILE })
     await newDoc(h, TWIN, LATHE_PROFILE)

@@ -2538,16 +2538,21 @@ impl<'a> Run<'a> {
             .copied()
             .collect();
 
-        // A definition, known or not, replaces the one before it and ends a modal call.
+        // A definition, known or not, replaces the one before it. One that works where it is
+        // defined (`CYCL DEF 400`) leaves it, and so its call and `M89`.
         let defines: Vec<&'a Json> = cycles
             .iter()
             .filter(|(e, _)| sets_of(&self.interp.entries, e).text("cycle") == Some("define"))
             .map(|(e, _)| *e)
             .collect();
-        if !defines.is_empty() || block.generic_cycle.is_some() {
+        let replaces = !defines.is_empty() || self.interp.block_definition().is_some();
+        if replaces || block.generic_cycle.is_some() {
             let defined = self.new_group(GroupKind::Define, defines.last().copied(), number);
+            if !replaces {
+                return Some(defined);
+            }
             self.defined = Some(defined);
-            self.modal_call = false;
+            self.modal_call = self.interp.modal_call().is_some();
             let code = upper(&code_of(self.groups[defined].entry, ""));
             if let Some(served) = self.served.get(&code).copied() {
                 self.link(defined, served);
