@@ -39,7 +39,7 @@ Path and times come in one answer, for one version of the text. The times need a
 **The limits of the Backplot hold for all views.**
 
 - Everything with a time or a value is shown for one channel at a time, also where the plot itself draws all channels over each other. Times of channels are never added up.
-- Subprogram calls are not followed. A loop counts once.
+- Only the subprogram calls that Extents follows are followed (5c-22); the lines of such a program then come once per call. A loop counts once.
 - What is not drawn is listed with line and reason.
 - Drawn and timed are not the same. The contour blocks of a roughing cycle and the single passes of a lathe are drawn and not timed.
 - The path is as programmed: work offsets lie over each other, radius compensation is not applied, a turned rotary axis is not resolved.

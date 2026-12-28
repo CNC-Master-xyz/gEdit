@@ -184,6 +184,26 @@ describe('when it computes', () => {
     expect(get(service.state)).toMatchObject({ status: 'ready', version: versions.get('a') });
   });
 
+  it('counts the lines a program runs in calls: a short one that runs many is stale after an edit', async () => {
+    const plot = JSON.parse(DATA);
+    const n = AUTO_LINE_LIMIT + 1;
+    const triple = [0, 0, 0];
+    plot.pt = {
+      line: new Array(n).fill(1),
+      at: Array.from({ length: n }, () => triple).flat(),
+      vec: Array.from({ length: n }, () => triple).flat(),
+      vecSource: new Array(n).fill(0),
+    };
+    service.setVisible(true);
+    calls[0].resolve(JSON.stringify(plot));
+    await settle();
+    expect(get(service.state).status).toBe('ready');
+    edit('a');
+    vi.advanceTimersByTime(DEBOUNCE_MS * 3);
+    expect(calls).toHaveLength(1);
+    expect(get(service.state).status).toBe('stale');
+  });
+
   it('computes at once on a switch of the active program', async () => {
     service.setVisible(true);
     calls[0].resolve(DATA);
