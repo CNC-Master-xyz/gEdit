@@ -80,7 +80,7 @@ The owner asked on 2026-12-28 for the phase to be done as fast as possible, with
 
 | Lane | What it changes | Items |
 |---|---|---|
-| pos | Translate, Rotate, Mirror, Address Arithmetic and the ways to a block | 5a-04 to 5a-58; 5c-13; 5d-02, 5d-12, 5d-15, 5d-25, 5d-26 |
+| pos | Translate, Rotate, Mirror, Address Arithmetic and the ways to a block | 5a-04 to 5a-62; 5c-13; 5d-02, 5d-12, 5d-15, 5d-25, 5d-26 |
 | feeds | The two scale commands, the taps and threads, the Tool List, the feed and speed in force, the inspector | 5b-01 to 5b-23; 5d-08, 5d-10, 5d-23, 5d-34, 5d-35, 5d-37, 5d-41, 5d-47, 5d-51, 5d-57 |
 | cycles | Expand Drilling Cycles, Extents, Statistics and Time, Edit Cycle, the Backplot | 5c-01, 5c-02, 5c-04, 5c-14 to 5c-18, 5c-22 to 5c-26; 5d-03, 5d-04, 5d-05, 5d-07, 5d-13, 5d-17, 5d-18, 5d-19, 5d-21, 5d-27, 5d-28 |
 | checks | Check Program, Check Wait Codes, Renumber, the Fanuc data lines, the program map | 5c-03, 5c-05 to 5c-12, 5c-19 to 5c-21; 5d-06, 5d-20, 5d-29, 5d-30, 5d-32, 5d-36, 5d-44, 5d-45, 5d-48, 5d-50, 5d-53 |
@@ -195,6 +195,10 @@ From the last check of that work (2026-12-28). All four are changed without a wo
 - [ ] 5a-56 **A zero point set from the place of the tool, behind the selection** (`[X30.]` / `G92 X10. Y5.` / `X50. Y7.`; `G50 X Z` on a lathe): the tool stands at another place, so the zero point and every block behind it move along, also a block with all its words. Nothing says so. In a loop the selection itself is then wrong.
 - [ ] 5a-57 **Translate, a first move without the shifted axis, where no line above writes the axis but the program comes from somewhere** (`G90` / `M98 P900` / `[G0 X9.` / `Z2.]`, in Z): it is changed without a word. With any `Z` above the call it is refused.
 - [ ] 5a-58 **Rotate and Mirror, a feed move down that another way hides** (`Z50.` / `IF[#1EQ1]GOTO10` / `G1 Z-10.` / `N10 G0 X9. Y40.` / `[G1 Z-5.` / `X9.]`: with the jump it is a plunge from Z50): the same behind a loop that may not run, behind a `/` block with the depth, and with `/G0` above the selection. 5a-45 names rapid moves only.
+- [ ] 5a-59 **Mirror, a tool taken for standing at home although it has moved since:** `SUPA G0 X0 Y0` / `SUB1` / `[G0 Y20` / `X3]` on a Sinumerik, with `PROC SUB1` / `G0 X70 Y80` / `M17` in the file: nothing is refused and nothing warned. The same behind a call by name (`L10`, `ISOCALL`, a measuring cycle), `REPEAT`, `G0 RP= AP=`, `POS[X]=20`, in Klartext behind cycle 12 or `LP` without `CC`, and on a Fanuc with the call in the block of the return (`G28 X0. Y0. M98 P100`). Found 2026-12-28 by the check of 5a-34, as the items to 5a-62.
+- [ ] 5a-60 **Mirror, the refusal of 5a-34 where it is not needed or hides a better reason:** a subprogram or a label reached with the tool on the mirror line (`G0 X0. Y0.` / `M98 P2`, in `O2` `[G0 Y20.` / `X3.]`), Okuma `G30 P1`, a word that moves nothing above the selection (`G52 X0. Y0.`, `G10 L2 P1 X-300.`), a shift behind a return. And a block that has a reason already (a selection that ends inside a cycle, `plane`) shows `position-unknown` instead.
+- [ ] 5a-61 **Mirror over a whole file, a program whose first move leaves out the mirrored axis** (`O2` / `G90 G17 G0 Y20.` / `X3.` / `M99`): no `start-unwritten`, where the same lines as a selection get it. Rotate refuses both.
+- [ ] 5a-62 **Mirror and Rotate, a position taken for known although the tool has moved:** Sinumerik `G0 RP=50 AP=30` without a pole line, `G74 X1=0`, `G75 FP=1 X1=0`, `POS[X]=20`, and `REPEAT AA BB` (the tool stands where the repeated part ends); Klartext `CYCL CALL PAT` behind `PATTERN DEF CIRC1` (the centre of the circle is taken for the last hole), cycle 12 with `CYCL CALL` or `M99`, and `FL X+10` / `FC DR+ R10`. A first word that is added or mirrored from there is wrong, without a word.
 
 Left by the same work, not faults in a program:
 
