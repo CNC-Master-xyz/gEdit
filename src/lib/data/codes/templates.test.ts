@@ -279,6 +279,7 @@ describe('two-block cycles (AD-39)', () => {
   const TWO_BLOCKS: Record<string, string[]> = {
     'fanuc-lathe': ['G71', 'G72', 'G73', 'G74', 'G75', 'G76'],
     'mazak-t': ['G71', 'G72', 'G73', 'G74', 'G75', 'G76'],
+    mazak: ['G271', 'G272', 'G273', 'G274', 'G275', 'G276'],
   };
 
   it.each(Object.keys(FILES))('%s: blocks: 2 stands exactly on the cycles written in two blocks', (db) => {

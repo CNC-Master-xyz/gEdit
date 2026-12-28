@@ -61,6 +61,8 @@ const NOT_A_FEED: Record<string, string> = {
   'mazak-t G130 F': 'a value of the macro',
   // D7.7: the tap forms of series T: pitch times speed or the pitch (`pitchFeed`), never scaled.
   ...Object.fromEntries(['G84', 'G84.2', 'G88', 'G88.2'].map((code) => [`mazak-t ${code} F`, 'the feed of a tap'])),
+  // 5d-28: the same taps on series M.
+  ...Object.fromEntries(['G284', 'G284.2', 'G288', 'G288.2'].map((code) => [`mazak ${code} F`, 'the feed of a tap'])),
   // D7.3, Brother: the R point is where the feed starts (on G87 the level below the workpiece), J
   // where it starts again in the second wall: positions.
   ...Object.fromEntries(
@@ -126,7 +128,8 @@ describe('the feed marker (T210)', () => {
       // Control help round: the F of G178, G179 and G298, the driven-tool tapping cycles.
       // D7.2: the Haas and Mazak cycle feeds, in their own files.
       haas: 28,
-      mazak: 21,
+      // 5d-28: 11 of the turning cycles of series M.
+      mazak: 32,
       // D7.7: the turning and drilling cycles and the skip moves of series T.
       'mazak-t': 12,
       // D7.3: the Brother cycle, move and measuring feeds, with the second feeds E and L of the cycles.

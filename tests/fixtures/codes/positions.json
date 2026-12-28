@@ -9,6 +9,8 @@
   ],
   "databases": {
     "fanuc": [
+      { "code": "G2", "params": [["R", null], ["L", "none"], ["Q", "none"], [",C", null], [",R", null]] },
+      { "code": "G3", "params": [["R", null], ["L", "none"], ["Q", "none"], [",C", null], [",R", null]] },
       { "code": "G4.1", "params": [["P", "none"], ["I", "none"]] },
       { "code": "G26", "params": [["P", "none"], ["Q", "none"], ["R", "none"], ["I", "none"]] },
       { "code": "G73", "params": [["X", null], ["Y", null], ["Z", null], ["R", "tool-axis"], ["Q", "none"], ["F", "none"], ["K", "none"]] },
@@ -159,6 +161,7 @@
       { "code": "G48", "params": [["D", "other"]] },
       { "code": "G61.1", "params": [["R", "none"], ["P", null]] },
       { "code": "G61.2", "params": [["R", "none"], ["P", null]] },
+      { "code": "G96", "params": [["P", "none"], ["R", "none"]] },
       { "code": "G71.1", "params": [["X", null], ["Y", null], ["R", "tool-axis"], ["Z", null], ["Q", "none"], ["P", "none"], ["D", "none"], ["F", "none"], ["L", "none"]] },
       { "code": "G72.1", "params": [["X", null], ["Y", null], ["R", "tool-axis"], ["Z", null], ["Q", "none"], ["P", "none"], ["D", "none"], ["F", "none"], ["L", "none"]] },
       { "code": "G73", "params": [["X", null], ["Y", null], ["R", "tool-axis"], ["Z", null], ["Q", "none"], ["P", "none"], ["F", "none"], ["D", "none"], ["K", "none"], ["I", "none"], ["J", "none"], ["L", "none"]] },
@@ -181,6 +184,17 @@
       { "code": "G87", "params": [["X", null], ["Y", null], ["R", "tool-axis"], ["Z", null], ["P", "none"], ["Q", "none"], ["F", "none"], ["D", "none"], ["J", "none"], ["L", "none"]] },
       { "code": "G88", "params": [["X", null], ["Y", null], ["R", "tool-axis"], ["Z", null], ["P", "none"], ["F", "none"], ["L", "none"]] },
       { "code": "G89", "params": [["X", null], ["Y", null], ["R", "tool-axis"], ["Z", null], ["P", "none"], ["F", "none"], ["L", "none"]] },
+      { "code": "G283", "params": [["Z", "other"], ["X", "other"], ["C", "other"], ["R", "other"], ["Q", "none"], ["P", "none"], ["F", "none"], ["K", "none"], ["L", "none"], ["M", "none"]] },
+      { "code": "G284", "params": [["Z", "other"], ["X", "other"], ["C", "other"], ["R", "other"], ["P", "none"], ["F", "none"], ["K", "none"], ["L", "none"], ["M", "none"]] },
+      { "code": "G284.2", "params": [["Z", "other"], ["X", "other"], ["C", "other"], ["R", "other"], ["Q", "none"], ["I", "none"], ["P", "none"], ["F", "none"], ["D", "none"], ["K", "none"], ["L", "none"], ["M", "none"]] },
+      { "code": "G285", "params": [["Z", "other"], ["X", "other"], ["C", "other"], ["R", "other"], ["P", "none"], ["F", "none"], ["K", "none"], ["L", "none"], ["M", "none"]] },
+      { "code": "G287", "params": [["X", "other"], ["Z", "other"], ["C", "other"], ["R", "other"], ["Q", "none"], ["P", "none"], ["F", "none"], ["K", "none"], ["L", "none"], ["M", "none"]] },
+      { "code": "G288", "params": [["X", "other"], ["Z", "other"], ["C", "other"], ["R", "other"], ["P", "none"], ["F", "none"], ["K", "none"], ["L", "none"], ["M", "none"]] },
+      { "code": "G288.2", "params": [["X", "other"], ["Z", "other"], ["C", "other"], ["R", "other"], ["Q", "none"], ["I", "none"], ["P", "none"], ["F", "none"], ["K", "none"], ["L", "none"], ["M", "none"]] },
+      { "code": "G289", "params": [["X", "other"], ["Z", "other"], ["C", "other"], ["R", "other"], ["P", "none"], ["F", "none"], ["K", "none"], ["L", "none"], ["M", "none"]] },
+      { "code": "G290", "params": [["X", "other"], ["Z", "other"], ["R", "other"], ["I", "other"], ["F", "none"]] },
+      { "code": "G292", "params": [["X", "other"], ["Z", "other"], ["R", "other"], ["I", "other"], ["F", "none"], ["E", "none"]] },
+      { "code": "G294", "params": [["X", "other"], ["Z", "other"], ["R", "other"], ["K", "other"], ["F", "none"]] },
       { "code": "M98", "params": [["P", null], ["H", null], ["L", null], ["I", "other"], ["J", "other"], ["K", "other"]] }
     ],
     "mazak-t": [

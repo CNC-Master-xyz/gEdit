@@ -1187,7 +1187,7 @@ replaced by a typical one. Fill the machine's Motion data in once and the form i
 line, in the table and as a finding. The kinds: a cycle the control works out the passes of
 (the Fanuc lathe `G71` to `G73` and their contour blocks, a multi-pass thread cycle), a
 thread, a Klartext free contour (FK), a cycle called on a pattern, an Okuma LAP block,
-a feed per tooth, on Mazak series T a dwell under `G99` (it counts spindle turns) and a feed per
+a feed per tooth, on a Mazak a dwell under feed per turn, `G95` or on series T `G99` (it counts spindle turns), and a feed per
 revolution when it is not sure whose speed is in force, a subprogram call, a jump or a loop (each block counts once and is not
 followed; the same detector as the expansion's, so it also covers `CALL LBL`, `CALL PGM`,
 `PCALL`, `EXTCALL`), a move of a rotary axis without its rate, a cycle gEdit has no description of or

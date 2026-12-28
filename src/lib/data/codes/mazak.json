@@ -266,6 +266,13 @@
       "code": "G4",
       "group": "nonmodal",
       "axisWords": "data",
+      "dwell": {
+        "seconds": [
+          "X"
+        ],
+        "increments": "P",
+        "turnsUnderFeedPerRev": true
+      },
       "review": "pending",
       "label": "Dwell",
       "description": "Holds the tool where it is before the next block runs. It applies to this block only. X is in seconds, P in thousandths of a second and written without a decimal point (P with a point stops with an alarm). Under feed per turn (G95) both count spindle turns instead of seconds, unless a parameter fixes them to time.",
@@ -1533,6 +1540,38 @@
           "label": "Which spindle: 3 the milling spindle, 1 the turning spindle",
           "min": 0,
           "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G96",
+      "group": "spindlemode",
+      "modal": true,
+      "sets": {
+        "speedUnit": "surface"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Constant surface speed",
+      "description": "S is read as a surface speed in metres per minute, or feet per minute in the inch system. Clamp the top speed with G92 S beforehand. It is for turning and never applies to the milling spindle.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Which axis: 1 the first, 2 the second; X when left out",
+          "min": 1,
+          "unit": "count",
+          "max": 2,
+          "position": "none"
+        },
+        {
+          "address": "R",
+          "label": "Which turning spindle, 1 or 2; 1 when left out",
+          "min": 1,
+          "unit": "count",
+          "max": 2,
+          "position": "none"
         }
       ]
     },
@@ -3303,6 +3342,1193 @@
           "unit": "count",
           "position": "none",
           "expandRole": "repeat"
+        }
+      ]
+    },
+    {
+      "code": "G270",
+      "group": "cycle",
+      "axisWords": "data",
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: finishing pass along the contour",
+      "description": "Runs the finishing pass along the contour blocks from P to Q with the feed and speed written there. With A the contour stands in another program. G70 on a control with G code series T.",
+      "params": [
+        {
+          "address": "A",
+          "label": "Number of the program that holds the contour; left out when it stands in this program",
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "P",
+          "label": "Block number of the first contour block",
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "Q",
+          "label": "Block number of the last contour block",
+          "min": 0,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G271",
+      "group": "cycle",
+      "blocks": 2,
+      "axisWords": "data",
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: roughing cycle along Z",
+      "description": "Roughs a contour in passes along Z and leaves a finishing allowance for G270. Written in two blocks; the first one stays in force until it is written again. G71 on a control with G code series T.",
+      "params": [
+        {
+          "address": "U",
+          "label": "Depth of cut per pass, a radius value without sign",
+          "block": 1,
+          "min": 0
+        },
+        {
+          "address": "R",
+          "label": "Retract after each pass",
+          "block": 1
+        },
+        {
+          "address": "P",
+          "label": "Block number of the first contour block",
+          "min": 0,
+          "unit": "count",
+          "block": 2
+        },
+        {
+          "address": "Q",
+          "label": "Block number of the last contour block",
+          "min": 0,
+          "unit": "count",
+          "block": 2
+        },
+        {
+          "address": "A",
+          "label": "Number of the program that holds the contour; left out when it stands in this program",
+          "min": 0,
+          "unit": "count",
+          "block": 2
+        },
+        {
+          "address": "U",
+          "label": "Finishing allowance on X; its sign gives the side",
+          "block": 2
+        },
+        {
+          "address": "W",
+          "label": "Finishing allowance on Z; its sign gives the side",
+          "block": 2
+        },
+        {
+          "address": "F",
+          "label": "Roughing feed (a feed inside the contour blocks is not used)",
+          "min": 0,
+          "unit": "feed",
+          "block": 2
+        },
+        {
+          "address": "S",
+          "label": "Spindle speed",
+          "block": 2
+        },
+        {
+          "address": "T",
+          "label": "Tool",
+          "block": 2
+        }
+      ]
+    },
+    {
+      "code": "G272",
+      "group": "cycle",
+      "blocks": 2,
+      "axisWords": "data",
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: roughing cycle along X",
+      "description": "Roughs a contour in facing passes along X and leaves a finishing allowance for G270. Written in two blocks; the first one stays in force until it is written again. G72 on a control with G code series T.",
+      "params": [
+        {
+          "address": "W",
+          "label": "Depth of cut per pass, without sign",
+          "block": 1,
+          "min": 0
+        },
+        {
+          "address": "R",
+          "label": "Retract after each pass",
+          "block": 1
+        },
+        {
+          "address": "P",
+          "label": "Block number of the first contour block",
+          "min": 0,
+          "unit": "count",
+          "block": 2
+        },
+        {
+          "address": "Q",
+          "label": "Block number of the last contour block",
+          "min": 0,
+          "unit": "count",
+          "block": 2
+        },
+        {
+          "address": "A",
+          "label": "Number of the program that holds the contour; left out when it stands in this program",
+          "min": 0,
+          "unit": "count",
+          "block": 2
+        },
+        {
+          "address": "U",
+          "label": "Finishing allowance on X; its sign gives the side",
+          "block": 2
+        },
+        {
+          "address": "W",
+          "label": "Finishing allowance on Z; its sign gives the side",
+          "block": 2
+        },
+        {
+          "address": "F",
+          "label": "Roughing feed (a feed inside the contour blocks is not used)",
+          "min": 0,
+          "unit": "feed",
+          "block": 2
+        },
+        {
+          "address": "S",
+          "label": "Spindle speed",
+          "block": 2
+        },
+        {
+          "address": "T",
+          "label": "Tool",
+          "block": 2
+        }
+      ]
+    },
+    {
+      "code": "G273",
+      "group": "cycle",
+      "blocks": 2,
+      "axisWords": "data",
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: roughing parallel to the contour",
+      "description": "Cuts along the whole contour in every pass and moves the passes step by step towards the finished shape, for a blank that already has roughly the shape of the part. Written in two blocks; the first one stays in force until it is written again. G73 on a control with G code series T.",
+      "params": [
+        {
+          "address": "U",
+          "label": "How far the first pass stands off on X, a radius value with sign",
+          "block": 1
+        },
+        {
+          "address": "W",
+          "label": "How far the first pass stands off on Z, with sign",
+          "block": 1
+        },
+        {
+          "address": "R",
+          "label": "Number of passes",
+          "min": 0,
+          "unit": "count",
+          "block": 1
+        },
+        {
+          "address": "P",
+          "label": "Block number of the first contour block",
+          "min": 0,
+          "unit": "count",
+          "block": 2
+        },
+        {
+          "address": "Q",
+          "label": "Block number of the last contour block",
+          "min": 0,
+          "unit": "count",
+          "block": 2
+        },
+        {
+          "address": "U",
+          "label": "Finishing allowance on X; its sign gives the side",
+          "block": 2
+        },
+        {
+          "address": "W",
+          "label": "Finishing allowance on Z; its sign gives the side",
+          "block": 2
+        },
+        {
+          "address": "F",
+          "label": "Roughing feed (a feed inside the contour blocks is not used)",
+          "min": 0,
+          "unit": "feed",
+          "block": 2
+        },
+        {
+          "address": "S",
+          "label": "Spindle speed",
+          "block": 2
+        },
+        {
+          "address": "T",
+          "label": "Tool",
+          "block": 2
+        }
+      ]
+    },
+    {
+      "code": "G274",
+      "group": "cycle",
+      "blocks": 2,
+      "axisWords": "data",
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: pecking or grooving along Z",
+      "description": "Drills or grooves into the face in pecks along Z. The first block gives the way back after each peck, the second the end point, the steps and the feed. It is no tapping cycle. G74 on a control with G code series T.",
+      "params": [
+        {
+          "address": "R",
+          "label": "Way back after each peck",
+          "block": 1
+        },
+        {
+          "address": "X",
+          "label": "End point on X",
+          "block": 2
+        },
+        {
+          "address": "Z",
+          "label": "End point on Z",
+          "block": 2
+        },
+        {
+          "address": "P",
+          "label": "Step on X between the grooves, without sign",
+          "min": 0,
+          "unit": "length",
+          "block": 2
+        },
+        {
+          "address": "Q",
+          "label": "Depth of each peck along Z, without sign",
+          "min": 0,
+          "unit": "length",
+          "block": 2
+        },
+        {
+          "address": "R",
+          "label": "Way off the wall at the bottom; without X and P with the sign of the direction",
+          "block": 2
+        },
+        {
+          "address": "F",
+          "label": "Feed",
+          "min": 0,
+          "unit": "feed",
+          "block": 2
+        },
+        {
+          "address": "S",
+          "label": "Spindle speed",
+          "block": 2
+        },
+        {
+          "address": "T",
+          "label": "Tool",
+          "block": 2
+        }
+      ]
+    },
+    {
+      "code": "G275",
+      "group": "cycle",
+      "blocks": 2,
+      "axisWords": "data",
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: pecking or grooving along X",
+      "description": "Grooves or parts off in pecks along X and steps along Z for a wide groove. The first block gives the way back after each peck, the second the end point, the steps and the feed. G75 on a control with G code series T.",
+      "params": [
+        {
+          "address": "R",
+          "label": "Way back after each peck",
+          "block": 1
+        },
+        {
+          "address": "X",
+          "label": "End point on X",
+          "block": 2
+        },
+        {
+          "address": "Z",
+          "label": "End point on Z",
+          "block": 2
+        },
+        {
+          "address": "P",
+          "label": "Depth of each peck on X, without sign",
+          "min": 0,
+          "unit": "length",
+          "block": 2
+        },
+        {
+          "address": "Q",
+          "label": "Step along Z between the grooves, without sign",
+          "min": 0,
+          "unit": "length",
+          "block": 2
+        },
+        {
+          "address": "R",
+          "label": "Way off the wall at the bottom; without Z and Q with the sign of the direction",
+          "block": 2
+        },
+        {
+          "address": "F",
+          "label": "Feed",
+          "min": 0,
+          "unit": "feed",
+          "block": 2
+        },
+        {
+          "address": "S",
+          "label": "Spindle speed",
+          "block": 2
+        },
+        {
+          "address": "T",
+          "label": "Tool",
+          "block": 2
+        }
+      ]
+    },
+    {
+      "code": "G276",
+      "group": "cycle",
+      "blocks": 2,
+      "axisWords": "data",
+      "pitchFeed": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: multi-pass threading cycle",
+      "description": "Cuts a thread in several passes, taking less material each time. The first block may be left out: it packs the finishing passes, the run-out and the insert angle into P and gives the finishing allowance R. F is the thread lead, not a feed rate, so gEdit does not scale it. G76 on a control with G code series T.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Six digits packed: finishing passes (01-99), run-out in tenths of the lead (00-99), insert angle (80, 60, 55, 30, 29 or 00)",
+          "min": 0,
+          "unit": "count",
+          "block": 1
+        },
+        {
+          "address": "R",
+          "label": "Finishing allowance",
+          "block": 1
+        },
+        {
+          "address": "X",
+          "label": "End point of the thread on X",
+          "block": 2
+        },
+        {
+          "address": "Z",
+          "label": "End point of the thread on Z",
+          "block": 2
+        },
+        {
+          "address": "R",
+          "label": "Taper: the difference in radius between the start and the end; 0 for a straight thread",
+          "block": 2
+        },
+        {
+          "address": "P",
+          "label": "Thread height, a radius value",
+          "min": 0,
+          "unit": "length",
+          "block": 2
+        },
+        {
+          "address": "Q",
+          "label": "Depth of the first cut, a radius value",
+          "min": 0,
+          "unit": "length",
+          "block": 2
+        },
+        {
+          "address": "F",
+          "label": "Thread lead per turn of the spindle",
+          "min": 0,
+          "unit": "feedPerRev",
+          "block": 2
+        },
+        {
+          "address": "S",
+          "label": "Spindle speed",
+          "block": 2
+        },
+        {
+          "address": "T",
+          "label": "Tool",
+          "block": 2
+        }
+      ]
+    },
+    {
+      "code": "G283",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: drilling cycle on the face",
+      "description": "Drills along Z into the face of the part. With Q it pecks. An M210 in the block clamps the C axis for every hole. G98 goes back to the start level, G99 to the R point. It stays active until G80, G0, G1, G2 or G3. G83 on a control with G code series T.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "position": "other"
+        },
+        {
+          "address": "X",
+          "label": "Hole position X",
+          "position": "other"
+        },
+        {
+          "address": "C",
+          "label": "Angle of the hole",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Distance from the start level to the R point; the sign is ignored",
+          "position": "other"
+        },
+        {
+          "address": "Q",
+          "label": "Peck depth, a radius value; write it again in every block that pecks",
+          "min": 0,
+          "unit": "increment",
+          "position": "none"
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom, read like the P of G4",
+          "min": 0,
+          "unit": "count",
+          "decimals": true,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Drilling feed",
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats, on the Matrix control",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "M",
+          "label": "M code of the C axis clamp",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G284",
+      "group": "cycle",
+      "modal": true,
+      "pitchFeed": true,
+      "tapping": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: tapping cycle on the face",
+      "description": "Taps along Z into the face of the part: the spindle turns round at the bottom. The feed has to be the pitch times the speed, so gEdit scales neither the feed nor the speed. An M210 in the block clamps the C axis for every hole. G98 goes back to the start level, G99 to the R point. It stays active until G80, G0, G1, G2 or G3. G84 on a control with G code series T.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "position": "other"
+        },
+        {
+          "address": "X",
+          "label": "Hole position X",
+          "position": "other"
+        },
+        {
+          "address": "C",
+          "label": "Angle of the hole",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Distance from the start level to the R point; the sign is ignored",
+          "position": "other"
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom, read like the P of G4",
+          "min": 0,
+          "unit": "count",
+          "decimals": true,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Feed: pitch times speed under G94, the pitch under G95",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats, on the Matrix control",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "M",
+          "label": "Direction of the spindle that taps (M3, M4), and the M code of the C axis clamp",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G284.2",
+      "group": "cycle",
+      "modal": true,
+      "pitchFeed": true,
+      "tapping": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: synchronous tapping cycle on the face",
+      "description": "Taps along Z into the face of the part with the feed tied to the spindle. Under G95 F is the pitch; otherwise the pitch is F divided by S. gEdit scales neither the feed nor the speed. An M210 in the block clamps the C axis for every hole. G98 goes back to the start level, G99 to the R point. It stays active until G80, G0, G1, G2 or G3. G84.2 on a control with G code series T.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "position": "other"
+        },
+        {
+          "address": "X",
+          "label": "Hole position X",
+          "position": "other"
+        },
+        {
+          "address": "C",
+          "label": "Angle of the hole",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Distance from the start level to the R point; the sign is ignored",
+          "position": "other"
+        },
+        {
+          "address": "Q",
+          "label": "Depth of each peck for a deep thread; 0 or left out taps in one go",
+          "min": 0,
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "With Q: 1 comes back a little after each peck, 0 comes back to the R point; a parameter decides when it is left out",
+          "min": 0,
+          "max": 1,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom, read like the P of G4",
+          "min": 0,
+          "unit": "count",
+          "decimals": true,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Feed: pitch times speed under G94, the pitch under G95",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Spindle that taps: 0 or left out the milling spindle, 1 or 2 a turning spindle",
+          "min": 0,
+          "max": 2,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats, on the Matrix control",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "M",
+          "label": "Direction of the spindle that taps (M3, M4), and the M code of the C axis clamp",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G285",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: boring cycle on the face",
+      "description": "Feeds along Z into the face of the part and back out again at twice the feed. An M210 in the block clamps the C axis for every hole. G98 goes back to the start level, G99 to the R point. It stays active until G80, G0, G1, G2 or G3. G85 on a control with G code series T.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "position": "other"
+        },
+        {
+          "address": "X",
+          "label": "Hole position X",
+          "position": "other"
+        },
+        {
+          "address": "C",
+          "label": "Angle of the hole",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Distance from the start level to the R point; the sign is ignored",
+          "position": "other"
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom, read like the P of G4",
+          "min": 0,
+          "unit": "count",
+          "decimals": true,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Boring feed",
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats, on the Matrix control",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "M",
+          "label": "M code of the C axis clamp",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G287",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: drilling cycle on the diameter",
+      "description": "Drills along X into the diameter of the part. With Q it pecks. An M210 in the block clamps the C axis for every hole. G98 goes back to the start level, G99 to the R point. It stays active until G80, G0, G1, G2 or G3. G87 on a control with G code series T.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole bottom",
+          "position": "other"
+        },
+        {
+          "address": "Z",
+          "label": "Hole position Z",
+          "position": "other"
+        },
+        {
+          "address": "C",
+          "label": "Angle of the hole",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Distance from the start level to the R point; the sign is ignored",
+          "position": "other"
+        },
+        {
+          "address": "Q",
+          "label": "Peck depth, a radius value; write it again in every block that pecks",
+          "min": 0,
+          "unit": "increment",
+          "position": "none"
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom, read like the P of G4",
+          "min": 0,
+          "unit": "count",
+          "decimals": true,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Drilling feed",
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats, on the Matrix control",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "M",
+          "label": "M code of the C axis clamp",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G288",
+      "group": "cycle",
+      "modal": true,
+      "pitchFeed": true,
+      "tapping": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: tapping cycle on the diameter",
+      "description": "Taps along X into the diameter of the part: the spindle turns round at the bottom. The feed has to be the pitch times the speed, so gEdit scales neither the feed nor the speed. An M210 in the block clamps the C axis for every hole. G98 goes back to the start level, G99 to the R point. It stays active until G80, G0, G1, G2 or G3. G88 on a control with G code series T.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole bottom",
+          "position": "other"
+        },
+        {
+          "address": "Z",
+          "label": "Hole position Z",
+          "position": "other"
+        },
+        {
+          "address": "C",
+          "label": "Angle of the hole",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Distance from the start level to the R point; the sign is ignored",
+          "position": "other"
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom, read like the P of G4",
+          "min": 0,
+          "unit": "count",
+          "decimals": true,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Feed: pitch times speed under G94, the pitch under G95",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats, on the Matrix control",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "M",
+          "label": "Direction of the spindle that taps (M3, M4), and the M code of the C axis clamp",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G288.2",
+      "group": "cycle",
+      "modal": true,
+      "pitchFeed": true,
+      "tapping": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: synchronous tapping cycle on the diameter",
+      "description": "Taps along X into the diameter of the part with the feed tied to the spindle. Under G95 F is the pitch; otherwise the pitch is F divided by S. gEdit scales neither the feed nor the speed. An M210 in the block clamps the C axis for every hole. G98 goes back to the start level, G99 to the R point. It stays active until G80, G0, G1, G2 or G3. G88.2 on a control with G code series T.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole bottom",
+          "position": "other"
+        },
+        {
+          "address": "Z",
+          "label": "Hole position Z",
+          "position": "other"
+        },
+        {
+          "address": "C",
+          "label": "Angle of the hole",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Distance from the start level to the R point; the sign is ignored",
+          "position": "other"
+        },
+        {
+          "address": "Q",
+          "label": "Depth of each peck for a deep thread; 0 or left out taps in one go",
+          "min": 0,
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "With Q: 1 comes back a little after each peck, 0 comes back to the R point; a parameter decides when it is left out",
+          "min": 0,
+          "max": 1,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom, read like the P of G4",
+          "min": 0,
+          "unit": "count",
+          "decimals": true,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Feed: pitch times speed under G94, the pitch under G95",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats, on the Matrix control",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "M",
+          "label": "Direction of the spindle that taps (M3, M4), and the M code of the C axis clamp",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G289",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: boring cycle on the diameter",
+      "description": "Feeds along X into the diameter of the part and back out again at twice the feed. An M210 in the block clamps the C axis for every hole. G98 goes back to the start level, G99 to the R point. It stays active until G80, G0, G1, G2 or G3. G89 on a control with G code series T.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole bottom",
+          "position": "other"
+        },
+        {
+          "address": "Z",
+          "label": "Hole position Z",
+          "position": "other"
+        },
+        {
+          "address": "C",
+          "label": "Angle of the hole",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Distance from the start level to the R point; the sign is ignored",
+          "position": "other"
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom, read like the P of G4",
+          "min": 0,
+          "unit": "count",
+          "decimals": true,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Boring feed",
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats, on the Matrix control",
+          "min": 0,
+          "max": 9999,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "M",
+          "label": "M code of the C axis clamp",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G290",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning pass as a cycle",
+      "description": "Cuts one outside or inside turning pass along Z, straight or tapered, and returns to the start point. It stays in force for the next blocks until a motion code such as G0 or G1. G90 on a control with G code series T.",
+      "params": [
+        {
+          "address": "X",
+          "label": "End of the pass on X",
+          "position": "other"
+        },
+        {
+          "address": "Z",
+          "label": "End of the pass along Z",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Taper: the difference in radius between the start and the end of the pass, with sign",
+          "position": "other"
+        },
+        {
+          "address": "I",
+          "label": "Taper, as the Matrix manual writes it",
+          "position": "other"
+        },
+        {
+          "address": "F",
+          "label": "Feed",
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G292",
+      "group": "cycle",
+      "modal": true,
+      "pitchFeed": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: threading pass as a cycle",
+      "description": "Cuts one threading pass, straight or tapered, and returns to the start point. It stays in force for the next blocks until a motion code such as G0 or G1. F or E is the thread lead, not a feed rate. G92 on a control with G code series T.",
+      "params": [
+        {
+          "address": "X",
+          "label": "End of the pass on X",
+          "position": "other"
+        },
+        {
+          "address": "Z",
+          "label": "End of the pass along Z",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Taper: the difference in radius between the start and the end of the pass, with sign",
+          "position": "other"
+        },
+        {
+          "address": "I",
+          "label": "Taper, as the Matrix manual writes it",
+          "position": "other"
+        },
+        {
+          "address": "F",
+          "label": "Thread lead per turn of the spindle",
+          "min": 0,
+          "unit": "feedPerRev",
+          "position": "none"
+        },
+        {
+          "address": "E",
+          "label": "Exact thread lead, or threads per inch by a parameter",
+          "min": 0,
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G294",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "review": "pending",
+      "label": "Turning: facing pass as a cycle",
+      "description": "Cuts one facing pass along X, straight or tapered, and returns to the start point. It stays in force for the next blocks until a motion code such as G0 or G1. G94 on a control with G code series T.",
+      "params": [
+        {
+          "address": "X",
+          "label": "End of the pass on X",
+          "position": "other"
+        },
+        {
+          "address": "Z",
+          "label": "End of the pass along Z",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Taper: the difference along Z between the start and the end of the pass, with sign",
+          "position": "other"
+        },
+        {
+          "address": "K",
+          "label": "Taper, as the Matrix manual writes it",
+          "position": "other"
+        },
+        {
+          "address": "F",
+          "label": "Feed",
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
         }
       ]
     },

@@ -1111,12 +1111,17 @@ fn a_stored_cycle_on_a_mill_drills_no_hole_where_the_tool_stands() {
 
 /// The lines the Backplot lists as a cycle it does not draw.
 fn not_drawn(dialect: &Dialect, program: &[&str]) -> Vec<i64> {
+    listed(dialect, program, "cycle")
+}
+
+/// The lines the Backplot lists as not drawn for `reason`.
+fn listed(dialect: &Dialect, program: &[&str], reason: &str) -> Vec<i64> {
     let lines: Vec<String> = program.iter().map(|line| line.to_string()).collect();
     let context = dialect.context(&[], program, None);
     let plot = backplot::compute(&context, &lines).expect("a backplot");
     let plot = Json::parse(&plot).expect("a JSON answer");
     let rows = plot.get("notDrawn").items().iter();
-    rows.filter(|row| row.get("reason").as_str() == Some("cycle"))
+    rows.filter(|row| row.get("reason").as_str() == Some(reason))
         .filter_map(|row| row.get("line").as_int())
         .collect()
 }
@@ -1144,5 +1149,116 @@ fn a_stored_cycle_on_a_fanuc_lathe_is_never_said_to_drill_nothing() {
         let said = time(&lathe, &["G0 X0. Z5.", &block, "G80"]).said(2);
         assert!(said.contains("G83"), "{said}");
         assert!(!said.contains("parameter of the control"), "{said}");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5d-28: Mazak, G code series M
+// ---------------------------------------------------------------------------
+
+/// Under feed per turn `G4` counts turns of the spindle, unless parameter F92 bit 2 is 1 (Matrix
+/// EIA/ISO programming, H740PB0031E, p. 129-131). Without the mark the time was two seconds.
+#[test]
+fn a_mazak_dwell_under_g95_counts_turns() {
+    let mazak = Dialect::new(MAZAK);
+    for (dwell, mode) in [("G4 X2.", "G95"), ("G4 P2000", "G95")] {
+        let program = ["G90 G21 G17 G54", "G97 S1000 M3", mode, dwell];
+        let answer = time(&mazak, &program);
+        assert!(answer.findings().contains(&"4 dwell-unknown".to_string()));
+        assert!(
+            answer.said(4).contains("spindle turns under G95"),
+            "{}",
+            answer.said(4)
+        );
+        let minute = ["G90 G21 G17 G54", "G97 S1000 M3", "G94", dwell];
+        let answer = time(&mazak, &minute);
+        assert!(!answer.findings().contains(&"4 dwell-unknown".to_string()));
+        // The unmarked entry read both as seconds.
+        let without = Dialect::new(MAZAK).entry("G4", "dwell", Json::Null);
+        let answer = time(&without, &program);
+        assert!(!answer.findings().contains(&"4 dwell-unknown".to_string()));
+    }
+}
+
+/// The turning cycles of series M have the number of series T plus 200 (H740PB0031E, p. 34-37).
+/// The code file names them and takes no position out of them: the commands that move the path
+/// refuse, and the reports list the block.
+#[test]
+fn the_turning_cycles_of_mazak_series_m_are_listed_and_never_changed() {
+    let mazak = Dialect::new(MAZAK);
+    let shift = [
+        ("dx", Json::Int(0)),
+        ("dy", Json::Int(0)),
+        ("dz", Json::Int(10)),
+        ("decimals", Json::from("keep")),
+    ];
+    for (cycle, seen) in [
+        ("G271 P10 Q20 U0.5 W0.1 F0.25", "multi-pass"),
+        ("G276 X30. Z-20. P1000 Q200 F1.5", "multi-pass"),
+        (
+            "G283 X50. C30. Z-20. R5. Q5000 P.2 F200 K3 M210",
+            "cycle-position",
+        ),
+        ("G284.2 X50. C30. Z-20. R5. F2. K3 M210", "cycle-position"),
+        ("G287 Z-50. C30. X70. R5. F200 M210", "cycle-position"),
+        ("G290 X45. Z-30. F0.2", "cycle-position"),
+        ("G292 X45. Z-30. F1.5", "cycle-position"),
+        ("G294 X10. Z-3. F0.2", "cycle-position"),
+    ] {
+        let program = [
+            "G90 G21 G18 G54",
+            "G0 X60. Z5.",
+            cycle,
+            "G80",
+            "G0 X100. Z100.",
+        ];
+        for command in ["translate", "mirror", "rotate"] {
+            let params: &[(&str, Json)] = if command == "translate" {
+                &shift
+            } else {
+                &[("angle", Json::Int(90))]
+            };
+            let answer = mazak.run(command, params, &program, None);
+            // Rotate and Mirror stop at the C word of a cycle first, and do not work in G18.
+            assert_eq!(answer.text(), answer.before, "{command}: {cycle}");
+            let found = answer.findings();
+            let why = if seen == "multi-pass" {
+                "3 cycle-not-reviewed"
+            } else {
+                "3 cycle-position"
+            };
+            assert!(
+                found.contains(&why.to_string())
+                    || command != "translate" && found.contains(&"3 rotary-word".to_string()),
+                "{command}: {cycle}: {found:?}"
+            );
+        }
+        let extents = mazak.run("extents", &[], &program, None);
+        assert!(
+            extents.findings().contains(&format!("3 {seen}")),
+            "{cycle}: {:?}",
+            extents.findings()
+        );
+        let estimate = time(&mazak, &program);
+        assert!(
+            estimate.findings().iter().any(|f| f.starts_with("3 ")),
+            "{cycle}: {:?}",
+            estimate.findings()
+        );
+        if cycle.starts_with("G271") {
+            let said = estimate.said(3);
+            assert!(said.contains("its contour, blocks 10 to 20"), "{said}");
+        }
+        // Scale Feed halves a feed and leaves a lead.
+        let half = [("percent", Json::Int(50))];
+        let scaled = mazak.run("scale_feed", &half, &program, None);
+        let leads = ["G276", "G284.2", "G292"]
+            .iter()
+            .any(|code| cycle.starts_with(code));
+        assert_eq!(
+            scaled.text().lines().nth(2) == Some(cycle),
+            leads,
+            "{cycle}"
+        );
     }
 }

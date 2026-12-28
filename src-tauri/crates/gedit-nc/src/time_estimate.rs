@@ -1642,11 +1642,18 @@ impl<'a, 'p> Walk<'a, 'p> {
         if form_get("turnsUnderFeedPerRev").is_true()
             && self.tracker.interp.feed_unit() != "per-minute"
         {
-            // Mazak series T: `G4 X2.` is two turns of the spindle under G99 and two seconds under
-            // G98. Which of the spindles it counts is not written in the program.
+            // Mazak: `G4 X2.` is two turns of the spindle under feed per turn (`G99` in series T,
+            // `G95` in series M) and two seconds under feed per minute, unless parameter F92 bit 2
+            // says always time. Neither the parameter nor which spindle counts is in the program.
+            let mode = self.tracker.interp.group_code("feedmode");
             return skip(
                 "dwell-unknown",
-                format!("{}, spindle turns under G99", code),
+                format!(
+                    "{}, spindle turns under {}",
+                    code,
+                    mode.filter(|mode| !mode.is_empty())
+                        .unwrap_or("feed per turn")
+                ),
             );
         }
         if let Json::Arr(templates) = form_get("lines") {

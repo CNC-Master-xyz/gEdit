@@ -618,8 +618,9 @@ them.
 ## The Mazak EIA/ISO milling profile
 
 *Mazak EIA/ISO milling*, `Mazak` in the status bar, is for **EIA/ISO** milling programs.
-It covers **G-code series M**, the milling list. Mazatrol conversational programs are not covered, and
-neither is turning: for the turning list, G-code series T, there is
+It covers **G-code series M**, the milling list. Mazatrol conversational programs are not covered.
+Turning is not covered either: gEdit names the turning cycles of series M (`G270` to `G294`) and
+reads nothing out of them. For the turning list, G-code series T, there is
 [a dialect of its own](#the-mazak-series-t-turning-profile). It is a child of the
 Fanuc mill profile: the comments, block numbers, map, cleanups and checks work as for Fanuc
 unless this section says otherwise.
@@ -644,8 +645,8 @@ list it stands under its own name, **Mazak EIA/ISO milling**, after *Fanuc (ISO)
   rewrites `H` for the program's own blocks; with `P` or a name in `<…>` it points into the
   called program and is left as written.
 
-**Codes.** gEdit knows 225 codes (7 not verified yet) and 26 addresses for this dialect. The
-Mazak file adds 67 entries, replaces 59 Fanuc ones and removes 15 that the Mazak manuals do not
+**Codes.** gEdit knows 243 codes (7 not verified yet) and 26 addresses for this dialect. The
+Mazak file adds 85 entries, replaces 60 Fanuc ones and removes 15 that the Mazak manuals do not
 list, and a control of this kind answers a code outside its list with an alarm: `G4.1`, `G5.1`,
 `G5.4`, `G8`, `G25`, `G26`, `G28.2`, `G30.2`, `G41.3`, `G41.6`, `G42.6`, `G53.2`, `G53.6`,
 `G69.1` and `G92.1`. There are 43 templates ([Writing with templates](templates.md#what-ships)).
@@ -694,6 +695,8 @@ Where a command cannot read a block safely it refuses or leaves it and says so.
 | Expand Drilling Cycles: every drilling and boring cycle | A cycle block without a position only stores its data on this control, which gEdit cannot write out. Nothing is changed |
 | Hole patterns (`G34.1`, `G35`, `G36`, `G37.1`) and the block behind them | gEdit does not work out the positions of the pattern. Extents counts X, Y and the depth of the holes as not resolved |
 | An arc with `P` other than 1 that is not a full circle written with `I`, `J`, `K` | How the turns are counted is not known: the arc is "not resolved" in Extents, Statistics and Time and the Backplot |
+| The turning cycles of series M: `G270`–`G276`, `G283`–`G285`, `G284.2`, `G287`–`G289`, `G288.2`, `G290`, `G292`, `G294` | They have the numbers of series T plus 200. Whether `X` is a diameter or a radius is a setting (`G10.9`), so Translate, Rotate and Mirror refuse the blocks, Extents calls their positions not resolved, and Statistics and Time does not time them. Renumber does not follow the block numbers in `P` and `Q` of `G270` to `G273`: correct them by hand |
+| A dwell `G4` under `G95` | It counts spindle turns there, unless parameter F92 bit 2 is 1: Statistics and Time lists it instead of timing it as seconds |
 | Spirals `G2.1`, `G3.1` and the blocks behind them until `G0`–`G3`, `G6.1` or `G33` | A selection behind a spiral would turn the wrong centre. Their colour in the editor is that of a straight feed move, not of an arc |
 | `G5 P2` to `P0` (high-speed mode) | The control reads positions there as increments, even under `G90` |
 | Tilted planes, `G92.5` turns, the faces `G17.1`–`G17.5` | A coordinate frame is in force. After `G17.1`–`G17.5` gEdit refuses to the end of the program |
@@ -708,6 +711,8 @@ them.
 
 - **A second feed `E`** (`G77 … F100. E500.`): at 50 % `F` is halved and `E` is not. gEdit
   says so in a note.
+- **The dwell `P` of a drilling cycle under `G95`:** it is a time or a number of spindle turns. The
+  manual does not say which of the two the feed mode picks.
 - **Behind a spiral,** a hole pattern or cycle with no `G0` or `G1` in front of it is left out
   too, more than is needed.
 
@@ -962,7 +967,7 @@ was written for.
 | Machine | List | Dialect in gEdit |
 |---|---|---|
 | **Integrex IV** with the Matrix control | series T | this one |
-| **Integrex e-series** | series M | not this one. *Mazak EIA/ISO milling* knows the numbers of series M, but not turning, and not that `M3` and `M203` turn other spindles there |
+| **Integrex e-series** | series M | not this one. *Mazak EIA/ISO milling* names the turning cycles of series M, but does not work with them, and it does not know that `M3` and `M203` turn other spindles there |
 | Machining centres | series M | [Mazak EIA/ISO milling](#the-mazak-eiaiso-milling-profile) |
 | **Integrex j-series** | either: look up `F30` | this one when it is 1 |
 | Any other Mazak | look up `F30` | |

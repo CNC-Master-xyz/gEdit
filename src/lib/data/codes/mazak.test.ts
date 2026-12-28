@@ -11,7 +11,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import fanucJson from '$lib/data/codes/fanuc.json';
+import fanucLatheJson from '$lib/data/codes/fanuc-lathe.json';
 import mazakJson from '$lib/data/codes/mazak.json';
+import mazakTJson from '$lib/data/codes/mazak-t.json';
 import fanucProfile from '$lib/data/profiles/fanuc-gcode.json';
 import { axisWordsOf, frameOf, lookupCode, normalizeCode } from '$lib/core/codes/lookup';
 import { resolveCodeDbFiles, resolveCodeDbs } from '$lib/core/codes/resolve';
@@ -27,7 +29,7 @@ type RawEntry = { code: string; review?: string; expand?: unknown };
 type RawTemplate = { id: string; review?: string; machineType?: string; body: string };
 
 const problems: string[] = [];
-const FILES = { fanuc: fanucJson, mazak: mazakJson } as unknown as Parameters<typeof resolveCodeDbFiles>[0];
+const FILES = { fanuc: fanucJson, mazak: mazakJson, 'fanuc-lathe': fanucLatheJson, 'mazak-t': mazakTJson } as unknown as Parameters<typeof resolveCodeDbFiles>[0];
 const note = (dialect: string, p: { path: string; message: string }) => problems.push(`${dialect} ${p.path}: ${p.message}`);
 resolveCodeDbFiles(FILES, note);
 const DBS = resolveCodeDbs(FILES, note);
@@ -49,6 +51,11 @@ const CYCLES = [
   'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89',
 ];
 const TAPPING = ['G74', 'G84', 'G84.2', 'G84.3'];
+/** The turning cycles of G code series M: the number of series T plus 200 (Matrix p. 34-37). */
+const TURNING = [
+  'G270', 'G271', 'G272', 'G273', 'G274', 'G275', 'G276', 'G283', 'G284', 'G284.2', 'G285', 'G287',
+  'G288', 'G288.2', 'G289', 'G290', 'G292', 'G294',
+];
 const PATTERNS = ['G34.1', 'G35', 'G36', 'G37.1'];
 
 describe('the Mazak code file', () => {
@@ -141,7 +148,8 @@ describe('what differs from the Fanuc entry', () => {
   it('the dwell of G4 is thousandths of a second, whatever the step of the machine', () => {
     expect(param('G4', 'P')?.label).toMatch(/thousandths of a second/);
     expect([param('G4', 'P')?.unit, param('G4', 'X')?.unit]).toEqual(['dwell', 'dwell']);
-    expect(entry('G4').dwell).toBeUndefined();
+    // Under G95 both count turns of the spindle (Matrix, H740PB0031E, p. 129-131).
+    expect(entry('G4').dwell).toEqual({ seconds: ['X'], increments: 'P', turnsUnderFeedPerRev: true });
   });
 
   it('G10 without L1: only L10 to L13 write a tool offset', () => {
@@ -162,7 +170,7 @@ describe('what differs from the Fanuc entry', () => {
 describe('the drilling cycles', () => {
   it('are all written by this file, so none keeps the K repeats or the expansion of the Fanuc entry', () => {
     const inForce = DBS.mazak.codes.filter((e) => e.group === 'cycle' && e.sets?.cycle === 'start').map((e) => e.code);
-    expect([...inForce].sort()).toEqual([...CYCLES].sort());
+    expect([...inForce].sort()).toEqual([...CYCLES, ...TURNING].sort());
     for (const code of CYCLES) expect(OWN.some((e) => e.code === code), code).toBe(true);
   });
 
@@ -214,6 +222,41 @@ describe('the drilling cycles', () => {
       expect(entry(code).sets?.cycle, code).toBeUndefined();
       expect(entry(code).modal, code).toBeUndefined();
     }
+  });
+});
+
+describe('the turning codes of G code series M', () => {
+  it('are the cycles of series T with 200 added, and G286 is none', () => {
+    const own = OWN.map((e) => e.code).filter((code) => /^G2[789]\d/.test(code));
+    expect(own).toEqual(TURNING);
+    for (const code of TURNING) {
+      const turned = lookupCode(DBS['mazak-t'], code.replace('G2', 'G'));
+      expect(turned, code).toBeDefined();
+      expect(entry(code).pitchFeed, code).toBe(turned?.pitchFeed);
+      expect(entry(code).tapping, code).toBe(turned?.tapping);
+      expect(entry(code).description, code).toContain(`${code.replace('G2', 'G')} on a control with G code series T`);
+    }
+  });
+
+  // Diameter or radius is not known on this profile (G10.9), so no command may change a word of them.
+  it('have no word a command may move, so a block with one is refused', () => {
+    for (const code of TURNING) {
+      expect(entry(code).sets, code).toEqual({ cycle: 'start' });
+      // `other` or no role at all: the block is refused as a whole, and the reports do not count its positions.
+      for (const p of entry(code).params ?? []) {
+        const place = ['X', 'Z', 'C', 'R'].includes(p.address) || /^Taper/.test(p.label);
+        expect(p.position, `${code} ${p.address}`).toBe(/^G27/.test(code) ? undefined : place ? 'other' : 'none');
+      }
+      expect(entry(code).expand, code).toBeUndefined();
+      // Series M has no U and W for distances: G90 and G91 say that (Matrix p. 35, 37).
+      if (!/^G27[123]/.test(code)) expect(addresses(code), code).not.toContain('U');
+    }
+  });
+
+  it('G96 names the axis with P and the spindle with R', () => {
+    expect(param('G96', 'P')).toMatchObject({ min: 1, max: 2, unit: 'count', position: 'none' });
+    expect(param('G96', 'R')).toMatchObject({ min: 1, max: 2, unit: 'count', position: 'none' });
+    expect(entry('G96').conflicts).toEqual(['tcp']);
   });
 });
 
