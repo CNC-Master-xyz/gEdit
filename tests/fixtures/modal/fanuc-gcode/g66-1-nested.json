@@ -1,0 +1,13 @@
+{
+  "about": "5b-06, G66.1 inside G66.1: each G67 ends the last call (B-64694EN, p. 487). The control follows five.",
+  "input": "g66-1-nested.nc",
+  "states": [
+    {"line": 2, "after": {"speed": "500"}},
+    {"line": 6, "about": "The calls nest: one G67 ends the last one.", "after": {"speed": "500"}},
+    {"line": 8, "after": {"speed": "700"}},
+    {"line": 10, "about": "A stroke check is no macro call: it does not nest.", "after": {"groups": {"strokeCheck": "G22"}}},
+    {"line": 12, "after": {"speed": "800"}},
+    {"line": 46, "about": "Seventeen calls, sixteen ends: one is still on. Deeper than gEdit counts, the words stay arguments.", "after": {"speed": "800"}},
+    {"line": 48, "about": "A program behind it starts without them.", "after": {"speed": "950"}}
+  ]
+}

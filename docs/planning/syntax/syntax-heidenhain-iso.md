@@ -212,7 +212,7 @@ moves to X 45 and by 8 mm in minus Y. After this block `G91` is in force. gEdit 
 |---|---|---|
 | Lengths | the unit of the first block | `[426 75; 640 92]` |
 | Feed | mm/min | `[426 94; 640 124]` |
-| Feed in an inch program | **the manuals disagree:** inch/min `[426 94]`, one tenth of an inch per minute `[640 124]`. The Klartext note §4.4 has the second one | (verify) |
+| Feed in an inch program | one tenth of an inch per minute `[640 124]`. The TNC 426/430 too: its page on F names inch/min in general `[426 94]`, but the Klartext manual of the same control says that an inch program needs the feed ten times larger (340 135-17, p. 468) | settled 2026-12-28 |
 | Rapid | `G00` or `G10`. There is no `FMAX` in a G-code move | `[426 94; 640 124]` |
 | `M136` | feed per revolution, **in micrometres on the TNC 426** `[426 387]`, in millimetres on the iTNC 530 `[530c 339]` and the TNC 640 `[640 232, 574]` | §7 |
 | `FU`, `FZ`, `FT`, `FMAXT` in the program | iTNC 530 yes, TNC 640 no, by the comparison table `[640 570]`; the text about `M136` in the same manual still mentions `FU` `[640 232]` | (verify) |
@@ -837,7 +837,7 @@ The profile stands alone: **no `extends`**, neither from Fanuc nor from Klartext
 1. **Does anyone still use this format?** Is there a program, a post processor or a control where one file can be written? One file answers most of the points marked (verify).
 2. **How does a cycle definition look in a file** (§5.2): one line, lines with `~`, or plain lines? Any TNC, or its free programming station, can show it: write a program with `G200`, save it, open it in a text editor.
 3. **Which controls?** One profile for all, or help texts that name "TNC 640" and "older controls"? Proposed: one profile, with the generation named in the help where §7 has a row.
-4. **Inch feed**: inch/min or tenths? The same question is open for Klartext.
+4. **Inch feed**: settled 2026-12-28, tenths on every control. Open: the feed of a cycle (`Q206`) and F under `M136` in an inch program.
 5. **Is reading enough** for a first release, with every position command refusing?
 6. **The name** in the dialect list: "Heidenhain DIN/ISO", short "DIN/ISO"? The short name has to be clear to somebody who thinks of Fanuc as "ISO".
 7. **An English manual** and one for the TNC7 would be worth adding to the knowledge base; the format's English terms (label, pole, datum shift) are taken from the Klartext note.
@@ -868,7 +868,7 @@ No real program was read. Unlike Klartext, Okuma and Sinumerik, this dialect wou
 |---|---|---|
 | Last block | six nines `[426 75; 530a 459]` | eight nines `[530a 357; 640 92]` |
 | `%` in the last block | with `[640 54, 92]` | without `[640 55–56; 530c 53]` |
-| Inch feed | inch/min `[426 94]` | tenths of an inch per minute `[530a 192, 647; 640 124, 360]` |
+| Inch feed | tenths of an inch per minute (340 135-17, p. 468; `[426 94]` names inch/min in general) | the same `[530a 192, 647; 640 124, 360]` |
 | `M136` | micrometres `[426 387]` | millimetres `[530c 339; 640 574]` |
 | `G00` | counts for its block `[640 124]` | stays in force `[640 149, 165–167; 530c 166]` |
 | `G53` | number behind `#` `[426 241, 388]` | number behind `P01` `[530a 461]` |

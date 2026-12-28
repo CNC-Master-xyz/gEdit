@@ -91,6 +91,10 @@ fn render(state: &Json) -> Json {
         "units",
         marked(state.get("units").get("value"), state.get("units")),
     );
+    // Only where a code switched the units of the positions alone (Sinumerik `G70`).
+    if let Some(own) = state.as_obj().and_then(|obj| obj.get("feedUnits")) {
+        out.insert("feedUnits", marked(own.get("value"), own));
+    }
     out.insert(
         "diameter",
         marked(state.get("diameter").get("mode"), state.get("diameter")),
@@ -126,6 +130,16 @@ fn walk(profile: &Json, codes: &[Json], lines: &[String]) -> Vec<Json> {
         let masked = lex::mask_comments_in(line, &cp, commented);
         interp.update(&tokens, at as i64 + 1, &masked, None);
         out.push(render(&interp.state()));
+    }
+    // The file keeps what a line changes, so a member of some states is in every one.
+    if out.iter().any(|view| !view.get("feedUnits").is_null()) {
+        for view in &mut out {
+            if let Json::Obj(view) = view {
+                if view.get("feedUnits").is_none() {
+                    view.insert("feedUnits", Json::Null);
+                }
+            }
+        }
     }
     out
 }

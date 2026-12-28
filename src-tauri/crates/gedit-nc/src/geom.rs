@@ -3371,7 +3371,7 @@ fn writes_axis(block: &Block) -> bool {
 }
 
 /// `re.match(r"\s*([A-Za-z_][A-Za-z0-9_]*)", text)`: the name.
-fn call_name(text: &str) -> Option<String> {
+pub fn call_name(text: &str) -> Option<String> {
     let body = text.trim_start();
     let first = body.chars().next()?;
     if !(first.is_ascii_alphabetic() || first == '_') {
@@ -3639,6 +3639,24 @@ pub fn call_rules(patterns: &lex::Patterns) -> Vec<Regex> {
         .iter()
         .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
         .map(|(_, regex)| regex.clone())
+        .collect()
+}
+
+/// What the call rules of the profile (`outline` of kind `subprogram-call`) find in the masked
+/// text of a line, as it shows there (`L SUB.nc`, `ISOCALL PRG1`).
+pub fn calls_in(masked: &str, patterns: &lex::Patterns) -> Vec<String> {
+    let text: Vec<char> = masked.chars().collect();
+    let rules = patterns.outline.iter();
+    let calls = rules.filter(|(kind, _)| kind.as_str() == Some("subprogram-call"));
+    calls
+        .filter_map(|(_, regex)| {
+            let found = regex.search(&text)?;
+            let named = regex.group_index("text").and_then(|at| found.group(at));
+            let (from, to) = named
+                .filter(|(from, to)| to > from)
+                .or_else(|| found.group(0))?;
+            Some(text[from..to].iter().collect())
+        })
         .collect()
 }
 

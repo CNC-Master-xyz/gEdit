@@ -32,9 +32,6 @@ export interface FeedFunction {
 // The code data has them as `ownWords`. M118 takes positions only (892903-18, p. 236-237), and
 // M136 and M137 change the unit of the feed and take no word.
 
-/** M103 is in the code data of DIN/ISO; that of Klartext does not describe it. */
-const KLARTEXT_FACTORS: ReadonlySet<string> = new Set(['M103']);
-
 export const isMFunction = (token: NcToken): boolean => token.kind === 'word' && upper(token.address) === 'M' && !isAssignmentWord(token);
 
 /** The feed is given by a name: `FMAX`, `FAUTO`. */
@@ -48,10 +45,8 @@ export function feedFunctions(block: ProgramBlock, view: InspectView): FeedFunct
   const all = [...block.lines].sort(([a], [b]) => a - b).flatMap(([line, { tokens }]) => tokens.filter((token) => !['whitespace', 'comment', 'continuation'].includes(token.kind)).map((token) => ({ line, token })));
   return all.flatMap(({ line, token }, i): FeedFunction[] => {
     if (!isMFunction(token)) return [];
-    const code = `M${Number(token.valueText)}`;
     const entry = lookupCode(view.db, token.text);
-    const factor = view.profile.grammar === 'klartext' && KLARTEXT_FACTORS.has(code);
-    if (!factor && !(entry?.ownWords ?? []).some((address) => upper(address) === upper(feedAddress))) return [];
+    if (!(entry?.ownWords ?? []).some((address) => upper(address) === upper(feedAddress))) return [];
     // Its other words stand directly behind it: `MB 50`, `MB50`, `MB MAX`.
     const names = new Set((entry?.params ?? []).map((param) => upper(param.address)).filter((address) => address !== upper(feedAddress)));
     const isName = (other: NcToken): boolean => names.has(upper(other.address ?? other.text));
@@ -69,7 +64,7 @@ export function feedFunctions(block: ProgramBlock, view: InspectView): FeedFunct
         token,
         line,
         end: all[last].token.end,
-        isFeed: !factor && paramOf(entry, feedAddress)?.unit === 'feed',
+        isFeed: paramOf(entry, feedAddress)?.unit === 'feed',
         feed: behind < 0 ? null : all[i + 1 + behind].token,
         unclear: behind >= 0 && nextFunction >= 0 && nextFunction < behind,
       },

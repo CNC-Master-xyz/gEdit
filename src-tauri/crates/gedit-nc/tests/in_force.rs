@@ -2579,6 +2579,125 @@ fn a_word_that_only_names_an_axis_turns_nothing() {
     }
 }
 
+/// Between `G66.1` and `G67` the words of a block are arguments, but its G code takes effect for
+/// the blocks behind (B-64694EN, p. 487): under a rotation nobody knows no position is changed.
+#[test]
+fn a_frame_among_the_arguments_of_a_macro_stays_in_force() {
+    let of_a_mill = [
+        "G68 X0 Y0 R45.",
+        "G51 X0 Y0 P2.",
+        "G51.1 X0",
+        "G68.2 X0 Y0 Z0 I0 J0 K0",
+    ];
+    let of_a_lathe = ["G12.1"];
+    let mut cases: Vec<(&str, &str)> = Vec::new();
+    for entry in [MILL, HAAS, MAZAK] {
+        cases.extend(of_a_mill.iter().map(|code| (entry, *code)));
+    }
+    for entry in [MILL, MAZAK, LATHE, SERIES_T] {
+        cases.extend(of_a_lathe.iter().map(|code| (entry, *code)));
+    }
+    for (entry, code) in cases {
+        let turning = entry == LATHE || entry == SERIES_T;
+        let (head, position) = match turning {
+            true => ("G21 G0 X60. Z50.", "G0 X20. Z7."),
+            false => ("G17 G21 G90 G0 X0. Y0.", "G0 X10. Y10."),
+        };
+        let program = [head, "G66.1 P1", code, "G67", position, "M30"];
+        let said = "coordinate ";
+        leaves(
+            entry,
+            "translate",
+            &program,
+            Some((5, 5)),
+            (5, "frame", said),
+        );
+        leaves(entry, "add", &program, None, (5, "frame", said));
+        leaves(entry, "add", &program, Some((5, 5)), (5, "frame", said));
+    }
+    // Without the code the block is changed.
+    let program = [
+        "G17 G21 G90 G0 X0. Y0.",
+        "G66.1 P1",
+        "X1.",
+        "G67",
+        "G0 X10. Y10.",
+        "M30",
+    ];
+    changes(
+        MILL,
+        "translate",
+        &program,
+        Some((5, 5)),
+        &["5: G0 X11. Y10."],
+    );
+}
+
+/// Macro calls nest, and each `G67` ends the last one (B-64694EN, p. 483-484 and 487): behind one
+/// `G67` the outer macro still runs, and the words behind an outer `G66.1` are its arguments.
+#[test]
+fn one_end_of_two_macro_calls_leaves_the_outer_one_in_force() {
+    let names = ["translate", "mirror", "rotate"];
+    for entry in [MILL, HAAS, MAZAK] {
+        for call in ["G66.1", "G66"] {
+            let (outer, inner) = (format!("{call} P1"), format!("{call} P2"));
+            let head = "G17 G21 G90 G0 X10. Y0. F100.";
+            let nested = [
+                head,
+                &outer,
+                &inner,
+                "G67",
+                "X20. F30.",
+                "G67",
+                "X40.",
+                "M30",
+            ];
+            for name in names {
+                for selection in [None, Some((5, 5))] {
+                    let answer = run(entry, name, &nested, selection);
+                    let what = format!("{entry} {name} {call} {selection:?}: {:?}", answer.changed);
+                    assert!(
+                        !answer.changed.iter().any(|t| t.starts_with("5: ")),
+                        "{what}"
+                    );
+                    assert!(answer.findings.iter().any(|(at, ..)| *at == 5), "{what}");
+                }
+            }
+            // A jump over the inner end, and a loop: the walk counts the same calls.
+            let skipped = [head, &outer, &inner, "/G67", "G67", "G0 X20.", "M30"];
+            for name in names {
+                let answer = run(entry, name, &skipped, Some((6, 6)));
+                assert!(
+                    answer.changed.is_empty(),
+                    "{entry} {name}: {:?}",
+                    answer.changed
+                );
+            }
+            // Behind the second end the program is a plain one again.
+            let answer = run(entry, "translate", &nested, Some((7, 7)));
+            assert_eq!(
+                answer.changed,
+                ["7: X41."],
+                "{entry} {call}: {:?}",
+                answer.findings
+            );
+        }
+        // Seventeen calls and sixteen ends: one is on, deeper than anybody counts.
+        let mut deep = vec!["G17 G21 G90 G0 X10. Y0. F100."];
+        deep.extend(["G66.1 P1"; 17]);
+        deep.extend(["G67"; 16]);
+        deep.extend(["G0 X20.", "M30"]);
+        for name in names {
+            let answer = run(entry, name, &deep, Some((35, 35)));
+            assert!(
+                answer.changed.is_empty(),
+                "{entry} {name}: {:?}",
+                answer.changed
+            );
+        }
+    }
+}
+
 /// A macro call that is still on when its block runs again: the walk must come to an end.
 #[test]
 fn a_macro_call_switched_on_with_every_pass_comes_back() {
@@ -2662,7 +2781,8 @@ fn a_macro_call_switched_on_with_every_pass_comes_back() {
 }
 
 /// Every mix of modes behind nine skip marks is another state: the walk stops at its limit,
-/// nothing changes and the message says why.
+/// nothing changes and the message says why. How many blocks it reads until then is counted in
+/// `in_force.rs`: seconds would say how fast the machine is.
 #[test]
 fn a_program_beyond_the_limit_of_the_walk_is_left_as_written() {
     let mut program = vec![
@@ -2708,10 +2828,7 @@ fn a_program_beyond_the_limit_of_the_walk_is_left_as_written() {
         ("rotate", "jump"),
         ("add", "frame"),
     ] {
-        let start = std::time::Instant::now();
         let answer = run(MILL, name, &program, Some((4, 4)));
-        let took = start.elapsed();
-        assert!(took.as_secs() < 30, "{name}: {took:?}");
         assert!(answer.changed.is_empty(), "{name}: {:?}", answer.changed);
         assert_eq!(
             answer.findings[0].1, reason,
