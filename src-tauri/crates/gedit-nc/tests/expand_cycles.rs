@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
+use gedit_nc::backplot;
 use gedit_nc::commands;
 use gedit_nc::json::{Json, Obj};
 
@@ -127,6 +128,13 @@ fn run(
         .iter()
         .map(|line| line.to_string())
         .collect();
+    if command == "backplot" {
+        let drawn = backplot::compute(&context, &input).expect("a backplot");
+        return Answer {
+            before: input.join("\n"),
+            payload: Json::parse(&drawn).expect("a JSON answer"),
+        };
+    }
     let outcome = commands::run(command, &context, &input).expect("a command");
     assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
     Answer {
@@ -134,6 +142,46 @@ fn run(
         payload: Json::parse(&outcome.stdout).expect("a JSON answer"),
     }
 }
+
+/// Statistics and Time with a rapid of 30 m/min and `clearance` in the form.
+fn time(dialect: &str, program: &[&str], clearance: Json) -> Answer {
+    let params = [
+        ("motionUnits", Json::from("mm")),
+        ("rapidX", Json::Int(30000)),
+        ("rapidY", Json::Int(30000)),
+        ("rapidZ", Json::Int(30000)),
+        ("rapidKind", Json::from("straight")),
+        ("toolChange", Json::Int(4)),
+        ("peckClearance", clearance),
+    ];
+    run("time_estimate", dialect, &params, program, None)
+}
+
+/// The Extents and the Backplot read `program` as they read the moves it is written out as.
+#[track_caller]
+fn read_as_written_out(dialect: &str, program: &[&str]) {
+    let written = expand(dialect, program, None);
+    assert_eq!(written.findings(), [""; 0]);
+    let written: Vec<&str> = written.text().split('\n').collect();
+    let ranges = |program: &[&str]| -> Vec<String> {
+        let answer = run("extents", dialect, &[], program, None);
+        let rows = answer.payload.get("rows").items();
+        rows.iter()
+            .filter(|row| row.get("scope").as_str() == Some("program"))
+            .map(|row| {
+                let of = |key: &str| row.get(key).dump();
+                format!("{} {} {}", of("axisId"), of("min"), of("max"))
+            })
+            .collect()
+    };
+    assert_eq!(ranges(program), ranges(&written));
+    let ends = |program: &[&str]| {
+        let answer = run("backplot", dialect, &[], program, None);
+        answer.payload.get("seg").get("to").dump()
+    };
+    assert_eq!(ends(program), ends(&written));
+}
+
 /// Expand Drilling Cycles with both peck values of the form at 1 mm.
 fn expand(dialect: &str, program: &[&str], selection: Option<(usize, usize)>) -> Answer {
     let params = [
@@ -265,7 +313,13 @@ fn brother_reads_a_peck_depth_without_its_sign() {
         assert_ne!(answer.text(), answer.before);
         assert_eq!(answer.text(), expand(BROTHER, &one_hole(plus), None).text());
     }
-    let answer = expand(BROTHER, &one_hole("G83 X5. Y5. Z-10. R2. Q-5. F100."), None);
+    let program = one_hole("G83 X5. Y5. Z-10. R2. Q-5. F100.");
+    let drawn = |program: &[&str]| run("backplot", BROTHER, &[], program, None).payload.dump();
+    assert_eq!(
+        drawn(&program),
+        drawn(&one_hole("G83 X5. Y5. Z-10. R2. Q5. F100."))
+    );
+    let answer = expand(BROTHER, &program, None);
     answer.wrote(&[
         "G17 G90 G94 G98 G40 G80",
         "S1000 M3",
@@ -296,4 +350,185 @@ fn a_peck_depth_of_zero_or_a_negative_one_on_another_control_is_refused() {
         let cycle = format!("{} X5. Y5. Z-10. R2. Q-5. F100.", code);
         expand(dialect, &one_hole(&cycle), None).refused(&["4 value-missing"]);
     }
+}
+
+// ---------------------------------------------------------------------------
+// The peck value written in the block, `,D` (5c-17)
+// ---------------------------------------------------------------------------
+
+/// Expand Drilling Cycles with both peck values of the form left empty.
+fn expand_without_form(dialect: &str, program: &[&str]) -> Answer {
+    run("expand_cycles", dialect, &[], program, None)
+}
+
+#[test]
+fn a_written_peck_value_is_used_in_place_of_the_form() {
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G83 X5. Y5. Z-7. R2. Q5. ,D1.5 F100.",
+        "X15.",
+        "G80",
+    ];
+    let hole = |first: &str, feed: &str| -> Vec<String> {
+        let feed = format!("G1 Z-3.000{}", feed);
+        [
+            first, "Z2.", &feed, "G0 Z2.", "Z-1.500", "G1 Z-7.", "G0 Z10.",
+        ]
+        .iter()
+        .map(|line| line.to_string())
+        .collect()
+    };
+    let mut wanted = vec![HEAD.to_string(), "G0 X0. Y0. Z10. S1000 M3".to_string()];
+    wanted.extend(hole("X5. Y5.", " F100."));
+    wanted.extend(hole("X15.", ""));
+    wanted.push("G80".to_string());
+    let wanted: Vec<&str> = wanted.iter().map(String::as_str).collect();
+    expand_without_form(FANUC, &program).wrote(&wanted);
+    // The form's 1 mm counts for no hole with a `,D`.
+    expand(FANUC, &program, None).wrote(&wanted);
+}
+
+#[test]
+fn time_extents_and_the_backplot_read_the_written_peck_value() {
+    let program = |value: &str| {
+        [
+            HEAD.to_string(),
+            "G0 X0. Y0. Z10. S1000 M3".to_string(),
+            format!("G83 X5. Y5. Z-7. R2. Q5. {}F100.", value),
+            "X15.".to_string(),
+            "G80".to_string(),
+        ]
+    };
+    let (written, plain) = (program(",D1.5 "), program(""));
+    let written: Vec<&str> = written.iter().map(String::as_str).collect();
+    let plain: Vec<&str> = plain.iter().map(String::as_str).collect();
+    read_as_written_out(FANUC, &written);
+    let own = time(FANUC, &written, Json::Null);
+    let form = time(FANUC, &plain, Json::from("1.5"));
+    // Only the first move, whose start no line says.
+    assert_eq!(own.findings(), ["2 position-unknown"]);
+    assert_eq!(
+        own.payload.get("rows").dump(),
+        form.payload.get("rows").dump()
+    );
+}
+
+#[test]
+fn a_written_peck_value_is_the_retract_of_g73() {
+    expand_without_form(
+        FANUC,
+        &[
+            HEAD,
+            "G0 X0. Y0. Z10. S1000 M3",
+            "G73 X5. Y5. Z-7. R2. Q5. ,D0.5 F100.",
+            "X15. ,D2.",
+            "G80",
+        ],
+    )
+    .wrote(&[
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "X5. Y5.",
+        "Z2.",
+        "G1 Z-3.000 F100.",
+        "G0 Z-2.500",
+        "G1 Z-7.",
+        "G0 Z10.",
+        "X15.",
+        "Z2.",
+        "G1 Z-3.000",
+        "G0 Z-1.000",
+        "G1 Z-7.",
+        "G0 Z10.",
+        "G80",
+    ]);
+}
+
+#[test]
+fn a_written_peck_value_ends_with_the_cycle() {
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G83 X5. Y5. Z-7. R2. Q5. ,D1.5 F100.",
+        "G80",
+        "G83 X15. Y5. Z-7. R2. Q5. F100.",
+        "G80",
+    ];
+    expand_without_form(FANUC, &program).refused(&["5 peck-clearance-missing"]);
+}
+
+#[test]
+fn a_peck_value_the_manual_does_not_describe_is_refused() {
+    let with = |lines: &[&str]| -> Vec<String> {
+        let mut program = vec![HEAD.to_string(), "G0 X0. Y0. Z10. S1000 M3".to_string()];
+        program.extend(lines.iter().map(|line| line.to_string()));
+        program.push("G80".to_string());
+        program
+    };
+    let hole = "G83 X5. Y5. Z-7. R2. Q5. ,D1.5 F100.";
+    for (lines, wanted) in [
+        // 0 and below.
+        (
+            vec!["G83 X5. Y5. Z-7. R2. Q5. ,D0. F100."],
+            "3 param-unknown",
+        ),
+        (
+            vec!["G73 X5. Y5. Z-7. R2. Q5. ,D-1. F100."],
+            "3 param-unknown",
+        ),
+        // A block that drills no hole.
+        (vec!["G83 Z-7. R2. Q5. ,D1.5 F100. K0"], "3 param-unknown"),
+        (vec![hole, ",D1."], "4 param-unknown"),
+        (vec![hole, "Q4. ,D1."], "4 param-unknown"),
+        // Another cycle code, and back to the first one.
+        (
+            vec![hole, "G73 X15. Y5. Z-7. R2. Q5. F100."],
+            "4 param-unknown",
+        ),
+        (
+            vec![
+                hole,
+                "G81 X15. Y5. Z-7. R2. F100.",
+                "G83 X25. Y5. Z-7. R2. Q5. F100.",
+            ],
+            "5 param-unknown",
+        ),
+        // The unit of a word without a decimal point.
+        (
+            vec!["G83 X5. Y5. Z-7. R2. Q5. ,D1 F100."],
+            "3 machine-dependent",
+        ),
+        // Out of the hole between two pecks.
+        (
+            vec!["G73 X5. Y5. Z-7. R2. Q5. ,D6. F100."],
+            "3 value-missing",
+        ),
+        (
+            vec!["G83 X5. Y5. Z-7. R2. Q5. ,D5. F100."],
+            "3 value-missing",
+        ),
+        // A cycle without pecks has no such value.
+        (vec!["G81 X5. Y5. Z-7. R2. ,D1. F100."], "3 param-unknown"),
+    ] {
+        let program = with(&lines);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        expand(FANUC, &program, None).refused(&[wanted]);
+    }
+}
+
+#[test]
+fn a_control_without_the_word_refuses_it() {
+    expand(
+        BROTHER,
+        &one_hole("G83 X5. Y5. Z-10. R2. Q5. ,D1.5 F100."),
+        None,
+    )
+    .refused(&["4 param-unknown"]);
+    expand(
+        HAAS,
+        &one_hole("G73 X5. Y5. Z-10. R2. Q5. ,D1.5 F100."),
+        None,
+    )
+    .refused(&["4 param-unknown"]);
 }

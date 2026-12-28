@@ -183,6 +183,16 @@ pub const LEVEL_WORD_ROLES: [&str; 5] = ["r-plane", "surface", "depth", "return"
 /// B-64694EN-2, p. 42 and 51); Haas has no page. There a negative `Q` stays refused.
 const PECK_SIGN_IGNORED: [&str; 1] = ["brother"];
 
+/// The word that writes the machine's peck value into the program, and the profiles whose
+/// control has it.
+///
+/// Fanuc 0i-F Plus B-64694EN-2: in `G73` it is the retract after each peck in place of parameter
+/// 5114 (p. 40, 42), in `G83` the distance above the last bottom in place of 5115 (p. 40, 51).
+/// It belongs in a block that drills and stays for the cycle (p. 40). The older Fanuc controls,
+/// Haas and Brother have the machine setting only.
+const PECK_VALUE: &str = ",D";
+const PECK_VALUE_PROFILES: [&str; 1] = ["fanuc-gcode"];
+
 /// The working plane the expansion knows, and its axes.
 const PLANE: &str = "XY";
 const PLANE_AXES: [&str; 2] = ["X", "Y"];
@@ -783,6 +793,9 @@ struct Memory {
     step_key: Option<(usize, i64, usize, String)>,
     result: (Vec<Hole>, Vec<CycleRefusal>),
     words: OrdMap<Kept>,
+    /// The cycle code the [`PECK_VALUE`] in `words` was written for; empty where it counts for
+    /// no cycle any more, or was written in a way the manual does not describe.
+    peck_value_of: String,
     initial: Option<Decimal>,
     initial_token: Option<Token>,
     defining: Option<Data>,
@@ -1385,19 +1398,23 @@ fn data_alone(step: &Step, tracker: &PathTracker) -> Option<String> {
     if !is(sets_in(interp, entry).get("cycle"), "start") {
         return None;
     }
+    let pecks = entry.is_some_and(|entry| roles_of(Some(entry)).values_contains("peck"));
     let feed = upper_json(tracker.profile.get("addresses").get("feed"));
     let feed = if feed.is_empty() {
         "F".to_string()
     } else {
         feed
     };
-    let params: BTreeSet<String> = entry
+    let mut params: BTreeSet<String> = entry
         .map(params_of)
         .unwrap_or_default()
         .iter()
         .map(|p| address_of(p).to_uppercase())
         .filter(|address| *address != feed)
         .collect();
+    if pecks && one_of(tracker.profile.get("id"), &PECK_VALUE_PROFILES) {
+        params.insert(PECK_VALUE.to_string());
+    }
     for token in &step.tokens {
         let value_text = token.value_text.as_deref().unwrap_or("");
         let address = upper_opt(token.address.as_deref());
@@ -1845,6 +1862,10 @@ impl<'t, 'a> Block<'t, 'a> {
                 return Ok(Vec::new());
             }
         };
+        if self.memory.peck_value_of != running {
+            // "Modal during the cycle" does not say whether another cycle code takes it over.
+            self.memory.peck_value_of.clear();
+        }
         if self.interp().entries.of(entry).threads_truthy || self.interp().block_flags().pitch_feed
         {
             self.refuse("tapping", running);
@@ -2033,6 +2054,7 @@ impl<'t, 'a> Block<'t, 'a> {
         for (address, token) in written.iter() {
             let role = match roles.get(address) {
                 Some(role) => *role,
+                None if address == PECK_VALUE => "advance",
                 None => {
                     let text = text_of(token);
                     self.refuse(
@@ -2063,7 +2085,11 @@ impl<'t, 'a> Block<'t, 'a> {
         }
         self.words = words;
         self.schema = Some(schema);
-        let (retract, clearance) = needs_peck_values(Some(schema));
+        let (mut retract, mut clearance) = needs_peck_values(Some(schema));
+        if self.writes_peck_value() {
+            // The program writes the value itself (`,D`): the form's is not asked for.
+            (retract, clearance) = (false, false);
+        }
         if retract && self.pecks.retract.is_none() {
             self.refuse("peck-retract-missing", "");
         }
@@ -2333,20 +2359,28 @@ impl<'t, 'a> Block<'t, 'a> {
                 if covered.contains(&address) {
                     continue;
                 }
-                if address == ",D" && roles.values_contains("peck") {
-                    self.refuse(
-                        "param-unknown",
-                        format!(
-                            "{}, the peck clearance written in the cycle block, which gEdit does not read yet",
-                            text_of(token)
-                        ),
-                    );
+                if address == PECK_VALUE && roles.values_contains("peck") {
+                    if self.profile_is(&PECK_VALUE_PROFILES) {
+                        removed.insert(at);
+                        block.insert(&address, at);
+                    } else {
+                        self.refuse(
+                            "param-unknown",
+                            format!(
+                                "{}, the peck clearance written in the cycle block, which gEdit does not read yet",
+                                text_of(token)
+                            ),
+                        );
+                    }
                 } else {
                     self.refuse("param-unknown", text_of(token));
                 }
                 continue;
             }
             own.push(at);
+        }
+        if let Some(at) = block.get(PECK_VALUE).copied() {
+            self.check_peck_value(at, &block, &roles);
         }
         let distances = self.interp().distance() == "incremental";
         let mut data: OrdMap<Kept> = self.memory.words.clone();
@@ -2381,6 +2415,22 @@ impl<'t, 'a> Block<'t, 'a> {
                 }
             }
         }
+        if let Some((token, line, _)) = data.get(PECK_VALUE) {
+            if roles.values_contains("peck") {
+                if self.found.is_empty() && self.memory.peck_value_of.is_empty() {
+                    self.refuse(
+                        "param-unknown",
+                        format!(
+                            "{} (line {}), written for another cycle code; the manual does not say whether it still counts",
+                            text_of(token),
+                            line
+                        ),
+                    );
+                }
+                words.insert(PECK_VALUE, token.clone());
+                lines.insert(PECK_VALUE, *line);
+            }
+        }
         let [r_plane, depth] = levels;
         self.modes = LevelModes {
             r_plane: r_plane.as_ref().is_some_and(|kept| kept.2),
@@ -2402,6 +2452,42 @@ impl<'t, 'a> Block<'t, 'a> {
             }
         }
         (words, lines)
+    }
+
+    /// The cycle has its peck value from the program, not from the form.
+    fn writes_peck_value(&self) -> bool {
+        self.words
+            .get("advance")
+            .is_some_and(|token| upper_opt(token.address.as_deref()) == PECK_VALUE)
+    }
+
+    /// A [`PECK_VALUE`] in the cycle block, the token at `at`: above 0, and in a block that
+    /// drills. What any other one does no manual says.
+    fn check_peck_value(&mut self, at: usize, block: &OrdMap<usize>, roles: &OrdMap<&'static str>) {
+        let token = self.token(at);
+        let word = |wanted: &[&str]| {
+            block
+                .iter()
+                .find(|(address, _)| roles.get(address).is_some_and(|r| wanted.contains(r)))
+                .map(|(_, at)| self.token(*at))
+        };
+        let none = word(&["repeat"])
+            .and_then(decimal_of)
+            .is_some_and(|count| count.is_zero());
+        let why = if none || word(&["position", "r-plane", "depth"]).is_none() {
+            Some("in a block that drills no hole")
+        } else if decimal_of(token).is_some_and(|value| value <= zero()) {
+            Some("a peck clearance of 0 or less")
+        } else {
+            None
+        };
+        self.memory.peck_value_of = match why {
+            Some(_) => String::new(),
+            None => self.step.cycle.clone().unwrap_or_default(),
+        };
+        if let Some(why) = why {
+            self.refuse("param-unknown", format!("{}, {}", text_of(token), why));
+        }
     }
 
     /// `CYCL CALL POS X… Y… Z…`: returns the approach (`rapid`, the feed word, `""`).
@@ -3247,6 +3333,11 @@ impl<'b, 't, 'a> HoleBuilder<'b, 't, 'a> {
     /// A step value: a role's value or one of the form's peck values (Q4-9).
     fn value_of(&self, item: &Json, what: &str) -> Result<Decimal, CycleError> {
         if item.as_obj().is_some_and(|obj| obj.contains_key("form")) {
+            if self.block.writes_peck_value() {
+                if let Some(written) = self.values.get("advance") {
+                    return Ok(written.clone());
+                }
+            }
             let retract = is(item.get("form"), "peckRetract");
             let found = if retract {
                 &self.block.pecks.retract
@@ -3392,6 +3483,12 @@ impl<'b, 't, 'a> HoleBuilder<'b, 't, 'a> {
                     }
                     if retract > zero() {
                         let level = add(previous, &retract);
+                        if self.block.writes_peck_value() && level > start {
+                            return Err(CycleError::new(
+                                "value-missing",
+                                "a chip-break retract that reaches above the R point",
+                            ));
+                        }
                         if is(retract_at, "feed-out") {
                             let mut moved = Self::tool_move("feed", level).at(index);
                             moved.feed = self.feed_text("feed-out");

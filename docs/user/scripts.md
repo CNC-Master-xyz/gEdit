@@ -942,6 +942,14 @@ cycle (`G73`) pulls back between pecks, and how far above the last depth a deep 
 machine's Motion data** ([Machines](machines.md#motion-and-limits)) and you can change them
 for the run. A program with such a cycle and an empty field is refused.
 
+On Fanuc milling (the 0i-F Plus has it) the program can write this value itself, as `,D` in a
+`G73` or `G83` block that drills: `G83 X10. Y10. Z-20. R2. Q5. ,D1.5 F100.`. It then counts in
+place of the form's value, for this hole and the ones that follow until `G80` or a motion code,
+and the form's value is not asked for. The block is refused when `,D` is 0 or below, when it
+stands in a block that drills no hole, and when the cycle code changes (`G73` after `G83`) and
+the new block does not write `,D` again: the manual does not say what the control does then.
+Statistics and Time, the extents and the Backplot read `,D` the same way.
+
 The field **Units of the peck values** (mm or inch) says in which unit the two values are
 written. It is prefilled from the machine's units in Motion data. When the unit differs from
 the unit of the program at the cycle, the values are converted (by 25.4, exactly). A value
@@ -958,9 +966,8 @@ Left empty, the values are read in the units of the program.
   address word that is not a code, an `M`, `S`, `T` or `F` word, a block number or a
   parameter of that very cycle. Writing it out would put the stray word on a rapid move.
   Two cases are known: the `I` of the small-hole peck mode of `G83` (a mode set by an M code
-  of the machine), and the `,D` of `G73` and `G83`, the clearance of newer controls (`G83 …
-  Q5. ,D1.5`). gEdit does not read `,D` yet, so the block is refused and the value from the
-  form is never used instead.
+  of the machine), and a `,D` on Haas or Brother, whose manuals do not have it (on Fanuc see
+  *The pecks* above).
 - **A return level that is only assumed.** A Fanuc cycle returns to the initial level
   after `G98` and to the R point after `G99`. If neither the program nor the machine's power-on
   codes say which is in force, the cycle is refused as *the return level is only assumed*:
