@@ -630,7 +630,7 @@ describe('5h-11 to 5h-13: labels inside a block, and the numbers that count part
       [['6 CONTOUR DEF P1 = LBL 1 I2 = "ISLE.H" DEPTH5 I3 "HOLE.H"'], ['DEPTH=5→depth']],
       [['6 CONTOUR DEF ~', '  P1 = "A.H" ~', '  I2 = QS2 DEPTH5'], ['DEPTH=5→depth']],
       [['  I2 = LBL 2 DEPTH5'], ['DEPTH=5→depth']],
-      [['6 PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 Y+3)'], ['X=+25→x', 'Y=+33.5→y', 'X=+15→x_2', 'Y=+3→y_2']],
+      [['6 PATTERN DEF POS1 (X+25 Y+33.5 Z+0 ) POS2 (X+15 Y+3 Z+0 )'], ['X=+25→x', 'Y=+33.5→y', 'Z=+0→z', 'X=+15→x_2', 'Y=+3→y_2', 'Z=+0→z_2']],
       [['6 CYCL DEF 200 DRILLING ~', '  Q200=2 ~', '  Q201=-15'], ['Q200=2→q200', 'Q201=-15→q201']],
     ];
     for (const [lines, expected] of cases) expect(summary(klartext(lines)), lines[0]).toEqual(expected);
