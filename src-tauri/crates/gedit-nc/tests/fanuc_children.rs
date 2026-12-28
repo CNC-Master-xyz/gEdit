@@ -1730,8 +1730,9 @@ fn the_other_words_of_a_lathe_cycle_are_no_sizes() {
     assert_eq!(block, "G83 Z-19. R-4. Q5000 F0.1 C91. M31 ,D1.");
     assert_eq!(kept, ["2 data", "2 data", "2 data"]);
     let (block, kept) = of("G32 Z-20. F1.5 Q180000");
-    assert_eq!(block, "G32 Z-19. F2.5 Q180000");
-    assert_eq!(kept, ["2 count"]);
+    // The lead of the thread stays as well (5b-03).
+    assert_eq!(block, "G32 Z-19. F1.5 Q180000");
+    assert_eq!(kept, ["2 thread-lead", "2 count"]);
 }
 
 /// `G7.1 C0` ends the cylinder (B-64694EN p.89-93): behind it the commands work again, as they
