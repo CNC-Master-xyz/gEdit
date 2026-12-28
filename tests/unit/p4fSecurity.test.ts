@@ -52,10 +52,13 @@ function collect(node: unknown, into: Set<string>): void {
 describe('the bundle', () => {
   const conf = json('src-tauri/tauri.conf.json');
 
-  it('registers the ten extensions the owner chose (Q4-21) and not the ones other programs use', () => {
-    const associations = conf.bundle.fileAssociations as { ext: string[]; role?: string; mimeType?: string }[];
+  it('registers the ten extensions the owner chose (Q4-21) and `.i`, and not the ones other programs use', () => {
+    const associations = conf.bundle.fileAssociations as { ext: string[]; role?: string; rank?: string; mimeType?: string }[];
     const ext = associations.flatMap((a) => a.ext);
-    expect([...ext].sort()).toEqual(['cnc', 'eia', 'mpf', 'min', 'nc', 'ncc', 'ptp', 'spf', 'ssb', 'tap'].sort());
+    expect([...ext].sort()).toEqual(['cnc', 'eia', 'i', 'mpf', 'min', 'nc', 'ncc', 'ptp', 'spf', 'ssb', 'tap'].sort());
+    // Heidenhain DIN/ISO (5d-43): `.i` is a preprocessed C file elsewhere, so gEdit only offers
+    // itself for it and does not take it from another program (macOS reads the rank).
+    expect(associations.filter((a) => a.rank !== undefined).map((a) => [a.ext, a.rank])).toEqual([[['i'], 'Alternate']]);
     for (const other of ['txt', 'h', 'iso', 'sub']) expect(ext).not.toContain(other);
     // A MIME type here would also claim that type for other programs' files on Linux.
     for (const association of associations) expect(association.mimeType).toBeUndefined();

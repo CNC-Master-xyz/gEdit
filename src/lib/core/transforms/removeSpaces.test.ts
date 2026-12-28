@@ -13,6 +13,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { cpOf } from '../../../../tests/unit/helpers/profiles';
 import { readTransformCases } from '../../../../tests/unit/helpers/transformCases';
 import { noMachine } from '$lib/core/machines/effective';
 import type { CodeDb } from '$lib/core/codes/types';
@@ -99,6 +100,27 @@ describe('removeSpaces rules', () => {
     expect(run('CALL OSUB QA=1 QB=2', okuma)).toBe('CALL OSUB QA=1 QB=2');
     // Fanuc has no such rule.
     expect(run('N10 G0 X10. Y5.')).toBe('N10G0X10.Y5.');
+  });
+
+  // The tokenizer reads `X=50F0.3` as two words, but no manual says that the control does.
+  it('keeps the blank behind a word written with an equals sign, in every dialect', () => {
+    for (const cp of [okuma, cpOf('okuma-osp-mill')]) {
+      expect(run('G1 X=50 F0.3', cp)).toBe('G1X=50 F0.3');
+      expect(run('G1 X=50 Z=20 F0.3', cp)).toBe('G1X=50 Z=20 F0.3');
+      expect(run('X=V1 Z5 M8', cp)).toBe('X=V1 Z5M8');
+      expect(run('X=V1 Z=V2', cp)).toBe('X=V1 Z=V2');
+      expect(run('G1 X=[V1+2] Z5 M8', cp)).toBe('G1X=[V1+2] Z5M8');
+      expect(run('G1 X=V1*2 Z5 M8', cp)).toBe('G1X=V1*2 Z5M8');
+      expect(run('X=V1 + 2 Z5 M8', cp)).toBe('X=V1 + 2 Z5M8');
+      expect(run('G1 X=50 (A) Z5  ', cp)).toBe('G1X=50 (A)Z5');
+      expect(run('G15 H=1 Z5 M8', cp)).toBe('G15H=1 Z5M8');
+    }
+    for (const id of ['fanuc-gcode', 'haas', 'mazak', 'brother']) {
+      expect(run('#1=5 G1 X10. Y5.', cpOf(id)), id).toBe('#1=5 G1X10.Y5.');
+      expect(run('#1 = 5 G1 X10. Y5.', cpOf(id)), id).toBe('#1 = 5 G1X10.Y5.');
+      expect(run('#1 = #2 + 5 G1 X10. Y5.', cpOf(id)), id).toBe('#1 = #2 + 5 G1X10.Y5.');
+      expect(run('#1=[#2+5] G1 X10. Y5.', cpOf(id)), id).toBe('#1=[#2+5] G1X10.Y5.');
+    }
   });
 
   it('is not available where spaces separate the words', () => {

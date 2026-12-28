@@ -27,10 +27,14 @@ export default {
     '{action} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit finds comments only as the Siemens language writes them.',
   isoCommentsAbove:
     '{action} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit finds comments only as the Siemens language writes them.',
+  isoCommentsStart:
+    '{action} did not run: the machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect, and gEdit finds comments only as the Siemens language writes them.',
   isoSpaces:
     '{action} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit tells words apart only as the Siemens language writes them.',
   isoSpacesAbove:
     '{action} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit tells words apart only as the Siemens language writes them.',
+  isoSpacesStart:
+    '{action} did not run: the machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect, and gEdit tells words apart only as the Siemens language writes them.',
   // A `;` inside round brackets, in a program with `G290` or `G291` but outside the ISO part gEdit found.
   isoBracket:
     '{action} did not run: line {line} has a “;” inside round brackets. This program changes between the Siemens language and the ISO dialect in line {codeLine}. In the ISO dialect the whole bracket is a comment, but gEdit reads the comment only from the “;” on. Take the “;” out of the brackets, or select other lines.',
@@ -38,4 +42,6 @@ export default {
     '{action} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit finds jumps to block numbers only as the Siemens language writes them.',
   isoJumpsAbove:
     '{action} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit finds jumps to block numbers only as the Siemens language writes them.',
+  isoJumpsStart:
+    '{action} did not run: the machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect, and gEdit finds jumps to block numbers only as the Siemens language writes them.',
 } as const satisfies Messages;

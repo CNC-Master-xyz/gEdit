@@ -18,7 +18,7 @@
     "priority": -1,
     "extensions": { "i": 20 },
     "content": [
-      { "pattern": "^\\s*(?:N\\d+\\s*)?%\\s*(?!_N_)[^\\s;*(%]+\\s+G7[01](?!\\d)(?:\\s*G50)?\\s*\\*?\\s*(?:;.*)?$", "weight": 200000 },
+      { "pattern": "^\\s*(?:N\\d+\\s*)?%\\s*(?!_N_)(?!(?:MPF|SPF)\\d+\\s[^*]*$)[^\\s;*(%]+\\s+G7[01](?!\\d)(?:\\s*G50)?\\s*\\*?\\s*(?:;.*)?$", "weight": 200000 },
       { "pattern": "^[^;(\"]*(?<![A-Z])G98\\s*L\\s*(?:\\d|\")", "weight": 20 },
       { "pattern": "^[^;(\"]*(?<![A-Z])D\\d{1,2}\\s*Q[LR]?\\d+\\s*P0?1(?![\\d.])", "weight": 20 },
       { "pattern": "^[^;(\"*]*(?<![A-Z])D(?:09|1[0-2])\\s*P0?1(?![\\d.])", "weight": 20 },
@@ -58,6 +58,7 @@
       "P23", "P24", "SRC_", "SEA_", "KEY_", "TAG_", "ATR_", "DAT", "BEG", "DECIMALS"
     ],
     "positionsUnread": true,
+    "blockStartWords": ["TOOL", "CALL"],
     "keepUnreadBlocks": true,
     "maxMCodes": 4,
     "plainTextRun": 4,
@@ -67,8 +68,8 @@
       "PLANE RELATIV", "PLANE AXIAL", "PLANE RESET", "MOVE", "TURN", "STAY", "TABLE ROT", "COORD ROT", "SEQ+", "SEQ-", "SYM+",
       "SYM-", "MAX", "FUNCTION TCPM", "FUNCTION RESET TCPM", "F TCP", "F CONT", "AXIS POS", "AXIS SPAT", "PATHCTRL AXIS",
       "PATHCTRL VECTOR", "REFPNT TIP-TIP", "REFPNT TIP-CENTER", "REFPNT CENTER-CENTER", "FPOL", "FL", "FLT", "FC", "FCT",
-      "BLK FORM CYLINDER", "BLK FORM ROTATION", "DECLARE STRING", "FMAX", "FAUTO", "FMAXT", "FUNCTION FEED",
-      "FUNCTION DWELL", "FUNCTION S-PULSE", "FUNCTION LIFTOFF", "TCS", "FUNCTION COUNT", "FUNCTION PROG PATH", "FUNCTION CORRDATA", "SEL CORR-TABLE", "DECLARE CONTOUR",
+      "BLK FORM CYLINDER", "BLK FORM ROTATION", "DECLARE STRING", "FMAX", "FAUTO", "FMAXT", "FUNCTION FEED", "FUNCTION FEED DWELL RESET", "FUNCTION FEED DWELL",
+      "FUNCTION DWELL", "FUNCTION S-PULSE", "FUNCTION S-PULSE RESET", "FUNCTION LIFTOFF", "FUNCTION LIFTOFF RESET", "FUNCTION LIFTOFF ANGLE", "TCS", "FUNCTION COUNT", "FUNCTION COUNT INC", "FUNCTION COUNT RESET", "FUNCTION COUNT TARGET", "FUNCTION COUNT REPEAT", "FUNCTION PROG PATH", "FUNCTION PROG PATH IS CONTOUR", "FUNCTION PROG PATH OFF", "FUNCTION CORRDATA", "FUNCTION CORRDATA RESET", "SEL CORR-TABLE", "DECLARE CONTOUR",
       "IS UNDEFINED", "IS DEFINED", "SET UNDEFINED", "CLSD+", "CLSD-", "FSELECT", "REF", "PAT", "PGM", "TAB", "CNT", "SQ", "SQRT",
       "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "LN", "LOG", "EXP", "NEG", "INT", "ABS", "FRAC", "SGN", "PI",
       "SUBSTR", "TOCHAR", "TONUMB", "INSTR", "STRLEN", "STRCOMP", "SYSSTR", "CFGREAD", "SYSREAD", "TABOPEN", "TABWRITE", "TABREAD",
@@ -100,7 +101,7 @@
     "feedUnitWords": { "FU": "per-rev", "FZ": "per-tooth" }
   },
   "toolCall": {
-    "trigger": "^(?!\\s*N9{6}(?:99)?(?!\\d))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*)?(?:/\\s*)?(?:%|D\\d|G\\s*:|G(?:39|60)(?!\\d)|G[1-9]\\d\\d(?!\\d)|Q[CLRS]?\\d+\\s*=|(?!TOOL\\s+CALL)[A-Z]{3,}|(?:FN|UDC)\\s))(?!.*(?<![A-Z_])(?:G(?:99|51|62)|M124)(?!\\d))[^\"]*?(?<![A-Z_:.\\\\])T(?:OOL\\s+CALL)?\\s*(?:\\d|\"|QS?\\d)",
+    "trigger": "^(?!\\s*N9{6}(?:99)?(?!\\d))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*)?(?:/\\s*)?(?:%|D\\d|G\\s*:|G(?:39|60)(?!\\d)|G[1-9]\\d\\d(?!\\d)|Q[CLRS]?\\d+\\s*=|(?!TOOL\\s+CALL)[A-Z]{3,}|[A-Z]{2}\\s|(?:FN|UDC)\\s))(?!.*(?<![A-Z_])(?:G(?:99|51|62)|M124)(?!\\d))[^\"]*?(?<![A-Z_:.\\\\])T(?:OOL\\s+CALL)?\\s*(?:\\d|\"|QS?\\d)",
     "tool": "(?<![A-Z_:.\\\\])T(?:OOL\\s+CALL)?\\s*(?<tool>\\d+(?:[.,]\\d(?!\\d))?|\"[^\"]+\"|QS?\\d+)",
     "toolFrom": "same-line"
   },

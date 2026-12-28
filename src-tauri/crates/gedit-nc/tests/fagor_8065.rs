@@ -185,7 +185,7 @@ fn refuses(command: &str, member: &str, what: &str) {
     let profile = built_in();
     let outcome = run(&profile, command, "{}", &[], &PART);
     let said =
-        format!("gEdit does not read the {what} of Fagor CNC 8065/8070, milling programs yet.");
+        format!("gEdit does not yet read the {what} of programs for Fagor CNC 8065/8070, milling.");
     assert_eq!(
         (outcome.code, outcome.stdout.as_str()),
         (1, ""),
@@ -232,7 +232,7 @@ fn the_backplot_refuses() {
     let refusal = backplot::compute(&context(&built_in(), "{}", &[], lines.len()), &lines);
     assert_eq!(
         refusal.err().as_deref(),
-        Some("gEdit does not read the positions of Fagor CNC 8065/8070, milling programs yet.")
+        Some("gEdit does not yet read the positions of programs for Fagor CNC 8065/8070, milling.")
     );
 }
 

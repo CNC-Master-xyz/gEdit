@@ -12,6 +12,7 @@
     "content": [
       { "pattern": "^;?%_N_\\w+_(?:MPF|SPF)", "weight": 5000 },
       { "pattern": "^;\\$PATH=", "weight": 5000 },
+      { "pattern": "^\\s*%\\s?(?:MPF|SPF)\\s?\\d+(?![A-Z0-9_])[^*]*$", "weight": 5000 },
       { "pattern": "^(?![\\d(;])(?:[^\";]*\"[^\"]*\")*[^\";]*?(?<![A-Z0-9_$])(?:CYCLE(?:6[0134]|7[026-9]|832|899)|POCKET[34]|SLOT[12]|LONGHOLE)(?![A-Z0-9_])", "weight": 6 },
       { "pattern": "^(?![\\d(;])(?![^;]*(?<![A-Z0-9_$])T\\d+(?![\\d.]|[ \\t]*=))(?:[^\";]*\"[^\"]*\")*[^\";]*?(?<![A-Z0-9_$])M0*6(?![\\d.]|[ \\t]*=)", "weight": 5 },
       { "pattern": "^(?![\\d(;])(?:[^\";]*\"[^\"]*\")*[^\";]*?(?<![A-Z0-9_$])CYCLE800(?![A-Z0-9_])", "weight": 5 },
@@ -75,6 +76,19 @@
                 "toolFrom": "same-line"
               }
             }
+          }
+        ]
+      },
+      {
+        "id": "startLanguage",
+        "label": "Language at power-on",
+        "default": "siemens",
+        "choices": [
+          { "value": "siemens", "label": "The control starts in the Siemens language (MD20150[46] = 1, default)" },
+          {
+            "value": "iso",
+            "label": "The control starts in ISO mode: a program is Fanuc-style code up to its first G290 (MD20150[46] = 2)",
+            "overlay": { "modal": { "language": "iso" } }
           }
         ]
       }

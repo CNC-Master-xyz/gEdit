@@ -11,6 +11,8 @@ export default {
   empty: 'Nothing to list for this program.',
   noDocument: 'Open a program to see its structure.',
   lineTooltip: 'Line {line}',
+  /** 5d-54: the one row of a part of a Sinumerik program in the ISO dialect. */
+  isoPart: 'ISO part up to line {last}, not read',
   kinds: {
     tool: 'Tool call',
     program: 'Program',

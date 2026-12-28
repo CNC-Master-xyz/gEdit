@@ -515,6 +515,50 @@ export function plainTextRule(p: Profile, keywords: string | null): GrammarRule 
   return [`[A-Za-z]{${run},}(?:\\s+${notKeyword}[A-Za-z]+(?![A-Za-z])(?!\\s*(?:${starts})))*`, ''];
 }
 
+/** The state a block is painted in behind letters that begin no block of the dialect (5d-31). */
+export const UNREAD_STATE = 'unreadBlock';
+
+/**
+ * The letters at the start of a block that make it a block gEdit does not read
+ * (`syntax.blockStartWords`; `unknownStartEndAt` in the tokenizer), as a pattern for a rule that
+ * already knows it stands there; null where the profile lists no such words. `value` is what may
+ * stand behind an address, `readings` the other readings the tokenizer tries first.
+ */
+export function unknownStartPattern(p: Profile, value: string, readings: readonly (string | null)[]): string | null {
+  const listed = p.syntax?.blockStartWords;
+  if (!Array.isArray(listed)) return null;
+  const known = [...new Set([...listed, ...orderedKeywords(p)].map((word) => String(word).trim().split(/\s+/)[0].toUpperCase()))].sort((a, b) => b.length - a.length);
+  const incremental = p.syntax?.incrementalPrefix;
+  const not = [
+    ...(known.length === 0 ? [] : [`(?:${known.map(escapeLiteral).join('|')})(?![A-Za-z_])`]),
+    `[A-Za-z]${value}`,
+    ...(typeof incremental === 'string' && incremental.length === 1 ? [`${escapeLiteral(incremental)}[A-Za-z]${value}`] : []),
+    ...readings.filter((source): source is string => source !== null),
+  ];
+  return `(?!${not.join('|')})[A-Za-z]{2,}`;
+}
+
+/** The roles that stay in a block that is not read: what the tokenizer reads there by itself. */
+const UNREAD_ROLES: ReadonlySet<Role | '@rematch' | ''> = new Set<Role | '@rematch' | ''>(['blockNumber', 'comment', 'operator', 'string', 'keyword', 'variable']);
+
+/**
+ * The rules of `UNREAD_STATE`, made of the rules of the block: the words keep their extent and lose
+ * their colour. `words` replaces the rules that paint a word of the tokenizer as a keyword
+ * (Klartext `R0`, `DR+`).
+ */
+export function unreadBlockRules(rules: readonly GrammarRule[], words: ReadonlyMap<GrammarRule, GrammarRule>): GrammarEntry[] {
+  const plain = (step: GrammarStep): GrammarStep => (typeof step === 'string' && !UNREAD_ROLES.has(step) ? '' : step);
+  return [
+    STATE_EXIT,
+    ...rules
+      .filter(([source]) => !source.startsWith('^'))
+      .map((rule): GrammarRule => {
+        const [source, action] = words.get(rule) ?? rule;
+        return [source, Array.isArray(action) ? action.map(plain) : plain(action)];
+      }),
+  ];
+}
+
 /**
  * Several block-skip marks on one block (`/1 /3 N10 G1`): where the mark takes a level, the
  * tokenizer reads each one as a `skip` of its own at the head of the block (`pushSkips`,

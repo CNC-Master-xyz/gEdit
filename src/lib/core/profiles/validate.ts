@@ -139,6 +139,10 @@ export const LONG_ADDRESS = /^[A-Za-z](?:[A-Za-z0-9]{1,11}|[A-Za-z0-9]{1,10}_)$/
 export const BLOCK_END = /^[^\sA-Za-z0-9]$/;
 /** D7.4: the most addresses `syntax.longAddresses` lists. */
 export const MAX_LONG_ADDRESSES = 200;
+/** 5d-31: a word of `syntax.blockStartWords`: letters only. */
+export const BLOCK_START_WORD = /^[A-Za-z]{2,32}$/;
+/** 5d-31: the most words `syntax.blockStartWords` lists. */
+export const MAX_BLOCK_START_WORDS = 200;
 /** P4h (§6.10 rule 9; Q4-19): the bounds of `editing.tabWidth` and `editing.rulers`. */
 export const MAX_TAB_WIDTH = 16;
 export const MAX_RULERS = 8;
@@ -827,6 +831,8 @@ function checkSyntax(value: unknown, p: Problems): void {
   checkNameList(syntax.extraAxisNames, 'syntax.extraAxisNames', EXTRA_AXIS_NAME, MAX_EXTRA_AXES, p);
   // D7.4: the long addresses of packed text, and a dialect whose positions gEdit does not read.
   checkNameList(syntax.longAddresses, 'syntax.longAddresses', LONG_ADDRESS, MAX_LONG_ADDRESSES, p);
+  // 5d-31: the words a block may begin with besides the keywords.
+  checkNameList(syntax.blockStartWords, 'syntax.blockStartWords', BLOCK_START_WORD, MAX_BLOCK_START_WORDS, p);
   optBool(syntax.positionsUnread, 'syntax.positionsUnread', p);
   optBool(syntax.keepUnreadBlocks, 'syntax.keepUnreadBlocks', p);
   optBool(syntax.speedsUnread, 'syntax.speedsUnread', p);
@@ -876,7 +882,7 @@ function checkSyntax(value: unknown, p: Problems): void {
   checkTextFields(syntax, caseSensitive, p);
 }
 
-/** `syntax.extraAxisNames` (P4h, §6.10 rule 13) and `syntax.longAddresses` (D7.4): no name twice (ignoring case). */
+/** `syntax.extraAxisNames` (P4h, §6.10 rule 13) and `syntax.longAddresses` (D7.4) and `syntax.blockStartWords` (5d-31): no name twice (ignoring case). */
 function checkNameList(value: unknown, path: string, allow: RegExp, cap: number, p: Problems): void {
   if (value === undefined) return;
   const before = p.list.length;
@@ -1072,6 +1078,7 @@ function checkModal(value: unknown, p: Problems, o: ProfileValidationOptions): v
 
   optEnum(modal.units, 'modal.units', p, ['mm', 'inch'] as const);
   optEnum(modal.diameter, 'modal.diameter', p, ['on', 'off'] as const);
+  optEnum(modal.language, 'modal.language', p, ['iso', 'native'] as const);
   const sources = optObj(modal.sources, 'modal.sources', p);
   if (sources) {
     for (const [key, source] of Object.entries(sources)) {
@@ -1341,6 +1348,7 @@ function checkOverlay(value: unknown, path: string, p: Problems): void {
   }
 
   const modal = optObj(overlay.modal, `${path}.modal`, p);
+  if (modal) optEnum(modal.language, `${path}.modal.language`, p, ['iso', 'native'] as const);
   const initial = modal === null ? null : optObj(modal.initial, `${path}.modal.initial`, p);
   if (initial) {
     for (const [group, code] of Object.entries(initial)) {

@@ -19,6 +19,7 @@
     "content": [
       { "pattern": "^;?%_N_\\w+_(?:MPF|SPF)", "weight": 5000 },
       { "pattern": "^;\\$PATH=", "weight": 5000 },
+      { "pattern": "^\\s*%\\s?(?:MPF|SPF)\\s?\\d+(?![A-Z0-9_])[^*]*$", "weight": 5000 },
       { "pattern": "(?<![A-Z0-9_$])CYCLE\\d+(?![A-Z0-9_])", "weight": 4 },
       { "pattern": "=[ \\t]*(?:AC|IC|DC|ACP|ACN)[ \\t]*\\(", "weight": 4 },
       { "pattern": "(?<![A-Z0-9_$])CR[ \\t]*=", "weight": 4 },
@@ -304,6 +305,26 @@
           {
             "value": "stays",
             "label": "Y stays: the Z mirror for the counter spindle leaves Y as written"
+          }
+        ]
+      },
+      {
+        "id": "startLanguage",
+        "label": "Language at power-on",
+        "default": "siemens",
+        "choices": [
+          {
+            "value": "siemens",
+            "label": "The control starts in the Siemens language (MD20150[46] = 1, default)"
+          },
+          {
+            "value": "iso",
+            "label": "The control starts in ISO mode: a program is Fanuc-style code up to its first G290 (MD20150[46] = 2)",
+            "overlay": {
+              "modal": {
+                "language": "iso"
+              }
+            }
           }
         ]
       }

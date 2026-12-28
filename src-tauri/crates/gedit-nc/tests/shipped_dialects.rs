@@ -1307,6 +1307,116 @@ fn klartext_speeds_doubled(program: &[&str]) -> Vec<String> {
     .collect()
 }
 
+/// 5d-31: `OPEN FILE` (TNC 640 technical manual 34059x-11 p. 56) takes the name of a file. In a
+/// block that begins with a word gEdit does not know, `S500` and `F200` may be such a name: the
+/// commands leave them, and say so.
+#[test]
+fn a_klartext_block_that_begins_with_an_unknown_word_is_left_as_written() {
+    let program = [
+        "0 BEGIN PGM P MM",
+        "1 TOOL CALL 5 Z S1000",
+        "2 L X+10 R0 F100 M3",
+        "3 OPEN FILE S500 F200",
+        "4 ABC S600 F300",
+        "5 FL X+10 D5 F400",
+        "6 END PGM P MM",
+    ];
+    let half = [("percent", Json::Int(50))];
+    let said = |answer: &Answer| answer.payload.get("findings").dump();
+    let speeds = run("scale_speed", KLARTEXT, &half, &program, None);
+    let mut wanted = program;
+    wanted[1] = "1 TOOL CALL 5 Z S500";
+    assert_eq!(speeds.text(), wanted.join("\n"));
+    for word in ["S500 is left as written", "S600 is left as written"] {
+        assert!(said(&speeds).contains(word), "{}", said(&speeds));
+    }
+    let feeds = run("scale_feed", KLARTEXT, &half, &program, None);
+    let mut wanted = program;
+    wanted[2] = "2 L X+10 R0 F50 M3";
+    wanted[5] = "5 FL X+10 D5 F200";
+    assert_eq!(feeds.text(), wanted.join("\n"));
+    for word in ["F200 is left as written", "F300 is left as written"] {
+        assert!(said(&feeds).contains(word), "{}", said(&feeds));
+    }
+    let list = run("tool_list", KLARTEXT, &[], &program, None);
+    let row = &list.payload.get("rows").items()[0];
+    assert_eq!(row.get("speed").as_str(), Some("1000"));
+    assert_eq!(row.get("feed").as_str(), Some("100-400"));
+    assert!(said(&list).contains("S500 stands in a block"));
+}
+
+/// 5d-31: the position commands do not move past such a block either. `DEF1 X+10` may move the axis
+/// or change how the positions behind it are read, so it is refused by its name; the extents leave
+/// its position out and say so.
+#[test]
+fn a_position_behind_an_unknown_klartext_word_is_refused_and_named() {
+    let program = [
+        "0 BEGIN PGM P MM",
+        "1 TOOL CALL 5 Z S1000",
+        "2 L X+0 Y+0 R0 FMAX M3",
+        "3 DEF1 X+90 F200",
+        "4 L Y+5",
+        "5 END PGM P MM",
+    ];
+    let number = |value: i64| Json::Int(value);
+    for (command, params) in [
+        ("translate", vec![("dx", number(1))]),
+        ("rotate", vec![("angle", number(90))]),
+        ("mirror", vec![("axis", Json::from("X"))]),
+        (
+            "address_arithmetic",
+            vec![
+                ("operation", Json::from("add")),
+                ("operand", number(1)),
+                ("addresses", Json::Arr(vec![Json::from("X")])),
+            ],
+        ),
+    ] {
+        let answer = run(command, KLARTEXT, &params, &program, None);
+        // Address Arithmetic adds to the axis of each block by itself.
+        let moved = command == "address_arithmetic";
+        let mut wanted = program;
+        wanted[2] = if moved {
+            "2 L X+1 Y+0 R0 FMAX M3"
+        } else {
+            wanted[2]
+        };
+        assert_eq!(answer.text(), wanted.join("\n"), "{command}");
+        let said = answer.payload.get("findings").dump();
+        assert!(said.contains("DEF1"), "{command}: {said}");
+    }
+    let extents = run("extents", KLARTEXT, &[], &program, None);
+    let said = extents.payload.dump();
+    assert!(
+        said.contains("DEF1: a code the code database does not know"),
+        "{said}"
+    );
+    assert!(!said.contains("\"90\""), "{said}");
+}
+
+/// The points of a pattern in the lines behind `PATTERN DEF ~` start no block of their own.
+#[test]
+fn a_point_of_a_klartext_pattern_is_no_unknown_block() {
+    for point in ["  POS1 (X+25 Y+33 Z+0)", "  POS1 (Z+0)"] {
+        let program = [
+            "0 BEGIN PGM T MM",
+            "1 PATTERN DEF ~",
+            point,
+            "2 END PGM T MM",
+        ];
+        let answer = run(
+            "translate",
+            KLARTEXT,
+            &[("dx", Json::Int(1))],
+            &program,
+            None,
+        );
+        let said = answer.payload.get("findings").dump();
+        assert!(said.contains("cycle-position"), "{point}: {said}");
+        assert!(!said.contains("unknown-code"), "{point}: {said}");
+    }
+}
+
 /// A called program part may run the defined cycle, also when another cycle is defined between
 /// the call and the part in the text. `S300` is in force at the definition only, where nothing is
 /// cut, so it is an ordinary speed.
@@ -1732,5 +1842,88 @@ fn an_okuma_tool_word_with_a_decimal_point_calls_no_tool() {
         let time = run("time_estimate", OKUMA, &[], &program, None).payload;
         let message = time.get("message").as_str().unwrap_or("");
         assert!(message.contains("1 tool"), "{}: {}", line, message);
+    }
+}
+
+/// 5d-09, 5d-58: words written without a blank behind an `=` word. A number holds no letter, so
+/// the next word begins behind it, and every command sees it.
+#[test]
+fn an_okuma_word_behind_a_packed_equals_word_is_read() {
+    let factor = [("percent", Json::Int(50))];
+    let program = [
+        "G97 S1000 M3",
+        "G95 G1 X=50F0.30",
+        "Z=20.5S800",
+        "TD=010005M423",
+        "TL=050607F0.2",
+        "X=-3F8FA=300",
+    ];
+    let speeds = run("scale_speed", OKUMA, &factor, &program, None);
+    let speeds = speeds.text();
+    assert!(speeds.contains("G97 S500 M3"), "{speeds}");
+    assert!(speeds.contains("Z=20.5S400"), "{speeds}");
+    let feeds = run("scale_feed", OKUMA, &factor, &program, None);
+    let feeds = feeds.text();
+    assert!(feeds.contains("G1 X=50F0.15"), "{feeds}");
+    assert!(feeds.contains("TL=050607F0.1"), "{feeds}");
+    assert!(feeds.contains("X=-3F4FA=300"), "{feeds}");
+    let moved = run(
+        "address_arithmetic",
+        OKUMA,
+        &[
+            ("operation", Json::from("add")),
+            ("operand", Json::Int(1)),
+            ("addresses", Json::Arr(vec![Json::from("Z")])),
+        ],
+        &["G90 G0 X=100Z50"],
+        None,
+    );
+    assert!(
+        moved.text().contains("X=100Z51"),
+        "{}",
+        moved.payload.dump()
+    );
+    let list = run("tool_list", OKUMA, &[], &program, None).payload.dump();
+    assert!(list.contains("0.2-8 /rev"), "{list}");
+}
+
+/// A name that runs on into the next word (`DIA1F0.2`) cannot be cut: the control has no rule for
+/// it, so the `F` keeps its value and the command says so.
+#[test]
+fn an_okuma_word_lost_behind_a_name_is_left_and_named() {
+    let factor = [("percent", Json::Int(50))];
+    for (command, word, line) in [
+        ("scale_feed", "F0.2", "G1 X=DIA1F0.2"),
+        ("scale_speed", "S500", "G97 X=DIA1S500"),
+    ] {
+        for dialect in [OKUMA, "okuma-osp-mill"] {
+            let answer = run(command, dialect, &factor, &["DIA1=50", line], None);
+            assert_eq!(answer.text(), format!("DIA1=50\n{line}"), "{dialect}");
+            let said = answer.payload.get("findings").dump();
+            assert!(said.contains(word), "{dialect}: {said}");
+        }
+        // A name of four characters is a name and holds no word, and so is a variable of the control.
+        for name in ["AB", "VAB"] {
+            let block = format!("X={name}{}1", &word[..1]);
+            let answer = run(command, OKUMA, &factor, &[&block], None);
+            assert_eq!(answer.payload.get("findings").dump(), "[]", "{block}");
+        }
+    }
+}
+
+/// The letters behind a number can be an operator: `X=10DIV3` is no `X=10`, and is not moved as one.
+#[test]
+fn an_operator_written_against_a_number_starts_no_word() {
+    for (dialect, line) in [
+        ("sinumerik", "G0 X=10DIV3"),
+        ("sinumerik", "G0 X=(10)MOD3"),
+        ("sinumerik", "G0 X=[1]AND3"),
+        ("okuma-osp-mill", "G0 X=[1]AND3"),
+        (OKUMA, "G0 X=10MOD3"),
+    ] {
+        let program = ["G90", line];
+        let dx = [("dx", Json::Int(1))];
+        let answer = run("translate", dialect, &dx, &program, None);
+        assert_eq!(answer.text(), program.join("\n"), "{dialect}");
     }
 }
