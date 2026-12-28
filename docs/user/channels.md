@@ -16,7 +16,7 @@ you.
 ## In brief
 
 - A **channel** is one of a machine's parallel program streams: a turret, a path. A **wait** is a code that makes channels meet.
-- Everything here is off until you give a machine **channel settings** (Settings ▸ Machines). Presets exist for the Fanuc lathe, Mazak series T, Okuma and Sinumerik. Check them on your machine.
+- Everything here is off until you give a machine **channel settings** (Settings ▸ Machines). Presets exist for the Fanuc lathe, Mazak series T, Okuma, Sinumerik and Fagor. Check them on your machine.
 - **Check Wait Codes** (Tools tab) compares the waits of the channels and lists the ones that do not fit. A clean result is not a proof that the program runs.
 - **Channels Side by Side** shows one pane for each channel, lined up at the waits. **Split into Channel Documents** and **Merge Channels Back** work on one document for each channel.
 - gEdit reads channels. It runs nothing, reorders nothing and never adds or removes a wait.
@@ -79,8 +79,8 @@ machine without them, or with no machine, looks and works as before.
 ## Switching it on
 
 Channels are a setting of the [machine](machines.md), because they belong to your control
-and your post, not to the dialect. They are offered for the Fanuc lathe, Mazak series T, Okuma and Sinumerik
-(turning and milling).
+and your post, not to the dialect. They are offered for the Fanuc lathe, Mazak series T, Okuma, Sinumerik
+(turning and milling) and Fagor.
 
 1. `Settings ▸ Machines`, pick the machine (or add one), and scroll to **Channels**.
 2. Either choose a **preset** under *Start from a preset* and press **Use this preset**, or
@@ -529,6 +529,27 @@ The preset knows two turrets. A third turret (`G313` is turret C in the programm
 and is marked "review pending" in the code database) is not covered by any preset: the
 manuals give no rule for the codes that synchronise three turrets.
 
+### The Fagor #MEET, #WAIT and #SIGNAL
+
+A Fagor CNC 8065/8070 has two ways to wait, and each has marks of its own, numbered 1 to 100.
+
+- **`#MEET [7,1,2]`: a meeting.** Each channel sets its mark 7 and waits until the channels in the
+  list have it too. The channel's own number may be left out. gEdit compares these like other
+  numbered waits: the same number, as often, in the same order.
+- **`#WAIT [7,2]`: a wait for a signal.** The channel waits until channel 2 has set mark 7 with
+  `#SIGNAL [7]`. gEdit looks for that `#SIGNAL` in every channel the wait names, and reports the wait
+  as *missing* where there is none.
+
+A `#SIGNAL [7]` does **not** answer a `#MEET [7]`. Two `#WAIT` that name each other do not meet
+either: each one needs a `#SIGNAL`, and without them both channels stand still. gEdit reports both.
+
+How often a `#SIGNAL` comes, and in which order, is not judged: the mark stays set until it is
+cleared, and one `#SIGNAL` can answer several waits.
+
+**`#CLEAR` is not followed.** `#CLEAR [7]` takes mark 7 of its own channel back, and `#CLEAR` alone
+takes all of them back. If a `#SIGNAL` is cleared before the other channel gets to its `#WAIT`, that
+channel waits, and gEdit does not see it. Where a program has a `#CLEAR`, check these waits yourself.
+
 ---
 
 ## Presets, and what to check on your machine
@@ -561,6 +582,7 @@ documentation. It is only a **starting point**:
 | Sinumerik | **Two channels, one program per channel** | `WAITM` and `WAITMC` with a mark number (a number or a variable such as `_M`, paired by its text); `SETM` answers a `WAITM` of its mark in the other channel, `CLEARM` answers nothing; neither is checked itself, and both are reached with Next/Previous Sync Point but not listed in the map; `WAITE` not counted; no rule for the file names | That your post writes the mark numbers and channel numbers in the order the preset reads them. Add a file-name rule or assign the files by hand |
 | Sinumerik | **DMG MORI structure programs** | `1000.MPF` is channel 1 and `2000.MPF` channel 2, both in the folder of the workpiece; the waits are those of *Two channels, one program per channel* and name the channels as `WAIT_K1` and `WAIT_K2`. From the builder's training books; not tried on a machine | That your main programs have these two names: the books say the numbers can differ with other equipment. That `WAIT_K1` is channel 1. Waits inside the subprograms (`L1039`, `L2039` and the like) are not compared, so open those pairs yourself |
 | Sinumerik | **WFL Millturn, `SYNC(n)`** | The builder's cycle `SYNC` with a number from 0 to 99 waits for the same number in the other channel. No rule for the file names: assign the files by hand. From the builder's programming manual; not tried on a machine | That your programs wait with `SYNC` and not with `WAITM`. Only the waits are covered: [`X1` and the tool change](dialects.md#machine-builders-on-sinumerik) are not |
+| Fagor | **Two channels, one program per channel** | `#MEET` waits until the channels it names have the same mark; `#WAIT` waits for a `#SIGNAL` of its mark in the channel it names; `#CLEAR` answers nothing; marks 1 to 100. See [the Fagor waits](#the-fagor-meet-wait-and-signal). No rule for the file names, because the manual gives none: assign the files by hand or add a rule. From the programming manual of the CNC 8065; not tried on a machine | That each channel has a file of its own. With three or four channels, add them under **Channels** with the ids `3` and `4` |
 
 **A file-name rule belongs to a machine, never to a default.** A rule such as "the path
 number after the last underscore" reads `PART_2.ISO` as path 2. It reads `SHAFT_2.NC`, the
@@ -637,7 +659,7 @@ shows the map as before.
 |---|---|
 | `Alt+F7` | **Next Sync Point**: the next wait of the channel the cursor is in. At the last one it starts over from the first and says so. In lines that belong to no channel it steps over the waits of all channels |
 | `Shift+Alt+F7` | **Previous Sync Point** |
-| `Cmd/Ctrl+Alt+P` | **Go to the Matching Mark**: with the cursor on a wait, jump to the wait in the other channel that answers it. A wait is answered by the same code with the same `P`: an `M901 P12` meets the `M901 P12` of the other channel, never an `M901 P123`. The first of them in one channel meets the first in the other, the second the second ([the rule](#how-the-waits-line-up) is the one the channel view uses). With one file for each channel it switches to the other tab. If that channel is not open it says so and moves nothing |
+| `Cmd/Ctrl+Alt+P` | **Go to the Matching Mark**: with the cursor on a wait, jump to the wait in the other channel that answers it. A wait is answered by the same code with the same `P`: an `M901 P12` meets the `M901 P12` of the other channel, never an `M901 P123`. The first of them in one channel meets the first in the other, the second the second ([the rule](#how-the-waits-line-up) is the one the channel view uses). From a Fagor `#WAIT` it goes to the `#SIGNAL` that answers it, and back. With one file for each channel it switches to the other tab. If that channel is not open it says so and moves nothing |
 
 On macOS, `Cmd+Alt+P` is the editor's own key for *Preserve Case* in the find box. gEdit
 takes it over there. The button in the find box still works. On Windows and Linux the
@@ -679,7 +701,7 @@ Say path 1 and path 2, with `M901 P3`-style waits.
 
 | Finding | In words | What to do |
 |---|---|---|
-| **Missing** — *M903 in Path 1 waits for Path 2, but Path 2 has no M903 that waits for Path 1.* | A wait has no answer | Look for the wait in the other channel. It may be missing, or it may be written with another number or a `P` word that does not name this channel. On an Okuma, a spindle command (`S`, `M00`, `M01`, `M03` to `M05`, `M41` to `M44`, `G96`) in a block with a `P` code is *missing* when the other turret has no block with that `P` code: both turrets have to carry the spindle command at the same `P` code |
+| **Missing** — *M903 in Path 1 waits for Path 2, but Path 2 has no M903 that waits for Path 1.* | A wait has no answer | Look for the wait in the other channel. It may be missing, or it may be written with another number or a `P` word that does not name this channel. On an Okuma, a spindle command (`S`, `M00`, `M01`, `M03` to `M05`, `M41` to `M44`, `G96`) in a block with a `P` code is *missing* when the other turret has no block with that `P` code: both turrets have to carry the spindle command at the same `P` code. On a Fagor a `#WAIT` is *missing* when the channel it names has no `#SIGNAL` with that mark: *Channel 1 waits for mark 7 of Channel 2, but Channel 2 has no #SIGNAL with that mark.* |
 | **Count differs** — *M904: Path 1 waits on it 3 times for Path 2, Path 2 has 2; both need the same number.* | Both have the number, but not as often. The row points at the first wait the other channel has no answer for | Find the extra wait, or the missing one. Check the line it points at and the one in the other channel |
 | **Count differs (rule)** — *Wait codes 1: Path 1 has 3, Path 2 has 2; both sides need the same number.* | For waits without a number: different totals | As above |
 | **Count differs (stops and ends)** — *Stops and ends: Path 1 has 2, Path 2 has 1; both sides need the same number.* | One channel has a stop or end more | Is the extra `M01` or `M30` meant? |
@@ -691,12 +713,12 @@ Say path 1 and path 2, with `M901 P3`-style waits.
 | **Own channel not named** — *M901 in Path 1 waits for Path 2 but does not name Path 1 itself; the channel list (the P word) has to name every channel that waits, this one too.* | A wait rule with a `P` word that asks for the same partners: the `P` names other paths but not the path the wait is in (`M901 P2` in path 1). The control reads the `P` word as written and stops with an alarm. The wait is not compared again with its partner | Write the path in its own `P` word: `M901 P12` in path 1 and in path 2 |
 | **Names no other channel** — *M905 in Path 1 names no other channel, so nothing can answer it.* | The wait's `P` word (or the line) names only its own channel, or none | Look at the `P` word. It should name the other channel. With a wait without `P`, see [which channels a wait names](#which-channels-a-wait-names) |
 | **Unknown channel** — *M906 in Path 1 names “4”, which is not a channel of this machine.* | The wait names a channel the machine does not have. If it names several, one finding lists them all | A typing mistake in the `P` word, or a channel missing in the setting |
-| **Channel name not known** — *2 in Channel 1 names a channel as “WAIT_K1, WAIT_K2”. gEdit does not know which channel that is, so this wait is not compared with it.* | A Sinumerik `WAITM` that names a channel by a word: a channel name set at the machine, or a variable of the program. Nothing is wrong that gEdit can see. It is said once for each channel, with the number of further waits that use the same names | Enter the name under **Also written as** of its channel. From then on the waits are compared |
-| **Mark number not known** — *The wait R1 in Channel 1 has a variable for its number, so gEdit does not know which wait of the other channel it meets.* | A Sinumerik wait whose number is a variable or an expression (`WAITM(_M,1,2)`, WFL `SYNC(R1)`) and that is not written alike in the other channel. It is said once for each channel. The waits of the other channel that have no partner may be the ones it meets, so they are not reported as missing. Where the other channel has no such wait left, the wait is reported as missing. The same for `SETM(_M)`: it may answer any wait of the other channel that has no partner, and the message names the `SETM` | Compare these waits yourself |
+| **Channel name not known** — *2 in Channel 1 names a channel as “WAIT_K1, WAIT_K2”. gEdit does not know which channel that is, so this wait is not compared with it.* | A Sinumerik `WAITM` that names a channel by a word: a channel name set at the machine, or a variable of the program. Or a Fagor `#MEET` or `#WAIT` whose channel is a parameter (`#WAIT [7,P1]`). Nothing is wrong that gEdit can see. It is said once for each channel, with the number of further waits that use the same names | Enter the name under **Also written as** of its channel. From then on the waits are compared |
+| **Mark number not known** — *The wait R1 in Channel 1 has a variable for its number, so gEdit does not know which wait of the other channel it meets.* | A Sinumerik wait whose number is a variable or an expression (`WAITM(_M,1,2)`, WFL `SYNC(R1)`) and that is not written alike in the other channel. It is said once for each channel. The waits of the other channel that have no partner may be the ones it meets, so they are not reported as missing. Where the other channel has no such wait left, the wait is reported as missing. The same for `SETM(_M)`: it may answer any wait of the other channel that has no partner, and the message names the `SETM`. The same on a Fagor for a mark written as a parameter: `#MEET [P1,2]`, `#WAIT [P1,2]`, `#SIGNAL [P1]` | Compare these waits yourself |
 | **Outside every channel** — *M901 on line 3 is outside every channel section.* | A wait in lines that belong to no channel | A wait before the first section or after a section end. Is it in the right place? |
 | **Meets another kind of wait** — *Warning: P10 in Turret A (line 12) meets M100 in Turret B (line 14); these two do not wait for each other, so both sides go on.* | Okuma: an `M100` in one turret meets a `P` code in the other. The two do not wait for each other | Write `M100` in both turrets, or the same `P` code in both. A warning, not an error: nothing is wrong that the text can prove |
 | **Shares its block** — *Warning: M901 in Path 1 shares its block with other words; write a wait code in a block of its own.* | A Fanuc wait written together with moves or other codes. The control takes the first M code of a block as the waiting one | Move the wait into a block of its own |
-| **Mark out of range** — *Warning: WAITM(100,1,2) in Path 1 is not a mark number from 0 to 99.* | A Sinumerik `WAITM` whose mark is a number outside the marks the control has: above 99, negative, or with a fraction | Look at the number. A mark that is a variable is not judged here |
+| **Mark out of range** — *Warning: WAITM(100,1,2) in Path 1 is not a mark number from 0 to 99.* | A Sinumerik `WAITM` whose mark is a number outside the marks the control has: above 99, negative, or with a fraction. On a Fagor the marks of `#MEET` and `#WAIT` are 1 to 100 | Look at the number. A mark that is a variable is not judged here |
 | **One path starts again** — *Warning: Path 1 starts again from the top with M99 (line 20), but Path 2 ends with M30 (line 25). In its second pass Path 1 waits at M901 for Path 2, which no longer runs. …* | Fanuc, one file for each path: an `M99` without a `P` word starts a main program again, without end. The other path ends with `M02` or `M30`. If the `M99` is on a line with `/` and an `M30` stands behind it, the warning is about block skip off | End both paths alike: both with `M99`, or both with `M30` |
 | **Skipped on one side** — *Warning: M902 in Path 1 (line 40) stands on a block-skip line (/), in Path 2 (line 38) it does not. With block skip on, …* | Two waits that meet, but only one of the lines has a `/` in front, or the two have different levels (`/2` and `/3`). With block skip on, the control leaves out the whole block, so only one side waits. A Fanuc wait and a Sinumerik `WAITM` then stop that side. After a skipped Okuma `M100` all later `M100` meet the wrong partner. An Okuma `P` code without its partner does not wait. It is said once for each place where the channels meet, with more than two channels too | Write the same `/` in every channel, or in none |
 
@@ -736,7 +758,8 @@ and any jump backward (an endless loop), a computed target, a target that is not
 line, `WHILE` … `DO` and `DO` … `END` (on an Okuma too), `LOOP`, `REPEAT … UNTIL`, a counted
 loop with a variable in its count, a jump into another channel, a Sinumerik `GOTOS` (a signal
 of the machine decides whether it jumps to the start), and `CALL BLOCK … TO …` where the part of
-the program it runs again holds a wait. A wait on a line that a followed
+the program it runs again holds a wait. On a Fagor no jump and no loop is followed (`$GOTO`, `$FOR`,
+`$WHILE`, `$DO`, `#RPT`). A wait on a line that a followed
 jump skips does not run, so the check does not use it as an answer: if the other channel
 waits for it, that wait is reported as *Missing*.
 
@@ -772,7 +795,8 @@ already, inside a loop it cannot count, and for a `SETM`.
 - Codes that are not set to wait (a Sinumerik `SETM` or `CLEARM`) are never checked
   themselves. A `SETM` answers a `WAITM` of its mark in another channel, so that wait is not
   reported as missing; how often and in which order a `SETM` answers is not judged, because
-  the mark stays set until it is cleared.
+  the mark stays set until it is cleared. The same holds for the Fagor `#SIGNAL`, which answers a
+  `#WAIT`. A `CLEARM` or `#CLEAR` that takes the mark back too early is not seen.
 
 ---
 
@@ -878,6 +902,9 @@ n-th wait of channel 1 that names channel 2 meets the n-th wait of channel 2 tha
 `SETM` of the same mark number in a named channel **answers** the wait, so the wait needs no
 matching `WAITM` there and is not red.
 
+**A Fagor `#MEET`** is paired the same way. **A `#WAIT` lines up with nothing:** no other `#WAIT` meets
+it. A `#SIGNAL` of its mark in the named channel answers it. Without one the wait is unmatched.
+
 A few waits are **not judged**, and get no red mark:
 
 - **A wait inside a loop or a jump** (between a jump target and a backward jump) whose number differs
@@ -911,6 +938,7 @@ why:
 | unmatched | *Another wait on this line is already lined up with a different line, so this one is unmatched.* |
 | not judged | *This wait is inside a loop or a jump, so how often it runs is not checked here.* |
 | not judged | *A SETM in Turret B answers this wait, so it needs no matching wait there.* |
+| not judged | *A #SIGNAL in Channel 2 answers this wait.* |
 
 A wait that needs no partner in view gets no mark: a code that does not block, a numbered wait
 that is in one channel only, a wait whose other channels are not shown. This is what *Check Wait

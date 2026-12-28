@@ -1391,10 +1391,24 @@ fn argument_list_at(
     if after_blanks >= limit || line[after_blanks] != '(' {
         return None;
     }
-    if after_blanks == identifier_end || name_end_at(line, p, limit, spec) == identifier_end {
+    let touches = after_blanks == identifier_end && !opens_with_word(line, p, limit, spec);
+    if touches || name_end_at(line, p, limit, spec) == identifier_end {
         return Some(after_blanks);
     }
     None
+}
+
+/// True where a letter with a number and more letters begin at `p`, and no name of the dialect
+/// does (`syntax.names`): the `G1` of `G1X10CYCLE81(`, a word in front of the call (5d-70). A name
+/// that a Sinumerik calls begins with two letters or underscores (840D sl, 2019, p. 46 and 406).
+/// `L100(` and `X1_POS(` stay in one piece.
+fn opens_with_word(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> bool {
+    if !is_letter(line[p]) || spec.names.is_none() || name_end_at(line, p, limit, spec) > p {
+        return false;
+    }
+    let digits = line[p + 1..limit].iter().take_while(|c| is_digit(**c));
+    let end = p + 1 + digits.count();
+    end > p + 1 && end < limit && is_letter(line[end])
 }
 
 /// Where the argument list that starts at the `(` at `p` ends (exclusive).
@@ -1599,7 +1613,7 @@ fn chunk_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> usize 
 
 /// Is `at` the start of a word: one address letter (`M8`), or a longer address with its `=`
 /// (`SB=800`)? Other letters are an operator of the formula (`X=10DIV3`).
-fn starts_packed_word(line: &[char], at: usize, limit: usize) -> bool {
+fn starts_packed_word(line: &[char], at: usize, limit: usize, spec: &LexSpec) -> bool {
     let run = |from: usize, of: fn(char) -> bool| {
         from + line[from..limit].iter().take_while(|c| of(**c)).count()
     };
@@ -1607,8 +1621,22 @@ fn starts_packed_word(line: &[char], at: usize, limit: usize) -> bool {
     if letters == at + 1 {
         return true;
     }
-    let equals = skip_space(line, run(letters, |c| c.is_ascii_digit()), limit);
-    equals < limit && line[equals] == '=' && line.get(equals + 1) != Some(&'=')
+    let number = run(letters, |c| c.is_ascii_digit());
+    // An address with an index is one too: `POS[Z]=40` (5d-73).
+    let index = (number < limit && line[number] == '[')
+        .then(|| group_end_at(line, number, limit, spec))
+        .flatten();
+    equals_follows(line, index.unwrap_or(number), limit)
+}
+
+/// Behind the bracket that opens at `p`; nothing when nothing closes it, or when none opens there.
+fn group_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> Option<usize> {
+    let (end, close) = match line[p] {
+        '[' => (expression_end_at(line, p, limit, spec), ']'),
+        '(' if spec.calls => (arguments_end_at(line, p, limit, spec), ')'),
+        _ => return None,
+    };
+    (end > p + 1 && line[end - 1] == close).then_some(end)
 }
 
 /// End of the value at `r`, behind an `=`, where another word follows it without a blank (5d-09,
@@ -1644,27 +1672,17 @@ fn packed_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) ->
             bracket = Some(end);
         }
         // The arguments of a function and a bracket of the formula: `SIN(30)`, `(R1+5)`.
-        let group = bracket.filter(|at| *at < limit).and_then(|open| {
-            let close = match line[open] {
-                '[' => expression_end_at(line, open, limit, spec),
-                '(' if spec.calls => arguments_end_at(line, open, limit, spec),
-                _ => return None,
-            };
-            Some((open, close))
-        });
-        if let Some((open, close)) = group {
-            end = close;
+        let opens =
+            |at: &usize| *at < limit && (line[*at] == '[' || spec.calls && line[*at] == '(');
+        if let Some(open) = bracket.filter(opens) {
+            end = group_end_at(line, open, limit, spec)?;
             closed = true;
-            // Blanks in a bracket end the value (`chunk_end_at`), and then nothing here is packed.
-            if line[open..end].iter().any(|c| is_space(*c)) {
-                return None;
-            }
         }
         if end >= limit {
             return None;
         }
         if closed && is_letter(line[end]) {
-            return starts_packed_word(line, end, limit).then_some(end);
+            return starts_packed_word(line, end, limit, spec).then_some(end);
         }
         if !matches!(line[end], '+' | '-' | '*' | '/') {
             return None;
@@ -1673,8 +1691,101 @@ fn packed_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) ->
     }
 }
 
-/// End of the value behind an `=` (exclusive), or `r` when the address takes none.
+/// The operators of a formula that are words.
+const WORD_OPERATORS: [&str; 9] = [
+    "DIV", "MOD", "AND", "OR", "XOR", "EOR", "B_AND", "B_OR", "B_XOR",
+];
+
+/// Is `at` followed by the `=` of an assignment, blanks aside?
+fn equals_follows(line: &[char], at: usize, limit: usize) -> bool {
+    let equals = skip_space(line, at, limit);
+    equals < limit && line[equals] == '=' && line.get(equals + 1) != Some(&'=')
+}
+
+/// Behind the operator at `p`, or `p` when there is none (`DIV=5` is an address).
+fn operator_end_at(line: &[char], p: usize, limit: usize) -> usize {
+    match line[p..limit] {
+        ['*', '*', ..] => return p + 2,
+        ['+' | '-' | '*' | '/', ..] => return p + 1,
+        _ => {}
+    }
+    let letters = line[p..limit]
+        .iter()
+        .take_while(|c| is_letter(**c) || **c == '_')
+        .count();
+    let word = text_of(line, p, p + letters).to_uppercase();
+    let is_operator = WORD_OPERATORS.contains(&word.as_str())
+        && !equals_follows(line, identifier_end_at(line, p, limit), limit);
+    if is_operator {
+        p + letters
+    } else {
+        p
+    }
+}
+
+/// Does a formula go on at `at`: a number, a bracket, a constant (`'B1000'`), a variable, or a name
+/// with two letters in front? One letter with a number is a word of the block (`Z5`), and so is
+/// what has an `=`.
+fn is_operand_at(line: &[char], at: usize, limit: usize, spec: &LexSpec) -> bool {
+    let mut i = at;
+    while i < limit && matches!(line[i], '+' | '-') {
+        i = skip_space(line, i + 1, limit);
+    }
+    if i >= limit {
+        return false;
+    }
+    let matches = |pattern: &Option<Regex>| {
+        let found = pattern.as_ref().and_then(|p| p.match_at(line, i));
+        found.is_some_and(|found| found.end() > i)
+    };
+    if line[i] == '\''
+        || group_end_at(line, i, limit, spec).is_some()
+        || number_end_at(line, i, limit, spec) > i
+        || matches(&spec.system_variables)
+    {
+        return true;
+    }
+    let end = identifier_end_at(line, i, limit);
+    if end == i || equals_follows(line, end, limit) {
+        return false;
+    }
+    matches(&spec.variables) || end > i + 1 && !is_digit(line[i + 1])
+}
+
+/// End of the value behind an `=` (exclusive), or `r` when the address takes none. It goes on
+/// behind a blank where an operator with its operand follows (5d-72): `X=10 * 3`, `F=300 DIV R1`.
+/// `assignedValueEndAt` in the TypeScript tokenizer has the reasons.
 fn assigned_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) -> usize {
+    let is_sign = |c: char| matches!(c, '+' | '-' | '*' | '/');
+    let mut end = term_end_at(line, r, limit, spec);
+    if end == r || (spec.strings && line[r] == '"') {
+        return end;
+    }
+    loop {
+        let mut next = skip_space(line, end, limit);
+        if !is_sign(line[end - 1]) {
+            let operator = operator_end_at(line, next, limit);
+            if operator == next {
+                return end;
+            }
+            let stays = matches!(line[next], '+' | '-' | '*');
+            next = skip_space(line, operator, limit);
+            if !is_operand_at(line, next, limit, spec) {
+                return if stays { operator } else { end };
+            }
+        } else if next == end || !is_operand_at(line, next, limit, spec) {
+            return end;
+        }
+        let behind = term_end_at(line, next, limit, spec);
+        if behind <= next {
+            return end;
+        }
+        end = behind;
+    }
+}
+
+/// End of the part of a value that stands without a blank; blanks inside a bracket do not end it.
+fn term_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) -> usize {
     if r >= limit {
         return r;
     }
@@ -1704,7 +1815,19 @@ fn assigned_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) 
         .packed
         .then(|| packed_value_end_at(line, r, limit, spec))
         .flatten();
-    packed.unwrap_or_else(|| chunk_end_at(line, r, limit, spec))
+    if let Some(packed) = packed {
+        return packed;
+    }
+    let mut from = r;
+    loop {
+        let end = chunk_end_at(line, from, limit, spec);
+        let opens = |at: &usize| line[*at] == '[' || spec.calls && line[*at] == '(';
+        let open = (from..end).find(opens);
+        match open.and_then(|open| group_end_at(line, open, limit, spec)) {
+            Some(close) => from = close,
+            None => return end,
+        }
+    }
 }
 
 struct BlockNumberScan {
@@ -3810,6 +3933,12 @@ mod tests {
             let line = format!("{value}Y5F300");
             assert_eq!(texts(dialect, &line), [value, "Y5", "F300"]);
         }
+        // An address with an index begins a word (5d-73).
+        assert_eq!(texts("sinumerik", "X=R1POS[Z]=40"), ["X=R1", "POS[Z]=40"]);
+        assert_eq!(
+            texts("sinumerik", "POS[X]=100FA[X]=200"),
+            ["POS[X]=100", "FA[X]=200"]
+        );
         // An operator of the formula starts no word.
         for (dialect, line) in [
             ("sinumerik", "X=10DIV3"),
@@ -3822,6 +3951,23 @@ mod tests {
             ("fagor-8065", "X1=10MOD3"),
         ] {
             assert_eq!(texts(dialect, line), [line]);
+        }
+        // 5d-72: a formula with blanks is one value, and ends where no operand follows.
+        for (dialect, line, first) in [
+            ("sinumerik", "X=10 * 3 Y5", "X=10 * 3"),
+            ("sinumerik", "X=10 DIV 3 Y5", "X=10 DIV 3"),
+            ("sinumerik", "X=10* 3 Y5", "X=10* 3"),
+            ("sinumerik", "X=(10 + 5) * 2 Y5", "X=(10 + 5) * 2"),
+            ("sinumerik", "X=R1*(5 + R2)F300", "X=R1*(5 + R2)"),
+            ("sinumerik", "X=10 + Y5", "X=10 +"),
+            ("sinumerik", "X=10 G1", "X=10"),
+            ("sinumerik", "X=10 MOD=5", "X=10"),
+            ("sinumerik", "X=10 DIV", "X=10"),
+            ("okuma-osp-mill", "X = 12.3 + VC1 Y5", "X = 12.3 + VC1"),
+            ("okuma-osp", "X=10 /Z5", "X=10"),
+            ("fagor-8065", "X1=P1 ** 2 Y5", "X1=P1 ** 2"),
+        ] {
+            assert_eq!(texts(dialect, line)[0], first, "{line}");
         }
         assert_eq!(
             texts("okuma-osp", "X=[1 + 2]M8")[0],

@@ -3089,6 +3089,7 @@ fn unknown_text(unknowns: &[&path::Unknown], axis: &str, fallback: &str) -> Stri
                  once is not known",
                 unknown.detail.split(" (line").next().unwrap_or("")
             ),
+            "positioning" => format!("{} was moved alone, as a positioning axis", axis),
             "frame" => format!("a frame is in force for {}", axis),
             "unknown-code" => format!("a code gEdit does not know moves {}", axis),
             "multi-pass" | "cycle" => format!("a cycle left {} where the control puts it", axis),

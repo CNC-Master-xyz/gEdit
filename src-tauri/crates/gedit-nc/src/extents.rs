@@ -162,7 +162,7 @@ fn before_line(label: &str) -> &str {
 // ---------------------------------------------------------------------------
 
 /// Kind -> severity, in the order of the findings for one line.
-const KINDS: [(&str, &str); 19] = [
+const KINDS: [(&str, &str); 20] = [
     (data_entry::UNCLOSED, "warning"),
     ("machine-dependent", "warning"),
     ("expression", "warning"),
@@ -171,6 +171,7 @@ const KINDS: [(&str, &str); 19] = [
     ("incremental-start", "warning"),
     ("called-program", "warning"),
     ("repeat", "warning"),
+    ("positioning", "warning"),
     ("frame", "warning"),
     ("unknown-code", "warning"),
     ("multi-pass", "warning"),
@@ -352,6 +353,13 @@ fn message_of(slot: &Slot) -> String {
             "{} with a repeat count, first {}: whether the control runs such a block more than \
              once is not known, so where the move ends is not resolved.",
             times(count, "straight move", "straight moves"),
+            detail
+        ),
+        "positioning" => format!(
+            "{} an axis alone (a positioning axis), first {}: gEdit does not follow such a move, so \
+             the position is not in the range, and where the axis stands is not known until the \
+             program writes it again.",
+            times(count, "word that moves", "words that move"),
             detail
         ),
         "frame" => format!(

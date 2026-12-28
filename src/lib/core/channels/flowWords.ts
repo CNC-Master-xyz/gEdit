@@ -9,7 +9,9 @@ import type { CompiledProfile } from '$lib/core/profiles/types';
 type Tok = Pick<NcToken, 'kind' | 'address' | 'text' | 'valueText'>;
 
 /** The keywords that open (`WHILE`, `DO`, `FOR`, `LOOP`, `REPEAT`) or close (`END`, `ENDWHILE`, `ENDFOR`, `ENDLOOP`, `UNTIL`) a loop. */
-const LOOP_KEYWORDS = new Set(['WHILE', 'DO', 'FOR', 'LOOP', 'REPEAT', 'END', 'ENDWHILE', 'ENDFOR', 'ENDLOOP', 'UNTIL']);
+const LOOP_KEYWORDS = new Set(['WHILE', 'DO', 'FOR', 'LOOP', 'REPEAT', 'END', 'ENDDO', 'ENDWHILE', 'ENDFOR', 'ENDLOOP', 'UNTIL']);
+/** The keyword of a token without the `$` that some controls write in front of it (Fagor `$FOR`, `$ENDDO`). */
+const loopWord = (address: string): string => address.toUpperCase().replace(/^\$/, '');
 /** The same words where the profile does not list them (Okuma), also without the blank (`DO1`, `END1`): one name for the tokenizer. */
 const LOOP_NAME = /^(?:WHILE|DO|(?:DO|END)[1-9])$/i;
 
@@ -21,7 +23,7 @@ const LOOP_NAME = /^(?:WHILE|DO|(?:DO|END)[1-9])$/i;
  * commands take; the other words count at the head of the block, where no variable stands alone.
  */
 export function isLoopLine(tokens: readonly Tok[]): boolean {
-  if (tokens.some((tok) => tok.kind === 'keyword' && tok.address !== undefined && LOOP_KEYWORDS.has(tok.address.toUpperCase()))) return true;
+  if (tokens.some((tok) => tok.kind === 'keyword' && tok.address !== undefined && LOOP_KEYWORDS.has(loopWord(tok.address)))) return true;
   const head = tokens.find((tok) => tok.kind !== 'whitespace' && tok.kind !== 'skip' && tok.kind !== 'blockNumber');
   return head !== undefined && head.kind === 'unknown' && LOOP_NAME.test(head.text);
 }
@@ -60,6 +62,18 @@ export function bracketWords<T extends Tok>(tokens: readonly T[], head: 'LGOTO' 
     out.push({ word, bracket, name: m === null ? null : `LBL[${m[1].toUpperCase()}]` });
   }
   return out;
+}
+
+/** A name in brackets inside a bracket: Fagor `$GOTO [PART]`, `#RPT [[A],[B],3]`. */
+const BRACKET_NAME = /\[\s*([A-Z0-9_]+)\s*\]/gi;
+
+/**
+ * The bracketed names of a line, as the tokenizer keys a label that is written so (`[PART]`). They are
+ * targets only on a line that a reference rule of the profile matches and only where the program has
+ * such a label; the caller looks both up (5d-49).
+ */
+export function bracketTargets(tokens: readonly Tok[]): string[] {
+  return tokens.flatMap((tok) => (tok.kind === 'expression' ? [...tok.text.matchAll(BRACKET_NAME)].map((m) => `[${m[1].toUpperCase()}]`) : []));
 }
 
 const PART = /(?<![A-Z0-9_])CALL\s+BLOCK(?![A-Z0-9_])/i;

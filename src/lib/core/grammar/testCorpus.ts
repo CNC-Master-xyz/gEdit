@@ -173,6 +173,8 @@ export const DIALECTS: Dialect[] = (
         'X=SIN[30]M8',
         'X=DIA1F0.2',
         'X=DIA1Z=5F300',
+        // 5d-72: blanks in a formula.
+        'X = 12.3 + VC1 Z5',
       ],
     ],
     [
@@ -236,6 +238,10 @@ export const DIALECTS: Dialect[] = (
         'G1X10.5Y20CHF=2F300',
         'G1X10FA[Z]=100',
         'AB12=5',
+        // 5d-70: packed words in front of a call.
+        'G1X10F200S500CYCLE81(10,0,2,-5)',
+        'N10G1X10.5F200MY_CYCLE(5)',
+        'L100(5)',
         'X1_POS=5',
         'X1=100Y2=3',
         // 5d-67: a word behind a variable, a closed bracket or a function.
@@ -246,6 +252,9 @@ export const DIALECTS: Dialect[] = (
         'G1 X=10*SIN(30)F300',
         'G1 X=$AA_IM[X]F300',
         'G1 X=LAENGEF300',
+        // 5d-72: blanks in a formula.
+        'X=10 * 3 F=300 + R1',
+        'X=10 DIV 3 Y5',
       ],
     ],
     [

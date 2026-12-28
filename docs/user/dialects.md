@@ -1303,6 +1303,7 @@ and offer **Change Dialect…**.
 | **Insert Spaces** | Puts a blank between packed words. Names, paths, texts, `NR3` and `M3.S1` stay in one piece |
 | **Remove Comments** | `(…)`, `; …` and whole comments from `#COMMENT BEGIN` to `#COMMENT END`. Texts in quotes stay |
 | **Convert Case** | Changes the code. Labels, variables with a name (also in `X[V.P.Len]`), names, paths, texts and a bracket that stands on its own (`$IF [V.P.Len>P1]`) stay as written, also while you type. Lower case asks first: the manuals do not say that the control reads it |
+| **Check Wait Codes**, **Channels Side by Side** | Compare the `#MEET`, `#WAIT` and `#SIGNAL` of the channels, one file for each channel. Off until the machine has [channel settings](channels.md#the-fagor-meet-wait-and-signal); there is a preset for two channels |
 | **Edit Cycle** | Changes the words of a cycle. A calculated value (`I[P1*2]`) stays as it is. It does not edit a cycle that shares its block with a move (`G99 G1 X60 Y0 F1000 S2000 M4 G81 Z2 I-20`). That form is valid on the control, but gEdit cannot tell for certain which words belong to the cycle: in `G0 X15 Z25 G81 Z2 I-20` no manual says which `Z` counts. The same goes for a word of the cycle that stands twice or in front of it. Change such a block in the text |
 | **Text commands** | Compare (also review mode), Block Skip, Remove Empty Lines, print and search |
 
@@ -1380,15 +1381,17 @@ formulas, and 26 addresses. Every entry is marked *review pending*.
   they do.
 
 There are eight **templates**, for `G81` to `G88`: the position with `F` and `S`, the cycle in the next block,
-and `G80`. Their words come from the CNC 8070 too; the text of each says so. There is no program start
-and no machine configuration for this dialect.
+and `G80`. Their words come from the CNC 8070 too; the text of each says so. There is no program start.
+A [machine](machines.md) of this dialect has the units at power-on, channel settings and the values under
+**Motion and limits**. It has no setting for numbers without a decimal point.
 
 ### Fagor: not read yet
 
 Check these by hand.
 
-- **Several channels.** `#MEET`, `#WAIT` and `#SIGNAL` have help, but gEdit does not compare the waits
-  of two files.
+- **Several channels.** gEdit compares the waits of two to four channels, one file each, once you give
+  the machine channel settings ([Channels](channels.md#the-fagor-meet-wait-and-signal)). It does not
+  follow `#CLEAR`, `#EXEC` and `#EXBLK`. The positions of the channels are not read.
 - **Called programs.** `L`, `LL`, `#CALL`, `#PCALL`, `#MCALL` and `#EXEC` are read as calls and not
   followed. `LL NAME` without a part `%L NAME` in the file is an error in Check Program. `L`, `#CALL`,
   `#PCALL` and `#MCALL` may name a file, so nothing is said about them.

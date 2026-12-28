@@ -1917,6 +1917,58 @@ fn a_level_or_a_mode_that_two_skipped_lines_in_a_row_write_is_not_known() {
         assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
     }
 }
+
+/// 5d-75: a hole whose position stands behind a variable is not written out, and neither is a cycle
+/// below such a block that starts at the level it leaves.
+#[test]
+fn a_hole_behind_a_variable_is_refused() {
+    let program = |line| {
+        [
+            HEAD,
+            "G0 X0. Y0. Z10. S1000 M3",
+            "G81 X3. Y8. Z-12. R2. F80.",
+            line,
+            "X20. Y5.",
+            "G80",
+        ]
+    };
+    for (line, word) in [
+        ("#1=5 X10.", "X10."),
+        ("#1=5 G81 X10. Z-5. R2. F80.", "G81"),
+    ] {
+        let program = program(line);
+        let answer = expand(FANUC, &program, None);
+        assert!(
+            answer.findings().contains(&"4 call-form".to_string()),
+            "{}",
+            answer.payload.dump()
+        );
+        assert_eq!(
+            answer
+                .text()
+                .split('\n')
+                .filter(|text| *text == line)
+                .count(),
+            1
+        );
+        let why = format!("{word} stands behind a variable that this block sets");
+        assert!(
+            answer.payload.dump().contains(&why),
+            "{}",
+            answer.payload.dump()
+        );
+    }
+    // The level the tool stands at in front of the cycle.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "#1=5 Z50.",
+        "G81 X3. Y8. Z-12. R2. F80.",
+        "G80",
+    ];
+    expand(FANUC, &program, None).refused(&["4 start-unknown"]);
+}
+
 // ---------------------------------------------------------------------------
 // The points of a Klartext pattern are no moves (5c-59)
 // ---------------------------------------------------------------------------

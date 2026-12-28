@@ -113,13 +113,43 @@ impl Names {
     }
 
     fn has(&self, run: &str) -> bool {
-        // `syntax.assignment` looks for the `=` behind the name.
-        let written: Vec<char> = format!("{run}=").chars().collect();
-        self.0.iter().any(|name| {
-            name.match_at(&written, 0)
-                .is_some_and(|found| found.end() == run.len())
-        })
+        self.0.iter().any(|name| is_all(name, run))
     }
+
+    /// A variable of the control (`R1`), and no name of the program.
+    fn has_variable(&self, run: &str) -> bool {
+        self.0.iter().skip(1).any(|name| is_all(name, run))
+    }
+}
+
+fn is_all(name: &Regex, run: &str) -> bool {
+    // `syntax.assignment` looks for the `=` behind the name.
+    let written: Vec<char> = format!("{run}=").chars().collect();
+    name.match_at(&written, 0)
+        .is_some_and(|found| found.end() == run.len())
+}
+
+/// The words that move one axis on its own, at a feed of its own: `POS[Z]=40`, `POSA[Z]=IC(5)`
+/// (Sinumerik 840D sl, SW 4.94, 2020, p. 113).
+const POSITIONING: [&str; 3] = ["POSA", "POSP", "POS"];
+
+fn is_positioning(address: &str) -> bool {
+    POSITIONING
+        .iter()
+        .any(|name| address.eq_ignore_ascii_case(name))
+}
+
+/// The axis a word moves as a positioning axis: the `Z` of `POS[Z]=40`.
+pub fn positioned_axis(token: &Token) -> Option<&str> {
+    let index = token.index.as_deref()?.trim();
+    (token.kind == Kind::Word && is_positioning(address_of(token))).then_some(index)
+}
+
+/// What a command that changes values says of such a word.
+pub fn positioned_text(word: &str) -> String {
+    format!(
+        "{word} is left as written: it moves its axis alone (a positioning axis), and gEdit does not change such a word."
+    )
 }
 
 /// A word that stands inside the value of another one, where the tokenizer cannot tell the two
@@ -128,7 +158,27 @@ impl Names {
 pub struct Swallowed<'a> {
     /// The letters in front of the value, as they are written.
     pub address: &'a str,
+    /// What stands in the brackets behind them: the `Z` of `POS[Z]=40`.
+    pub index: Option<&'a str>,
+    /// The word as it is written, and the letters that touch it where only the `=` says that one
+    /// begins in them: `LAENGEANG=45` may end in `ANG=45` or in `G=45`.
     pub text: &'a str,
+}
+
+impl<'a> Swallowed<'a> {
+    /// What stands behind the letters.
+    pub fn value(&self) -> &'a str {
+        self.text
+            .trim_start_matches(|c: char| c.is_ascii_alphabetic() || c == '_')
+    }
+
+    /// The address that names the axis the word moves, when it moves one.
+    pub fn axis(&self) -> &'a str {
+        match self.index {
+            Some(index) if is_positioning(self.address) => index.trim(),
+            _ => self.address,
+        }
+    }
 }
 
 /// The words the value of `token` runs into. The word is not read; it is said where the letters and
@@ -161,18 +211,21 @@ fn swallowed_in<'a>(value: &'a str, names: &Names) -> Vec<Swallowed<'a>> {
         let letters = end_of(at, &is_letter);
         let number = end_of(letters, &is_number);
         if number == at {
-            at = match bytes[at] {
-                b'[' | b'(' => close_of(bytes, at),
+            // A word may touch the bracket in front of it: `SIN(R1 + 5)Z5`.
+            (run, at) = match bytes[at] {
+                b'[' | b'(' => (at, close_of(bytes, at)),
                 b'"' => return out,
-                _ => at + 1,
+                _ => (at + 1, at + 1),
             };
-            run = at;
             continue;
         }
-        let assigned = letters > at && byte(number) == b'=' && byte(number + 1) != b'=';
+        let close = (number == letters && byte(letters) == b'[').then(|| close_of(bytes, letters));
+        let index = close.filter(|close| letters > at && byte(*close) == b'=');
+        let equals = index.unwrap_or(number);
+        let assigned = letters > at && byte(equals) == b'=' && byte(equals + 1) != b'=';
         let end = if assigned {
             // No formula has an `=`, so a word stands in front of it: `Y=5`, `X1=5`.
-            let from = end_of(number + 1, &is_sign);
+            let from = end_of(equals + 1, &is_sign);
             match byte(from) {
                 b'[' | b'(' => close_of(bytes, from),
                 c if is_number(c) => end_of(from, &is_number),
@@ -197,7 +250,14 @@ fn swallowed_in<'a>(value: &'a str, names: &Names) -> Vec<Swallowed<'a>> {
         };
         // Behind a number, more letters than one are an address in front of `=` only (`SB=800`);
         // any other are an operator (`DIA1MOD3`).
-        let address = if assigned && at > run {
+        let known = |name: &&&str| {
+            let end = value.get(letters.saturating_sub(name.len()).max(at)..letters);
+            end.is_some_and(|end| end.eq_ignore_ascii_case(name))
+        };
+        let address = if assigned && index.is_some() {
+            let name = POSITIONING.iter().find(known);
+            name.map_or(at, |name| letters - name.len())
+        } else if assigned && at > run {
             at
         } else {
             letters.saturating_sub(1)
@@ -208,18 +268,26 @@ fn swallowed_in<'a>(value: &'a str, names: &Names) -> Vec<Swallowed<'a>> {
         } else {
             address >= run + 2
         };
+        // Behind a `/` no formula goes on with an address: `10/Z5` (5d-73).
+        let skipped = at == run && run > 0 && byte(run - 1) == b'/' && one_letter;
         let is_word = letters > at
             && end > letters
-            && (assigned || behind_name && !names.has(&value[run..number]));
+            && (assigned
+                || skipped && !names.has_variable(&value[run..number])
+                || behind_name && !names.has(&value[run..number]));
+        let whole = assigned && index.is_none() && at == run;
         if is_word {
             out.push(Swallowed {
                 address: &value[address..letters],
-                text: &value[address..end],
+                index: index
+                    .filter(|_| assigned)
+                    .map(|close| &value[letters + 1..close - 1]),
+                text: &value[if whole { at } else { address }..end],
             });
         }
         at = number;
         if assigned {
-            at += 1;
+            at = equals + 1;
             run = at;
         }
     }
@@ -340,6 +408,21 @@ pub fn behind_text(word: &str) -> String {
     format!(
         "{word} is left as written: it stands behind a variable that this block sets, and gEdit does not know whether the control reads both in one block."
     )
+}
+
+/// What a command that refuses the block says of a word of [`behind_assignment`].
+pub fn apart_text(word: &str) -> String {
+    format!(
+        "{word} stands behind a variable that this block sets, and gEdit does not know whether the control reads both in one block. Put it into a block of its own"
+    )
+}
+
+/// How a word of [`behind_assignment`] is named: a call by its name alone.
+pub fn behind_word(token: &Token) -> &str {
+    match token.kind {
+        Kind::Call => address_of(token),
+        _ => token.text.trim(),
+    }
 }
 
 /// Does the profile leave the words of such a block (`syntax.blockStartWords`)?
@@ -464,7 +547,20 @@ mod tests {
             ("X=$AC_TIMERF300", &[]),
             ("X=2*1EX3", &[]),
             ("X=LAENGEF300.5", &["F F300.5"]),
-            ("X=LAENGEY=5F300", &["Y Y=5", "F F300"]),
+            ("X=LAENGEY=5F300", &["Y LAENGEY=5", "F F300"]),
+            ("F=LAENGEANG=45", &["G LAENGEANG=45"]),
+            // Behind a `/` stands a skip mark or a division, and no address is a divisor.
+            ("X=10/Z5", &["Z Z5"]),
+            ("X=R1/Z-5", &["Z Z-5"]),
+            ("X=R1/R2", &[]),
+            ("X=10/LAENGE", &[]),
+            ("X=10/'B1'", &[]),
+            // Behind a bracket.
+            ("X=10MODSIN(R1 + 5)Z5", &["Z Z5"]),
+            ("X=10MODSIN(30)DIV3", &[]),
+            // An address with an index.
+            ("X=LAENGEPOS[Z]=40", &["POS POS[Z]=40"]),
+            ("X=LAENGE[2]", &[]),
         ] {
             assert_eq!(words_in(line, &siemens), want, "{line}");
         }

@@ -221,6 +221,23 @@ describe('findPartner', () => {
     expect(findPartner({ order, self: '2', mark: mine[0], ownMarks: mine, marksOf: none, rules: siemens })).toEqual({ kind: 'none' });
   });
 
+  it('goes from a wait to the rule that answers it, never to a wait of its own kind (5d-49)', () => {
+    const line = { kind: 'line', pattern: 'x' } as const;
+    const fagor: SyncRule[] = [
+      { id: 'meet', label: '#MEET', match: { kind: 'regex', pattern: 'x' }, partners: line },
+      { id: 'wait', label: '#WAIT', answeredBy: 'signal', match: { kind: 'regex', pattern: 'x' }, partners: line },
+      { id: 'signal', label: '#SIGNAL', blocking: false, answers: true, match: { kind: 'regex', pattern: 'x' }, partners: { kind: 'all' } },
+    ];
+    const at = (ruleId: string, line: number, channel: string, partners: string[]): SyncHit => ({ ruleId, mark: '7', line, channel, partners, blocking: ruleId !== 'signal' });
+    const go = (mine: SyncHit[], theirs: SyncHit[]) => findPartner({ order, self: '1', mark: mine[0], ownMarks: mine, marksOf: (c) => ({ docId: `d${c}`, marks: c === '2' ? theirs : [] }), rules: fagor });
+    const back = at('wait', 4, '2', ['1']);
+    const signal = at('signal', 9, '2', ['1', '2']);
+    expect(go([at('wait', 2, '1', ['2'])], [back, signal])).toMatchObject({ kind: 'found', hit: { ruleId: 'signal', line: 9 } });
+    expect(go([at('wait', 2, '1', ['2'])], [back])).toEqual({ kind: 'none' });
+    expect(go([at('meet', 2, '1', ['2'])], [signal])).toEqual({ kind: 'none' });
+    expect(go([at('signal', 2, '1', ['1', '2'])], [at('meet', 3, '2', ['1']), back])).toMatchObject({ kind: 'found', hit: { ruleId: 'wait', line: 4 } });
+  });
+
   it('does not treat a SETM as an answer without the machine\'s rules (T174)', () => {
     const mine = [setmAt(3, '7', '2')];
     const marksOf = (c: string) => (c === '1' ? { docId: 'd1', marks: [waitm(2, '7', '1', ['1', '2'])] } : { docId: `d${c}`, marks: [] as SyncHit[] });

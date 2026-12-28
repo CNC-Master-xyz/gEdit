@@ -230,6 +230,7 @@ const SLASH = 0x2f;
 const BRACKET_OPEN = 0x5b;
 const BRACKET_CLOSE = 0x5d;
 const UNDERSCORE = 0x5f;
+const APOSTROPHE = 0x27;
 const NO_CHAR = -1;
 
 /** The longest identifier an indexed assignment (`LIMS[2]=`) may have. */
@@ -1038,8 +1039,21 @@ function argumentListAt(
   spec: LexSpec,
 ): number {
   if (afterBlanks >= limit || line.charCodeAt(afterBlanks) !== PAREN_OPEN) return -1;
-  if (afterBlanks === identifierEnd) return afterBlanks;
+  if (afterBlanks === identifierEnd && !opensWithWord(line, p, limit, spec)) return afterBlanks;
   return nameEndAt(line, p, limit, spec) === identifierEnd ? afterBlanks : -1;
+}
+
+/**
+ * True where a letter with a number and more letters begin at `p`, and no name of the dialect does
+ * (`syntax.names`): the `G1` of `G1X10CYCLE81(`, a word in front of the call (5d-70). A name that a
+ * Sinumerik calls begins with two letters or underscores (840D sl, 2019, p. 46 and 406). `L100(`
+ * and `X1_POS(` stay in one piece.
+ */
+function opensWithWord(line: string, p: number, limit: number, spec: LexSpec): boolean {
+  if (!isLetter(line.charCodeAt(p)) || !spec.names || nameEndAt(line, p, limit, spec) > p) return false;
+  let end = p + 1;
+  while (end < limit && isDigit(line.charCodeAt(end))) end++;
+  return end > p + 1 && end < limit && isLetter(line.charCodeAt(end));
 }
 
 /**
@@ -1258,6 +1272,14 @@ function chunkEndAt(line: string, p: number, limit: number, spec: LexSpec): numb
   return i;
 }
 
+/** Behind the bracket that opens at `p`, or -1 when nothing closes it, or when none opens there. */
+function groupEndAt(line: string, p: number, limit: number, spec: LexSpec): number {
+  const square = line.charCodeAt(p) === BRACKET_OPEN;
+  if (!square && !(spec.calls && line.charCodeAt(p) === PAREN_OPEN)) return -1;
+  const end = square ? expressionEndAt(line, p, limit, spec) : argumentsEndAt(line, p, limit, spec);
+  return end > p + 1 && line.charCodeAt(end - 1) === (square ? BRACKET_CLOSE : PAREN_CLOSE) ? end : -1;
+}
+
 /**
  * End of the value at `r`, behind an `=`, where another word follows it without a blank (5d-09,
  * 5d-58): the `010005` of `TD=010005M423`, the `V1+3` of `X=V1+3Z5`. -1 when no word follows, or
@@ -1301,27 +1323,27 @@ function packedValueEndAt(line: string, r: number, limit: number, spec: LexSpec)
     }
     // The arguments of a function and a bracket of the formula: `SIN(30)`, `(R1+5)`.
     if (bracket >= 0 && bracket < limit && (line.charCodeAt(bracket) === BRACKET_OPEN || round(bracket))) {
-      end = round(bracket) ? argumentsEndAt(line, bracket, limit, spec) : expressionEndAt(line, bracket, limit, spec);
+      end = groupEndAt(line, bracket, limit, spec);
+      if (end < 0) return -1;
       closed = true;
-      // Blanks in a bracket end the value (`chunkEndAt`), and then nothing here is packed.
-      for (let k = bracket; k < end; k++) if (isSpace(line.charCodeAt(k))) return -1;
     }
     if (end >= limit) return -1;
     const code = line.charCodeAt(end);
-    if (closed && isLetter(code)) return startsPackedWord(line, end, limit) ? end : -1;
+    if (closed && isLetter(code)) return startsPackedWord(line, end, limit, spec) ? end : -1;
     if (code !== PLUS && code !== MINUS && code !== STAR && code !== SLASH) return -1;
     i = end + 1;
   }
 }
 
 /** Is `at` the start of a word: one address letter (`M8`), or a longer address with its `=` (`SB=800`)? */
-function startsPackedWord(line: string, at: number, limit: number): boolean {
+function startsPackedWord(line: string, at: number, limit: number, spec: LexSpec): boolean {
   let i = at;
   while (i < limit && (isLetter(line.charCodeAt(i)) || line.charCodeAt(i) === UNDERSCORE)) i++;
   if (i === at + 1) return true;
   while (i < limit && isDigit(line.charCodeAt(i))) i++;
-  i = skipSpace(line, i, limit);
-  return i < limit && line.charCodeAt(i) === EQUALS && line.charCodeAt(i + 1) !== EQUALS;
+  // An address with an index is one too: `POS[Z]=40` (5d-73).
+  const close = i < limit && line.charCodeAt(i) === BRACKET_OPEN ? groupEndAt(line, i, limit, spec) : -1;
+  return equalsFollows(line, close > 0 ? close : i, limit);
 }
 
 /** Where `pattern` ends when it matches at `at`, else -1. */
@@ -1332,17 +1354,87 @@ function matchEndAt(pattern: RegExp | null | undefined, line: string, at: number
   return match && match.index === at ? at + match[0].length : -1;
 }
 
+/** The operators of a formula that are words. */
+const WORD_OPERATORS: ReadonlySet<string> = new Set(['DIV', 'MOD', 'AND', 'OR', 'XOR', 'EOR', 'B_AND', 'B_OR', 'B_XOR']);
+
+function isSign(code: number): boolean {
+  return code === PLUS || code === MINUS || code === STAR || code === SLASH;
+}
+
+/** Is `at` followed by the `=` of an assignment, blanks aside? */
+function equalsFollows(line: string, at: number, limit: number): boolean {
+  const equals = skipSpace(line, at, limit);
+  return equals < limit && line.charCodeAt(equals) === EQUALS && line.charCodeAt(equals + 1) !== EQUALS;
+}
+
+/** Behind the operator at `p`, or `p` when there is none (`DIV=5` is an address). */
+function operatorEndAt(line: string, p: number, limit: number): number {
+  const code = p < limit ? line.charCodeAt(p) : NO_CHAR;
+  if (code === STAR && p + 1 < limit && line.charCodeAt(p + 1) === STAR) return p + 2;
+  if (isSign(code)) return p + 1;
+  let end = p;
+  while (end < limit && (isLetter(line.charCodeAt(end)) || line.charCodeAt(end) === UNDERSCORE)) end++;
+  if (!WORD_OPERATORS.has(line.slice(p, end).toUpperCase())) return p;
+  return equalsFollows(line, identifierEndAt(line, p, limit), limit) ? p : end;
+}
+
+/**
+ * Does a formula go on at `at`: a number, a bracket, a constant (`'B1000'`), a variable, or a name
+ * with two letters in front? One letter with a number is a word of the block (`Z5`), and so is what
+ * has an `=`.
+ */
+function isOperandAt(line: string, at: number, limit: number, spec: LexSpec): boolean {
+  let i = at;
+  while (i < limit && (line.charCodeAt(i) === PLUS || line.charCodeAt(i) === MINUS)) i = skipSpace(line, i + 1, limit);
+  if (i >= limit) return false;
+  if (line.charCodeAt(i) === APOSTROPHE || groupEndAt(line, i, limit, spec) > 0) return true;
+  if (numberEndAt(line, i, limit, spec) > i || matchEndAt(spec.systemVariables, line, i) > i) return true;
+  const end = identifierEndAt(line, i, limit);
+  if (end === i || equalsFollows(line, end, limit)) return false;
+  if (matchEndAt(spec.variables, line, i) > i) return true;
+  return end > i + 1 && !isDigit(line.charCodeAt(i + 1));
+}
+
 /**
  * End of the value behind an `=` (exclusive), or `r` when the address takes none.
+ *
+ * Blanks may stand in a formula (5d-72): the manuals write `7 DIV 4.1` and `3 / 4` (Sinumerik 840D
+ * sl, SW 4.94, 2020, p. 442), want blanks around a logic operator (p. 444), and write
+ * `X = 12.3+VC1` (Okuma OSP-P200M, MG33-018-R11 p. 209). So the value goes on behind an operator
+ * that has an operand behind it, or `X=10 * 3` would be a number that a command may change. A `+`,
+ * `-` or `*` without an operand stays with the value, which is no number then. A `/` can be a skip
+ * mark, so without an operand it is none of the value.
+ */
+function assignedValueEndAt(line: string, r: number, limit: number, spec: LexSpec): number {
+  let end = termEndAt(line, r, limit, spec);
+  if (end === r || (spec.strings && line.charCodeAt(r) === QUOTE)) return end;
+  for (;;) {
+    let next = skipSpace(line, end, limit);
+    if (!isSign(line.charCodeAt(end - 1))) {
+      const operator = operatorEndAt(line, next, limit);
+      if (operator === next) return end;
+      const stays = isSign(line.charCodeAt(next)) && line.charCodeAt(next) !== SLASH;
+      next = skipSpace(line, operator, limit);
+      if (!isOperandAt(line, next, limit, spec)) return stays ? operator : end;
+    } else if (next === end || !isOperandAt(line, next, limit, spec)) return end;
+    const behind = termEndAt(line, next, limit, spec);
+    if (behind <= next) return end;
+    end = behind;
+  }
+}
+
+/**
+ * End of the part of a value that stands without a blank (`assignedValueEndAt`).
  *
  * A string, a bracket expression and a call are taken whole, because none of them may be
  * cut at a space; anything else runs to the end of the word, so `X=V1+V2` keeps its
  * expression together while `SB=1200 M13` stops in front of `M13`. A comment behind the
  * `=` ends the value, so `X= (SET LATER)` is an address without one. A call is read here
  * as everywhere else, blanks in front of its bracket included (`X=AC (10)`). Where words are
- * packed, the value also ends where the next word begins (`packedValueEndAt`).
+ * packed, the value also ends where the next word begins (`packedValueEndAt`). Blanks inside a
+ * bracket do not end it (`X=R1*(5 + R2)`).
  */
-function assignedValueEndAt(line: string, r: number, limit: number, spec: LexSpec): number {
+function termEndAt(line: string, r: number, limit: number, spec: LexSpec): number {
   if (r >= limit) return r;
   const code = line.charCodeAt(r);
   if (spec.strings && code === QUOTE) return stringEndAt(line, r, limit, spec);
@@ -1353,7 +1445,15 @@ function assignedValueEndAt(line: string, r: number, limit: number, spec: LexSpe
     if (open >= 0) return argumentsEndAt(line, open, limit, spec);
   }
   const packed = spec.packed ? packedValueEndAt(line, r, limit, spec) : -1;
-  return packed >= 0 ? packed : chunkEndAt(line, r, limit, spec);
+  if (packed >= 0) return packed;
+  let from = r;
+  for (;;) {
+    const end = chunkEndAt(line, from, limit, spec);
+    while (from < end && line.charCodeAt(from) !== BRACKET_OPEN && !(spec.calls && line.charCodeAt(from) === PAREN_OPEN)) from++;
+    const close = from < end ? groupEndAt(line, from, limit, spec) : -1;
+    if (close < 0) return end;
+    from = close;
+  }
 }
 
 interface BlockNumberScan {

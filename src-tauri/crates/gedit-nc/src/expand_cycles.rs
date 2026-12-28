@@ -23,6 +23,7 @@ use crate::run::{
     unprimed_envelope, Findings,
 };
 use crate::script::{self, Outcome};
+use crate::unread;
 
 /// The script's name in an error on stderr and in the messages.
 pub const SCRIPT: &str = "Expand Drilling Cycles";
@@ -617,6 +618,12 @@ impl<'a> Writer<'a> {
                             );
                             self.refuse_at(li, "call-form", &detail);
                         }
+                        self.follow(&step);
+                    }
+                    Some(_) if !unread::behind_assignment(&step.tokens).is_empty() => {
+                        let at = unread::behind_assignment(&step.tokens)[0];
+                        let detail = unread::apart_text(unread::behind_word(&step.tokens[at]));
+                        self.refuse_at(li, "call-form", &detail);
                         self.follow(&step);
                     }
                     Some(_) if self.mid_skip(&step).is_some() => {

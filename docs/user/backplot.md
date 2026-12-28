@@ -219,6 +219,7 @@ in the plot or on a row goes to the line in the comparison.
 
 | Reason | What it means |
 |---|---|
+| An axis that moves alone (POS) | A Sinumerik positioning axis (`POS[Z]=40`, `POSA`, `POSP`). gEdit does not follow it, so the moves behind it are not drawn until the program writes that axis again. |
 | A variable or an expression | The value is not a number in the program text (`#101`, `R5`, `X[#1+2]`). |
 | A subprogram call that is not followed | The program is not in the file, stands in it twice, calls a program itself, can jump over its first `M99` (`IF[#1EQ0]GOTO9`), or ends with `M30` or `M2`; or the call has a repeat count (`M98 P2000 L3`), goes to a block number, or hands values to a macro (`G65`). Klartext `CALL LBL`, Sinumerik and Okuma calls are not followed either. The positions after such a call are not known until the program states them again. After 300,000 lines run in calls, further calls are listed too. |
 | A frame, or a tilted or rotated plane | Moves inside `G68`, `PLANE SPATIAL`, `ROT` and the like are not drawn. |

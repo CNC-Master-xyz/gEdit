@@ -77,8 +77,9 @@ describe('defaultParams', () => {
   });
 
   it('answers for a profile that declares no machine parameters at all', () => {
-    // Fagor has no machine item (§8.8); "no parameters" is an answer, not a gap.
-    expect(defaultParams(profile('fagor-8065'))).toEqual({
+    // Such a profile has no machine item (§8.8); "no parameters" is an answer, not a gap. Every built-in one has
+    // parameters (Fagor its channels alone, 5d-49).
+    expect(defaultParams({ ...profile('fagor-8065'), machineParams: undefined })).toEqual({
       numberInput: null,
       units: 'mm',
       diameter: null,

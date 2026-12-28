@@ -2821,12 +2821,24 @@ impl<'a> Run<'a> {
                 words.map(move |word| (at, word))
             })
             .filter(|(_, word)| {
-                let address = upper(word.address);
+                let address = upper(word.axis());
                 has(&self.setup.words, &address)
                     || has(&self.setup.arc_addresses, &address)
                         && arc_axis(&address).is_some_and(|axis| has(&self.setup.chosen, axis))
             })
             .map(|(at, word)| (at, word.text))
+    }
+
+    /// The words that move a chosen axis alone (`POS[Z]=40`, 5d-73), each with its line of the block.
+    fn positioned<'b>(&'b self, block: &'b Block<'a>) -> impl Iterator<Item = (usize, &'b str)> {
+        let lines = block.lines.iter().enumerate();
+        lines
+            .flat_map(|(at, line)| line.tokens.iter().map(move |token| (at, token)))
+            .filter(|(_, token)| {
+                let axis = unread::positioned_axis(token);
+                axis.is_some_and(|axis| has(&self.setup.words, &upper(axis)))
+            })
+            .map(|(at, token)| (at, token.text.as_str()))
     }
 
     /// A block this run would change, a frame it opens, or a cycle whose positions it moves.
@@ -2842,7 +2854,7 @@ impl<'a> Run<'a> {
                 return true;
             }
         }
-        if self.swallowed(block).next().is_some() {
+        if self.swallowed(block).next().is_some() || self.positioned(block).next().is_some() {
             return true;
         }
         let pointed: Vec<&Json> = block
@@ -3283,8 +3295,11 @@ impl<'a> Run<'a> {
             }
             outcomes.push(outcome);
         }
-        for (line, word) in self.swallowed(block) {
-            let text = unread::left_text(word);
+        let swallowed = self.swallowed(block);
+        let swallowed = swallowed.map(|(line, word)| (line, word, unread::left_text(word)));
+        let alone = self.positioned(block);
+        let alone = alone.map(|(line, word)| (line, word, unread::positioned_text(word)));
+        for (line, word, text) in swallowed.chain(alone) {
             let text = text.trim_end_matches('.').to_string();
             outcomes.push(Out::skip(line, "word-unread", text, &quote(word)));
         }

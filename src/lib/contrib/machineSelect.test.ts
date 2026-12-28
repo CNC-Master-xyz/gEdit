@@ -16,7 +16,7 @@
 
 import { render } from 'svelte/server';
 import { writable } from 'svelte/store';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { DocId, NewDocMeta, QuickPickItem } from '$lib/app/types';
 import type { EffectiveProfile, MachineConfig } from '$lib/core/machines/types';
 
@@ -170,9 +170,21 @@ vi.mock('$lib/stores/machines', async () => {
   };
 });
 
+const { profiles: profileStore } = await import('$lib/stores/profiles');
 const contrib = (await import('./machineSelect')).default;
 const { pickItems } = await import('./machineSelect');
 const MachineStatus = (await import('$lib/components/status/MachineStatus.svelte')).default;
+
+/** Every built-in dialect has machine parameters; a profile of the user's own need not. */
+function withoutParams(id: string): void {
+  const get = profileStore.get;
+  const spy = vi.spyOn(profileStore, 'get').mockImplementation((asked) => {
+    const info = get(asked);
+    return asked === id && info !== undefined ? { ...info, hasMachineParams: false } : info;
+  });
+  onTestFinished(() => spy.mockRestore());
+}
+
 const SettingsDialog = (await import('$lib/components/dialogs/SettingsDialog.svelte')).default;
 const { docs } = await import('$lib/stores/documents');
 const { hasKey, t } = await import('$lib/i18n');
@@ -426,6 +438,7 @@ describe('picking a machine', () => {
   });
 
   it('says so instead of picking anything for a dialect with no machine parameters', async () => {
+    withoutParams('fagor-8065');
     addDoc('/nc/part.nc', 'fagor-8065');
     await contrib.commands[0].run();
     expect(fake.picks).toHaveLength(0);
@@ -476,6 +489,7 @@ describe('the management commands', () => {
 
 describe('the status item', () => {
   it('is not there at all for a dialect without machine parameters', () => {
+    withoutParams('fagor-8065');
     addDoc('/nc/part.nc', 'fagor-8065');
     expect(item()).not.toContain('data-item="machine"');
   });

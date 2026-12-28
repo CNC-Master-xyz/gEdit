@@ -85,10 +85,33 @@ export { maskForMarks };
  * list rule (`kind: 'line'`), whose lists may differ, stays off unless it says so. (Here, not in
  * `check.ts`, since `findMarks` reads it too; `check.ts` re-exports it.)
  */
-export function asksSamePartners(rule: Pick<SyncRule, 'samePartners' | 'partners'> | undefined): boolean {
-  if (rule === undefined) return false;
+export function asksSamePartners(rule: Pick<SyncRule, 'samePartners' | 'partners' | 'answeredBy'> | undefined): boolean {
+  // 5d-49: a wait that another rule answers meets no wait, so there are no partners to compare.
+  if (rule === undefined || rule.answeredBy !== undefined) return false;
   if (typeof rule.samePartners === 'boolean') return rule.samePartners;
   return rule.partners?.kind === 'word';
+}
+
+/**
+ * 5d-49: which waits the marks of `answer` answer. A rule that some wait rule names (`answeredBy`)
+ * answers the waits of those rules: its id. Any other one (the Siemens `SETM`) answers the waits that
+ * name no rule: `''`. The one place this is decided, for the check, the channel view and Go to the
+ * Matching Mark; a wait looks in the group `answeredBy ?? ''`.
+ */
+export function answerGroupOf(answer: Pick<SyncRule, 'id'>, rules: readonly SyncRule[]): string {
+  return rules.some((rule) => rule?.answeredBy === answer.id) ? answer.id : '';
+}
+
+/** Whether the non-blocking marks of `answer` answer the waits of `wait` in another channel (NC-02, 5d-49). */
+export function answersRule(answer: SyncRule | undefined, wait: SyncRule | undefined, rules: readonly SyncRule[]): boolean {
+  if (answer === undefined || answer.answers !== true || (answer.semantics ?? 'rendezvous') !== 'rendezvous') return false;
+  return answerGroupOf(answer, rules) === (wait?.answeredBy ?? '');
+}
+
+/** 5d-49: the short name of a rule in a sentence: its label up to the first colon (`#SIGNAL`), or all of it. */
+export function shortLabel(rule: Pick<SyncRule, 'id' | 'label'> | undefined): string {
+  const label = typeof rule?.label === 'string' ? rule.label.split(':')[0].trim() : '';
+  return label !== '' ? label : (rule?.id ?? '');
 }
 
 /**
@@ -144,9 +167,9 @@ export function decodePartnerText(text: string, decode: PartnerDecode, separator
  * nothing about which channel is meant; `4` does. Only for a rule whose partners are a list on the
  * line, read piece by piece, and paired channel by channel (`pairsByList`, panes.ts).
  */
-export function partnerNameNotKnown(rule: Pick<SyncRule, 'partners' | 'samePartners' | 'semantics'> | undefined, token: string): boolean {
+export function partnerNameNotKnown(rule: Pick<SyncRule, 'partners' | 'samePartners' | 'semantics' | 'answeredBy'> | undefined, token: string): boolean {
   if (rule?.partners?.kind !== 'line' || (rule.partners.decode ?? 'split') !== 'split') return false;
-  return rule.samePartners !== true && (rule.semantics ?? 'rendezvous') === 'rendezvous' && /^[A-Za-z_$]/.test(token);
+  return !asksSamePartners(rule) && (rule.semantics ?? 'rendezvous') === 'rendezvous' && /^[A-Za-z_$]/.test(token);
 }
 
 /** A mark written as a plain number: optional sign, digits, optional point and fraction. */

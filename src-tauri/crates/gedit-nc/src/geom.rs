@@ -394,6 +394,9 @@ pub const TOO_MANY_WAYS_TEXT: &str = "the program has more jumps, loops and call
 const RUNS_AGAIN: &str = " runs again from here";
 /// In front of the detail of a `word-unknown` that stands outside the selection.
 pub const UNKNOWN_ABOVE: &str = "outside the selection: ";
+/// In front of the detail of a `word-unknown` that stands behind a variable the block sets
+/// ([`unread::behind_assignment`]).
+pub const BEHIND_VARIABLE: &str = "behind a variable: ";
 
 /// In front of `line|axes` in the detail of a `position-unknown`: the line sets the zero
 /// point, and no block since has written the axes.
@@ -501,6 +504,9 @@ pub fn way_text(item: &Refusal) -> Option<String> {
                 line
             ))
         }
+        "word-unknown" if detail.starts_with(BEHIND_VARIABLE) => {
+            Some(unread::apart_text(detail.strip_prefix(BEHIND_VARIABLE)?))
+        }
         "word-unknown" => Some(format!(
             "{} is a word gEdit cannot place; if it moves an axis, that axis still stands there, and turning or mirroring the path would need it changed too",
             detail.strip_prefix(UNKNOWN_ABOVE)?
@@ -592,6 +598,17 @@ pub fn info_text(id: &str) -> Option<&'static str> {
 /// The plain text of a warning.
 pub fn warning_text(id: &str) -> Option<&'static str> {
     table_text(WARNINGS, id)
+}
+
+/// The detail of a `word-unknown` for a word, or a call, of [`unread::behind_assignment`].
+pub fn behind_variable(token: &Token) -> String {
+    format!("{BEHIND_VARIABLE}{}", unread::behind_word(token))
+}
+
+/// False for the reason that is said before any other of its block: whether the control reads the
+/// words behind a variable at all decides about everything else in the block.
+pub fn is_said_later(refusal: &Refusal) -> bool {
+    !refusal.detail.starts_with(BEHIND_VARIABLE)
 }
 
 /// The place of each reason in [`REASONS`] (`_REASON_ORDER`).
@@ -2608,16 +2625,28 @@ fn q_role<'a>(block: &Block<'_, 'a>, i: usize) -> (Option<WordRole<'a>>, usize) 
 }
 
 /// The words that a value of the block runs into (`X=DIA1Z5`, 5d-67), each with the role it has as
-/// a word of its own.
+/// a word of its own, and the words of the positioning axes (`POS[Z]=40`, 5d-73): positions of their
+/// axis that no command changes.
 fn swallowed_roles<'a>(block: &Block<'_, 'a>) -> Vec<WordRole<'a>> {
     let names = block.tracker.names.as_deref();
     let mut out = Vec::new();
-    for token in block.tokens {
+    let axis_of = |name: &str| {
+        let axis = block.tracker.axes.axis_of(&name.to_uppercase());
+        axis.map(str::to_string)
+    };
+    for (place, token) in block.tokens.iter().enumerate() {
+        if let Some(axis) = unread::positioned_axis(token).and_then(axis_of) {
+            let (token, place) = (token.clone(), Some(place));
+            out.push(WordRole::of(token, place, "point", Some(&axis), None));
+        }
         for word in unread::swallowed(token, names) {
-            let value = &word.text[word.address.len()..];
+            let value = word.value();
             let address = word.address.to_uppercase();
             let made = synthetic(word.text, token.start, token.end, &address, value, None);
-            let (role, axis, entry) = classify(block, &made, None);
+            let (role, axis, entry) = match word.index.and_then(|_| axis_of(word.axis())) {
+                Some(axis) => ("point", Some(axis), None),
+                None => classify(block, &made, None),
+            };
             out.push(WordRole {
                 token: made,
                 place: None,
@@ -3596,7 +3625,32 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
         words.map(|t| (t.address.as_deref().unwrap_or("").to_uppercase(), t))
     };
     let written = |names: &[&str]| words().any(|(address, _)| names.contains(&address.as_str()));
+    // Whether the control reads a word behind a variable that the block sets is not known, and no
+    // word that runs into the value of another one is read (`X=DIA1Y5.`).
     let mut axes: Vec<&'static str> = Vec::new();
+    let behind = unread::behind_assignment(&step.tokens);
+    let doubted = step
+        .reads
+        .iter()
+        .filter(|read| behind.contains(&read.token));
+    let mut unread: Vec<&str> = doubted.map(|read| read.axis.as_str()).collect();
+    let swallowed = |t| unread::swallowed(t, tracker.names.as_deref());
+    let swallowed: Vec<String> = step
+        .tokens
+        .iter()
+        .flat_map(swallowed)
+        .map(|word| word.axis().to_uppercase())
+        .collect();
+    unread.extend(
+        swallowed
+            .iter()
+            .filter_map(|word| tracker.axes.axis_of(word)),
+    );
+    axes.extend(
+        ["X", "Y", "Z"]
+            .into_iter()
+            .filter(|axis| unread.contains(axis)),
+    );
     if tracker.interp.code_entry("MCALL").is_some() {
         // Sinumerik: the polar words, an axis by the name the machine gives it (`G74 X1=0`), an
         // axis that moves on its own (`POS[X]=20`), swings (`OS[X]=1`) or ends a polynomial.
@@ -5410,7 +5464,7 @@ pub fn refusals_in<'a>(
             None => (behind.iter()).find(|at| block.tokens[**at].kind == Kind::Call),
         };
         if let Some(at) = at {
-            add("word-unknown", lex::py_strip(&block.tokens[*at].text));
+            add("word-unknown", &behind_variable(&block.tokens[*at]));
             continue;
         }
         if SWAPPED_ROLES.contains(&role.role) {
@@ -5526,7 +5580,7 @@ pub fn refusals_in<'a>(
         for role in &swallowed_roles(block) {
             let unplaced = role.role == "unknown" && moving && TURNING.contains(&name);
             if unplaced || affects(role, op) {
-                add("word-unknown", &role.token.text);
+                add("word-unknown", lex::py_strip(&role.token.text));
             }
         }
     }
@@ -5758,7 +5812,8 @@ pub fn refusals_in<'a>(
     flow_reasons(step, block, roles, op, &mut add, &found);
 
     let mut out: Vec<Refusal> = found.borrow().iter().map(|(_, r)| r.clone()).collect();
-    out.sort_by_key(|r| reason_order(&r.reason).unwrap_or(usize::MAX));
+    let place = |r: &Refusal| reason_order(&r.reason).unwrap_or(usize::MAX);
+    out.sort_by_key(|r| (is_said_later(r), place(r)));
     Ok(out)
 }
 

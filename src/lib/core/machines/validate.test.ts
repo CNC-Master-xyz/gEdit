@@ -143,8 +143,8 @@ describe('a record against its base profile', () => {
   });
 
   it('refuses a machine for a profile that has no machine parameters at all', () => {
-    // Fagor declares none, so it has no machine item (§8.8) and no machines either.
-    const problems = check(machine({ profile: 'fagor-8065' }), profile('fagor-8065'));
+    // It has no machine item (§8.8) and no machines either. Every built-in profile declares some.
+    const problems = check(machine({ profile: 'fagor-8065' }), { ...profile('fagor-8065'), machineParams: undefined });
     expect(problems[0]).toContain('no machine parameters');
   });
 
@@ -487,6 +487,25 @@ describe('M12 (WP12.3): validateChannels', () => {
     expect(shared(null)).toEqual(['syncMarks[0].sharesWaitsWith']);
     expect(shared({ semantics: 'count' }, { sharesWaitsWith: 'p' })).toEqual(['syncMarks[0].sharesWaitsWith']);
     expect(shared({ semantics: 'count' }, { sharesWaitsWith: '' })).toEqual(['syncMarks[0].sharesWaitsWith']);
+  });
+
+  it('checks answeredBy: a rule of numbered waits, answered by one that sets marks (5d-49)', () => {
+    const answered = (set: Block | null, over: Block = {}): string[] =>
+      rel(
+        checkCh({
+          ...good(),
+          syncMarks: [
+            { id: 'w', label: 'W', match: { kind: 'codes', codes: 'M100' }, partners: { kind: 'all' }, answeredBy: 's', ...over },
+            ...(set === null ? [] : [{ id: 's', label: 'S', match: { kind: 'codes', codes: 'M200' }, partners: { kind: 'all' }, answers: true, blocking: false, ...set }]),
+          ],
+        }),
+      );
+    const at = ['syncMarks[0].answeredBy'];
+    expect(answered({})).toEqual([]);
+    expect(answered({}, { blocking: true, semantics: 'rendezvous' })).toEqual([]);
+    expect(answered(null)).toEqual(at);
+    for (const set of [{ answers: false }, { blocking: true }, { blocking: undefined }, { semantics: 'count' }]) expect(answered(set), JSON.stringify(set)).toEqual(at);
+    for (const over of [{ answeredBy: '' }, { answeredBy: 1 }, { answeredBy: 'w' }, { blocking: false }, { semantics: 'count' }]) expect(answered({}, over), JSON.stringify(over)).toEqual(at);
   });
 
   it('checks a sync rule: unique id, semantics, blocking, label', () => {

@@ -192,6 +192,10 @@ describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
     ['X=2*R1S500', sinumerik, ['X=2*R1', 'S500']],
     ['X=10*SIN(30)F300', sinumerik, ['X=10*SIN(30)', 'F300']],
     ['X=$AA_IM[X]F300', sinumerikMill, ['X=$AA_IM[X]', 'F300']],
+    // 5d-73: an address with an index.
+    ['X=R1POS[Z]=40', sinumerik, ['X=R1', 'POS[Z]=40']],
+    ['X=10POS[Z]=IC(5)F300', sinumerik, ['X=10', 'POS[Z]=IC(5)', 'F300']],
+    ['POS[X]=100FA[X]=200', sinumerik, ['POS[X]=100', 'FA[X]=200']],
     ['X=V1Y=V2', okuma, ['X=V1', 'Y=V2']],
     ['X=VC1Y5', okumaMill, ['X=VC1', 'Y5']],
     ['X=VC1Y=5F300', okumaMill, ['X=VC1', 'Y=5', 'F300']],
@@ -206,6 +210,51 @@ describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
     }
     // A bracket ends its value, as before; it is no number.
     expect(tokenizeLine('X=[1]AND3', okuma).tokens[0].value ?? null).toBeNull();
+  });
+
+  // 5d-72: blanks may stand in a formula (840D sl, SW 4.94 p. 442, 444; Okuma MG33-018-R11 p. 209).
+  it.each([
+    ['X=10 * 3 Y5', sinumerik, ['X=10 * 3', 'Y5']],
+    ['F=300 + 50', sinumerik, ['F=300 + 50']],
+    ['X=10 DIV 3 Y=10 MOD R1', sinumerik, ['X=10 DIV 3', 'Y=10 MOD R1']],
+    ['X=10 b_and 3 Z5', sinumerik, ['X=10 b_and 3', 'Z5']],
+    ['X=10 -5 Z=10* 3', sinumerik, ['X=10 -5', 'Z=10* 3']],
+    ['X = 10 / R1F300', sinumerik, ['X = 10 / R1', 'F300']],
+    ['X=(10 + 5) * 2 Z5', sinumerik, ['X=(10 + 5) * 2', 'Z5']],
+    ['X=R1*(5 + R2)F300', sinumerik, ['X=R1*(5 + R2)', 'F300']],
+    ['X=SIN(30) * 10 Z5', sinumerik, ['X=SIN(30) * 10', 'Z5']],
+    ["X=10 + 'B101' + LAENGE", sinumerik, ["X=10 + 'B101' + LAENGE"]],
+    ['POS[Z]=40 + $AA_IM[X] Y5', sinumerik, ['POS[Z]=40 + $AA_IM[X]', 'Y5']],
+    ['Z= - 10 X5', sinumerik, ['Z= - 10', 'X5']],
+    ['X = 12.3 + VC1 Y5', okumaMill, ['X = 12.3 + VC1', 'Y5']],
+    ['X=[V1 + 5] * 2 Z5', okuma, ['X=[V1 + 5] * 2', 'Z5']],
+    ['X1=10 + P1 Y1=P1 ** 2', fagor, ['X1=10 + P1', 'Y1=P1 ** 2']],
+    // An operator with nothing behind it that belongs to a formula: the value is no number.
+    ['X=10 + Y5', sinumerik, ['X=10 +', 'Y5']],
+    ['X=10 * ;A', sinumerik, ['X=10 *', ';A']],
+  ] as const)('%s keeps its formula together', (line, cp, want) => {
+    expect(texts(line, cp).filter((text) => text.trim() !== '')).toEqual(want);
+    expect(tokenizeLine(line, cp).tokens[0].value ?? null).toBeNull();
+  });
+
+  it('ends a value where no operator with an operand follows', () => {
+    for (const [line, cp, first] of [
+      ['X=10 Y5', sinumerik, 'X=10'],
+      ['X=10 G1 Z5', sinumerik, 'X=10'],
+      ['X=10 M8', sinumerik, 'X=10'],
+      ['X=10 ;* 3', sinumerik, 'X=10'],
+      ['X=10 DIV', sinumerik, 'X=10'],
+      ['X=10 MOD=5', sinumerik, 'X=10'],
+      ['X=10 ORIWKS', sinumerik, 'X=10'],
+      // A skip mark can stand in front of a word.
+      ['X=10 /Z5', okuma, 'X=10'],
+      ['X=10 /Z=5', okuma, 'X=10'],
+      ['X=10 (A) Z5', okuma, 'X=10'],
+    ] as const) {
+      const [token] = tokenizeLine(line, cp).tokens;
+      expect(token.text, line).toBe(first);
+      expect(token.value?.raw, line).toBe('10');
+    }
   });
 
   it('keeps a value with blanks in its bracket as it was', () => {
@@ -236,6 +285,26 @@ describe('packed words in front of an `=` word on Sinumerik (5d-66)', () => {
   it.each(['AB12=5', 'R1=5', 'X1=100', 'MA1=3', 'XNOW10Y=5', '_A1B=2', 'LIMS[2]=1800', 'S2[1]=5', 'X1_POS=5', 'X10Y20_A=5', 'X1_POS[2]=5'])('%s stays one name', (line) => {
     const tokens = texts(line);
     expect(tokens[0]).toBe(line.startsWith('R') ? 'R1' : line);
+  });
+});
+
+describe('packed words in front of a call on Sinumerik (5d-70)', () => {
+  // 840D sl, 2019: a name that is called begins with two letters or underscores (p. 46 and 406).
+  const texts = (line: string): string[] => tokenizeLine(line, sinumerikMill).tokens.map((t) => `${t.kind} ${t.text}`);
+  const words = (...all: string[]): string[] => all.map((text) => `word ${text}`);
+
+  it.each([
+    ['G1X10F200S500CYCLE81(10,0,2,-5)', [...words('G1', 'X10', 'F200', 'S500'), 'call CYCLE81(10,0,2,-5)']],
+    ['N10G1X10F200CYCLE81(10,0,2,-5)', ['blockNumber N10', ...words('G1', 'X10', 'F200'), 'call CYCLE81(10,0,2,-5)']],
+    ['G1X10F200MY_CYCLE(5)', [...words('G1', 'X10', 'F200'), 'call MY_CYCLE(5)']],
+    ['G1 X=R1F200CYCLE81(10)', ['word G1', 'whitespace  ', ...words('X=R1', 'F200'), 'call CYCLE81(10)']],
+    ['F200HOLES1(1,2)', ['word F200', 'call HOLES1(1,2)']],
+  ])('%s', (line, want) => {
+    expect(texts(line)).toEqual(want);
+  });
+
+  it.each(['CYCLE81(10)', 'L100(5)', 'X1_POS(5)', '_A1B(5)', 'HOLES1(1,2)'])('%s stays one call', (line) => {
+    expect(texts(line)).toEqual([`call ${line}`]);
   });
 });
 

@@ -43,6 +43,8 @@ const GOLDEN: Record<string, string[]> = {
   'okuma-osp': ['okuma-2turret'],
   sinumerik: SIEMENS,
   'sinumerik-mill': SIEMENS, // inherited through `extends`
+  // 5d-49: what the rules find and how they are judged is in `core/channels/answeredBy.test.ts`.
+  'fagor-8065': ['fagor-8065-2channel'],
 };
 
 const ids = BUILTIN_PROFILE_JSON.map((p) => (p as { id: string }).id);

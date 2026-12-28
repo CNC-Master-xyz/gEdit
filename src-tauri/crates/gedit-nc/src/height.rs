@@ -110,13 +110,7 @@ impl Drill {
 /// `POS[Z]=-5`, `POSA[Z]=IC(-5)`: Z as a positioning axis, at a feed of its own (840D sl NC
 /// programming, SW 4.94, PDF p. 113).
 fn is_positioning(token: &Token) -> bool {
-    let is = |text: &Option<String>, names: &[&str]| {
-        let text = text.as_deref().unwrap_or("").trim();
-        names.iter().any(|name| text.eq_ignore_ascii_case(name))
-    };
-    token.kind == Kind::Word
-        && is(&token.index, &["Z"])
-        && is(&token.address, &["POS", "POSA", "POSP"])
+    unread::positioned_axis(token).is_some_and(|axis| axis.eq_ignore_ascii_case("Z"))
 }
 
 /// The block moves Z as a positioning axis.

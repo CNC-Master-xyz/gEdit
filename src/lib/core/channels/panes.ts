@@ -48,7 +48,7 @@
 //     See the function's comment.
 
 import { asksSamePartners } from '$lib/core/channels/check';
-import { markNumberNotKnown, partnerNameNotKnown } from '$lib/core/channels/marks';
+import { answerGroupOf, answersRule, markNumberNotKnown, partnerNameNotKnown } from '$lib/core/channels/marks';
 import type { ChannelRef, ChannelSet, SyncHit, SyncRule } from '$lib/core/channels/types';
 
 /** The most channels the channel view shows at once (AD-50, the owner, 2026-10-17). */
@@ -861,9 +861,12 @@ function takingPart(hit: SyncHit): string[] {
  * partners (`samePartners`). Its n-th wait of an id in channel A that names B meets the n-th of
  * B that names A, as Check Wait Codes pairs them; a `SETM` of the id answers it. Every other
  * rule, above all a `P`-word rule (`partners.kind: 'word'`, built-in or built on the machine
- * page), keeps the owner's same-`P` key (`waitKey`).
+ * page), keeps the owner's same-`P` key (`waitKey`). A rule that another one answers (`answeredBy`,
+ * 5d-49) counts here too, whatever its partners: its waits are judged channel by channel and meet no
+ * wait at all.
  */
 export function pairsByList(rule: SyncRule | undefined): boolean {
+  if (rule?.answeredBy !== undefined) return true;
   return rule !== undefined && rule.partners.kind === 'line' && rule.samePartners !== true && (rule.semantics ?? 'rendezvous') === 'rendezvous';
 }
 
@@ -989,7 +992,9 @@ const MAX_CROSSING_WORK = 50_000;
  * make the occurrences (a wait joins the occurrence of each wait it pairs with, never two marks
  * of one pane in one occurrence). A wait is complete when each shown channel it names paired
  * with it or answered it; an occurrence of complete waits is lined up; a complete wait that is
- * alone in its occurrence (answered by a `SETM`) or with an incomplete one is `none`.
+ * alone in its occurrence (answered by a `SETM`) or with an incomplete one is `none`. A wait of a rule
+ * with `answeredBy` (5d-49) pairs with nothing: a mark of that rule in each shown channel it names
+ * answers it, else it is `missing`.
  *
  * **Complete or unmatched** — an occurrence is lined up when every named channel that is shown
  * has its n-th mark of the key and at least two are shown; otherwise every shown mark of it is
@@ -1126,9 +1131,13 @@ export function alignPanes(panes: readonly PaneMarks[], rules: readonly SyncRule
     parent: ListMark;
     panesOf: Set<number>;
   }
+  /** Per pane, the waits its marks answer (`answerGroupOf`) with the id. */
   const answeredIn = panes.map((p) => {
     const ids = new Set<string>();
-    for (const h of p.marks) if (answersWait(h, ruleOf.get(h.ruleId))) ids.add(codeByValue(h.mark));
+    for (const h of p.marks) {
+      const rule = ruleOf.get(h.ruleId);
+      if (rule !== undefined && answersWait(h, rule)) ids.add(`${answerGroupOf(rule, rules)}\u0001${codeByValue(h.mark)}`);
+    }
     return ids;
   });
   const listMarks: ListMark[] = [];
@@ -1175,7 +1184,14 @@ export function alignPanes(panes: readonly PaneMarks[], rules: readonly SyncRule
           const la = (listsOf[a].get(key) ?? []).filter((m) => m.needs.has(b));
           const lb = (listsOf[b].get(key) ?? []).filter((m) => m.needs.has(a));
           if (la.length === 0 && lb.length === 0) continue;
-          const id = key.slice(key.indexOf('\u0001') + 1);
+          const by = ruleOf.get(key.slice(0, key.indexOf('\u0001')))?.answeredBy;
+          const id = `${by ?? ''}${key.slice(key.indexOf('\u0001'))}`;
+          if (by !== undefined) {
+            // 5d-49: only a mark of that rule in the other channel answers; two waits do not meet.
+            if (answeredIn[b].has(id)) for (const m of la) m.needs.set(b, 'answered');
+            if (answeredIn[a].has(id)) for (const m of lb) m.needs.set(a, 'answered');
+            continue;
+          }
           if (answeredIn[a].has(id) || answeredIn[b].has(id)) {
             for (const m of la) m.needs.set(b, 'answered');
             for (const m of lb) m.needs.set(a, 'answered');
@@ -1251,9 +1267,11 @@ export function alignPanes(panes: readonly PaneMarks[], rules: readonly SyncRule
   const mayMeet = (hit: SyncHit, id: string): boolean => {
     const pane = paneOfChannel.get(id);
     if (pane === undefined) return false;
+    const rule = ruleOf.get(hit.ruleId);
     return panes[pane].marks.some((other, j) => {
       if (!unread(hit) && !markNumberNotKnown(ruleOf.get(hit.ruleId), other.mark)) return false;
-      if (answersWait(other, ruleOf.get(other.ruleId))) return true;
+      if (answersWait(other, ruleOf.get(other.ruleId)) && answersRule(ruleOf.get(other.ruleId), rule, rules)) return true;
+      if (rule?.answeredBy !== undefined) return false;
       const reason = reasons[pane][j];
       if (!other.blocking || other.ruleId !== hit.ruleId || reason === null) return false;
       return reason.kind === 'name' || ((reason.kind === 'missing' || reason.kind === 'answered') && reason.channels.includes(hit.channel));
