@@ -52,7 +52,7 @@ import {
   writesDefinitions,
   type CycleForm,
 } from '$lib/core/templates';
-import { cancelOf } from '$lib/core/templates/cycleForm';
+import { cancelOf, isDefinition } from '$lib/core/templates/cycleForm';
 import { applyLines as applyLinesToModel } from '$lib/monaco/applyLines';
 import { editor as appEditor } from '$lib/monaco/editorService';
 import { docs as appDocs } from '$lib/stores/documents';
@@ -157,7 +157,7 @@ export function createCycleEditor(deps: CycleEditDeps): { editCycle(): Promise<C
     if (found === null) {
       const all = cycleEntries(view.db, view.profile.machineType);
       // A definition this dialect's profile does not say how to write is not offered.
-      const entries = writesDefinitions(view.profile) ? all : all.filter((entry) => entry.sets?.cycle !== 'define');
+      const entries = writesDefinitions(view.profile) ? all : all.filter((entry) => !isDefinition(entry));
       if (entries.length === 0 && all.length > 0) {
         sayMsg(CYCLE_FORM_REFUSALS.definitionForm, true);
         return 'refused';
@@ -213,6 +213,7 @@ export function createCycleEditor(deps: CycleEditDeps): { editCycle(): Promise<C
       const cancel = cancelOf(form.entry, view.db);
       if (cancel !== null) notes.push(t('cycleForm.cancelAdded', { cancel }));
       if (DRILLS_AT_ONCE.test(form.entry.code) && form.entry.modal !== true) notes.push(t('cycleForm.runsAtOnce'));
+      if (form.entry.sets?.cycle === 'call') notes.push(t('cycleForm.patternRunsAtOnce'));
     }
     const fields = textFields(form.fields).map((field) => {
       const reading = Object.prototype.hasOwnProperty.call(readings, field.id) ? readings[field.id] : undefined;

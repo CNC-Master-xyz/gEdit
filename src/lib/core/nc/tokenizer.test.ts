@@ -155,17 +155,52 @@ describe.each([
   });
 });
 
+// The crate finds the end of the value on these tokens (`unread.rs`, `formula_end`; 5d-68).
+describe('a word behind a variable that the same block sets (5d-68)', () => {
+  const kinds = (line: string, cp: CompiledProfile): string[] =>
+    tokenizeLine(line, cp).tokens.filter((t) => t.kind !== 'whitespace').map((t) => `${t.kind} ${t.text}`);
+
+  it.each(['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'mazak-t', 'brother'])('%s reads it as a word of its own', (id) => {
+    const cp = compileProfile(BUILTIN_PROFILE_JSON.find((p) => (p as { id: string }).id === id) as unknown as Profile);
+    expect(kinds('#1=5 G1 Z5.', cp)).toEqual(['variable #1', 'operator =', 'word 5', 'word G1', 'word Z5.']);
+    expect(kinds('#1=[#2 + 5.] * 2 Z5.', cp).at(-1)).toBe('word Z5.');
+  });
+
+  it('and so do Okuma and Sinumerik', () => {
+    expect(kinds('M8V1=5 Z5.', okuma)).toEqual(['word M8', 'variable V1', 'operator =', 'word 5', 'word Z5.']);
+    expect(kinds('R1=5 G1 Z5', sinumerik)).toEqual(['variable R1', 'operator =', 'word 5', 'word G1', 'word Z5']);
+  });
+});
+
 describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
   const texts = (line: string, cp: CompiledProfile): string[] => tokenizeLine(line, cp).tokens.map((t) => t.text);
 
   it('is no second word where all of it could be one name of the dialect', () => {
-    expect(texts('X=R1Y=R2', sinumerik)).toEqual(['X=R1Y=R2']);
-    expect(texts('X=R1Y50', sinumerik)).toEqual(['X=R1Y50']);
-    expect(texts('X=V1Y=V2', okuma)).toEqual(['X=V1', 'Y=V2']);
+    for (const [line, cp] of [['X=DIA1Z5', okuma], ['X=DIA1Z=5F300', okuma], ['X=VC1Y=5F300', okuma], ['X=DIA1F0.2', okumaMill], ['X=LAENGEF300', sinumerik], ['X=$AC_TIMERF300', sinumerik]] as const) {
+      expect(texts(line, cp), line).toEqual([line]);
+      expect(tokenizeLine(line, cp).tokens[0].value ?? null, line).toBeNull();
+    }
+  });
+
+  // 5d-67: a parameter is `R` with a number (840D sl, SW 4.94 p. 392), and no name of the program
+  // begins like a variable of the control (SW 4.92 p. 406; Okuma mill p. 208, lathe p. 427).
+  it.each([
+    ['X=R1F300', sinumerik, ['X=R1', 'F300']],
+    ['X=R1Y=R2', sinumerik, ['X=R1', 'Y=R2']],
+    ['X=R1+R2Y5F300', sinumerik, ['X=R1+R2', 'Y5', 'F300']],
+    ['X=(R1+5)F300', sinumerik, ['X=(R1+5)', 'F300']],
+    ['X=2*R1S500', sinumerik, ['X=2*R1', 'S500']],
+    ['X=10*SIN(30)F300', sinumerik, ['X=10*SIN(30)', 'F300']],
+    ['X=$AA_IM[X]F300', sinumerikMill, ['X=$AA_IM[X]', 'F300']],
+    ['X=V1Y=V2', okuma, ['X=V1', 'Y=V2']],
+    ['X=VC1Y5', okumaMill, ['X=VC1', 'Y5']],
+    ['X=VC1Y=5F300', okumaMill, ['X=VC1', 'Y=5', 'F300']],
+  ] as const)('%s ends its value where the variable or the bracket ends', (line, cp, want) => {
+    expect(texts(line, cp)).toEqual(want);
   });
 
   it('is no second word where the letters are an operator of the formula', () => {
-    for (const [line, cp] of [['X=10DIV3', sinumerik], ['X=(10)MOD3', sinumerik], ['X=10B_AND3', sinumerik], ['X=10MOD3', okuma], ['X=10AND3', okumaMill], ['X1=10MOD3', fagor]] as const) {
+    for (const [line, cp] of [['X=10DIV3', sinumerik], ['X=R1DIV3', sinumerik], ['X=2*(R1)MOD3', sinumerik], ['X=(10)MOD3', sinumerik], ['X=10B_AND3', sinumerik], ['X=10MOD3', okuma], ['X=10AND3', okumaMill], ['X1=10MOD3', fagor]] as const) {
       expect(texts(line, cp), line).toEqual([line]);
       expect(tokenizeLine(line, cp).tokens[0].value ?? null, line).toBeNull();
     }
@@ -175,6 +210,32 @@ describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
 
   it('keeps a value with blanks in its bracket as it was', () => {
     expect(texts('X=[1 + 2]M8', okuma)[0]).toBe(texts('X=[1 + 2]', okuma)[0]);
+  });
+});
+
+describe('packed words in front of an `=` word on Sinumerik (5d-66)', () => {
+  // 840D sl, SW 4.92: a number behind one letter is its value (p. 51), and the name of a
+  // variable begins with two letters or underscores (p. 406), so `X10Y20CR` is no name.
+  const texts = (line: string): string[] => tokenizeLine(line, sinumerikMill).tokens.map((t) => t.text);
+
+  it.each([
+    ['G2X10Y20CR=15', ['G2', 'X10', 'Y20', 'CR=15']],
+    ['N10G2X10Y20CR=15', ['N10', 'G2', 'X10', 'Y20', 'CR=15']],
+    ['X10Y20CR=15', ['X10', 'Y20', 'CR=15']],
+    ['G1X10Y20RND=2', ['G1', 'X10', 'Y20', 'RND=2']],
+    ['G1X10Y20CHF=2F300', ['G1', 'X10', 'Y20', 'CHF=2', 'F300']],
+    ['G1X10Y=R1', ['G1', 'X10', 'Y=R1']],
+    ['G1X=10F300', ['G1', 'X=10', 'F300']],
+    ['G0X10Y20SPOS=90', ['G0', 'X10', 'Y20', 'SPOS=90']],
+    ['G0X10S2=500', ['G0', 'X10', 'S2=500']],
+    ['G1X10FA[Z]=100', ['G1', 'X10', 'FA[Z]=100']],
+  ])('%s', (line, want) => {
+    expect(texts(line)).toEqual(want);
+  });
+
+  it.each(['AB12=5', 'R1=5', 'X1=100', 'MA1=3', 'XNOW10Y=5', '_A1B=2', 'LIMS[2]=1800', 'S2[1]=5', 'X1_POS=5', 'X10Y20_A=5', 'X1_POS[2]=5'])('%s stays one name', (line) => {
+    const tokens = texts(line);
+    expect(tokens[0]).toBe(line.startsWith('R') ? 'R1' : line);
   });
 });
 

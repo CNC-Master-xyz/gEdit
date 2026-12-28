@@ -60,6 +60,10 @@ export default {
     insideCycle: 'Cycle {code} on line {line} is still on here. Insert the new cycle after its {cancel}.',
     /** D7.7: a move or a doubled word beside the cycle. */
     besideMove: 'A move, a word that stands twice, or a word of the cycle in front of it is also in this block. gEdit does not edit a cycle in such a block, because it cannot tell which words belong to the cycle. A move in front of a cycle is valid on the control. Edit the block in the text.',
+    /** 5d-38: {line} stands between the value lines of the cycle {code}. */
+    cut: 'Line {line}, a comment, heading or blank line, stands between the value lines of {code}. gEdit reads the cycle only up to that line, so the form would not show all its values. Move line {line} above the cycle or below its last value line.',
+    /** 5d-38: line {line} of the cycle {code} lacks the `~` that joins it to the next. */
+    cutMark: 'Line {line} of {code} does not end in ~, but more of its values follow. gEdit reads the cycle only up to that line, so the form would not show all its values. End every line of the cycle but the last with ~.',
     /** D7.4: a dialect whose files write a cycle definition in a way that is not known yet. */
     definitionForm: 'gEdit changes the values of this cycle, but it does not add or remove parameters or write a new cycle for this control yet. Type them in the program.',
   },
@@ -71,6 +75,8 @@ export default {
   reading: '{literal} = {value} on this machine.',
   /** NC-05: the note when the new cycle is inserted with its cancel. */
   cancelAdded: 'The cycle stays on until {cancel}. Put further hole positions between the two blocks.',
+  /** 5d-38: the note when a point pattern is inserted, which runs where it is written. */
+  patternRunsAtOnce: 'The pattern runs here, at once, with the machining cycle defined last: insert it behind that cycle.',
   /** SK-03: the note when a Sinumerik drilling cycle is inserted as a call. */
   runsAtOnce: 'The cycle drills here, at once, at the current position and with the feed in force: program F before this block.',
 

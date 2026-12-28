@@ -191,6 +191,16 @@ const WAIVERS: Waiver[] = [
     reason: 'an address with a bracket expression as its value (X[1]) is a name and brackets to the grammar, which takes a computed value after an =',
     applies: (token, role) => token.kind === 'word' && /^[A-Za-z]\[/.test(token.text) && role === '',
   },
+  {
+    profiles: ['heidenhain-klartext'],
+    reason: 'the brackets of a PATTERN DEF end a word for the grammar (5d-71); the tokenizer waits, because Extents would take the points for moves',
+    applies: (token, role, line) => token.kind === 'unknown' && (role === 'axis' || role === 'operator') && /[A-Za-z]\d+\s*\(\s*I?[XYZ][+-]/i.test(line),
+  },
+  {
+    profiles: ['heidenhain-klartext'],
+    reason: 'the subprograms of cycle 14.1 (LABEL11/12) are numbers to the grammar and one text to the tokenizer (5d-71)',
+    applies: (token, role, line) => token.kind === 'unknown' && (role === 'number' || role === 'operator') && /CYCL\s+DEF\s+14\.1\s/i.test(line),
+  },
 ];
 
 // ---------------------------------------------------------------------------------------

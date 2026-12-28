@@ -804,7 +804,7 @@
     },
     "shortName": "Sinumerik M",
     "syntax": {
-      "assignment": "[A-Z_][A-Z0-9_]*(?=\\s*=(?!=))",
+      "assignment": "(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d[A-Z0-9]*_[A-Z0-9_]*|[A-Z_]\\d*)(?=\\s*=(?!=))",
       "assignmentIndex": true,
       "blockNumber": {
         "altPrefixes": [],

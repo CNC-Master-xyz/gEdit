@@ -742,7 +742,49 @@ the list described above, unchanged.
 Lists what a program does that the control or the machine will not like, before the
 program goes to the machine. It changes nothing: the result is a table in the **Results**
 panel, one row per finding, in line order, with the line, the check, a severity and the
-finding. Click a row to jump to the line. Check Program reads the program from top to bottom and does not follow jumps (`GOTO`, `IF`), unlike Check Wait Codes; a problem that only happens when a jump skips a line is not found.
+finding. Click a row to jump to the line.
+
+**Jumps, loops and calls.** Check Program reads the program from top to bottom. A finding that
+rests on something further up is then checked against the ways the program can run: jumps (`GOTO`,
+`IF`), loops, blocks with `/`, and calls of a program or a label in the same file. It goes only
+where it is sure that no run brings that state to the block; in doubt it stays as it was written.
+Where the state comes from another line than the last one written, the finding names that line. So
+an `M5` that a `GOTO` always jumps over gives no *cut while the spindle is stopped*, and a
+subprogram that starts the spindle counts at the place where it is called. This holds for the
+checks of the spindle, the tool change in a cycle, the offset cancel, the speed after tapping, the
+speed clamp, the thread under surface speed, the codes refused in a state, the cycle call and the
+modal call. A condition is not worked out: both ways count. The limits:
+
+- A problem that exists only on the way of a jump is not found: `G41`, a jump over the `G40`, and
+  then a code the control refuses under compensation.
+- What a program in another file does is not known (`M98 P100` without `O100` in the file, `M198`,
+  `CALL PGM`, `CALL SELECTED PGM`, a Sinumerik `L100` or the name of a subprogram). Behind such a
+  call nothing is said about the spindle, the cancelled tool offset, the modal cycle, the defined
+  cycle and the speed clamp until the program sets them again, unless the call itself can be
+  skipped (`/M98 P100`). On a Fagor a call that can be skipped counts like any other. A word of the control (`WORKPIECE`, `GROUP_BEGIN`) is no such call, and
+  `SEL PGM` runs nothing yet. Radius and length compensation, frames, tool centre point control
+  and a modal call (`MCALL`) are taken as the program left them.
+- A call that does not say which program it runs (`M98 P#1`) may run any program in the file. Such a
+  program is checked as one that is started by itself too, so a finding in it stays.
+- Some branches and calls are not followed. A program with one of these is checked as it is written,
+  from top to bottom:
+  - Fagor: `$IF`, `$GOTO`, the loops, and a part called with `LL` or `#CALL`
+  - Fanuc: `IF … THEN` over several blocks with `ELSE` and `ENDIF`, `LGOTO` and `LBL[…]`
+  - Fanuc and Mazak: `M98 P2 Q#1` or `M98 P2 H#1`, where the program or the block it starts at is a
+    variable
+  - Okuma: `WHILE […] DO1` … `END1`
+  - Sinumerik: `GOTOS`, `EXECSTRING`, and `CALL BLOCK` with labels that are not in the file
+
+  The same holds for a program with so many calls that following them would take too long.
+- For a frame or a code in force it is only asked whether a run comes from a line that switches it
+  on. Whether another way cancels it in between is not checked, so such a finding may stay without
+  need.
+- After a tapping move that sets the speed to zero (`G331`, `G332`), a finding on the first cut
+  stays even where a jump leads to another cut.
+- Which cycle a cycle call runs is taken from the last definition written above it, also where a
+  jump leads past that definition.
+- For a selection the lines above and below it are read too. Where the document is too long for
+  that, the selection is checked as it is written.
 
 It is **a reading of the text, not a simulation**. It does not know where the tool is, what
 the stock looks like or whether the tool fits the hole; it finds what a program says about
@@ -1578,7 +1620,11 @@ expression (Okuma `X=V1+2`, Sinumerik `X=R1`); a **code whose words are values**
 `G52`, `G10`, `CYCL DEF 7`, `TRANS`); a **count** reached through the arc centres; and a
 word whose reading **depends on the machine**; and a **value of a cycle** of a chosen address
 (the depths, allowances and taper of a Fanuc lathe cycle, which are not positions). A count
-still changes when its address is chosen without an axis or an arc centre (`K` of `G83`). A Sinumerik `Z=AC(3.25)` is an absolute
+still changes when its address is chosen without an axis or an arc centre (`K` of `G83`). A word
+that gEdit cannot tell from the name in front of it (the `Z5` of Okuma `X=DIA1Z5`, written
+without a blank) is left too, as a warning (`word-unread`), and so
+is a word behind a variable that the same block sets (`#1=5 G1 Z5.`, `V1=5 Z5.`, `R1=5 G1 Z5`): no
+manual says that the control reads both in one block. A Sinumerik `Z=AC(3.25)` is an absolute
 position and is moved; `Z=IC(2)` is an incremental distance and is left.
 
 A word that is no position of the chosen axis is never changed, whatever its letter. With the
@@ -1968,9 +2014,9 @@ Translate leaves the block as it is.
 | All three | `machine-dependent` | This number is read differently on the machines of this control; choose the machine of this document. |
 | All three | `distance-assumed` | The program does not say whether its positions are absolute or incremental before this block, and the machine sets no power-on mode; add G90 or G91 (or the control's form) at the top. |
 | Translate | `axis-unwritten` | The shift moves an axis the program has not written before this block, so where a cut starts is not known. |
-| Rotate and mirror | `position-unknown` | gEdit does not know where the tool stands at the start of this block (an axis not written yet, a machine position, a calculation, a subprogram call, a probe move, a repeat count of 0, a jump, a tilted plane) and the transform needs that point. A cut that starts from an axis the program has not written yet is the same case. |
+| Rotate and mirror | `position-unknown` | gEdit does not know where the tool stands at the start of this block (an axis not written yet, a machine position, a calculation, a subprogram call, a pocket or a pattern of holes, a probe move, a repeat count of 0, a jump, a tilted plane) and the transform needs that point. A cut that starts from an axis the program has not written yet is the same case. |
 | All three | `unknown-code` | A code the database for this control does not know; it may change how the positions after it are read. |
-| All three | `word-unknown` | A word gEdit cannot place: it may be a position, an angle or a direction, and it would be left as written. Rotate and mirror also give it for the **tool direction** `I`, `J`, `K` under Fanuc `G43.5`, `G41.6` or `G42.6` (until `G49` or `G40`), in the block that writes the code and in the blocks it governs, when the component lies along an axis the operation moves and is not 0: the path would turn and the direction would not. Translate leaves the direction as written, as a shift does not change it. |
+| All three | `word-unknown` | A word gEdit cannot place: it may be a position, an angle or a direction, and it would be left as written. Rotate and mirror also give it for the **tool direction** `I`, `J`, `K` under Fanuc `G43.5`, `G41.6` or `G42.6` (until `G49` or `G40`), in the block that writes the code and in the blocks it governs, when the component lies along an axis the operation moves and is not 0: the path would turn and the direction would not. Translate leaves the direction as written, as a shift does not change it. It also stands for a position that is written without a blank behind the name of a variable (Okuma `X=DIA1Z5`), where gEdit cannot tell where the name ends: put a blank between the two. And for a word behind a variable that the same block sets (`#1=5 G1 Z5.`, Okuma `V1=5 Z5.`, Sinumerik `R1=5 G1 Z5`), because no manual says that the control reads both in one block: write the assignment in a block of its own. |
 
 **Selections**
 
@@ -2165,7 +2211,9 @@ the variables of the program (`#1=5`, `R1=SIN(R2)`, `Q1=5`). The `D1`, `G43 H1` 
 may be written again, when the block names no second one; behind `G53`, `G28` or `G30`, `G43 H1` is a new
 one. Behind anything else, such as an axis A, B, C, U, V or W, a `T`, another `D`, `H` or zero point, `G49`,
 `G20`, `G10`, `#5223=`, `M60` or a code gEdit does not know, the height is not known until a block writes Z
-again, and where the tool had been before no longer counts.
+again, and where the tool had been before no longer counts. The same holds behind a block with a word that
+runs on from the name of a variable (Okuma `F=DIA1T2`), and behind one with a Z behind a variable that it
+sets (`#1=5 G1 Z5.`).
 A `G28` or `G30` that names no axis is no way up.
 
 **Behind a new zero point** (`G54` to `G59`, `G54.1 P2`, `G154 P3`, `G52`, Okuma `G15 H2`, Sinumerik `G505`,
