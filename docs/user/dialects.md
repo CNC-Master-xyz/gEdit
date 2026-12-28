@@ -1380,8 +1380,8 @@ formulas, and 26 addresses. Every entry is marked *review pending*.
 
 There are eight **templates**, for `G81` to `G88`: the position with `F` and `S`, the cycle in the next block,
 and `G80`. Their words come from the CNC 8070 too; the text of each says so. There is no program start.
-A machine of this dialect has channel settings and the values under **Motion and limits**, and nothing
-that changes how a number is read.
+A [machine](machines.md) of this dialect has the units at power-on, channel settings and the values under
+**Motion and limits**. It has no setting for numbers without a decimal point.
 
 ### Fagor: not read yet
 

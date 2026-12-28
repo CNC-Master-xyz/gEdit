@@ -274,8 +274,8 @@ that machine.
 
 1. **Add…**, and pick the dialect this machine runs. It cannot be changed afterwards — a
    machine is a setup of one dialect. (Only dialects that have machine parameters are
-   offered. Every built-in dialect has some; Fagor has only the channels and the values under
-   **Motion and limits**. A [profile of yours](profiles.md) is offered when the profile it starts from has
+   offered. Every built-in dialect has some; Fagor has only the units, the channels and the
+   values under **Motion and limits**. A [profile of yours](profiles.md) is offered when the profile it starts from has
    them, with the same fields as that profile.)
 2. Fill in the form. What it offers comes from the dialect, so a lathe gets fields a mill
    does not. The form is shown a part at a time: **General**, **Channels** (where the dialect
