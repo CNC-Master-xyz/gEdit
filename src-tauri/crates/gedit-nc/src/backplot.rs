@@ -479,6 +479,7 @@ impl<'a, 'o> Walk<'a, 'o> {
     }
 
     fn block_line(&mut self, text: &str, number: i64) {
+        let taper_unknown = self.walker.tracker.pass_unknown.clone();
         let walked = self.walker.line(text, number, self.state.take(), true);
         self.state = Some(walked.state);
         let (step, holes, refusals) = (walked.step, walked.holes, walked.refusals);
@@ -596,8 +597,10 @@ impl<'a, 'o> Walk<'a, 'o> {
         if !holes.is_empty() || (0..3).any(|i| end[i].is_some() && end[i] != start[i]) {
             self.last_line = number;
         }
+        // (`X` of a dwell, `G4 X1.`, is no position.)
+        let moves = matches!(step.kind, "move" | "frame");
         for read in &step.reads {
-            if read.incremental == Some(false) && read.value.is_some() {
+            if moves && read.incremental == Some(false) && read.value.is_some() {
                 if let Some(i) = index_of(&read.axis) {
                     self.lost[i] = false;
                 }
@@ -613,6 +616,8 @@ impl<'a, 'o> Walk<'a, 'o> {
         }
         if let Call::Follow(body) = call {
             let before = self.stands();
+            // The called program is read, so the taper it leaves for the passes is known.
+            self.walker.tracker.pass_unknown = taper_unknown;
             self.follow(&body, number, flags & FLAG_CONTOUR != 0);
             // Where a call that can be skipped (`/M98 P2000`) leaves the tool, it may not stand.
             if step.tokens.iter().any(|token| token.kind == Kind::Skip) {
@@ -1012,6 +1017,8 @@ impl<'a, 'o> Walk<'a, 'o> {
                     "an arc gEdit cannot compute (a word of the block counts its turns or \
                      repeats it)"
                         .to_string()
+                } else if let Some(detail) = self.taper_unknown(&unknown.detail) {
+                    detail
                 } else if unknown.detail.is_empty() {
                     unknown.kind.to_string()
                 } else {
@@ -1114,6 +1121,19 @@ impl<'a, 'o> Walk<'a, 'o> {
             return;
         }
         self.draw_move(step, number, start, end, flags, unwritten, motion, unclear);
+    }
+
+    /// A pass without `R` where the taper of the passes above is not known: what to write.
+    fn taper_unknown(&self, detail: &str) -> Option<String> {
+        let place = detail.strip_prefix("the taper start of ")?;
+        let taper = self.walker.tracker.pass_taper("R")?;
+        (taper.why == Some("unknown")).then(|| {
+            format!(
+                "{}: the taper R of the pass is not known after {}; write R in the block (R0. for no taper)",
+                place.split(" (line").next().unwrap_or(place),
+                taper.word
+            )
+        })
     }
 
     /// Lists a rounding or a chamfer the block writes: its moves are drawn to the corner.
@@ -1709,10 +1729,22 @@ impl<'a, 'o> Walk<'a, 'o> {
         let row_lines: Vec<i64> = self.out.not_drawn.iter().map(|row| row.0).collect();
         let keep = (!followed.lines.is_empty()).then(|| {
             let ran = &followed.lines;
+            // What the tracker says once it said in the walk that goes out: a line the calls
+            // neither draw nor list keeps its row.
+            let shown: HashSet<i64> = [
+                (&self.out.seg_line, &followed.seg),
+                (&self.out.pt_line, &followed.pt),
+                (&row_lines, &followed.rows),
+            ]
+            .into_iter()
+            .flat_map(|(lines, calls)| calls.iter().flat_map(move |call| &lines[call.clone()]))
+            .copied()
+            .collect();
+            let shown: HashSet<i64> = ran.intersection(&shown).copied().collect();
             (
                 kept(&self.out.seg_line, marks.seg, ran, &followed.seg),
                 kept(&self.out.pt_line, marks.pt, ran, &followed.pt),
-                kept(&row_lines, marks.rows, ran, &followed.rows),
+                kept(&row_lines, marks.rows, &shown, &followed.rows),
             )
         });
         if let Some((_, _, rows)) = &keep {

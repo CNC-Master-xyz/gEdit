@@ -28,7 +28,7 @@ Decided by the owner on 2026-12-06:
 Defaults taken by the builder, open to the owner's review:
 
 - Work offsets are overlaid: gEdit does not know their values, so all are drawn in programmed coordinates, and a note says so.
-- Subprogram calls are followed as Extents does (5c-22, 2026-12-28): one level, by number, no repeat count (`PathWalker::call`). The lines of the called program are drawn where the caller stands, so `line` and `fromLine` do not rise through `seg` and `pt`. The program is not drawn a second time where it stands in the file, although Extents walks it there too: the modes at that place are not those of a call. A row of a called program comes once, with the line of the first call that gives it. Each channel knows the programs of its own lines. At most 300,000 lines are run in calls (`MOST_FOLLOWED`).
+- Subprogram calls are followed as Extents does (5c-22, 2026-12-28): one level, by number, no repeat count, and only a program that comes back from its first end (`PathWalker::call`, `jumps_out`). The words behind the program name are its first block. The lines of the called program are drawn where the caller stands, so `line` and `fromLine` do not rise through `seg` and `pt`. The program is not drawn a second time where it stands in the file, although Extents walks it there too: the modes at that place are not those of a call. A row of a called program comes once, with the line of the first call that gives it; a row of the walk that is not drawn stays when no call draws or lists its line. Each channel knows the programs of its own lines. At most 300,000 lines are run in calls (`MOST_FOLLOWED`).
 - Canvas 2D, no library.
 - The whole document is always drawn.
 - One channel at a time.
@@ -65,7 +65,7 @@ The panel listens only while it is shown. An edit waits for a short pause and th
 
 ## Open points
 
-- Subprogram calls that Extents does not follow either: a repeat count, a second level, Klartext, Sinumerik and Okuma calls, and a program outside the channel that calls it.
+- Subprogram calls that Extents does not follow either: a repeat count, a second level, a jump over the first `M99`, an `M30` at the end, Klartext, Sinumerik and Okuma calls, and a program outside the channel that calls it.
 - A machine setting for 5-axis kinematics, so that the assumption behind the tool vectors from angles can go.
 - The speed of the path tracker on very large programs.
 - A WebGL line layer, if rotating very large programs is not smooth on Canvas 2D.

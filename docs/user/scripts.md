@@ -921,8 +921,10 @@ The `R` and `Z` of a stored cycle stay where they were written, also when the pr
 under `G90` or `G91`. A back boring cycle (`G87` on Fanuc and Mazak, `G77` on Haas and Mazak)
 counts its `R` point, which lies below the part.
 
-A subprogram call is not followed: the called blocks are read where they stand in the
-file. A selection is read with the lines above it, as in the program checks.
+A call of a program in the same file by its number (`M98 P2000`) is followed, with the words
+behind the program name (`O2000 G91`). Not followed, and listed: a call with a repeat count, a
+program that is not in the file or calls another one, one that can jump over its first `M99`, and
+one that ends with `M30`. The called blocks are read again where they stand in the file. A selection is read with the lines above it, as in the program checks.
 
 ### Expand Drilling Cycles
 

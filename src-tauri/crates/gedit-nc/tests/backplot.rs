@@ -740,6 +740,139 @@ fn a_call_that_can_be_skipped_leaves_the_tool_open() {
     assert_eq!(after("/G0 X20."), after("/M98 P20"));
 }
 
+/// The words behind the name of a called program are its first block.
+#[test]
+fn the_words_on_the_o_line_of_a_called_program_run() {
+    let program = |sub: &str| {
+        let text = format!("O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nG0 X99.\nM30\n{sub}");
+        (run(MILL, &text), extents_ranges(MILL, &text))
+    };
+    let (out, ranges) = program("O20 G1 X-5. F100. (SLOT)\nY5.\nM99\n");
+    assert_eq!(
+        segs(&out),
+        vec![
+            s(7, 3, 1, 0, p(0., 0., 5.), p(-5., 0., 5.)),
+            s(8, 7, 1, 0, p(-5., 0., 5.), p(-5., 5., 5.)),
+            s(5, 8, 0, 0, p(-5., 5., 5.), p(99., 5., 5.)),
+        ]
+    );
+    assert_eq!(rows_after_start(&out), vec![]);
+    let x = ranges.iter().find(|range| range.0 == "X").expect("X");
+    assert_eq!((x.1, x.2), (-5., 99.));
+    // `G91` there is in force in the program.
+    let (out, _) = program("O20 G91\nG1 X5. F100.\nX5.\nG90\nM99\n");
+    let ends: Vec<_> = segs(&out).iter().map(|s| (s.line, s.to[0])).collect();
+    assert_eq!(ends, vec![(8, Some(5.)), (9, Some(10.)), (5, Some(99.))]);
+    // The end on that line: which lines the program has is not certain.
+    let (out, _) = program("O20 G1 X5. F100. M99\nY5.\nM99\n");
+    assert!(has(&out, 4, "called-program"));
+}
+
+/// Over the first `M99` a program goes on at another place, and comes back from there; behind
+/// `M30` it does not come back at all.
+#[test]
+fn a_called_program_that_may_not_come_back_from_its_first_end_is_not_followed() {
+    let program = |profile: &str, sub: &str| {
+        let text = format!("O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nG0 X99.\nM30\n{sub}");
+        let lines = lines_of(&text);
+        let report = gedit_nc::extents::run(&context(profile, lines.len()), &lines).stdout;
+        let report = Json::parse(&report).unwrap();
+        let open = report.get("findings").items().iter();
+        let open = open
+            .filter(|f| f.get("reason").as_str() == Some("call"))
+            .count()
+            == 1;
+        let out = run(profile, &text);
+        let listed = has(&out, 4, "called-program");
+        // The Extents follow the same calls.
+        assert_eq!(open, listed, "{sub}");
+        assert!(!listed || has(&out, 5, "start-unknown"), "{sub}");
+        listed
+    };
+    for (sub, listed) in [
+        (
+            "O20\nIF[#1EQ0]GOTO9\nG1 X5. F100.\nM99\nN9 G1 X50. F100.\nM99\n",
+            true,
+        ),
+        ("O20\nIF[#1EQ0]GOTO#2\nG1 X5. F100.\nM99\n", true),
+        ("O20\nG0 X73.\nM30\n", true),
+        ("O20\nIF[#1EQ0]GOTO9\nG1 X5. F100.\nN9 M99\n", false),
+        ("O20\nIF[#1EQ0]GOTO009\nG1 X5. F100.\nN9 Y5.\nM99\n", false),
+    ] {
+        for profile in [MILL, "haas"] {
+            assert_eq!(program(profile, sub), listed, "{profile} {sub}");
+        }
+    }
+    let input = "O20\nM96 P9 Q1\nG1 X5. F100.\nM99\nN9 X8.\nM99\n";
+    assert!(program("haas", input));
+}
+
+/// `/M98 P20`: `X` of a dwell is no position, X stays open behind it.
+#[test]
+fn a_dwell_in_x_does_not_say_where_the_tool_stands() {
+    let x_of = |between: &str| {
+        let text = format!(
+            "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\n/M98 P20\n{between}\nG1 X86. Y8. F100.\nM30\n{}",
+            "O20\nG0 X73.\nM99\n"
+        );
+        let all = segs(&run(MILL, &text));
+        all.iter().find(|s| s.line == 6).expect("line 6").from[0]
+    };
+    assert_eq!(x_of("G4 X1."), None);
+    assert_eq!(x_of("G4 P1000"), None);
+    assert_eq!(x_of("G0 X1."), Some(1.));
+}
+
+/// The taper the passes share is known behind a call that is followed: 0 where no pass writes
+/// one. Behind one that is not followed the row says what to write.
+#[test]
+fn a_pass_without_r_behind_a_call_is_drawn_where_the_taper_is_known() {
+    let sub = "O20\nG92 X39. Z-20. F1.5\nX38.\nM99\n";
+    let main = "O1\nG21 G99 G40\nG0 X42. Z5.\nM98 P20\nG92 X37. Z-20. F1.5\nM30\n";
+    let out = run(LATHE, &format!("{main}{sub}"));
+    assert_eq!(rows_after_start(&out), vec![]);
+    let lines: Vec<i64> = segs(&out).iter().map(|s| s.line).collect();
+    assert_eq!(lines, [[8; 4], [9; 4], [5; 4]].concat());
+    // A taper the called program writes stays for the passes of the caller.
+    let taper = sub.replace("F1.5", "R-1. F1.5");
+    let out = run(LATHE, &format!("{main}{taper}"));
+    let first = segs(&out).into_iter().find(|s| s.line == 5).unwrap();
+    assert_eq!(first.to[0], Some(17.5));
+    let unknown = main.replace("G0 X42. Z5.\nM98 P20", "M98 P77\nG0 X42. Z5.");
+    let out = run(LATHE, &unknown);
+    let row = rows_of(&out).into_iter().find(|row| row.0 == 5).unwrap();
+    assert_eq!(
+        (row.1.as_str(), row.2.as_str()),
+        (
+            "cycle",
+            "G92: the taper R of the pass is not known after M98 (line 3); write R in the block (R0. for no taper)"
+        )
+    );
+}
+
+/// Above the main program the called one is read first for itself, where the tracker says once
+/// that `G90` or `G91` is missing: the row stays though that walk is not drawn.
+#[test]
+fn a_called_program_above_the_main_one_keeps_the_row_of_a_move_it_cannot_draw() {
+    let sub = "O20\nG1 X33.\nM99\n";
+    let main = "O1\nM98 P20\nM30\n";
+    for (text, line) in [(format!("{sub}{main}"), 2), (format!("{main}{sub}"), 5)] {
+        let out = run(MILL, &text);
+        assert_eq!(segs(&out), vec![], "{text}");
+        assert_eq!(
+            not_drawn(&out),
+            vec![(line, "distance-unknown".to_string())],
+            "{text}"
+        );
+    }
+    // A row that only the walk by itself has goes out with it.
+    let text = "O20\nG1 X33. F100.\nM99\nO1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nM30\n";
+    assert_eq!(
+        not_drawn(&run(MILL, text)),
+        vec![(6, "start-unknown".to_string())]
+    );
+}
+
 /// What Extents does not follow either: a repeat count, a jump into the program, a program that
 /// calls another, one written twice, one that is missing, a macro with arguments.
 #[test]
