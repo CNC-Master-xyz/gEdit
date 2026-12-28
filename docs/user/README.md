@@ -644,6 +644,9 @@ you like:
 | `Q206` | a variable or assignment name (`Q206=5`) |
 | `FMAX`, `N10` | a keyword without a value, a block number |
 | `O2000` | the program, and every call to it (below) |
+| `L4` | Heidenhain DIN/ISO: also the call `L4,3`; not `L41,3` |
+| `P02 -10` | Heidenhain DIN/ISO: the value `P02` of a parameter function such as `D01`, set to -10 |
+| `%NAME` | Heidenhain DIN/ISO: the program of this name, and every call to it (below) |
 
 The conditions are `=`, `!=`, `<`, `<=`, `>` and `>=`; all but `=` need a number. Anything
 that is not an address with a value (blanks, a string) is not a word: untick *Whole
@@ -662,6 +665,15 @@ finds `O2000`, `M98 P2000`, `G65 P2000` and the macro calls `G66` and `G66.1`. O
 This works for `=` only, and only in the programs you search: a call in a file that is not
 open is not seen. Replace never follows a call: renaming `O2000` does not touch
 `M98 P2000`.
+
+**A label call** (Heidenhain DIN/ISO). `L4` finds `L4,3` by its label, the number in front of
+the comma, and replacing `L4` by `L5` keeps the count: `L5,3`.
+
+**A program name** (Heidenhain DIN/ISO). `%PLATE` finds the program's own lines
+(`%PLATE G71 *` and the last block) and the calls that name it (`%PLATE`, `%:PGM: PLATE`).
+The name has to be the same; capital and small letters count only with a dialect that tells
+them apart. Replace changes the program's own lines only and never a call: type the new name
+with its `%`. A call with a path (`%TNC:\DIR\PLATE.I`) is another name; search it as text.
 
 **Text** — leave *Whole address* unticked. The text is searched in the line as written.
 Tick *Match case* to tell `Home` from `HOME`. A hit that falls in a comment is dropped

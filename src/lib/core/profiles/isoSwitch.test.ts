@@ -6,12 +6,15 @@ import fanuc from '$lib/data/codes/fanuc.json';
 import sinumerik from '$lib/data/codes/sinumerik.json';
 import type { Msg } from '$lib/app/types';
 import { hasKey, t } from '$lib/i18n';
-import { cpOf } from '../../../../tests/unit/helpers/profiles';
-import { isoPartAt, isoParts, isoSwitch, isoSwitchRefusal, isoTextRefusal, siemensLines, SPEED_COMMANDS, TEXT_COMMANDS } from './isoSwitch';
+import { applyMachine, effectiveMachine } from '$lib/core/machines/effective';
+import { compileProfile } from './compile';
+import { cpOf, profileOf } from '../../../../tests/unit/helpers/profiles';
+import { isoKeyOf, isoParams, isoPartAt, isoParts, isoSwitch, isoSwitchRefusal, isoTextRefusal, siemensLines, SPEED_COMMANDS, TEXT_COMMANDS } from './isoSwitch';
 import { POSITION_COMMANDS } from './positionsUnread';
 
 const shared = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../tests/fixtures/iso-switch.json', import.meta.url)), 'utf8')) as {
   cases: { name: string; lines: string[]; line: number | null; code?: string; above?: boolean; iso: number[]; selection?: [number, number] }[];
+  startsIso: { name: string; lines: string[]; line: number | null; code?: string; above?: boolean; iso: number[]; selection?: [number, number] }[];
   taps: { name: string; lines: string[]; line: number }[];
   speedCommands: string[];
   rMarks: string[];
@@ -20,6 +23,13 @@ const shared = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../tests/
 };
 const cp = cpOf('sinumerik');
 const codes = sinumerik as unknown as CodeDb;
+/** `id` on a machine whose control starts in ISO mode (5d-55). */
+const startsIso = (id: string) => {
+  const profile = profileOf(id);
+  const machine = { id: 'm', name: 'm', profile: id, params: { variants: { startLanguage: 'iso' } } };
+  return compileProfile(applyMachine(profile, effectiveMachine(profile, machine, 'document', {})).profile);
+};
+const isoCp = startsIso('sinumerik');
 const MIXED = shared.cases[0].lines;
 
 describe('a program that switches to the ISO dialect (G291)', () => {
@@ -211,5 +221,62 @@ describe('a program that switches to the ISO dialect (G291)', () => {
     expect(isoSwitchRefusal(never, whole(MIXED), cp, codes, 'bundled:tool_list.py', 'Tool list')).toBeNull();
     expect(isoSwitchRefusal(never, whole(MIXED), cp, codes, 'user:mirror.py', 'Mine')).toBeNull();
     expect(isoSwitchRefusal(never, whole(MIXED), cpOf('fanuc-gcode'), fanuc as unknown as CodeDb, 'bundled:mirror.py', 'Mirror')).toBeNull();
+  });
+});
+
+// 5d-55. MD20150[46]: G group 47, 1 = G290, 2 = G291 (NC programming, 840D sl (2020), p. 1304).
+describe('a machine whose control starts in ISO mode', () => {
+  const whole = (lines: readonly string[]) => ({ startLine: 1, endLine: lines.length });
+  const text = (msg: Msg | null) => msg && t(msg.key, msg.params);
+
+  it.each(shared.startsIso)('$name', ({ lines, line, code = null, above = code === null, iso, selection = [1, lines.length] }) => {
+    for (const profile of [isoCp, startsIso('sinumerik-mill')]) {
+      const found = isoSwitch(lines, profile, codes, ...selection);
+      expect(found && { code: found.code, line: found.line, above: found.above }).toEqual(line === null ? null : { code, line, above });
+      const { parts } = isoParts(lines, profile, codes);
+      expect(lines.map((_, i) => i + 1).filter((at) => parts.some((part) => part.first <= at && at <= part.last))).toEqual(iso);
+      for (const part of parts) expect(part.last).toBeGreaterThanOrEqual(part.first);
+    }
+  });
+
+  it('names no code in a program that has none, and says why it refuses', () => {
+    const lines = ['N10 G54', 'N20 G01 X10. F200', 'N30 M30'];
+    const why = 'the machine starts in ISO mode and nothing switches this program to the Siemens language';
+    const said = [
+      text(isoSwitchRefusal(() => lines, whole(lines), isoCp, codes, 'bundled:mirror.py', 'X')),
+      text(isoSwitchRefusal(() => lines, whole(lines), isoCp, codes, 'bundled:scale_speed.py', 'X')),
+      ...Object.keys(TEXT_COMMANDS).map((id) => text(isoTextRefusal(() => lines, whole(lines), isoCp, codes, id, 'X'))),
+    ];
+    expect(said).toHaveLength(7);
+    const part = isoPartAt(() => lines, 2, isoCp, codes)!;
+    for (const key of ['cycleForm.isoPart', 'templates.isoPart']) {
+      expect(hasKey(isoKeyOf(key, part)), key).toBe(true);
+      said.push(t(isoKeyOf(key, part), { label: 'X', ...isoParams(part) }));
+    }
+    for (const sentence of said) {
+      expect(sentence?.toLowerCase()).toContain(why.toLowerCase());
+      expect(sentence).not.toMatch(/G29[01]|\{|undefined|null/);
+    }
+  });
+
+  it('refuses the text commands in a second program that starts with an O number', () => {
+    const { lines } = shared.startsIso.find(({ name }) => name === 'a second program with an O number behind the program end')!;
+    for (const id of Object.keys(TEXT_COMMANDS)) {
+      expect(isoTextRefusal(() => lines, whole(lines), isoCp, codes, id, 'X'), id).toMatchObject({ key: expect.stringMatching(/Start$/) });
+      expect(isoTextRefusal(() => lines, { startLine: 2, endLine: 6 }, isoCp, codes, id, 'X'), id).toBeNull();
+      expect(isoTextRefusal(() => lines, whole(lines), cp, codes, id, 'X'), id).toBeNull();
+    }
+    // Without the setting it is one program, as before.
+    expect(isoParts(lines, cp, codes).programs).toEqual([1]);
+    expect(isoParts(lines, isoCp, codes).programs).toEqual([1, 7]);
+  });
+
+  it('reads the default choice as before, and a control without such codes not at all', () => {
+    for (const { lines } of shared.startsIso) {
+      const siemens = applyMachine(profileOf('sinumerik'), effectiveMachine(profileOf('sinumerik'), { id: 'm', name: 'm', profile: 'sinumerik', params: { variants: { startLanguage: 'siemens' } } }, 'document', {})).profile;
+      expect(siemens.modal?.language).toBeUndefined();
+      expect(isoParts(lines, compileProfile(siemens), codes)).toEqual(isoParts(lines, cp, codes));
+    }
+    expect(isoParts(['N10 G54'], isoCp, fanuc as unknown as CodeDb).parts).toEqual([]);
   });
 });

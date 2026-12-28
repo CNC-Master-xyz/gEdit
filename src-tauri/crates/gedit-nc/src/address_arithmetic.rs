@@ -29,6 +29,7 @@ use crate::run::{self, count_text, decimals_param, thousands, Decimals, IsoBelow
 use crate::script::{self, Outcome};
 use crate::tap_words::{self, Feeds, How, Source, Taps};
 use crate::thread_words;
+use crate::unread;
 use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The tool axis a drilling cycle drills along while the plane in force is `XY` (R8).
@@ -597,6 +598,8 @@ struct Setup<'a> {
     diameter_words: BTreeSet<String>,
     lathe: bool,
     twins: Vec<(String, String)>,
+    /// `syntax.blockStartWords`, as [`unread::leaves_words`] reads it.
+    leaves_words: bool,
     /// Words of a cycle block that are not arguments of the cycle.
     not_arguments: BTreeSet<String>,
     chosen: BTreeSet<String>,
@@ -738,6 +741,7 @@ impl<'a> Setup<'a> {
             scaled_axes,
             machine,
             stored_feed_max: stored_feed_max(profile),
+            leaves_words: unread::leaves_words(profile),
             power_on_units,
             presets,
             resolved: RefCell::new(HashMap::new()),
@@ -1786,6 +1790,16 @@ impl<'a> Run<'a> {
             &|code| interp.entry(code),
             &self.setup.letters,
         );
+        if self.setup.leaves_words {
+            // 5d-31: letters gEdit does not know, in front of words it does not read for them.
+            let head = block
+                .lines
+                .first()
+                .and_then(|line| unread::unread_head(&line.tokens));
+            if let Some(head) = head.map(|head| strip(&head.text).to_string()) {
+                block.unknown = Some(head);
+            }
+        }
     }
 
     fn plane(&self) -> &str {
@@ -2756,6 +2770,16 @@ impl<'a> Run<'a> {
     /// A block this run would change, a frame it opens, or a cycle whose positions it moves.
     fn relevant(&self, block: &Block<'a>, group: Option<usize>) -> bool {
         let setup = &self.setup;
+        if setup.leaves_words && block.unknown.is_some() {
+            let mut left = block
+                .lines
+                .iter()
+                .flat_map(|line| line.tokens.iter().filter_map(unread::left_address));
+            if left.any(|address| has(&setup.words, &upper(address))) {
+                // `DEF1 X+10`: a chosen word in a block that is not read is left, and said.
+                return true;
+            }
+        }
         let pointed: Vec<&Json> = block
             .codes()
             .into_iter()
@@ -5309,8 +5333,8 @@ impl<'a> Run<'a> {
             let iso = self.iso_below.as_ref()?;
             return self.tap_feeds.at_iso.contains(&place).then(|| {
                 format!(
-                    "the feed in force where a part in the ISO dialect starts below the selection ({} in line {}); gEdit does not read the taps of that part, {}",
-                    iso.code, iso.line, keeps
+                    "the feed in force where a part in the ISO dialect starts below the selection ({}); gEdit does not read the taps of that part, {}",
+                    iso.named(), keeps
                 )
             });
         };

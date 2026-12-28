@@ -65,6 +65,7 @@ import {
   valueWordEntry,
   type WordReading,
 } from './wordValue';
+import { isoKeyOf, isoParams, isoTokens, type IsoPart } from '$lib/core/profiles/isoSwitch';
 import { positionsUnread } from '$lib/core/profiles/positionsUnread';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 import type { LineState, ModalState, ModalValue, NcToken } from '$lib/core/nc/types';
@@ -374,6 +375,13 @@ export function hoverAt(
   // M12.5: a wait code of the machine says what the machine says, and nothing more.
   const context = o.context && !answersAsWaitCode(token, o2) ? contextParagraphs(token, line, cp, db, t, o.context) : [];
   return { markdown: paragraphs([markdown, ...context]), start: token.start, end: token.end };
+}
+
+/** The hover of a word in the ISO part of a Sinumerik program (5d-54): that it is not explained, and why. */
+export function isoPartHover(line: string, offset: number, part: IsoPart, cp: CompiledProfile, t: Translate): HoverInfo | null {
+  const token = isoTokens(line, cp).find(({ start, end }) => offset >= start && offset < end);
+  if (token === undefined || token.kind === 'whitespace' || token.kind === 'comment') return null;
+  return { markdown: escapeMarkdown(t(isoKeyOf('assistant.hover.isoPart', part), isoParams(part))), start: token.start, end: token.end };
 }
 
 /** The code of the line that owns the word at `offset` (`ownWords`): the Fagor `G87 … M2` is no end of the program. */

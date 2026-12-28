@@ -339,6 +339,13 @@ export interface Profile {
     initial?: Record<string, string>;
     units?: 'mm' | 'inch';
     diameter?: 'on' | 'off';
+    /**
+     * 5d-55. The language the control reads a program in from its first line: `'iso'` its ISO
+     * dialect (as behind `G291`), `'native'` or left out its own. A variant sets it (Sinumerik
+     * `startLanguage`); `isoSwitch.ts` and the crate's `iso_parts` read it. No code in `initial`:
+     * a program that starts with `PROC` is in the Siemens language, so `G291` would be a false state.
+     */
+    language?: 'iso' | 'native';
     /** A key per modal group, plus `units` and `diameter`. */
     sources?: Record<string, ParamSource>;
   };
@@ -751,6 +758,15 @@ export interface Profile {
      * packed (`wordSeparatorRequired: false`); absent: one letter is one address.
      */
     longAddresses?: string[];
+    /**
+     * 5d-31. The words a block may begin with besides `keywords` (Klartext `FL`, `TRANS`), of two
+     * letters or more. Where the profile lists them, a block that begins with other letters
+     * (`ABC S500`, `OPEN FILE S500`) is one gEdit does not read: both tokenizers give the words
+     * behind the letters as `unknown` tokens without an address, so no command, hover or colour
+     * takes them for a speed, a feed, a tool or a position. The two scale commands leave them and
+     * say so. A word with its value (`FQ10`, `X+5`) begins a block as before. Absent: no such rule.
+     */
+    blockStartWords?: string[];
     /**
      * D7.4 (syntax-heidenhain-iso §2.3): the character that may close a block (Heidenhain
      * DIN/ISO `*`). It is an operator token as everywhere; as the last one of its line, before a

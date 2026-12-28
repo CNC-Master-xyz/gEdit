@@ -112,6 +112,8 @@ export function containsFor(query: SearchQuery | null, o?: { programAddress?: (a
     if (o?.programAddress?.(query.address) === true) return null;
     return { text: letters, caseSensitive: false };
   }
+  // A program name: its own lines and the calls write the name, not all of them with the `%`.
+  if (query.kind === 'name') return usableText(query.name) ? { text: query.name, caseSensitive: false } : null;
   if (query.regex && !isLiteralPattern(query.text)) return null;
   return usableText(query.text) ? { text: query.text, caseSensitive: query.caseSensitive } : null;
 }

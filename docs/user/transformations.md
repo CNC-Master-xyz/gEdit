@@ -470,6 +470,9 @@ and expressions, a call such as `MSG("…")`, a label or a sequence name (`LAST_
 `NLOOP`), a name standing on its own (`GOTOF LAST_CUT`, `DEF REAL XNOW`) and a block-skip
 mark. Leading indentation and trailing blanks go — making the program compact is the point.
 
+The space behind a word with an equals sign stays on every dialect: `G1 X=50 F0.3` becomes
+`G1X=50 F0.3`, and `X=V1 Z5` stays as it is.
+
 On **Okuma** the space after a sequence number or name stays too, because the control
 requires one (`N100 G00X50`, never `N100G00X50`), and so does the space on either side of a
 word whose address has more than one letter, as the manual always writes it:

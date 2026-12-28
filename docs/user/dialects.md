@@ -99,7 +99,10 @@ profile:
    - a flow word such as `$IF` or `$GOTO`, a `#` statement with a name such as `#MSG` or `#CS ON`, a
      `%L NAME` header, a variable such as `V.P.DEPTH`, `G159=7` or `M3.S1` points at Fagor more than
      hundreds of ordinary lines point elsewhere. Nothing else does;
-   - a `%_N_NAME_MPF` header (also when it is written as a comment, `;%_N_NAME_MPF`) or a `;$PATH=` line decides for Sinumerik on its own; short of
+   - a `%_N_NAME_MPF` header (also when it is written as a comment, `;%_N_NAME_MPF`) or a `;$PATH=` line decides for Sinumerik on its own, and so does a
+     tape start such as `%MPF100` or `%SPF234` of the older Siemens controls. `%MPF100 G71` is
+     such a line too; with the star of its block, `%MPF100 G71 *`, it is the first line of a
+     Heidenhain DIN/ISO program named `MPF100`. Short of
      that, a cycle call such as `CYCLE83(…)`, `T="…"`, `LIMS=`, `DIAMON`, `MSG(…)`, and —
      counting even on a line that moves `Y`, so a milling program is not outscored by its own
      ordinary moves — `=AC(`/`=IC(`/`=DC(`/`=ACP(`/`=ACN(`, `CR=`,
@@ -310,8 +313,8 @@ choosing the right one; gEdit remembers it ([When gEdit is not sure](#when-gedit
 Remove Comments, Renumber, Remove Block Numbers, Insert Spaces, Remove Spaces, Convert Case,
 Insert and Remove Block Skip, and a script whose result replaces the program or opens as a
 new one (Address arithmetic among them), all check the text
-first: a header of another dialect (`BEGIN PGM`, `%NAME G71`, `%_N_…_MPF`, `;$PATH=`, `$NAME.MIN%`), or a
-line only that other control writes, refuses the run and names the line, the dialect it
+first: a header of another dialect (`BEGIN PGM`, `%NAME G71`, `%_N_…_MPF`, `%MPF100`, `;$PATH=`,
+`$NAME.MIN%`), or a line only that other control writes, refuses the run and names the line, the dialect it
 looks like, and the current one — with a **Change Dialect…** action, or use the status-bar
 dialect item, then run again. This happens even when you chose the dialect by hand: the
 check reads only the text. Remove Empty Lines, Select Tool Segment, reports (Program checks and
@@ -694,7 +697,7 @@ Where a command cannot read a block safely it refuses or leaves it and says so.
 | Expand Drilling Cycles: every drilling and boring cycle | A cycle block without a position only stores its data on this control, which gEdit cannot write out. Nothing is changed |
 | Hole patterns (`G34.1`, `G35`, `G36`, `G37.1`) and the block behind them | gEdit does not work out the positions of the pattern. Extents counts X, Y and the depth of the holes as not resolved |
 | An arc with `P` other than 1 that is not a full circle written with `I`, `J`, `K` | How the turns are counted is not known: the arc is "not resolved" in Extents, Statistics and Time and the Backplot |
-| Spirals `G2.1`, `G3.1` and the blocks behind them until `G0`–`G3`, `G6.1` or `G33` | A selection behind a spiral would turn the wrong centre. Their colour in the editor is that of a straight feed move, not of an arc |
+| Spirals `G2.1`, `G3.1` and the blocks behind them until `G0`–`G3`, `G6.1` or `G33` | A selection behind a spiral would turn the wrong centre. |
 | `G5 P2` to `P0` (high-speed mode) | The control reads positions there as increments, even under `G90` |
 | Tilted planes, `G92.5` turns, the faces `G17.1`–`G17.5` | A coordinate frame is in force. After `G17.1`–`G17.5` gEdit refuses to the end of the program |
 | Tapping cycles | Scale Feed and Scale Spindle Speed leave the pitch and the speed |
@@ -1091,8 +1094,11 @@ writes the sign (`G15 H+30`). Choose the dialect by hand in that case.
 
 **The same numbers mean other things than on Fanuc.** When a program whose text says it is
 DIN/ISO is open under another dialect, the cleanups and the scripts that replace text refuse
-it, name the line and offer **Change Dialect…**. Set the right dialect before you read the
-code help. The ones that would hurt a Fanuc reader most:
+it, name the line and offer **Change Dialect…**. A short piece of a Fanuc program without its
+`O…` line, open as DIN/ISO, is refused the same way when it has a block no TNC writes:
+`G54.1 P…`, `#100=…`, `M98 P1234`, `G43 H1`, or `G28` with a value (`G28 U0`, `G28 Z0.`). A
+piece without such a block is not told apart; set the right dialect before you change it, or
+read the code help. The codes that would hurt a Fanuc reader most:
 
 | Code | On Fanuc | On Heidenhain DIN/ISO |
 |---|---|---|
@@ -1126,9 +1132,9 @@ case, and no blank goes into it. Compare takes `T1.TAB` and `T01.TAB` for two na
 
 gEdit does not know every kind of block. In a block with words it does not read, one of them may
 be a name; Scale Spindle Speeds, Insert Spaces and Convert Case then leave the whole block as
-written and list it in Results. In such a block the Tool List may still show an `S` that belongs
-to a name as a speed. **One gap is left:** in a kind of block gEdit does not know, a name such as `S500`
-is taken for a speed when everything else in the block also reads as words (`ABC S500`).
+written and list it in Results, and the Tool List leaves its `S` and `F` out and says so. A block
+that begins with letters gEdit does not know (`ABC S500`) is such a block as a whole: nothing behind
+these letters is a speed, a feed, a tool or a position, in the commands, the hover and the colours.
 
 gEdit has **no machine configuration** for this dialect: nothing about the reading of numbers
 needs to be set, as a number without a decimal point is whole millimetres (or degrees).
@@ -1138,7 +1144,7 @@ needs to be set, as a number without a decimal point is whole millimetres (or de
 **Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates,
 Extents, Statistics and Time and the Backplot** refuse the whole program with one sentence:
 
-> gEdit does not read the positions of Heidenhain DIN/ISO programs yet.
+> gEdit does not yet read the positions of programs for Heidenhain DIN/ISO.
 
 This is deliberate. In this language `G90` and `G91` act from where they stand, so one block
 can mix both; a circle centre stands in a block of its own and stays in force; `R` and `H`
@@ -1181,13 +1187,9 @@ Check these by hand.
   place the control takes. Check what Insert Block Skip writes.
 - **`M` codes on an older control.** gEdit allows four in a block, as the TNC 640 does. An
   iTNC 530 takes two (a TNC 426/430 probably too), and three are not reported there.
-- **Colouring** cannot tell apart the distance `D10` of a free contour and the function `D10`,
-  or `*` as the end of a block and as multiplication, and it leaves the `#` of `G53 #5`
-  without a colour.
-- **Polar moves** (`G10` to `G16` with `R` and `H`) get no motion colour.
-- **Some words are split.** `FUNCTION COUNT INC` is read as `I`, `N` and `C`; `RESET`, `ANGLE`,
-  `REPEAT` and `TARGET` are unknown text. The hover has no help on them, and in an `FK` block it
-  calls the distance `D5` a square root.
+- **Part counter.** gEdit knows `INC`, `RESET`, `TARGET` and `REPEAT` behind `FUNCTION COUNT`. The
+  two softkeys that set the counter to a value and add a value to it have no word in the manuals,
+  so such a block is not read.
 - **`SQ` without a blank.** Behind `=` or a sign of a calculation (`Q3=SQ10+SQ20`) `SQ` is read as
   the square. Elsewhere it is a speed given by a Q parameter (`T4 G17 SQ5`): empty in the tool
   list, and Scale Spindle Speeds leaves it with a finding. The manuals do not say whether the
@@ -1323,11 +1325,11 @@ N9 M30                N50 M30
 **Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents,
 Statistics and Time and the Backplot** refuse the whole program with one sentence:
 
-> gEdit does not read the positions of Fagor CNC 8065/8070, milling programs yet.
+> gEdit does not yet read the positions of programs for Fagor CNC 8065/8070, milling.
 
 **Scale Spindle Speeds** refuses too:
 
-> gEdit does not read the spindle speeds of Fagor CNC 8065/8070, milling programs yet.
+> gEdit does not yet read the spindle speeds of programs for Fagor CNC 8065/8070, milling.
 
 This is deliberate. In a cycle `Z` is the reference plane and `I` the depth, `I` has several other
 meanings, a mirror image may be on from an earlier program, and what `G90` or `G71` is without a word
@@ -1921,6 +1923,11 @@ label, a variable, a message. gEdit reads these as what they are, not as unknown
 - `PLANE POINTS P1X+0 P1Y+0 … P3Z+27.5` and the auxiliary points of an FK contour
   (`FC … P1X+70 P1Y+60`) are words with a value, not unknown text. Double-clicking
   `241,781` selects the whole number, decimal comma included.
+- **A block that begins with a word gEdit does not know** (`OPEN FILE S500`) is not read: an `S500`
+  or `F200` in it may be the name of a file. It has no colour and no help, Scale Spindle Speeds and
+  Scale Feed Rates leave it and list it, and the Tool List leaves it out and says so.
+  With an axis word in it (`DEF1 X+10`) gEdit does not know where the axis stands behind it, so
+  Translate, Rotate and Mirror refuse the program and name the block.
 - A `%` in a comment (`; INPUT 50...150 %`) is a percent sign. Klartext has no tape marker,
   so the program check *Tape marker* does not report it.
 - An empty `CYCL DEF 19.1`, the one that names no angle, **ends the tilt**, like `19.1` with
@@ -2110,6 +2117,9 @@ gEdit works out which lines are the ISO part, and commands that would get it wro
 - The lines above the first `G290`, when no `G291` stands above it and one of these lines shows a
   **mark** that only ISO mode writes (the list is below): the control then started in ISO mode.
   Without a mark these lines are Siemens code, and the commands run.
+- With the machine setting **Language at power-on: The control starts in ISO mode** (below): the lines
+  of every program from the first one to its first `G290`, without a mark. A program with no `G290` is
+  ISO as a whole.
 - A `G290` in the first block of a program marks nothing, and neither does one in a program that
   starts with `PROC`.
 - `G291` and `G290` count only outside comments and strings. In the ISO part a comment stands in
@@ -2163,18 +2173,30 @@ with `R` and a comment in round brackets are marks, so mostly moves, tool change
 left, and most of these mean the same in both languages. Two things do not: a number without a
 decimal point (in ISO mode the control can be set to read `X100` as 0.1 mm), and a tap written
 without `R` (`G84 Z-10. F625`), whose speed and feed the scale commands would change. If your
-control starts in ISO mode, look at the part above the first `G290` yourself before you run a
-command. With a `G291` in the first block gEdit knows that part.
+control starts in ISO mode, say so in the settings of its machine. With a `G291` in the first block
+gEdit knows that part without the setting.
+
+**A control that starts in ISO mode.** Give the program a [machine](machines.md) of the Sinumerik
+dialect with **Language at power-on** set to *The control starts in ISO mode*. On the control this is
+machine data 20150, the entry for G group 47 (`$MC_GCODE_RESET_VALUES[46]`): 1 is `G290`, 2 is `G291`.
+gEdit then takes every program, also the second one of a file and each tagged section, as ISO code
+from its first line to its first `G290`. A program that starts with `PROC` stays Siemens code. On such
+a machine a second program is also one that starts in ISO style behind the end of the first (`M30`,
+`M2`, `M17`, `RET`, `M99`): `O0002`, `:0002`, or a line that begins with `%`. Lines behind a program end
+without such a start belong to the program above them, for a Siemens program may jump there. Where
+nothing switches back, the messages say *the machine starts in ISO mode and nothing switches this
+program to the Siemens language*, and all commands of the list below refuse; read such a program with
+a Fanuc dialect. Taken from the manuals, not tried on a machine.
 
 Two things depend on the control, and nobody has tried them on a machine:
 
-- **In which language the next program of a file starts.** gEdit takes the Siemens language. If your
-  control stays in ISO mode there, do not run commands on that program.
+- **In which language the next program of a file starts.** Without the setting gEdit takes the Siemens
+  language. If your control stays in ISO mode there, do not run commands on that program.
 - **A blank inside a number** (`X1 0`) in ISO mode. gEdit reads two words. Take such blanks out
   yourself before you trust a number there.
 
 **What refuses.** The message names the line of the `G291`, or of the `G290` the ISO part stands
-above.
+above, or says that the machine starts in ISO mode.
 
 - The commands that need positions, the Backplot and Scale spindle speeds refuse when the lines they
   get hold a piece of the ISO part or stand below it in the same program. A tap in the ISO part
@@ -2200,18 +2222,30 @@ there. On the whole program, or on lines of the ISO part, Block skip can still r
 line it takes for Fanuc code, such as `#1=5` or `G71 P50 Q60`. Do not change the dialect to Fanuc
 then: the Siemens part would be read wrongly instead. Edit these lines by hand.
 
+**Compare** reads the ISO part as ISO code: round brackets hold a comment, also with a `;` inside, so
+`(A ; B) Y5.` and `(A ; B) Y7.` differ with *Comments* ignored. With *Block numbers* ignored a block
+keeps its number when a `P`, `Q` or `GOTO` of the ISO part names it (`G71 P50 Q60`, `M99 P60`), and
+all blocks keep theirs when such a target is a variable (`M99 P#1`). `X50` and `X50.` always differ
+there, because gEdit does not know how the ISO mode of your control reads a number without a point.
+Siemens code can stand in lines gEdit takes for the ISO part, for example a Siemens subprogram without
+`PROC` on a machine that starts in ISO mode. A bracket behind a name or a sign (`CYCLE81(50,0,1,-5)`,
+`X=AC(10)`) is therefore no comment, so a change in it shows, and a block that `GOTOF N50` names keeps
+its number. A comment behind some ISO words (`END1(LOOP)`, `POPEN(A)`) shows as well.
+
 **What gEdit does not check in the ISO part:**
 
 - **Check Program** warns at a `G291`, or at the first block of an ISO part above the first `G290`,
   and leaves out the comparison with the travel;
-- the **tool list** shows `T0202` as `T202`, does not take `(DRILL 5)` as its description, and
-  counts an `S800` inside a bracket comment as a speed;
-- the **program map** shows `M98 P2 L3` as a call of `L3`;
-- **Compare** can hide a change: with *Comments* ignored it drops everything behind a `;` inside
-  brackets, so `(A ; B) Y5.` and `(A ; B) Y7.` look the same; with *Block numbers* ignored it does
-  not see that `G71 P50 Q60` now names another block. Review mode says so above the programs. Switch
-  both options off for such a program;
-- **hover and completion** explain and offer the codes of the Siemens language;
+- the **tool list** reads no tool, feed or speed there. A row *Not read: lines 40 to 62 in the ISO
+  dialect* stands in its place. The part may have changed the tool, so a feed or speed between it and
+  the next tool call is in no tool's range, and a line below the table names it;
+- the **program map** has one row for the part, *ISO part up to line 62, not read*. F7 passes over
+  its tools;
+- **hover** says that the line is in the ISO part and is not explained, and **completion** offers
+  nothing there. The `G291` and the `G290` themselves are explained;
+- the **inspector** reads the ISO part as Siemens code, and the codes, the feed and the speed it shows
+  as in force can be wrong there and behind the part;
+- **Upper-Case Typing** and **Auto Space** do not know the comments in round brackets while you type;
 - **Insert File** puts the text of the file in as it is, and the automatic block number behind Enter
   carries on in the ISO part as in a Fanuc program.
 
