@@ -5,7 +5,7 @@
     {"line": 8, "after": {"dataEntry": "G10", "tool": "5", "activeCycle": "G81"}},
     {"line": 9, "after": {"dataEntry": "G10", "units": "mm", "distance": "absolute", "feed": "300.", "speed": "2000", "activeCycle": "G81", "block": {"cycle": null}}},
     {"line": 10, "after": {"dataEntry": "G10", "tool": "5", "block": {"toolChange": false}}},
-    {"line": 12, "after": {"units": "mm", "distance": "absolute", "feed": "300.", "speed": "2000", "activeCycle": "G81", "block": {"cycle": "G81"}}},
+    {"line": 12, "after": {"units": "mm", "distance": "absolute", "feed": "300.", "speed": "2000", "activeCycle": "G81"}},
     {"line": 13, "after": {"activeCycle": null}}
   ]
 }

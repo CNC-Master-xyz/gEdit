@@ -44,6 +44,7 @@
 //     segment ends before the next tool change or the next program start; a program ends
 //     before the next program; a section ends before the next section, tool or program.
 
+import { dataEntryEffectOf, dataEntryOf, type DataEntryEffect, type DataEntryRule } from '$lib/core/nc/dataEntry';
 import { maskComments } from '$lib/core/nc/mask';
 import { commentStepOf, hasBlockComments, tokenizeLine } from '$lib/core/nc/tokenizer';
 import { namesNoTool, nextTool, type NextTool } from '$lib/core/nc/nextTool';

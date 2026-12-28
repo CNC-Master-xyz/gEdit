@@ -15,6 +15,7 @@
 //   - `nextInList`: the next or previous entry, reporting whether it wrapped, so F7 can
 //     show "wrapped to the first tool".
 
+import { inDataEntry } from '$lib/core/nc/dataEntry';
 import { blockNumberOf, inBlockComment } from '$lib/core/nc/tokenizer';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 
@@ -53,8 +54,9 @@ export function findBlock(
   const start = Math.max(0, Math.min(fromLine, lineCount));
   for (let i = 0; i < lineCount; i++) {
     const line = ((start + i) % lineCount) + 1;
-    // A number in a comment over several lines (D7.7) is text.
-    if (blockNumberOf(getLine(line), cp)?.value === n && !inBlockComment(getLine, line, cp)) return line;
+    // A number in a comment over several lines (D7.7) is text, and the `N` of a data entry (Fanuc `G10 L52` … `G11`)
+    // is the number of a parameter.
+    if (blockNumberOf(getLine(line), cp)?.value === n && !inBlockComment(getLine, line, cp) && !inDataEntry(getLine, line, cp)) return line;
   }
   return null;
 }

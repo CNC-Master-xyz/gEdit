@@ -4283,6 +4283,7 @@ pub fn block_numbers(
 ) -> Numbers {
     let mut out = Numbers::default();
     let mut state: Option<LineState> = None;
+    let mut data = crate::data_entry::DataEntry::of(cp);
     let inside = preceding.len()..preceding.len() + lines.len();
     for (index, text) in preceding
         .iter()
@@ -4293,6 +4294,13 @@ pub fn block_numbers(
         let line = first + index as i64 - preceding.len() as i64;
         let (tokens, next) = lex::tokenize_line(text, cp, state);
         state = Some(next);
+        // The `N` of a data entry (Fanuc `G10 L52` … `G11`) is a parameter number.
+        if data
+            .as_mut()
+            .is_some_and(|data| data.step(&tokens).inside())
+        {
+            continue;
+        }
         for token in &tokens {
             if token.kind != Kind::BlockNumber {
                 continue;

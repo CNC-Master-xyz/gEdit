@@ -49,7 +49,7 @@ import { parseNumber } from '$lib/core/nc/numbers';
 import { readingsOf, valueOf } from '$lib/core/machines/numbers';
 import { axisWordsOf, isAssignmentWord, lookupCode, lookupWord, normalizeCode } from './lookup';
 import { cycleBlockOf, declaresBlocks, paramOfBlock, paramsOfBlock, type CycleBlock } from './blocks';
-import { inspectBlock, splitFeedKeyword, type InspectInput, type InspectView, type InspectedCycle } from './inspect';
+import { inspectBlock, isDataWord, splitFeedKeyword, type InspectInput, type InspectView, type InspectedCycle } from './inspect';
 import {
   blockEntries,
   ownedWords,
