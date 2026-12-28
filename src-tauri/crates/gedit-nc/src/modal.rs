@@ -1304,6 +1304,59 @@ struct Tcp {
     group: Option<String>,
 }
 
+/// What holds a part of a [`Watch`] open.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Hold {
+    /// The frame as a whole.
+    Frame,
+    /// The axis (`frameByAxis`) or the word (`frameZeroWords`) it was opened for.
+    Word(String),
+    /// The code is the one in force in its modal group.
+    Group,
+}
+
+/// The codes and the frames a check follows along the ways of a program, where another run can
+/// come to a line than the one read ([`ModalInterpreter::touched`]).
+pub struct Watch {
+    /// What can be open by itself: the code and what holds it open.
+    parts: Vec<(String, Hold)>,
+    /// All the frames open at once: opened without a word, and opened for every word.
+    bare: Vec<Frame>,
+    held: Vec<Frame>,
+    /// One of the codes in each modal group.
+    groups: Vec<(String, GroupValue)>,
+    /// Whether a code of the database, by its place, can open or end a part.
+    matters: Vec<bool>,
+}
+
+impl Watch {
+    /// The codes, and the places of their parts.
+    pub fn parts_of_codes(&self) -> HashMap<String, Vec<usize>> {
+        let mut out: HashMap<String, Vec<usize>> = HashMap::new();
+        for (part, (code, _)) in self.parts.iter().enumerate() {
+            out.entry(code.clone()).or_default().push(part);
+        }
+        out
+    }
+
+    pub fn code_of(&self, part: usize) -> &str {
+        &self.parts[part].0
+    }
+}
+
+/// What a line does to the parts of a [`Watch`], whatever was open in front of it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Touched {
+    /// The parts that are open behind the line because of it.
+    pub opens: Vec<usize>,
+    /// The parts that a line above has opened and that do not go on.
+    pub ends: Vec<usize>,
+}
+
+/// The lines [`ModalInterpreter::touched`] works with: opened above, and opened by the line asked.
+const ABOVE: i64 = -1;
+const HERE: i64 = 0;
+
 /// What `apply_code` reads of an entry, read once per entry (T137).
 #[derive(Clone, Debug)]
 struct Facts {
@@ -1458,6 +1511,8 @@ pub struct ModalInterpreter<'a> {
     position_letters: HashSet<String>,
     has_empty_closes: bool,
     has_block_feed: bool,
+    /// The codes the line just applied has put in force, by the places of their entries.
+    line_codes: Vec<usize>,
     /// The database has a code that names the main spindle (`namesMainSpindle`).
     names_spindle: bool,
     /// The words that give a cutting speed with their own value (`sets.speedUnit: 'surface'` on
@@ -1706,6 +1761,7 @@ impl<'a> ModalInterpreter<'a> {
                 .and_then(|entry| nonempty(entry.json.get("group").as_str()))
                 .map(str::to_string),
             position_letters: position_letters(addresses),
+            line_codes: Vec::new(),
             has_empty_closes: codes.iter().any(|entry| empty_closes_of(entry).is_some()),
             has_block_feed: codes.iter().any(|entry| entry.get("blockFeed").is_true()),
             names_spindle: codes
@@ -1995,6 +2051,7 @@ impl<'a> ModalInterpreter<'a> {
         let same_block = self.continued || continued;
         let (mut codes, ends_continued) = self.block_codes(tokens);
         self.continued = ends_continued;
+        self.line_codes.clear();
         if !same_block {
             if let Some((feed, word)) = self.feed_back.take() {
                 // Rule 17: the feed of a `blockFeed` block was that block's alone.
@@ -2023,6 +2080,7 @@ impl<'a> ModalInterpreter<'a> {
             self.owned.clear();
             if self.place == Place::End {
                 self.read_values(&[]);
+                self.line_codes.extend(codes.iter().map(|code| code.1));
                 for (code, place) in &codes {
                     self.apply_code(code, line, *place);
                 }
@@ -2033,6 +2091,7 @@ impl<'a> ModalInterpreter<'a> {
             true => self.follow_macro_calls(tokens, line, &mut codes),
             false => None,
         };
+        self.line_codes.extend(codes.iter().map(|code| code.1));
 
         // Two passes, because a block is not a sentence: every code of the block is applied
         // before a single address word is read (rules 4 and 6 both depend on it).
@@ -2524,28 +2583,26 @@ impl<'a> ModalInterpreter<'a> {
         (out, continued)
     }
 
-    /// Applies one written code of the database (rule 9: an unknown one never gets here).
-    fn apply_code(&mut self, code: &str, line: i64, place: usize) {
+    /// The code goes in force in its modal group and opens or ends frames: all that
+    /// [`ModalInterpreter::touched`] asks again.
+    fn apply_in_force(&mut self, canonical: &str, line: i64, place: usize) {
         let entry: &'a Json = &self.codes[place];
-        let facts = self.facts[place].clone();
-        let canonical = facts.canonical.unwrap_or_else(|| code.to_string());
-        let sets = self.entries[place].sets;
-
+        let facts = &self.facts[place];
+        let (modal, framed) = (facts.modal, facts.framed);
+        let group = facts.group.clone();
+        let group = group.as_deref();
         // `frameFromStart`: the first code of its group, below a position.
         let start_unknown = self.has_start_frames
             && self.position_written
             && from_start(entry)
-            && facts
-                .group
-                .as_deref()
-                .is_some_and(|group| self.group(group).is_none());
+            && group.is_some_and(|group| self.group(group).is_none());
 
         // Rule 1: a modal entry becomes the active code of its group.
-        if let (true, Some(group)) = (facts.modal, facts.group.as_deref()) {
+        if let (true, Some(group)) = (modal, group) {
             self.set_group(
                 group,
                 GroupValue {
-                    code: canonical.clone(),
+                    code: canonical.to_string(),
                     line,
                     assumed: false,
                     from: None,
@@ -2553,9 +2610,171 @@ impl<'a> ModalInterpreter<'a> {
             );
         }
 
-        if sets.text("radiusComp") == Some("off") {
-            self.end_compensation(facts.group.as_deref());
+        if self.entries[place].sets.text("radiusComp") == Some("off") {
+            self.end_compensation(group);
         }
+        if start_unknown {
+            self.open_frame(canonical, line, group, BTreeSet::new());
+        } else if framed && self.block_arguments.is_some() {
+            self.apply_unread_frame(entry, canonical, group, line);
+        } else if framed {
+            self.apply_frame(entry, canonical, group, line);
+        }
+    }
+
+    /// A [`Watch`] over the frames of the `groups` and over the `codes`, for a program of which
+    /// nothing is read yet.
+    pub fn watch(&mut self, groups: &HashSet<&str>, codes: &HashSet<&str>) -> Watch {
+        let mut watch = Watch {
+            parts: Vec::new(),
+            bare: Vec::new(),
+            held: Vec::new(),
+            groups: Vec::new(),
+            matters: Vec::new(),
+        };
+        for (place, facts) in self.facts.iter().enumerate() {
+            let entry = &self.codes[place];
+            let (Some(code), Some(group)) = (&facts.canonical, &facts.group) else {
+                continue;
+            };
+            let named = codes.contains(code.as_str());
+            let part = |hold: Hold| (code.clone(), hold);
+            if named && facts.modal && !watch.parts.contains(&part(Hold::Group)) {
+                watch.parts.push(part(Hold::Group));
+                if !watch.groups.iter().any(|(known, _)| known == group) {
+                    let value = GroupValue {
+                        code: code.clone(),
+                        line: ABOVE,
+                        assumed: false,
+                        from: None,
+                    };
+                    watch.groups.push((group.clone(), value));
+                }
+            }
+            let opens = facts.framed && frame_of(entry) != Some("close");
+            if !opens
+                || !(named || groups.contains(group.as_str()))
+                || watch.parts.contains(&part(Hold::Frame))
+            {
+                continue;
+            }
+            let mut words: BTreeSet<String> = zero_words_of(entry).into_iter().collect();
+            if entry.get("frameByAxis").is_true()
+                || words.iter().any(|word| self.axes.contains(word))
+            {
+                words.extend(self.axes.iter().cloned());
+            }
+            watch.parts.push(part(Hold::Frame));
+            let held = words.iter().map(|word| part(Hold::Word(word.clone())));
+            watch.parts.extend(held);
+            let frame = |nonzero: BTreeSet<String>| Frame {
+                code: code.clone(),
+                line: ABOVE,
+                group: Some(group.clone()),
+                nonzero,
+            };
+            watch.bare.push(frame(BTreeSet::new()));
+            if !words.is_empty() {
+                watch.held.push(frame(words));
+            }
+        }
+        let watched = |group: &Option<String>| {
+            let mut groups = watch.groups.iter();
+            groups.any(|(known, _)| Some(known) == group.as_ref())
+        };
+        let matters = (0..self.codes.len()).map(|place| {
+            let facts = &self.facts[place];
+            let framed = facts.framed;
+            if facts.modal && watched(&facts.group) {
+                return true;
+            }
+            // A code that only ends frames ends the most when it stands alone.
+            if !framed || frame_of(&self.codes[place]) != Some("close") {
+                return framed;
+            }
+            let (frames, groups) =
+                self.with_open(&[place], watch.bare.clone(), watch.groups.clone());
+            frames.len() < watch.bare.len() || groups.len() < watch.groups.len()
+        });
+        let matters = matters.collect();
+        Watch { matters, ..watch }
+    }
+
+    /// What the line just applied does to the parts of `watch`, by the rules of the state itself:
+    /// its codes are applied again, with nothing open and with everything open. `None` where it
+    /// does nothing to them.
+    pub fn touched(&mut self, watch: &Watch) -> Option<Touched> {
+        if !self.line_codes.iter().any(|place| watch.matters[*place]) {
+            return None;
+        }
+        let codes = self.line_codes.clone();
+        let (opened, set) = self.with_open(&codes, Vec::new(), Vec::new());
+        let (bare, groups) = self.with_open(&codes, watch.bare.clone(), watch.groups.clone());
+        let held = match watch.held.is_empty() {
+            true => Vec::new(),
+            false => self.with_open(&codes, watch.held.clone(), Vec::new()).0,
+        };
+        let of = |frames: &[Frame], code: &str| frames.iter().position(|frame| frame.code == code);
+        let mut out = Touched::default();
+        for (part, (code, hold)) in watch.parts.iter().enumerate() {
+            let here = of(&opened, code).map(|at| &opened[at].nonzero);
+            let (opens, goes_on) = match hold {
+                Hold::Group => {
+                    let group = self.entry_at(code).and_then(|at| self.facts[at].group.clone());
+                    let mut groups = groups.iter();
+                    (
+                        set.iter().any(|(_, value)| value.code == *code),
+                        groups.any(|(name, v)| Some(name) == group.as_ref() && v.line == ABOVE),
+                    )
+                }
+                Hold::Frame => (
+                    here.is_some_and(BTreeSet::is_empty),
+                    of(&bare, code).is_some_and(|at| bare[at].line == ABOVE),
+                ),
+                Hold::Word(word) => {
+                    let opens = here.is_some_and(|words| words.contains(word));
+                    let left = of(&held, code).is_some_and(|at| held[at].nonzero.contains(word));
+                    (opens, left && !opens)
+                }
+            };
+            if opens {
+                out.opens.push(part);
+            }
+            if !goes_on {
+                out.ends.push(part);
+            }
+        }
+        (out != Touched::default()).then_some(out)
+    }
+
+    /// The frames and the codes in force behind the codes at `places`, were these the ones in
+    /// front of them. The state itself stays as it is.
+    fn with_open(
+        &mut self,
+        places: &[usize],
+        frames: Vec<Frame>,
+        groups: Vec<(String, GroupValue)>,
+    ) -> (Vec<Frame>, Vec<(String, GroupValue)>) {
+        let own = (
+            std::mem::replace(&mut self.frames, frames),
+            std::mem::replace(&mut self.groups, groups),
+        );
+        for place in places {
+            let code = self.facts[*place].canonical.clone().unwrap_or_default();
+            self.apply_in_force(&code, HERE, *place);
+        }
+        (
+            std::mem::replace(&mut self.frames, own.0),
+            std::mem::replace(&mut self.groups, own.1),
+        )
+    }
+
+    /// Applies one written code of the database (rule 9: an unknown one never gets here).
+    fn apply_code(&mut self, code: &str, line: i64, place: usize) {
+        let facts = self.facts[place].clone();
+        let canonical = facts.canonical.unwrap_or_else(|| code.to_string());
+        let sets = self.entries[place].sets;
+        self.apply_in_force(&canonical, line, place);
         self.apply_sets(sets, line, false);
         match sets.text("spindleWord") {
             Some("angle") => {
@@ -2567,13 +2786,6 @@ impl<'a> ModalInterpreter<'a> {
             }
             Some("speed") => self.spindle_angle = None,
             _ => {}
-        }
-        if start_unknown {
-            self.open_frame(&canonical, line, facts.group.as_deref(), BTreeSet::new());
-        } else if facts.framed && self.block_arguments.is_some() {
-            self.apply_unread_frame(entry, &canonical, facts.group.as_deref(), line);
-        } else if facts.framed {
-            self.apply_frame(entry, &canonical, facts.group.as_deref(), line);
         }
         let tcp_group = if facts.modal {
             facts.group.as_deref()

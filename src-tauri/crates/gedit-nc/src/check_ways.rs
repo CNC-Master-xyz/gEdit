@@ -18,7 +18,7 @@ use crate::carried::{Carried, Effect};
 use crate::code_entry::CodeEntries;
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
-use crate::modal::FeedModeTracker;
+use crate::modal::{FeedModeTracker, Touched, Watch};
 use crate::re::{Flags, Regex};
 use crate::tap_words;
 use crate::walker::unicode_spaces;
@@ -54,9 +54,11 @@ pub enum State {
     Limit,
     /// No cycle is defined yet.
     Defined,
-    /// A code or a frame in force. What closes it depends on what else is open, so it is only asked
-    /// whether a run comes from a line that opens it ([`Trace::opens`]).
-    Place,
+    /// A code or a frame in force, by its part of the [`Watch`]: the modal state says which lines
+    /// open and end it ([`Trace::touches`]).
+    Open(usize),
+    /// That part is not open. A program that is not in the text may have ended it.
+    Closed(usize),
 }
 
 impl State {
@@ -104,9 +106,15 @@ impl Cause {
     }
 }
 
-/// The code or the frame a finding of [`State::Place`] is about, as `conflicts` names it
-/// (`code:G68`, `frame:tilted-plane`).
-pub type Opened = String;
+/// The code or the frame in force a finding is about, as `conflicts` names it (`code:G68`,
+/// `frame:tilted-plane`), the code that opens it and the code the finding is for. The two are the
+/// same where a frame is opened twice: then the frame has to be open on every way to the block.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct Opened {
+    condition: String,
+    by: String,
+    own: String,
+}
 
 /// How a finding names the cause.
 pub type Says = Rc<dyn Fn(&Cause) -> String>;
@@ -139,16 +147,26 @@ impl Rests {
         }
     }
 
-    /// On a code or a frame in force.
+    /// On a code or a frame in force, which the `condition` of the code `own` names.
     pub fn on_open(
-        opened: &str,
+        condition: &str,
+        own: &str,
         cause: &Cause,
         says: impl Fn(&Cause) -> String + 'static,
     ) -> Rests {
         Rests {
-            opened: Some(opened.to_string()),
-            ..Rests::on(State::Place, cause, says)
+            opened: Some(Opened {
+                condition: condition.to_string(),
+                by: cause.name.clone(),
+                own: own.to_string(),
+            }),
+            ..Rests::on(State::Open(0), cause, says)
         }
+    }
+
+    /// The same code has opened the frame before. Where a way is in doubt, nothing is said.
+    fn twice(&self) -> bool {
+        self.opened.as_ref().is_some_and(|o| o.by == o.own)
     }
 
     pub fn on(state: State, cause: &Cause, says: impl Fn(&Cause) -> String + 'static) -> Rests {
@@ -159,10 +177,6 @@ impl Rests {
             state,
             opened: None,
         }
-    }
-
-    fn fact(&self) -> Fact {
-        (self.state, self.since)
     }
 }
 
@@ -222,8 +236,12 @@ pub struct Trace {
     marks: BTreeMap<State, Vec<(i64, bool)>>,
     /// The codes that made each state.
     causes: BTreeMap<State, Vec<Cause>>,
-    /// The codes that open each frame, and the codes in force that a finding can be about.
-    opened: HashMap<Opened, Vec<Cause>>,
+    /// The codes that open what a condition names.
+    opened: HashMap<String, Vec<Cause>>,
+    /// The parts of each code of the [`Watch`], and what the lines do to them.
+    parts: HashMap<String, Vec<usize>>,
+    touched: Vec<(i64, Touched)>,
+    opens: HashSet<(usize, i64)>,
     /// The blocks whose cycle runs after every move (`MCALL`). A program of another file runs with
     /// it and leaves it in force (840D sl NC programming, SW 4.94, p. 528).
     modal_calls: HashSet<i64>,
@@ -247,9 +265,21 @@ impl Trace {
         self.causes.entry(state).or_default().push(cause);
     }
 
-    /// The block at `line` opens a frame or a code.
-    pub fn opens(&mut self, opened: Opened, cause: Cause) {
-        self.opened.entry(opened).or_default().push(cause);
+    /// The frames and the codes in force that are followed.
+    pub fn watches(&mut self, watch: &Watch) {
+        self.parts = watch.parts_of_codes();
+    }
+
+    /// What `line` does to the parts of the [`Watch`].
+    pub fn touches(&mut self, line: i64, touched: Touched) {
+        let opens = touched.opens.iter().map(|part| (*part, line));
+        self.opens.extend(opens);
+        self.touched.push((line, touched));
+    }
+
+    /// The cause opens what the `condition` names.
+    pub fn opened(&mut self, condition: String, cause: Cause) {
+        self.opened.entry(condition).or_default().push(cause);
     }
 
     /// The cycle that is made at `line` runs after every move.
@@ -301,7 +331,7 @@ impl Trace {
     /// one radius compensation can take the place of another.
     fn causes(&self, rests: &Rests) -> Vec<(State, &Cause)> {
         if let Some(opened) = &rests.opened {
-            let causes = self.opened.get(opened).into_iter().flatten();
+            let causes = self.opened.get(&opened.condition).into_iter().flatten();
             return causes.map(|cause| (rests.state, cause)).collect();
         }
         let radius = |state: &State| matches!(state, State::Radius(_));
@@ -309,6 +339,39 @@ impl Trace {
         let states = self.causes.iter().filter(|(state, _)| alike(state));
         let causes = states.map(|(state, causes)| causes.iter().map(|cause| (*state, cause)));
         causes.flatten().collect()
+    }
+
+    /// The facts one of which has to hold for a finding that rests on the state `state`, made by
+    /// the code `name` at `since`.
+    fn facts(&self, rests: &Rests, state: State, name: &str, since: Since) -> Vec<Fact> {
+        let (Some(_), Since::Line(line)) = (&rests.opened, since) else {
+            return vec![(state, since)];
+        };
+        let parts = self.parts.get(name).into_iter().flatten();
+        let parts = parts.filter(|part| self.opens.contains(&(**part, line)));
+        parts.map(|part| (State::Open(*part), since)).collect()
+    }
+
+    /// The facts none of which may hold as well: `name` has opened the frame of the code `own`
+    /// before, and on another way it is not open.
+    fn against(&self, rests: &Rests, name: &str) -> Vec<Fact> {
+        let opened = rests.opened.as_ref().filter(|opened| opened.own == name);
+        let parts = opened.and_then(|_| self.parts.get(name));
+        let parts = parts.into_iter().flatten();
+        parts.map(|part| (State::Closed(*part), Since::Start)).collect()
+    }
+
+    /// All findings stay where the ways are not read, but one of a frame that is opened twice.
+    fn unread(&self) -> Option<Vec<Verdict>> {
+        let twice = |gate: &Gate| gate.rests.as_ref().is_some_and(Rests::twice);
+        if !self.gates.iter().any(twice) {
+            return None;
+        }
+        let verdicts = self.gates.iter().map(|gate| match twice(gate) {
+            true => Verdict::Drops,
+            false => Verdict::Stays,
+        });
+        Some(verdicts.collect())
     }
 
     /// What becomes of every finding, or `None` where they all stay: the program runs in the order
@@ -321,45 +384,78 @@ impl Trace {
         lines: &[&str],
         first: i64,
     ) -> Option<Vec<Verdict>> {
-        let program = Program::read(cp, codes, axes, lines)?;
+        let Some(program) = Program::read(cp, codes, axes, lines) else {
+            return self.unread();
+        };
         let carried = Carried::new(&program.ways, &program.repeats);
         if carried.plain() && program.calls.is_empty() && !program.goes_away {
-            return None;
+            // Only a block that may not run (`/G68.2`) leaves two ways.
+            let mut verdicts = self.unread().filter(|_| !program.optional.is_empty())?;
+            if let Some(read) = self.along(&program, &carried, lines, first) {
+                for ((gate, read), out) in self.gates.iter().zip(read).zip(&mut verdicts) {
+                    if gate.rests.as_ref().is_some_and(Rests::twice) {
+                        *out = read;
+                    }
+                }
+            }
+            return Some(verdicts);
         }
+        self.along(&program, &carried, lines, first)
+            .or_else(|| self.unread())
+    }
+
+    /// The verdicts along the ways of a program; `None` where it has too many.
+    fn along(
+        &self,
+        program: &Program,
+        carried: &Carried,
+        lines: &[&str],
+        first: i64,
+    ) -> Option<Vec<Verdict>> {
         let node = |line: i64| {
             let index = usize::try_from(line - first).ok()?;
             program.node_of.get(index).copied()
         };
-        let noted = self.gates.iter().filter_map(|gate| gate.rests.as_ref());
-        let noted = self.follow(noted.map(Rests::fact).collect(), &program, &carried, &node)?;
+        let named = |rests: &Rests| rests.opened.as_ref().map_or("", |o| o.by.as_str()).to_string();
+        let mut facts: Vec<Fact> = Vec::new();
+        for rests in self.gates.iter().filter_map(|gate| gate.rests.as_ref()) {
+            facts.extend(self.facts(rests, rests.state, &named(rests), rests.since));
+            facts.extend(self.against(rests, &named(rests)));
+        }
+        let noted = self.follow(facts, program, carried, &node)?;
         let holds = |line: i64, rests: Option<&Rests>| {
             let Some(at) = node(line) else {
                 return true;
             };
-            let Some(fact) = rests.map(Rests::fact) else {
+            let Some(rests) = rests else {
                 return noted.comes(at);
             };
             // What the block itself made is in force there.
-            let own = matches!(fact.1, Since::Line(line) if node(line) == Some(at));
-            noted.holds(at, fact, own)
+            let own = matches!(rests.since, Since::Line(line) if node(line) == Some(at));
+            let name = named(rests);
+            let facts = self.facts(rests, rests.state, &name, rests.since);
+            noted.brings(at, &facts, &self.against(rests, &name), own)
         };
 
         // Where the noted cause does not reach the block, another one may.
         let start = Cause::new(0, "");
         let mut others: Vec<Fact> = Vec::new();
-        let mut asked: HashSet<(State, Option<&Opened>)> = HashSet::new();
+        let mut asked: HashSet<(State, Option<(&str, &str)>)> = HashSet::new();
         for gate in &self.gates {
             let Some(rests) = gate.rests.as_ref().filter(|rests| rests.says.is_some()) else {
                 continue;
             };
-            if !holds(gate.line, Some(rests)) && asked.insert((rests.state, rests.opened.as_ref()))
-            {
+            let about = rests.opened.as_ref();
+            let about = about.map(|o| (o.condition.as_str(), o.own.as_str()));
+            if !holds(gate.line, Some(rests)) && asked.insert((rests.state, about)) {
                 others.push((rests.state, Since::Start));
-                let causes = self.causes(rests).into_iter();
-                others.extend(causes.map(|(state, cause)| (state, cause.since())));
+                for (state, cause) in self.causes(rests) {
+                    others.extend(self.facts(rests, state, &cause.name, cause.since()));
+                    others.extend(self.against(rests, &cause.name));
+                }
             }
         }
-        let others = self.follow(others, &program, &carried, &node)?;
+        let others = self.follow(others, program, carried, &node)?;
         let taps = self.taps.iter().filter_map(|line| node(*line));
         let tapping = taps.into_iter().any(|at| noted.comes(at));
         let other = |line: i64, gate: &Gate| -> Other {
@@ -374,21 +470,19 @@ impl Trace {
             let causes = causes.filter(|(_, cause)| cause.since() != rests.since);
             let mut found: Vec<&Cause> = Vec::new();
             for (state, cause) in causes {
-                let fact = (state, cause.since());
-                if !others.follows(fact) {
-                    return Other::Unread;
+                let facts = self.facts(rests, state, &cause.name, cause.since());
+                let against = self.against(rests, &cause.name);
+                if !facts.iter().all(|fact| others.follows(*fact)) {
+                    if against.is_empty() {
+                        return Other::Unread;
+                    }
+                    continue;
                 }
-                if others.holds(at, fact, false) {
+                // No frame is the first of two for the block that opens it.
+                let itself = rests.opened.is_some() && node(cause.line) == Some(at);
+                if !itself && others.brings(at, &facts, &against, false) {
                     found.push(cause);
                 }
-            }
-            if rests.state == State::Place {
-                // Which of two frames is open is not read.
-                return match found[..] {
-                    [] => Other::None,
-                    [one] => Other::Cause(one.clone(), says(one)),
-                    _ => Other::Unread,
-                };
             }
             // The nearest one above the block, else the last one below it.
             let nearest = found
@@ -414,6 +508,7 @@ impl Trace {
                     true => None,
                     false => match other(line, gate) {
                         Other::None => continue,
+                        Other::Unread if rests.is_some_and(Rests::twice) => continue,
                         Other::Unread => return Verdict::Stays,
                         Other::Cause(cause, said) => Some((cause, said)),
                     },
@@ -487,8 +582,32 @@ impl Trace {
                 }
             }
         }
+        let bits_of = |state: State| of.get(&state).copied().unwrap_or(0);
+        let mut closed = 0;
+        for (state, bits) in &of {
+            if matches!(state, State::Closed(_)) {
+                closed |= bits;
+            }
+        }
+        for (line, touched) in &self.touched {
+            let Some(node) = node(*line) else {
+                continue;
+            };
+            let effect = effects.entry(node).or_default();
+            for part in &touched.ends {
+                effect.ends |= bits_of(State::Open(*part));
+                if !touched.opens.contains(part) {
+                    effect.gives |= bits_of(State::Closed(*part));
+                }
+            }
+            for part in &touched.opens {
+                effect.ends |= bits_of(State::Closed(*part));
+            }
+        }
         for node in &program.calls {
-            effects.entry(*node).or_default().lost = lost;
+            let effect = effects.entry(*node).or_default();
+            effect.lost = lost;
+            effect.gives |= closed;
         }
         for node in &program.optional {
             effects.entry(*node).or_default().optional = true;
@@ -522,6 +641,20 @@ impl Followed {
 
     fn follows(&self, fact: Fact) -> bool {
         self.facts.binary_search(&fact).is_ok()
+    }
+
+    /// Whether a run comes to the block with one of the facts, and none with the facts `against` it.
+    fn brings(&self, at: usize, facts: &[Fact], against: &[Fact], own: bool) -> bool {
+        let sure = |fact: &Fact| {
+            let closed = |part: usize| (State::Closed(part), Since::Start);
+            let part = match fact.0 {
+                State::Open(part) if !against.is_empty() => part,
+                _ => return true,
+            };
+            self.follows(closed(part)) && !self.holds(at, closed(part), false)
+        };
+        let mut facts = facts.iter();
+        facts.any(|fact| self.holds(at, *fact, own) && sure(fact))
     }
 
     /// Whether a run comes to the block with the fact, or with it made there (`own`). A fact that

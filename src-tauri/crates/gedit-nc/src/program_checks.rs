@@ -19,7 +19,7 @@ use crate::lex::{
     self, py_isspace, py_strip, CompiledProfile, Kind, LineState, NumericLiteral, Token,
 };
 use crate::machine::{self, Reading};
-use crate::modal::{self, py_str, Definition, ModalInterpreter};
+use crate::modal::{self, py_str, Definition, ModalInterpreter, Watch};
 use crate::named_spindles::{self, NamedSpindles};
 use crate::re::{Flags, Match, Regex};
 use crate::run::{self, Scope};
@@ -841,9 +841,8 @@ struct Run<'a> {
     /// The first block of the program, or the first one behind its end: a frame opened above it does
     /// not count as the first of two. `None` until that block is read.
     frames_from: Option<i64>,
-    /// The last frame given in several blocks (`frameParts`): the code, the value that says so and
-    /// the numbers of its blocks.
-    frame_parts: Option<(String, String, Vec<String>)>,
+    /// The frame that the block above gives, or a part of it.
+    series: Option<Series>,
     mcall: Option<(String, i64)>,
     in_contour: bool,
     cancelled: Option<(i64, String)>,
@@ -880,6 +879,8 @@ struct Run<'a> {
     /// The codes and the groups of frames that `conflicts` of the code database names, as `code:G68`
     /// and `frame:mirror`.
     places: HashSet<String>,
+    /// The frames and the codes these name, to follow them along the ways of the program.
+    watch: Option<Rc<Watch>>,
     /// The finding for the spindle stop in force, and the one for the cancelled offset.
     stop_gate: Option<usize>,
     /// The first finding of the program being read, among those of `trace`.
@@ -1221,7 +1222,7 @@ impl<'a> Run<'a> {
             length_comp: None,
             again: Vec::new(),
             frames_from: None,
-            frame_parts: None,
+            series: None,
             mcall: None,
             in_contour: false,
             cancelled: None,
@@ -1242,6 +1243,7 @@ impl<'a> Run<'a> {
             never_rows: Vec::new(),
             trace: Trace::default(),
             places: HashSet::new(),
+            watch: None,
             stop_gate: None,
             program_gates: 0,
             cancel_gate: None,
@@ -1428,7 +1430,7 @@ impl<'a> Run<'a> {
 
     fn read_database(&mut self) {
         let codes = &self.codes;
-        let entries = &self.interp.entries;
+        let entries = &Rc::clone(&self.interp.entries);
         let sets_of = |entry: &'a Json| entries.of(entry).sets;
         let any_sets = |member: &str| codes.iter().any(|e| sets_of(e).has(member));
         self.has_spindle = any_sets("spindle") || any_sets("toolSpindle");
@@ -1467,6 +1469,19 @@ impl<'a> Run<'a> {
                     places.insert(name.to_string());
                 }
             }
+        }
+        if !places.is_empty() {
+            let named = |kind: &str| -> HashSet<&str> {
+                let names = places.iter();
+                names.filter_map(|name| name.strip_prefix(kind)).collect()
+            };
+            // `places` has the codes in capitals.
+            let codes = codes.iter().filter_map(|e| e.get("code").as_str());
+            let wanted = named("code:");
+            let codes = codes.filter(|code| wanted.contains(upper(code).as_str()));
+            let watch = self.interp.watch(&named("frame:"), &codes.collect());
+            self.trace.watches(&watch);
+            self.watch = Some(Rc::new(watch));
         }
         self.places = places;
         self.spindle_heads = codes
@@ -2017,6 +2032,7 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
             to_macro: false,
         });
         run.interp.update(&tokens, number, &masked, Some(lead));
+        note_opened(run, number);
         current.to_macro |= run.interp.words_to_macro();
         // The blocks between `G66.1` and `G67` write arguments only.
         current.data |= run.interp.arguments_of(&tokens).is_some();
@@ -3071,7 +3087,6 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             }
         }
     }
-    note_opened(run, block);
     note_again(run, block);
     let cycle = run.interp.active_cycle_at();
     match cycle.map(|cycle| Cause::new(cycle.line, &cycle.code)) {
@@ -4910,35 +4925,28 @@ fn note_radius(run: &mut Run, line: i64, f: &Facts, at: i64, on: bool) {
     }
 }
 
-/// The codes and the frames of the block that a condition `code:` or `frame:` of `conflicts` names.
-fn note_opened(run: &mut Run, block: &Block) {
-    if run.places.is_empty() {
+/// What the line just read does to the codes and the frames that a condition `code:` or `frame:` of
+/// `conflicts` names.
+fn note_opened(run: &mut Run, line: i64) {
+    let Some(watch) = run.watch.clone() else {
         return;
-    }
-    let mut frames = false;
-    for w in &block.written {
-        let Some(entry) = w.entry else {
-            continue;
-        };
-        let key = format!("code:{}", upper(&code_of(Some(entry), &w.code)));
-        if run.places.contains(&key) {
-            let code = code_of(Some(entry), &w.code);
-            run.trace.opens(key, Cause::new(w.line, &code));
-        }
-        let group = entry.get("group").as_str().unwrap_or("");
-        frames = frames || run.places.contains(&format!("frame:{group}"));
-    }
-    if !frames {
+    };
+    let Some(touched) = run.interp.touched(&watch) else {
         return;
-    }
-    for frame in run.interp.open_frames() {
-        let entry = run.interp.entry(&frame.code);
+    };
+    let mut codes: Vec<&str> = touched.opens.iter().map(|p| watch.code_of(*p)).collect();
+    codes.dedup();
+    for code in codes {
+        let entry = run.interp.entry(code);
         let group = entry.and_then(|entry| entry.get("group").as_str());
-        let key = format!("frame:{}", group.unwrap_or(""));
-        if frame.line >= block.line && run.places.contains(&key) {
-            run.trace.opens(key, Cause::new(frame.line, &frame.code));
+        let named = format!("code:{}", upper(&code_of(entry, code)));
+        for condition in [named, format!("frame:{}", group.unwrap_or(""))] {
+            if run.places.contains(&condition) {
+                run.trace.opened(condition, Cause::new(line, code));
+            }
         }
     }
+    run.trace.touches(line, touched);
 }
 
 /// The frames the block opens although the same code has opened one before. The modal state keeps
@@ -4946,12 +4954,18 @@ fn note_opened(run: &mut Run, block: &Block) {
 fn note_again(run: &mut Run, block: &Block) {
     run.again.clear();
     let from = *run.frames_from.get_or_insert(block.line);
+    let says = |t: &Token| !matches!(t.kind, Kind::BlockNumber | Kind::Skip | Kind::Comment);
+    let written = block.tokens.iter().any(says);
+    let parts = |w: &Written| w.entry.is_some_and(|e| !e.get("frameParts").is_null());
+    if written && !block.written.iter().any(parts) {
+        run.series = None;
+    }
     for w in &block.written {
         let Some(entry) = w.entry else {
             continue;
         };
         let code = code_of(Some(entry), &w.code);
-        let goes_on = continues_frame(run, block, entry, &code);
+        let goes_on = parts(w) && continues_frame(run, block, entry, &code);
         let frames = run.interp.open_frames();
         if goes_on || !frames.iter().any(|f| f.code == code && f.line == w.line) {
             continue;
@@ -4968,32 +4982,75 @@ fn note_again(run: &mut Run, block: &Block) {
     }
 }
 
-/// Whether the block goes on with the frame that the blocks above it began (`frameParts`). The
-/// same number a second time begins another one.
+/// The blocks that give one frame together (`frameParts`), as far as they are read.
+struct Series {
+    code: String,
+    /// The value that says so, and the numbers of its blocks.
+    value: String,
+    numbers: Vec<String>,
+    /// All of them are written as numbers.
+    read: bool,
+}
+
+/// Whether the block goes on with the frame that the blocks right above it began (`frameParts`).
+/// Any other block between them stops the control (Mazak SmoothG, H749PB0026E, p. 546 and 548). A
+/// block with the number 0, or with one that was there, begins another frame. Where a number is not
+/// read (`Q#1`), or the first block of a set is missing, nobody knows: then it counts as going on.
 fn continues_frame(run: &mut Run, block: &Block, entry: &Json, code: &str) -> bool {
+    let above = run.series.take();
     let Some(parts) = run.interp.entries.of(entry).frame_parts else {
         return false;
     };
-    let number_of = |address: &str| {
-        let mut words = block.tokens.iter().filter(|t| t.kind == Kind::Word);
-        let word = words.find(|t| upper(address_of(t)) == address)?;
-        whole_number(word)
-    };
-    let said = number_of(parts.word);
-    let said = said.filter(|said| parts.values.iter().any(|v| v.as_str() == Some(said)));
-    let Some(said) = said else {
-        run.frame_parts = None;
-        return false;
-    };
-    let number = number_of(parts.number).unwrap_or_else(|| "0".to_string());
-    if let Some((open, value, numbers)) = &mut run.frame_parts {
-        if open == code && *value == said && !numbers.contains(&number) {
-            numbers.push(number);
-            return true;
+    // The control leaves out a point and what stands behind it (p. 541, note 3).
+    let number_of = |address: &str| -> Result<Option<String>, ()> {
+        let of = |t: &&Token| match t.kind {
+            Kind::Comment => false,
+            Kind::Word => upper(address_of(t)) == address,
+            _ => upper(&t.text).starts_with(address),
+        };
+        let Some(word) = block.tokens.iter().find(of) else {
+            return Ok(None);
+        };
+        let text = value_text_of(word);
+        let whole = text.split_once('.').map_or(text, |(whole, _)| whole);
+        match word.kind == Kind::Word && all_digits(whole) {
+            true => Ok(Some(int_text(whole))),
+            false => Err(()),
         }
+    };
+    let (value, number) = (number_of(parts.word), number_of(parts.number));
+    let value = match value {
+        Ok(None) => return false,
+        Ok(Some(value)) if !parts.values.iter().any(|v| v.as_str() == Some(&value)) => return false,
+        Ok(Some(value)) => Ok(value),
+        Err(()) => Err(()),
+    };
+    let above = above.filter(|above| above.code == code);
+    let mut series = Series {
+        code: code.to_string(),
+        value: String::new(),
+        numbers: Vec::new(),
+        read: false,
+    };
+    let (Ok(value), Ok(number)) = (value, number) else {
+        run.series = Some(series);
+        return true;
+    };
+    let number = number.unwrap_or_else(|| "0".to_string());
+    let goes_on = match &above {
+        Some(above) if !above.read => true,
+        Some(above) if above.value == value => {
+            number != "0" && !above.numbers.contains(&number)
+        }
+        _ => number != "0" && number != "1",
+    };
+    match above.filter(|_| goes_on) {
+        Some(above) => series = above,
+        None => (series.value, series.read) = (value, true),
     }
-    run.frame_parts = Some((code.to_string(), said, vec![number]));
-    false
+    series.numbers.push(number);
+    run.series = Some(series);
+    goes_on
 }
 
 /// The work offset the block selects, for `offsetInUse`. A program that is called may select
@@ -5110,7 +5167,7 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<Condition> {
     let named = check_ways::code_and_line;
     let opened = |key: &str, code: &str, line: i64, says: fn(&Cause) -> String| {
         let cause = Cause::new(line, code);
-        let rests = (line > 0).then(|| Rests::on_open(key, &cause, says));
+        let rests = (line > 0).then(|| Rests::on_open(key, own, &cause, says));
         Some((true, Some(says(&cause)), rests))
     };
     let in_force = |cause: &Cause| match cause.line {

@@ -1607,9 +1607,10 @@ fn a_frame_opened_again_is_followed_along_the_ways() {
         ]
     };
     assert_eq!(conflicts(MAZAK, &program("G4 P1")), ["5 stateConflicts"]);
+    // Two sides can be written so, one of them for each value of `#1`.
     assert_eq!(
         conflicts(MAZAK, &program("IF [#1 EQ 1] GOTO 10")),
-        ["5 stateConflicts"]
+        NONE
     );
     assert_eq!(conflicts(MAZAK, &program("GOTO 10")), NONE);
     let another = [
@@ -1628,4 +1629,345 @@ fn a_frame_opened_again_is_followed_along_the_ways() {
         answer.contains("the frame of G68.3 (line 2) is open"),
         "{answer}"
     );
+}
+
+/// How a dialect writes a program whose sides are chosen, repeated and called.
+struct Words {
+    dialect: &'static str,
+    start: &'static str,
+    /// Two frames that the control refuses one inside the other, and what ends them.
+    planes: [&'static str; 2],
+    off: &'static str,
+    /// A condition and a jump to `N10`, a jump to `N20` and to `N30`, a loop back to `N5`.
+    when: &'static str,
+    to_20: &'static str,
+    to_30: &'static str,
+    again: &'static str,
+    call: &'static str,
+    back: &'static str,
+    end: &'static str,
+}
+
+const MAZAK_WORDS: Words = Words {
+    dialect: MAZAK,
+    start: "O0001",
+    planes: [PLANE, "G68.2 X0 Y0 Z0 I0 J60. K0"],
+    off: "G69",
+    when: "IF[#1EQ1]GOTO10",
+    to_20: "GOTO20",
+    to_30: "GOTO30",
+    again: "IF[#1LT6]GOTO5",
+    call: "M98 P0200",
+    back: "M99",
+    end: "M30",
+};
+
+const LATHE_WORDS: Words = Words {
+    dialect: "okuma-osp",
+    start: "O0150",
+    planes: ["G127 B30", "G127 B45"],
+    off: "G126",
+    when: "IF [V1 EQ 1] N10",
+    to_20: "GOTO N20",
+    to_30: "GOTO N30",
+    again: "IF [V1 LT 6] N5",
+    call: "CALL O0200",
+    back: "RTS",
+    end: "M02",
+};
+
+const COPY_WORDS: Words = Words {
+    dialect: OKUMA_MILL,
+    start: "O0150",
+    planes: ["COPY X10 Y10 P30 Q4", "COPY X20 Y20 P30 Q2"],
+    off: "COPYE X5",
+    when: "IF [VC1 EQ 1] N10",
+    again: "IF [VC1 LT 6] N5",
+    ..LATHE_WORDS
+};
+
+/// The shapes of a right program with several frames, each closed before the next one: `first` and
+/// `other` are frames the control refuses one inside the other.
+fn closed_on_every_way(w: &Words, first: &str, other: &str) -> Vec<(&'static str, Vec<String>)> {
+    let lines = |parts: &[&[&str]]| -> Vec<String> {
+        parts.concat().iter().map(|line| line.to_string()).collect()
+    };
+    let numbered = |number: &str, code: &str| format!("{number} {code}");
+    let (n10, n5) = (numbered("N10", other), numbered("N5", w.when));
+    // `N10` stands on the second frame: the choice of one of two.
+    let choice = [w.when, first, w.to_20, n10.as_str(), "N20 G0 X1"];
+    let looped = [n5.as_str(), first, w.to_20, n10.as_str(), "N20 G0 X1"];
+    vec![
+        (
+            "a closed one above, then a choice",
+            lines(&[&[w.start, first, "G0 X2", w.off], &choice, &[w.off, w.end]]),
+        ),
+        (
+            "a choice in a loop",
+            lines(&[&[w.start, "G0 X2"], &looped, &[w.off, w.again, w.end]]),
+        ),
+        (
+            "a choice in a called program",
+            lines(&[
+                &[w.start, w.call, "G0 X2", w.call, w.end, "O0200"],
+                &choice,
+                &[w.off, w.back],
+            ]),
+        ),
+        (
+            "the called program closes it",
+            lines(&[
+                &[w.start, first, w.call, other, w.call, w.end],
+                &["O0200", "G0 X1", w.off, w.back],
+            ]),
+        ),
+        (
+            "closed behind a jump back",
+            lines(&[
+                &[w.start, first, w.to_20, &n10, "G0 X1", w.off, w.to_30],
+                &[&numbered("N20", w.off)],
+                &[w.to_20.replace("20", "10").as_str()],
+                &[&numbered("N30", w.end)],
+            ]),
+        ),
+    ]
+}
+
+/// A frame that is closed on every way to the next one is not open there, wherever the closing code
+/// stands: Mazak `G69` (H749PB0026E, p. 561, 563), Okuma lathe `G126` (LG32-163-R10, p. 210), Okuma
+/// machining centre `COPYE` (MG33-018-R11, p. 64).
+#[test]
+fn a_frame_closed_on_every_way_is_not_the_first_of_two() {
+    for words in [MAZAK_WORDS, LATHE_WORDS, COPY_WORDS] {
+        let [first, other] = words.planes;
+        for (shape, program) in closed_on_every_way(&words, first, other) {
+            let program: Vec<&str> = program.iter().map(String::as_str).collect();
+            let found = conflicts(words.dialect, &program);
+            assert_eq!(found, NONE, "{} {shape}: {program:#?}", words.dialect);
+        }
+    }
+    // A main program that `M99` starts again.
+    let program = |off: &'static str| {
+        [
+            "O0001", "GOTO10", PLANE, "N10 G4 P1", PLANE, off, "M99",
+        ]
+    };
+    assert_eq!(conflicts(MAZAK, &program("G69")), NONE);
+    // No frame is the first of two for itself.
+    assert_eq!(conflicts(MAZAK, &program("G0 X1.")), NONE);
+}
+
+/// The same with two codes: a rotation, then a tilted plane.
+#[test]
+fn a_rotation_closed_on_every_way_is_not_open_under_a_tilted_plane() {
+    let turn = "G68 X0 Y0 R30.";
+    for dialect in [MAZAK, MILL, HAAS] {
+        let words = Words {
+            dialect,
+            ..MAZAK_WORDS
+        };
+        for (first, other) in [(turn, PLANE), (PLANE, turn)] {
+            for (shape, program) in closed_on_every_way(&words, first, other) {
+                let program: Vec<&str> = program.iter().map(String::as_str).collect();
+                let found = conflicts(dialect, &program);
+                assert_eq!(found, NONE, "{dialect} {shape}: {program:#?}");
+            }
+        }
+        // One way leaves it open: this is reported as before, with the code that is open.
+        for skip in ["IF[#1EQ1]GOTO10", "GOTO10"] {
+            let program = [
+                "O0001", turn, "G69", turn, skip, "G69", "N10 G0 X1.", PLANE, "G69", "M30",
+            ];
+            let found = conflicts(dialect, &program);
+            assert_eq!(found, ["8 stateConflicts"], "{dialect} {skip}");
+            let answer = report(dialect, &program, None).dump();
+            assert!(answer.contains("G68 (line 4)"), "{dialect} {answer}");
+        }
+    }
+}
+
+/// `G50.1 X0.` ends the mirror image of `X` alone, and `G7.1 C0` the cylinder of `C`.
+#[test]
+fn a_frame_with_axes_is_closed_axis_by_axis_on_the_way() {
+    let program = |opens: &'static str, first: &'static str, second: &'static str| {
+        [
+            "O0001",
+            opens,
+            "M98 P0200",
+            PLANE,
+            "G69",
+            "M30",
+            "O0200",
+            first,
+            "G0 X1.",
+            second,
+            "M99",
+        ]
+    };
+    let nothing = "G4 P1";
+    for dialect in [MAZAK, MILL] {
+        for (opens, first, second, left) in [
+            ("G51.1 X0.", "G50.1 X0.", nothing, false),
+            ("G51.1 X0. Y0.", "G50.1 X0.", "G50.1 Y0.", false),
+            ("G51.1 X0. Y0.", "G50.1 X0.", nothing, true),
+            ("G51.1 X0. Y0.", "G50.1", nothing, false),
+            ("G7.1 C20.", "G7.1 C0", nothing, false),
+            ("G7.1 C20.", nothing, nothing, true),
+            ("G51 X0 Y0 P2.", "G50", nothing, false),
+            ("G12.1", "G13.1", nothing, false),
+            ("G12.1", nothing, nothing, true),
+        ] {
+            let found = conflicts(dialect, &program(opens, first, second));
+            let expected = [String::from("4 stateConflicts")];
+            let expected = &expected[..usize::from(left)];
+            assert_eq!(found, expected, "{dialect} {opens} {first} {second}");
+        }
+    }
+}
+
+/// `code:` names a code of a modal group as well: `G94` ends `G95`, `G54` ends `G54.1` (Mazak).
+#[test]
+fn a_modal_code_is_ended_by_another_of_its_group_on_the_way() {
+    let program = |first: &'static str, second: &'static str, asks: &'static str| {
+        [
+            "O0001", first, "M98 P0200", asks, "M30", "O0200", second, "G0 X1.", "M99",
+        ]
+    };
+    for (first, second, asks) in [
+        ("G95", "G94", "G43.4 H1 Z50."),
+        ("G54.1 P1", "G54", "G52 X1."),
+    ] {
+        let found = conflicts(MAZAK, &program(first, second, asks));
+        assert_eq!(found, NONE, "{first} {second}");
+        let found = conflicts(MAZAK, &program(first, "G4 P1", asks));
+        assert_eq!(found, ["4 stateConflicts"], "{first}");
+    }
+}
+
+/// Whether a frame is opened twice is only said where every way to the second one leaves the first
+/// one open.
+#[test]
+fn a_frame_opened_twice_is_not_reported_in_doubt() {
+    let between = |lines: &[&'static str]| {
+        [&["O0001", PLANE, "G0 X1."], lines, &[PLANE, "G69", "M30"]].concat()
+    };
+    assert_eq!(
+        conflicts(MAZAK, &between(&["G0 X2."])),
+        ["5 stateConflicts"]
+    );
+    for lines in [
+        // A program of another file.
+        &["M98 P9001"][..],
+        &["G65 P9001 A1."],
+        // The end may run or not.
+        &["/G69"],
+        &["IF[#1EQ1]GOTO10", "G69", "N10 G4 P1"],
+        // A branch that is not read.
+        &["IF[#1EQ1]THEN", "G69", "ENDIF"],
+    ] {
+        assert_eq!(conflicts(MAZAK, &between(lines)), NONE, "{lines:?}");
+    }
+    // One of two sides, by the switch on the panel or by a variable.
+    for sides in [
+        &["/G68.2 X0 Y0 Z0 I0 J30. K0", PLANE][..],
+        &[
+            "IF[#1NE1]GOTO10",
+            PLANE,
+            "N10 G4 P1",
+            "IF[#1NE2]GOTO20",
+            PLANE,
+            "N20 G53.1",
+        ],
+    ] {
+        let program = [&["O0001"], sides, &["G69", "M30"]].concat();
+        assert_eq!(conflicts(MAZAK, &program), NONE, "{sides:?}");
+    }
+    // A skip mark elsewhere, or a called program that leaves the frame alone, is no doubt.
+    for lines in [&["/M8"][..], &["M98 P0200"]] {
+        let program = [&between(lines)[..], &["O0200", "G0 X5.", "M99"]].concat();
+        assert_eq!(
+            conflicts(MAZAK, &program),
+            ["5 stateConflicts"],
+            "{lines:?}"
+        );
+    }
+}
+
+/// The blocks of `G68.2 P2` and `P3` stand right behind each other, `Q0` or no `Q` begins a set of
+/// `P2` and may be left out (H749PB0026E, p. 546 and 548; H740PB6043G, p. 488), and a point behind
+/// `P` or `Q` is left out (p. 541, note 3).
+#[test]
+fn each_set_of_blocks_of_a_mazak_begins_a_plane_p546_p541() {
+    let points = [
+        "G68.2 P2 Q1 X0 Y0 Z0",
+        "G68.2 P2 Q2 X1. Y0 Z0",
+        "G68.2 P2 Q3 X0 Y1. Z-1.",
+    ];
+    let shift = "G68.2 P2 X5. Y5. Z0 R10.";
+    let shift_0 = "G68.2 P2 Q0 X5. Y5. Z0 R10.";
+    let shifted = [&[shift], &points[..]].concat();
+    let shifted_0 = [&[shift_0], &points[..]].concat();
+    let program = |body: &[&[&'static str]]| [&["O0001"], &body.concat()[..], &["M30"]].concat();
+    for second in [&shifted, &shifted_0] {
+        let closed = program(&[&points, &["G69"], second, &["G69"]]);
+        assert_eq!(conflicts(MAZAK, &closed), NONE);
+        let other = program(&[&points, &["M30", "O0002"], second, &["G69"]]);
+        assert_eq!(conflicts(MAZAK, &other), NONE);
+        // Without `G69` the first block of the second set is the one that is refused.
+        for between in [&["G53.1"][..], &["G0 X1."], &[]] {
+            let twice = program(&[&points, between, second]);
+            let at = format!("{} stateConflicts", 5 + between.len());
+            assert_eq!(conflicts(MAZAK, &twice), [at], "{between:?}");
+        }
+    }
+    let twice = program(&[&points, &points]);
+    assert_eq!(conflicts(MAZAK, &twice), ["5 stateConflicts"]);
+    // Written with a point, or with values gEdit does not read.
+    for set in [
+        [
+            "G68.2 P2. Q1. X0 Y0 Z0",
+            "G68.2 P2. Q2. X1. Y0 Z0",
+            "G68.2 P2. Q3. X0 Y1. Z-1.",
+        ],
+        [
+            "G68.2 P2 Q#1 X0 Y0 Z0",
+            "G68.2 P2 Q#2 X1. Y0 Z0",
+            "G68.2 P2 Q[1+2] X0 Y1. Z-1.",
+        ],
+        [
+            "G68.2 P#10 Q1 X0 Y0 Z0",
+            "G68.2 P#10 Q2 X1. Y0 Z0",
+            "G68.2 P#10 Q3 X0 Y1. Z-1.",
+        ],
+        [
+            "G68.2 P2 Q[1] X0 Y0 Z0",
+            "G68.2 P2 Q[#1+1] X1. Y0 Z0",
+            "G68.2 P2 Q[#1+2] X0 Y1. Z-1.",
+        ],
+    ] {
+        assert_eq!(conflicts(MAZAK, &program(&[&set])), NONE, "{set:?}");
+        let again = program(&[&set, &["G69"], &set]);
+        assert_eq!(conflicts(MAZAK, &again), NONE, "{set:?}");
+    }
+}
+
+/// `G68.3` may be written under a tool length offset, with an example (Fanuc 0i-F Plus, B-64694EN,
+/// p. 326). For `G68.2` the pages differ with the option (p. 331 and 363 against p. 358), so it is
+/// still reported, and so is `G68.3` under radius compensation (p. 364).
+#[test]
+fn a_fanuc_takes_g68_3_under_a_length_offset_p326() {
+    let from_tool = "G68.3 X0 Y0 Z0";
+    for (dialect, offset, off) in [
+        (MILL, "G43 H1 Z50.", "G69"),
+        (HAAS, "G43 H1 Z50.", "G69"),
+        (LATHE, "G43 H1 Z50.", "G69.1"),
+    ] {
+        let found = |before: &'static str, plane: &'static str| {
+            conflicts(dialect, &["O0001", before, plane, off, "M30"])
+        };
+        assert_eq!(found(offset, from_tool), NONE, "{dialect}");
+        assert_eq!(found(offset, PLANE), ["3 stateConflicts"], "{dialect}");
+        let turned = found("G41 D1 X1.", from_tool);
+        assert_eq!(turned, ["3 stateConflicts"], "{dialect}");
+    }
 }

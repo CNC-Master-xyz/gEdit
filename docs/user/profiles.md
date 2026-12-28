@@ -470,7 +470,10 @@ others, the label included, stay as they are; `sets` is merged by key, and a lis
 
 (This one is called `fanuc-lathe.json`, so it is an addition and says no `extends`.) Write
 `"replace": true` in an entry to replace the built-in entry whole instead; then it has to
-hold everything it needs, and a `label` is required. gEdit lists every change of **meaning**
+hold everything it needs, and a `label` is required. (An entry of yours that replaces `G68.2` of a
+Mazak whole needs its `frameParts` too; without it Check Program takes the blocks of `P2` and
+`P3` for several planes. And where a code of yours with `"sets": { "radiusComp": "on" }` has a
+`group` of its own, only a code of that group ends it, not `G40`.) gEdit lists every change of **meaning**
 (not of label or description) as a note on the Profiles page, for example *G76: your entry
 sets pitchFeed to false ("fanuc-lathe" has true); scale feed will scale its F like a feed*. An
 entry for a code the database does not have is a new code and needs its `label`. A set of

@@ -429,10 +429,10 @@
       "group": "frame",
       "axisWords": "data",
       "frame": "open",
-      "conflicts": ["radiusComp", "lengthComp", "cycle", "surfaceSpeed", "code:G68.1", "code:G68.2", "code:G68.4", "frame:mirror", "frame:scaling", "frame:polar", "frame:cylindrical"],
+      "conflicts": ["radiusComp", "cycle", "surfaceSpeed", "code:G68.1", "code:G68.2", "code:G68.4", "frame:mirror", "frame:scaling", "frame:polar", "frame:cylindrical"],
       "review": "pending",
       "label": "Tilted working plane from the tool direction",
-      "description": "Makes the coordinate system whose Z axis is the present direction of the tool the one the program is written in. X, Y and Z give its origin in absolute values (the present position when left out); R turns it about its Z axis. On the lathe G69.1 ends it (G69 ends the mirror image of the second turret).",
+      "description": "Makes the coordinate system whose Z axis is the present direction of the tool the one the program is written in. X, Y and Z give its origin in absolute values (the present position when left out); R turns it about its Z axis. A tool length offset may stay on. On the lathe G69.1 ends it (G69 ends the mirror image of the second turret).",
       "params": [
         { "address": "R", "label": "Turn about the new Z axis", "unit": "angle" }
       ]
