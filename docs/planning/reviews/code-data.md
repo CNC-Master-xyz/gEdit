@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-465 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+467 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -13,7 +13,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 
 | Dialect | File | Entries |
 |---|---|---|
-| Fanuc mill | `fanuc.json` | 50 |
+| Fanuc mill | `fanuc.json` | 52 |
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 25 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
 | Heidenhain Klartext | `heidenhain.json` | 75 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2526** |
+| **Total** | | **2528** |
 
 The 257 templates have their own page: [templates.md](templates.md).
 
@@ -329,6 +329,15 @@ Files `fanuc-lathe.json` and `fanuc-lathe-b.json`. The hover text and Edit Cycle
 | [ ] | `G71` to `G76` | Roughing, pecking, grooving and threading cycles | B-64694EN p.1607, p.1609; B-63604EN-01 p.751; B-63834GE-01 p.771; B-64610EN p.288-290 | Must be above 0: the depth `U` of `G71` and `W` of `G72`, the passes `R` of `G73` (at least 1), the pecks `Q` of `G74` and `P` of `G75`, the thread height `P` and first cut `Q` of `G76` (alarm 062, PS0062), and every feed (PS0011). May be 0: the step between the grooves when there is only one groove, and the smallest cut `Q` of `G76`. |
 | [ ] | `G90`, `G92`, `G94` (system A); `G77`, `G78`, `G79` | Single passes | B-64694EN p.1607; B-63604EN-01 p.77-78 | The feed or lead must be above 0. |
 | [ ] | `G83` to `G85`, `G87` to `G89`, `G83.5`, `G83.6`, `G87.5`, `G87.6` | Drilling, tapping and boring | B-64694EN p.1607; B-64694EN-1 p.96-100; B-64610EN p.281-282 | The feed must be above 0. `K0` only stores the cycle, or drills once where bit 4 of parameter 5105 is 1. A peck `Q` left out: one go. **Open question:** no page says what `Q0` does, so it is still taken. |
+
+### Fanuc: contour control, 2026-12-28 (2)
+
+File `fanuc.json`; the lathe files and Haas take these entries over. Mazak has its own `G5` and no `G5.1`, Brother has neither. Check Program now reports a word beside them that is not theirs (roadmap 5h-18).
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G5` | AI contour control, on and off | B-64694EN p.597-598; B-64484EN p.652-653; B-63534EN-02 p.491, p.494, p.497, p.536-537 | That it stands in a block of its own. Its words: `P10000` and `P0`, the level `R` from 1 to 10, `F` for the acceleration, `P10001` to `P10999` with `L` for a stored high-speed cycle. `G5` without `P`, and `P1` to `P0`, are the remote buffer. |
+| [ ] | `G5.1` | Contour control and smoothing modes | B-64694EN p.597-598; B-64484EN p.121-122, p.651; B-64604EN-2 p.33; B-63534EN-02 p.536-537; B-63324GE-03 p.710 | That it stands in a block of its own. Its words: `Q`, the level `R` from 1 to 10 (with `Q3` that of the smoothing), `F` with `Q1`, the axes with 0, and `P1` with `Q0` on the Series 15i. |
 
 ### Okuma: added on 2026-12-28 (17)
 

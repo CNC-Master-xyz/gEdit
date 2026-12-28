@@ -159,6 +159,7 @@ These were in the help and Edit Cycle:
 - **Okuma machining centre, the macros `G501` to `G580`** have code help too. The manual says only that a setting of the machine runs them once or after every move, so gEdit leaves the positions behind one alone, to the end of the program.
 
 - **Check Program, Fanuc `G8` and `G54.4`** (also on Haas, and `G54.4` on Mazak): the control wants them in a block of their own. The help said so, but Check Program was silent about a move or an `M8` beside them. It now reports it.
+- **Check Program, Fanuc `G5` and `G5.1`** (also on Haas): the control wants them in a block of their own, and a move or an `M8` beside them is now reported. The help explains their level `R`, the speed `F` beside them and the high-speed cycles `G5 P10001` to `P10999`.
 
 Wrong reports of the built-in commands, fixed:
 

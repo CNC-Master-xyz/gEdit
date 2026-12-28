@@ -262,19 +262,40 @@
       "review": "pending"
     },
     {
+      "alone": true,
       "code": "G5",
-      "description": "Switches the look-ahead contour control for fast, accurate machining of many short blocks on with P10000 and off again with P0. Write it in a block of its own.",
+      "description": "Switches the look-ahead contour control for fast, accurate machining of many short blocks on with P10000 and off again with P0. Write it in a block of its own. Older machines with the options for it use G5 for more: P10001 to P10999 run a stored high-speed cycle, and G5 alone, or P1 to P0, takes the moves from a computer.",
       "group": "nonmodal",
       "label": "AI contour control, on and off",
       "params": [
         {
           "address": "P",
-          "label": "Mode: 10000 on, 0 off",
-          "required": true
+          "label": "Mode: 10000 on, 0 off; 10001 to 10999 runs a stored high-speed cycle"
+        },
+        {
+          "address": "R",
+          "label": "Machining level from 1 to 10; may be left out",
+          "max": 10,
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "F",
+          "label": "Speed the acceleration is worked out for; it is also the feed from here on",
+          "unit": "feed"
+        },
+        {
+          "address": "L",
+          "label": "How often the stored high-speed cycle runs, 1 to 999",
+          "max": 999,
+          "min": 1,
+          "unit": "count"
         }
-      ]
+      ],
+      "review": "pending"
     },
     {
+      "alone": true,
       "axisWords": "data",
       "code": "G5.1",
       "description": "Q chooses a high-speed mode: 1 contour control with look-ahead, 2 smoothing interpolation, 3 nano smoothing, 0 ends the mode. Write it in a block of its own. Axis words in the block, such as X0 Y0 Z0, only name the axes the mode applies to; nothing moves.",
@@ -285,8 +306,37 @@
           "address": "Q",
           "label": "Mode: 1, 2 or 3 on, 0 off",
           "required": true
+        },
+        {
+          "address": "R",
+          "label": "Level: of the machining with Q1, of the smoothing with Q3; may be left out",
+          "max": 10,
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "F",
+          "label": "With Q1: speed the acceleration is worked out for; it is also the feed from here on",
+          "unit": "feed"
+        },
+        {
+          "address": "P",
+          "label": "Series 15i: P1 with Q0 ends the reading ahead of many blocks too"
+        },
+        {
+          "address": "A",
+          "label": "With Q3: A0 smooths this rotary axis too"
+        },
+        {
+          "address": "B",
+          "label": "With Q3: B0 smooths this rotary axis too"
+        },
+        {
+          "address": "C",
+          "label": "With Q3: C0 smooths this rotary axis too"
         }
-      ]
+      ],
+      "review": "pending"
     },
     {
       "code": "G5.4",

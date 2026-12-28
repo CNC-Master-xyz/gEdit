@@ -81,7 +81,7 @@ B-64484EN-2), 30i-A (B-63944GE-2), and the 16i/18i/21i manuals for cross-checks.
 Gaps, most useful first: templates for look-ahead on and off (`G5.1 Q1`), tool centre point
 control (`G43.4` … `G49`), a hole circle by polar command (`G16`), a macro call (`G65`) and a
 subprogram frame; code entries for `G27`, `G60`, `G37`, `G45`–`G48`; the peck form of `G74` (its
-`Q`), the level word `R` of `G5.1`.
+`Q`).
 
 ## Haas milling
 

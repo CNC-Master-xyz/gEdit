@@ -353,11 +353,11 @@ describe('a block of a code that stands alone takes no speed and no feed of a ca
   const speed = result('3183', 'rpm', 'speed');
   const feed = result('480.5', 'mm/min', 'feed-per-min', 1);
 
-  it('leaves G8 and G54.4 of the Fanuc controls and G54.4 of the Mazak as they are (5h-04)', () => {
+  it('leaves G5, G5.1, G8 and G54.4 of the Fanuc controls and G54.4 of the Mazak as they are (5h-04, 5h-18)', () => {
     const o = { asWord: true };
     for (const control of ['fanuc-gcode/is-b', 'fanuc-lathe/is-b', 'haas/', 'mazak/']) {
       const head = control === 'fanuc-lathe/is-b' ? 'G97 G98' : 'G97 G94';
-      for (const block of control === 'mazak/' ? ['G54.4 P1'] : ['G8 P1', 'G8 P1 R5', 'G54.4 P1']) {
+      for (const block of control === 'mazak/' ? ['G54.4 P1'] : ['G8 P1', 'G8 P1 R5', 'G54.4 P1', 'G5 P10000', 'G5.1 Q1 R5']) {
         for (const value of [speed, feed]) expect(inserted(control, `${head}\n${block} |`, value, o), `${control}: ${block}`).toBe('wrongBlock');
       }
       expect(inserted(control, `${head}\nM3 |`, speed, o), control).toBe('M3 S3183');
