@@ -6268,7 +6268,7 @@
           "id": "lead",
           "label": "Thread lead (mm)",
           "max": 999,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -6530,7 +6530,7 @@
           "id": "f",
           "label": "Feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -6625,7 +6625,7 @@
           "id": "f",
           "label": "Feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -6719,7 +6719,7 @@
           "id": "f",
           "label": "Feed (mm/rev)",
           "max": 99999,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -6913,7 +6913,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }

@@ -630,6 +630,21 @@ describe('P3b fix NC: the content', () => {
     expect(validateTemplateValues(mazak, { ...defaults(mazak), doc: '0' }).doc?.key).toBe('templates.value.belowMin');
   });
 
+  it('5h-16: the Mazak lathe templates take no lead or feed of 0', () => {
+    // The ranges of F begin at 0.0001 mm per revolution, a lead too (H740PB0031E p. 112, 116).
+    const fields: Record<string, string[]> = {
+      'rough-finish': ['f', 'ff'], 'face-rough-finish': ['f', 'ff'], 'pattern-finish': ['f', 'ff'], threading: ['lead'], 'threading-passes': ['lead'],
+      grooving: ['f'], 'face-grooving': ['f'], 'face-drill': ['f'], 'side-drill': ['f'], 'face-tapping': ['lead'], 'side-tapping': ['lead'],
+    };
+    for (const [id, ids] of Object.entries(fields)) {
+      const t = templateOf('mazak-t', id);
+      for (const field of ids) {
+        expect(validateTemplateValues(t, { ...defaults(t), [field]: '0' })[field]?.key, `${id} ${field}`).toBe('templates.value.belowMin');
+        expect(validateTemplateValues(t, { ...defaults(t), [field]: '0.0001' }), `${id} ${field}`).toEqual({});
+      }
+    }
+  });
+
   it('5h-05: a small inch feed passes, and 0 stays allowed where the control takes it', () => {
     const rough = templateOf('fanuc-lathe', 'rough-finish');
     expect(validateTemplateValues(rough, { ...defaults(rough), doc: '0.002', e: '0', f: '0.0005', ff: '0.0002' })).toEqual({});
