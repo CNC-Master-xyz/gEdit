@@ -487,6 +487,7 @@ export default {
     unitMm: 'Millimetres (mm)',
     unitInch: 'Inches',
 
+    viewLabel: 'Part of the page',
     motionTitle: 'Motion',
     rapidTitle: 'Rapid rate',
     rapid: 'Rapid rate {axis} ({unit})',

@@ -11,7 +11,8 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { t } from '$lib/i18n';
-  import { SLOW_RULE_MS, testChannelRules } from '$lib/core/channels/tester';
+  import { SLOW_RULE_MS, testChannelRulesGuarded, type TesterReport } from '$lib/core/channels/tester';
+  import { appGuardRunner } from '$lib/core/regexGuard/app';
   import { capRows, createDebouncedRun } from './testerRun';
   import type { ChannelParams } from '$lib/core/channels/types';
   import type { CompiledProfile } from '$lib/core/profiles/types';
@@ -32,12 +33,20 @@
   let fileName = $state('');
   let note = $state('');
 
-  // The user's patterns run on an idle timer, not on every keystroke, and never on a closed tester.
-  let ran = $state<ReturnType<typeof testChannelRules> | null>(null);
+  // The user's patterns run on an idle timer, not on every keystroke, and never on a closed tester;
+  // the background reader runs them first, so a pattern that runs away is stopped and named (5f-05).
+  let ran = $state<TesterReport | null>(null);
   const report = $derived(ran);
+  /** Counts what was asked for, so an answer that comes after the next change is dropped. */
+  let asked = 0;
   const runner = createDebouncedRun(
     (a: { text: string; fileName: string }) => {
-      ran = testChannelRules(a.text, a.fileName, cp, params);
+      const mine = ++asked;
+      const settings = $state.snapshot(params) as ChannelParams;
+      void (async () => {
+        const next = await testChannelRulesGuarded(await appGuardRunner(), a.text, a.fileName, cp, settings);
+        if (mine === asked) ran = next;
+      })();
     },
     (fn, ms) => {
       const handle = setTimeout(fn, ms);
@@ -47,6 +56,7 @@
   $effect(() => {
     void JSON.stringify(params); // every edit of the settings counts
     void cp;
+    asked++;
     if (!open || text === '') {
       runner.cancel();
       ran = null;
@@ -54,7 +64,10 @@
     }
     runner.request({ text, fileName });
   });
-  onDestroy(() => runner.cancel());
+  onDestroy(() => {
+    asked++;
+    runner.cancel();
+  });
   const markRows = $derived(report === null ? { shown: [], more: 0 } : capRows(report.marks));
   const nameOf = (id: string): string => params.list.find((c) => c.id === id)?.name ?? id;
 
@@ -102,7 +115,7 @@
     <div data-testid="channels-tester-report" data-layout={report.layout}>
       {#if report.abandoned}
         <p class="warn" data-testid="channels-tester-slow">{t('channels.problems.tooSlow')}</p>
-      {:else if report.layout === 'none'}
+      {:else if report.layout === 'none' && !report.stopped}
         <p class="help" data-testid="channels-tester-none">{t('machines.channels.tester.none')}</p>
       {/if}
 
@@ -172,7 +185,7 @@
         </table>
         {#if markRows.more > 0}<p class="help" data-testid="channels-tester-more">{t('machines.channels.tester.moreRows', { count: markRows.more })}</p>{/if}
         {#if report.dropped > 0}<p class="warn">{t('machines.channels.tester.dropped', { count: report.dropped })}</p>{/if}
-      {:else if !report.abandoned}
+      {:else if !report.abandoned && !report.stopped}
         <p class="help" data-testid="channels-tester-nomarks">{t('machines.channels.tester.noMarks')}</p>
       {/if}
 

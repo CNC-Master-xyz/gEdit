@@ -53,6 +53,10 @@ export default {
   // Why a search stopped early (the message of the report).
   stoppedUser: 'Stopped. The list shows what was found until then.',
   stoppedHits: 'Stopped after {count} hits. Make the query narrower, or the folder or the name pattern.',
+  /** 5f-09: the engine answered "no match" because it gave up on a line. */
+  gaveUp_one: 'The search gave up on line {line} of {file}: the regular expression needs too many steps there, so hits can be missing.',
+  gaveUp_other: 'The search gave up in {count} files, first on line {line} of {file}: the regular expression needs too many steps there, so hits can be missing.',
+  foundIncomplete: 'Find in Folder is not complete: the search gave up on a line.',
   stoppedSlow:
     'Stopped at {file}: the regular expression took too long on it. The hits before it are listed. Make the pattern simpler: avoid a repeat inside a repeat, such as (a+)+.',
   stoppedEntries: 'Stopped after looking at {count} entries. Narrow the folder or the name pattern.',
@@ -71,6 +75,9 @@ export default {
   skipUnreadable_other: '{count} files could not be read.',
   skipLinks_one: '1 link was not followed.',
   skipLinks_other: '{count} links were not followed.',
+  /** 5f-10: cloud files (OneDrive and similar) whose content is not on this computer. */
+  skipOnline_one: '1 file is kept online only and was not searched, because reading it would download it. Make it available offline, then search again.',
+  skipOnline_other: '{count} files are kept online only and were not searched, because reading them would download them. Make them available offline, then search again.',
   skipHidden_one: '1 hidden file or folder was skipped.',
   skipHidden_other: '{count} hidden files and folders were skipped.',
   skipTooDeep_one: '1 folder deeper than {levels} levels was skipped.',

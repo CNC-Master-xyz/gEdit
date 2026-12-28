@@ -8,6 +8,7 @@
 
 use std::path::PathBuf;
 
+use gedit_nc::backplot;
 use gedit_nc::commands;
 use gedit_nc::json::{Json, Obj};
 
@@ -71,7 +72,7 @@ impl Brother {
         self
     }
 
-    fn run(&self, command: &str, params: &str, program: &[&str]) -> Answer {
+    fn context(&self, params: &str, program: &[&str]) -> Json {
         let mut context = json(
             r#"{"contract": 2,
                 "document": {"path": null, "name": "input.nc", "profile": "brother",
@@ -89,7 +90,25 @@ impl Brother {
         context = with(&context, "params", json(params));
         context = with(&context, "profile", self.profile.clone());
         context = with(&context, "codes", Json::Arr(self.codes.clone()));
-        context = with(&context, "machine", self.machine.clone());
+        with(&context, "machine", self.machine.clone())
+    }
+
+    /// `line reason` of the blocks behind the second line the Backplot does not draw.
+    fn not_drawn(&self, program: &[&str]) -> Vec<String> {
+        let lines: Vec<String> = program.iter().map(|line| line.to_string()).collect();
+        let plot = backplot::compute(&self.context("{}", program), &lines).expect("a backplot");
+        let plot = Json::parse(&plot).expect("a JSON answer");
+        let rows = plot.get("notDrawn").items().iter();
+        rows.filter(|row| row.get("line").as_int() > Some(2))
+            .map(|row| {
+                let reason = row.get("reason").as_str().unwrap_or("");
+                format!("{} {}", row.get("line").dump(), reason)
+            })
+            .collect()
+    }
+
+    fn run(&self, command: &str, params: &str, program: &[&str]) -> Answer {
+        let context = self.context(params, program);
         let input: Vec<String> = program.iter().map(|line| line.to_string()).collect();
         let outcome = commands::run(command, &context, &input).expect("a command");
         assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
@@ -489,4 +508,288 @@ fn a_spindle_angle_is_not_scaled_with_the_axes() {
     let answer = brother.double(r#"["X", "R"]"#, &program);
     assert_eq!(answer.text(), ["G90 G17 G54", "M19 R90. X20."]);
     assert_eq!(answer.findings(), ["2 angle"]);
+}
+
+/// The third centre letter is the height of one turn (C p. 41 to 45), so `K2.` over a rise of
+/// 6 mm is a cone of three turns, not the half turn between its end points. Extents and
+/// Statistics and Time took it for that half turn; no command follows it now, as with `L`.
+#[test]
+fn a_cone_by_the_third_centre_letter_is_no_plain_arc() {
+    let brother = Brother::new();
+    let program = |arc: &'static str| ["G90 G17 G54", "G0 X0. Y0. Z0.", arc, "G1 X50."];
+    let time = r#"{"motionUnits": "mm", "rapidX": 30000, "rapidY": 30000, "rapidZ": 30000,
+                   "rapidKind": "straight", "toolChange": 4}"#;
+    for arc in [
+        "G2 X20. Y0. Z-6. I5. J0. K2. F100.",
+        "G2 X20. Y0. Z-6. I10. K#1 F100.",
+        "G2 X20. Y0. Z-6. I5. J0. L3 F100.",
+        "G18 G2 X20. Z0. Y6. I5. K0. J2. F100.",
+        "G19 G2 Y20. Z0. X6. J5. K0. I2. F100.",
+    ] {
+        let extents = brother.run("extents", "{}", &program(arc));
+        assert_eq!(extents.findings(), ["3 arc"], "{arc}");
+        let open: Vec<i64> = extents
+            .payload
+            .get("rows")
+            .items()
+            .iter()
+            .filter(|row| row.get("scope").as_str() == Some("program"))
+            .filter_map(|row| row.get("unresolved").as_int())
+            .collect();
+        assert_eq!(open.iter().sum::<i64>(), 2, "{arc}");
+        let estimate = brother.run("time_estimate", time, &program(arc));
+        assert!(
+            estimate
+                .findings()
+                .contains(&"3 position-unknown".to_string()),
+            "{arc}"
+        );
+        assert_eq!(brother.not_drawn(&program(arc)), ["3 arc"], "{arc}");
+    }
+    // No height, or a centre letter of the plane itself: the arc between the end points.
+    for arc in [
+        "G2 X20. Y0. Z-6. I10. J0. F100.",
+        "G2 X20. Y0. Z-6. I10. J0. K0. F100.",
+        "G18 G2 X20. Z0. I10. K1. F100.",
+    ] {
+        let extents = brother.run("extents", "{}", &program(arc));
+        assert!(extents.findings().is_empty(), "{arc}");
+        assert!(brother.not_drawn(&program(arc)).is_empty(), "{arc}");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5d-19: hole patterns under a stored cycle, and the axis words of `M98`
+// ---------------------------------------------------------------------------
+
+/// `axis min max unresolved` of the program's own rows of Extents.
+fn ranges(answer: &Answer) -> Vec<String> {
+    answer
+        .rows(&["scope", "axis", "min", "max", "unresolved"])
+        .iter()
+        .filter_map(|row| row.strip_prefix("program ").map(str::to_string))
+        .collect()
+}
+
+/// The lines of the segments and arcs the Backplot draws.
+fn drawn(brother: &Brother, program: &[&str]) -> Vec<i64> {
+    let lines: Vec<String> = program.iter().map(|line| line.to_string()).collect();
+    let plot = backplot::compute(&brother.context("{}", program), &lines).expect("a backplot");
+    let plot = Json::parse(&plot).expect("a JSON answer");
+    let lines = plot.get("seg").get("line").items().iter();
+    lines.filter_map(|line| line.as_int()).collect()
+}
+
+const TIME: &str = r#"{"motionUnits": "mm", "rapidX": 30000, "rapidY": 30000, "rapidZ": 30000,
+                      "rapidKind": "straight", "toolChange": 4}"#;
+
+/// The control works out the points of the block and drills the stored cycle at each (C p. 188 to
+/// 192). gEdit gave no position of the holes.
+#[test]
+fn a_hole_pattern_drills_the_stored_cycle_at_every_point() {
+    let brother = Brother::new();
+    let store = "G81 R2. Z-10. F1000 K0";
+    for (block, x, y) in [
+        // Six holes of the manual's example (C p. 192); the centre is no hole.
+        (
+            "G36 X100. Y0. I50. J0. K6 P6.",
+            "50 150",
+            "-43.3013 43.3013",
+        ),
+        // Three of twelve parts, counter-clockwise from 30 degrees.
+        ("G36 X100. Y0. I50. J30. K3 P12", "100 143.3013", "0 50"),
+        ("G37 X20. Y20. I20. J90. K3", "0 20", "0 60"),
+        ("G38 X20. Y20. I10. J-15. K3", "0 40", "-10 20"),
+        // One hole where the count is left out.
+        ("G38 X20. Y20. I10. J-15.", "0 20", "0 20"),
+        ("G39 X10. Y10. I20. J25. K4 P3 Q0.", "0 70", "0 60"),
+        // Turned by 90 degrees: X runs along Y, Y against X.
+        ("G39 X10. Y10. I20. J25. K4 P3 Q90.", "-40 10", "0 70"),
+    ] {
+        let program = ["G90 G17 G54 G98", "G0 X0. Y0. Z50.", store, block, "G80"];
+        let answer = brother.run("extents", "{}", &program);
+        let x = if block.contains("X100.") {
+            // The program itself starts at X0.
+            format!("0 {}", x.split(' ').nth(1).unwrap())
+        } else {
+            x.to_string()
+        };
+        assert_eq!(
+            ranges(&answer),
+            [
+                format!("X {x} 0"),
+                format!("Y {y} 0"),
+                "Z -10 50 0".to_string()
+            ],
+            "{block}: {}",
+            answer.payload.dump()
+        );
+        assert!(
+            answer.findings().is_empty(),
+            "{block}: {}",
+            answer.messages()
+        );
+    }
+}
+
+/// `X` and `Y` left out are the place the tool stands at (C p. 188).
+#[test]
+fn a_hole_pattern_without_a_datum_starts_where_the_tool_stands() {
+    let brother = Brother::new();
+    let program = [
+        "G90 G17 G54 G99",
+        "G0 X30. Y40. Z50.",
+        "G81 R2. Z-10. F1000 K0",
+        "N20 G37 I10. J0. K3 (ROW)",
+        "X100.",
+        "G80",
+    ];
+    let answer = brother.run("extents", "{}", &program);
+    assert_eq!(ranges(&answer), ["X 30 100 0", "Y 40 40 0", "Z -10 50 0"]);
+    // A row of holes leaves the tool at its last one: the next block is a plain move there.
+    assert!(brother.not_drawn(&program).is_empty());
+    let lines = drawn(&brother, &program);
+    // Three moves for each hole: to it (the first: down to R), the feed, the way out.
+    assert_eq!(lines.iter().filter(|line| **line == 4).count(), 9);
+    assert_eq!(lines.iter().filter(|line| **line == 5).count(), 3);
+}
+
+/// What the block does not say in numbers stays "not resolved", with its line.
+#[test]
+fn a_hole_pattern_that_cannot_be_worked_out_is_listed() {
+    let brother = Brother::new();
+    let store = "G81 R2. Z-10. F1000 K0";
+    for (head, block) in [
+        ("G90 G17 G54 G98", "G36 X100. Y0. I#1 J0. K6 P6."),
+        ("G90 G17 G54 G98", "G36 X100. Y0. I50. J0. K#2 P6."),
+        ("G90 G17 G54 G98", "G36 X100. Y0. I50. J0. P6."),
+        ("G90 G17 G54 G98", "G36 X100. Y0. I50. J0. K6"),
+        ("G90 G17 G54 G98", "G39 X0. Y0. I20. J25. K4 P3"),
+        ("G90 G17 G54 G98", "G39 X0. Y0. I1. J1. K999 P999 Q0."),
+        ("G90 G17 G54 G98", "G91 G37 X0. Y0. I20. J0. K4"),
+        ("G90 G17 G54 G98", "G37 X0. Y0. I20. J0. K4 M8"),
+    ] {
+        let program = [head, "G0 X0. Y0. Z50.", store, block, "G80"];
+        let answer = brother.run("extents", "{}", &program);
+        assert_eq!(answer.findings(), ["4 cycle"], "{block}");
+        assert_eq!(brother.not_drawn(&program), ["4 cycle"], "{block}");
+    }
+    // A pattern without a cycle: no manual page says what the block does then.
+    let program = [
+        "G90 G17 G54 G98",
+        "G0 X0. Y0. Z50.",
+        "G36 X100. Y0. I50. J0. K6 P6.",
+    ];
+    let answer = brother.run("extents", "{}", &program);
+    assert_eq!(answer.findings(), ["3 cycle"]);
+    assert_eq!(ranges(&answer)[2], "Z 50 50 1");
+}
+
+/// The order of the holes of a grid stands in a figure of the manual only (C p. 191): Extents
+/// counts the holes, the Backplot does not draw a path between them, and the tool stands nowhere
+/// known afterwards.
+#[test]
+fn the_position_after_a_grid_is_not_known() {
+    let brother = Brother::new();
+    let program = [
+        "G90 G17 G54 G98",
+        "G0 X0. Y0. Z50.",
+        "G81 R2. Z-10. F1000 K0",
+        "G39 X10. Y10. I20. J25. K4 P3 Q0.",
+        "G80",
+        "G91 X5.",
+    ];
+    let answer = brother.run("extents", "{}", &program);
+    assert_eq!(
+        answer.findings(),
+        ["6 incremental-start"],
+        "{}",
+        answer.messages()
+    );
+    assert_eq!(ranges(&answer)[0], "X 0 70 1");
+    assert_eq!(
+        brother.not_drawn(&program),
+        ["4 cycle", "6 incremental-start"]
+    );
+    assert!(!drawn(&brother, &program).contains(&4));
+    // After a row of holes the last one is the start.
+    let row = [&program[..3], &["G37 X10. Y10. I20. J0. K4"], &program[4..]].concat();
+    let answer = brother.run("extents", "{}", &row);
+    assert!(answer.findings().is_empty(), "{}", answer.messages());
+    assert_eq!(ranges(&answer)[0], "X 0 75 0");
+}
+
+/// Statistics and Time does not time a pattern: it lists the block.
+#[test]
+fn a_hole_pattern_is_listed_as_not_timed() {
+    let brother = Brother::new();
+    let program = [
+        "G90 G17 G54 G98",
+        "G0 X0. Y0. Z50.",
+        "G81 R2. Z-10. F1000 K0",
+        "G36 X0. Y0. I50. J0. K6 P6.",
+        "G80",
+    ];
+    let answer = brother.run("time_estimate", TIME, &program);
+    assert_eq!(answer.findings(), ["2 position-unknown", "4 cycle"]);
+}
+
+/// Expand Drilling Cycles still leaves the pattern as it is: the holes are for the reports.
+#[test]
+fn a_hole_pattern_is_not_written_out() {
+    let program = [
+        "G90 G17 G54 G98",
+        "G0 X0. Y0. Z50.",
+        "G81 R2. Z-10. F1000 K0",
+        "G37 X0. Y0. I20. J0. K4",
+        "G80",
+    ];
+    let answer = Brother::new().expand(&program);
+    assert_eq!(answer.text(), program);
+}
+
+/// `X`, `Y` and `Z` of an `M98` block carry out no motion (C p. 253, note 8). Extents counted
+/// them, and Statistics and Time took the next move from there.
+#[test]
+fn the_axis_words_of_a_call_move_nothing() {
+    let brother = Brother::new();
+    let program = [
+        "G90 G17 G54",
+        "G0 X0. Y0. Z50.",
+        "M98 P100 X99. Y88. Z-77.",
+        "G1 X10. F100.",
+        "M30",
+    ];
+    let answer = brother.run("extents", "{}", &program);
+    assert_eq!(ranges(&answer), ["X 0 10 0", "Y 0 0 0", "Z 50 50 0"]);
+    assert_eq!(answer.findings(), ["3 call"]);
+    // 10 mm from X0, not 89 mm from X99.
+    let answer = brother.run("time_estimate", TIME, &program);
+    let message = answer.payload.get("message").as_str().unwrap_or("");
+    assert!(message.contains("feed 0:06.0"), "{message}");
+    assert_eq!(
+        brother.not_drawn(&program),
+        ["3 called-program", "4 start-unknown"]
+    );
+    assert!(!drawn(&brother, &program).contains(&3));
+
+    // A program of the file is followed from where the caller stands, with or without the words.
+    let followed = |call: &str| {
+        let program = [
+            "G90 G17 G54",
+            "G0 X0. Y0. Z50.",
+            call,
+            "M30",
+            "O100",
+            "G91 X5.",
+            "M99",
+        ];
+        ranges(&brother.run("extents", "{}", &program))
+    };
+    assert_eq!(followed("M98 P100 X99."), followed("M98 P100"));
+
+    // Any other block moves as before, also one that names the call in a comment.
+    let program = ["G90 G17 G54", "G0 X0. Y0. Z50.", "X98. (M98)"];
+    let answer = brother.run("extents", "{}", &program);
+    assert_eq!(ranges(&answer)[0], "X 0 98 0");
 }

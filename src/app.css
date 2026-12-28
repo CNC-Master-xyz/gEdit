@@ -83,9 +83,9 @@
   --scrim: rgb(0 0 0 / 55%);
   --shadow-modal: 0 8px 24px rgb(0 0 0 / 60%);
 
-  /* Program-map roles (the M3 profile palettes replace these). */
-  --nc-tool: #dcb67a;
-  --nc-comment: #10b981;
+  /* The program map's code colours, `--nc-tool` and `--nc-comment`, are not written here:
+     they are the editor's (`core/grammar/roles.ts`), and `app/theme.ts` sets them on
+     `<html>` together with `data-theme`. */
 
   /* Scrollbars */
   --scrollbar-thumb: #353941;
@@ -157,10 +157,6 @@
 
   --scrim: rgb(26 28 29 / 35%);
   --shadow-modal: 0 8px 24px rgb(26 28 29 / 25%);
-
-  /* Program-map roles (the M3 profile palettes replace these). */
-  --nc-tool: #8a5300;
-  --nc-comment: #0e7a43;
 
   /* Scrollbars */
   --scrollbar-thumb: #cfc4c5;

@@ -598,7 +598,7 @@ On a program with channels, the status bar has a **Channel** item. It says:
 | **Channel: not set** | A program of a machine with one file per channel that no rule recognises. Click it to assign it |
 | **Channel rules are broken** | The channel settings of the machine have a mistake; see [Machines](machines.md#channels) |
 | **Channels: too slow to read** | gEdit could not read the program for channels in time (half a second), usually because the computer was busy. It tries once more a second later, and again after your next edit. Until then the program shows no channels, and Check Wait Codes says *not checked* |
-| **Channels: pattern stopped** | A pattern of the machine's channel rules (a section, wait or channel pattern you wrote as a regular expression) took longer than 2 seconds on this program and was stopped. The program shows no channels until you make the pattern simpler, for example without a repeat inside a repeat such as `(a+)+`; see [When a pattern is slow](regex.md#when-a-pattern-is-slow). The patterns are read in the background first, so the editor does not freeze meanwhile, and a program shows no channels until that first reading has finished |
+| **Channels: pattern stopped** | A pattern of the machine's channel rules (a section, wait or channel pattern you wrote as a regular expression) took longer than 2 seconds on this program and was stopped, or needed too many steps on a line (macOS and Linux). The program shows no channels until you make the pattern simpler, for example without a repeat inside a repeat such as `(a+)+`; see [When a pattern is slow](regex.md#when-a-pattern-is-slow). The patterns are read in the background first, so the editor does not freeze meanwhile, and a program shows no channels until that first reading has finished |
 
 Hover it for what was used to find the channel: the sections of the program, the file name,
 the marker or your assignment. **Click** it for a list: each channel (choosing one takes you
@@ -669,7 +669,9 @@ uses the rules of the program you started it from.
 If the check takes too long, it stops and the report says *The check took too long and was
 stopped; the findings below are incomplete.* If the program itself could not be read in time,
 nothing is checked and the report is titled *Wait codes, Lathe 2: not checked*, with the reason;
-run it again in a moment.
+run it again in a moment. The patterns of the channel rules are read in the background first; one
+that is [stopped there](regex.md#when-a-pattern-is-slow) leaves the program unchecked, and gEdit
+says which pattern it was.
 
 ### What it finds, and what to do about each
 
@@ -980,6 +982,8 @@ back into the program, each into the lines of its own channel. It asks nothing f
 
 gEdit **refuses the whole merge** and changes nothing, saying why, when:
 
+- **A pattern of the channel rules takes too long** on the program or on a channel document (see
+  [When a pattern is slow](regex.md#when-a-pattern-is-slow)).
 - **The program changed in the lines of a channel you are merging** since the split (or the
   last merge). Merge before you edit that channel in the program, or split again. Changes in
   the lines of another channel, or between the channels, do not matter.
@@ -1058,7 +1062,9 @@ A comparison limited to a channel shows only part of the program, so:
 For one program for each channel, the choice is the file of that channel; a document that
 is the file of another channel is refused (*… is the file of Path 2, not of Path 1*), and one
 whose channel is not known says to assign it first. Comparing a channel file with its saved
-version works, and the channel stays the document's own.
+version works, and the channel stays the document's own. A comparison of one channel with the
+saved file reads the saved version for channels in the background first; a pattern that is
+[stopped there](regex.md#when-a-pattern-is-slow) means no comparison, and gEdit says which.
 
 Both commands refuse in plain words a document with no channel sections, and a channel that
 has no lines in it.

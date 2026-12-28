@@ -65,6 +65,7 @@ import { dialogs } from '$lib/app/dialogs';
 import { files } from '$lib/app/fileOps';
 import { modals } from '$lib/app/modals';
 import { commands, notifyContextChanged } from '$lib/app/registry/commands';
+import { userKeys } from '$lib/app/keys/userKeys';
 import { scripts } from '$lib/app/scripts';
 import { status } from '$lib/app/status';
 import { packageOfRoot } from '$lib/core/packages/packages';
@@ -322,7 +323,10 @@ async function copyToUser(scriptId?: string): Promise<void> {
   // afterwards leaves them hunting for a folder they were never shown.
   await files.open([path]);
   await rescanQuietly();
-  status.show(t('scripts.copied', { script: label }));
+  // The copy takes the original's place, so a key the user set for the original moves to it. A
+  // save that fails says so itself, and that message is not replaced.
+  const kept = await userKeys.move(`${RUN_COMMAND_PREFIX}${wanted}`, `${RUN_COMMAND_PREFIX}user:${baseName(path)}`);
+  if (kept) status.show(t('scripts.copied', { script: label }));
 }
 
 /**

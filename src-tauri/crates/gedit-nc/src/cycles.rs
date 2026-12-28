@@ -176,6 +176,36 @@ const COUNT_ROLES: [&str; 3] = ["repeat", "chip-breaks", "spindle-direction"];
 /// The levels a role gives directly as an absolute coordinate on the tool axis.
 pub const LEVEL_WORD_ROLES: [&str; 5] = ["r-plane", "surface", "depth", "return", "first-peck"];
 
+/// The profiles whose control reads the peck depth `Q` of `G73` and `G83` without its sign.
+///
+/// Brother says so for both cycles (S500X1/S700X1 canned cycles, p. 7 and 14). Fanuc says that a
+/// negative `Q` of `G83` is ignored, not that its sign is, and nothing for `G73` (0i-F Plus
+/// B-64694EN-2, p. 42 and 51); Haas has no page. There a negative `Q` stays refused.
+const PECK_SIGN_IGNORED: [&str; 1] = ["brother"];
+
+/// The word that writes the machine's peck value into the program, and the profiles whose
+/// control has it.
+///
+/// Fanuc 0i-F Plus B-64694EN-2: in `G73` it is the retract after each peck in place of parameter
+/// 5114 (p. 40, 42), in `G83` the distance above the last bottom in place of 5115 (p. 40, 51).
+/// It belongs in a block that drills and stays for the cycle (p. 40). The older Fanuc controls,
+/// Haas and Brother have the machine setting only.
+const PECK_VALUE: &str = ",D";
+const PECK_VALUE_PROFILES: [&str; 1] = ["fanuc-gcode"];
+
+/// The cycle whose re-entry distance of 0 the control works out itself, the deepest hole all
+/// readings of the manuals agree on, and what they give there, in mm.
+///
+/// `CYCLE83` with `VARI=1` and `_DIS1=0`: 0.6 mm up to a drilling depth of 30 mm, deeper a part
+/// of the depth (Index 840D cycles 2004, p. 62). That book takes the depth reached so far, the
+/// ISO dialect books of the 840D sl the depth of the hole (turning 2012, p. 104), so above 30 mm
+/// the distance is not known. The books of the 840D sl say only that the cycle works it out.
+/// The millions digit of `_AMODE` can say that a 0 is a real 0 (840D sl NC programming, 2020,
+/// p. 1074); any `_AMODE` but 0 is refused before.
+const OWN_ADVANCE_CYCLE: &str = "CYCLE83";
+const OWN_ADVANCE_DEPTH: &str = "30";
+const OWN_ADVANCE: &str = "0.6";
+
 /// The working plane the expansion knows, and its axes.
 const PLANE: &str = "XY";
 const PLANE_AXES: [&str; 2] = ["X", "Y"];
@@ -776,6 +806,9 @@ struct Memory {
     step_key: Option<(usize, i64, usize, String)>,
     result: (Vec<Hole>, Vec<CycleRefusal>),
     words: OrdMap<Kept>,
+    /// The cycle code the [`PECK_VALUE`] in `words` was written for; empty where it counts for
+    /// no cycle any more, or was written in a way the manual does not describe.
+    peck_value_of: String,
     initial: Option<Decimal>,
     initial_token: Option<Token>,
     defining: Option<Data>,
@@ -874,6 +907,13 @@ fn memory_of<'t>(tracker: &'t PathTracker) -> Option<&'t Memory> {
 /// Read right after [`holes_of`] answered holes for that block.
 pub fn last_read<'t>(tracker: &'t PathTracker) -> Option<&'t CycleRead> {
     memory_of(tracker)?.last.as_ref()
+}
+
+/// The lines the drilling data in force was written on: one for each word (`Z`, `R`, `Q`, `P`,
+/// `,D`) the control holds, also those the cycle that runs now does not use.
+pub fn held_lines<'t>(tracker: &'t PathTracker) -> impl Iterator<Item = i64> + 't {
+    let memory = memory_of(tracker).into_iter();
+    memory.flat_map(|memory| memory.words.iter().map(|(_, kept)| kept.1))
 }
 
 /// The one database entry a plain `motion` move (`rapid`, `feed`) is written with, or `None`
@@ -1380,19 +1420,23 @@ fn data_alone(step: &Step, tracker: &PathTracker) -> Option<String> {
     if !is(sets_in(interp, entry).get("cycle"), "start") {
         return None;
     }
+    let pecks = entry.is_some_and(|entry| roles_of(Some(entry)).values_contains("peck"));
     let feed = upper_json(tracker.profile.get("addresses").get("feed"));
     let feed = if feed.is_empty() {
         "F".to_string()
     } else {
         feed
     };
-    let params: BTreeSet<String> = entry
+    let mut params: BTreeSet<String> = entry
         .map(params_of)
         .unwrap_or_default()
         .iter()
         .map(|p| address_of(p).to_uppercase())
         .filter(|address| *address != feed)
         .collect();
+    if pecks && one_of(tracker.profile.get("id"), &PECK_VALUE_PROFILES) {
+        params.insert(PECK_VALUE.to_string());
+    }
     for token in &step.tokens {
         let value_text = token.value_text.as_deref().unwrap_or("");
         let address = upper_opt(token.address.as_deref());
@@ -1691,6 +1735,8 @@ struct Block<'t, 'a> {
     call_point: OrdMap<usize>,
     /// How the levels of a cycle written as words are read.
     modes: LevelModes,
+    /// Why a re-entry distance the control works out itself is not known.
+    advance_unknown: Option<String>,
 }
 
 impl<'t, 'a> Block<'t, 'a> {
@@ -1731,6 +1777,7 @@ impl<'t, 'a> Block<'t, 'a> {
             call_shift: None,
             call_point: OrdMap::new(),
             modes: LevelModes::default(),
+            advance_unknown: None,
         }
     }
 
@@ -1797,6 +1844,11 @@ impl<'t, 'a> Block<'t, 'a> {
         self.tracker.profile
     }
 
+    /// The profile of the program is one of `ids`.
+    fn profile_is(&self, ids: &[&str]) -> bool {
+        one_of(self.profile().get("id"), ids)
+    }
+
     fn roles(&mut self, entry: &Json) -> OrdMap<&'static str> {
         roles(self.memory, &self.tracker.entries, entry)
     }
@@ -1835,6 +1887,10 @@ impl<'t, 'a> Block<'t, 'a> {
                 return Ok(Vec::new());
             }
         };
+        if self.memory.peck_value_of != running {
+            // "Modal during the cycle" does not say whether another cycle code takes it over.
+            self.memory.peck_value_of.clear();
+        }
         if self.interp().entries.of(entry).threads_truthy || self.interp().block_flags().pitch_feed
         {
             self.refuse("tapping", running);
@@ -2023,6 +2079,7 @@ impl<'t, 'a> Block<'t, 'a> {
         for (address, token) in written.iter() {
             let role = match roles.get(address) {
                 Some(role) => *role,
+                None if address == PECK_VALUE => "advance",
                 None => {
                     let text = text_of(token);
                     self.refuse(
@@ -2053,7 +2110,11 @@ impl<'t, 'a> Block<'t, 'a> {
         }
         self.words = words;
         self.schema = Some(schema);
-        let (retract, clearance) = needs_peck_values(Some(schema));
+        let (mut retract, mut clearance) = needs_peck_values(Some(schema));
+        if self.writes_peck_value() {
+            // The program writes the value itself (`,D`): the form's is not asked for.
+            (retract, clearance) = (false, false);
+        }
         if retract && self.pecks.retract.is_none() {
             self.refuse("peck-retract-missing", "");
         }
@@ -2142,6 +2203,7 @@ impl<'t, 'a> Block<'t, 'a> {
         if !self.found.is_empty() {
             return Ok(Vec::new());
         }
+        self.own_advance(&levels, &mut values);
         let mut holes = Vec::new();
         let mut z = Some(start_z);
         let mut here: OrdMap<Option<Decimal>> = OrdMap::new();
@@ -2323,20 +2385,28 @@ impl<'t, 'a> Block<'t, 'a> {
                 if covered.contains(&address) {
                     continue;
                 }
-                if address == ",D" && roles.values_contains("peck") {
-                    self.refuse(
-                        "param-unknown",
-                        format!(
-                            "{}, the peck clearance written in the cycle block, which gEdit does not read yet",
-                            text_of(token)
-                        ),
-                    );
+                if address == PECK_VALUE && roles.values_contains("peck") {
+                    if self.profile_is(&PECK_VALUE_PROFILES) {
+                        removed.insert(at);
+                        block.insert(&address, at);
+                    } else {
+                        self.refuse(
+                            "param-unknown",
+                            format!(
+                                "{}, the peck clearance written in the cycle block, which gEdit does not read yet",
+                                text_of(token)
+                            ),
+                        );
+                    }
                 } else {
                     self.refuse("param-unknown", text_of(token));
                 }
                 continue;
             }
             own.push(at);
+        }
+        if let Some(at) = block.get(PECK_VALUE).copied() {
+            self.check_peck_value(at, &block, &roles);
         }
         let distances = self.interp().distance() == "incremental";
         let mut data: OrdMap<Kept> = self.memory.words.clone();
@@ -2371,6 +2441,22 @@ impl<'t, 'a> Block<'t, 'a> {
                 }
             }
         }
+        if let Some((token, line, _)) = data.get(PECK_VALUE) {
+            if roles.values_contains("peck") {
+                if self.found.is_empty() && self.memory.peck_value_of.is_empty() {
+                    self.refuse(
+                        "param-unknown",
+                        format!(
+                            "{} (line {}), written for another cycle code; the manual does not say whether it still counts",
+                            text_of(token),
+                            line
+                        ),
+                    );
+                }
+                words.insert(PECK_VALUE, token.clone());
+                lines.insert(PECK_VALUE, *line);
+            }
+        }
         let [r_plane, depth] = levels;
         self.modes = LevelModes {
             r_plane: r_plane.as_ref().is_some_and(|kept| kept.2),
@@ -2392,6 +2478,42 @@ impl<'t, 'a> Block<'t, 'a> {
             }
         }
         (words, lines)
+    }
+
+    /// The cycle has its peck value from the program, not from the form.
+    fn writes_peck_value(&self) -> bool {
+        self.words
+            .get("advance")
+            .is_some_and(|token| upper_opt(token.address.as_deref()) == PECK_VALUE)
+    }
+
+    /// A [`PECK_VALUE`] in the cycle block, the token at `at`: above 0, and in a block that
+    /// drills. What any other one does no manual says.
+    fn check_peck_value(&mut self, at: usize, block: &OrdMap<usize>, roles: &OrdMap<&'static str>) {
+        let token = self.token(at);
+        let word = |wanted: &[&str]| {
+            block
+                .iter()
+                .find(|(address, _)| roles.get(address).is_some_and(|r| wanted.contains(r)))
+                .map(|(_, at)| self.token(*at))
+        };
+        let none = word(&["repeat"])
+            .and_then(decimal_of)
+            .is_some_and(|count| count.is_zero());
+        let why = if none || word(&["position", "r-plane", "depth"]).is_none() {
+            Some("in a block that drills no hole")
+        } else if decimal_of(token).is_some_and(|value| value <= zero()) {
+            Some("a peck clearance of 0 or less")
+        } else {
+            None
+        };
+        self.memory.peck_value_of = match why {
+            Some(_) => String::new(),
+            None => self.step.cycle.clone().unwrap_or_default(),
+        };
+        if let Some(why) = why {
+            self.refuse("param-unknown", format!("{}, {}", text_of(token), why));
+        }
     }
 
     /// `CYCL CALL POS X… Y… Z…`: returns the approach (`rapid`, the feed word, `""`).
@@ -2494,7 +2616,11 @@ impl<'t, 'a> Block<'t, 'a> {
                 let (text, _) = self.tracker.readings.get(literal, Some("length"), &units);
                 match text {
                     Some(text) => {
-                        values.insert(role, Decimal::parse(&text).expect("a reading is a number"))
+                        let mut value = Decimal::parse(&text).expect("a reading is a number");
+                        if role == "peck" && value < zero() && self.profile_is(&PECK_SIGN_IGNORED) {
+                            value = sub(&zero(), &value);
+                        }
+                        values.insert(role, value)
                     }
                     None => self.refuse("machine-dependent", text_of(token)),
                 }
@@ -2576,6 +2702,38 @@ impl<'t, 'a> Block<'t, 'a> {
             }
         }
         values
+    }
+
+    /// The re-entry distance of 0 the control works out itself ([`OWN_ADVANCE_CYCLE`]): the value
+    /// in its place, or why it is not known.
+    fn own_advance(&mut self, levels: &OrdMap<Decimal>, values: &mut OrdMap<Decimal>) {
+        let own = self.entry.map(code_text).as_deref() == Some(OWN_ADVANCE_CYCLE);
+        if !own || !values.get("advance").is_some_and(Decimal::is_zero) {
+            return;
+        }
+        let (Some(top), Some(depth)) = (levels.get("clearance"), levels.get("depth")) else {
+            return;
+        };
+        let deepest = Decimal::parse(OWN_ADVANCE_DEPTH).expect("a number");
+        let why = if self.units != "mm" {
+            "the manuals give it in mm only".to_string()
+        } else if sub(top, depth) > deepest {
+            format!(
+                "for a hole deeper than {} mm the manuals do not agree on it",
+                OWN_ADVANCE_DEPTH
+            )
+        } else {
+            let value = Decimal::parse(OWN_ADVANCE).expect("a number");
+            values.insert("advance", value);
+            self.words
+                .insert("advance", synthetic("_DIS1", OWN_ADVANCE, None));
+            return;
+        };
+        self.advance_unknown = Some(format!(
+            "with _DIS1=0 the control works out itself how far above the last bottom the feed \
+             starts again, and {}; write the distance into _DIS1",
+            why
+        ));
     }
 
     /// The modal state the cycle runs in (plan §6.3 rule 9).
@@ -2709,11 +2867,25 @@ impl<'t, 'a> Block<'t, 'a> {
         }
         if restores && !directed {
             // Fix batch 1 (Q2): a cycle that stops the spindle and starts it again without a
-            // direction of its own is written out under the clockwise spindle code only.
+            // direction of its own is written out under the clockwise spindle code only. The
+            // control starts it clockwise again, whatever way it turned before: Okuma OSP-P200M
+            // MG33-018-R11, p. 143, Brother S500X1/S700X1 canned cycles, p. 17, and by the
+            // standard setting Fanuc (parameter 5112 of B-63530EN, p. 354).
             let code = self.spindle_code();
             let digits = digits_of(code.as_deref());
             if let Some(code) = &code {
-                if digits.is_empty() || digits_value(&digits) != Decimal::from_int(3) {
+                let number = (!digits.is_empty()).then(|| digits_value(&digits));
+                if number == Some(Decimal::from_int(4)) {
+                    self.refuse(
+                        "variant-unknown",
+                        format!(
+                            "{} starts the spindle clockwise again; the program runs it \
+                             counter-clockwise with {}",
+                            code_text(entry),
+                            code
+                        ),
+                    );
+                } else if number != Some(Decimal::from_int(3)) {
                     self.refuse("variant-unknown", format!("{} in force", code));
                 }
             }
@@ -3233,6 +3405,11 @@ impl<'b, 't, 'a> HoleBuilder<'b, 't, 'a> {
     /// A step value: a role's value or one of the form's peck values (Q4-9).
     fn value_of(&self, item: &Json, what: &str) -> Result<Decimal, CycleError> {
         if item.as_obj().is_some_and(|obj| obj.contains_key("form")) {
+            if self.block.writes_peck_value() {
+                if let Some(written) = self.values.get("advance") {
+                    return Ok(written.clone());
+                }
+            }
             let retract = is(item.get("form"), "peckRetract");
             let found = if retract {
                 &self.block.pecks.retract
@@ -3266,6 +3443,17 @@ impl<'b, 't, 'a> HoleBuilder<'b, 't, 'a> {
             "rapid" => {
                 let level = self.level(item.get("to"));
                 if is(item.get("to"), "return") && z.as_ref().is_some_and(|z| level <= *z) {
+                    let by_code = is(self.schema.get("returnBy"), "code");
+                    let above_hole = self.levels.get("depth").is_some_and(|depth| level > *depth);
+                    if by_code && above_hole && z.as_ref() != Some(&level) {
+                        // `G85` feeds out to the R point and then returns to the initial level,
+                        // which lies below it. No page shows that way: Fanuc 0i-F Plus
+                        // B-64694EN-2, p. 40 and 59, has the initial level above.
+                        return Err(CycleError::new(
+                            "variant-unknown",
+                            "the R point is above the initial level the cycle returns to",
+                        ));
+                    }
                     return Ok(());
                 }
                 self.add(Self::tool_move("rapid", level).at(index), false);
@@ -3378,6 +3566,12 @@ impl<'b, 't, 'a> HoleBuilder<'b, 't, 'a> {
                     }
                     if retract > zero() {
                         let level = add(previous, &retract);
+                        if self.block.writes_peck_value() && level > start {
+                            return Err(CycleError::new(
+                                "value-missing",
+                                "a chip-break retract that reaches above the R point",
+                            ));
+                        }
                         if is(retract_at, "feed-out") {
                             let mut moved = Self::tool_move("feed", level).at(index);
                             moved.feed = self.feed_text("feed-out");
@@ -3398,7 +3592,9 @@ impl<'b, 't, 'a> HoleBuilder<'b, 't, 'a> {
                     if reentry <= zero() {
                         return Err(CycleError::new(
                             "value-missing",
-                            "a re-entry distance that is not above the last bottom",
+                            self.block.advance_unknown.clone().unwrap_or_else(|| {
+                                "a re-entry distance that is not above the last bottom".to_string()
+                            }),
                         ));
                     }
                     let level = add(previous, &reentry);

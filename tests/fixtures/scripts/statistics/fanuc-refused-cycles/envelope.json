@@ -22,7 +22,7 @@
     {
       "line": 9,
       "severity": "warning",
-      "message": "N70 G98 G86 X20. Y0. Z-5. R2. F150.: not estimated: the cycle is not timed (G86: this cycle runs in a way gEdit does not write out for this value (M4 in force)).",
+      "message": "N70 G98 G86 X20. Y0. Z-5. R2. F150.: not estimated: the cycle is not timed (G86: this cycle runs in a way gEdit does not write out for this value (G86 starts the spindle clockwise again; the program runs it counter-clockwise with M4)).",
       "reason": "cycle"
     },
     {

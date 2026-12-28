@@ -197,6 +197,9 @@ file, and it explains most surprises:
   profile is chosen only by what it says itself.
 - `null` switches off something the parent has, for example `"toolCall": { "ignore": null }`. What a
   profile cannot do without, such as the pattern of the tool change itself, cannot be switched off.
+  Only a file with `extends` writes `null` this way. A file without it has nothing to switch off,
+  and gEdit refuses the `null` there. (Inside a list a `null` is a value, such as the `end` of a
+  comment that runs to the end of the line.)
 
 You only write what differs, and a profile file is usually under twenty lines. The full set of
 members is whatever a built-in profile file contains; the built-ins are the reference, and

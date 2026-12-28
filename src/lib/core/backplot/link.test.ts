@@ -57,6 +57,18 @@ describe('highlightForLine', () => {
     expect(highlightForLine(data, 100)).toMatchObject({ pointLine: 6, exact: false });
   });
 
+  it('a block that writes the position the tool stands at has its point and no segment', () => {
+    // 2  G0 X0 Y0 / 3  G1 X0 Y0 / 4  X5
+    const stays = makeData([{ from: [0, 0, 0], to: [5, 0, 0], line: 4, fromLine: 2 }], {
+      points: [
+        { line: 2, at: [0, 0, 0] },
+        { line: 3, at: [0, 0, 0] },
+        { line: 4, at: [5, 0, 0] },
+      ],
+    });
+    expect(highlightForLine(stays, 3)).toEqual({ line: 3, pointLine: 3, points: [1], exact: true, starting: [], making: [] });
+  });
+
   it('a line before every point has no point', () => {
     expect(highlightForLine(data, 1)).toEqual({ line: 1, pointLine: null, points: [], exact: false, starting: [], making: [] });
   });
