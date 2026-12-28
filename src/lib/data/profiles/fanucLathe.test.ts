@@ -612,8 +612,8 @@ describe('what the lathe profile inherits and what it states', () => {
       expect(Object.keys(compiled(id).profile.machineParams ?? {}), id).toEqual(['variants']);
       expect(compiled(id).profile.machineParams?.variants?.map((v) => v.id), id).toEqual(['mCodes']);
     }
-    // Fagor declares no machine parameters at all, so it has no machine item (§8.8).
-    expect(compiled('fagor-8065').profile.machineParams).toBeUndefined();
+    // Fagor declares its channels and nothing that changes how a number is read (5d-49).
+    expect(Object.keys(compiled('fagor-8065').profile.machineParams ?? {})).toEqual(['channels']);
     // M12 (P12, the owner's decision of 2026-10-07, §8.9): channel presets are offered,
     // never applied, and every one is `verify`; `channelPresets.test.ts` pins which profile
     // declares which. The mill and Klartext declare none.

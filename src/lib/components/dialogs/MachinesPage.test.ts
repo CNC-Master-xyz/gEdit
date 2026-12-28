@@ -372,6 +372,7 @@ describe('Add', () => {
       'okuma-osp-mill',
       'sinumerik',
       'sinumerik-mill',
+      'fagor-8065',
     ]);
     const field = profileField(deps)[0];
     expect(field.id).toBe(FIELD_PROFILE);
