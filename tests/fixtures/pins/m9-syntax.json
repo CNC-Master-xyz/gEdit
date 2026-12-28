@@ -16,7 +16,8 @@
     "Phase 5, 5h-07 (Okuma lathe, the blank for the graphic): okuma-osp gains the keywords DEF WORK, DEF WORKF, PAINT, PAINTI, PAINTS, PAINTP, PAINTT and the short forms PS, PP and PT with the word that follows them (LG32-110-R5 p. 92-103): named pin change. The bare short forms stay names, because they can be local variables.",
     "Phase 5, 5h-06: okuma-osp gains the keywords COPY and COPYE, the repeated blocks (OSP-P300 special functions manual LG32-164-R30, p. 311-316); the machining centre has them already: named pin change.",
     "5c-19 (docs/planning/roadmap.md): the call rule of fanuc-gcode, and so of fanuc-lathe, finds the external call M198 P... and M198 <NAME> (Fanuc 30i-B B-64484EN, pages 1146 to 1148): named pin change.",
-    "5b-07 (docs/planning/roadmap.md): in freeText of heidenhain-klartext the name behind CYCL DEF 12.1 PGM, CALL PGM and SEL goes to the end of the block, so a blank in it no longer leaves words behind: named pin change."
+    "5b-07 (docs/planning/roadmap.md): in freeText of heidenhain-klartext the name behind CYCL DEF 12.1 PGM, CALL PGM and SEL goes to the end of the block, so a blank in it no longer leaves words behind: named pin change.",
+    "5h-41: heidenhain-klartext gains bracketNames, the names of the figures of PATTERN DEF (TNC 640 cycles manual 892905-18, p. 75-79): named pin change."
   ],
   "milestone": "M9",
   "pinned": {
@@ -586,6 +587,14 @@
           "VCONST",
           "VC",
           "HSC-MODE"
+        ],
+        "bracketNames": [
+          "POS",
+          "ROW",
+          "PAT",
+          "FRAME",
+          "CIRC",
+          "PITCHCIRC"
         ],
         "comments": [
           {

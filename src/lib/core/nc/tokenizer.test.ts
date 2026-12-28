@@ -1591,6 +1591,37 @@ describe('a word with its value behind a colon (`colonWords`)', () => {
   });
 });
 
+describe('the words between the brackets of a pattern (`bracketNames`)', () => {
+  // The same lines as `the_words_of_a_pattern_end_at_its_bracket` in lex.rs.
+  it.each([
+    ['4 PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 Y+3 Z+0)', 'PATTERN DEF|POS1|(|X+25|Y+33.5|)|POS2|(|X+15|Y+3|Z+0|)'],
+    ['4 PATTERN DEF POS1(X+25 IY+33,5)POS2( X+15 Y+3 Z+Q5)', 'PATTERN DEF|POS1|(|X+25|IY+33,5|)|POS2|(|X+15|Y+3|Z+Q5|)'],
+    ['4 PATTERN DEF PITCHCIRC1 (X+25 D80 NUM8 Z +0)', 'PATTERN DEF|PITCHCIRC1|(|X+25|D80|NUM8|Z|+|0|)'],
+    ['4 PATTERN DEF POS1 (X+25 Y+3A) L Y+1)', 'PATTERN DEF|POS1|(|X+25|Y+3A)|L|Y+1)'],
+    ['4 CALL PGM POS1(X+1).H', 'CALL PGM|POS1(X+1).H'],
+    ['4 Q1 = (Q2 + X5) * SIN(Q3)', 'Q1|=|(|Q2|+|X5)|*|SIN(Q3)'],
+    ['4 L X+1 (Y+2)', 'L|X+1|(|Y+2)'],
+    ['4 L X+1 ABC1(Y+2)', 'L|X+1|ABC1(Y+2)'],
+    ['4 POS1(X+10 Y+2 Z+0)', 'POS1(X+10|Y+2|Z+0)'],
+  ])('%s', (line, texts) => {
+    expect(textsOf(line, klartext).slice(1)).toEqual(texts.split('|'));
+  });
+
+  it('goes on over the lines of the block, and only there', () => {
+    const first = tokenizeLine('4 PATTERN DEF POS1 (X+25 ~', klartext);
+    const rest = (state?: LineState): string[] => code(tokenizeLine('  Y+33,5) POS2(X+1 ~', klartext, state).tokens).map((token) => token.text);
+    expect(rest(first.state)).toEqual(['Y+33,5', ')', 'POS2', '(', 'X+1', '~']);
+    expect(rest({ continuation: true })).toEqual(['Y+33,5)', 'POS2', '(', 'X+1', '~']);
+    expect(tokenizeLine('  Y+33,5) ~', klartext, first.state).state).toEqual({ continuation: true });
+    expect(tokenizeLine('4 PATTERN DEF POS1 (X+25', klartext).state).toEqual({ continuation: false });
+  });
+
+  it('is the profile data and nothing else', () => {
+    const bare = without(klartext, (syntax) => delete syntax.bracketNames);
+    expect(textsOf('4 PATTERN DEF POS1(X+25 Z+0)', bare).slice(2)).toEqual(['POS1(X+25', 'Z+0)']);
+  });
+});
+
 describe('a program named behind a call (`callTargets`)', () => {
   it('reads the name as one program marker', () => {
     expect(pairsOf('N100 CALL OABCD', okuma)).toEqual(['blockNumber:N100', 'keyword:CALL', 'programMarker:OABCD']);
