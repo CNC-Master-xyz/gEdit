@@ -354,7 +354,7 @@ describe('the fields (rule 3)', () => {
     const at = cycleFormAt(doc.input, view, doc.after);
     if (!at?.ok) throw new Error('no form');
     const q = at.form.fields.find((f) => f.id === 'Q');
-    expect(q).toMatchObject({ id: 'Q', type: 'number', label: 'Q — Peck depth', required: true, min: 0.0001, default: '4.' });
+    expect(q).toMatchObject({ id: 'Q', type: 'number', label: 'Q — Peck depth', required: true, min: 0.000001, default: '4.' });
     expect(at.form.fields.find((f) => f.id === 'K')).toMatchObject({ type: 'integer', default: '' });
   });
 

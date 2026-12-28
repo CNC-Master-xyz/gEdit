@@ -283,6 +283,8 @@ dialect are the Fanuc mill's. Written from the Mazak programming manuals (Fusion
 ([the syntax note](../syntax/syntax-mazak.md), section 10) and not tried on a control. The code file
 names no page per template. All are review pending.
 
+**Changed 2026-12-28 (5h-19):** the feed must be above 0 in every template (alarm 816, H749PB0026E p.128), but not the measuring feed of `measure-tool-length`: there 0 is 1 mm per minute (p.527).
+
 | Done | Template | What it inserts | Source | What to check |
 |---|---|---|---|---|
 | [ ] | `tool-change`: Tool change with next tool (M6) | Changes to the first tool and fetches the second one ahead for the next change; T0 as the second fetches none. A tool number has up to three digits here: with four or eight digits the control takes only one T in a block. Then starts the spindle at the start position and comes down with the tool length offset (G43 H). Where a parameter takes the lengths from the tool data, H is not needed: delete G43 and H from the last line. | syntax note §10 | The order of the words and the codes against your control; every number is a sample. |

@@ -6,11 +6,16 @@
 //     0.0001 mm (B-63604EN-01 p. 78). On the mill PS0045 for `G73` and `G83` with `Q0` (B-64694EN p. 1608).
 //   - Mazak series T: the ranges of F and E begin above 0 (H740PB0031E p. 112, 116), a tap without a
 //     pitch is an alarm (H740HA0030E p. 476).
-//   - Mazak mill: alarm 809 for `Q0` in `G73` and `G83`, an alarm for `Q0` in `G71.1` and `G72.1`
+//     `G32`, `G33` and `G34` of the mill: B-64604EN-2 p. 32-33, B-64694EN p. 1607.
+//   - Mazak mill: a feed below the smallest one is alarm 816 (H749PB0026E p. 128; the same table of feeds in
+//     H740PB0031E p. 111-112, for series M too), and the leads F and E of `G32` to `G34` begin above 0
+//     (H749PB0026E p. 132). The measuring feed of `G37` may be 0 (H749PB0026E p. 527). Alarm 809 for `Q0` in `G73` and `G83`, an alarm for `Q0` in `G71.1` and `G72.1`
 //     (H740PB6043G p. 233-235, 243; H749PB0026E p. 256-258, 266).
 //
 // The limit is compared with the value the machine reads, so `Q500` on an IS-B machine is 0.5 mm. It is
-// 0.0001 for that reason: the smallest step of an inch program. Only a count can begin at 1.
+// 0.000001 for that reason: the smallest lead of an inch program (B-63604EN-01 p. 78, 81). The step of a
+// length is 0.0001 inch on IS-B and 0.00001 inch on IS-C, so both pass. Only a count can begin at 1.
+// The fields of the templates begin at 0.0001: they are typed in millimetres, with a point.
 
 import { describe, expect, it } from 'vitest';
 import { paramsOfBlock } from '$lib/core/codes/blocks';
@@ -22,7 +27,7 @@ import { preset, viewOf } from '../../../../tests/unit/helpers/inspectView';
 
 const LATHES = ['fanuc-lathe', 'fanuc-lathe-b', 'mazak-t'] as const;
 type Lathe = (typeof LATHES)[number];
-const SMALLEST = 0.0001;
+const SMALLEST = 0.000001;
 
 const view = (dialect: Lathe): InspectView =>
   dialect === 'fanuc-lathe-b' ? viewOf('fanuc-lathe', { params: { variants: { gcodeSystem: 'B' } } }) : viewOf(dialect);
@@ -40,7 +45,7 @@ describe('no cycle of a lathe takes a feed or a lead of 0', () => {
   it.each<[Lathe, string]>([
     ['fanuc-lathe', 'G32 G71 G72 G73 G74 G75 G76 G77 G78 G79 G83 G83.5 G83.6 G84 G85 G87 G87.5 G87.6 G88 G89 G90 G92 G94'],
     ['fanuc-lathe-b', 'G33 G71 G72 G73 G74 G75 G76 G77 G78 G79 G83 G83.5 G83.6 G84 G85 G87 G87.5 G87.6 G88 G89'],
-    ['mazak-t', 'G32 G34 G71 G72 G73 G74 G75 G76 G83 G84 G84.2 G85 G87 G88 G88.2 G89 G90 G92 G94'],
+    ['mazak-t', 'G1.1 G6.1 G32 G34 G71 G72 G73 G74 G75 G76 G83 G84 G84.2 G85 G87 G88 G88.2 G89 G90 G92 G94'],
   ])('%s', (dialect, codes) => {
     for (const code of codes.split(' ')) {
       const params = lookupCode(view(dialect).db, code)?.params ?? [];
@@ -56,17 +61,22 @@ describe('the drilling cycles of the mills (5h-19)', () => {
     lookupCode(viewOf(control).db, code)?.params?.find((p) => p.address === address)?.min;
 
   it('Fanuc: no feed, no lead and no peck of 0', () => {
-    for (const code of 'G34 G73 G74 G76 G81 G82 G83 G84 G84.2 G84.3 G85 G86 G87 G88 G89'.split(' ')) expect(lowest('fanuc-gcode', code, 'F'), code).toBe(SMALLEST);
+    for (const code of 'G32 G33 G34 G73 G74 G76 G81 G82 G83 G84 G84.2 G84.3 G85 G86 G87 G88 G89'.split(' ')) expect(lowest('fanuc-gcode', code, 'F'), code).toBe(SMALLEST);
     for (const code of ['G73', 'G83']) expect(lowest('fanuc-gcode', code, 'Q'), code).toBe(SMALLEST);
     // A dwell, a repeat count and the peck of a tap may be 0; the way off the wall has no page.
     for (const [code, address] of [['G82', 'P'], ['G81', 'K'], ['G84', 'Q'], ['G76', 'Q'], ['G87', 'Q']] as const) expect(lowest('fanuc-gcode', code, address), `${code} ${address}`).toBe(0);
   });
 
-  it('Mazak: no peck and no radius of 0; the lead of G34 comes from Fanuc and begins at 0.0001 here too', () => {
-    // H749PB0026E p. 132: leads from 0.0001.
+  it('Mazak: no peck, no radius, no feed and no lead of 0; G32 and G34 come from Fanuc', () => {
     for (const code of ['G71.1', 'G72.1', 'G73', 'G83']) expect(lowest('mazak', code, 'Q'), code).toBe(SMALLEST);
-    expect(lowest('mazak', 'G34', 'F')).toBe(SMALLEST);
-    expect(lowest('mazak', 'G81', 'F')).toBe(0);
+    for (const code of 'G6.1 G32 G33 G34 G71.1 G72.1 G73 G74 G75 G76 G77 G78 G79 G81 G82 G82.2 G83 G84 G84.2 G84.3 G85 G86 G87 G88 G89'.split(' ')) {
+      expect(lowest('mazak', code, 'F'), code).toBe(SMALLEST);
+    }
+    expect(lowest('mazak', 'G33', 'E')).toBe(SMALLEST);
+    // The feed of the measuring move is 1 mm per minute when it is written as 0. The peck of a tap may be 0.
+    expect(lowest('mazak', 'G37', 'F')).toBe(0);
+    expect(lookupCode(viewOf('mazak').db, 'G37')?.params?.find((p) => p.address === 'F')?.label).toMatch(/0 runs at 1 mm per minute$/);
+    expect(lowest('mazak', 'G84', 'Q')).toBe(0);
   });
 
   it('Haas and Brother keep their own cycles as they were: no page says what a 0 does', () => {
@@ -140,10 +150,17 @@ describe('Edit Cycle refuses the 0 and takes what the machine takes', () => {
     }
   });
 
-  it('IS-B: one increment is the smallest peck, in millimetres and in inch', () => {
+  it.each(['is-b', 'is-c'])('%s: one increment is the smallest peck and the smallest lead, in millimetres and in inch', (id) => {
     for (const units of ['G21', 'G20']) {
-      expect(edited(on('is-b'), [units, 'G99', 'G74 R0.5', 'G74 Z-40. Q5000 F0.1'], { Q: '1' }), units).toBe('G74 Z-40. Q1 F0.1');
+      expect(edited(on(id), [units, 'G99', 'G74 R0.5', 'G74 Z-40. Q5000 F0.1'], { Q: '1' }), units).toBe('G74 Z-40. Q1 F0.1');
+      expect(edited(on(id), [units, 'G76 P020060 Q100 R0.1', 'G76 X18. Z-40. P1000 Q300 F15000'], { F: '1' }), units).toBe('G76 X18. Z-40. P1000 Q300 F1');
     }
+  });
+
+  it('Mazak mill: a feed of 0 is refused, a small one passes, as on the control', () => {
+    const mill = viewOf('mazak');
+    expect(edited(mill, ['G21 G94', 'G81 X1. Z-20. R2. F100.'], { F: '0.' })).toEqual({ F: MIN });
+    expect(edited(mill, ['G21 G94', 'G81 X1. Z-20. R2. F100.'], { F: '0.001' })).toBe('G81 X1. Z-20. R2. F0.001');
   });
 
   it.each(['is-b', 'is-c', 'calculator'])('mill, %s: a peck in least increments and with a point, in millimetres and in inch', (id) => {
@@ -162,8 +179,8 @@ describe('Edit Cycle refuses the 0 and takes what the machine takes', () => {
     }
   });
 
-  it('mill, IS-B: one increment is the smallest peck', () => {
-    const mill = viewOf('fanuc-gcode', { params: { numberInput: preset('fanuc-gcode', 'is-b') } });
+  it.each(['is-b', 'is-c'])('mill, %s: one increment is the smallest peck', (id) => {
+    const mill = viewOf('fanuc-gcode', { params: { numberInput: preset('fanuc-gcode', id) } });
     for (const units of ['G21', 'G20']) expect(edited(mill, [units, 'G83 X1. Z-20. R2. Q5000 F100'], { Q: '1' }), units).toBe('G83 X1. Z-20. R2. Q1 F100');
   });
 

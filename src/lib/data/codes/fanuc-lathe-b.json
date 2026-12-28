@@ -26,7 +26,7 @@
           "address": "F",
           "label": "Thread lead per revolution",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feedPerRev"
         }
       ]
@@ -65,7 +65,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed"
         }
       ]
@@ -97,7 +97,7 @@
           "address": "F",
           "label": "Thread lead per revolution",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feedPerRev"
         },
         {
@@ -135,7 +135,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed"
         }
       ]
@@ -244,7 +244,7 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed"
         },
         {
@@ -296,7 +296,7 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed"
         },
         {
@@ -348,7 +348,7 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed"
         },
         {
@@ -394,7 +394,7 @@
           "position": "none",
           "label": "Thread lead",
           "required": true,
-          "min": 0.0001
+          "min": 0.000001
         },
         {
           "address": "K",
@@ -438,7 +438,7 @@
           "position": "none",
           "label": "Boring feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed"
         },
         {
@@ -490,7 +490,7 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed"
         },
         {
@@ -542,7 +542,7 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed"
         },
         {
@@ -594,7 +594,7 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed"
         },
         {
@@ -640,7 +640,7 @@
           "position": "none",
           "label": "Thread lead",
           "required": true,
-          "min": 0.0001
+          "min": 0.000001
         },
         {
           "address": "K",
@@ -684,7 +684,7 @@
           "position": "none",
           "label": "Boring feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed"
         },
         {

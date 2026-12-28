@@ -673,6 +673,25 @@ describe('P3b fix NC: the content', () => {
     }
   });
 
+  it('5h-19: the Mazak drilling templates take no feed of 0', () => {
+    // Alarm 816 (H749PB0026E p. 128). The measuring feed of G37 may be 0 (p. 527).
+    const ids = ['drill', 'drill-dwell', 'peck-drill', 'chip-break-drill', 'boring', 'fine-boring', 'boring-spindle-stop', 'boring-dwell', 'hole-chamfer', 'back-spot-face', 'hole-circle', 'hole-line', 'hole-arc', 'hole-grid', 'helix-turns'];
+    for (const id of ids) {
+      const t = templateOf('mazak', id);
+      expect(validateTemplateValues(t, { ...defaults(t), f: '0' }).f?.key, id).toBe('templates.value.belowMin');
+      expect(validateTemplateValues(t, { ...defaults(t), f: '0.002' }).f, id).toBeUndefined();
+    }
+    const measure = templateOf('mazak', 'measure-tool-length');
+    expect(validateTemplateValues(measure, { ...defaults(measure), f: '0' }).f).toBeUndefined();
+  });
+
+  it('5h-18: G5 and G5.1 say that an F beside them needs feed per minute', () => {
+    // Alarm PS5111 (B-63534EN-02 p. 537).
+    for (const code of ['G5', 'G5.1']) {
+      expect(DBS.fanuc.codes.find((e) => e.code === code)?.description, code).toMatch(/under feed per minute \(G94; G98 on a lathe with G-code system A\)/);
+    }
+  });
+
   it('control help R17: every rigid tapping template says that G80 clears the speed', () => {
     for (const db of ['fanuc', 'fanuc-lathe', 'fanuc-lathe-b']) {
       const tapping = ownTemplates(db).filter((t) => t.body.includes('M29'));

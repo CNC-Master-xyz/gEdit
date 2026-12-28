@@ -181,7 +181,7 @@
       "review": "pending",
       "alone": true,
       "label": "AI contour control, on and off",
-      "description": "Switches the look-ahead contour control for fast, accurate machining of many short blocks on with P10000 and off again with P0. Write it in a block of its own. Older machines with the options for it use G5 for more: P10001 to P10999 run a stored high-speed cycle, and G5 alone, or P1 to P0, takes the moves from a computer.",
+      "description": "Switches the look-ahead contour control for fast, accurate machining of many short blocks on with P10000 and off again with P0. Write it in a block of its own. An F beside it has to stand under feed per minute (G94; G98 on a lathe with G-code system A), or the control stops with an alarm. Older machines with the options for it use G5 for more: P10001 to P10999 run a stored high-speed cycle, and G5 alone, or P1 to P0, takes the moves from a computer.",
       "params": [
         { "address": "P", "label": "Mode: 10000 on, 0 off; 10001 to 10999 runs a stored high-speed cycle" },
         { "address": "R", "label": "Machining level from 1 to 10; may be left out", "min": 1, "max": 10, "unit": "count" },
@@ -196,7 +196,7 @@
       "review": "pending",
       "alone": true,
       "label": "Contour control and smoothing modes",
-      "description": "Q chooses a high-speed mode: 1 contour control with look-ahead, 2 smoothing interpolation, 3 nano smoothing, 0 ends the mode. Write it in a block of its own. Axis words in the block, such as X0 Y0 Z0, only name the axes the mode applies to; nothing moves.",
+      "description": "Q chooses a high-speed mode: 1 contour control with look-ahead, 2 smoothing interpolation, 3 nano smoothing, 0 ends the mode. Write it in a block of its own. An F beside Q1 has to stand under feed per minute (G94; G98 on a lathe with G-code system A), or the control stops with an alarm. Axis words in the block, such as X0 Y0 Z0, only name the axes the mode applies to; nothing moves.",
       "params": [
         { "address": "Q", "label": "Mode: 1, 2 or 3 on, 0 off", "required": true },
         { "address": "R", "label": "Level: of the machining with Q1, of the smoothing with Q3; may be left out", "min": 1, "max": 10, "unit": "count" },
@@ -690,10 +690,11 @@
       "modal": true,
       "pitchFeed": true,
       "sets": { "motion": "feed" },
+      "review": "pending",
       "label": "Thread cutting pass",
       "description": "One straight threading pass on a lathe in G-code system A. F carries the thread lead per revolution, not a feed rate, so scaling the feed would change the thread.",
       "params": [
-        { "address": "F", "label": "Thread lead per revolution", "unit": "feedPerRev" }
+        { "address": "F", "label": "Thread lead per revolution", "min": 0.000001, "unit": "feedPerRev" }
       ]
     },
     {
@@ -702,10 +703,11 @@
       "modal": true,
       "pitchFeed": true,
       "sets": { "motion": "feed" },
+      "review": "pending",
       "label": "Thread cutting pass",
       "description": "One straight threading pass; this is how G-code systems B and C spell G32. F carries the thread lead per revolution, not a feed rate.",
       "params": [
-        { "address": "F", "label": "Thread lead per revolution", "unit": "feedPerRev" }
+        { "address": "F", "label": "Thread lead per revolution", "min": 0.000001, "unit": "feedPerRev" }
       ]
     },
     {
@@ -722,7 +724,7 @@
           "address": "F",
           "label": "Lead at the start point",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feedPerRev"
         },
         {
@@ -1340,7 +1342,7 @@
           "address": "Q",
           "label": "Peck depth",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "length",
           "position": "none",
           "expandRole": "peck"
@@ -1349,7 +1351,7 @@
           "address": "F",
           "label": "Drilling feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1409,7 +1411,7 @@
           "address": "F",
           "label": "Feed from the thread pitch",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none"
         },
@@ -1471,7 +1473,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none"
         },
@@ -1537,7 +1539,7 @@
           "address": "F",
           "label": "Drilling feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1607,7 +1609,7 @@
           "address": "F",
           "label": "Drilling feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1670,7 +1672,7 @@
           "address": "Q",
           "label": "Peck depth",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "length",
           "position": "none",
           "expandRole": "peck"
@@ -1679,7 +1681,7 @@
           "address": "F",
           "label": "Drilling feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1739,7 +1741,7 @@
           "address": "F",
           "label": "Feed from the thread pitch",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none"
         },
@@ -1783,7 +1785,7 @@
         { "address": "Y", "label": "Hole position Y" },
         { "address": "Z", "label": "Hole bottom", "required": true },
         { "address": "R", "label": "R point: where the feed starts (G99 returns here)", "required": true, "position": "tool-axis" },
-        { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0.0001, "unit": "feed", "position": "none" },
+        { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0.000001, "unit": "feed", "position": "none" },
         { "address": "P", "label": "Dwell at the bottom (least time increments: 1 ms on IS-B)", "min": 0, "unit": "count", "position": "none" },
         { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none", "expandRole": "repeat" }
       ]
@@ -1804,7 +1806,7 @@
         { "address": "Y", "label": "Hole position Y" },
         { "address": "Z", "label": "Hole bottom", "required": true },
         { "address": "R", "label": "R point: where the feed starts (G99 returns here)", "required": true, "position": "tool-axis" },
-        { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0.0001, "unit": "feed", "position": "none" },
+        { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0.000001, "unit": "feed", "position": "none" },
         { "address": "P", "label": "Dwell at the bottom (least time increments: 1 ms on IS-B)", "min": 0, "unit": "count", "position": "none" },
         { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none", "expandRole": "repeat" }
       ]
@@ -1846,7 +1848,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1909,7 +1911,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"
@@ -1976,7 +1978,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none"
         },
@@ -2037,7 +2039,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none"
         },
@@ -2096,7 +2098,7 @@
           "address": "F",
           "label": "Boring feed",
           "required": true,
-          "min": 0.0001,
+          "min": 0.000001,
           "unit": "feed",
           "position": "none",
           "expandRole": "feed"

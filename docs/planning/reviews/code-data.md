@@ -321,7 +321,7 @@ File `okuma.json`. The hover text and Edit Cycle took 0 for words the control re
 
 ### Fanuc lathe: limits of the cycle words, 2026-12-28 (2)
 
-Files `fanuc-lathe.json` and `fanuc-lathe-b.json`. The hover text and Edit Cycle took 0 for words the control refuses at 0 (roadmap 5h-16). These now start at 0.0001. The limit is compared with the value as the machine reads it, so `Q500` in steps of 0.001 mm is 0.5, and one step of an inch program (0.0001) passes. `G32` of system A and `G33` of system B are marked for review with this change; the other codes have rows of their own on this page, and the row here says what changed.
+Files `fanuc-lathe.json` and `fanuc-lathe-b.json`. The hover text and Edit Cycle took 0 for words the control refuses at 0 (roadmap 5h-16). These now start at 0.000001, the smallest inch lead (B-63604EN-01 p.78, p.81). The limit is compared with the value as the machine reads it, so `Q500` in steps of 0.001 mm is 0.5, and one step of an inch program (0.0001, on IS-C 0.00001) passes. `G32` of system A and `G33` of system B are marked for review with this change; the other codes have rows of their own on this page, and the row here says what changed.
 
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
@@ -339,15 +339,17 @@ File `fanuc.json`; the lathe files and Haas take these entries over. Mazak has i
 | [ ] | `G5` | AI contour control, on and off | B-64694EN p.597-598; B-64484EN p.652-653; B-63534EN-02 p.491, p.494, p.497, p.536-537 | That it stands in a block of its own. Its words: `P10000` and `P0`, the level `R` from 1 to 10, `F` for the acceleration, `P10001` to `P10999` with `L` for a stored high-speed cycle. `G5` without `P`, and `P1` to `P0`, are the remote buffer. |
 | [ ] | `G5.1` | Contour control and smoothing modes | B-64694EN p.597-598; B-64484EN p.121-122, p.651; B-64604EN-2 p.33; B-63534EN-02 p.536-537; B-63324GE-03 p.710 | That it stands in a block of its own. Its words: `Q`, the level `R` from 1 to 10 (with `Q3` that of the smoothing), `F` with `Q1`, the axes with 0, and `P1` with `Q0` on the Series 15i. |
 
-### Fanuc and Mazak mills: limits of the cycle words, 2026-12-28 (8)
+### Fanuc and Mazak mills: limits of the cycle words, 2026-12-28 (10)
 
-Files `fanuc.json` and `mazak.json`. As on the lathe above, the hover text and Edit Cycle took 0 for words the control refuses at 0 (roadmap 5h-19); these now start at 0.0001 of the value the machine reads. `G34`, `G74`, `G76`, `G84`, `G84.2`, `G84.3`, `G87` and `G88` are marked for review with this change; the other codes have rows of their own on this page.
+Files `fanuc.json` and `mazak.json`. As on the lathe above, the hover text and Edit Cycle took 0 for words the control refuses at 0 (roadmap 5h-19); these now start at 0.000001 of the value the machine reads. `G32`, `G33`, `G34`, `G74`, `G76`, `G84`, `G84.2`, `G84.3`, `G87` and `G88` are marked for review with this change; the other codes have rows of their own on this page.
 
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
 | [ ] | `G34` | Thread cutting with a variable lead | B-64694EN p.108; B-63604EN-01 p.77-78, p.81; Mazak H749PB0026E p.114, p.132 | The lead `F` must be above 0; the leads begin at 0.0001 mm. The Fanuc lathes, Haas and Mazak milling take the entry over. |
+| [ ] | `G32`, `G33` (mill) | Threading pass | B-64604EN-2 p.32-33; B-64694EN p.1607; Mazak H749PB0026E p.132 | The lead `F` must be above 0; the table begins at 0.01 mm and 0.0001 inch. On Mazak `G33` has a row of its own, and `E` must be above 0 too. The Fanuc lathes and Haas take the entries over where they have none of their own. |
 | [ ] | `G73`, `G74`, `G76`, `G81` to `G89`, `G84.2`, `G84.3` | Drilling, tapping and boring | B-64694EN p.1607, p.1608 | The feed must be above 0 (PS0011), and the peck `Q` of `G73` and `G83` (PS0045). A dwell, a repeat count and the peck of a tap may be 0. **Open question:** no page says what `Q0` does in `G76` and `G87`, so it is still taken. |
-| [ ] | `G71.1`, `G72.1`, `G73`, `G83` (Mazak) | Chamfer milling and peck drilling | H740PB6043G p.233-235, p.243; H749PB0026E p.256-258, p.266 | `Q` must be above 0 (alarms 809 and 861). No page was found for a feed of 0, so it is as before. |
+| [ ] | `G71.1`, `G72.1`, `G73`, `G83` (Mazak) | Chamfer milling and peck drilling | H740PB6043G p.233-235, p.243; H749PB0026E p.256-258, p.266 | `Q` must be above 0 (alarms 809 and 861). |
+| [ ] | `G6.1`, `G71.1` to `G89` (Mazak) | Every feed `F` | H749PB0026E p.128, p.132, p.527; H740PB0031E p.111-112, p.323, p.327 | The feed must be above 0: below the smallest feed the control gives alarm 816. The second feed `E` of `G79` and `G85` may be 0 (the first feed then holds), and the measuring feed of `G37` too (0 is 1 mm per minute). On series T `G1.1` and `G6.1` changed with it. |
 
 ### Okuma: added on 2026-12-28 (17)
 
