@@ -1845,7 +1845,7 @@
         },
         {
           "address": "R",
-          "label": "Way out: 0 or left out at rapid with the spindle stopped, 1 at feed with the spindle turning",
+          "label": "Way out: 0 or left out at rapid with the spindle stopped, 1 at F with the spindle turning",
           "unit": "count"
         }
       ]
