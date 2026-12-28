@@ -969,6 +969,10 @@ findings under the table say which and why, once per kind:
 - A **move that may end somewhere else than at its words**: tool measuring (Fanuc `G37`, on the
   lathe also `G36`), `G45` to `G48`, `G60`, `G27` and the stroke of `G81.1`.
 
+A Klartext `PATTERN DEF` moves nothing, so its points are in no range. A call on the pattern
+(`CYCL CALL PAT`) is listed as not resolved, and behind it the position is not known until the
+program writes it.
+
 Klartext polar moves are worked out from the pole `CC`; with no pole, or no radius or angle
 to start from, they are not resolved. Blocks whose words are values and not positions
 (`G92`, `G52`, the `X` of a dwell, `CYCL DEF 7`, `BLK FORM`) are left out of the ranges and
@@ -1573,9 +1577,10 @@ per refused block, with the block as written and the reason in plain words.
   `CYCLE800`. The definition is refused together with its call. A selection that holds the
   definition and a `PATTERN DEF` with a surface `Z`, but not the call, does the same: the
   control adds the two surfaces, so the pattern moves and the cycle stays.
-- **A Klartext pattern with a word gEdit cannot read**: a number right at the bracket
-  (`POS1 (X+25 Y+33.5)`), when it is a chosen word. The whole pattern stays as written, so that
-  its holes keep together. Write a blank on both sides of each bracket, and run it again.
+- **A Klartext pattern with a word gEdit cannot read**, when it is a chosen word: a blank between
+  letter and number (`Y +33.5`) or a value in brackets (`Y+(Q1+3)`). The whole pattern stays as
+  written, so that its holes keep together. Write the number right behind the letter, and run it
+  again.
 - **A mode argument** other than empty or 0 (`_AMODE`, `_DMODE`, `_GMODE`, `_AXN`), and a
   block that writes a drilling cycle and an arc code together (`G2 G81 …`).
 - **An empty Sinumerik position on the tool axis** under a shift of `Z`, see above.

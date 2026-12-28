@@ -1227,6 +1227,9 @@
     "colonWords": [
       "VCONST"
     ],
+    "bracketNames": [
+      "POS"
+    ],
     "callTargets": {
       "after": [
         "GOTO"

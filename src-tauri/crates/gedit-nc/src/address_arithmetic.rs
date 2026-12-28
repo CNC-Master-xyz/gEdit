@@ -137,17 +137,15 @@ fn fk_point_axis(address: &str) -> Option<&'static str> {
     }
 }
 
-/// The words under `address` that a piece the tokenizer could not cut begins with: the `Y+33.5)` of
-/// `(X+25 Y+33.5)`, the `X+25` of `ROW1(X+25`, with an `I` in front where they are distances.
+/// Whether a piece the tokenizer could not cut begins with a word under `address` (`Y+(Q1+3)`), with
+/// an `I` in front where it is a distance.
 fn begins_with(piece: &str, address: &str) -> bool {
-    piece.split(['(', ')']).any(|part| {
-        let part = upper(strip(part));
-        let value = |part: &str| {
-            let value = part.strip_prefix(address)?.chars().next()?;
-            (value.is_ascii_digit() || "+-.,Q".contains(value)).then_some(())
-        };
-        value(&part).is_some() || part.strip_prefix('I').and_then(value).is_some()
-    })
+    let piece = upper(piece);
+    let value = |part: &str| {
+        let value = part.strip_prefix(address)?.chars().next()?;
+        (value.is_ascii_digit() || "+-.,Q".contains(value)).then_some(())
+    };
+    value(&piece).is_some() || piece.strip_prefix('I').and_then(value).is_some()
 }
 
 /// Whether the token is a word under `address` whose value the tokenizer did not read.
@@ -3464,14 +3462,14 @@ impl<'a> Run<'a> {
         }
 
         if let Some(id) = self.unread_points(block).first().copied() {
-            // `POS1 (X+25 Y+33.5) POS2 (X+15 Y+3)`: one hole would move and the other one not.
+            // `POS1 (X+25 Y +33) POS2 (X+15 Y+3)`: one hole would move and the other one not.
             outcomes.retain(|outcome| outcome.skipped().is_some());
             let written = quote(&block.tok(id).text);
             outcomes.push(Out::skip(
                 id.0,
                 "unreadable",
                 format!(
-                    "{written}: gEdit cannot read this word of the pattern, so all points of this block are left as written; write a blank on both sides of each bracket"
+                    "{written}: gEdit cannot read this word of the pattern, so all points of this block are left as written; write the number right behind the letter, as in Y+33.5"
                 ),
                 &written,
             ));

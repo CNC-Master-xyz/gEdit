@@ -279,6 +279,33 @@ fn the_cycle_a_pattern_adds_to_is_the_one_in_force_at_the_call() {
     assert_eq!(answer.found, ["8 cycle-position"]);
 }
 
+/// The spelling of the control, with the word right at the bracket, on one line and over several.
+#[test]
+fn the_surface_at_the_bracket_is_moved_once_too() {
+    let one = pattern(&["3 PATTERN DEF POS1 (X+25 Y+33 Z+0) POS2 (X+15 Y+3 Z+2)"]);
+    let answer = run(KLARTEXT, "+5", &["Z"], &one, Some((3, 9)));
+    let moved = "9: 3 PATTERN DEF POS1 (X+25 Y+33 Z+5) POS2 (X+15 Y+3 Z+7)";
+    assert_eq!(answer.changed, [moved]);
+    assert_eq!(answer.found, ["3 cycle-position"]);
+    let lines = [
+        "3 PATTERN DEF ~",
+        "POS1(X+25 Y+33 Z+0) ~",
+        "POS2(X+15 ~",
+        "Y+3 Z+2)",
+    ];
+    let several = pattern(&lines);
+    let answer = run(KLARTEXT, "+5", &["Z"], &several, Some((3, 12)));
+    let moved = ["10: POS1(X+25 Y+33 Z+5) ~", "12: Y+3 Z+7)"];
+    assert_eq!(answer.changed, moved);
+    assert_eq!(answer.found, ["3 cycle-position"]);
+    // The cycle alone, and the pattern alone.
+    let answer = run(KLARTEXT, "+5", &["Z"], &several, Some((3, 8)));
+    assert_eq!(answer.changed, ["6:     Q203=+5 ~"]);
+    let answer = run(KLARTEXT, "+5", &["Z"], &several, Some((9, 12)));
+    assert_eq!(answer.changed, moved);
+    assert!(answer.found.is_empty(), "{:?}", answer.found);
+}
+
 /// The contour data of cycle 271 for a cycle 272 below the selection.
 #[test]
 fn the_surface_of_contour_data_follows_the_pattern_too() {
@@ -318,6 +345,7 @@ fn the_distances_of_a_pattern_are_named() {
             "DY+10",
         ),
         ("CIRC1 (X+25 Y+33 D80 START+45 NUM8 Z+0 )", "D80"),
+        ("CIRC1(X+25 Y+33 START+45 NUM8 Z+0 D80)", "D80"),
         (
             "PITCHCIRC1 (X+25 Y+33 D80 START+45 STEP30 NUM8 Z+0 )",
             "D80",
@@ -346,62 +374,38 @@ fn the_distances_of_a_pattern_are_named() {
     assert!(answer.found.is_empty(), "{:?}", answer.found);
 }
 
-/// Two holes, and the first ends right at the bracket: both move, or none does and it is said. The
-/// tokenizer reads `Y+33.5)` as one piece (5h-41); when it reads the word, both holes move.
+/// Two holes, and the first ends right at the bracket: both move.
 #[test]
 fn the_holes_of_a_pattern_move_together() {
-    let points = "3 PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 Y+3 Z+0)";
-    let program = pattern(&[points]);
-    let both = |answer: &Answer, whole: &str| match answer.changed.as_slice() {
-        [] => assert_eq!(answer.found, ["9 unreadable"], "{}", answer.messages),
-        [line] => {
-            assert_eq!(line, whole);
-            assert!(answer.found.is_empty(), "{:?}", answer.found);
-        }
-        more => panic!("{more:?}"),
-    };
-    let y = run(KLARTEXT, "+5", &["Y"], &program, Some((9, 9)));
-    both(
-        &y,
-        "9: 3 PATTERN DEF POS1 (X+25 Y+38.5) POS2 (X+15 Y+8 Z+0)",
-    );
-    let y = run(KLARTEXT, "*2", &["Y"], &program, Some((9, 9)));
-    both(
-        &y,
-        "9: 3 PATTERN DEF POS1 (X+25 Y+67.0) POS2 (X+15 Y+6 Z+0)",
-    );
-    let z = run(KLARTEXT, "+5", &["Z"], &program, Some((9, 9)));
-    both(
-        &z,
-        "9: 3 PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 Y+3 Z+5)",
-    );
-    // `X` stands in no such piece.
-    let x = run(KLARTEXT, "+5", &["X"], &program, Some((9, 9)));
-    let moved = "9: 3 PATTERN DEF POS1 (X+30 Y+33.5) POS2 (X+20 Y+3 Z+0)";
-    assert_eq!(x.changed, [moved]);
-    assert!(x.found.is_empty(), "{:?}", x.found);
-    // The surface: the cycle stays, whether the pattern can be read or not.
-    let z = run(KLARTEXT, "+5", &["Z"], &program, Some((3, 9)));
-    assert_eq!(z.found[0], "3 cycle-position", "{:?}", z.found);
-    assert!(z.changed.iter().all(|line| line.starts_with("9: ")));
-    // The bracket in front of the first word.
-    let glued = pattern(&["3 PATTERN DEF POS1(X+25 Y+33 ) POS2(X+15 Y+3 )"]);
-    let x = run(KLARTEXT, "+5", &["X"], &glued, Some((9, 9)));
-    if x.changed.is_empty() {
-        assert_eq!(x.found, ["9 unreadable"]);
-    } else {
-        let moved = "9: 3 PATTERN DEF POS1(X+30 Y+33 ) POS2(X+20 Y+3 )";
-        assert_eq!(x.changed, [moved]);
+    let program = pattern(&["3 PATTERN DEF POS1 (X+25 Y+33.5) POS2 (X+15 Y+3 Z+0)"]);
+    let rows = [
+        ("+5", "Y", "POS1 (X+25 Y+38.5) POS2 (X+15 Y+8 Z+0)"),
+        ("*2", "Y", "POS1 (X+25 Y+67.0) POS2 (X+15 Y+6 Z+0)"),
+        ("+5", "X", "POS1 (X+30 Y+33.5) POS2 (X+20 Y+3 Z+0)"),
+    ];
+    for (how, axis, points) in rows {
+        let answer = run(KLARTEXT, how, &[axis], &program, Some((9, 9)));
+        assert_eq!(answer.changed, [format!("9: 3 PATTERN DEF {points}")]);
+        assert!(answer.found.is_empty(), "{how} {axis}: {:?}", answer.found);
     }
 }
 
-/// A distance the tokenizer could not cut is named as well, in place of a pattern scaled in half.
+/// A word that gEdit cannot read (5d-76) would leave its hole in place and move the other one: all
+/// of them stay, and it is said.
 #[test]
-fn a_distance_at_the_bracket_stops_the_scaling() {
-    let program = pattern(&["3 PATTERN DEF CIRC1 (X+25 Y+33 START+45 NUM8 Z+0 D80)"]);
-    let answer = run(KLARTEXT, "*2", &["X", "Y"], &program, Some((9, 9)));
-    assert!(answer.changed.is_empty(), "{:?}", answer.changed);
-    assert_eq!(answer.found.len(), 1, "{:?}", answer.found);
+fn a_word_nobody_can_read_leaves_the_whole_pattern() {
+    for point in ["X+25 Y +33.5", "X+25 Y+(Q1+3)"] {
+        let points = format!("3 PATTERN DEF POS1 ({point}) POS2 (X+15 Y+3 Z+0)");
+        let program = pattern(&[&points]);
+        for how in ["+5", "*2"] {
+            let answer = run(KLARTEXT, how, &["Y"], &program, Some((9, 9)));
+            assert!(answer.changed.is_empty(), "{point}: {:?}", answer.changed);
+            assert_eq!(answer.found, ["9 unreadable"], "{point} {how}");
+        }
+        let answer = run(KLARTEXT, "+5", &["X"], &program, Some((9, 9)));
+        assert_eq!(answer.changed.len(), 1, "{point}");
+        assert!(answer.found.is_empty(), "{point}: {:?}", answer.found);
+    }
 }
 
 // A keyword gEdit does not know ----------------------------------------------------------------
