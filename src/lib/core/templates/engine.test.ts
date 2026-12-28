@@ -778,3 +778,12 @@ describe('v1.2.0 T157: {{N}} behind a block-delete slash', () => {
     expect(text(t, { x: '1.' }, envOf(FANUC))).toBe('/G1 X1.\nM30');
   });
 });
+
+describe('a section line of the machine takes no number from {{N}} (5d-53)', () => {
+  it('leaves it out, and the next block gets the next number', () => {
+    const tpl = { id: 'x', label: 'x', body: '{{N}}M02\n{{N}}$2\n{{N}}G0 X1' } as TemplateDef;
+    const env = envOf(FANUC, { numbered: true, prev: 100 });
+    expect(text(tpl, {}, { ...env, sectionLine: (line) => line.startsWith('$') })).toBe('N110 M02\n$2\nN120 G0 X1');
+    expect(text(tpl, {}, env)).toBe('N110 M02\nN120 $2\nN130 G0 X1');
+  });
+});

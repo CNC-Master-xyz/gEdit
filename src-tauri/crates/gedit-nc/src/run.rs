@@ -26,6 +26,7 @@ use std::rc::Rc;
 
 use crate::channels;
 use crate::code_entry::{self, CodeEntries};
+use crate::data_entry::{self, Unclosed};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom::{self, Op, Refusal, WordRole, Wrote};
 use crate::in_force::{self, InForce};
@@ -344,12 +345,23 @@ pub struct Program<'l> {
 }
 
 /// The first part in the ISO dialect below a selection: the `G291` above it, or (`above`) the
-/// first `G290` of its program, below it.
+/// first `G290` of its program, below it. `code` is `None` in a program without a `G290` on a
+/// machine that starts in ISO mode; `line` is then the first line of the part.
 #[derive(Clone, Debug)]
 pub struct IsoBelow {
-    pub code: String,
+    pub code: Option<String>,
     pub line: i64,
     pub above: bool,
+}
+
+impl IsoBelow {
+    /// What says that the part is there, for a text: `G291 in line 6`.
+    pub fn named(&self) -> String {
+        match &self.code {
+            Some(code) => format!("{code} in line {}", self.line),
+            None => format!("line {}, on a machine that starts in ISO mode", self.line),
+        }
+    }
 }
 
 impl Program<'_> {
@@ -588,6 +600,8 @@ pub struct Setup<'c, P> {
     pub params: P,
     pub codes: Rc<CodeEntries<'c>>,
     pub scope: Scope,
+    /// [`Setup::unclosed_data`], read once.
+    open: std::cell::OnceCell<data_entry::Open>,
 }
 
 impl<P> Setup<'_, P> {
@@ -601,6 +615,34 @@ impl<P> Setup<'_, P> {
     pub fn channel_groups<'l>(&'l self, lines: &'l [String]) -> Option<Vec<Group<'l>>> {
         channel_groups(self.context, lines, self.scope.first, &self.scope.preceding)
     }
+
+    /// The data entries without their end code in the input and right below it
+    /// ([`data_entry::unclosed`]).
+    pub fn unclosed_data(&self) -> &data_entry::Open {
+        self.open.get_or_init(|| {
+            let scope = &self.scope;
+            let below = match scope.selection {
+                true => following_lines(self.context),
+                false => Some(Vec::new()),
+            };
+            let below = below.as_deref();
+            data_entry::unclosed(&self.cp, &scope.preceding, self.lines, below, scope.first)
+        })
+    }
+
+    /// The answer of a command that changes a program, where a line of a data entry without its
+    /// end code stands in the scope: nothing is changed ([`unclosed_envelope`]).
+    pub fn unclosed_refusal(&self, note: &str) -> Option<Json> {
+        let open = &self.unclosed_data().inside;
+        (!open.is_empty()).then(|| unclosed_envelope(&self.text(), open, note))
+    }
+
+    /// The lines below a selection a command can rely on: `None` where they were not sent, and
+    /// where a data entry without its end code stands below in the same program. Behind it the
+    /// program may do anything, which is the state of lines that were not sent.
+    pub fn known_below(&self) -> Option<Vec<String>> {
+        following_lines(self.context).filter(|_| self.unclosed_data().ahead.is_none())
+    }
 }
 
 /// `syntax.positionsUnread`: gEdit does not read the positions of this dialect's programs.
@@ -613,8 +655,8 @@ pub fn positions_refusal(profile: &Json) -> Option<String> {
     positions_unread(profile).then(|| {
         let name = or_json(profile.get("name"), profile.get("id"));
         format!(
-            "gEdit does not read the positions of {} programs yet.",
-            name.as_str().unwrap_or("these")
+            "gEdit does not yet read the positions of programs for {}.",
+            name.as_str().unwrap_or("this dialect")
         )
     })
 }
@@ -630,8 +672,8 @@ pub fn speeds_refusal(profile: &Json) -> Option<String> {
         .then(|| {
             let name = or_json(profile.get("name"), profile.get("id"));
             format!(
-                "gEdit does not read the spindle speeds of {} programs yet.",
-                name.as_str().unwrap_or("these")
+                "gEdit does not yet read the spindle speeds of programs for {}.",
+                name.as_str().unwrap_or("this dialect")
             )
         })
 }
@@ -639,13 +681,23 @@ pub fn speeds_refusal(profile: &Json) -> Option<String> {
 /// One part of a program in the ISO dialect of a Siemens control. The lines are the document's.
 struct IsoPart {
     /// The word that says so, as written, and its line: the `G291` above the part, or (`above`)
-    /// the first `G290` of the program, below it.
-    code: String,
+    /// the first `G290` of the program, below it. `None`, with the first line of the part: the
+    /// machine starts in ISO mode and the program has no `G290`.
+    code: Option<String>,
     line: i64,
     above: bool,
+    /// The lines of the part: from the `G291` on, or from the first line of the program on.
+    first: i64,
+    last: i64,
     /// The first line with a block or a comment of the ISO dialect; `None` when the part holds
     /// nothing but program ends.
     block: Option<i64>,
+}
+
+impl IsoPart {
+    fn until(self, last: i64) -> IsoPart {
+        IsoPart { last, ..self }
+    }
 }
 
 /// What a line of an ISO part holds.
@@ -856,6 +908,34 @@ fn skip_level(text: &[char]) -> Option<char> {
     Some(*next.filter(|c| c.is_ascii_digit()).unwrap_or(&'0'))
 }
 
+/// A line that starts a program in the ISO dialect.
+#[derive(PartialEq)]
+enum IsoHead {
+    /// It begins with `%`: a tape mark, `%MPF200`.
+    Tape,
+    /// `O0002`.
+    Number,
+    /// `:0002`, a main block in the Siemens language.
+    Main,
+}
+
+fn iso_head(line: &str) -> Option<IsoHead> {
+    if !line.contains(['%', ':', 'O', 'o']) {
+        return None;
+    }
+    let block = block_text(&iso_reading(line).0);
+    if block.starts_with('%') {
+        return Some(IsoHead::Tape);
+    }
+    let digits = |text: &str| text.starts_with(|c: char| c.is_ascii_digit());
+    if let Some(number) = block.strip_prefix(':') {
+        return digits(number.trim_start()).then_some(IsoHead::Main);
+    }
+    let number = block.strip_prefix('O')?.trim_start();
+    let behind = number.trim_start_matches(|c: char| c.is_ascii_digit());
+    (digits(number) && !behind.trim_start().starts_with(['=', ':'])).then_some(IsoHead::Number)
+}
+
 /// The parts of a document in the ISO dialect, in order, and the lines its programs start at
 /// (from 1); no parts on a dialect whose database has no such code. The model is the one of
 /// `core/profiles/isoSwitch.ts`, where its pages are given; the shared cases are in
@@ -869,6 +949,10 @@ fn skip_level(text: &[char]) -> Option<char> {
 ///   the same skip level: the control skips both or none.
 /// - Round brackets hold a comment in an ISO part, and a code in them switches nothing anywhere.
 /// - The start of a program ends the part above it, and the next one is taken for Siemens code.
+/// - On a machine that starts in ISO mode (`modal.language` of the profile) every program without a
+///   `PROC` is ISO code from its first line to its first `G290`, or as a whole without one. A program
+///   may start there with a head of the ISO dialect too ([`iso_head`]): behind a program end, or, where
+///   the lines above are Siemens code, anywhere if the head is nothing in that language.
 fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
     let (mut parts, mut programs) = (Vec::new(), vec![1]);
     let entries = entries_of(context);
@@ -887,10 +971,13 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
         .map(|code| code.trim_start_matches(|c: char| !c.is_ascii_digit()))
         .collect();
     let may_switch = |line: &str| numbers.iter().any(|number| line.contains(number));
-    if iso.is_empty() || !lines.iter().any(|line| may_switch(line)) {
+    let profile = profile_of(context);
+    let language = |profile: &Json| profile.get("modal").get("language").as_str() == Some("iso");
+    let starts_iso = profile.is_some_and(language);
+    if iso.is_empty() || !(starts_iso || lines.iter().any(|line| may_switch(line))) {
         return (parts, programs);
     }
-    let Some(Ok(cp)) = profile_of(context).map(lex::compile_profile) else {
+    let Some(Ok(cp)) = profile.map(lex::compile_profile) else {
         return (parts, programs);
     };
     // The words of a block outside round brackets, each with the code it is, as written, and the
@@ -925,9 +1012,10 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
     let switches =
         |(code, ..): &(String, String, _)| -> bool { iso.contains(code) || native.contains(code) };
     // The first switch of a document is read in the Siemens language, so one without it ends here.
-    if !lines
-        .iter()
-        .any(|line| may_switch(line) && words_of(line).iter().any(switches))
+    if !starts_iso
+        && !lines
+            .iter()
+            .any(|line| may_switch(line) && words_of(line).iter().any(switches))
     {
         return (parts, programs);
     }
@@ -941,17 +1029,56 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
             // A tag line of a file with several programs (`<PROG_BEGIN_C1>`).
             || (trimmed.starts_with('<') && trimmed.find('>') == Some(trimmed.len() - 1))
     };
+    // Whether the last block above the line with this index holds a program end or a return, in ISO
+    // code or in Siemens code.
+    let ends_above = |index: usize, iso: bool| -> bool {
+        let is_block = |line: &&&String| !block_text(&iso_reading(line).0).is_empty();
+        let Some(last) = lines[..index].iter().rev().find(is_block) else {
+            return false;
+        };
+        let words = if iso {
+            words_of(&iso_reading(last).0)
+        } else {
+            words_of(last)
+        };
+        words.iter().any(|(code, text, _)| {
+            let code = if code.is_empty() { text } else { code };
+            let chars: Vec<char> = code.chars().collect();
+            let mut ends = cp.patterns.program_end.iter();
+            // The return of the ISO dialect; the other program ends are in the profile.
+            code == "M99" || ends.any(|re| re.search(&chars).is_some())
+        })
+    };
+    // The part that a program behind line `at` starts with, on a machine that starts in ISO mode.
+    let start_in_iso = |at: i64| IsoPart {
+        code: None,
+        line: at + 1,
+        above: true,
+        first: at + 1,
+        last: 0,
+        block: None,
+    };
     let mut open: Option<IsoPart> = None;
     // The skip level of the `G291` that `open` starts with; `None`: the control reads it always.
     let mut skipped_at: Option<char> = None;
     // Until its first switch, a program may be one the control reads in ISO mode from the start.
     let mut unknown = true;
+    if starts_iso && lines.first().is_some_and(|line| !starts_program(line)) {
+        open = Some(start_in_iso(0));
+        unknown = false;
+    }
     let mut first_block: Option<i64> = None;
     let marks = marks_of(context);
     let mut iso_above = false;
-    for (line, at) in lines.iter().zip(1i64..) {
-        if starts_program(line) {
-            parts.extend(open.take());
+    for (index, (line, at)) in lines.iter().zip(1i64..).enumerate() {
+        let head = if starts_iso { iso_head(line) } else { None };
+        let head = head.filter(|head| {
+            // Within ISO code a head changes nothing until the program has ended: `%`, then `O0001`.
+            let alone = open.is_none() && *head != IsoHead::Main;
+            alone || ends_above(index, open.is_some())
+        });
+        if head == Some(IsoHead::Tape) || starts_program(line) {
+            parts.extend(open.take().map(|part| part.until(at - 1)));
             programs.push(at);
             let block = block_text(line);
             unknown = !block.strip_prefix("PROC").is_some_and(|behind| {
@@ -959,7 +1086,20 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
             });
             first_block = None;
             iso_above = false;
+            if starts_iso && unknown {
+                open = Some(start_in_iso(at));
+                skipped_at = None;
+                unknown = false;
+            }
             continue;
+        }
+        if head.is_some() {
+            // Code can stand behind the number, so the part starts with this line.
+            parts.extend(open.take().map(|part| part.until(at - 1)));
+            programs.push(at);
+            open = Some(start_in_iso(at - 1));
+            skipped_at = None;
+            unknown = false;
         }
         if may_switch(line) {
             // An ISO block is read without its comments; what is left are words both languages have.
@@ -972,9 +1112,11 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
                     if open.is_none() {
                         skipped_at = skip;
                         open = Some(IsoPart {
-                            code: text,
+                            code: Some(text),
                             line: at,
                             above: false,
+                            first: at,
+                            last: 0,
                             block: None,
                         });
                     } else if skip != skipped_at {
@@ -982,19 +1124,29 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
                     }
                     unknown = false;
                 } else if native.contains(&code) {
+                    if let Some(part) = open.as_mut().filter(|part| part.code.is_none()) {
+                        part.code = Some(text.clone());
+                        part.line = at;
+                    }
                     if open.is_none() && unknown && iso_above && first_block.is_some() {
                         skipped_at = None;
                         open = Some(IsoPart {
-                            code: text,
+                            code: Some(text),
                             line: at,
                             above: true,
+                            // The first line behind the head of the program.
+                            first: programs
+                                .last()
+                                .filter(|_| programs.len() > 1)
+                                .map_or(1, |head| head + 1),
+                            last: 0,
                             block: first_block,
                         });
                     } else if open.is_none() && skip.is_some() {
                         continue;
                     }
                     if skip.is_none() || skip == skipped_at {
-                        parts.extend(open.take());
+                        parts.extend(open.take().map(|part| part.until(at - 1)));
                     }
                     unknown = false;
                 } else if let Some(part) = &mut open {
@@ -1014,7 +1166,7 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
             iso_above = iso_above || marked(line, &marks);
         }
     }
-    parts.extend(open);
+    parts.extend(open.map(|part| part.until(lines.len() as i64)));
     (parts, programs)
 }
 
@@ -1047,13 +1199,63 @@ fn iso_switch(context: &Json, lines: &[String]) -> Option<IsoPart> {
     Some(part)
 }
 
+/// Lines of the input in the ISO dialect of a Siemens control, in document lines.
+pub struct IsoLines {
+    pub first: i64,
+    pub last: i64,
+    /// What says so: `G291 in line 6`.
+    pub why: String,
+}
+
+impl IsoLines {
+    pub fn holds(&self, line: i64) -> bool {
+        (self.first..=self.last).contains(&line)
+    }
+
+    /// `line 6`, `lines 6 to 9`.
+    pub fn text(&self) -> String {
+        if self.first == self.last {
+            format!("line {}", self.first)
+        } else {
+            format!("lines {} to {}", self.first, self.last)
+        }
+    }
+}
+
+/// For a command that only shows the program: the lines of its ISO parts ([`iso_parts`]) and of the
+/// lines above a selection, which it leaves unread. A part with nothing but a program end is none.
+pub fn iso_lines(context: &Json, scope: &Scope, lines: &[String]) -> Vec<IsoLines> {
+    let following = following_lines(context).unwrap_or_default();
+    let all = scope.preceding.iter().chain(lines).chain(&following);
+    let above = scope.first - 1 - scope.preceding.len() as i64;
+    let (parts, _) = iso_parts(context, &all.collect::<Vec<_>>());
+    let parts = parts.into_iter().filter(|part| part.block.is_some());
+    parts
+        .map(|part| IsoLines {
+            first: part.first + above,
+            last: part.last + above,
+            why: match part.code {
+                Some(code) if part.above => format!("above {code} in line {}", part.line + above),
+                Some(code) => format!("{code} in line {}", part.line + above),
+                None => "the machine starts in ISO mode".to_string(),
+            },
+        })
+        .collect()
+}
+
 /// For Check Program: the first line of the input that stands in an ISO part above the first
 /// `G290` of its program, and what to say about it. The switch at a `G291` is a finding of its own.
 pub fn iso_above(context: &Json, lines: &[String]) -> Option<(i64, String)> {
-    let first = scope_of(context).first;
-    let part = iso_switch(context, lines).filter(|part| part.above && part.line > first)?;
-    let IsoPart { code, line, .. } = &part;
-    let text = format!("The control reads the blocks above {code} in line {line} in its ISO dialect; these checks read them as written for this profile");
+    let scope = scope_of(context);
+    let first = scope.first;
+    let part = iso_switch(context, lines)
+        .filter(|part| part.above && (part.code.is_none() || part.line > first))?;
+    let text = match &part.code {
+        Some(code) => format!("The control reads the blocks above {code} in line {} in its ISO dialect; these checks read them as written for this profile", part.line),
+        // The lines above a selection may not have been sent, and a `G290` can stand in them.
+        None if scope.fragment && scope.preceding.len() as i64 != first - 1 => return None,
+        None => "The machine starts in ISO mode and nothing switches this program to the Siemens language: the control reads all of it in its ISO dialect; these checks read it as written for this profile".to_string(),
+    };
     Some((part.block?.max(first), text))
 }
 
@@ -1077,6 +1279,9 @@ pub fn iso_refusal(context: &Json, lines: &[String], what: &str) -> Option<Strin
     let IsoPart {
         code, line, above, ..
     } = iso_switch(context, lines)?;
+    let Some(code) = code else {
+        return Some(format!("The machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect, and gEdit reads its {what} in the Siemens language only."));
+    };
     Some(if above {
         format!("The blocks above {code} in line {line} are written in the ISO dialect, and gEdit reads their {what} in the Siemens language only.")
     } else {
@@ -1123,6 +1328,7 @@ pub fn prepare<'c, P>(
         params,
         codes: entries_of(context),
         scope: scope_of(context),
+        open: std::cell::OnceCell::new(),
     })
 }
 
@@ -1320,6 +1526,71 @@ pub fn unprimed_envelope(
     );
     finding.insert("reason", Json::from("selection-unprimed"));
     script::envelope(text, Some(&message), Some(&[Json::Obj(finding)]))
+}
+
+/// The run on lines of a data entry without its end code (Fanuc `G10 L52`, no `G11`): nothing
+/// is changed, one row at each opening block (`data-entry-open`).
+fn unclosed_envelope(text: &str, open: &[Unclosed], note: &str) -> Json {
+    let clauses: Vec<String> = open.iter().map(Unclosed::clause).collect();
+    let message = format!(
+        "Nothing was changed: {}, so gEdit cannot tell where the program goes on. {}",
+        clauses.join(", and "),
+        note
+    );
+    let rows: Vec<Json> = open
+        .iter()
+        .map(|open| {
+            let mut finding = Obj::new();
+            finding.insert("line", Json::Int(open.line));
+            finding.insert("severity", Json::from("error"));
+            finding.insert("message", Json::Str(open.refusal()));
+            finding.insert("reason", Json::from(data_entry::UNCLOSED));
+            Json::Obj(finding)
+        })
+        .collect();
+    script::envelope(text, Some(message.trim_end()), Some(&rows))
+}
+
+/// The answer `payload` of a command that may change a program, over `lines`, with the word on a
+/// data entry without its end code further down ([`data_entry::Open::ahead`]): a warning at its
+/// opening block when the command changed something, and when it left something because the lines
+/// below are not known ([`Setup::known_below`]).
+pub fn say_open_ahead(open: &data_entry::Open, lines: &[String], payload: Json) -> Json {
+    let Some(open) = &open.ahead else {
+        return payload;
+    };
+    let changed = payload.get("text").as_str() != Some(lines.join("\n").as_str());
+    let mut rows = payload.get("findings").items().to_vec();
+    // A contour of a turning cycle is refused too when its numbers may stand again further down.
+    let contours = [Some("roughing-cycle"), Some("lathe-cycle")];
+    let waits = |row: &Json| {
+        let said = row.get("message").as_str();
+        contours.contains(&row.get("reason").as_str())
+            || said
+                .is_some_and(|said| said.contains("lines below the selection were not available"))
+    };
+    if !changed && !rows.iter().any(waits) {
+        return payload;
+    }
+    let mut finding = Obj::new();
+    finding.insert("line", Json::Int(open.line));
+    finding.insert("severity", Json::from("warning"));
+    finding.insert("message", Json::Str(open.ahead(changed)));
+    finding.insert("reason", Json::from(data_entry::UNCLOSED));
+    // The app lists the first rows only: in front of a full list, or at its line.
+    let at = if rows.len() < PLANE_MAX_FINDINGS {
+        rows.partition_point(|row| {
+            row.get("line")
+                .as_int()
+                .is_none_or(|line| line <= open.line)
+        })
+    } else {
+        0
+    };
+    rows.insert(at, Json::Obj(finding));
+    let mut out = payload.as_obj().cloned().unwrap_or_default();
+    out.insert("findings", Json::Arr(rows));
+    Json::Obj(out)
 }
 
 // ===========================================================================
@@ -1820,6 +2091,8 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     plunge_goes_on: Option<bool>,
     /// The block above the selection that set or shifted the coordinate system, and its line.
     shift_above: Option<(String, i64)>,
+    /// [`Setup::known_below`].
+    known_below: Option<Vec<String>>,
 }
 
 impl<'a, P: PlaneParams> PlaneRun<'a, P> {
@@ -1913,6 +2186,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             one_zero: false,
             plunge_goes_on: None,
             shift_above: None,
+            known_below: None,
             unplaced_above: BTreeMap::new(),
         }
     }
@@ -1929,7 +2203,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let mut named_outside: Option<Numbers> = None;
         if self.lathe_z {
             let following = if self.selection {
-                following_lines(self.context)
+                self.known_below.take()
             } else {
                 Some(Vec::new())
             };
@@ -4352,6 +4626,7 @@ pub fn block_numbers(
 ) -> Numbers {
     let mut out = Numbers::default();
     let mut state: Option<LineState> = None;
+    let mut data = crate::data_entry::DataEntry::of(cp);
     let inside = preceding.len()..preceding.len() + lines.len();
     for (index, text) in preceding
         .iter()
@@ -4362,6 +4637,13 @@ pub fn block_numbers(
         let line = first + index as i64 - preceding.len() as i64;
         let (tokens, next) = lex::tokenize_line(text, cp, state);
         state = Some(next);
+        // The `N` of a data entry (Fanuc `G10 L52` … `G11`) is a parameter number.
+        if data
+            .as_mut()
+            .is_some_and(|data| data.step(&tokens).inside())
+        {
+            continue;
+        }
         for token in &tokens {
             if token.kind != Kind::BlockNumber {
                 continue;
@@ -4821,6 +5103,10 @@ fn plane_run<P: PlaneParams>(
             "changed",
         ));
     }
+    if let Some(refused) = setup.unclosed_refusal(&plane_machine_note(context)) {
+        return Ok(refused);
+    }
+    // The jumps of every line that can be read count, those behind an open data entry cannot.
     let following = following_lines(context).filter(|_| scope.selection);
     let mut run = walked(setup, run_reasons, following.as_deref(), false)?;
     if run.zero_refused() && has_one_zero(setup, following.as_deref()) {
@@ -4838,7 +5124,8 @@ fn plane_run<P: PlaneParams>(
     } else {
         setup.text()
     };
-    Ok(script::envelope(&text, Some(&message), Some(&findings)))
+    let payload = script::envelope(&text, Some(&message), Some(&findings));
+    Ok(say_open_ahead(setup.unclosed_data(), setup.lines, payload))
 }
 /// The run behind its walk through the program.
 fn walked<'a, P: PlaneParams>(
@@ -4856,6 +5143,7 @@ fn walked<'a, P: PlaneParams>(
         run_reasons,
     );
     run.one_zero = one_zero;
+    run.known_below = setup.known_below();
     if scope.selection {
         let program = whole_program(context, scope, setup.lines, following);
         run.in_force = InForce::read(&setup.cp, &setup.codes, &program.lines, program.first);

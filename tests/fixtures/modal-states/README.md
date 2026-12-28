@@ -9,7 +9,8 @@ build in the JavaScript tests (TS/Rust modal parity, exit criterion X15).
   in the goldens' notation (`render` in `tests/modal_states.rs`, `goldenView` in
   `tests/unit/helpers/modalParity.ts`). Each golden is
   `{ effective, codes, lines, states }`; the first state is whole, and each later one holds
-  only the keys whose value differs from the state before it. One state per line of the file.
+  only the keys whose value differs from the state before it (`"dataEntry": null`: the key is
+  gone again). One state per line of the file.
 - `owner-public.json`: for every program under `nc/owner-public/` (300,883 lines), with the
   effective profile `owner-public-profiles.json` names for it, one digest per `chunk` (100)
   lines: the first 16 hex digits of the MD5 of the lines' states as canonical JSON (keys

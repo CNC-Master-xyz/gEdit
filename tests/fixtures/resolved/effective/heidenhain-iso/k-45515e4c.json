@@ -9,7 +9,9 @@
       "modalInitial": {},
       "numberInput": null,
       "units": "mm",
-      "variants": {}
+      "variants": {
+        "mCodes": "4"
+      }
     },
     "source": {
       "diameter": "profile",
@@ -18,7 +20,9 @@
       },
       "numberInput": "profile",
       "units": "profile",
-      "variants": {}
+      "variants": {
+        "mCodes": "profile"
+      }
     }
   },
   "profile": {
@@ -69,7 +73,7 @@
     "detect": {
       "content": [
         {
-          "pattern": "^\\s*(?:N\\d+\\s*)?%\\s*(?!_N_)[^\\s;*(%]+\\s+G7[01](?!\\d)(?:\\s*G50)?\\s*\\*?\\s*(?:;.*)?$",
+          "pattern": "^\\s*(?:N\\d+\\s*)?%\\s*(?!_N_)(?!(?:MPF|SPF)\\d+\\s[^*]*$)[^\\s;*(%]+\\s+G7[01](?!\\d)(?:\\s*G50)?\\s*\\*?\\s*(?:;.*)?$",
           "weight": 200000
         },
         {
@@ -133,6 +137,30 @@
     },
     "grammar": "heidenhain-iso",
     "id": "heidenhain-iso",
+    "machineParams": {
+      "variants": [
+        {
+          "choices": [
+            {
+              "label": "Four: TNC 640 and TNC 620 with newer software, TNC 128 (default, verify)",
+              "value": "4"
+            },
+            {
+              "label": "Two: iTNC 530, TNC 426 and 430, TNC 320, older TNC 620 and TNC 640",
+              "overlay": {
+                "syntax": {
+                  "maxMCodes": 2
+                }
+              },
+              "value": "2"
+            }
+          ],
+          "default": "4",
+          "id": "mCodes",
+          "label": "M functions in one block"
+        }
+      ]
+    },
     "machineType": "mill",
     "modal": {
       "initial": {
@@ -219,6 +247,10 @@
         "chars": "/",
         "position": "either"
       },
+      "blockStartWords": [
+        "TOOL",
+        "CALL"
+      ],
       "comments": [
         {
           "end": null,
@@ -300,13 +332,25 @@
         "FAUTO",
         "FMAXT",
         "FUNCTION FEED",
+        "FUNCTION FEED DWELL RESET",
+        "FUNCTION FEED DWELL",
         "FUNCTION DWELL",
         "FUNCTION S-PULSE",
+        "FUNCTION S-PULSE RESET",
         "FUNCTION LIFTOFF",
+        "FUNCTION LIFTOFF RESET",
+        "FUNCTION LIFTOFF ANGLE",
         "TCS",
         "FUNCTION COUNT",
+        "FUNCTION COUNT INC",
+        "FUNCTION COUNT RESET",
+        "FUNCTION COUNT TARGET",
+        "FUNCTION COUNT REPEAT",
         "FUNCTION PROG PATH",
+        "FUNCTION PROG PATH IS CONTOUR",
+        "FUNCTION PROG PATH OFF",
         "FUNCTION CORRDATA",
+        "FUNCTION CORRDATA RESET",
         "SEL CORR-TABLE",
         "DECLARE CONTOUR",
         "IS UNDEFINED",
@@ -488,7 +532,7 @@
     "toolCall": {
       "tool": "(?<![A-Z_:.\\\\])T(?:OOL\\s+CALL)?\\s*(?<tool>\\d+(?:[.,]\\d(?!\\d))?|\"[^\"]+\"|QS?\\d+)",
       "toolFrom": "same-line",
-      "trigger": "^(?!\\s*N9{6}(?:99)?(?!\\d))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*)?(?:/\\s*)?(?:%|D\\d|G\\s*:|G(?:39|60)(?!\\d)|G[1-9]\\d\\d(?!\\d)|Q[CLRS]?\\d+\\s*=|(?!TOOL\\s+CALL)[A-Z]{3,}|(?:FN|UDC)\\s))(?!.*(?<![A-Z_])(?:G(?:99|51|62)|M124)(?!\\d))[^\"]*?(?<![A-Z_:.\\\\])T(?:OOL\\s+CALL)?\\s*(?:\\d|\"|QS?\\d)"
+      "trigger": "^(?!\\s*N9{6}(?:99)?(?!\\d))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*)?(?:/\\s*)?(?:%|D\\d|G\\s*:|G(?:39|60)(?!\\d)|G[1-9]\\d\\d(?!\\d)|Q[CLRS]?\\d+\\s*=|(?!TOOL\\s+CALL)[A-Z]{3,}|[A-Z]{2}\\s|(?:FN|UDC)\\s))(?!.*(?<![A-Z_])(?:G(?:99|51|62)|M124)(?!\\d))[^\"]*?(?<![A-Z_:.\\\\])T(?:OOL\\s+CALL)?\\s*(?:\\d|\"|QS?\\d)"
     },
     "version": 1
   }

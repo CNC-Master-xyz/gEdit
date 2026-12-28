@@ -29,6 +29,7 @@ use crate::run::{self, count_text, decimals_param, thousands, Decimals, IsoBelow
 use crate::script::{self, Outcome};
 use crate::tap_words::{self, Feeds, How, Source, Taps};
 use crate::thread_words;
+use crate::unread;
 use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The tool axis a drilling cycle drills along while the plane in force is `XY` (R8).
@@ -597,6 +598,8 @@ struct Setup<'a> {
     diameter_words: BTreeSet<String>,
     lathe: bool,
     twins: Vec<(String, String)>,
+    /// `syntax.blockStartWords`, as [`unread::leaves_words`] reads it.
+    leaves_words: bool,
     /// Words of a cycle block that are not arguments of the cycle.
     not_arguments: BTreeSet<String>,
     chosen: BTreeSet<String>,
@@ -738,6 +741,7 @@ impl<'a> Setup<'a> {
             scaled_axes,
             machine,
             stored_feed_max: stored_feed_max(profile),
+            leaves_words: unread::leaves_words(profile),
             power_on_units,
             presets,
             resolved: RefCell::new(HashMap::new()),
@@ -1726,7 +1730,7 @@ impl<'a> Run<'a> {
             selection_first: 1,
             selection_state: None,
             fk: RefCell::new(None),
-            data_entry: DataEntry::of(&cp.profile),
+            data_entry: DataEntry::of(cp),
             in_force: InForce::default(),
             starts_again: None,
             unknown_above: Vec::new(),
@@ -1749,7 +1753,7 @@ impl<'a> Run<'a> {
             return;
         }
         let code = match &self.data_entry {
-            Some(entry) => entry.code.clone(),
+            Some(entry) => entry.code().to_string(),
             None => return,
         };
         let found: Vec<(i64, &'static str, String)> = block
@@ -1786,6 +1790,16 @@ impl<'a> Run<'a> {
             &|code| interp.entry(code),
             &self.setup.letters,
         );
+        if self.setup.leaves_words {
+            // 5d-31: letters gEdit does not know, in front of words it does not read for them.
+            let head = block
+                .lines
+                .first()
+                .and_then(|line| unread::unread_head(&line.tokens));
+            if let Some(head) = head.map(|head| strip(&head.text).to_string()) {
+                block.unknown = Some(head);
+            }
+        }
     }
 
     fn plane(&self) -> &str {
@@ -2524,16 +2538,21 @@ impl<'a> Run<'a> {
             .copied()
             .collect();
 
-        // A definition, known or not, replaces the one before it and ends a modal call.
+        // A definition, known or not, replaces the one before it. One that works where it is
+        // defined (`CYCL DEF 400`) leaves it, and so its call and `M89`.
         let defines: Vec<&'a Json> = cycles
             .iter()
             .filter(|(e, _)| sets_of(&self.interp.entries, e).text("cycle") == Some("define"))
             .map(|(e, _)| *e)
             .collect();
-        if !defines.is_empty() || block.generic_cycle.is_some() {
+        let replaces = !defines.is_empty() || self.interp.block_definition().is_some();
+        if replaces || block.generic_cycle.is_some() {
             let defined = self.new_group(GroupKind::Define, defines.last().copied(), number);
+            if !replaces {
+                return Some(defined);
+            }
             self.defined = Some(defined);
-            self.modal_call = false;
+            self.modal_call = self.interp.modal_call().is_some();
             let code = upper(&code_of(self.groups[defined].entry, ""));
             if let Some(served) = self.served.get(&code).copied() {
                 self.link(defined, served);
@@ -2751,6 +2770,16 @@ impl<'a> Run<'a> {
     /// A block this run would change, a frame it opens, or a cycle whose positions it moves.
     fn relevant(&self, block: &Block<'a>, group: Option<usize>) -> bool {
         let setup = &self.setup;
+        if setup.leaves_words && block.unknown.is_some() {
+            let mut left = block
+                .lines
+                .iter()
+                .flat_map(|line| line.tokens.iter().filter_map(unread::left_address));
+            if left.any(|address| has(&setup.words, &upper(address))) {
+                // `DEF1 X+10`: a chosen word in a block that is not read is left, and said.
+                return true;
+            }
+        }
         let pointed: Vec<&Json> = block
             .codes()
             .into_iter()
@@ -5304,8 +5333,8 @@ impl<'a> Run<'a> {
             let iso = self.iso_below.as_ref()?;
             return self.tap_feeds.at_iso.contains(&place).then(|| {
                 format!(
-                    "the feed in force where a part in the ISO dialect starts below the selection ({} in line {}); gEdit does not read the taps of that part, {}",
-                    iso.code, iso.line, keeps
+                    "the feed in force where a part in the ISO dialect starts below the selection ({}); gEdit does not read the taps of that part, {}",
+                    iso.named(), keeps
                 )
             });
         };
@@ -6442,6 +6471,10 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Ok(frame) => frame,
         Err(outcome) => return outcome,
     };
+    if let Some(refused) = frame.unclosed_refusal("") {
+        return Outcome::ok(&refused);
+    }
+    let (open, known_below) = (frame.unclosed_data().clone(), frame.known_below());
     let run::Setup {
         profile,
         cp,
@@ -6509,7 +6542,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
 
     let mut run = Run::new(setup, &cp, entries);
     run.is_selection = scope.selection;
-    run.following = following;
+    run.following = known_below;
     run.tap_feeds = tap_feeds;
     run.iso_below = iso_below;
     run.in_force = in_force;
@@ -6534,11 +6567,12 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     collect_findings(&run, &mut findings);
     findings.items.sort_by_key(|finding| finding.0);
     let message = summary(&run, &findings);
-    Outcome::ok(&script::envelope(
+    let payload = script::envelope(
         &out[above..].join("\n"),
         Some(&message),
         Some(&findings_json(&findings)),
-    ))
+    );
+    Outcome::ok(&run::say_open_ahead(&open, lines, payload))
 }
 
 #[cfg(test)]

@@ -17,7 +17,12 @@
 //        and a point-less number may be one: a Sinumerik `L0123` is not `L123`, an Okuma
 //        `CALL O0123` names a program as text, `M98 P0010` is a program number. A value
 //        with a point is never a name.
-//    Never touched: the tool word on a turning profile, a value a `numbering.references`
+//      - in a data entry (Fanuc `G10 L52` … `G11`, `dataEntry.ts`) every whole number loses its
+//        leading zeros, the `N` too: `N01420 R010` is `N1420 R10` (the 0i-F Plus manual
+//        B-64694EN, p. 575: leading zeros of the value can be left out). The words there
+//        are numbers the control stores, never names; only the tool word stays as written.
+//        A point and a sign count as everywhere.
+//    Never touched elsewhere: the tool word on a turning profile, a value a `numbering.references`
 //    rule points with (`G70 P100 Q200`, Okuma `IF … N0020`), a value without an address
 //    that is not assigned (`CYCL DEF 200`, `LBL 1`, `BLK FORM 0.1`), block numbers,
 //    program markers, labels, variables, strings and comments.
@@ -37,6 +42,12 @@
 //    (`keepComments`): the case of a Sinumerik `;$PATH=` folder is the control's business.
 //  - **Block numbers** are kept per file, not per program: a number one program of the
 //    file jumps to is kept in every program of it. Stricter than the control, never looser.
+//  - **The ISO part of a Sinumerik program** (5d-56, `core/profiles/isoSwitch.ts`): round brackets
+//    hold a comment there, nested ones too, so `(A ; B) Y5.` keeps its `Y5.`. Every number behind a
+//    `P`, a `Q` or a `GOTO` may name a block (`G71 P50 Q60`), so that block keeps its number, and so
+//    does the target of a Siemens jump. A bracket of the Siemens language (`CYCLE81(…)`, `X=AC(…)`)
+//    is code there too, because a Siemens program can be taken for ISO code. A
+//    value keeps its point on any machine: how ISO mode reads `X50` is a setting of its own.
 //  - **Cycle names** (`ignoreCycleNames`, §7.16 #148) go by the span of the `(?<name>…)`
 //    group of a `compare.cycleNames` pattern, and only when every token in that span is a
 //    name: an unknown word or a word without a value that is no value address of the
@@ -49,6 +60,7 @@ import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, NcToken, NumericLiteral } from '$lib/core/nc/types';
 import type { NumberInput } from '$lib/core/machines/types';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
+import { isoCode, isoLinesOf, isoTargets, isoTokens } from '$lib/core/profiles/isoSwitch';
 import type { Msg } from '$lib/app/types';
 import { keepCommentPatterns } from '$lib/core/transforms/controlComments';
 import { diffLines, type LineEdit } from '$lib/core/transforms/lineDiff';
@@ -213,8 +225,19 @@ function escapeLiteral(text: string): string {
  * if the line does; on a profile with a continuation marker every line is tokenized,
  * because a line's tokens depend on the line before it.
  */
-function keptNumbers(lines: readonly string[], cp: CompiledProfile): KeptNumbers {
+function keptNumbers(lines: readonly string[], cp: CompiledProfile, isoLines: Uint8Array | null): KeptNumbers {
   const keep = new Set<BlockKey>();
+  if (isoLines !== null) {
+    for (let i = 0; i < lines.length; i++) {
+      if (isoLines[i] === 0) continue;
+      const targets = isoTargets(isoCode(lines[i], cp));
+      if (targets === null) return { keep: 'all', computedAt: i + 1 };
+      for (const target of targets) {
+        const key = blockKeyOf(target, comparesByText(cp));
+        if (key !== null) keep.add(key);
+      }
+    }
+  }
   if (cp.re.references.length === 0) return { keep, computedAt: 0 };
   const addresses = referenceAddresses(cp);
   // A jump to one of the file's labels (`GOTOF LOOP_A`) names no block; to any other name
@@ -224,7 +247,8 @@ function keptNumbers(lines: readonly string[], cp: CompiledProfile): KeptNumbers
   const candidate = new RegExp([...addresses].map(escapeLiteral).join('|'), 'i');
   let state: LineState | undefined;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    // Siemens code can stand in a line that is taken for ISO code (`GOTOF N50`).
+    const line = isoLines?.[i] === 1 ? isoCode(lines[i], cp) : lines[i];
     if (!sequential && !candidate.test(line)) continue;
     const { tokens, state: next } = tokenizeLine(line, cp, state);
     state = next;
@@ -260,6 +284,17 @@ export function isDataLine(ctx: NormalizeContext, line: number): boolean {
   return ctx.dataLines !== null && ctx.dataLines[line - 1] === 1;
 }
 
+/** True when 1-based `line` of the file `ctx` was prepared for is written in the ISO dialect of a Siemens control. */
+export function isIsoLine(ctx: NormalizeContext, line: number): boolean {
+  return ctx.isoLines !== null && ctx.isoLines[line - 1] === 1;
+}
+
+/** The tokens of one line, read as ISO mode does where `iso` says so. */
+export function lineTokens(line: string, cp: CompiledProfile, prev: LineState | undefined, iso: boolean): { tokens: NcToken[]; state: LineState } {
+  const read = tokenizeLine(line, cp, prev);
+  return iso ? { tokens: isoTokens(line, cp), state: read.state } : read;
+}
+
 /** A list of profile patterns compiled with the profile's flags (and `extra`); a broken one is skipped. */
 function compiledList(patterns: unknown, cp: CompiledProfile, extra = ''): RegExp[] {
   if (!Array.isArray(patterns)) return [];
@@ -291,8 +326,9 @@ export function prepareNormalize(
   machine?: SideMachine,
   over?: NormalizeOverrides,
 ): NormalizeContext {
-  const kept = keptNumbers(lines, cp);
-  return contextOf(cp, machine, kept, dataLinesOf(lines, cp), over);
+  const isoLines = over?.codes ? isoLinesOf(lines, cp, over.codes) : null;
+  const kept = keptNumbers(lines, cp, isoLines);
+  return contextOf(cp, machine, kept, dataLinesOf(lines, cp), isoLines, over);
 }
 
 function contextOf(
@@ -300,6 +336,7 @@ function contextOf(
   machine: SideMachine,
   kept: KeptNumbers,
   dataLines: Uint8Array | null,
+  isoLines: Uint8Array | null,
   over?: NormalizeOverrides,
 ): NormalizeContext {
   const own = pointSignificant(cp.profile, machine);
@@ -307,6 +344,7 @@ function contextOf(
     pointSignificant: typeof over?.pointSignificant === 'boolean' ? over.pointSignificant : own,
     keepBlockNumbers: kept.keep,
     dataLines,
+    isoLines,
     keepComments: keepCommentPatterns(cp),
     cycleNames: cycleNamePatterns(cp),
   };
@@ -322,6 +360,8 @@ interface NumberRules {
   values: ReadonlySet<string>;
   /** The tool word that is never reformatted (a turning profile's `T`), or null. */
   tool: string | null;
+  /** The tool word of the profile, whatever the machine. */
+  toolWord: string | null;
   /** `syntax.incrementalPrefix` (Klartext `I`), upper case, or null. */
   incremental: string | null;
   /** The profile has `"…"` strings, whose case and blanks are never touched. */
@@ -363,6 +403,7 @@ function rulesOf(cp: CompiledProfile): NumberRules {
   const rules: NumberRules = {
     values,
     tool: p.machineType === 'lathe' ? upper(a.tool) : null,
+    toolWord: upper(a.tool),
     incremental: upper(p.syntax?.incrementalPrefix),
     strings: p.syntax?.strings === true,
     names: cp.re.names !== undefined,
@@ -461,6 +502,9 @@ function formattedValue(
   // offset `H`/`D` take no point under calculator input either, so `P1000.` is not `P1000`
   // (review NC-2). Trailing zeros still go (`P1000.0` = `P1000.`).
   if (lit.hasPoint) return canonicalNumber(lit, true);
+  // A word of a data entry is a number the control stores, never a name: `R010` is `R10`. Not the tool word,
+  // whose digits may be a station and an offset.
+  if (data && address !== rules.toolWord) return canonicalNumber(lit, true);
   return null;
 }
 
@@ -562,6 +606,7 @@ function renderLine(
   ctx: NormalizeContext,
   data: boolean,
   trace?: (index: number, text: string | null) => void,
+  iso = false,
 ): string | null {
   const rules = rulesOf(cp);
   // Both are asked only when a token needs the answer: most lines have neither a comment
@@ -622,7 +667,7 @@ function renderLine(
       continue;
     }
     if (kind === 'word' && o.ignoreNumberFormat) {
-      const value = formattedValue(token, previous, rules, ctx, data);
+      const value = formattedValue(token, previous, rules, ctx, data || iso);
       if (value !== null && token.valueText !== undefined && value !== token.valueText) {
         const pointsWith = token.address !== undefined && rules.references.has(token.address);
         if (pointsWith) references ??= referenceEnds(tokens, line, cp, rules);
@@ -630,6 +675,10 @@ function renderLine(
           text = text.slice(0, text.length - token.valueText.length) + value;
         }
       }
+    }
+    // The `N` of a data entry is the number of a parameter: `N01420` is `N1420`.
+    if (kind === 'blockNumber' && data && o.ignoreNumberFormat && token.valueText !== undefined && /^\d+$/.test(token.valueText)) {
+      text = text.slice(0, text.length - token.valueText.length) + withoutLeadingZeros(token.valueText);
     }
     if (o.ignoreWhitespace) text = collapseBlanks(text, rules.strings);
     if (o.ignoreCase) text = foldCase(text, rules.strings);
@@ -647,7 +696,8 @@ function renderLine(
 
 /**
  * One line; `prev` is the state after the line before it (Klartext continuations), and `data`
- * is `isDataLine` of it (the line stands in a Fanuc data entry and keeps its `N`).
+ * is `isDataLine` of it (the line stands in a Fanuc data entry and keeps its `N`), `iso` is
+ * `isIsoLine` of it.
  */
 export function normalizeLine(
   line: string,
@@ -656,9 +706,10 @@ export function normalizeLine(
   ctx: NormalizeContext,
   prev?: LineState,
   data = false,
+  iso = false,
 ): NormalizedLine {
-  const { tokens, state } = tokenizeLine(line, cp, prev);
-  return { text: renderLine(line, tokens, cp, o, ctx, data), state };
+  const { tokens, state } = lineTokens(line, cp, prev, iso);
+  return { text: renderLine(line, tokens, cp, o, ctx, data, undefined, iso), state };
 }
 
 /**
@@ -668,7 +719,8 @@ export function normalizeLine(
  * `start`/`end` still the offsets in the line **as written**. Changes no rule: it is
  * `normalizeLine` with a record of what became of each token. The aligned diff compares
  * these words, so that a block number or `X5.0` against `X5` that the options ignore is not
- * marked, and draws the marks on the original text. `data` is `isDataLine` of the line.
+ * marked, and draws the marks on the original text. `data` is `isDataLine` and `iso`
+ * `isIsoLine` of the line.
  */
 export function normalizedWords(
   line: string,
@@ -677,12 +729,13 @@ export function normalizedWords(
   ctx: NormalizeContext,
   prev?: LineState,
   data = false,
+  iso = false,
 ): { words: NcToken[]; state: LineState } {
-  const { tokens, state } = tokenizeLine(line, cp, prev);
+  const { tokens, state } = lineTokens(line, cp, prev, iso);
   const written: (string | null)[] = new Array(tokens.length).fill(null);
   renderLine(line, tokens, cp, o, ctx, data, (index, text) => {
     written[index] = text;
-  });
+  }, iso);
   const words: NcToken[] = [];
   for (let i = 0; i < tokens.length; i++) {
     const text = written[i];
@@ -730,20 +783,22 @@ export function normalizeLines(
   }
 
   // The block numbers only matter when they are dropped; the walk is skipped otherwise.
-  const kept: KeptNumbers = o.ignoreBlockNumbers ? keptNumbers(lines, cp) : { keep: new Set(), computedAt: 0 };
+  const isoLines = over?.codes ? isoLinesOf(lines, cp, over.codes) : null;
+  const kept: KeptNumbers = o.ignoreBlockNumbers ? keptNumbers(lines, cp, isoLines) : { keep: new Set(), computedAt: 0 };
   if (kept.keep === 'all') notes.push({ key: COMPARE_NOTE_KEYS.blockNumbers, params: { line: kept.computedAt } });
   if (o.ignoreNumberFormat && pointUnsettled(cp.profile, machine)) {
     notes.push({ key: COMPARE_NOTE_KEYS.pointWithoutMachine });
   }
-  const ctx = contextOf(cp, machine, kept, dataLinesOf(lines, cp), over);
+  const ctx = contextOf(cp, machine, kept, dataLinesOf(lines, cp), isoLines, over);
 
   const out: string[] = [];
   const map: number[] = [];
   let state: LineState | undefined;
   for (let i = 0; i < lines.length; i++) {
-    const { tokens, state: next } = tokenizeLine(lines[i], cp, state);
+    const iso = isIsoLine(ctx, i + 1);
+    const { tokens, state: next } = lineTokens(lines[i], cp, state, iso);
     state = next;
-    const text = renderLine(lines[i], tokens, cp, o, ctx, isDataLine(ctx, i + 1));
+    const text = renderLine(lines[i], tokens, cp, o, ctx, isDataLine(ctx, i + 1), undefined, iso);
     if (text === null) continue;
     out.push(text);
     map.push(i + 1);

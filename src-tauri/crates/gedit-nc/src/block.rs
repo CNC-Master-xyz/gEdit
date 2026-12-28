@@ -248,7 +248,7 @@ pub fn power_on_state<'a>(
     tracker: &mut FeedModeTracker<'a>,
     cp: &CompiledProfile,
 ) -> Vec<&'a Json> {
-    tracker.watch_data_entry(&cp.profile);
+    tracker.watch_data_entry(cp);
     let codes: Vec<&str> = match cp.profile.get("modal").get("initial").as_obj() {
         Some(initial) => initial
             .iter()

@@ -37,10 +37,14 @@ import {
   namesPattern,
   operatorClass,
   orderedKeywords,
+  UNREAD_STATE,
+  unknownStartPattern,
+  unreadBlockRules,
   variablePattern,
   wholeLine,
   wordCodes,
   type GrammarRule,
+  type MonarchGrammar,
 } from './shared';
 
 /** The letter an M function starts with, and the role it gets. */
@@ -59,9 +63,11 @@ function decimalMarks(p: Profile): { chars: string; atom: string } {
   return { chars, atom: marks.length > 1 ? `[${chars}]` : escapeLiteral(marks[0] ?? '.') };
 }
 
-/** Builds the rules of a `klartext` grammar, in the order Monarch tries them. */
-export function klartextRules(p: Profile, db: CodeDb): GrammarRule[] {
+/** Builds a `klartext` grammar: the rules of `root` in the order Monarch tries them, and the state of a block that is not read. */
+export function klartextGrammar(p: Profile, db: CodeDb): MonarchGrammar['tokenizer'] {
   const rules: GrammarRule[] = [];
+  /** The rules that paint a word of the tokenizer as a keyword, and what takes their place in a block that is not read. */
+  const words = new Map<GrammarRule, GrammarRule>();
   const marks = decimalMarks(p);
   const numberPat = (o: { signed?: boolean } = {}): string => {
     const sign = o.signed === false ? '' : '[+-]?';
@@ -119,6 +125,19 @@ export function klartextRules(p: Profile, db: CodeDb): GrammarRule[] {
   const leading = p.syntax?.blockNumber?.mode === 'leading-integer';
   const blockNumber = leading ? '\\d+' : (namesPattern([p.syntax?.blockNumber?.prefix ?? 'N']) ?? 'N') + '\\s*\\d+';
   const skip = blockSkipPattern(p);
+  // 5d-31: a block that begins with letters gEdit does not know (`OPEN FILE S500`). In front of
+  // the rules of the block number, which would leave nothing to know the start of the block by.
+  const colons = (p.syntax?.colonWords ?? []).map(escapeLiteral);
+  const unknownStart = unknownStartPattern(p, value, [variables, colons.length === 0 ? null : `(?:${colons.join('|')}):`]);
+  if (unknownStart !== null) {
+    const blank: [string, Role | ''] = ['\\s*', ''];
+    const number: [string, Role | ''] = [`${blockNumber}(?=\\s|$)`, 'blockNumber'];
+    const mark: [string, Role | ''][] = skip === null ? [] : [[skip.pattern, 'skip']];
+    for (const head of skip === null ? [[blank, number]] : [[blank, ...mark, blank, number], [blank, number, blank, ...mark], [blank, ...mark], [blank, number], []]) {
+      const parts = [...head, blank];
+      rules.push([lineStart(`${parts.map(([source]) => `(${source})`).join('')}(${unknownStart})`), [...parts.map(([, role]) => role), { token: '', next: UNREAD_STATE }]]);
+    }
+  }
   if (skip?.before) {
     rules.push([lineStart(`(\\s*)(${skip.pattern})(\\s*)(${blockNumber})(?=\\s|$)`), ['', 'skip', '', 'blockNumber']]);
   }
@@ -154,14 +173,23 @@ export function klartextRules(p: Profile, db: CodeDb): GrammarRule[] {
   const short = alternation(keywords.filter((keyword) => keyword.length === 1).map(keywordPattern));
   // A word code of the database that is also the start of a number (`R0` in `R0,5`, the
   // radius 0.5) is that number, not the code with a stray fraction behind it.
-  if (long !== null) rules.push([`${long}(?![A-Za-z])(?!${marks.atom}\\d)`, 'keyword']);
+  if (long !== null) {
+    const rule: GrammarRule = [`${long}(?![A-Za-z])(?!${marks.atom}\\d)`, 'keyword'];
+    rules.push(rule);
+    const own = alternation(orderedKeywords(p).filter((keyword) => keyword.length > 1).map(keywordPattern));
+    words.set(rule, own === null ? [rule[0], ''] : [`${own}(?![A-Za-z])(?!${marks.atom}\\d)`, 'keyword']);
+  }
   if (short !== null) rules.push([`${short}(?=\\s|$)`, 'keyword']);
 
   // 8 M functions, 9 the rotation direction (`DR+` counter-clockwise, `DR-` clockwise;
   // a digit or a Q parameter behind it makes it the delta radius of a `TOOL CALL`).
   rules.push([`${escapeLiteral(M_FUNCTION.letter)}\\d{1,3}(?![A-Za-z0-9])`, M_FUNCTION.role]);
   const known = addressNames(db);
-  if (known.includes('DR')) rules.push([`DR[+-](?![\\d${marks.chars}Q])`, 'keyword']);
+  if (known.includes('DR')) {
+    const rule: GrammarRule = [`DR[+-](?![\\d${marks.chars}Q])`, 'keyword'];
+    rules.push(rule);
+    words.set(rule, [rule[0], '']);
+  }
 
   // 10 to 14: the addresses the profile gives a meaning, then the rest of the database.
   const own = letterAddresses(p);
@@ -198,5 +226,5 @@ export function klartextRules(p: Profile, db: CodeDb): GrammarRule[] {
   if (p.syntax?.wordSeparatorRequired === true) rules.push(['[A-Za-z][A-Za-z0-9+\\-.:\\\\/_]*', '']);
   rules.push(['\\s+', '']);
 
-  return rules;
+  return unknownStart === null ? { root: rules } : { root: rules, [UNREAD_STATE]: unreadBlockRules(rules, words) };
 }

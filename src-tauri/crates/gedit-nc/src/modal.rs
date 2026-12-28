@@ -15,7 +15,7 @@ use std::rc::Rc;
 
 use crate::code_entry::{self, CodeEntries, CodeEntry, Sets};
 
-use crate::data_entry::DataEntry;
+use crate::data_entry::{DataEntry, Place};
 use crate::decimal::Decimal;
 use crate::json::{float_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -1142,6 +1142,92 @@ fn within(spans: &[(i64, i64)], line: i64) -> bool {
     spans.iter().any(|(from, to)| (*from..*to).contains(&line))
 }
 
+/// The cycle a block defines, for the call that comes (rule 11).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Definition {
+    /// One the code data describes.
+    Known(Cycle),
+    /// A machining cycle the code data does not describe.
+    Machining,
+    /// A program (`SEL CYCLE`): what it does is not known.
+    Program,
+    /// A cycle of the machine builder, or one nobody here knows.
+    Unread,
+}
+
+/// What a cycle that the code data does not describe is to the next call, by its number; `None`
+/// for one that works where it is defined: a call runs the machining cycle that was defined last
+/// (TNC 640 cycles p. 64-66, iTNC 530 cycles p. 53-55).
+///
+/// The machining cycles are the list "before a cycle call" of the TNC 426 (Klartext p. 230) and
+/// the table of the TNC 640 (cycles p. 896-898). From their definition work 239 (p. 425), 270, 271
+/// and 285 (p. 289, 315, 406), 800 and 801 (p. 449, 454, 898), 1000 to 1002, 1030, 1032 and 1033
+/// (p. 586-602) and all touch probe cycles, among them the cameras 600 and 601 (p. 615, 822, 901).
+///
+/// Of two numbers it is not known. 238 moves the axes to measure the machine and cuts nothing
+/// (p. 422); p. 423 has it called, the table on p. 897 has it work from its definition. 892 works
+/// from its definition in the table on p. 898, and neither the list on p. 64 nor its own pages
+/// (p. 464-465) say so.
+///
+/// The TypeScript twin is `numberedCycle` in `modal.ts`.
+fn numbered_cycle(number: Option<&str>) -> Option<Definition> {
+    let whole = number.and_then(|number| number.split('.').next()?.parse::<i64>().ok());
+    match whole {
+        Some(
+            239
+            | 270
+            | 271
+            | 285
+            | 400..=499
+            | 600
+            | 601
+            | 800
+            | 801
+            | 1000..=1002
+            | 1030
+            | 1032
+            | 1033
+            | 1400..=1499,
+        ) => None,
+        Some(
+            1
+            | 3..=6
+            | 15
+            | 16
+            | 27..=29
+            | 39
+            | 210..=215
+            | 230
+            | 231
+            | 272..=276
+            | 286
+            | 287
+            | 292
+            | 810..=815
+            | 820..=824
+            | 830..=832
+            | 840..=842
+            | 850..=852
+            | 860..=862
+            | 870..=872
+            | 880
+            | 883,
+        ) => Some(Definition::Machining),
+        _ => Some(Definition::Unread),
+    }
+}
+
+/// `SEL CYCLE` names a program that the next cycle call runs (TNC 640 cycles p. 66).
+fn selects_cycle(tokens: &[Token]) -> bool {
+    let code = tokens.iter().filter(|token| token.kind != Kind::Comment);
+    let text = upper(&code.map(|token| token.text.as_str()).collect::<String>());
+    text.match_indices("SEL").any(|(at, word)| {
+        let behind = &text[at + word.len()..];
+        let name = behind.trim_start();
+        name.len() < behind.len() && name.starts_with("CYCLE")
+    })
+}
+
 /// The per-block flags of §7.4.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BlockFlags {
@@ -1181,6 +1267,8 @@ struct Facts {
     axis_plane: bool,
     f_not_feed: bool,
     cycle: Option<String>,
+    /// Works where it is defined (`actsAtDefinition`), so no call runs it.
+    at_definition: bool,
 }
 
 fn facts_of(read: &CodeEntry) -> Facts {
@@ -1197,6 +1285,7 @@ fn facts_of(read: &CodeEntry) -> Facts {
         axis_plane: sets.get("planeFromAxisWord").is_true(),
         f_not_feed: read.f_not_feed,
         cycle: sets.get("cycle").as_str().map(str::to_string),
+        at_definition: read.acts_at_definition,
     }
 }
 
@@ -1315,6 +1404,10 @@ pub struct ModalInterpreter<'a> {
     has_empty_closes: bool,
     has_block_feed: bool,
     has_modal_next: bool,
+    /// The database has cycles that are defined and called (Heidenhain).
+    has_definitions: bool,
+    /// Such cycles are `G` codes (DIN/ISO).
+    has_g_definitions: bool,
     /// Rule 16: the codes that own words, by the place of their entry.
     owners: HashMap<usize, (String, BTreeSet<String>, bool)>,
     owner_heads: HashSet<String>,
@@ -1382,6 +1475,10 @@ pub struct ModalInterpreter<'a> {
     /// Rule 16: the words of the line just applied that a code of its block owns, by the
     /// place of the token in the line.
     owned: HashMap<usize, String>,
+    /// Rule 18: the data entry mode of the profile (Fanuc `G10 L52` … `G11`), `None` without
+    /// one, and where the line just applied stands in it. Not in the state.
+    data_entry: Option<DataEntry>,
+    place: Place,
     continued: bool,
     units: Setting,
     diameter: Option<Setting>,
@@ -1391,6 +1488,8 @@ pub struct ModalInterpreter<'a> {
     block_dwell: Option<String>,
     block_run: Option<Cycle>,
     block_defined: Option<Cycle>,
+    /// The cycle without data that the block defines.
+    block_undescribed: Option<Definition>,
     block_upper_limit: bool,
     block_lower_limit: bool,
     block_owner: Option<usize>,
@@ -1511,6 +1610,11 @@ impl<'a> ModalInterpreter<'a> {
             has_modal_next: entries
                 .iter()
                 .any(|entry| cycle_is(entry, "call-modal-next")),
+            has_definitions: entries.iter().any(|entry| cycle_is(entry, "define")),
+            has_g_definitions: entries.iter().any(|entry| {
+                let code = entry.json.get("code").as_str().unwrap_or("");
+                cycle_is(entry, "define") && head_of(code) == "G"
+            }),
             owners,
             owner_heads,
             entries,
@@ -1558,6 +1662,8 @@ impl<'a> ModalInterpreter<'a> {
             block_subs: HashMap::new(),
             modal_ambiguous: None,
             owned: HashMap::new(),
+            data_entry: cp.and_then(DataEntry::of),
+            place: Place::Outside,
             continued: false,
             units: Setting {
                 value: UNKNOWN.to_string(),
@@ -1571,6 +1677,7 @@ impl<'a> ModalInterpreter<'a> {
             block_dwell: None,
             block_run: None,
             block_defined: None,
+            block_undescribed: None,
             block_upper_limit: false,
             block_lower_limit: false,
             block_owner: None,
@@ -1648,6 +1755,10 @@ impl<'a> ModalInterpreter<'a> {
         self.return_level = None;
         self.spindle_angle = None;
         self.owned.clear();
+        if let Some(entry) = &mut self.data_entry {
+            entry.reset();
+        }
+        self.place = Place::Outside;
         self.clear_block();
         self.continued = false;
 
@@ -1760,6 +1871,25 @@ impl<'a> ModalInterpreter<'a> {
             }
             self.clear_block();
         }
+        self.place = match &mut self.data_entry {
+            Some(entry) => entry.step(tokens),
+            None => Place::Outside,
+        };
+        if self.place.inside() {
+            // Rule 18: the words of a data line are values the control stores (`T101 S3000
+            // F200` fills the tool table), no modes, no feed, no speed and no tool. Of the
+            // line that ends the entry only its codes count.
+            self.axis_plane = false;
+            self.block_modal_next = false;
+            self.owned.clear();
+            if self.place == Place::End {
+                self.read_values(&[]);
+                for (code, place) in &codes {
+                    self.apply_code(code, line, *place);
+                }
+            }
+            return;
+        }
 
         // Two passes, because a block is not a sentence: every code of the block is applied
         // before a single address word is read (rules 4 and 6 both depend on it).
@@ -1772,6 +1902,9 @@ impl<'a> ModalInterpreter<'a> {
             });
         if self.block_modal_next {
             self.mcall = None;
+        }
+        if self.has_definitions {
+            self.apply_undescribed(tokens, line);
         }
         for (code, place) in &codes {
             self.apply_code(code, line, *place);
@@ -1828,6 +1961,26 @@ impl<'a> ModalInterpreter<'a> {
         }
     }
 
+    /// Rule 18: the line just applied stands in a data entry (Fanuc `G10 L52` … `G11`, the end
+    /// line included): its words are data, not words of the program.
+    pub fn in_data_entry(&self) -> bool {
+        self.place.inside()
+    }
+
+    /// Rule 18, asked before the line is applied: it stands in a data entry, so its `N` is no
+    /// block a jump goes to.
+    pub fn is_data_line(&self, tokens: &[Token]) -> bool {
+        let entry = self.data_entry.as_ref();
+        entry.is_some_and(|entry| entry.place_of(tokens).inside())
+    }
+
+    /// Reads every line as a line of the program from here on: for a caller that asks
+    /// [`DataEntry`] itself and does not give the data lines to this interpreter.
+    pub fn ignore_data_entry(&mut self) {
+        self.data_entry = None;
+        self.place = Place::Outside;
+    }
+
     /// Forgets what the block just applied said about itself (the §7.4 `block` flags).
     fn clear_block(&mut self) {
         self.block = BlockFlags::default();
@@ -1835,6 +1988,7 @@ impl<'a> ModalInterpreter<'a> {
         self.block_dwell = None;
         self.block_run = None;
         self.block_defined = None;
+        self.block_undescribed = None;
         self.block_upper_limit = false;
         self.block_lower_limit = false;
         self.block_owner = None;
@@ -2268,8 +2422,8 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     /// The end of the last call after every move that a code of the same group began: the
-    /// calls nest (Okuma `MODIN` in `MODIN`). A code that ends calls gEdit does not know
-    /// (`G300`) ends no other.
+    /// calls nest (Okuma `MODIN` in `MODIN`). The end of the calls of another group ends no
+    /// other: `G300` ends a macro of the machine builder and never a `MODIN`.
     fn end_modal_program(&mut self, group: Option<&str>) {
         let last = self.modal_programs.iter().rposition(|code| {
             self.entry_at(code)
@@ -2589,6 +2743,75 @@ impl<'a> ModalInterpreter<'a> {
         }
     }
 
+    /// Rule 11: a definition of a cycle the database does not describe (`CYCL DEF 272`, `G880`,
+    /// `SEL CYCLE`) replaces the one before it as well. A call runs it under the name it is written
+    /// with, and nothing else is known of it. The number says which ones leave the cycle defined
+    /// before (`numbered_cycle`).
+    fn apply_undescribed(&mut self, tokens: &[Token], line: i64) {
+        let mut found = None;
+        if selects_cycle(tokens) {
+            found = Some((Definition::Program, "SEL CYCLE".to_string()));
+        }
+        for (i, token) in tokens.iter().enumerate() {
+            let address = token.address.as_deref().unwrap_or("");
+            let (code, number) = match token.kind {
+                Kind::Keyword => {
+                    let code = keyword_code(tokens, i, &self.index);
+                    (code, keyword_parts(tokens, i).1)
+                }
+                Kind::Word
+                    if self.has_g_definitions && upper(address) == "G" && !is_assignment(token) =>
+                {
+                    match nonempty(token.value_text.as_deref()) {
+                        Some(number) => (format!("{}{}", address, number), Some(number)),
+                        None => continue,
+                    }
+                }
+                _ => continue,
+            };
+            let undescribed = match self.entry_at(&code) {
+                Some(place) => {
+                    let facts = &self.facts[place];
+                    facts.group.as_deref() == Some("cycle")
+                        && facts.cycle.is_none()
+                        && !facts.at_definition
+                }
+                None => token.kind == Kind::Word,
+            };
+            let Some(definition) = numbered_cycle(number).filter(|_| undescribed) else {
+                continue;
+            };
+            let name = match number.and_then(|number| number.split('.').next()) {
+                Some(whole) if token.kind == Kind::Keyword => format!("{} {}", code, whole),
+                _ => code,
+            };
+            found = Some((definition, name));
+        }
+        if let Some((definition, code)) = found {
+            // The next machining cycle defined with `CYCL DEF` ends `M89` (TNC 640 cycles p. 66).
+            // Behind one nobody knows and behind `SEL CYCLE` the positions still count as calls.
+            if definition == Definition::Machining {
+                self.modal_call = None;
+            }
+            self.block_undescribed = Some(definition);
+            self.defined_cycle = Some(Cycle {
+                code,
+                line,
+                pitch_feed: false,
+            });
+        }
+    }
+
+    /// Whether `code`, a cycle that runs, is one the database does not describe
+    /// (`apply_undescribed`).
+    pub fn is_undescribed(&self, code: &str) -> bool {
+        let undescribed = |place: usize| {
+            let facts = &self.facts[place];
+            facts.group.as_deref() == Some("cycle") && facts.cycle.is_none()
+        };
+        self.has_definitions && self.entry_at(code).is_none_or(undescribed)
+    }
+
     /// Rule 11: a cycle defined once and run where it is called.
     fn apply_defined(&mut self, cycle: &str, code: &str, line: i64, pitch: bool) {
         if cycle == "define" {
@@ -2600,6 +2823,7 @@ impl<'a> ModalInterpreter<'a> {
                 pitch_feed: pitch,
             };
             self.block_defined = Some(defined.clone());
+            self.block_undescribed = None;
             self.defined_cycle = Some(defined);
             self.modal_call = None;
             return;
@@ -3096,6 +3320,10 @@ impl<'a> ModalInterpreter<'a> {
             self.pitch_feed_ambiguous().map_or(Json::Null, Json::from),
         );
         state.insert("block", Json::Obj(block));
+        // Rule 18: only on a line of a data entry.
+        if let Some(entry) = self.data_entry.as_ref().filter(|_| self.in_data_entry()) {
+            state.insert("dataEntry", Json::from(entry.code()));
+        }
         Json::Obj(state)
     }
 
@@ -3294,9 +3522,16 @@ impl<'a> ModalInterpreter<'a> {
         self.active_cycle_state().map(|cycle| cycle.code.as_str())
     }
 
-    /// The code of the cycle the last `'define'` entry stored, or `None` (rule 11).
+    /// The cycle a call runs: the one defined last, or `None` before one (rule 11). It may be one
+    /// the database does not describe ([`ModalInterpreter::is_undescribed`]).
     pub fn defined_cycle(&self) -> Option<&Cycle> {
         self.defined_cycle.as_ref()
+    }
+
+    /// The cycle the block just applied defines, one without data included.
+    pub fn block_definition(&self) -> Option<Definition> {
+        let known = || self.block_defined.clone().map(Definition::Known);
+        self.block_undescribed.clone().or_else(known)
     }
 
     /// The code that switched the modal call on (`M89`), or `None` (rule 11).
@@ -3420,8 +3655,6 @@ pub struct FeedModeTracker<'a> {
     old_ambiguous: Option<String>,
     block_tapping: Option<String>,
     block_data: Option<String>,
-    /// The data entry mode ([`FeedModeTracker::watch_data_entry`]), `None` without one.
-    data_entry: Option<DataEntry>,
 
     /// `G94`, `G95`, `G93`, `G931`, or the feed word in force (`FU`, `FZ`).
     pub feed_mode: String,
@@ -3507,7 +3740,6 @@ impl<'a> FeedModeTracker<'a> {
             old_ambiguous: None,
             block_tapping: None,
             block_data: None,
-            data_entry: None,
             feed_mode: "G94".to_string(),
             css: false,
             active_cycle: None,
@@ -3536,17 +3768,14 @@ impl<'a> FeedModeTracker<'a> {
         self.clear_old_cycle();
         self.clear_block_flags();
         self.written.clear();
-        if let Some(entry) = &mut self.data_entry {
-            entry.reset();
-        }
         self.in_data_entry = false;
         self.publish();
     }
 
-    /// Reads the data entries `profile` declares from here on: the words of their lines are
+    /// Reads the data entries the profile declares from here on: the words of their lines are
     /// data of the code that opened them, as the words of that code's own block are.
-    pub fn watch_data_entry(&mut self, profile: &Json) {
-        self.data_entry = DataEntry::of(profile);
+    pub fn watch_data_entry(&mut self, cp: &CompiledProfile) {
+        self.interp.data_entry = DataEntry::of(cp);
     }
 
     fn clear_block_flags(&mut self) {
@@ -3657,13 +3886,17 @@ impl<'a> FeedModeTracker<'a> {
             self.clear_block_flags();
         }
         self.interp.update(tokens, self.line, "", Some(continued));
-        self.written = self.written_of(tokens);
-        self.in_data_entry = false;
-        if let Some(entry) = &mut self.data_entry {
-            self.in_data_entry = entry.step(tokens).inside();
-            if self.in_data_entry && self.block_data.is_none() {
-                self.block_data = Some(entry.code.clone());
-            }
+        self.in_data_entry = self.interp.in_data_entry();
+        // Rule 18: a data line writes no codes, whatever its letters are.
+        let data_line = self.interp.place == Place::Data;
+        self.written = if data_line {
+            Vec::new()
+        } else {
+            self.written_of(tokens)
+        };
+        if self.in_data_entry && self.block_data.is_none() {
+            let entry = self.interp.data_entry.as_ref();
+            self.block_data = entry.map(|entry| entry.code().to_string());
         }
         for (place, _) in &self.written {
             let read = self.interp.entries[*place];
@@ -3675,7 +3908,9 @@ impl<'a> FeedModeTracker<'a> {
                 self.block_data = canonical;
             }
         }
-        self.apply_fallbacks(tokens);
+        if !data_line {
+            self.apply_fallbacks(tokens);
+        }
         self.publish();
     }
 

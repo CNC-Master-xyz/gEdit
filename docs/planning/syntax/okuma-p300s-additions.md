@@ -107,7 +107,7 @@ The next-tool words (`MT=`) are not mistaken for a tool call today, and must not
 
 The trial patterns were a sketch and are not in this paper.
 
-**One trap:** the manual writes `TD=010005M423` without a space (p. 45). The tokenizer reads that as one word, so `M423` is not seen as a code there. The tool patterns work on the text and are not affected. Colouring and help for that `M423` are; leave this unless it proves easy to fix.
+**One trap:** the manual writes `TD=010005M423` without a space (p. 45). The tokenizer read that as one word, so `M423` was not seen as a code there. Fixed on 2026-12-28 (roadmap 5d-09): the value ends where its number ends.
 
 ### B. Code file: 20 new entries and 3 changed ones, each with `review: "pending"` — do it
 
@@ -193,8 +193,17 @@ The machining centre profile states its own tool rule and has no *Tool word* cho
 
 Three entries changed: `G24` has `HP` from 1 to 6 (TM p. 43, 54, 58); `M6` says that `MT=` prepares the tool (TM p. 43); `G21` says what `HP=1` and `HP=4` are on these lathes (OP p. 121–124). **`G21 HP=6` was not added**: no page shows it.
 
-The profile also lists `BT`, `BA`, `OF`, `OS`, `TDS`, `TP`, `ATP` and `AHP` as words of the control, so the hover no longer calls them a variable of the program. They have no entry of their own.
+The profile also lists `BT`, `BA`, `OF`, `OS`, `TDS`, `TP`, `ATP` and `AHP` as words of the control, so the hover no longer calls them a variable of the program. `ATP` and `AHP` are words of `G171` and have no entry of their own. The other six have one since 2026-12-28 (5d-11):
+
+| Entry | Page (OP = LG32-163-R10) |
+| --- | --- |
+| `BT` | OP p. 28, 46, 48, 50, 51, 431. Beside `TS=` and `TSG=` in TD mode by p. 46 and 48; the table on p. 431 gives an alarm for `TL=` there |
+| `TP` | OP p. 28, 51-53, 432. **Contradiction:** p. 432 gives an alarm in TD mode, p. 56-57 names it for both modes |
+| `BA` | OP p. 25, 26, 46, 56-59, 432. It turns the B axis. No command follows the angle |
+| `OF` | OP p. 53, 432 |
+| `OS` | OP p. 30, 34, 36, 37, 432; PG p. 200, 203 |
+| `TDS` | OP p. 28, 45 |
 
 ### Not done
 
-Templates (no form was worth one), schedule programs, the system variables, `M277` and `M322`. The packed form `TD=010005M423` calls its tool, but the `M423` in it has no colour and no help of its own.
+Templates (no form was worth one), schedule programs, the system variables, `M277` and `M322`.

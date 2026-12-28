@@ -839,6 +839,19 @@
           ],
           "default": "/"
         },
+        "sectionLinesUnnumbered": {
+          "title": "Section lines take no block number",
+          "description": "One program only: true when a block number in front of a line that starts or ends a section would hide it, for example $1. Renumber, the number on Enter and templates then write none on these lines.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "default": false
+        },
         "sectionEnd": {
           "title": "Section end",
           "description": "One program only: a pattern for the line that ends a section. Left out: a section runs to the next start.",
@@ -974,6 +987,9 @@
                 "type": "null"
               },
               "sectionSeparator": {
+                "type": "null"
+              },
+              "sectionLinesUnnumbered": {
                 "type": "null"
               }
             }

@@ -188,15 +188,17 @@ export default {
   outputCut_one: '… 1 more character, not shown here.',
   outputCut_other: '… {count} more characters, not shown here.',
   // D7.4, core/profiles/positionsUnread.ts; not in SCRIPT_STATUS_KEYS either.
-  positionsUnread: '{script} did not run: gEdit does not read the positions of {profile} programs yet',
+  positionsUnread: '{script} did not run: gEdit does not yet read the positions of programs for {profile}',
   // D7.7, core/profiles/speedsUnread.ts.
-  speedsUnread: '{script} did not run: gEdit does not read the spindle speeds of {profile} programs yet',
+  speedsUnread: '{script} did not run: gEdit does not yet read the spindle speeds of programs for {profile}',
   // D7.6, core/profiles/isoSwitch.ts: the same for a program with a part in the ISO dialect.
   // `…Above`: the part stands above the first `G290` of the program.
   isoSwitch: '{script} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language only',
   isoSwitchAbove: '{script} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit reads their positions in the Siemens language only',
+  isoSwitchStart: '{script} did not run: the machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect, and gEdit reads its positions in the Siemens language only',
   isoSwitchSpeeds: '{script} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit reads its speeds in the Siemens language only',
   isoSwitchSpeedsAbove: '{script} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit reads their speeds in the Siemens language only',
+  isoSwitchSpeedsStart: '{script} did not run: the machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect, and gEdit reads its speeds in the Siemens language only',
   // R1, core/profiles/contradiction.ts: a script whose result replaces text, on a program
   // that says it is another dialect's. Not in SCRIPT_STATUS_KEYS: the guard's own module
   // emits it, as `readOnly` does for the lock.

@@ -24,6 +24,7 @@ use std::rc::Rc;
 use crate::brother_blocks;
 use crate::code_entry::{CodeEntries, Sets};
 use crate::cycles::{self, CycleRefusal, Hole, HoleMove, PeckValues};
+use crate::data_entry;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom;
 use crate::json::{float_repr, py_repr, Json, Obj};
@@ -3135,6 +3136,12 @@ fn estimate(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
             reason: "selection-unprimed",
         });
     }
+    findings.extend(setup.unclosed_data().inside.iter().map(|open| Finding {
+        line: open.line,
+        severity: "warning",
+        message: open.warning("counted"),
+        reason: data_entry::UNCLOSED,
+    }));
     let groups = setup.channel_groups(lines);
     let mut walks: Vec<Walk> = Vec::new();
     let mut rows: Vec<Row> = Vec::new();

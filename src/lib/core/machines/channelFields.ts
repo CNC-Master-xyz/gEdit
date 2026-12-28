@@ -37,6 +37,7 @@ export const CF = {
   sectionStart: 'sectionStart',
   sectionEnd: 'sectionEnd',
   sectionSeparator: 'sectionSeparator',
+  sectionLinesUnnumbered: 'sectionLinesUnnumbered',
   fileName: 'fileName',
   fileNameFor: 'fileNameFor',
   marker: 'marker',
@@ -133,6 +134,13 @@ export function channelFields(
     text(CF.sectionStart, t('machines.channels.advanced.sectionStart'), t('machines.channels.advanced.sectionStartHelp', n)),
     text(CF.sectionEnd, t('machines.channels.advanced.sectionEnd'), t('machines.channels.advanced.sectionEndHelp')),
     text(CF.sectionSeparator, t('machines.channels.advanced.sectionSeparator'), t('machines.channels.advanced.sectionSeparatorHelp', n)),
+    {
+      id: CF.sectionLinesUnnumbered,
+      type: 'bool',
+      label: t('machines.channels.advanced.sectionLinesUnnumbered'),
+      help: t('machines.channels.advanced.sectionLinesUnnumberedHelp'),
+      default: false,
+    },
     text(CF.fileName, t('machines.channels.advanced.fileName'), t('machines.channels.advanced.fileNameHelp')),
     text(CF.fileNameFor, t('machines.channels.advanced.fileNameFor'), t('machines.channels.advanced.fileNameForHelp', TEMPLATE_WORDS)),
     text(CF.marker, t('machines.channels.advanced.marker', n), t('machines.channels.advanced.markerHelp')),
@@ -248,7 +256,7 @@ export function layoutFieldsFor(p: ChannelParams | undefined, o?: ChannelFieldOp
 /** The advanced layout fields this layout uses: the patterns, and only its own. */
 export function layoutAdvancedFor(p: ChannelParams | undefined, o?: ChannelFieldOptions): FieldSpec[] {
   const { layoutAdvanced } = channelFields(p, o);
-  if (p?.layout === 'single-file') return only(layoutAdvanced, [CF.sectionStart, CF.sectionEnd, CF.sectionSeparator]);
+  if (p?.layout === 'single-file') return only(layoutAdvanced, [CF.sectionStart, CF.sectionEnd, CF.sectionSeparator, CF.sectionLinesUnnumbered]);
   if (p?.layout === 'multi-file') return only(layoutAdvanced, [CF.fileName, CF.fileNameFor, CF.marker, CF.firstFileName]);
   return [];
 }
@@ -302,6 +310,7 @@ export function layoutToValues(p: ChannelParams | undefined): Record<string, unk
     [CF.sectionStart]: p?.sectionStart ?? '',
     [CF.sectionEnd]: p?.sectionEnd ?? '',
     [CF.sectionSeparator]: p?.sectionSeparator ?? '',
+    [CF.sectionLinesUnnumbered]: p?.sectionLinesUnnumbered === true,
     [CF.fileName]: p?.fileName ?? '',
     [CF.fileNameFor]: p?.fileNameFor ?? '',
     [CF.marker]: p?.marker ?? '',
@@ -310,7 +319,7 @@ export function layoutToValues(p: ChannelParams | undefined): Record<string, unk
 }
 
 const PATTERN_MEMBERS = {
-  'single-file': ['sectionStart', 'sectionEnd', 'sectionSeparator'],
+  'single-file': ['sectionStart', 'sectionEnd', 'sectionSeparator', 'sectionLinesUnnumbered'],
   'multi-file': ['fileName', 'fileNameFor', 'marker', 'firstFileName'],
 } as const;
 
@@ -353,6 +362,10 @@ export function layoutFromValues(values: Record<string, unknown>, base: ChannelP
   if (typeof values[CF.sectionStart] === 'string' && layout === 'single-file') next.sectionStart = values[CF.sectionStart] as string;
   if (values[CF.stopsAndEnds] === true) next.stopsAndEndsWait = true;
   else if (base?.stopsAndEndsWait !== undefined) next.stopsAndEndsWait = false;
+  if (layout === 'single-file') {
+    if (values[CF.sectionLinesUnnumbered] === true) next.sectionLinesUnnumbered = true;
+    else if (base?.sectionLinesUnnumbered !== undefined) next.sectionLinesUnnumbered = false;
+  }
   return next;
 }
 

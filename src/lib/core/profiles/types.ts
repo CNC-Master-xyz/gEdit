@@ -157,8 +157,9 @@ export interface ReferenceRule {
   rewrite?: boolean;
   /**
    * D7.7: `'file'` is `own` for a reference whose target may also stand in another part of the file
-   * (Fagor `#ABORT N500`, with `N500:` above the main program). Where only another part has the
-   * number, Renumber refuses, and Check Program does not miss the block.
+   * (Fagor `#ABORT N500`, with `N500:` above the main program). Renumber follows it when the
+   * number stands once in the file and refuses when it stands more than once; Check Program does
+   * not miss the block.
    */
   program?: ReferenceRuleProgram;
   /**
@@ -338,6 +339,13 @@ export interface Profile {
     initial?: Record<string, string>;
     units?: 'mm' | 'inch';
     diameter?: 'on' | 'off';
+    /**
+     * 5d-55. The language the control reads a program in from its first line: `'iso'` its ISO
+     * dialect (as behind `G291`), `'native'` or left out its own. A variant sets it (Sinumerik
+     * `startLanguage`); `isoSwitch.ts` and the crate's `iso_parts` read it. No code in `initial`:
+     * a program that starts with `PROC` is in the Siemens language, so `G291` would be a false state.
+     */
+    language?: 'iso' | 'native';
     /** A key per modal group, plus `units` and `diameter`. */
     sources?: Record<string, ParamSource>;
   };
@@ -751,6 +759,15 @@ export interface Profile {
      */
     longAddresses?: string[];
     /**
+     * 5d-31. The words a block may begin with besides `keywords` (Klartext `FL`, `TRANS`), of two
+     * letters or more. Where the profile lists them, a block that begins with other letters
+     * (`ABC S500`, `OPEN FILE S500`) is one gEdit does not read: both tokenizers give the words
+     * behind the letters as `unknown` tokens without an address, so no command, hover or colour
+     * takes them for a speed, a feed, a tool or a position. The two scale commands leave them and
+     * say so. A word with its value (`FQ10`, `X+5`) begins a block as before. Absent: no such rule.
+     */
+    blockStartWords?: string[];
+    /**
      * D7.4 (syntax-heidenhain-iso §2.3): the character that may close a block (Heidenhain
      * DIN/ISO `*`). It is an operator token as everywhere; as the last one of its line, before a
      * comment or a continuation mark, it ends the block and is no part of the value before it:
@@ -1033,10 +1050,13 @@ export interface PointlessFeedChoice {
 
 /**
  * A profile overlay: merged like `extends` (AD-16) and limited to these members, so a
- * variant can change the power-on state, the tool rule, the numbering and the addresses —
- * and nothing else. The validator enforces the limit.
+ * variant can change the power-on state, the tool rule, the numbering, the addresses and
+ * the number of M codes a block takes (`syntax.maxMCodes`, 5d-44) — and nothing else. The
+ * validator enforces the limit.
  */
-export type ProfileOverlay = Partial<Pick<Profile, 'modal' | 'toolCall' | 'numbering' | 'addresses'>>;
+export type ProfileOverlay = Partial<Pick<Profile, 'modal' | 'toolCall' | 'numbering' | 'addresses'>> & {
+  syntax?: Pick<Profile['syntax'], 'maxMCodes'>;
+};
 
 /** One choice of a variant (`A` or `B` of the Fanuc lathe's G-code system). */
 export interface VariantChoice {

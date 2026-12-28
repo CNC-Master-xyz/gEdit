@@ -382,6 +382,7 @@ describe('decisive headers', () => {
       [';%_N_PLATE_MPF', SINUMERIK_MILL],
       ['$PLATE.MIN%', OKUMA],
       ['%PLATE G71 *', 'heidenhain-iso'],
+      ['%MPF100 G71', SINUMERIK_MILL],
     ];
     for (const [header, expected] of cases) {
       const text = [header, ...millPage(MAX_SNIFF_LINES - 1)].join('\n');
@@ -406,7 +407,7 @@ describe('decisive headers', () => {
     // M9 (WP9.1): the Sinumerik milling profile carries the same two headers as the turning one, and
     // D7.1: the Okuma machining-centre profile the lathe's.
     expect([...headers.keys()].map((key) => key.split(' ')[0]).sort()).toEqual([
-      'heidenhain-iso', KLARTEXT, OKUMA, 'okuma-osp-mill', SINUMERIK, SINUMERIK, 'sinumerik-mill', 'sinumerik-mill',
+      'heidenhain-iso', KLARTEXT, OKUMA, 'okuma-osp-mill', SINUMERIK, SINUMERIK, SINUMERIK, 'sinumerik-mill', 'sinumerik-mill', 'sinumerik-mill',
     ]);
   });
 
@@ -419,6 +420,26 @@ describe('decisive headers', () => {
     expect(detectProfile(BUILTINS, '/work/a.h', calls, KLARTEXT)).toBe(OKUMA);
     // A `BEGIN PGM` that is not a numbered block is only a Klartext line, not a header.
     expect(detectProfile(BUILTINS, '/work/a.nc', ['BEGIN PGM A MM', ...millPage(10)].join('\n'), KLARTEXT)).toBe(FANUC);
+  });
+});
+
+// 5d-40: the tape start of the older Sinumerik controls (810/840), with a unit word behind it,
+// looked like the first line of a Heidenhain DIN/ISO program.
+describe('the tape start `%MPF100`', () => {
+  it('opens a Sinumerik piece as Sinumerik', () => {
+    const turning = ['%MPF100 G71', 'N5 G90 G94', 'N10 T1 D1', 'N15 G96 S180 M4', 'N20 G0 X50 Z2', 'N25 G1 Z-20 F0.2', 'N30 M30'].join('\n');
+    const milling = ['% MPF 12 G71', 'N5 G17 G90', 'N10 T1', 'N15 M6', 'N20 G0 X0 Y0', 'N30 M30'].join('\n');
+    expect(detectBoth(null, turning)).toEqual([SINUMERIK, SINUMERIK]);
+    expect(detectBoth(null, milling)).toEqual([SINUMERIK_MILL, SINUMERIK_MILL]);
+    expect(detectBoth(null, '%SPF234 G71\nN5 G91 X10\nN10 M17')).not.toContain('heidenhain-iso');
+  });
+
+  it('leaves a DIN/ISO program of such a name as DIN/ISO', () => {
+    const blocks = ['N10 G30 G17 X+0 Y+0 Z-20 *', 'N20 T1 G17 S2000 *', 'N30 G98 L1 *', 'N40 G200 Q200=2 *', 'N99999999 %MPF100 G71 *'];
+    // The TNC closes its first line with the star; a name that only starts like it needs none.
+    for (const header of ['%MPF100 G71 *', '%MPFHOLES G71', '%MPF100_2 G71 *']) {
+      expect(detectBoth(null, [header, ...blocks].join('\n')), header).toEqual(['heidenhain-iso', 'heidenhain-iso']);
+    }
   });
 });
 
@@ -482,10 +503,10 @@ describe('variant detection', () => {
   );
 
   it('answers nothing for a profile that declares no variant', () => {
-    // Klartext declares none (the mill has one since D3-4c).
-    const klartext = BUILTINS.find((cp) => cp.profile.id === 'heidenhain-klartext');
-    expect(klartext).toBeDefined();
-    expect(detectVariants(klartext!, 'G98 G83 X1.\n')).toEqual({});
+    // Fagor declares none (the mill has one since D3-4c, Klartext since 5d-44).
+    const fagor = BUILTINS.find((cp) => cp.profile.id === 'fagor-8065');
+    expect(fagor).toBeDefined();
+    expect(detectVariants(fagor!, 'G98 G83 X1.\n')).toEqual({});
   });
 
   it('gives the winner and its margin over the runner-up', () => {

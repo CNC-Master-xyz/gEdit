@@ -43,7 +43,11 @@
 //   - `endLine` closes a segment, which is what the folding provider ranges over. A tool
 //     segment ends before the next tool change or the next program start; a program ends
 //     before the next program; a section ends before the next section, tool or program.
+//   - Lines the map does not read (`unread`, 5d-54: the ISO part of a Sinumerik program) are one
+//     row with the first of them. The part may have changed the tool, so it closes the segment
+//     above it, and the tool in use below it is not known.
 
+import { dataEntryEffectOf, dataEntryOf, type DataEntryEffect, type DataEntryRule } from '$lib/core/nc/dataEntry';
 import { maskComments } from '$lib/core/nc/mask';
 import { commentStepOf, hasBlockComments, tokenizeLine } from '$lib/core/nc/tokenizer';
 import { namesNoTool, nextTool, type NextTool } from '$lib/core/nc/nextTool';
@@ -69,6 +73,13 @@ export interface OutlineItem {
    */
   count?: number;
   children?: OutlineItem[];
+}
+
+/** Lines the map shows as one row and does not read (1-based). */
+export interface UnreadLines {
+  first: number;
+  last: number;
+  text: string;
 }
 
 /** Between the tool label and its descriptive comment (`T1 — CONTOUR ROUGH`). */
@@ -474,27 +485,42 @@ function ownDescription(description: string, number: string | null): string | nu
   return listed.text;
 }
 
+/** What a line does to a comment over several lines (`open`, `close`) or to a data entry. */
+type Step = 'close' | DataEntryEffect;
+
+const opensStretch = (step: Step): boolean => step === 'open' || step === 'restart';
+
 export class OutlineIndex {
   private readonly cp: CompiledProfile;
   private readonly spec: OutlineSpec;
   /** One entry per line, `marks[i]` for line `i + 1`; null when the line says nothing. */
   private marks: (LineMark | null)[] = [];
   /**
-   * D7.7, a dialect with a comment over several lines only (else null): what each line says on its
-   * own, and what it does to such a comment. `marks` is `own` with the lines inside one blanked
-   * (`hideComments`), so `classify` still never looks at another line.
+   * A dialect with a stretch of lines that are no program (else null): a comment over several lines
+   * (D7.7), or a data entry (Fanuc `G10 L52` … `G11`: a `T101` in it is a value, no tool). What each
+   * line says on its own, and what it does to such a stretch. `marks` is `own` with the lines inside
+   * one hidden (`hideInside`), so `classify` still never looks at another line.
    */
-  private own: { marks: (LineMark | null)[]; steps: ('open' | 'close' | null)[] } | null = null;
+  private own: { marks: (LineMark | null)[]; steps: (Step | null)[] } | null = null;
+  /** The data entry of the profile when `own` is about that, null when it is about comments. */
+  private readonly data: DataEntryRule | null;
   /** The last aggregation, dropped by every change. */
   private tree: OutlineItem[] | null = null;
   private tools: number[] | null = null;
   /** An aggregation that `aggregateSome` has started and not finished (T136), or null. */
   private agg: Aggregation | null = null;
 
-  constructor(cp: CompiledProfile) {
+  /** `unread` answers the lines of the text the marks were read from that the map leaves unread, in order. */
+  constructor(cp: CompiledProfile, private readonly unread?: () => readonly UnreadLines[]) {
     this.cp = cp;
     this.spec = specOf(cp);
-    if (hasBlockComments(cp)) this.own = { marks: [], steps: [] };
+    this.data = hasBlockComments(cp) ? null : dataEntryOf(cp);
+    if (hasBlockComments(cp) || this.data !== null) this.own = { marks: [], steps: [] };
+  }
+
+  /** What `line` does to a stretch that is no program. */
+  private stepOf(line: string): Step | null {
+    return this.data === null ? commentStepOf(line, this.cp) : dataEntryEffectOf(line, this.cp, this.data);
   }
 
   /** Rebuilds the whole index from `lines` (1-based when read back). */
@@ -504,8 +530,8 @@ export class OutlineIndex {
     this.marks = marks;
     if (this.own !== null) {
       this.marks = [];
-      this.own = { marks, steps: lines.map((line) => commentStepOf(line, this.cp)) };
-      this.hideComments(0);
+      this.own = { marks, steps: lines.map((line) => this.stepOf(line)) };
+      this.hideInside(0);
     }
     this.invalidate(0);
   }
@@ -522,10 +548,10 @@ export class OutlineIndex {
       const at = Math.max(1, Math.min(startLine, marks.length + 1)) - 1;
       const to = Math.max(at, Math.min(endLineOld, marks.length));
       const fresh = newLines.map((line) => classify(line, this.cp, this.spec));
-      const freshSteps = newLines.map((line) => commentStepOf(line, this.cp));
+      const freshSteps = newLines.map((line) => this.stepOf(line));
       if (fresh.length <= MAX_SPREAD && freshSteps.every((step) => step === null) && steps.slice(at, to).every((step) => step === null)) {
-        // No comment begins or ends here: only these lines change, as in every other dialect.
-        const shown = this.openAbove(at) ? fresh.map(() => null) : fresh;
+        // No comment and no data entry begins or ends here: only these lines change, as in every other dialect.
+        const shown = this.openAbove(at) ? fresh.map((mark) => this.insideMark(mark)) : fresh;
         marks.splice(at, to - at, ...fresh);
         steps.splice(at, to - at, ...freshSteps);
         this.marks.splice(at, to - at, ...shown);
@@ -539,7 +565,7 @@ export class OutlineIndex {
       for (const step of freshSteps) steps.push(step);
       for (const mark of marksBelow) marks.push(mark);
       for (const step of stepsBelow) steps.push(step);
-      this.hideComments(at);
+      this.hideInside(at);
       this.invalidate(at);
       return;
     }
@@ -570,15 +596,27 @@ export class OutlineIndex {
     this.invalidate(start);
   }
 
-  /** D7.7: whether the line at index `at` begins inside a comment over several lines. */
+  /** Whether the line at index `at` begins inside a comment over several lines or a data entry. */
   private openAbove(at: number): boolean {
     const steps = this.own?.steps ?? [];
-    for (let i = at - 1; i >= 0; i--) if (steps[i] !== null) return steps[i] === 'open';
+    for (let i = at - 1; i >= 0; i--) {
+      const step = steps[i];
+      if (step !== null) return opensStretch(step);
+    }
     return false;
   }
 
-  /** D7.7: `marks` from `own`, the lines of a comment over several lines blanked; the marks above `from` stand. */
-  private hideComments(from: number): void {
+  /**
+   * What the map keeps of a line inside: nothing of a comment; of a data entry its comment and section
+   * lines. Its words are values, and a comment behind one of them describes that value, no tool below.
+   */
+  private insideMark(mark: LineMark | null): LineMark | null {
+    if (this.data === null || mark === null) return null;
+    return mark.kind === 'comment' || mark.kind === 'section' ? { ...mark, isTool: false, tool: null, unread: null, perhaps: null, next: null, unload: false } : null;
+  }
+
+  /** `marks` from `own`, the lines inside a comment or a data entry hidden; the marks above `from` stand. */
+  private hideInside(from: number): void {
     if (this.own === null) return;
     const { marks, steps } = this.own;
     let open = this.openAbove(from);
@@ -586,9 +624,11 @@ export class OutlineIndex {
     shown.length = from;
     for (let i = from; i < marks.length; i++) {
       const step = steps[i];
-      // The two statements say nothing themselves: `#COMMENT END` describes no tool below it.
-      shown.push(open || step !== null ? null : marks[i]);
-      if (step !== null) open = step === 'open';
+      // The two statements of a comment say nothing themselves: `#COMMENT END` describes no tool below it.
+      // The block that opens a data entry is a block of the program, and so is a program start that leaves one.
+      const inside = this.data === null ? open || step !== null : open && step !== 'leave' && step !== 'restart';
+      shown.push(inside ? this.insideMark(marks[i]) : marks[i]);
+      if (step !== null) open = opensStretch(step);
     }
   }
 
@@ -635,7 +675,8 @@ export class OutlineIndex {
   private invalidate(start: number): void {
     this.tree = null;
     this.tools = null;
-    if (this.agg !== null && start < this.agg.at + LOOK_BELOW) this.agg = null;
+    // A `G290` further down can say that lines the walk has read are not to be read.
+    if (this.agg !== null && (this.unread !== undefined || start < this.agg.at + LOOK_BELOW)) this.agg = null;
   }
 
   /**
@@ -649,6 +690,7 @@ export class OutlineIndex {
     for (let i = 1; i <= count; i++) {
       const n = line + step * i;
       if (n < 1 || n > this.marks.length) return null;
+      if (this.agg?.unread.some(({ first, last }) => first <= n && n <= last)) return null;
       const mark = this.marks[n - 1];
       if (mark === null) continue;
       if (mark.kind === 'program' || mark.isTool) return null;
@@ -692,7 +734,7 @@ export class OutlineIndex {
    * stops, so a tree built in steps is the tree built at once.
    */
   private aggregate(): void {
-    const walk = this.agg ?? newAggregation();
+    const walk = this.agg ?? newAggregation(this.unread?.());
     this.agg = walk;
     this.walk(walk, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
   }
@@ -707,7 +749,7 @@ export class OutlineIndex {
    */
   aggregateSome(maxLines: number, maxMarks: number): boolean {
     if (this.tree !== null) return true;
-    const walk = this.agg ?? newAggregation();
+    const walk = this.agg ?? newAggregation(this.unread?.());
     this.agg = walk;
     this.walk(walk, maxLines, maxMarks);
     return this.tree !== null;
@@ -750,6 +792,16 @@ export class OutlineIndex {
     let said = 0;
     let i = walk.at;
     for (; i < end; i++) {
+      const skip = walk.unread[walk.passed];
+      if (skip !== undefined && skip.first === i + 1) {
+        closeSegment(skip.first);
+        items.push({ kind: 'section', line: skip.first, endLine: skip.last, text: skip.text });
+        lastTool = lastUnread = null;
+        lastUnload = false;
+        walk.passed++;
+        i = skip.last - 1;
+        continue;
+      }
       const mark = marks[i];
       if (mark === null) continue;
       if (said >= maxMarks) break;
@@ -874,10 +926,13 @@ interface Aggregation {
   lastUnload: boolean;
   /** Tool number → text of the header tool list, filled as the walk passes it. */
   fromList: Map<string, string>;
+  /** The lines that are not read, and how many of these parts it has passed. */
+  unread: readonly UnreadLines[];
+  passed: number;
 }
 
-function newAggregation(): Aggregation {
-  return { at: 0, items: [], tools: [], segment: null, program: null, section: null, lastTool: null, lastUnread: null, lastUnload: false, fromList: new Map() };
+function newAggregation(unread: readonly UnreadLines[] = []): Aggregation {
+  return { unread, passed: 0, at: 0, items: [], tools: [], segment: null, program: null, section: null, lastTool: null, lastUnread: null, lastUnload: false, fromList: new Map() };
 }
 
 /**
@@ -892,7 +947,7 @@ function readingOf(cp: CompiledProfile): string {
   let found = READINGS.get(cp);
   if (found === undefined) {
     const p = cp.profile;
-    found = JSON.stringify([cp.flags, cp.keywords, p.syntax, p.toolCall, p.toolList, p.outline, p.addresses?.tool]);
+    found = JSON.stringify([cp.flags, cp.keywords, p.syntax, p.toolCall, p.toolList, p.outline, p.addresses?.tool, p.modal?.language, p.program?.start]);
     READINGS.set(cp, found);
   }
   return found;

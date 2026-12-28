@@ -33,6 +33,8 @@ import {
   EXTRA_AXIS_NAME,
   LONG_ADDRESS,
   MAX_EXTRA_AXES,
+  BLOCK_START_WORD,
+  MAX_BLOCK_START_WORDS,
   MAX_LONG_ADDRESSES,
   MAX_FOLDER_LENGTH,
   MAX_NAME_LENGTH,
@@ -318,6 +320,10 @@ const BROKEN: BrokenCase[] = [
   { name: 'a long address of 13 characters', base: mill, patch: (p) => (syntaxOf(p).longAddresses = ['ABCDEFGHIJKLM']) },
   { name: 'a long address twice', base: mill, patch: (p) => (syntaxOf(p).longAddresses = ['DR', 'DR']) },
   { name: 'a long address twice apart from case', base: mill, patch: (p) => (syntaxOf(p).longAddresses = ['DR', 'dr']), vo: 'unique-ignoring-case' },
+  { name: 'block start words as one text', base: mill, patch: (p) => (syntaxOf(p).blockStartWords = 'FL') },
+  { name: 'a block start word of one letter', base: mill, patch: (p) => (syntaxOf(p).blockStartWords = ['L']) },
+  { name: 'a block start word with a digit', base: mill, patch: (p) => (syntaxOf(p).blockStartWords = ['FL2']) },
+  { name: 'a block start word twice apart from case', base: mill, patch: (p) => (syntaxOf(p).blockStartWords = ['FL', 'fl']), vo: 'unique-ignoring-case' },
   { name: '201 long addresses', base: mill, patch: (p) => (syntaxOf(p).longAddresses = many(MAX_LONG_ADDRESSES + 1, (i) => `P${100 + i}`)) },
   { name: 'the last block number kept as a text', base: mill, patch: (p) => (obj(p, 'numbering').keepEndNumber = 'yes') },
   { name: 'an end of block of two characters', base: mill, patch: (p) => (syntaxOf(p).blockEnd = '**') },
@@ -447,7 +453,8 @@ const BROKEN: BrokenCase[] = [
   { name: 'a setting without choices', base: lathe, patch: (p) => (variants(p)[0].choices = []) },
   { name: 'a choice value twice', base: lathe, patch: (p) => (choicesOf(p)[1].value = choicesOf(p)[0].value), vo: 'unique-by-member' },
   { name: 'a choice code list that does not exist', base: lathe, patch: (p) => (choicesOf(p)[1].codes = 'fanuc-lathe-c'), vo: 'code-db-exists' },
-  { name: 'an overlay that changes the syntax', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { syntax: {} }) },
+  { name: 'an overlay that changes the syntax', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { syntax: { strings: true } }) },
+  { name: 'an overlay with no M code in a block', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { syntax: { maxMCodes: 0 } }) },
   { name: 'an overlay tool number place "previous"', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { toolCall: { toolFrom: 'previous' } }) },
   { name: 'overlay diameter addresses as one text', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { addresses: { diameter: 'X' } }) },
   { name: 'an overlay step of 0', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { numbering: { step: 0 } }) },
@@ -547,6 +554,8 @@ const ACCEPTED: { name: string; base: () => Json; patch: (p: Json) => void }[] =
   { name: 'colours of the light theme only, every role', base: mill, patch: (p) => (p.colors = { light: {} }) },
   { name: 'sixteen extra axis names', base: mill, patch: (p) => (syntaxOf(p).extraAxisNames = many(16, (i) => `QQ${String.fromCharCode(65 + i)}`)) },
   { name: 'long addresses with digits', base: mill, patch: (p) => (syntaxOf(p).longAddresses = ['DR', 'DR2', 'P1X', 'P01', 'ABCDEFGHIJKL']) },
+  { name: 'block start words', base: mill, patch: (p) => (syntaxOf(p).blockStartWords = ['FL', 'TRANS']) },
+  { name: 'no block start words', base: mill, patch: (p) => (syntaxOf(p).blockStartWords = []) },
   { name: '200 long addresses', base: mill, patch: (p) => (syntaxOf(p).longAddresses = many(200, (i) => `P${100 + i}`)) },
   { name: 'an end of block', base: mill, patch: (p) => (syntaxOf(p).blockEnd = '*') },
   { name: 'positions unread', base: mill, patch: (p) => (syntaxOf(p).positionsUnread = true) },
@@ -564,6 +573,7 @@ const ACCEPTED: { name: string; base: () => Json; patch: (p: Json) => void }[] =
   { name: 'empty machine settings', base: mill, patch: (p) => (p.machineParams = {}) },
   { name: 'an empty power-on state', base: mill, patch: (p) => (p.modal = { initial: {} }) },
   { name: 'one arc direction word', base: mill, patch: (p) => (obj(p, 'addresses').arcDirectionWords = { 'DR+': 'ccw' }) },
+  { name: 'an overlay that changes the most M codes in a block', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { syntax: { maxMCodes: 2 } }) },
   { name: 'an overlay that changes only the step', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { numbering: { step: 10 } }) },
   { name: 'an overlay with members of a later version', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { toolCall: { later: 1 }, modal: { later: 2 } }) },
   { name: 'a feeds-without-a-point choice with empty steps', base: mill, patch: (p) => ((obj(numberInput(p), 'pointlessFeeds').choices as Json[])[0].classes = {}) },
@@ -706,7 +716,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
     'maxWordDigits', 'maxMCodes', 'maxLoopNumber', 'sequenceNames', 'sequenceNameLength', 'assignment', 'labels', 'calls', 'systemVariables', 'systemVariableNumbers',
     'incrementTravelsShift', 'tcpTableCoordinates', 'tcpTableSetting', 'cycleRAbsoluteWith', 'header', 'names', 'decimalSeparatorAlt', 'programNames',
     'assignmentIndex', 'extendedAddresses', 'exponentMarker', 'symbolAddresses', 'removeSpaces', 'freeText', 'colonWords', 'callTargets',
-    'labelAfter', 'declareAfter', 'plainTextRun', 'tapeMarker', 'extraAxisNames', 'longAddresses', 'positionsUnread', 'keepUnreadBlocks', 'blockEnd',
+    'labelAfter', 'declareAfter', 'plainTextRun', 'tapeMarker', 'extraAxisNames', 'longAddresses', 'blockStartWords', 'positionsUnread', 'keepUnreadBlocks', 'blockEnd',
     'blockComment', 'statements', 'codeSuffix', 'speedsUnread', 'macros', 'keepNameCase', 'stringEscape',
   ])],
   ['syntax.blockSkip', members<NonNullable<Profile['syntax']['blockSkip']>>()(['chars', 'position', 'levels', 'plainLevel'])],
@@ -732,7 +742,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
   ['numbering.calls[]', members<CallRule>()(['trigger', 'address', 'maxDigits', 'repeatAddress', 'localAddress', 'interrupt', 'external'])],
   ['numberFormat', members<NumberFormatOptions>()(['decimals', 'trailingZeros', 'keepPoint', 'plusSign'])],
   // `units`, `diameter` and `sources` are the machine's: the schema refuses them (rule 1).
-  ['modal', members<Omit<Modal, 'units' | 'diameter' | 'sources'>>()(['initial'])],
+  ['modal', members<Omit<Modal, 'units' | 'diameter' | 'sources'>>()(['initial', 'language'])],
   ['onLoad', members<NonNullable<Profile['onLoad']>>()(['stripNul'])],
   ['toolList', members<NonNullable<Profile['toolList']>>()(['description', 'commentFilter', 'dropLeadingZeros', 'collapseOffsetDigits'])],
   ['compare', members<ProfileCompare>()([...COMPARE_OPTION_KEYS, 'keepComments', 'cycleNames', 'tolerance'])],
@@ -746,7 +756,8 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
   ['machineParams.variants[]', members<VariantDecl>()(['id', 'label', 'default', 'defaultBy', 'choices'])],
   ['machineParams.variants[].defaultBy', members<NonNullable<VariantDecl['defaultBy']>>()(['variant', 'values'])],
   ['machineParams.variants[].choices[]', members<VariantChoice>()(['value', 'label', 'codes', 'overlay', 'detect'])],
-  ['machineParams.variants[].choices[].overlay', members<ProfileOverlay>()(['modal', 'toolCall', 'numbering', 'addresses'])],
+  ['machineParams.variants[].choices[].overlay', members<ProfileOverlay>()(['modal', 'toolCall', 'numbering', 'addresses', 'syntax'])],
+  ['machineParams.variants[].choices[].overlay.syntax', members<NonNullable<ProfileOverlay['syntax']>>()(['maxMCodes'])],
   ['machineParams.channels', members<ChannelPresetsDecl>()(['waitLetters', 'presets'])],
   ['machineParams.channels.presets[]', members<ChannelPreset>()(['id', 'label', 'value', 'source', 'verify'])],
   ['machineParams.extraAxes', members<ExtraAxesDecl>()(['source', 'verify'])],
@@ -937,7 +948,7 @@ describe('schemas/profile.schema.json (P4.39a)', () => {
       expect(schemaProblems(file).length, member).toBeGreaterThan(0);
       expect(codeProblems(file).length, member).toBeGreaterThan(0);
     }
-    expect(membersAt('modal')).toEqual(['initial']);
+    expect(membersAt('modal')).toEqual(['initial', 'language']);
   });
 
   it('covers every member of Profile, ProfileEditing, ProfileColors and MachineParamsDecl (the member list, rule 5)', () => {
@@ -1028,6 +1039,7 @@ describe('schemas/profile.schema.json (P4.39a)', () => {
     expect(closed.sort()).toEqual(
       [
         '#/$defs/overlay',
+        '#/$defs/overlay/properties/syntax',
         '#/$defs/roleColors',
         '#/properties/colors',
         '#/$defs/machineParams/properties/numberInput/properties/pointlessFeeds/properties/choices/items/properties/classes',
@@ -1049,6 +1061,8 @@ describe('schemas/profile.schema.json (P4.39a)', () => {
     expect(new RegExp((expand(first<SchemaNode>('syntax.extraAxisNames', 'items')).find((n) => 'pattern' in n) as Json).pattern as string).source).toBe(EXTRA_AXIS_NAME.source);
     expect(first<number>('syntax.longAddresses', 'maxItems')).toBe(MAX_LONG_ADDRESSES);
     expect(new RegExp((expand(first<SchemaNode>('syntax.longAddresses', 'items')).find((n) => 'pattern' in n) as Json).pattern as string).source).toBe(LONG_ADDRESS.source);
+    expect(first<number>('syntax.blockStartWords', 'maxItems')).toBe(MAX_BLOCK_START_WORDS);
+    expect(new RegExp((expand(first<SchemaNode>('syntax.blockStartWords', 'items')).find((n) => 'pattern' in n) as Json).pattern as string).source).toBe(BLOCK_START_WORD.source);
     expect(DEFS.pattern.maxLength).toBe(MAX_PATTERN_LENGTH);
     expect(DEFS.patternList.maxItems).toBe(MAX_PATTERN_LIST);
     expect(JSON.stringify(at('editing.rulers'))).toContain(`"maximum":${MAX_RULER_COLUMN}`);

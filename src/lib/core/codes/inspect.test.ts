@@ -297,7 +297,7 @@ describe('a Fanuc lathe (G-code system A)', () => {
     const second = inspectBlock(doc(text, 8), view, null, state({ ...base, block: { cycle: 'G76', pitchFeed: true } }));
     expect(checkValue(row(second, 'P1200'), '1200', view)).toEqual({ key: 'inspector.why.needsMachine' });
     const f = row(second, 'F1.5');
-    expect(checkValue(f, '-1', view)).toEqual({ key: 'inspector.why.min', params: { min: '0' } });
+    expect(checkValue(f, '-1', view)).toEqual({ key: 'inspector.why.min', params: { min: '0.000001' } });
     expect(checkValue(f, 'x', view)).toEqual({ key: 'inspector.why.notANumber' });
     expect(checkValue(f, '1,75', view)).toBeNull();
   });
@@ -380,6 +380,13 @@ describe('a Klartext cycle defined over several lines', () => {
       expect(r.cycle).toMatchObject({ code: 'CYCL DEF 200', line: 3, role: 'calls' });
       expect(r.cycle!.params[0]).toMatchObject({ written: '2', line: 4 });
     }
+  });
+
+  it('shows no table at the call of a cycle without code data, and names it (5c-42)', () => {
+    const own = { code: 'CYCL DEF 272', line: 3, pitchFeed: false };
+    const r = inspectBlock(doc(text, 7), view, state({ definedCycle: own }), state({ definedCycle: own, block: { cycle: own.code } }));
+    expect(r.cycle).toBeNull();
+    expect(r.state.find((s) => s.key === 'definedCycle')?.value).toBe('CYCL DEF 272');
   });
 
   it('reads the incremental prefix and the rapid marker', () => {

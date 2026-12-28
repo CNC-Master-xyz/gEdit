@@ -82,7 +82,8 @@
 // carries a block *name* instead of a number, when `onlyNumbered` is set and it has no
 // number, when it stands in a data entry, and once numbering has stopped at `max`. P4d adds the lines of `skipFirst` and
 // `skipLast`, the lines above the start trigger and the lines that contain one of
-// `skipContaining`; the order in which these questions are asked is fixed (§6.6 rule 7,
+// `skipContaining`, and on a machine whose section lines take no number (5d-53) the lines that
+// start or end a channel section; the order in which these questions are asked is fixed (§6.6 rule 7,
 // [`walkLines`]). "Left as it was" is about the block number: a reference on such a line
 // still follows its block, as it always has on a line of `skipStartingWith`.
 //
@@ -98,6 +99,7 @@
 // Skipped lines are reported to the results panel, capped at `SKIP_LIMIT` entries: a
 // 300k-line program must not allocate one object per line just to say "not numbered".
 
+import { sectionLineTest } from '$lib/core/channels/resolve';
 import { isProgramEndLine } from '$lib/core/nc/blockNumbering';
 import { DataEntryRegions, dataEntryOf, dataEntryStep } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
@@ -105,16 +107,16 @@ import { compileProfile } from '$lib/core/profiles/compile';
 import { t } from '$lib/i18n';
 import { contextBefore, continuationRisk, stateBefore } from './fragment';
 import { dataEntryRows } from './dataEntryRows';
-import { farTargetRefusal, mainKeyOf, mainPrefixOf, mainReferencesOn, maskedOf, numberingRefusal, referencePreflight, scanProgram, withTargetMarks } from './references';
-import { indexPrograms, possibleProgramsOf, targetProgramOf } from './programs';
+import { fileReferenceBroken, fileReferencesOf, mainKeyOf, mainPrefixOf, mainReferencesOn, maskedOf, numberingRefusal, referencePreflight, scanProgram, withTargetMarks } from './references';
+import { externalCallRow, indexPrograms, interruptRowOf, possibleProgramsOf, targetProgramOf } from './programs';
 
 export { mainKeyOf, mainPrefixOf } from './references';
 import type { Located, Msg } from '$lib/app/types';
 import type { FieldSpec } from '$lib/core/forms/types';
 import type { LineState, NcToken } from '$lib/core/nc/types';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
-import type { BlockKey, FoundReference, NumberSite, ProgramScan, ReferenceWord } from './references';
-import type { ProgramIndex, RenumberedProgram, RenumberOutcome, TargetRefusal } from './programs';
+import type { BlockKey, FoundReference, NumberingRefusal, NumberSite, ProgramScan, ReferenceWord } from './references';
+import type { ProgramIndex, RenumberedBlocks, RenumberedProgram, RenumberOutcome, TargetRefusal } from './programs';
 import type { TransformContext, TransformDef, TransformResult } from './types';
 
 /** Rows the results panel gets at most; the summary still counts every skipped line. */
@@ -1123,7 +1125,7 @@ function mayWrap(settings: Settings, scan: ProgramScan, firstLine: number, lineC
 //
 //  1. [`walkLines`] decides for every line what it is, in the fixed order of rule 7:
 //     continuation tail → data entry → blank line → program marker → `skipFirst`/`skipLast` → before the
-//     start trigger → `skipStartingWith` → `skipContaining` → `continuationStart` → block
+//     start trigger → section line (5d-53) → `skipStartingWith` → `skipContaining` → `continuationStart` → block
 //     name → `onlyNumbered` → a block the run numbers. Nothing in it depends on the numbers.
 //  2. [`selectBlocks`] picks, among those blocks, the ones `everyNth` numbers, and counts
 //     them per run of the counter — the count `fitToMax` needs before the first number is
@@ -1155,6 +1157,12 @@ const DATA = 11;
 const LAST_BLOCK = 12;
 /** Inside a comment over several lines (D7.7, Fagor `#COMMENT BEGIN` … `#COMMENT END`): one row per comment. */
 const COMMENT = 13;
+/** A section line of a machine whose section lines take no block number (5d-53): it keeps its text. */
+const SECTION = 14;
+/** Such a line that has a number: left as written, since a jump may name it. */
+const SECTION_NUMBERED = 15;
+/** The same, where the number hides the line from the section patterns. */
+const SECTION_HIDDEN = 16;
 
 /** What [`selectBlocks`] picked for a block. */
 const NUMBER = 1;
@@ -1166,7 +1174,7 @@ const DROP = 3;
 type Refusal = 'noMax' | 'doesNotFit' | 'noTrigger';
 
 interface Walk {
-  /** Per line, one of the codes above (`LEFT` … `COMMENT`). */
+  /** Per line, one of the codes above (`LEFT` … `SECTION_HIDDEN`). */
   codes: Uint8Array;
   /** The head of each `BLOCK` line, read once. */
   heads: (Head | undefined)[];
@@ -1264,6 +1272,7 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
   const containing = containsAny(settings.skipContaining, caseSensitive);
   const continuedLine = cp.re.continuationStart;
   const keepEnd = cp.profile.numbering.keepEndNumber === true;
+  const sectionLine = sectionLineTest(cp, ctx.machine?.unnumberedSections);
   const codes = new Uint8Array(lines.length);
   const heads = new Array<Head | undefined>(lines.length);
   const restarts = new Uint8Array(lines.length);
@@ -1338,6 +1347,14 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
     if (i < settings.skipFirst || i >= lastKept || i < from) {
       codes[i] = QUIET;
       continue;
+    }
+    // 5d-53: a line that starts or ends a channel section, asked without the number it may carry.
+    if (sectionLine !== null) {
+      const asWritten = sectionLine(line);
+      if (head.number === null ? asWritten : asWritten || sectionLine(withoutNumber(line, head.number))) {
+        codes[i] = head.number === null ? SECTION : asWritten ? SECTION_NUMBERED : SECTION_HIDDEN;
+        continue;
+      }
     }
     if (marks.length > 0 && marks.some((mark) => matchesAt(line, head.leadEnd, mark, caseSensitive))) {
       codes[i] = PREFIX;
@@ -1480,11 +1497,12 @@ function outcomeOf(
   }
 
   const result: RenumberedProgram[] = [];
+  const nameless: RenumberedBlocks[] = [];
   if (touched.size === 0) return { byText: scan.byText, prefix, programs: result };
   const after = keysAfter(scan, base, lineCount, writtenOf, main);
   for (const segment of [...touched].sort((a, b) => a - b)) {
     const info = programs.programs[segment];
-    if (info === undefined || info.name === null || info.key === null) continue;
+    if (info === undefined) continue;
     const before = scan.segments[segment] ?? new Map<BlockKey, NumberSite>();
     const created = new Set<BlockKey>();
     // A value that named several blocks before the run names no one block, and the run
@@ -1496,9 +1514,11 @@ function outcomeOf(
     }
     const map = changed.get(segment) ?? new Map<BlockKey, string | null>();
     if (map.size === 0 && created.size === 0 && !twiceBefore.has(segment)) continue;
-    result.push({ name: info.name, key: info.key, changed: map, created, duplicated });
+    const blocks: RenumberedBlocks = { changed: map, created, duplicated };
+    if (info.name === null || info.key === null) nameless.push(blocks);
+    else result.push({ name: info.name, key: info.key, ...blocks });
   }
-  return { byText: scan.byText, prefix, programs: result };
+  return { byText: scan.byText, prefix, programs: result, ...(nameless.length > 0 ? { nameless } : {}) };
 }
 
 /** A run that writes nothing: the input as it was, an identity map, and `summary` as the reason. */
@@ -1711,7 +1731,7 @@ function preflightOf(lines: string[], ctx: TransformContext): Msg | null {
     return { key: 'ncNumbering.renumber.consecutiveSelection', params: { start: numbering.start ?? 0 } };
   }
 
-  const settings = settingsFor(ctx.cp, ctx.options);
+  let settings = settingsFor(ctx.cp, ctx.options);
   const cp = withAltPrefixes(ctx.cp, settings.altPrefixes);
   if (earlyRefusal(lines, settings, cp.profile.syntax.caseSensitive === true) !== null) return null;
   if (skipsEverything(lines, settings)) return null;
@@ -1723,7 +1743,9 @@ function preflightOf(lines: string[], ctx: TransformContext): Msg | null {
   if (continuationRisk(ctx, stateBefore(ctx))) return { key: 'ncNumbering.renumber.fragmentUnknown' };
 
   const scan = scanFor(lines, ctx, cp);
-  if (farTargetRefusal(scan) !== null) return null;
+  const inFile = fileReferencesOf(scan);
+  if (inFile.refusal !== null) return null;
+  if (inFile.asOne !== null) settings = { ...settings, restartAtProgramStart: false };
   const programs = indexPrograms(scan, cp);
   if (settings.fitToMax && settings.max !== null) {
     const { most } = selectRun(lines, ctx, cp, settings, scan, programs);
@@ -1784,8 +1806,12 @@ function selectRun(
   return { walk, ...selectBlocks(walk, settings.everyNth, keeps), triggerRow };
 }
 
-function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
-  const settings = settingsFor(ctx.cp, ctx.options);
+/**
+ * `oneRunFor` (5d-48): the reference into the whole file for which a first run, with parts that
+ * start over, gave a number twice. The parts are numbered as one then.
+ */
+function runRenumber(lines: string[], ctx: TransformContext, oneRunFor: NumberingRefusal | null = null): TransformResult {
+  let settings = settingsFor(ctx.cp, ctx.options);
   const cp = withAltPrefixes(ctx.cp, settings.altPrefixes);
   const blockNumber = cp.profile.syntax.blockNumber;
   const prefixOut = blockNumber.mode === 'leading-integer' ? '' : (blockNumber.prefix ?? 'N');
@@ -1804,8 +1830,14 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
   // just as well, and the run's own walk only ever sees the selection (G8 M4). Read before
   // the numbering since P4d: `everyNth` keeps the blocks they name.
   const scan = scanFor(lines, ctx, cp);
-  const far = farTargetRefusal(scan);
-  if (far !== null) return untouched(lines, { key: `ncNumbering.renumber.refused.${far.reason}`, params: { line: far.line, text: far.text } });
+  const unsafe = (why: NumberingRefusal): TransformResult => untouched(lines, { key: `ncNumbering.renumber.refused.${why.reason}`, params: { line: why.line, text: why.text } });
+  // 5d-48: a reference into the whole file (Fagor `#ABORT`) needs a number that stands once in it,
+  // before the run and after it.
+  const inFile = fileReferencesOf(scan);
+  if (inFile.refusal !== null) return unsafe(inFile.refusal);
+  const needed = inFile.asOne === null ? oneRunFor : { line: scan.firstLine + inFile.asOne, text: scan.scanned[inFile.asOne].trim() };
+  const asOne = settings.restartAtProgramStart ? needed : null;
+  if (asOne !== null) settings = { ...settings, restartAtProgramStart: false };
   const programs = indexPrograms(scan, cp);
   const { walk, picks, most, triggerRow } = selectRun(lines, ctx, cp, settings, scan, programs);
 
@@ -1822,6 +1854,7 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
   const lineMap = new Int32Array(lines.length);
   const codes = walk.codes;
   const warnings: Msg[] = [];
+  if (asOne !== null) warnings.push({ key: 'ncNumbering.renumber.numberedAsOne', params: { line: asOne.line, text: asOne.text } });
   /**
    * Scope index → the digits of the block number that line carries after the run, as they
    * are written (`'20'`, `'0020'`): a dialect whose sequence numbers are names tells blocks
@@ -1918,11 +1951,23 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
 
   const writtenOf = (index: number): string | null => newTextOf.get(index) ?? null;
   const decisions = decideReferences(scan, programs, ctx.firstLine, lines.length, writtenOf, main);
+  const base = Math.max(0, Math.trunc(ctx.firstLine) - scan.firstLine);
+  // Every reference into the whole file, also one outside the selection: a number written here may
+  // be the one it names. One that is reported anyway names no one block before the run either; one
+  // whose block is `outside` the lines does, and keeps its number.
+  const decided = new Map(decisions.filter(({ word }) => word.inFile === true).map((decision) => [decision.word, decision]));
+  const inFileAfter = scan.found.flatMap(({ row, word }) => {
+    if (word.inFile !== true || word.key === null) return [];
+    const decision = decided.get(word);
+    if (decision !== undefined && isTrouble(decision.outcome) && decision.outcome !== 'outside') return [];
+    return [{ row, word, key: decision?.outcome === 'rewritten' ? keyOfWritten(scan, decision.text) : word.key }];
+  });
+  const broken = fileReferenceBroken(scan, cp, inFileAfter.length === 0 ? [] : scan.keys.map((_key, row) => keyAfter(scan, row, base, lines.length, writtenOf, main)), inFileAfter);
+  if (broken !== null) return settings.restartAtProgramStart ? runRenumber(lines, ctx, broken) : unsafe(broken);
   applyReferences(out, lines, decisions);
 
   // Where a value left as written lands now (NC-8): rows of the scope are read as the run
   // wrote them, every other row as it stands in the document.
-  const base = Math.max(0, Math.trunc(ctx.firstLine) - scan.firstLine);
   const textAfter = (row: number): string =>
     row >= base && row < base + out.length ? out[row - base] : (scan.scanned[row] ?? '');
   const landings = new LandingFinder(
@@ -1960,8 +2005,25 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
   let rewritten = 0;
   let kept = 0;
   let unresolved = 0;
+  // 5c-21: two words whose meaning the machine sets, each said once per run, on the line that has
+  // the word: the external call that made a return a rewritten one (Fanuc parameters 3404 and
+  // 6030; 30i-A B-63950EN-03 p. 222, 30i-B B-64484EN p. 1146 to 1148), and the interrupt that
+  // refused one (parameters 6003, 6033 and 6034; 30i-B B-64490EN-05 p. 349).
+  const noteRows = new Map<'external' | 'interrupt', Located>();
+  const noteFor = ({ line, word, outcome }: Decision): void => {
+    if (word.program !== 'caller' || (outcome !== 'rewritten' && outcome !== 'interrupt')) return;
+    const what = outcome === 'rewritten' ? 'external' : 'interrupt';
+    if (noteRows.has(what)) return;
+    const program = programs.programs[scan.segmentOf[line - scan.firstLine]];
+    const key = program?.key ?? null;
+    const row = what === 'external' ? externalCallRow(programs, key) : interruptRowOf(programs, key);
+    if (row === null) return;
+    const params = { call: quoted(scan.scanned[row]), line, program: program?.name ?? '' };
+    noteRows.set(what, { line: scan.firstLine + row, message: t(`ncNumbering.renumber.${what}MeaningRow`, params), severity: 'warning' });
+  };
   for (const decision of decisions) {
     if (decision.outcome === 'rewritten') rewritten++;
+    noteFor(decision);
     if (!isTrouble(decision.outcome)) continue;
     if (decision.outcome === 'kept') kept++;
     else unresolved++;
@@ -2037,6 +2099,9 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
     [NAME]: t('ncNumbering.renumber.skippedName'),
     [NOT_NUMBERED]: t('ncNumbering.renumber.skippedNotNumbered'),
     [STOPPED]: t('ncNumbering.renumber.skippedStopped'),
+    [SECTION]: t('ncNumbering.renumber.skippedSectionLine'),
+    [SECTION_NUMBERED]: t('ncNumbering.renumber.skippedSectionNumbered'),
+    [SECTION_HIDDEN]: t('ncNumbering.renumber.skippedSectionHidden'),
     [WRAPPED]: t('ncNumbering.renumber.wrappedRow'),
   };
   const skipped: Located[] = [];
@@ -2046,7 +2111,7 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
     if (code === LEFT || code === BLOCK || code === QUIET || code === DATA || code === COMMENT) continue;
     if (code !== WRAPPED) skippedCount++;
     if (skipped.length < SKIP_LIMIT) {
-      skipped.push({ line: ctx.firstLine + i, message: reason[code], severity: code === WRAPPED ? 'warning' : 'info' });
+      skipped.push({ line: ctx.firstLine + i, message: reason[code], severity: code === WRAPPED || code === SECTION_HIDDEN ? 'warning' : 'info' });
     }
   }
 
@@ -2072,6 +2137,7 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
   for (const { first, count } of walk.comments) {
     regions.push({ line: ctx.firstLine + first, message: t('ncNumbering.renumber.commentRow', { count }), severity: 'info' });
   }
+  regions.push(...noteRows.values());
   regions.sort((a, b) => a.line - b.line);
 
   const rows = mergeRows(mergeRows(mergeRows(regions, skipped, SKIP_LIMIT), referenceRows, SKIP_LIMIT), duplicateRows, SKIP_LIMIT);

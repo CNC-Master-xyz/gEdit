@@ -9,15 +9,17 @@ use std::rc::Rc;
 use crate::block::{self, BlockFlags, BlockLine, BlockReader};
 use crate::channels;
 use crate::code_entry::CodeEntries;
+use crate::data_entry::DataEntry;
 use crate::decimal::Decimal;
 use crate::json::{Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
 use crate::modal::{self, py_str, FeedModeTracker};
 use crate::re::{Match, Regex};
-use crate::run::{self, Finding, Group};
+use crate::run::{self, Finding, Group, IsoLines};
 use crate::script::{self, Outcome};
 use crate::unread;
+use crate::unseen::Unseen;
 use crate::word_marks::{set_spindle_word, stored_feed, stored_feed_max, Angle};
 
 /// Between the tool and its description in the summary counts.
@@ -138,6 +140,10 @@ pub struct Spec {
     main_spindle: Option<String>,
     /// `syntax.keepUnreadBlocks`, as [`unread::axes_of`] reads it.
     unread_axes: Option<HashSet<String>>,
+    /// `syntax.blockStartWords`, as [`unread::leaves_words`] reads it.
+    leaves_words: bool,
+    /// For [`unread::swallowed_words`].
+    names: Option<unread::Names>,
     feed_speed: bool,
     /// Addresses whose value is an angle (`SF=`): never a speed of another spindle.
     angular: HashSet<String>,
@@ -254,6 +260,8 @@ impl Spec {
             // the feed of `G1 Z=P1 F150` out of the list.
             unread_axes: unread::axes_of(&cp.profile)
                 .filter(|_| cp.profile.get("syntax").get("statements").is_null()),
+            leaves_words: unread::leaves_words(&cp.profile),
+            names: unread::Names::of(cp),
             feed_speed: !params.get("feedSpeed").is_false(),
             angular,
             axes,
@@ -1033,6 +1041,26 @@ fn commented_lines(lines: &[&str], preceding: Option<&[&str]>, cp: &CompiledProf
     found
 }
 
+/// Which of `lines` stand in a data entry (Fanuc `G10 L75` … `G11`), one that opened above the
+/// selection included. Empty where the profile declares none.
+fn data_lines(lines: &[&str], preceding: Option<&[&str]>, cp: &CompiledProfile) -> Vec<bool> {
+    let Some(mut entry) = DataEntry::of(cp) else {
+        return Vec::new();
+    };
+    let above = preceding.unwrap_or(&[]);
+    let mut state: Option<LineState> = None;
+    let mut found = Vec::with_capacity(lines.len());
+    for (i, line) in above.iter().chain(lines).enumerate() {
+        let (tokens, next) = lex::tokenize_line(line, cp, state);
+        state = Some(next);
+        let inside = entry.step(&tokens).inside();
+        if i >= above.len() {
+            found.push(inside);
+        }
+    }
+    found
+}
+
 /// Walks the program once. Answers the rows in order of first use, the findings, how many
 /// tool changes carried no tool number at all, and how many tool words were seen anywhere.
 #[allow(clippy::too_many_arguments)]
@@ -1045,6 +1073,7 @@ fn build(
     preceding: Option<&[&str]>,
     line_numbers: Option<&[i64]>,
     listed_in: Option<&[&str]>,
+    unread: &[IsoLines],
 ) -> Built {
     // D7.7: nothing in a comment over several lines says anything about a tool.
     let commented = commented_lines(lines, preceding, cp);
@@ -1053,6 +1082,13 @@ fn build(
         lex::comment_step_of(&chars, cp) == Some(false)
     };
     let in_comment = |i: usize| commented.get(i).copied().unwrap_or(false);
+    // Of a data entry only the comment lines say something: a comment behind a value describes
+    // that value, and no tool near it.
+    let data = data_lines(lines, preceding, cp);
+    let says = |i: usize, mark: &Mark| {
+        !data.get(i).copied().unwrap_or(false)
+            || matches!(mark.kind.as_deref(), Some("comment") | Some("section"))
+    };
     let marks: Vec<Option<Mark>> = lines
         .iter()
         .enumerate()
@@ -1067,6 +1103,7 @@ fn build(
                 Some(true) => None,
                 Some(false) => classify(&lex::mask_chars(&chars, cp), cp, spec),
             }
+            .filter(|mark| says(i, mark))
         })
         .collect();
 
@@ -1111,9 +1148,12 @@ fn build(
     let mut others: Vec<Row> = Vec::new();
     let mut called: Option<usize> = None;
     let mut called_rows: Vec<usize> = Vec::new();
+    // 5d-54: the rows for what stands behind an ISO part, up to the next tool call.
+    let mut iso_rows: Vec<usize> = Vec::new();
     if let Some(preceding) = preceding.filter(|preceding| !preceding.is_empty()) {
         // The codes above a selection are read for the same two answers.
         let mut above = FeedModeTracker::with_entries(Rc::clone(codes));
+        above.watch_data_entry(cp);
         let mut above_state: Option<LineState> = None;
         for text in preceding {
             let commented = above_state.is_some_and(|state| state.comment);
@@ -1198,6 +1238,24 @@ fn build(
                     called = Some(others.len() - 1);
                     called_rows.push(others.len() - 1);
                 }
+            }
+
+            // 5d-54: an ISO part starts here, or the selection starts in one. Its lines are blank
+            // here, and it may have changed the tool, so none is in use behind it.
+            if unread
+                .iter()
+                .any(|part| part.holds(number_line) && (i == 0 || part.first == number_line))
+            {
+                pending.leave(row_of(&mut rows, &mut others, owner_of(current, called)));
+                current = None;
+                last_tool = None;
+                last_unread = None;
+                last_unload = false;
+                last_offset = None;
+                others.push(Row::new("", None, number_line));
+                called = Some(others.len() - 1);
+                iso_rows.push(others.len() - 1);
+                pending.hand_to(others.last_mut());
             }
 
             // A `T` in a data entry (Fanuc `G10 L75`) fills the tool table and calls no tool.
@@ -1395,6 +1453,21 @@ fn build(
     for at in &called_rows {
         if let Some(finding) = called_finding(&others[*at], spec) {
             findings.push(finding);
+        }
+    }
+    for at in &iso_rows {
+        let (written, count) = values_text(&others[*at], spec);
+        if count > 0 {
+            findings.push(Finding::new(
+                others[*at].line,
+                "info",
+                format!(
+                    "{written} {} beside or behind this ISO part, before the next tool call. The part \
+                     may have changed the tool, so {} in no tool's range.",
+                    if count == 1 { "stands" } else { "stand" },
+                    if count == 1 { "it is" } else { "they are" },
+                ),
+            ));
         }
     }
     findings.extend(macro_rates.rates_finding());
@@ -1625,6 +1698,18 @@ fn collect(
         .unread_axes
         .as_ref()
         .is_some_and(|axes| unread::has_unread_text(tokens, axes));
+
+    // 5d-31: the block begins with letters gEdit does not know.
+    for address in [&spec.spindle_address, &spec.feed_address] {
+        let left = unread::left_words(tokens, address, spec.leaves_words);
+        for word in left.chain(unread::swallowed_words(
+            tokens,
+            address,
+            spec.names.as_ref(),
+        )) {
+            row.skip(&format!("unread:{word}"), line);
+        }
+    }
 
     for (place, token) in tokens.iter().enumerate() {
         let address = match token.address.as_deref() {
@@ -2195,16 +2280,73 @@ fn column(key: &str, label: &str) -> Json {
     Json::Obj(obj)
 }
 
+/// Fagor: a stored text, a called part or a turned turret can change the tool where the list does
+/// not see it ([`Unseen`]). One finding for the run, at the first such line.
+fn unseen_finding(
+    cp: &CompiledProfile,
+    preceding: &[&str],
+    lines: &[&str],
+    base: i64,
+) -> Option<Finding> {
+    let unseen = Unseen::of(cp, preceding.iter().chain(lines).copied())?;
+    let changes = unseen.places.iter().filter(|(_, (_, does))| does.tool);
+    let mut places: Vec<(usize, &str)> = changes
+        .filter_map(|(index, (text, _))| Some((index.checked_sub(preceding.len())?, text.as_str())))
+        .collect();
+    places.sort_unstable();
+    let (first, text) = places.first()?;
+    let more = match places.len() - 1 {
+        0 => String::new(),
+        1 => ", and so can 1 more line".to_string(),
+        more => format!(", and so can {more} more lines"),
+    };
+    let message = format!(
+        "{text} can change the tool{more}. The list reads each line where it stands and does not \
+         follow stored texts, called parts and the turret: a tool can be missing here, and a feed \
+         or a speed can stand with another tool."
+    );
+    Some(Finding::new(base + *first as i64, "warning", message))
+}
+
 /// The command's name in an error on stderr.
 const SCRIPT: &str = "Tool list";
 
 /// Runs the Tool list over `lines` (the input, split at `\n`) with the script context
 /// `context`, and answers what `tool_list.py` writes.
 pub fn run(context: &Json, lines: &[String]) -> Outcome {
-    let setup = match run::prepare(SCRIPT, context, lines, |_, _, _| Ok(())) {
+    let mut setup = match run::prepare(SCRIPT, context, lines, |_, _, _| Ok(())) {
         Ok(setup) => setup,
         Err(outcome) => return outcome,
     };
+    // 5d-54: the ISO parts of a Sinumerik program are not read as Siemens code: their lines are
+    // blank for all that follows, and a row of the list names them.
+    let mut unread = run::iso_lines(context, &setup.scope, lines);
+    let kept: Vec<String>;
+    let lines = if unread.is_empty() {
+        lines
+    } else {
+        let keep = |(line, number): (&String, i64)| {
+            let hidden = unread.iter().any(|part| part.holds(number));
+            if hidden {
+                String::new()
+            } else {
+                line.clone()
+            }
+        };
+        let (first, above) = (setup.scope.first, setup.scope.preceding.len() as i64);
+        kept = lines.iter().zip(first..).map(keep).collect();
+        let preceding = setup.scope.preceding.iter().zip(first - above..);
+        setup.scope.preceding = preceding.map(keep).collect();
+        &kept
+    };
+    // The list names the lines of the input only.
+    let input_last = setup.scope.first + lines.len() as i64 - 1;
+    unread.retain(|part| part.first <= input_last && part.last >= setup.scope.first);
+    for part in &mut unread {
+        part.first = part.first.max(setup.scope.first);
+        part.last = part.last.min(input_last);
+    }
+    let unread = unread;
     let cp = &setup.cp;
     let params = context.get("params");
     let codes = &setup.codes;
@@ -2260,6 +2402,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
                 Some(&preceding_refs),
                 None,
                 None,
+                &unread,
             );
             findings = built.findings;
             unnamed = built.unnamed;
@@ -2278,6 +2421,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
                     Some(&group.preceding),
                     Some(&group.numbers),
                     group.channel.is_some().then_some(outside.as_slice()),
+                    &unread,
                 );
                 for mut finding in built.findings {
                     finding.message = format!("{}: {}", group.name, finding.message);
@@ -2289,6 +2433,10 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             }
             findings.sort_by_key(|finding| finding.line);
         }
+    }
+    if let Some(finding) = unseen_finding(cp, &preceding_refs, &line_refs, base_line) {
+        findings.push(finding);
+        findings.sort_by_key(|finding| finding.line);
     }
     let rows: Vec<&Row> = grouped.iter().flat_map(|(_, rows)| rows.iter()).collect();
 
@@ -2313,7 +2461,31 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
 
     let mut table: Vec<Json> = Vec::new();
     for (group, group_rows) in &grouped {
+        let mut parts = unread
+            .iter()
+            .filter(|part| group.is_none_or(|group| group.numbers.contains(&part.first)))
+            .peekable();
+        // The rows stand in the order of their lines, the lines that were not read among them.
+        let mut unread_above = |table: &mut Vec<Json>, line: i64| {
+            while let Some(part) = parts.next_if(|part| part.first <= line) {
+                let mut entry = Obj::new();
+                if let Some(group) = group {
+                    entry.insert("channel", Json::from(group.name.as_str()));
+                }
+                entry.insert("tool", Json::from(""));
+                let text = format!(
+                    "Not read: {} in the ISO dialect ({})",
+                    part.text(),
+                    part.why
+                );
+                entry.insert("description", Json::from(text));
+                entry.insert("line", Json::Int(part.first));
+                entry.insert("reason", Json::from("iso-part"));
+                table.push(Json::Obj(entry));
+            }
+        };
         for row in group_rows {
+            unread_above(&mut table, row.line);
             let mut entry = Obj::new();
             if let Some(group) = group {
                 entry.insert("channel", Json::from(group.name.as_str()));
@@ -2367,6 +2539,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             }
             table.push(Json::Obj(entry));
         }
+        unread_above(&mut table, i64::MAX);
     }
 
     let message = if groups.is_none() {
@@ -2402,6 +2575,19 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             ));
         }
         parts.join("; ")
+    };
+    let message = match unread.as_slice() {
+        [] => message,
+        [part] => format!(
+            "{}. Not read: {} in the ISO dialect.",
+            message.trim_end_matches('.'),
+            part.text()
+        ),
+        parts => format!(
+            "{}. Not read: {} parts in the ISO dialect.",
+            message.trim_end_matches('.'),
+            parts.len()
+        ),
     };
 
     let findings: Vec<Json> = findings.iter().map(Finding::to_json).collect();

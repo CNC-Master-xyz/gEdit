@@ -88,6 +88,7 @@
   function needsAdvanced(p: ChannelParams | undefined): boolean {
     if (p === undefined) return false;
     if (p.layout === 'single-file' && (typeof p.sectionStart !== 'string' || p.sectionStart === '')) return true;
+    if (p.sectionLinesUnnumbered === true) return true;
     return rulesOf(p).some((r) => r.match.kind !== 'codes' || r.partners.kind === 'line');
   }
   // svelte-ignore state_referenced_locally
