@@ -2,7 +2,8 @@
 <!-- The file type of NC programs on Linux (5f-11), installed to /usr/share/mime/packages by the
      packages. The extensions are those of bundle.fileAssociations in tauri.conf.json. It is a
      kind of plain text, so every text editor still offers to open it. `.nc` also names netCDF
-     data files: the higher weight makes a `.nc` file an NC program. -->
+     data files: the higher weight makes a `.nc` file an NC program. `.i` (Heidenhain DIN/ISO) is also a file of a C compiler: the
+     lower weight leaves it to a type that claims it. -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="text/x-nc-program">
     <comment>NC program</comment>
@@ -18,5 +19,6 @@
     <glob pattern="*.ssb"/>
     <glob pattern="*.mpf"/>
     <glob pattern="*.spf"/>
+    <glob pattern="*.i" weight="40"/>
   </mime-type>
 </mime-info>

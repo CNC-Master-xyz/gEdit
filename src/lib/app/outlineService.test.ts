@@ -992,3 +992,20 @@ describe('a profile reload', () => {
     expect(get(h.outline.items(id)).length).toBeGreaterThan(0);
   });
 });
+
+// 5d-54: the service gives the index what finds the ISO parts of the document, and nothing where there is none.
+describe('the lines a document leaves unread', () => {
+  it('are one row of the published map', () => {
+    const h = harness({ unread: () => () => [{ first: 3, last: 5, text: 'ISO part' }] });
+    const id = h.add(PROGRAM);
+    h.outline.items(id);
+    h.flush();
+    expect(get(h.outline.items(id)).map((item) => [item.line, item.text])).toContainEqual([3, 'ISO part']);
+    expect(h.outline.toolLines(id)).toEqual([6]);
+    const plain = harness({ unread: () => undefined });
+    const other = plain.add(PROGRAM);
+    plain.outline.items(other);
+    plain.flush();
+    expect(plain.outline.toolLines(other)).toEqual([3, 6]);
+  });
+});

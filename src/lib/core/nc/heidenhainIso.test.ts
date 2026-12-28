@@ -47,7 +47,9 @@ describe('Heidenhain DIN/ISO: the words of a line', () => {
 });
 
 describe('`syntax.longAddresses`', () => {
-  const short = syntax({ longAddresses: undefined });
+  // Without the words a block may begin with: here the letters behind the block's start are the subject.
+  const syntaxOnly = (over: Parameters<typeof syntax>[0]) => syntax({ blockStartWords: undefined, ...over });
+  const short = syntaxOnly({ longAddresses: undefined });
 
   it('reads a listed address as one word, and without the list letter by letter', () => {
     expect(read('MB40')).toEqual(['word:MB40|MB|40']);
@@ -60,8 +62,8 @@ describe('`syntax.longAddresses`', () => {
   it('takes the longest name, only where a word can start, and not the start of a longer word', () => {
     expect(read('DR2+0.05')).toEqual(['word:DR2+0.05|DR2|+0.05']);
     expect(read('DR20')).toEqual(['word:DR20|DR|20']);
-    expect(read('XMB40', syntax({ longAddresses: ['MB'] }))).toEqual(['word:X|X|', 'word:M|M|', 'word:B40|B|40']);
-    expect(read('SPATIAL', syntax({ longAddresses: ['SPA'], keywords: [], plainTextRun: undefined }))[0]).toBe('word:S|S|');
+    expect(read('XMB40', syntaxOnly({ longAddresses: ['MB'] }))).toEqual(['word:X|X|', 'word:M|M|', 'word:B40|B|40']);
+    expect(read('SPATIAL', syntaxOnly({ longAddresses: ['SPA'], keywords: [], plainTextRun: undefined }))[0]).toBe('word:S|S|');
   });
 
   it('is not read by a profile that separates its words', () => {

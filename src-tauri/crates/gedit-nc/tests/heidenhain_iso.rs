@@ -138,7 +138,7 @@ fn every_line_reads_as_the_golden_typescript_reads_too() {
 
 // -- the commands that need the positions ------------------------------------
 
-const UNREAD: &str = "gEdit does not read the positions of Heidenhain DIN/ISO programs yet.";
+const UNREAD: &str = "gEdit does not yet read the positions of programs for Heidenhain DIN/ISO.";
 
 const PART: [&str; 9] = [
     "%PLATE-7 G71 *",
@@ -237,11 +237,11 @@ fn the_app_and_the_crate_refuse_the_same_commands() {
 #[test]
 fn the_refusal_names_the_profile_in_use() {
     let mut iso = Iso::new();
-    iso.profile = with(&iso.profile, "name", Json::from("Our TNC 640"));
+    iso.profile = with(&iso.profile, "name", Json::from("Our TNC 640, hall 2"));
     let outcome = iso.outcome("translate", "{}", &PART);
     assert_eq!(
         outcome.stderr,
-        "gEdit does not read the positions of Our TNC 640 programs yet.\n"
+        "gEdit does not yet read the positions of programs for Our TNC 640, hall 2.\n"
     );
 }
 
@@ -723,6 +723,7 @@ fn a_doubtful_speed_is_left_and_named() {
     };
     for (block, why) in [
         ("N10 OPEN FILE S500.H *", "does not read every word"),
+        ("N10 ABC S500 *", "does not read every word"),
         ("N10 G225 S500 *", "may be part of the name"),
         ("N10 Q1 = 2*S500 *", "stands in a formula"),
     ] {
@@ -789,6 +790,27 @@ fn a_tool_call_behind_the_skip_mark_is_in_the_tool_list() {
         ];
         assert_eq!(tools(&program), ["T4 2 1000", "T5 4 500"], "{call}");
     }
+}
+
+/// 5d-31: a block that begins with letters gEdit does not know calls no tool and gives the tool in
+/// the spindle no speed; `TQ5` is a tool call from a parameter still.
+#[test]
+fn a_block_that_begins_with_unknown_letters_has_no_word_for_the_tool_list() {
+    for block in ["ABC S500", "XY T5 S500"] {
+        let program = around(block);
+        let lines: Vec<&str> = program.iter().map(String::as_str).collect();
+        assert_eq!(tools(&lines), ["T4 2 1000"], "{block}");
+        let said = Iso::new().answer("tool_list", "{}", &lines);
+        let said = said.get("findings").dump();
+        assert!(said.contains("S500 stands in a block"), "{block}: {said}");
+    }
+    let program = ["%P G71 *", "N10 TQ5 G17 S500 *", "N99999999 %P G71 *"];
+    let said = Iso::new().answer("tool_list", "{}", &program);
+    let said = said.get("findings").dump();
+    assert!(
+        said.contains("Tool change with a tool number gEdit cannot read (TQ5)"),
+        "{said}"
+    );
 }
 
 /// `TOOL CALL "NAME"` is printed in turning mode (640 p. 497, 500).

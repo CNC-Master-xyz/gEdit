@@ -18,7 +18,7 @@ import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { BUILTIN_PROFILE_SOURCES } from '$lib/data/profiles';
 import { maskComments } from './mask';
 import { ModalInterpreter } from './modal';
-import { MOTION_BUDGETS, MOTION_CLASS_PREFIX, MOTION_COLORS, MOTION_KINDS, motionOfLine } from './motion';
+import { MOTION_BUDGETS, MOTION_CLASS_PREFIX, MOTION_COLORS, MOTION_KINDS, motionOfLine, namesCentre, polarWords } from './motion';
 import type { MotionKind } from './motion';
 import { tokenizeLine } from './tokenizer';
 import type { LineState, ModalState } from './types';
@@ -220,6 +220,41 @@ describe('the rules a golden cannot show', () => {
     const { after } = state('fanuc-gcode', ['G32 Z-10. F1.5']);
     expect(after.block.cycle).toBe('G32');
     expect(kindsOf('fanuc-gcode', ['G32 Z-10. F1.5', 'G81 X1. Y1. Z-5. R2. F100.'])).toEqual(['thread', 'cycle']);
+  });
+
+  it('lets a one-shot move behind a thread keep its own kind (5d-24)', () => {
+    // `G31` (move until a signal) and `G28` are for one block: no thread there, one again behind it.
+    expect(kindsOf('mazak-t', ['G32 Z-10. F1.5', 'G31 Z-15. F100.', 'Z-20.'])).toEqual(['thread', 'linear', 'thread']);
+    expect(kindsOf('fanuc-lathe', ['G92 X20. Z-10. F1.5', 'X19.', 'G28 U0 W0'])).toEqual(['thread', 'thread', 'rapid']);
+    expect(kindsOf('fanuc-gcode', ['G32 Z-10. F1.5', 'G31 Z-15. F100.', 'G53 G0 Z0'])).toEqual(['thread', 'linear', 'rapid']);
+    // A path function runs the modal cycle, and a tapping cycle is no motion code: as before.
+    expect(kindsOf('mazak-t', ['G84 X10. Z-10. R2. F1.5', 'X20.'])).toEqual(['thread', 'thread']);
+  });
+
+  it('marks a polar move by its angle or its radius (5d-42)', () => {
+    expect(
+      kindsOf('heidenhain-iso', ['N1 G10 G90 R+20 H+0 *', 'N2 G11 H+60 F200 *', 'N3 H+90 *', 'N4 R+30 *', 'N5 G13 H+180 *', 'N6 H+270 *', 'N7 G16 R+20 H+10 *', 'N8 G15 H+30 *']),
+    ).toEqual(['rapid', 'linear', 'linear', 'linear', 'arc', 'arc', 'arc', 'arc']);
+    // The words of another code: a rotation, a tool definition; and `H` under a move that is not polar.
+    expect(kindsOf('heidenhain-iso', ['N1 G11 R+20 H+0 F200 *', 'N2 G73 G90 H+30 *', 'N3 G99 T1 L+60 R+5 *', 'N4 M3 *', 'N5 G01 X+10 *', 'N6 H+30 *'])).toEqual(['linear', null, null, null, 'linear', null]);
+  });
+
+  it('paints a spiral as an arc (5d-16)', () => {
+    expect(kindsOf('mazak', ['G2.1 X30. Y0. I-20. J0. P1 F200.', 'X40. Y0. I-20. J0. P1', 'G1 X50.'])).toEqual(['arc', 'arc', 'linear']);
+    expect(kindsOf('mazak-t', ['G3.1 X30. Y0. I-20. J0. P1 F200.'])).toEqual(['arc']);
+  });
+
+  it('finds the polar moves and the spirals of the shipped databases, and no other code', () => {
+    const polar: string[] = [];
+    const spirals: string[] = [];
+    for (const [dialect, file] of Object.entries(CODE_DBS)) {
+      for (const entry of file.codes as CodeEntry[]) {
+        if (polarWords(entry) !== null) polar.push(`${dialect} ${entry.code}`);
+        if (namesCentre(entry, ['I', 'J', 'K'])) spirals.push(`${dialect} ${entry.code}`);
+      }
+    }
+    expect(polar.sort()).toEqual(['G10', 'G11', 'G12', 'G13', 'G15', 'G16'].map((code) => `heidenhain-iso ${code}`));
+    expect(spirals.sort()).toEqual(['brother G102', 'brother G103', 'brother G202', 'brother G203', 'mazak G2.1', 'mazak G3.1', 'mazak-t G2.1', 'mazak-t G3.1']);
   });
 
   it('ignores a word of the program that is no axis, a variable assignment or a bare axis letter', () => {
