@@ -98,7 +98,8 @@
     "arcCenter": ["I", "J", "K"],
     "arcCenterMode": "absolute",
     "angular": ["A", "B", "C"],
-    "feedUnitWords": { "FU": "per-rev", "FZ": "per-tooth" }
+    "feedUnitWords": { "FU": "per-rev", "FZ": "per-tooth" },
+    "feedInchStep": "0.1"
   },
   "toolCall": {
     "trigger": "^(?!\\s*N9{6}(?:99)?(?!\\d))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*)?(?:/\\s*)?(?:%|D\\d|G\\s*:|G(?:39|60)(?!\\d)|G[1-9]\\d\\d(?!\\d)|Q[CLRS]?\\d+\\s*=|(?!TOOL\\s+CALL)[A-Z]{3,}|[A-Z]{2}\\s|(?:FN|UDC)\\s))(?!.*(?<![A-Z_])(?:G(?:99|51|62)|M124)(?!\\d))[^\"]*?(?<![A-Z_:.\\\\])T(?:OOL\\s+CALL)?\\s*(?:\\d|\"|QS?\\d)",

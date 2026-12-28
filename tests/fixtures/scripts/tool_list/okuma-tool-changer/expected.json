@@ -91,7 +91,7 @@
       "description": "THESE CALL NO TOOL",
       "line": 45,
       "calls": 1,
-      "feed": "0.2 /rev",
+      "feed": "",
       "speed": ""
     }
   ],
@@ -101,6 +101,11 @@
       "line": 3,
       "severity": "info",
       "message": "T1: the S of 1 block is a speed limit, not a spindle speed, so it is not in the range."
+    },
+    {
+      "line": 25,
+      "severity": "info",
+      "message": "TL=070707 is read as T7 with offset 07: the list assumes that the last two digits are the offset. On a machine with 200 or more offsets the last three are, and the same word can name another tool: choose three-digit offsets in the tool word setting of the machine."
     },
     {
       "line": 33,
@@ -126,6 +131,11 @@
       "line": 42,
       "severity": "warning",
       "message": "Tool change with a tool number gEdit cannot read (TL=12012): 1 feed (F0.16) belongs to the tool it loads, which the list cannot name, so it is in no tool's range."
+    },
+    {
+      "line": 58,
+      "severity": "info",
+      "message": "TD=0 puts the tool away: 1 feed (F0.2) stands behind it, before the next tool call, so it is in no tool's range."
     }
   ]
 }

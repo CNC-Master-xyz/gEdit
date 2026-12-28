@@ -66,9 +66,9 @@ describe('how a number is read', () => {
     expect(notes(read(onMachine('fanuc-gcode', 'is-b'), 'G1 X1. F200', 'F200', state({ units: MM })))).toEqual(['F200: needsMachine']);
   });
 
-  it('gives no value to an inch feed on a control that may count tenths of an inch', () => {
+  it('reads an inch feed in tenths of an inch on a control that counts it so', () => {
     const inch = state({ ...perMin, units: INCH });
-    expect(notes(read(viewOf('heidenhain-klartext'), 'L X+1 F100', 'F100', inch))).toEqual(['F100: inchFeed']);
+    expect(only(read(viewOf('heidenhain-klartext'), 'L X+1 F100', 'F100', inch))).toMatchObject({ value: '10', unit: 'inch/min', reading: 'scaled', step: '0.1' });
     expect(values(read(viewOf('heidenhain-klartext'), 'L X+1 F100', 'X+1', inch))).toEqual(['X=1 inch']);
   });
 

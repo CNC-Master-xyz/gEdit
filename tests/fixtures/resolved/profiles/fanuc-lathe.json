@@ -21,6 +21,7 @@
       "U"
     ],
     "feed": "F",
+    "sharedSpindleWord": true,
     "spindle": "S",
     "tool": "T"
   },

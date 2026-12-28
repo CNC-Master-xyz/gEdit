@@ -150,6 +150,8 @@ const CASES: Case[] = [
   { name: 'a start frame without a group', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'close', group: undefined, frameFromStart: true }) },
   { name: 'rates for something gEdit does not know', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { wordsAreData: true, ratesFor: 'other' }) },
   { name: 'rates for a macro in a block whose words are no data', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { wordsAreData: undefined, ratesFor: 'macro' }) },
+  { name: 'arguments behind a code that is not modal', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { wordsAreData: true, modal: undefined, argumentsBehind: true }) },
+  { name: 'arguments behind a code whose words are no data', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { wordsAreData: undefined, modal: true, argumentsBehind: true }) },
   { name: 'a motion code that keeps the cycle "never"', rule: 'schema', patch: (f) => void (entry(f, 'M302').keepsCycle = 'never') },
   { name: 'a frame without values that opens', rule: 'schema', patch: (f) => void (entry(f, 'M302').frameWithoutValues = 'open') },
   { name: 'zero words as text', rule: 'schema', patch: (f) => void (entry(f, 'G901').frameZeroWords = 'A') },
@@ -498,8 +500,8 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
   it('describes every member of the types, also those no file writes (rule 5b)', () => {
     const ENTRY = [
       'code', 'blocks', 'aliases', 'group', 'modal', 'pitchFeed', 'pitchFeedAmbiguous', 'tappingElsewhere', 'label', 'description',
-      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'axisWords', 'mayStopShort', 'ownSpindle', 'actsAtDefinition', 'builderDatum', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'frameEndsGroups', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
-      'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'wordConflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed',
+      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'argumentsBehind', 'axisWords', 'mayStopShort', 'ownSpindle', 'actsAtDefinition', 'builderDatum', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'frameEndsGroups', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
+      'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'wordConflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed', 'namesMainSpindle',
       'shift', 'shiftZeroIsNone', 'frameIdentity', 'flow', 'blank', 'positionsRotary', 'expand', 'dwell', 'orient', 'machineType', 'replace',
       'usedBy',
     ];
@@ -508,7 +510,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
       'keepsRotary', 'turnsRotary', 'frameZero', 'machineValue', 'frameCloses', 'signOf', 'lengthAlong', 'lengthInForce', 'toolOffsetValues', 'twin', 'expandRole',
     ];
     const SETS = [
-      'feedUnit', 'speedUnit', 'distance', 'units', 'plane', 'cycle', 'speedLimit', 'speedLimitBound', 'diameter', 'tcp', 'planeFromAxisWord',
+      'feedUnit', 'speedUnit', 'distance', 'units', 'unitsFor', 'plane', 'cycle', 'speedLimit', 'speedLimitBound', 'diameter', 'tcp', 'planeFromAxisWord',
       'spindle', 'toolSpindle', 'motion', 'path', 'arcDirection', 'radiusComp', 'compSide', 'lengthComp', 'exitSpeed', 'language', 'cycleReturn', 'callAfterMoves', 'spindleWord', 'home',
     ];
     const SCHEMA = ['kind', 'steps', 'returnBy', 'relativeDepth', 'leaves', 'defaults', 'feedOutZero'];

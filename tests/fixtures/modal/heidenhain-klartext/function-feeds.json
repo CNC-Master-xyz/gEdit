@@ -17,6 +17,9 @@
     { "line": 18, "about": "M128 F800 does not end the feed per tooth either.", "after": { "feed": { "valueText": "0.05", "line": 17 }, "feedUnit": "per-tooth" } },
     { "line": 19, "after": { "feed": "0.05", "feedUnit": "per-tooth" } },
     { "line": 21, "about": "A PLANE block over two lines: the F on the continued line is still PLANE's.", "after": { "feed": { "valueText": "0.05", "line": 17 }, "feedUnit": "per-tooth" } },
-    { "line": 23, "after": { "feed": "0.05", "feedUnit": "per-tooth", "tcp": null } }
+    { "line": 23, "after": { "feed": "0.05", "feedUnit": "per-tooth", "tcp": null } },
+    { "line": 24, "about": "5b-41: the F behind M103 is a percentage.", "after": { "feed": { "valueText": "700", "line": 24 } } },
+    { "line": 25, "after": { "feed": { "valueText": "700", "line": 24 } } },
+    { "line": 27, "after": { "feed": "700" } }
   ]
 }

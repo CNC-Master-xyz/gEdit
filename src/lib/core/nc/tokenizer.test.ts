@@ -1372,6 +1372,16 @@ describe('the end of block `;` and a name that starts with digits', () => {
     ]);
   });
 
+  // 5b-07: `S500` in the name was a word, so a scale command changed the name.
+  it('reads a name with blanks up to the end of the block, a comment or a quotation mark', () => {
+    expect(textsOf('7 CYCL DEF 12.1 PGM PART S500', klartext).at(-1)).toBe('PART S500');
+    expect(textsOf('7 SEL PATTERN PART S500 F900 ; S1', klartext)).toEqual(['7', 'SEL', 'PATTERN', 'PART S500 F900', '; S1']);
+    expect(textsOf('7 CALL PGM TNC:\\A B\\PART S500.H', klartext).at(-1)).toBe('TNC:\\A B\\PART S500.H');
+    expect(textsOf('7 SEL CORR-TABLE TCS PART S500', klartext).at(-1)).toBe('TCS PART S500');
+    expect(textsOf('7 SEL CORR-TABLE TCS "PART S500"', klartext)).toContain('TCS');
+    expect(kindsOf('7 SEL PATTERN "PART S500"', klartext)).not.toContain('text');
+  });
+
   it('leaves a number that is followed by anything but a letter a number', () => {
     expect(code(tokenizeLine('2 BLK FORM 0.1 Z X+0', klartext).tokens)[2]).toMatchObject({ kind: 'word', valueText: '0.1' });
     expect(code(tokenizeLine('5 FN 0: Q1 = +5', klartext).tokens).map((token) => token.text)).toEqual(['5', 'FN', '0', ':', 'Q1', '=', '+5']);

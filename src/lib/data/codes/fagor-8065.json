@@ -508,7 +508,9 @@
           "address": "S",
           "label": "Scaling factor",
           "unit": "count",
-          "decimals": true
+          "decimals": true,
+          "frameZero": "zero",
+          "frameCloses": "1"
         }
       ]
     },
@@ -2013,6 +2015,7 @@
       "code": "G160",
       "group": "cycle",
       "axisWords": "data",
+      "blockFeed": true,
       "ownWords": [
         "S",
         "T"
@@ -2084,6 +2087,7 @@
       "code": "G161",
       "group": "cycle",
       "axisWords": "data",
+      "blockFeed": true,
       "ownWords": [
         "S",
         "T",
@@ -2173,6 +2177,7 @@
       "code": "G162",
       "group": "cycle",
       "axisWords": "data",
+      "blockFeed": true,
       "ownWords": [
         "S",
         "T",
@@ -2262,6 +2267,7 @@
       "code": "G163",
       "group": "cycle",
       "axisWords": "data",
+      "blockFeed": true,
       "ownWords": [
         "S",
         "T"
@@ -2338,6 +2344,7 @@
       "code": "G164",
       "group": "cycle",
       "axisWords": "data",
+      "blockFeed": true,
       "ownWords": [
         "S",
         "T"
@@ -2418,6 +2425,7 @@
       "code": "G165",
       "group": "cycle",
       "axisWords": "data",
+      "blockFeed": true,
       "ownWords": [
         "S"
       ],
@@ -3217,7 +3225,17 @@
       "frame": "open",
       "review": "pending",
       "label": "Scaling factor",
-      "description": "Scales all axes by the factor in the brackets. [0] or [1] ends it."
+      "description": "Scales all axes by the factor in the brackets. [0] or [1] ends it.",
+      "params": [
+        {
+          "address": "FACTOR",
+          "label": "Scaling factor, in the brackets",
+          "unit": "count",
+          "decimals": true,
+          "frameZero": "zero",
+          "frameCloses": "1"
+        }
+      ]
     },
     {
       "code": "#ANGAX ON",
@@ -3382,6 +3400,7 @@
       "code": "#MASTER",
       "group": "nonmodal",
       "axisWords": "data",
+      "namesMainSpindle": true,
       "review": "pending",
       "label": "Master spindle",
       "description": "Makes this spindle the master: words without a spindle name, G95 and G96 are for it."
