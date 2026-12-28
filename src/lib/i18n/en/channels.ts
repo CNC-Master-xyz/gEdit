@@ -189,6 +189,12 @@ export default {
     sharesBlock: 'Warning: {mark} in {channel} shares its block with other words; write a wait code in a block of its own.',
     /** Manual check D2-5, a warning: a Siemens WAITM mark number outside 0 to 99. */
     markOutOfRange: 'Warning: {mark} in {channel} is not a mark number from {min} to {max}.',
+    /** 5c-11, a warning: one program starts again with M99, the other one ends. */
+    repeatsAlone:
+      'Warning: {channel} starts again from the top with {code} (line {line}), but {other} ends with {otherCode} (line {otherLine}). In its second pass {channel} waits at {mark} for {other}, which no longer runs. Check whether both programs are meant to end like this.',
+    /** `repeatsAlone` for an M99 on a block-skip line with an end behind it. */
+    repeatsAloneSkip:
+      'Warning: with block skip off, {channel} starts again from the top with /{code} (line {line}), but {other} ends with {otherCode} (line {otherLine}). In its second pass {channel} waits at {mark} for {other}, which no longer runs. Check whether both programs are meant to end like this.',
     truncated: 'The check took too long and was stopped; the findings below are incomplete.',
   },
 

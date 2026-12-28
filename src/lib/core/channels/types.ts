@@ -458,7 +458,10 @@ export type SyncFindingKind =
   /** Manual check D2-5, a warning: a `samePartners` wait shares its block with other words. */
   | 'shares-block'
   /** Manual check D2-5, a warning: a mark number outside the rule's `markValues`. */
-  | 'mark-out-of-range';
+  | 'mark-out-of-range'
+  /** 5c-11, a warning: this channel's program starts again (`M99`) and the program of a channel it
+   *  waits for ends (`M02`, `M30`), so its waits have no answer from the second pass on. */
+  | 'repeats-alone';
 
 export interface SyncFinding {
   kind: SyncFindingKind;
@@ -476,7 +479,7 @@ export interface SyncFinding {
   document?: string;
   otherLine?: number;
   /** Manual check (2026-10-25): `warning` for a finding that is advice, not a fault the control
-   *  stops on (`meets-other-rule`, `shares-block`, `mark-out-of-range`); absent otherwise. */
+   *  stops on (`meets-other-rule`, `shares-block`, `mark-out-of-range`, `repeats-alone`); absent otherwise. */
   severity?: 'warning';
   message: Msg;
 }
@@ -547,6 +550,17 @@ export interface FlowLoop {
 }
 
 /**
+ * A call that runs a part of the same program once more (Sinumerik `CALL BLOCK s TO e` without a
+ * program name): the lines of the two labels, absent when the text does not say which they are. It
+ * matters to the check only where that part can hold a mark.
+ */
+export interface FlowPart {
+  line: number;
+  start?: number;
+  end?: number;
+}
+
+/**
  * What `computeFlow` (P4.32, `app/outlineService.ts`) knows of one channel. A line that holds a
  * jump or a loop the check cannot follow (a condition, a computed target, a target in another
  * channel or in two places, a variable count) is in `opaque`; every pair of marks spanned by an
@@ -556,4 +570,6 @@ export interface ChannelFlow {
   jumps: FlowJump[];
   loops: FlowLoop[];
   opaque: number[];
+  /** 5c-11: the calls of a part of this program (`CALL BLOCK s TO e`); absent when there is none. */
+  parts?: FlowPart[];
 }

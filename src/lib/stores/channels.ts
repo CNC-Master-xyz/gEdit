@@ -39,6 +39,7 @@
 
 import { derived, writable, type Readable } from 'svelte/store';
 import { checkSyncMarksReport } from '$lib/core/channels/check';
+import { programEnd, type ProgramEnd } from '$lib/core/channels/programEnd';
 import { waitCodeRuleOf } from '$lib/core/channels/codes';
 import { channelAt, channelRefs, resolveChannelToken } from '$lib/core/channels/resolve';
 import { sameChannelSet } from '$lib/core/channels/sameSet';
@@ -986,6 +987,8 @@ export function createChannelService(deps: ChannelServiceDeps): ChannelServiceIn
       const perChannel: Record<string, SyncHit[]> = {};
       const jumpLines: Record<string, number[]> = {};
       const flow: Record<string, ChannelFlow> = {};
+      /** Only where each channel has a file: a section of one file may as well be a subprogram. */
+      const ends: Record<string, ProgramEnd | null> = {};
       const checked: string[] = [];
       const otherMachines = empty.otherMachines;
       const documents: Record<string, string> = {};
@@ -1028,6 +1031,7 @@ export function createChannelService(deps: ChannelServiceDeps): ChannelServiceIn
           }
           checked.push(ch);
           documents[ch] = m.name;
+          ends[ch] = programEnd(linesOf(m.docId), cp);
           if (jumpProvider !== null) {
             const found = jumpProvider(m.docId, cp, () => ch)[ch];
             if (found) jumpLines[ch] = found;
@@ -1040,7 +1044,7 @@ export function createChannelService(deps: ChannelServiceDeps): ChannelServiceIn
         }
       }
       const notChecked = channelRefs(p).filter((r) => !checked.includes(r.id));
-      const report = checkSyncMarksReport(perChannel, p, { jumpLines, ...(flowProvider !== null ? { flow } : {}), documents, deadline: deps.now() + CHANNEL_CAPS.checkMs, now: deps.now });
+      const report = checkSyncMarksReport(perChannel, p, { jumpLines, ...(flowProvider !== null ? { flow } : {}), ends, documents, deadline: deps.now() + CHANNEL_CAPS.checkMs, now: deps.now });
       return { findings: report.findings, truncated: report.truncated || own.dropped > 0 || siblingsLate, checked, notChecked, otherMachines, longLines };
     },
 

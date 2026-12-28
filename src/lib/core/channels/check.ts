@@ -79,6 +79,10 @@
 // (`order-not-checked`, the loop's end is a backward jump), and the meeting walk (D2-4 a) is not
 // judged in a channel with a loop.
 //
+// 5c-11: with `o.ends`, a channel whose program starts again (`M99`) while one it waits for has ended
+// (`M02`, `M30`) is the warning `repeats-alone`, once per pair: from the second pass on nothing
+// answers its waits. Every channel repeating, or every one ending, changes no pair and is silent.
+//
 // Two ids are the same when their text is the same or, when both are digits after the same
 // letters, when the values are (`M0101` = `M101`, `0101` = `101`). Findings quote the ids as
 // written. A pair is only compared when both channels are keys of `perChannel`: a channel the
@@ -86,6 +90,7 @@
 
 import { asksSamePartners, markNumberNotKnown, markPrefixOf, NUMBER_LITERAL, partnerNameNotKnown } from './marks';
 import { executedSequence, type FlowSequence } from './flow';
+import type { ProgramEnd } from './programEnd';
 import { budgetClock } from './resolve';
 import {
   CHANNEL_CAPS,
@@ -115,6 +120,11 @@ export interface CheckSyncOptions extends ChannelBudget {
    * channel without one is read by `jumpLines`, as before.
    */
   flow?: Readonly<Record<string, ChannelFlow>>;
+  /**
+   * 5c-11: per channel, how its program ends (`programEnd`). Where one starts again with `M99` and a
+   * channel it waits for ends with `M02` or `M30`, the check says so (`repeats-alone`).
+   */
+  ends?: Readonly<Record<string, ProgramEnd | null>>;
   /** Per channel, the `Located.document` its findings carry (F58); absent = no `document`. */
   documents?: Readonly<Record<string, string>>;
 }
@@ -189,6 +199,7 @@ const KIND_ORDER: readonly SyncFindingKind[] = [
   'meets-other-rule',
   'shares-block',
   'mark-out-of-range',
+  'repeats-alone',
 ];
 
 /** `M0101` → `M\u0000101`, `P-010` → `P-\u000010` (the Okuma negative `P`, D2-1); anything
@@ -555,6 +566,7 @@ export function checkSyncMarksReport(
         }
       }
     }
+    checkEnds(byRule);
   } catch (e) {
     if (!(e instanceof Deadline)) throw e;
     truncated = true;
@@ -576,6 +588,44 @@ export function checkSyncMarksReport(
   return { findings, truncated };
 
   // --- the per-semantics steps (closures over `add`, `display`, `jumps`, `tick`) ---------
+
+  /**
+   * 5c-11: a channel that starts again with `M99` (Fanuc 30i-B operator's manual, p. 331) against one
+   * that ends. Only for two channels that wait for each other: without a wait nothing hangs. The
+   * `ordered` numbers and the stops and ends say nothing here.
+   */
+  function checkEnds(byRule: ReadonlyMap<string, Map<string, Item[]>>): void {
+    const firstWait = (channel: string, other: string): Item | undefined => {
+      const waits = [...byRule].flatMap(([id, perCh]) =>
+        id === STOPS_AND_ENDS_RULE || rules.get(id)!.semantics === 'ordered' ? [] : (perCh.get(channel) ?? []).filter((it) => (it.names & bit(other)) !== 0),
+      );
+      return waits.reduce<Item | undefined>((a, b) => (a === undefined || b.pos < a.pos ? b : a), undefined);
+    };
+    for (const channel of present) {
+      const again = o.ends?.[channel];
+      if (!again || again.how === 'ends') continue;
+      for (const other of present) {
+        const end = o.ends?.[other];
+        if (!end || end.how !== 'ends') continue;
+        const wait = firstWait(channel, other);
+        if (wait === undefined || firstWait(other, channel) === undefined) continue;
+        add({
+          kind: 'repeats-alone',
+          mark: wait.hit.mark,
+          ruleId: wait.hit.ruleId,
+          channel,
+          other,
+          line: again.line,
+          otherLine: end.line,
+          severity: 'warning',
+          message: {
+            key: again.how === 'again' ? 'channels.findings.repeatsAlone' : 'channels.findings.repeatsAloneSkip',
+            params: { channel: display(channel), code: again.code, line: again.line, other: display(other), otherCode: end.code, otherLine: end.line, mark: markText(wait.hit, rules) },
+          },
+        });
+      }
+    }
+  }
 
   /** D7.6: the ids of the marks of `items` that name a word whose channel is not known and do not
    *  name the channel of `other` otherwise: they may or may not wait for it. */
