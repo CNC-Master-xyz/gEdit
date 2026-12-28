@@ -443,7 +443,7 @@ columns as the turning one, with the differences in
 | Program start / end | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | the `%_N_NAME_MPF` or `%NAME_MPF` header or `PROC name` / `M30`, `M2`, and `M17` or `RET` for a subprogram |
 | Renumber defaults | start 10, step 10, no padding, at most 9999 and then it stops, restart at each `O` program, skip `$`, `%`, `O` and comment lines; a name such as `NLAP1` is never renumbered | start 10, step 10, no padding, at most 99999 and then it stops, restart at each `O` program, skip `$`, `&`, `%`, `O` and comment lines | start 10, step 10, no padding, at most 2147483647 (the control's limit) and then it stops (the control wants every number once), restart at each program start, skip `%`, `;`, `PROC`, `DEF` and `EXTERN` lines; a label is never renumbered |
 | Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTO N…` and `IF […] N…` | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
-| Code help entries | 204 codes (6 not verified yet) and 42 addresses | 613 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
+| Code help entries | 211 codes (6 not verified yet) and 50 addresses | 613 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
 
 **Mazak series T** has the values of the Fanuc lathe column; what differs is in [its
 section](#the-mazak-series-t-turning-profile). **Heidenhain DIN/ISO** is not in these tables; its [own section](#heidenhain-diniso) says
@@ -1816,6 +1816,7 @@ current state.
 | Nested `MODIN`; `G101`–`G110`, `G301`–`G349`, `CALIN` | The blocks count as under a call until the last `MODOUT` (`G100`, `G300`, `CALOUT`) |
 | `G501`–`G580` | gEdit cannot see whether your machine runs the macro once or after every move, so it takes the second. The manual names no code that ends it: the blocks count as under a call to the end of the program |
 | An `F`, an `S` or a `T` beside a macro code (`G101`–`G120`, `G301`–`G399`, `G501`–`G580`) | It hands a value to the macro. Scale Feed and Scale Spindle Speed leave it as written, and the feed and speed in force stay the last ones of the program |
+| An `A`, a `B` or a `C` beside `G301`–`G399` | A value for the macro too, like every word there but `G`, `M`, `N` and `O`. No rotary axis turns to it: the axes stand where they stood before |
 
 **Refused or left.** Translate, rotate and mirror change nothing and list the blocks. Address
 arithmetic changes the rest and lists the blocks it left. The text you see is in the second column.

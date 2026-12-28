@@ -3251,7 +3251,7 @@
     },
     {
       "code": "DEF WORK",
-      "description": "Starts the description of the blank, seen from the side, for the animated graphic of the control. The PAINT lines below it draw the blank, END closes the description and DRAW shows it. [M] or [S] behind it: the blank in the main or in the sub spindle; without it, the main spindle. It moves nothing. On a multitasking machine that works with TD the control refuses it.",
+      "description": "Starts the description of the blank, seen from the side, for the animated graphic of the control. The PAINT lines below it draw the blank, END closes the description and DRAW shows it. [M] or [S] behind it: the blank in the main or in the sub spindle; without it, the main spindle. It moves nothing. On a multitasking machine that works with TD the control refuses it; on one that works with TL it does nothing.",
       "label": "Start of the blank for the graphic",
       "review": "pending"
     },
@@ -3313,7 +3313,7 @@
     },
     {
       "code": "DRAW",
-      "description": "Draws the blank that stands between DEF WORK and END on the screen of the control, for the animated graphic. It moves nothing.",
+      "description": "Draws the blank that stands between DEF WORK and END on the screen of the control, for the animated graphic. It moves nothing. On a multitasking machine that works with TL it does nothing.",
       "label": "Show the blank in the graphic",
       "review": "pending"
     },

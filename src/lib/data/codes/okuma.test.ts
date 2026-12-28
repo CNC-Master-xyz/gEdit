@@ -1093,14 +1093,17 @@ describe('5h-07: the blank for the graphic (DEF WORK to END)', () => {
   it('explains the words of the description, the short forms too', () => {
     expect(help('DEF WORK', 'WORK')).toMatch(/END closes the description and DRAW shows it/);
     expect(help('DEF WORKF [M]', 'DEF')).toMatch(/view from the front/);
-    expect(help('PAINTS LC,[0,0],[70,96],4', 'PAINTS')).toMatch(/Rectangle of the blank/);
+    expect(help('PAINTS LC,[0,0],[84,62],4', 'PAINTS')).toMatch(/Rectangle of the blank/);
     for (const corner of ['LL', 'LC', 'LU', 'CU', 'RU', 'RC', 'RL']) {
-      expect(help(`PS ${corner},[0,0],[70,96],4`, 'PS'), corner).toMatch(/Rectangle of the blank/);
+      expect(help(`PS ${corner},[0,0],[84,62],4`, 'PS'), corner).toMatch(/Rectangle of the blank/);
     }
-    expect(help('PT LF,LC,[0,0],[120,120],[50,0]', 'PT')).toMatch(/Tapered or rounded piece/);
-    expect(help('PP LC,[0,0],[10,10],1', 'PP')).toMatch(/angle code/);
+    expect(help('PT LF,LC,[0,0],[90,64],[35,0]', 'PT')).toMatch(/Tapered or rounded piece/);
+    expect(help('PP LC,[0,0],[84,62],1', 'PP')).toMatch(/angle code/);
     expect(help('END', 'END')).toMatch(/closes the description of the blank/);
     expect(help('DRAW', 'DRAW')).toMatch(/It moves nothing/);
+    // LG32-163-R10 p. 433: an alarm in the TD mode, no function in the TL mode.
+    expect(help('DEF WORK', 'WORK')).toMatch(/works with TD the control refuses it; on one that works with TL it does nothing/);
+    expect(help('DRAW', 'DRAW')).toMatch(/works with TL it does nothing/);
   });
 
   it('moves nothing, and no word of a drawing line has a value a command could change', () => {
@@ -1113,13 +1116,13 @@ describe('5h-07: the blank for the graphic (DEF WORK to END)', () => {
       expect(entry(code).params, code).toBeUndefined();
     }
     // No address on the line has a value, so no command takes `LC` or `LL` for a radius.
-    for (const line of ['DEF WORK [M]', 'PS LC,[-100,0],[300,200],4', 'PAINTS LL,[0,0],[70,96],0', 'PT SD,LC,[70,0],[100,80],[10,10]']) {
+    for (const line of ['DEF WORK [M]', 'PS LC,[-15,0],[210,140],4', 'PAINTS LL,[0,0],[84,62],0', 'PT SD,LC,[84,0],[52,40],[6,6]']) {
       expect(tokens(line).filter((token) => token.address !== undefined && token.kind === 'word' && token.valueText !== undefined), line).toEqual([]);
     }
   });
 
   it('is not renumbered: only the block numbers in front change', () => {
-    const program = ['N1 DEF WORK', 'N2 PS LC,[0,0],[70,96],4', 'N3 PT LF,LC,[0,0],[120,120],[50,0]', 'N4 PF 3,[0,0],[10,5],[7,8]', 'N5 END', 'N6 G0 X60'];
+    const program = ['N1 DEF WORK', 'N2 PS LC,[0,0],[84,62],4', 'N3 PT LF,LC,[0,0],[90,64],[35,0]', 'N4 PF 3,[0,0],[18,0],[0,14]', 'N5 END', 'N6 G0 X60'];
     const { lines } = renumber.run(program, {
       cp: c.cp, codes: c.db, options: { start: 10, step: 10 }, firstLine: 1, document: program, machine: noMachine(c.cp.profile),
     });
@@ -1141,9 +1144,9 @@ describe('5d-11: the words that go with a tool call (OSP-P300S)', () => {
 
   it('explains each of them, and calls none a variable of the program', () => {
     for (const [line, at, text] of [
-      ['TL=010101 BT=1', 'BT', /Cutting position of the turret/],
+      ['TL=030303 BT=1', 'BT', /Cutting position of the turret/],
       ['T0101 TP=1', 'TP', /Cutting position of the turret/],
-      ['TL=010101 BA=45', 'BA', /Angle of the B axis/],
+      ['TL=030303 BA=30', 'BA', /Angle of the B axis/],
       ['OF=12', 'OF', /Another offset number/],
       ['G73 X50 Z-20 K3 D2 F0.1 OS=2', 'OS', /Edge of a grooving tool/],
       ['TDS=2', 'TDS', /Posture for the offset/],

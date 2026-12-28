@@ -311,7 +311,7 @@ File `okuma.json`. The hover text and Edit Cycle took 0 for words the control re
 | [ ] | `G74` | Face grooving or peck drilling | LG33-019-R22 p.202-203; LG37-005-R4 p.285-287 | As `G73`, for the required words too. |
 | [ ] | `G77` | Tapping cycle, right-hand | LG33-019-R22 p.205-208; LG37-005-R4 p.235 | `F` must be above 0 (alarm 2239, the general one for a feed of 0). |
 | [ ] | `G78` | Tapping cycle, left-hand | LG33-019-R22 p.205-208; LG37-005-R4 p.235 | As `G77`. |
-| [ ] | `G84` | New depth and feed within LAP roughing | LG33-019-R22 p.304; LG37-005-R4 p.279-280 | `DA`, `DB`, `FA` and `FB` must be above 0 (alarm 2377). This entry was marked before and had no row here: read its change points `XA`, `ZA`, `XB`, `ZB` too. |
+| [ ] | `G84` | New depth and feed within LAP roughing | LG33-019-R22 p.304; LG37-005-R4 p.279-280 | `DA`, `DB`, `FA` and `FB` must be above 0 (p.304); alarm 2377 names `DA` and `DB` only. This entry was marked before and had no row here: read its change points `XA`, `ZA`, `XB`, `ZB` too. |
 | [ ] | `G87` | LAP finishing | LG33-019-R22 p.306, p.310; LG37-005-R4 p.280 | `U` and `W` may be 0 or left out: no allowance (alarm 2380 refuses only a negative one). |
 | [ ] | `G88` | LAP continuous threading | LG33-019-R22 p.306, p.311; LG37-005-R4 p.279-280 | `D` (alarm 2376) and `H` (2378) must be above 0. `U` and `W` may be 0: no allowance. |
 | [ ] | `G181` | Driven-tool drilling | LG33-019-R22 p.219; LG37-005-R4 p.293 | `F` must be above 0 (alarm 2419). `E` may be 0. |
@@ -357,14 +357,14 @@ File `okuma.json`: the words of the deep synchronized tapping (roadmap 5h-02), t
 |---|---|---|---|---|
 | [ ] | `LD` (word) | Depth of one cut in deep tapping | LG33-019-R22 p.237-238, p.19 | With `G178` or `G179`: 0 or left out takes `L` as the depth of one cut. That it is written `LD5`, without an equals sign. |
 | [ ] | `LK` (word) | Back-off in deep tapping | LG33-019-R22 p.237-238, p.19 | How far the tap backs off after each cut of `LD`. |
-| [ ] | `DEF WORK` | Start of the blank for the graphic | LG32-110-R5 p.103; LG32-113-R5 p.259; LG32-163-R10 p.433 | `[M]` and `[S]`: which spindle the blank is in. That a machine that works with TD gives an alarm (only the table on p.433 says so). |
+| [ ] | `DEF WORK` | Start of the blank for the graphic | LG32-110-R5 p.103; LG32-113-R5 p.259; LG32-163-R10 p.433 | `[M]` and `[S]`: which spindle the blank is in. That a machine that works with TD gives an alarm, and that the command has no function on one that works with TL (only the table on p.433 says so). |
 | [ ] | `DEF WORKF` | Start of the blank for the graphic, seen from the front | LG32-110-R5 p.105; LG32-113-R5 p.259 | **Open question:** a machine with two spindles is printed with `DEF WORKP` for the front in one place and for the side in another, so that word has no entry. |
 | [ ] | `PAINT` | Drawn piece of the blank, by its corners | LG32-110-R5 p.92-106; LG32-164-R8 p.131-148 | The number of corners (0, 3 or 4) and their places. The short form `PF` has no help text: it can be a variable. |
 | [ ] | `PAINTI` | Drawn piece of the blank, by corners from a reference point | LG32-110-R5 p.92-106; LG32-164-R8 p.131-148 | As `PAINT`, counted from a reference point. The short form `PI` has no help text. |
 | [ ] | `PAINTS`, `PS` | Rectangle of the blank | LG32-110-R5 p.92-106; LG32-164-R8 p.131-148; LG37-005-R4 p.257 | The corner words and the fill pattern. **Open question:** the manual gives `CL` the same meaning as `LC`, which cannot be right, so `PS CL` has no help text. |
 | [ ] | `PAINTP`, `PP` | Rectangle or triangle of the blank, with an angle code | LG32-164-R8 p.138-140 | The angle codes 0, 1 and 2. |
 | [ ] | `PAINTT`, `PT` | Tapered or rounded piece of the blank | LG32-164-R8 p.140, p.146 | The shapes `SS`, `LS`, `SD` and `LF`. |
-| [ ] | `DRAW` | Show the blank in the graphic | LG32-164-R8 p.142; LG32-163-R10 p.433 | The entry was there without a mark; the text is new. |
+| [ ] | `DRAW` | Show the blank in the graphic | LG32-164-R8 p.142; LG32-163-R10 p.433 | The entry was there without a mark; the text is new. That it has no function on a machine that works with TL (the table on p.433). |
 | [ ] | `END` | End of a schedule program, or of the blank for the graphic | LG32-164-R8 p.142; LG37-005-R4 p.257 | The entry was there without a mark; the second meaning is new. |
 | [ ] | `BA` (word) | Angle of the B axis | LG32-163-R10 p.23, p.25-26, p.46, p.56-59, p.432 | Beside a tool call it counts from the cutting position of `TP=` or `BT=`. Alone in a block it counts from the basic cutting position, whatever the last `BT=` was (p.57-58), and only the H1 turret takes that form (p.56). The angles the axis reaches are those of the machine. gEdit does not follow the angle. |
 | [ ] | `BT` (word) | Cutting position of the turret, beside TL, TG, TS or TSG | LG32-163-R10 p.28, p.46, p.48, p.50-51, p.431 | 0 and 1. **Open question:** the table on p.431 gives an alarm on a machine that works with TD, p.46 and p.48 use it there with `TS=` and `TSG=`. |
