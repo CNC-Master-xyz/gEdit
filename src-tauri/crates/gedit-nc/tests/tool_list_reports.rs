@@ -395,6 +395,22 @@ fn the_arguments_behind_a_macro_call_for_every_block() {
             out.contains("300") && !out.contains("900"),
             "{profile}: {out}"
         );
+        // A rotation among the arguments is in force behind them, and the move under it is nowhere.
+        let turned = [
+            "G17 G21 G90 G0 X0. Y0.",
+            "G66.1 P1",
+            "G68 X0 Y0 R45.",
+            "G67",
+            "G0 X10. Y10.",
+            "M30",
+        ];
+        let turned = turned.map(str::to_string);
+        let out = answer("extents", profile, &turned);
+        for row in out.get("rows").items() {
+            assert_eq!(row.get("max").as_str(), Some("0"), "{profile}");
+            assert_eq!(row.get("unresolved").as_int(), Some(1), "{profile}");
+        }
+        assert!(!out.get("rows").items().is_empty(), "{profile}");
         // The moves of 100 mm at F100 and, behind `G67`, at F200: the block between them is none.
         let time = answer("time_estimate", profile, &lines);
         let time = time.get("message").as_str().unwrap();

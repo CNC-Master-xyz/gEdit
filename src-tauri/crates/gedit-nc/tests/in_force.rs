@@ -2568,6 +2568,60 @@ fn a_word_that_only_names_an_axis_turns_nothing() {
     }
 }
 
+/// Between `G66.1` and `G67` the words of a block are arguments, but its G code takes effect for
+/// the blocks behind (B-64694EN, p. 487): under a rotation nobody knows no position is changed.
+#[test]
+fn a_frame_among_the_arguments_of_a_macro_stays_in_force() {
+    let of_a_mill = [
+        "G68 X0 Y0 R45.",
+        "G51 X0 Y0 P2.",
+        "G51.1 X0",
+        "G68.2 X0 Y0 Z0 I0 J0 K0",
+    ];
+    let of_a_lathe = ["G12.1"];
+    let mut cases: Vec<(&str, &str)> = Vec::new();
+    for entry in [MILL, HAAS, MAZAK] {
+        cases.extend(of_a_mill.iter().map(|code| (entry, *code)));
+    }
+    for entry in [MILL, MAZAK, LATHE, SERIES_T] {
+        cases.extend(of_a_lathe.iter().map(|code| (entry, *code)));
+    }
+    for (entry, code) in cases {
+        let turning = entry == LATHE || entry == SERIES_T;
+        let (head, position) = match turning {
+            true => ("G21 G0 X60. Z50.", "G0 X20. Z7."),
+            false => ("G17 G21 G90 G0 X0. Y0.", "G0 X10. Y10."),
+        };
+        let program = [head, "G66.1 P1", code, "G67", position, "M30"];
+        let said = "coordinate ";
+        leaves(
+            entry,
+            "translate",
+            &program,
+            Some((5, 5)),
+            (5, "frame", said),
+        );
+        leaves(entry, "add", &program, None, (5, "frame", said));
+        leaves(entry, "add", &program, Some((5, 5)), (5, "frame", said));
+    }
+    // Without the code the block is changed.
+    let program = [
+        "G17 G21 G90 G0 X0. Y0.",
+        "G66.1 P1",
+        "X1.",
+        "G67",
+        "G0 X10. Y10.",
+        "M30",
+    ];
+    changes(
+        MILL,
+        "translate",
+        &program,
+        Some((5, 5)),
+        &["5: G0 X11. Y10."],
+    );
+}
+
 /// A macro call that is still on when its block runs again: the walk must come to an end.
 #[test]
 fn a_macro_call_switched_on_with_every_pass_comes_back() {

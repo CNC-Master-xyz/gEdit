@@ -240,6 +240,11 @@ function record(value: unknown): Record<string, unknown> {
 /** How deep nested macro calls are followed (`argumentsBehind`). */
 const MACRO_CALLS_MAX = 16;
 
+/** A code that opens or closes a frame (`facts.framed` in `modal.rs`). */
+function framed(entry: CodeEntry): boolean {
+  return zeroWordsOf(entry).length > 0 || entry.frame === 'open' || entry.frame === 'close' || entry.frameWithoutValues === 'close';
+}
+
 type Cycle = { code: string; line: number; pitchFeed: boolean };
 type Frame = { code: string; line: number; group: string | null; nonzero?: string[] };
 type Block = ModalState['block'];
@@ -273,7 +278,7 @@ interface Inner {
    * The modal macro calls in force, the last one written last; followed only where the database
    * has `argumentsBehind` (Fanuc `G66.1`).
    */
-  macroCalls: readonly CodeEntry[];
+  macroCalls: readonly { entry: CodeEntry; line: number }[];
   /** The words of the block are the arguments of a macro, on its own code or on one of an earlier block. */
   blockMacro: boolean;
   /** The words of the block are the arguments of a macro call of an earlier block. */
@@ -389,6 +394,10 @@ export class ModalInterpreter {
   private readonly hasRatesFor: boolean;
   /** The database has a code whose arguments go on in the blocks behind it (`argumentsBehind`). */
   private readonly hasArgumentsBehind: boolean;
+  /** The group of the modal macro calls (`G66`, `G66.1`, `G67`), where the database has `argumentsBehind`. */
+  private readonly macroGroup: string | null;
+  /** Behind a `G67` that ended an inner macro call: the call around it, in force again. */
+  private outerCall: { entry: CodeEntry; line: number } | null = null;
   /** The letters that write a position: the axes without the incremental ones (`U`, `W`). */
   private readonly positionLetters: Set<string>;
   private readonly hasEmptyCloses: boolean;
@@ -469,7 +478,8 @@ export class ModalInterpreter {
     this.hasAxisFrames = codes.some((e) => e.frameByAxis === true);
     this.hasStartFrames = codes.some((e) => e.frameFromStart === true);
     this.hasRatesFor = codes.some((e) => e.ratesFor !== undefined);
-    this.hasArgumentsBehind = codes.some((e) => e.argumentsBehind === true);
+    this.macroGroup = codes.find((e) => e.argumentsBehind === true)?.group ?? null;
+    this.hasArgumentsBehind = this.macroGroup !== null;
     const twins = new Set(Object.keys(record(addresses.incremental)).map((letter) => letter.toUpperCase()));
     this.positionLetters = new Set([...this.axes].filter((letter) => !twins.has(letter)));
     const prefix = record(profile.syntax).incrementalPrefix;
@@ -637,13 +647,17 @@ export class ModalInterpreter {
     // before a single address word is read (rules 4 and 6 depend on it).
     this.axisPlane = false;
     this.readValues(tokens);
-    const codes = this.hasArgumentsBehind ? this.followMacroCalls(tokens, this.writtenCodes(tokens)) : this.writtenCodes(tokens);
+    const codes = this.hasArgumentsBehind ? this.followMacroCalls(tokens, line, this.writtenCodes(tokens)) : this.writtenCodes(tokens);
     // Rule 11b: a `'call-modal-next'` word ends the modal call in force; the cycle written
     // behind it in the same block (if any) becomes the new one.
     this.modalNext = this.hasModalNext && codes.some((code) => this.entryOf(code)?.sets?.cycle === 'call-modal-next');
     if (this.modalNext) s.mcall = null;
     if (this.hasBlockFeed && s.groupBack === null) s.groupBack = this.tiedGroup(tokens);
     for (const code of codes) this.applyCode(code, line);
+    if (this.outerCall !== null && this.macroGroup !== null) {
+      s.groups[this.macroGroup] = { code: this.outerCall.entry.code, line: this.outerCall.line, assumed: false };
+      this.outerCall = null;
+    }
     if (this.hasStartFrames && !s.positionWritten) s.positionWritten = this.writesPosition(tokens, codes);
     if (this.hasBlockFeed && s.feedBack === null && codes.some((code) => this.entryOf(code)?.blockFeed === true)) {
       // Rule 17: what is in force before the block's own feed word is read.
@@ -672,30 +686,39 @@ export class ModalInterpreter {
 
   /**
    * `argumentsBehind`: between Fanuc `G66.1` and `G67` every block is read as if `G65` with the
-   * same program stood in front of it. Its words are arguments and are not executed; only its
-   * modal G codes stay in force for the blocks behind it (B-64694EN, p. 486-487; Mazak
-   * H740PB6043G, p. 284). The calls nest, and each `G67` ends the last one. Answers the codes of
-   * the block that count (`follow_macro_calls`).
+   * same program stood in front of it. Its words are arguments and are not executed, but every G
+   * code that is not of one block (group 00) takes effect for the blocks behind it (B-64694EN,
+   * p. 486-487, groups p. 63-65; Mazak H740PB6043G, p. 284: the G codes are executed). So a modal
+   * code counts, and one with a frame too (`applyUnreadFrame`). The calls nest, and each `G67`
+   * ends the last one, of `G66` as well (B-64694EN, p. 483-484). Answers the codes of the block
+   * that count (`follow_macro_calls`).
    */
-  private followMacroCalls(tokens: readonly NcToken[], codes: string[]): string[] {
+  private followMacroCalls(tokens: readonly NcToken[], line: number, codes: string[]): string[] {
     const s = this.s;
     if (tokens.find((token) => token.kind !== 'whitespace')?.kind === 'programMarker') s.macroCalls = [];
-    s.blockArguments = s.macroCalls.some((entry) => entry.argumentsBehind === true);
+    const inside = (): boolean => s.macroCalls.some(({ entry }) => entry.argumentsBehind === true);
+    s.blockArguments = inside();
     for (const code of codes) {
       const entry = this.entryOf(code);
-      if (entry?.modal !== true) continue;
+      if (entry?.modal !== true || entry.group !== this.macroGroup) continue;
+      // Deeper than gEdit follows them nobody knows which call a `G67` ends: from there on the
+      // words stay arguments.
+      const lost = s.macroCalls.length === MACRO_CALLS_MAX;
       if (entry.wordsAreData === true) {
-        // One without such arguments (`G66`) counts only inside another; a loop that opens one in
-        // every pass must not make the state grow.
-        const nests = entry.argumentsBehind === true || s.macroCalls.length > 0;
-        if (nests && s.macroCalls.length < MACRO_CALLS_MAX) s.macroCalls = [...s.macroCalls, entry];
-      } else if (s.macroCalls.at(-1)?.group === entry.group) {
-        s.macroCalls = s.macroCalls.slice(0, -1);
-        s.blockArguments = false;
+        if (!lost) s.macroCalls = [...s.macroCalls, { entry, line }];
+        this.outerCall = null;
+      } else {
+        if (!lost) s.macroCalls = s.macroCalls.slice(0, -1);
+        s.blockArguments = inside();
+        this.outerCall = s.macroCalls.at(-1) ?? null;
       }
     }
     if (!s.blockArguments) return codes;
-    return codes.filter((code) => /^g/i.test(code) && this.entryOf(code)?.modal === true);
+    return codes.filter((code) => {
+      if (!/^g/i.test(code)) return false;
+      const entry = this.entryOf(code);
+      return entry !== null && (entry.modal === true || framed(entry));
+    });
   }
 
   private clearBlock(): void {
@@ -878,6 +901,7 @@ export class ModalInterpreter {
     if (sets?.spindleWord === 'angle') s.spindleAngle = { code: canonical, line, position: null };
     else if (sets?.spindleWord === 'speed') s.spindleAngle = null;
     if (startUnknown) s.frames.push({ code: canonical, line, group });
+    else if (s.blockArguments) this.applyUnreadFrame(entry, canonical, group, line);
     else this.applyFrame(entry, canonical, group, line);
     this.applyTcp(sets, canonical, modal ? group : null, line);
     if (sets?.planeFromAxisWord === true) this.axisPlane = true;
@@ -1048,6 +1072,31 @@ export class ModalInterpreter {
     } else if (frame === 'close') {
       s.frames = s.frames.filter((f) => f.group !== group || this.keepsAxes(f));
     }
+  }
+
+  /**
+   * The frame of a G code whose words are the arguments of a macro (`argumentsBehind`): they say
+   * nothing about it. A code that can open a frame opens it, also one that a zero would end
+   * (`G7.1 C0`), and for every axis. An end counts only where it needs no words: `G69` ends the
+   * rotation, `G50.1` not the mirror image of an axis nobody can name (`apply_unread_frame`).
+   */
+  private applyUnreadFrame(entry: CodeEntry, code: string, group: string | null, line: number): void {
+    if (!framed(entry)) return;
+    const s = this.s;
+    const zeroWords = zeroWordsOf(entry);
+    if (zeroWords.length === 0 && entry.frame === 'close') {
+      for (const ended of entry.frameEndsGroups ?? []) {
+        s.frames = s.frames.filter((f) => f.group !== ended);
+        delete s.groups[ended];
+      }
+      s.frames = s.frames.filter((f) => {
+        const opener = this.entryOf(f.code);
+        return f.group !== group || opener?.frameByAxis === true || opener?.frameFromStart === true;
+      });
+      return;
+    }
+    s.frames = s.frames.filter((f) => f.code !== code);
+    s.frames.push({ code, line, group, nonzero: entry.frameByAxis === true ? [...this.axes] : [...zeroWords] });
   }
 
   /**

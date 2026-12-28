@@ -1353,6 +1353,9 @@ pub struct ModalInterpreter<'a> {
     /// The database has a code whose arguments go on in the blocks behind it
     /// (`argumentsBehind`).
     has_arguments_behind: bool,
+    /// The group of the modal macro calls (`G66`, `G66.1`, `G67`), where the database has
+    /// `argumentsBehind`.
+    macro_group: Option<String>,
     /// The letters that write a position: the axes without the incremental ones (`U`, `W`).
     position_letters: HashSet<String>,
     has_empty_closes: bool,
@@ -1396,9 +1399,9 @@ pub struct ModalInterpreter<'a> {
     /// The programs the control runs after every move, the last one called last: Okuma `MODIN`
     /// (`sets.callAfterMoves`), Sinumerik `MCALL` with a program behind it. Not in the state.
     modal_programs: Vec<String>,
-    /// The modal macro calls in force, the last one written last, by the place of their entry;
-    /// followed only where the database has `argumentsBehind`. Not in the state.
-    macro_calls: Vec<usize>,
+    /// The modal macro calls in force, the last one written last: the place of the entry and the
+    /// line; followed only where the database has `argumentsBehind`. Not in the state.
+    macro_calls: Vec<(usize, i64)>,
     /// `machineValue` (Okuma `G15 H0`): the code that selected the machine coordinate system,
     /// while it is in force. Not in the state.
     machine_system: Option<CodeAt>,
@@ -1585,6 +1588,11 @@ impl<'a> ModalInterpreter<'a> {
             has_start_frames: codes.iter().any(from_start),
             has_rates_for: codes.iter().any(|entry| rates_for(entry).is_some()),
             has_arguments_behind: entries.iter().any(|entry| entry.arguments_behind),
+            macro_group: entries
+                .iter()
+                .find(|entry| entry.arguments_behind)
+                .and_then(|entry| nonempty(entry.json.get("group").as_str()))
+                .map(str::to_string),
             position_letters: position_letters(addresses),
             has_empty_closes: codes.iter().any(|entry| empty_closes_of(entry).is_some()),
             has_block_feed: codes.iter().any(|entry| entry.get("blockFeed").is_true()),
@@ -1875,9 +1883,10 @@ impl<'a> ModalInterpreter<'a> {
             }
             self.clear_block();
         }
-        if self.has_arguments_behind {
-            self.follow_macro_calls(tokens, &mut codes);
-        }
+        let outer = match self.has_arguments_behind {
+            true => self.follow_macro_calls(tokens, line, &mut codes),
+            false => None,
+        };
 
         // Two passes, because a block is not a sentence: every code of the block is applied
         // before a single address word is read (rules 4 and 6 both depend on it).
@@ -1896,6 +1905,18 @@ impl<'a> ModalInterpreter<'a> {
         }
         for (code, place) in &codes {
             self.apply_code(code, line, *place);
+        }
+        if let (Some((place, line)), Some(group)) = (outer, self.macro_group.clone()) {
+            // `G67` ended an inner call: the one around it is in force again.
+            let code = self.facts[place].canonical.clone().unwrap_or_default();
+            let (assumed, from) = (false, None);
+            let value = GroupValue {
+                code,
+                line,
+                assumed,
+                from,
+            };
+            self.set_group(&group, value);
         }
         if self.has_start_frames && !self.position_written {
             self.position_written = self.writes_position(tokens, &codes);
@@ -1956,37 +1977,67 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     /// `argumentsBehind`: between Fanuc `G66.1` and `G67` every block is read as if `G65` with
-    /// the same program stood in front of it. Its words are arguments and are not executed; only
-    /// its modal G codes stay in force for the blocks behind it (B-64694EN, p. 486-487; Mazak
-    /// H740PB6043G, p. 284). The calls nest, and each `G67` ends the last one.
-    fn follow_macro_calls(&mut self, tokens: &[Token], codes: &mut Vec<(String, usize)>) {
+    /// the same program stood in front of it. Its words are arguments and are not executed, but
+    /// every G code that is not of one block (group 00) takes effect for the blocks behind it
+    /// (B-64694EN, p. 486-487, groups p. 63-65; Mazak H740PB6043G, p. 284: the G codes are
+    /// executed). So a modal code counts, and one with a frame too (`apply_unread_frame`). The
+    /// calls nest, and each `G67` ends the last one, of `G66` as well (B-64694EN, p. 483-484).
+    /// The answer is the call that is in force again behind such a `G67`.
+    fn follow_macro_calls(
+        &mut self,
+        tokens: &[Token],
+        line: i64,
+        codes: &mut Vec<(String, usize)>,
+    ) -> Option<(usize, i64)> {
         let first = tokens.iter().find(|token| token.kind != Kind::Whitespace);
         if first.is_some_and(|token| token.kind == Kind::ProgramMarker) {
             self.macro_calls.clear();
         }
-        let marked = |place: &&usize| self.entries[**place].arguments_behind;
-        self.block_arguments = self.macro_calls.iter().rev().find(marked).copied();
+        self.block_arguments = self.call_with_arguments();
+        let mut outer = None;
         for (_, place) in codes.iter() {
             let entry = self.entries[*place];
-            if entry.modal_data() {
-                // One without such arguments (`G66`) counts only inside another.
-                let nests = entry.arguments_behind || !self.macro_calls.is_empty();
-                if nests && self.macro_calls.len() < MACRO_CALLS_MAX {
-                    self.macro_calls.push(*place);
-                }
+            if !entry.modal || self.facts[*place].group != self.macro_group {
                 continue;
             }
-            let group = |place: usize| self.facts[place].group.as_deref();
-            let last = self.macro_calls.last();
-            if entry.modal && last.is_some_and(|last| group(*last) == group(*place)) {
-                self.macro_calls.pop();
-                self.block_arguments = None;
+            // Deeper than gEdit follows them nobody knows which call a `G67` ends: from there on
+            // the words stay arguments.
+            let lost = self.macro_calls.len() == MACRO_CALLS_MAX;
+            if entry.modal_data() {
+                if !lost {
+                    self.macro_calls.push((*place, line));
+                }
+                outer = None;
+            } else {
+                if !lost {
+                    self.macro_calls.pop();
+                }
+                self.block_arguments = self.call_with_arguments();
+                outer = self.macro_calls.last().copied();
             }
         }
         if self.block_arguments.is_some() {
-            codes
-                .retain(|(code, place)| code.starts_with(['G', 'g']) && self.entries[*place].modal);
+            codes.retain(|(code, place)| {
+                code.starts_with(['G', 'g'])
+                    && (self.entries[*place].modal || self.facts[*place].framed)
+            });
         }
+        outer
+    }
+
+    /// The last macro call in force that makes arguments of the blocks behind it.
+    fn call_with_arguments(&self) -> Option<usize> {
+        let mut places = self.macro_calls.iter().rev().map(|(place, _)| *place);
+        places.find(|place| self.entries[*place].arguments_behind)
+    }
+
+    /// The code of the last modal macro call in force behind the block just applied (`G66`,
+    /// `G66.1`, Mazak `G130`), on a database with `argumentsBehind`; `None` where every one has
+    /// ended.
+    pub fn macro_call(&self) -> Option<&'a Json> {
+        self.macro_calls
+            .last()
+            .map(|(place, _)| &self.codes[*place])
     }
 
     /// The entry of the macro call of an earlier block whose arguments `tokens` are, a line of
@@ -2349,6 +2400,8 @@ impl<'a> ModalInterpreter<'a> {
         }
         if start_unknown {
             self.open_frame(&canonical, line, facts.group.as_deref(), BTreeSet::new());
+        } else if facts.framed && self.block_arguments.is_some() {
+            self.apply_unread_frame(entry, &canonical, facts.group.as_deref(), line);
         } else if facts.framed {
             self.apply_frame(entry, &canonical, facts.group.as_deref(), line);
         }
@@ -2697,6 +2750,36 @@ impl<'a> ModalInterpreter<'a> {
             Some("close") => self.close_axes(group),
             _ => {}
         }
+    }
+
+    /// The frame of a G code whose words are the arguments of a macro (`argumentsBehind`): they
+    /// say nothing about it. A code that can open a frame opens it, also one that a zero would
+    /// end (`G7.1 C0`), and for every axis. An end counts only where it needs no words: `G69`
+    /// ends the rotation, `G50.1` not the mirror image of an axis nobody can name.
+    fn apply_unread_frame(&mut self, entry: &Json, code: &str, group: Option<&str>, line: i64) {
+        let zero_words = zero_words_of(entry);
+        if zero_words.is_empty() && frame_of(entry) == Some("close") {
+            for ended in entry.get("frameEndsGroups").items() {
+                self.close_group(ended.as_str());
+                self.groups
+                    .retain(|(name, _)| Some(name.as_str()) != ended.as_str());
+            }
+            let mut frames = std::mem::take(&mut self.frames);
+            frames.retain(|frame| {
+                let opener = self.entry_at(&frame.code).map(|place| &self.codes[place]);
+                frame.group.as_deref() != group
+                    || opener.is_some_and(|entry| {
+                        entry.get("frameByAxis").is_true() || from_start(entry)
+                    })
+            });
+            self.frames = frames;
+            return;
+        }
+        let axes = match entry.get("frameByAxis").is_true() {
+            true => self.axes.iter().cloned().collect(),
+            false => zero_words.into_iter().collect(),
+        };
+        self.open_frame(code, line, group, axes);
     }
 
     /// `frameFromStart`: the block writes a position. Data, machine positions and distances
