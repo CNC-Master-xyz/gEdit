@@ -593,6 +593,28 @@ fn a_percent_sign_in_a_text_is_no_call() {
     }
 }
 
+/// Fagor 8065: a spindle with a name (`M3.S1`) is followed over a call like the plain one.
+#[test]
+fn a_named_spindle_is_not_known_behind_a_program_of_another_file() {
+    let cut = |blocks: &[&'static str]| {
+        let mut program = vec!["%TEIL", "S1=1000 M3.S1", "G1 X1 F100"];
+        program.extend(blocks);
+        program.extend(["G1 X20 F100", "M30"]);
+        spindle("fagor-8065", &program)
+    };
+    assert_eq!(cut(&["M5.S1"]), ["5 spindleOff"]);
+    assert_eq!(cut(&["M5.S1", "L BOHRUNG"]), NONE);
+    assert_eq!(cut(&["M5.S1", "/L BOHRUNG"]), ["6 spindleOff"]);
+    // The program stops it again behind the call.
+    assert_eq!(cut(&["L BOHRUNG", "M5.S1"]), ["6 spindleOff"]);
+    // The other spindle still turns.
+    assert_eq!(cut(&["S2=500 M3.S2", "M5.S1"]), NONE);
+    assert_eq!(
+        cut(&["S2=500 M3.S2", "M5.S1", "/L BOHRUNG", "M5.S2"]),
+        ["8 spindleOff"]
+    );
+}
+
 /// A check that reports once names the first block a run comes to.
 #[test]
 fn a_check_that_reports_once_looks_at_the_later_blocks() {
