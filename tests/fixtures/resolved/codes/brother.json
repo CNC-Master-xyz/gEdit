@@ -400,7 +400,14 @@
       "conflicts": [
         "frame:frame"
       ],
-      "review": "pending"
+      "description": "Selects XY as the working plane. Arcs use I and J. Drilling cycles, hole patterns and measuring need it. Rotation has to be off, except for one that starts in the same block.",
+      "group": "plane",
+      "label": "XY plane",
+      "modal": true,
+      "review": "pending",
+      "sets": {
+        "plane": "XY"
+      }
     },
     {
       "code": "G18",
