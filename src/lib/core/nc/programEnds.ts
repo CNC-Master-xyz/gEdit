@@ -41,13 +41,13 @@ interface Frame {
   /** A branch without a condition was read (`ELSE`, `$DEFAULT`): one of the branches always runs. */
   otherwise: boolean;
   /**
-   * The skip mark of a block of the structure itself (`/IF …`, `/ENDIF`), or null. With the switch at the machine on,
-   * the control skips these blocks, and what stands inside runs on every way.
+   * The skip levels of the blocks of the structure itself (`/IF …`, `/2ENDIF`), one entry for each marked block. With
+   * the switch at the machine on, the control skips these blocks, and what stands inside runs on every way.
    */
-  skip: string | null;
-  /** The skip mark of the block that opened it, or null. */
+  marks: string[];
+  /** The skip levels of the block that opened it, or null. */
   openSkip: string | null;
-  /** The skip mark of its `ELSE` or `$DEFAULT`, or null. */
+  /** The skip levels of its `ELSE` or `$DEFAULT`, or null. */
   elseSkip: string | null;
 }
 
@@ -180,8 +180,24 @@ export function structureReader(cp: CompiledProfile): (line: string) => Structur
 export interface ReachingEnd extends ProgramEnd {
   /** Every end it stands for: when all branches of an `IF` end the program, one of each branch. */
   by: readonly number[];
-  /** The skip mark of the block (`/`, `/2`), or null. */
+  /** The skip levels of the block (`skipLevelsOf`), or null. */
   skip: string | null;
+}
+
+/**
+ * The levels a block head is skipped on, as their digits in order (`/3 /1` is `13`), or null without a mark. The block
+ * is skipped when the switch of any of them is on. A bare `/` is the profile's `plainLevel`: `/` and `/1` are one
+ * switch on Fanuc (30i-B, B-64484EN, p. 327).
+ */
+function skipLevelsOf(head: string, cp: CompiledProfile): string | null {
+  const plain = cp.profile.syntax.blockSkip?.plainLevel ?? '0';
+  const levels = new Set([...head.matchAll(/\/(\d?)/g)].map((mark) => mark[1] || plain));
+  return levels.size === 0 ? null : [...levels].sort().join('');
+}
+
+/** True when a block with the levels `skip` is skipped whenever one with the levels `by` is. */
+function skippedWith(skip: string | null, by: string): boolean {
+  return skip !== null && [...by].every((level) => skip.includes(level));
 }
 
 export interface EndReader {
@@ -220,9 +236,9 @@ export function endReader(cp: CompiledProfile): EndReader {
     // Two unsure ends that count under different switch states: neither is skipped with the structure.
     top.branches[last] = under && !end.sure && under.skip !== end.skip ? { ...end, skip: null } : end;
   };
-  /** The ends of `frame` that count when its own blocks are skipped: those without the same skip mark. */
+  /** The ends of `frame` that count when a block of its own is skipped: those that are not skipped with it. */
   const leftOver = (frame: Frame): ReachingEnd[] =>
-    frame.skip === null ? [] : frame.branches.flatMap((end) => (end && end.skip !== frame.skip ? [{ ...end, sure: false }] : []));
+    frame.branches.flatMap((end) => (end && frame.marks.some((mark) => !skippedWith(end.skip, mark)) ? [{ ...end, sure: false }] : []));
   const close = (skipOfClose: string | null): void => {
     const frame = frames.pop();
     if (frame === undefined) return;
@@ -233,7 +249,7 @@ export function endReader(cp: CompiledProfile): EndReader {
       // An `ELSE` that can be skipped without its `IF` and `ENDIF` (`IF …`, `/ELSE`, `ENDIF`) hands its blocks to the
       // branch above, and then they run only when the condition holds (5f-24).
       const { openSkip, elseSkip } = frame;
-      const elseAlone = elseSkip !== null && (elseSkip !== openSkip || elseSkip !== skipOfClose);
+      const elseAlone = elseSkip !== null && !(skippedWith(openSkip, elseSkip) && skippedWith(skipOfClose, elseSkip));
       const skip = ends.every((end) => end.skip === last.skip) ? last.skip : null;
       add({ line: last.line, sure: !elseAlone && ends.every((end) => end.sure), by: ends.flatMap((end) => end.by), skip });
     } else {
@@ -254,18 +270,18 @@ export function endReader(cp: CompiledProfile): EndReader {
       if (step === null && !isEnd) return null;
       const masked = maskComments(text, cp);
       const { end: headEnd } = headOf(masked, false);
-      const skip = /\/\s*\d*/.exec(masked.slice(0, headEnd))?.[0].replace(/\s/g, '') ?? null;
+      const skip = skipLevelsOf(masked.slice(0, headEnd), cp);
 
       const top = frames.at(-1);
       let closes = false;
       if (step?.does === 'open') {
         // The lines from `$SWITCH` to its first `$CASE` are no branch.
-        frames.push({ kind: step.kind, branches: step.inElse ? [null, null] : step.kind === 'SWITCH' ? [] : [null], otherwise: step.inElse, skip, openSkip: skip, elseSkip: null });
+        frames.push({ kind: step.kind, branches: step.inElse ? [null, null] : step.kind === 'SWITCH' ? [] : [null], otherwise: step.inElse, marks: skip === null ? [] : [skip], openSkip: skip, elseSkip: null });
       } else if (step !== null) {
         if (top === undefined || !(top.kind === step.kind || (step.kind === 'DON' && top.kind === 'DO'))) {
           matches = false;
         } else {
-          top.skip ??= skip;
+          if (skip !== null) top.marks.push(skip);
           closes = step.does === 'close' || step.closes;
           if (step.does === 'branch') {
             top.branches.push(null);

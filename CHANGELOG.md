@@ -52,6 +52,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 ### Fixed
 
 - **Insert File and Append File, a skipped `ELSE`:** when only the `ELSE` has a skip mark (`/ELSE`), gEdit no longer says for certain that the program ends above. It says that the program may end there, because with block skip on, the blocks behind `ENDIF` can still run.
+- **Insert File and Append File, skip marks with levels:** gEdit now reads every skip mark of a block (`/1 /3`) and of the `IF`, `ELSE` and `ENDIF` around it. It warns that the program may end above also when `/M30` and the `ELSE` or `ENDIF` below it have different levels; before, it said nothing. `/` and `/1` count as one level on Fanuc, `/` and `/0` on Sinumerik.
 - **Run Last after Copy to My Scripts:** Cmd/Ctrl+F9 now runs your copy, with the values you used last. Before, it only said that the script is not offered for your dialect.
 - **Settings, channel rules:** the help texts of the channel rules and of the tester are dimmed like other help texts. Before, they looked like ordinary text.
 - **Editor, suggestion list and scroll bars:** the text at the end of a suggestion stands at the right edge again instead of right behind the word, and the editor's scroll bars fade out instead of vanishing.
