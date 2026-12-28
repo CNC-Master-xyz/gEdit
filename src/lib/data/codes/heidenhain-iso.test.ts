@@ -600,7 +600,7 @@ describe('5h-31: the probing cycles', () => {
     for (const code of ['G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430']) {
       expect(entry(code).description, code).toContain('Limits of 0 switch the tolerance check off.');
       // p. 769: 430 checks for breakage only.
-      expect(entry(code).description.includes('adds its deviation to the value in the tool table'), code).toBe(code !== 'G430');
+      expect((entry(code).description ?? '').includes('adds its deviation to the value in the tool table'), code).toBe(code !== 'G430');
     }
     expect(label('G460', 'Q455')).toContain('writes over the table');
     expect(label('G450', 'QS409')).toContain('the average');
