@@ -68,13 +68,36 @@ Phase 5 is done when all of this holds:
 | [5g](#5g-tests-ci-and-checks-in-the-app-window) | Tests, CI, the runtime suite and the checks nobody has made in a real window | 11 | M |
 | [5h](#5h-control-help) | Code entries and templates: the known faults and the gaps per control | 10 | L |
 | [5i](#5i-backlog-features) | The eleven backlog features | 11 | L, several times |
-| [5j](#5j-docs-and-the-exit) | The user guide, the screenshots, the records and the exit gates | 5 | M |
+| [5j](#5j-docs-and-the-exit) | The user guide, the screenshots, the records and the exit gates | 6 | M |
 | [5k](#5k-views-of-the-program-and-the-calculator) | The five views of the program and steps 2 and 3 of the calculator | 7 | L, several times |
-| | **Together** | **225** | |
+| | **Together** | **226** | |
 
 The counts are those of 2026-12-28, after the owner's answers. The number of today: `grep -c '^- \[ \] 5' docs/planning/roadmap.md`.
 
-The order: 5.0 first, because some answers decide what an item becomes. Then 5a, 5b and 5c, one after the other: they are the faults that can spoil a part, and they share the modal reader and the path tracker, so two of them at a time would change the same files. 5d follows them for the same reason. 5f, 5g and 5h touch other files and run beside them from the start. 5e comes after 5a to 5d, so that the code it measures is the code that stays. 5i and 5k are the largest part of the phase and come after 5a to 5c: each feature gets a short design note first, and the owner reads it before it is built. 5k follows 5i, because two of its views build on features of 5i. 5j is last.
+### How the phase is run
+
+The owner asked on 2026-12-28 for the phase to be done as fast as possible, with the work in parallel. So the order of before (5a, 5b, 5c and 5d one after the other) is given up. The items are worked in *lanes*. A lane is cut by the part of the code it changes, not by package, so that two lanes rarely change the same file. The lanes run side by side, each in a session and a work tree of its own, on a branch from `dev`, and each merges into `dev` in pull requests of a few items. An item keeps its number and its place on this page; the table says which lane takes it.
+
+| Lane | What it changes | Items |
+|---|---|---|
+| pos | Translate, Rotate, Mirror, Address Arithmetic and the ways to a block | 5a-04 to 5a-49; 5c-13; 5d-02, 5d-12, 5d-15, 5d-25, 5d-26 |
+| feeds | The two scale commands, the taps and threads, the Tool List, the feed and speed in force, the inspector | 5b-01 to 5b-23; 5d-08, 5d-10, 5d-23, 5d-34, 5d-35, 5d-37, 5d-41, 5d-47, 5d-51, 5d-57 |
+| cycles | Expand Drilling Cycles, Extents, Statistics and Time, Edit Cycle, the Backplot | 5c-01, 5c-02, 5c-04, 5c-14 to 5c-18, 5c-22 to 5c-26; 5d-03, 5d-04, 5d-05, 5d-07, 5d-13, 5d-17, 5d-18, 5d-19, 5d-21, 5d-27, 5d-28 |
+| checks | Check Program, Check Wait Codes, Renumber, the Fanuc data lines, the program map | 5c-03, 5c-05 to 5c-12, 5c-19 to 5c-21; 5d-06, 5d-20, 5d-29, 5d-30, 5d-32, 5d-36, 5d-44, 5d-45, 5d-48, 5d-50, 5d-53 |
+| dialects | How a program is read, coloured, searched and recognised | 5d-09, 5d-16, 5d-22, 5d-24, 5d-31, 5d-33, 5d-38, 5d-39, 5d-40, 5d-42, 5d-43, 5d-46, 5d-49, 5d-52, 5d-54, 5d-55, 5d-56 |
+| app | The app window, the settings dialog and code leftovers | 5f-01 to 5f-19 |
+| help | Code entries and templates | 5h-01 to 5h-10; 5d-01, 5d-11 |
+| ci | Tests, CI and the runtime suite on GitHub | 5g-01 to 5g-05; of 5g-10 and 5g-11 what a hosted runner can answer |
+| design | The design notes of the features, for the owner to read | one note for each of 5i-01 to 5i-11 and 5k-01 to 5k-07 |
+
+What comes after these lanes, started by the coordinating session:
+
+- **5e, speed,** when the lanes pos, feeds, cycles, checks and dialects have merged, so that the code it measures is the code that stays.
+- **The features of 5i and 5k,** each when its design note is read by the owner. A feature that reads NC values, or builds on the Backplot, also waits for the lane that changes that code.
+- **5g-06 to 5g-09,** the checks in a real window on the owner's Mac, at a time the owner names, because they take the mouse and the keyboard.
+- **5j, the docs and the exit gates,** last.
+
+What the parallel work costs, and the rule for it: two lanes can change the same recorded run. A recorded run or a resolved fixture is regenerated, never merged by hand. A pull request that changes the crate, the code data or the fixtures is merged only with a green CI run on a head that holds every such change of `dev`. A new item gets its number from a range of its lane, so that no number is used twice.
 
 ### 5.0 Prelude: the owner's answers
 
@@ -444,6 +467,7 @@ The backlog of the old roadmap, all of it. Each feature gets a short design note
 - [ ] 5j-03 **The status lines of the design notes** checked against the code, and the planning index brought up to date (it still calls some of the built dialects "not built yet").
 - [ ] 5j-04 **The changelog and the user guide** read against what Phase 5 changed (exit, point 4).
 - [ ] 5j-05 **The exit gates** on `dev` (exit, point 3), and this page with no open box (exit, point 1).
+- [ ] 5j-06 **The page `TODO.md` in the root** is deleted: the last branch that edited the old list is merged (pull request #20), so the pointer page has done its work.
 
 ### 5k Views of the program and the calculator
 
