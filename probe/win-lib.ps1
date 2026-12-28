@@ -95,21 +95,15 @@ foreach ($ext in 'nc', 'tap', 'cnc', 'eia', 'ncc', 'ptp', 'min', 'ssb', 'mpf', '
 }
 
 # --- helpers -------------------------------------------------------------------------------
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-allow-origins=*'
 Remove-Item Env:GEDIT_PYTHON -ErrorAction SilentlyContinue
-$policy = 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
-New-Item -Path $policy -Force | Out-Null
-Set-ItemProperty -Path $policy -Name 'gedit.exe' -Value $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
-
 function Get-Gedit { @(Get-Process gedit -ErrorAction SilentlyContinue) }
 function Get-GeditWindows {
   $ids = [int[]]@(Get-Gedit | ForEach-Object Id)
   if ($ids.Count -eq 0) { return @() }
   # The single-instance plugin's own message window has no size; it is not a window to a user.
-  @([Win]::Windows($ids) | Where-Object { $_.Width -gt 0 -and $_.Height -gt 0 -and $_.Class -notlike '*-sic' })
+  @([Win]::Windows($ids) | Where-Object { $_.Width -gt 0 -and $_.Height -gt 0 -and $_.Class -notlike '*-sic' -and $_.Class -ne 'Tao Thread Event Target' })
 }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$script:devtools = $null
 function Read-UiaState {
   $everything = [System.Windows.Automation.Condition]::TrueCondition
   foreach ($w in Get-GeditWindows) {
@@ -139,19 +133,9 @@ function Read-UiaState {
     } catch { "uia failed: $($_.Exception.Message)" }
   }
 }
-function Read-State {
-  if ($script:devtools -ne $false) {
-    $lines = @(node (Join-Path $PSScriptRoot 'cdp.mjs') state)
-    if (($lines -join '') -notmatch '^cdp:|no page target') { $script:devtools = $true; return $lines }
-    # Once the window is up and DevTools still does not answer, stop asking it.
-    if ($script:devtools -eq $null -and @(Get-GeditWindows).Count -gt 0) {
-      $script:misses++
-      if ($script:misses -ge 6) { $script:devtools = $false; 'PROBE DevTools port does not answer; reading the windows with UI Automation' | Write-Host }
-    }
-  }
-  @(Read-UiaState)
-}
-$script:misses = 0
+# The release build's WebView2 takes no debugging port (diagnosis run: neither the environment
+# variable nor the policy key reached the browser process), so the windows are read with UI Automation.
+function Read-State { @(Read-UiaState) }
 function Wait-Settled([int]$max = 60) {
   # Until the app is ready and two reads in a row agree (processes and tabs).
   $last = ''; $same = 0; $mute = 0

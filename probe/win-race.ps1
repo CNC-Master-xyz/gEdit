@@ -9,10 +9,10 @@ foreach ($mode in 'together', 'sequence') {
     Start-Sleep 2
     $states = @(Read-State)
     $counts = ($states | ForEach-Object { ([regex]::Matches($_, '\\\\m\d\.nc')).Count }) -join '+'
-    $untitled = ($states | ForEach-Object { ([regex]::Matches($_, '\(untitled\)')).Count }) -join '+'
-    $status = ($states | ForEach-Object { if ($_ -match '"status":"([^"]*)"') { $Matches[1] } }) -join ' / '
+    $untitled = ($states | ForEach-Object { ([regex]::Matches($_, 'Untitled')).Count }) -join '+'
+    $status = ($states | ForEach-Object { if ($_ -match '"notes":\[([^\]]+)\]') { $Matches[1] } }) -join ' / '
     $kept = ([regex]::Matches((Read-Session), '\\m\d\.nc')).Count
-    "PROBE race $mode trial=$trial processes=$(@(Get-Gedit).Count) windows=$(@(Get-GeditWindows).Count) m-tabs=$counts session-m=$kept untitled=$untitled status=[$status]"
+    "PROBE race $mode trial=$trial processes=$(@(Get-Gedit).Count) windows=$(@(Get-GeditWindows).Count) m-tabs=$counts session-m=$kept untitled=$untitled notes=[$status]"
   }
 }
 # The same with twenty files at once (a multi-selection of a job folder).
