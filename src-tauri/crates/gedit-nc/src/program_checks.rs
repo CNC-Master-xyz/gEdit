@@ -2402,6 +2402,8 @@ struct Facts {
     calls: bool,
     /// Stops the spindle at an angle where it is written (`M19`). A cycle does so at its call.
     orients: bool,
+    /// A cycle that runs where it is written and turns the driven tool by itself (Okuma `G181`).
+    turns_tool: bool,
     /// Its positions count from a point the machine builder sets (`M92`).
     builder_datum: bool,
     tap_call: bool,
@@ -2502,6 +2504,7 @@ impl Facts {
             calls,
             defines: group == Some("cycle") && !calls && !read.acts_at_definition,
             orients: read.own_spindle == Some("orients") && group != Some("cycle"),
+            turns_tool: read.own_spindle == Some("starts") && cycle == Some("start"),
             builder_datum: read.builder_datum,
             tap_call: tap_calls.contains(&upper_code),
             tap_cycle: tap_cycles.contains(&upper_code),
@@ -2531,6 +2534,7 @@ impl Facts {
             || facts.calls
             || facts.defines
             || facts.orients
+            || facts.turns_tool
             || facts.tap_call
             || facts.tap_cycle
             || facts.tcp.is_some()
@@ -4461,6 +4465,15 @@ fn spindle_cut_checks(
             // of cycle 18, TNC 426 p. 283, iTNC 530 DIN/ISO p. 359). Nothing is said until the
             // next M3, M4, M5 or tool call.
             run.spindle_known = false;
+            ends = true;
+        }
+        if facts(w).turns_tool {
+            // The cycle starts the driven tool after the positioning. Behind `G180` it turns on, as
+            // after `M13` (OSP-P300 lathe, LG33-019-R22, p. 233). Behind a tap it may stand: the
+            // synchronized ones stop it (p. 236), and a parameter makes `G184` and `G298` such a
+            // one (p. 247). So behind a tap its state is not known, and an `M5` for the turning
+            // spindle says nothing of it. Both are "no standing tool" here, until `M12`.
+            run.running.insert("tool".to_string());
             ends = true;
         }
         if let Some((key, on)) = facts(w).spindle {
