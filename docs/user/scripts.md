@@ -1018,7 +1018,9 @@ Left empty, the values are read in the units of the program.
   the position. `K0` without a position is not refused: the control stores the values and
   drills nothing, so the block stays as written, block number and all, and an information row
   says so. The first move written after it carries `G0` and the feed, which ends the cycle on
-  the control as `G80` does.
+  the control as `G80` does. A `K0` line without a cycle code of its own (`Z-20. K0`, Haas
+  `L0`) below a hole that is written out is refused: the cycle has ended there, and the line
+  would move the tool. Write the cycle code into it (`G81 Z-20. K0`).
   A **repeat count above 9999** is refused as well.
 - **`G86` under any spindle code but `M3`.** After the stop the control starts the spindle
   clockwise again, whatever way it turned before, so `G86` is written out only while the

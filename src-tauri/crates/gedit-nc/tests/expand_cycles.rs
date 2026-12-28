@@ -327,6 +327,52 @@ fn a_value_from_above_the_selection_that_a_written_hole_clears_is_refused() {
     expand(FANUC, &program, Some((4, 5))).refused(&["5 selection-inside"]);
 }
 
+#[test]
+fn a_k0_line_without_a_cycle_code_below_a_hole_written_out_is_refused() {
+    // The `G0` of the hole ends the cycle: `Z-20. K0` left as it is would go to Z-20 at rapid.
+    for (dialect, count) in [(FANUC, "K0"), (BROTHER, "K0"), (HAAS, "L0")] {
+        for data in ["Z-20.", "Z-20. R4. F80."] {
+            let data = format!("{} {}", data, count);
+            let program = [
+                "G17 G90 G94 G98 G40 G80",
+                "G0 X0. Y0. Z10. S1000 M3",
+                "G81 X5. Y5. Z-5. R2. F100.",
+                &data,
+                "G80",
+            ];
+            expand(dialect, &program, None).refused(&["4 call-form"]);
+        }
+    }
+}
+
+#[test]
+fn a_k0_line_without_a_cycle_code_stays_while_its_cycle_is_still_on() {
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 Z-5. R2. F100. K0",
+        "Z-8. K0",
+        "X5. Y5.",
+        "G80",
+    ];
+    let answer = expand(FANUC, &program, None);
+    answer.wrote(&[
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 Z-5. R2. F100. K0",
+        "Z-8. K0",
+        "G0 X5. Y5.",
+        "Z2.",
+        "G1 Z-8. F100.",
+        "G0 Z10.",
+        "G80",
+    ]);
+    // The cycle was started above the selection, and nothing in it ends the cycle.
+    let answer = expand(FANUC, &program, Some((4, 4)));
+    answer.wrote(&["Z-8. K0"]);
+    assert_eq!(answer.findings(), ["4 data-kept"]);
+}
+
 // ---------------------------------------------------------------------------
 // A negative peck depth (5d-21)
 // ---------------------------------------------------------------------------

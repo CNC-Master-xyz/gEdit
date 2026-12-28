@@ -383,6 +383,10 @@ struct Writer<'a> {
     /// The lines the kept cycle was read from: the earliest line with one of its values or its
     /// code, and the line of the feed in force.
     kept_from: (i64, Option<i64>),
+    /// The cycle the control runs at this place of the written program, with the line it was
+    /// started on: one from above the selection, or one a block left as written stores (`K0`).
+    /// A hole written out ends it.
+    cycle_on: Option<(String, i64)>,
     /// The line that started the cycle in force, while the tool stands where a hole of it was
     /// written out and nothing but a stop or a coolant code came since.
     over_hole: Option<i64>,
@@ -478,6 +482,7 @@ impl<'a> Writer<'a> {
             kept_data: Vec::new(),
             cycle_kept: None,
             kept_from: (0, None),
+            cycle_on: None,
             over_hole: None,
             numbering_step: numbering.get("step").clone(),
             renumbers,
@@ -516,6 +521,7 @@ impl<'a> Writer<'a> {
             self.follow(&step);
             self.leave(&step);
         }
+        self.cycle_on = self.cycle_in_force();
         for (index, text) in lines.iter().enumerate() {
             let number = base_line + index as i64;
             // What the input has in force when the line starts (a block skipped by `/` leaves it).
@@ -586,6 +592,7 @@ impl<'a> Writer<'a> {
             if self.tracker.interp.active_cycle().is_none() {
                 // The input ends the cycle here (`G80`, a motion code), and the control with it.
                 self.cycle_kept = None;
+                self.cycle_on = None;
             }
             if end_pgm {
                 // Nothing after the end of a program needs what a cycle left.
@@ -612,6 +619,12 @@ impl<'a> Writer<'a> {
             cycles::holes_of(&step, &mut self.tracker, &pecks, self.context);
             self.leave(&step);
         }
+    }
+
+    /// The cycle in force in the program as it was read.
+    fn cycle_in_force(&self) -> Option<(String, i64)> {
+        let active = self.tracker.interp.active_cycle_at();
+        active.map(|cycle| (cycle.code.clone(), cycle.line))
     }
 
     /// A block further down goes back to the line `number`, which is read next.
@@ -1132,6 +1145,21 @@ impl<'a> Writer<'a> {
             .get("repeat")
             .map(|token| lex::py_strip(&token.text).to_string())
             .unwrap_or_default();
+        let starts = step.entries.iter().any(|(entry, _, _)| {
+            self.tracker.entries.of(entry).sets.text("cycle") == Some("start")
+        });
+        if !starts && self.cycle_on.is_none() {
+            // `Z-20. K0` behind a hole written out: its `G0` ended the cycle, and the line would
+            // be a rapid move down to Z-20.
+            let detail = format!(
+                "{} without a cycle code, below a hole that is written out: the line would move the tool",
+                repeat
+            );
+            self.refuse_at(li, "call-form", &detail);
+            self.follow(step);
+            return;
+        }
+        self.cycle_on = self.cycle_in_force();
         self.kept_data.push((li, repeat));
         self.cycle_kept = Some(li);
         let interp = &self.tracker.interp;
@@ -1320,6 +1348,7 @@ impl<'a> Writer<'a> {
         line.expanded = true;
         if !lines_of_holes.is_empty() {
             self.cycle_kept = None;
+            self.cycle_on = None;
         }
         if !holes.is_empty() {
             let active = self.tracker.interp.active_cycle_at();
