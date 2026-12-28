@@ -119,6 +119,8 @@ function tableUnit(dialect: string, code: string, address: string, block?: numbe
   // the peck of a tap in least increments, the back-off ,D of a 0i-F Plus is a length (p.93-104).
   if (address === 'Q' && dialect !== MILL && (code === 'G32' || code === 'G36' || (dialect === B && code === 'G33'))) return 'count';
   if (dialect !== MILL && address === 'Q' && (code === 'G84' || code === 'G88')) return 'increment';
+  // The clamp code of the C axis in the hole cycles is an M code, no length.
+  if (dialect !== MILL && address === 'M') return 'count';
   if (dialect !== MILL && address === ',D' && ['G83', 'G83.5', 'G83.6', 'G84', 'G87', 'G87.5', 'G87.6', 'G88'].includes(code)) return 'length';
   // v1.2.0 (NCR-4): system A reads G78 as system B's threading pass, lead and all.
   if (address === 'F' && ((dialect === A && (code === 'G92' || code === 'G78')) || (dialect === B && code === 'G78'))) return 'feedPerRev';
