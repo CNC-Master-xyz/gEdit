@@ -9,7 +9,7 @@
       "label": "Infeed angle"
     },
     "BA": {
-      "description": "Turns the B axis to this angle, from -359.999 to 359.999 degrees, counted from the cutting position of the tool. It stands beside a tool call (T, TL=, TG=, TS=, TSG=) or alone in a block; a tool call without it takes 0. The machine moves, and the tool points another way behind it. The smallest step is 1 or 0.001 degrees, by the machine. It is always written with an equals sign.",
+      "description": "Turns the B axis to this angle in degrees. Beside a tool call (T, TL=, TG=, TS=, TSG=) it counts from the cutting position that TP= or BT= names, and a tool call without BA= turns to 0. Alone in a block it counts from the basic cutting position, also when the last tool call had BT=1; this form is for the H1 turret only. The machine moves, and the tool points another way behind it. How far the axis turns depends on the machine; the smallest step is 1 or 0.001 degrees. It is always written with an equals sign.",
       "label": "Angle of the B axis",
       "review": "pending"
     },

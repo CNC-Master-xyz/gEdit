@@ -302,7 +302,7 @@ The tool words of a lathe with a tool changer, in `okuma-osp` ([the paper](synta
 - [ ] 5d-08 **Two words of the tool changer in one block** (`TL=050607 TDG=010012`): the first number counts, without a warning. No page shows such a block.
 - [ ] 5d-09 **`TD=010005M423` without a space:** the tool is read, the `M423` has no colour and no help.
 - [ ] 5d-10 **`TD=0`:** feeds behind it, before the next call, stay with the tool before, as after a plain `T0000`.
-- [x] 5d-11 **Words without a help text:** `BT=`, `BA=`, `OF=`, `OS=`, `TDS=`, `TP=`. *Done 2026-12-28:* all six have a help text from the manuals; `BA=` turns the B axis, and no command follows it.
+- [x] 5d-11 **Words without a help text:** `BT=`, `BA=`, `OF=`, `OS=`, `TDS=`, `TP=`. *Done 2026-12-28:* all six have a help text from the manuals; `BA=` turns the B axis, alone in a block from the basic cutting position, and no command follows it.
 - [ ] 5d-57 **`TL=` read without a machine:** the tool list says once that it assumed two-digit offsets (`TL=012112` is tool 21 then, and tool 12 on a machine with 200 or more offsets). The owner's answer 5.0-04.
 
 #### Haas and Mazak

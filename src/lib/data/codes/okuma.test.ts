@@ -1154,6 +1154,12 @@ describe('5d-11: the words that go with a tool call (OSP-P300S)', () => {
 
   it('says that BA turns an axis and that the others change no tool', () => {
     expect(db.addresses.BA.description).toMatch(/The machine moves/);
+    // LG32-163-R10 p. 56-58: a block with BA= alone takes the basic cutting position, whatever BT= was
+    // before, and only the H1 turret has this form. Page 23 and 25: each machine has limits of its own.
+    expect(db.addresses.BA.description).toMatch(/Alone in a block it counts from the basic cutting position, also when the last tool call had BT=1/);
+    expect(db.addresses.BA.description).toMatch(/H1 turret only/);
+    expect(db.addresses.BA.description).toMatch(/How far the axis turns depends on the machine/);
+    expect(db.addresses.BA.description).not.toMatch(/359/);
     expect(db.addresses.OF.description).toMatch(/The turret does not turn/);
     expect(db.addresses.TDS.description).toMatch(/It changes no tool and turns nothing/);
   });
