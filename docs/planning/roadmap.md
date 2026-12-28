@@ -303,7 +303,7 @@ The tool words of a lathe with a tool changer, in `okuma-osp` ([the paper](synta
 Dialects `haas` and `mazak` ([D7.2](more-dialects.md#d72-haas-milling-and-mazak-eiaiso)).
 
 - [ ] 5d-12 **`G91` is read as modal** (Haas): `G0 X0. Y0. Z50.` / `G91 X10.` / `X20.`; with setting 29 on it holds for one block. Needs a variant of the machine settings and a "for one block" distance mode in both modal readers.
-- [ ] 5d-13 **`L` on a straight move is not read** (Haas): `G91 G1 X10. L3` / `M30` counts one move.
+- [x] 5d-13 **`L` on a straight move is not read** (Haas): `G91 G1 X10. L3` / `M30` counts one move. *Done 2026-12-28:* the end of such a move is taken as not known: Extents, Statistics and Time and the Backplot name the block, and a change that needs the end refuses. The Haas manuals at hand give `L` to arcs, cycles and calls and do not mention it for `G0` and `G1` (training book V1.3, p. 11, 20 to 38 and 56); a machine or a full manual can settle whether the block repeats.
 - [ ] 5d-15 **Spiral follow-up is refused only through the frame mark** (Mazak, optional): `X30. Y0. I-20. J0. P1` under `G2.1`; a pattern or cycle behind it with no `G0` or `G1` is left out too.
 - [ ] 5d-16 **Mazak spirals are coloured as a straight feed move:** `G2.1 X30. Y0. I-20. J0. P1`.
 

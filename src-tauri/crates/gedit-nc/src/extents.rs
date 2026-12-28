@@ -161,13 +161,14 @@ fn before_line(label: &str) -> &str {
 // ---------------------------------------------------------------------------
 
 /// Kind -> severity, in the order of the findings for one line.
-const KINDS: [(&str, &str); 17] = [
+const KINDS: [(&str, &str); 18] = [
     ("machine-dependent", "warning"),
     ("expression", "warning"),
     ("distance-unknown", "warning"),
     ("diameter-unknown", "warning"),
     ("incremental-start", "warning"),
     ("called-program", "warning"),
+    ("repeat", "warning"),
     ("frame", "warning"),
     ("unknown-code", "warning"),
     ("multi-pass", "warning"),
@@ -343,6 +344,12 @@ fn message_of(slot: &Slot) -> String {
             times(count, "incremental word", "incremental words"),
             detail,
             slot.key
+        ),
+        "repeat" => format!(
+            "{} with a repeat count, first {}: whether the control runs such a block more than \
+             once is not known, so where the move ends is not resolved.",
+            times(count, "straight move", "straight moves"),
+            detail
         ),
         "frame" => format!(
             "{} inside the coordinate frame of {}: they are in that frame's coordinates, \

@@ -2961,6 +2961,11 @@ fn unknown_text(unknowns: &[&path::Unknown], axis: &str, fallback: &str) -> Stri
                 "{} in a program after the first, before it writes the axis",
                 axis
             ),
+            "repeat" => format!(
+                "the block writes {} beside a straight move, and whether it then runs more than \
+                 once is not known",
+                unknown.detail.split(" (line").next().unwrap_or("")
+            ),
             "frame" => format!("a frame is in force for {}", axis),
             "unknown-code" => format!("a code gEdit does not know moves {}", axis),
             "multi-pass" | "cycle" => format!("a cycle left {} where the control puts it", axis),

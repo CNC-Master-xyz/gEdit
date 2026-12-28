@@ -81,7 +81,7 @@ pub const MAX_REPEAT: i64 = 9999;
 /// Decimals a computed coordinate is carried with.
 pub const COMPUTED: i64 = 6;
 /// Why a position is not known: the `kind` of an [`Unknown`].
-pub const UNKNOWN_KINDS: [&str; 14] = [
+pub const UNKNOWN_KINDS: [&str; 15] = [
     "machine-dependent",
     "expression",
     "distance-unknown",
@@ -96,6 +96,7 @@ pub const UNKNOWN_KINDS: [&str; 14] = [
     "arc",
     "polar",
     "data",
+    "repeat",
 ];
 /// What [`Step::flow`] reports.
 pub const FLOW_EVENTS: [&str; 3] = ["modal", "reentry", "target"];
@@ -580,6 +581,15 @@ impl<'a> Step<'a> {
 /// length are not known.
 fn turns_unread(turns: Option<&Token>) -> bool {
     turns.is_some_and(|turns| turns.value.is_none() && turns.value_text.is_some())
+}
+
+/// The whole number from 1 on a word counts by, or `None`.
+fn count_of(token: &Token) -> Option<i64> {
+    let number = lex::decimal_of(token.value.as_ref()?);
+    let count = Some(number).filter(|number| number.is_integral())?;
+    count
+        .to_i64()
+        .filter(|count| (1..=MAX_REPEAT).contains(count))
 }
 
 /// The number a word is written with, and `absolute` / `incremental` when a value function
@@ -1710,6 +1720,8 @@ pub struct PathTracker<'a> {
     /// The code database as written, and read into code entries.
     pub codes: &'a [Json],
     pub entries: Rc<CodeEntries<'a>>,
+    /// [`CodeEntries::repeat_word`], upper case.
+    repeat_word: Option<String>,
     /// A turning profile whose database has no code that sets a working plane.
     pub turning_plane: bool,
     pub interp: ModalInterpreter<'a>,
@@ -1843,6 +1855,7 @@ impl<'a> PathTracker<'a> {
             cp,
             codes,
             turning_plane,
+            repeat_word: entries.repeat_word().map(upper),
             interp: ModalInterpreter::with_entries(Some(cp), Rc::clone(&entries)),
             entries,
             readings: Readings::new(machine.clone(), profile),
@@ -2518,6 +2531,8 @@ impl<'a> PathTracker<'a> {
         );
         if !moves.is_empty() && self.word_cycle(!moves.is_empty()) {
             self.cycle_words(step, tokens, &words, &mut targets, &start, line, &plane);
+        } else if !arc && !polar {
+            self.straight_repeat(step, tokens, &words, &written, &mut targets);
         }
         for (axis, value) in targets.iter() {
             if let Some(value) = value {
@@ -3819,13 +3834,7 @@ impl<'a> PathTracker<'a> {
             Some(place) => &tokens[*place],
             None => return ArcCount::Once,
         };
-        let count = token
-            .value
-            .as_ref()
-            .map(lex::decimal_of)
-            .filter(|number| number.is_integral())
-            .and_then(|number| number.to_i64())
-            .filter(|count| (1..=MAX_REPEAT).contains(count));
+        let count = count_of(token);
         if kind == ArcCountKind::Turns {
             return match count {
                 Some(1) => ArcCount::Once,
@@ -3861,6 +3870,54 @@ impl<'a> PathTracker<'a> {
         match count {
             Some(count) => ArcCount::Repeats(count, increments),
             None => ArcCount::Unread,
+        }
+    }
+
+    /// The word that runs an arc block again ([`CodeEntries::repeat_word`], Haas `L`) in a block
+    /// with a straight move (`G91 G1 X10. L3`). The Haas pages at hand give `L` to arcs, cycles
+    /// and calls (training book V1.3, p. 20-38 and 56; manual 96-0107, p. 173) and none to `G0`
+    /// and `G1` (p. 11), so where an increment ends is open. A position is reached all the same.
+    fn straight_repeat(
+        &self,
+        step: &mut Step<'a>,
+        tokens: &[Token],
+        words: &OrdMap<usize>,
+        written: &Written<'a>,
+        targets: &mut Positions,
+    ) {
+        let word = match &self.repeat_word {
+            Some(word) => word.as_str(),
+            None => return,
+        };
+        let token = match words.get(word) {
+            Some(place) => &tokens[*place],
+            None => return,
+        };
+        // The word of another code of the block: a call, a pocket, a data line.
+        let owned = written.entries.iter().any(|(e, _, _)| {
+            let entry = self.entries.of(e);
+            let described = crate::code_entry::addressed_params_of(e)
+                .any(|param| param.get("address").as_str().map(upper).as_deref() == Some(word));
+            entry.calls() || (described && entry.arc_count.is_none())
+        });
+        let count = count_of(token);
+        if owned || count == Some(1) {
+            return;
+        }
+        let mut axes: Vec<String> = Vec::new();
+        for read in &mut step.reads {
+            let placed = read.incremental == Some(false) && count.is_some();
+            if placed || read.unknown.is_some() {
+                continue;
+            }
+            read.value = None;
+            read.unknown = Some("repeat");
+            targets.insert(&read.axis, None);
+            axes.push(read.axis.clone());
+        }
+        if !axes.is_empty() {
+            let detail = format!("{} (line {})", lex::py_strip(&token.text), step.line);
+            self.miss(step, &axes, "repeat", &detail, "", None);
         }
     }
 

@@ -212,6 +212,7 @@ A click on a row goes to that line. Nothing is guessed.
 | Machine coordinates | `G53`, `G28`, Klartext `M91` and `M92`. The position after the move is not known either. |
 | The passes of a roughing cycle | The control computes them. The contour blocks are drawn. |
 | An arc gEdit cannot compute | The centre, the radius or the plane is not known. |
+| A straight move with a repeat count | Haas `G91 G1 X10. L3`: whether the control repeats the move is not known, so neither is its end. |
 | A move whose start is not known | For example the first moves of a program, before every axis has been written. |
 | A move with one axis not known | An axis is known at only one end of the move, for example the first Z move after `G28`, or `G43 Z25.` at the start of a program. |
 | A move whose kind is not known | The program does not say whether it is a rapid or a feed move. |

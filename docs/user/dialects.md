@@ -596,6 +596,7 @@ Where a command cannot read a block safely it refuses or leaves it and says so.
 |---|---|
 | Expand Drilling Cycles writes out `G73` (with `Q`), `G81` and `G85`. The other cycles, `G83` among them, and a `G73` with `I`, `J`, `K` or `P`, are refused | The control's settings change how they move (setting 52 for `G83`), or gEdit has no description of them |
 | An arc with `L` that is not such a full circle (a partial arc, an arc with `R`, or a rise written as a position that changes) | How the runs go is not known: the arc is "not resolved" in Extents, Statistics and Time and the Backplot, and a change that needs its end is refused |
+| A straight move with an `L` other than 1 (`G91 G1 X10. L3`) | Whether the control repeats the block is not known, so gEdit takes the end of an incremental move as unknown. Extents and Statistics and Time name the block, the Backplot lists it under *Not drawn*, and a change that needs that end is refused. A move to an absolute position is read as before |
 | Pockets, circles, hole patterns and engraving (`G12`, `G13`, `G70`–`G72`, `G47`, `G150`) | gEdit does not work out their size. Extents counts X, Y and the depth as not resolved, the position after the block is unknown, and the Backplot leaves the block out and says so |
 | From `G51`, `G68`, `G101` or `G107` until it ends | Scaling, rotation, mirror or cylindrical interpolation is in force |
 | A tapping cycle or a thread | Scale Feed and Scale Spindle Speed leave its feed and speed |
@@ -613,8 +614,6 @@ them.
 
 - **`G91` under setting 29:** in `G91 X10.` / `X20.` the second block is read as a distance,
   although your control may read it as a position.
-- **`L` on a straight move** (`G91 G1 X10. L3`): the repeat is not read. gEdit counts one move,
-  so positions, Extents and Statistics and Time can be short.
 
 ## The Mazak EIA/ISO milling profile
 

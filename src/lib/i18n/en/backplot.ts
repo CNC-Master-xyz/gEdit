@@ -133,6 +133,7 @@ export default {
     distanceUnknown: 'Absolute or incremental is not known',
     diameterUnknown: 'Diameter or radius is not known',
     incrementalStart: 'An incremental move from an unknown position',
+    repeat: 'A straight move with a repeat count',
     unknownCode: 'A code this control does not know',
     data: 'A data block, not a move',
     startUnknown: 'The start of the move is not known',

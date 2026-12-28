@@ -913,6 +913,56 @@ fn a_hole_pattern_is_not_drawn_and_said_so() {
     assert_eq!(left_out.get("detail").as_str(), Some("G70 (line 4)"));
 }
 
+/// Haas `L` beside a straight move. The Haas pages at hand describe it on arcs, cycles and
+/// calls only (training book V1.3, p. 11, 20 to 38 and 56), so where `G91 G1 X10. L3` ends is
+/// open: it was read as one move of 10 mm. Every command takes the end as not known now.
+#[test]
+fn a_straight_move_with_a_repeat_count_ends_nowhere_known() {
+    let haas = Dialect::new(HAAS);
+    let program = |block: &'static str| {
+        let head = ["G90 G21 G17 G54 G94", "G0 X0. Y0. Z5."];
+        [head[0], head[1], block, "G90 Y5.", "X50.", "M30"]
+    };
+    let road = program("G91 G1 X10. L3 F100.");
+    let extents = |program: &[&str]| haas.run("extents", &[], program, None);
+    assert_eq!(extents(&road).ranges(), ["X 0 50 1", "Y 0 5 0", "Z 5 5 0"]);
+    assert_eq!(extents(&road).findings(), ["3 repeat"]);
+    assert_eq!(time(&haas, &road).feed_length(), "5.00");
+    let turned = haas.rotate(&road, 4);
+    assert_eq!(turned.findings(), ["4 position-unknown"]);
+
+    let lines: Vec<String> = road.iter().map(|line| line.to_string()).collect();
+    let plot = backplot::compute(&haas.context(&[], &road, None), &lines).expect("a backplot");
+    let plot = Json::parse(&plot).unwrap();
+    let left_out = plot.get("notDrawn").items().iter();
+    let left_out: Vec<(Option<i64>, Option<&str>)> = left_out
+        .map(|row| (row.get("line").as_int(), row.get("reason").as_str()))
+        .filter(|(line, _)| line.is_some_and(|line| line > 2))
+        .collect();
+    assert_eq!(left_out[0], (Some(3), Some("repeat")));
+
+    // A number of runs nobody can read leaves a position open as well: it may be none.
+    for block in [
+        "G91 G1 X10. L0 F100.",
+        "G91 G1 X10. L#1 F100.",
+        "G1 X10. L0 F100.",
+    ] {
+        assert_eq!(extents(&program(block)).findings(), ["3 repeat"], "{block}");
+    }
+    // One run is the plain move, and a position is reached however often the block runs.
+    for block in ["G91 G1 X10. L1 F100.", "G1 X10. L3 F100."] {
+        assert!(extents(&program(block)).findings().is_empty(), "{block}");
+    }
+    // `L` belongs to the cycle or the call of the block.
+    let answer = extents(&program("G91 G81 X10. Z-6. R-4. F100. L3"));
+    assert_eq!(answer.ranges()[0], "X 0 50 0");
+    let answer = extents(&program("G91 G1 X10. F100. G65 P9000 L3"));
+    assert!(!answer.findings().contains(&"3 repeat".to_string()));
+    // Fanuc has no arc that `L` repeats: nothing changes there.
+    let answer = Dialect::new(FANUC).run("extents", &[], &road, None);
+    assert!(answer.findings().is_empty());
+}
+
 // ---------------------------------------------------------------------------
 // Words that belong to their code
 // ---------------------------------------------------------------------------

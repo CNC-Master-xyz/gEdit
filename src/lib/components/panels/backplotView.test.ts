@@ -305,6 +305,7 @@ describe('what the HTML shows', () => {
       'incremental-start',
       'unknown-code',
       'data',
+      'repeat',
       'start-unknown',
       'machine-position',
       'motion-unknown',
