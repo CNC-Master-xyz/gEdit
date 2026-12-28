@@ -886,7 +886,7 @@
     ],
     "haas": [
       { "code": "G2", "why": "By design. The mark ends the curves G2.1 to G2.4 of a Fanuc. The Haas set has none of them, so its own arc has nothing to end." },
-      { "code": "G3", "why": "By design. As G2." },
+      { "code": "G3", "why": "By design. As G2: no curve to end." },
       {"code": "G50", "why": "By design. The Haas G50 only ends the scaling of G51; the control's sources give it no spindle speed limit, so no S word in its block is a clamp. It still closes the scaling."},
       {"code": "G92", "why": "By design. The Haas G92 sets or shifts the coordinate system (setting 33); the sources describe no spindle speed limit with S, so the Fanuc clamp is not carried over (syntax-haas.md, marked verify)."},
       { "code": "G77", "why": "By design. The Haas G77 is the back boring cycle, no grinding cycle." },

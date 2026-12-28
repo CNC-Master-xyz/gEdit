@@ -500,10 +500,11 @@ describe('the lathe database of G-code system A (§8.2)', () => {
       expect(entry(dialect, code)?.pitchFeed, `${dialect} ${code}`).toBe(true);
       expect(entry(dialect, code)?.params?.find((p) => p.address === 'F')?.unit, `${dialect} ${code}`).toBe('feedPerRev');
     }
-    // System A's G77-G79 are system B's, apart from the words that say which system they belong to.
+    // System A's G77-G79 are system B's, apart from the words that say which system they belong to, and
+    // from the mark that ends a curve (5h-24): the G code list of system A does not have them.
     for (const code of ['G77', 'G78', 'G79']) {
       const strip = (e: CodeEntry | undefined) => {
-        const { label: _label, description: _description, verify: _verify, ...rest } = (e ?? {}) as CodeEntry;
+        const { label: _label, description: _description, verify: _verify, frame: _frame, ...rest } = (e ?? {}) as CodeEntry;
         return rest;
       };
       expect(strip(entry(A, code)), code).toEqual(strip(entry(B, code)));

@@ -433,7 +433,8 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // their flags are the mill's.
     expect(codesWith('fanuc-lathe', (e) => e.axisWords === 'data')).toEqual(['G4', 'G7.1', 'G12.1', 'G50', 'G50.3', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G71', 'G72', 'G73']);
     // 5h-06: G7.1 and G12.1 keep the mill's reading, with the words that end the cylinder.
-    expect(codesWith('fanuc-lathe', (e) => e.frame !== undefined)).toEqual(['G7.1', 'G12.1', 'G68', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69', 'G69.1']);
+    // 5h-24: the threads and the passes of system A end a curve of their group.
+    expect(codesWith('fanuc-lathe', (e) => e.frame !== undefined)).toEqual(['G32', 'G7.1', 'G12.1', 'G68', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69', 'G69.1', 'G90', 'G92', 'G94']);
     for (const dialect of ['fanuc', 'fanuc-lathe', 'fanuc-lathe-b']) {
       // B-64694EN p.89-94: the word of the rotary axis with 0 ends the cylinder, in a block of its own.
       // System B takes the entry of system A.
