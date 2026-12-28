@@ -324,7 +324,9 @@ says which `G10` this holds for.
 goes on. A second `G10 L52` before a `G11` shows it too: the first one has no end. Translate,
 Rotate, Mirror, Expand Drilling Cycles, Address arithmetic and the two scale commands change
 nothing when the selection or the program holds such lines: one row, `data-entry-open`, stands at
-the line of the `G10`. Add the `G11`, or select only lines above the `G10` or in the next program.
+the line of the `G10`. The same goes for a selection further down in this program, also behind a
+second `G10` with its `G11`: what the lines before it set, a `G91` for example, is not known. Add
+the `G11`, or select only lines above the `G10` or in the next program.
 
 A selection above such a `G10` can be changed, but gEdit does not see what the program does behind
 the `G10`. A warning at that line says so. A move that waits on these lines (a rotary axis may turn
@@ -1846,7 +1848,7 @@ Translate leaves the block as it is.
 | Applies to | Id | A row says |
 |---|---|---|
 | All three | `no-database` | This run had no code database for this control, so gEdit cannot tell a machine position, a frame or a cycle from a move. Nothing is moved. |
-| All three | `data-entry-open` | A Fanuc data block (`G10 L52`, `G10 L3` …) in the program or the selection has no `G11`, so gEdit cannot tell where the program goes on. The row stands at the `G10`, also when that is above the selection. Add the `G11`, or select only lines above the `G10` or in the next program. |
+| All three | `data-entry-open` | A Fanuc data block (`G10 L52`, `G10 L3` …) in the program, the selection or above it in the same program has no `G11`, so gEdit cannot tell where the program goes on. The row stands at the `G10`, also when that is above the selection. Add the `G11`, or select only lines above the `G10` or in the next program. |
 | All three | `selection-unprimed` | The lines above the selection were not sent, so the distance mode, the units, a frame and a cycle in force there are not known. Run it on the whole program. Rotate and mirror add the arc direction and the compensation side to that list. |
 | Rotate and mirror | `selection-start` | The first move of the selection starts where the lines above leave the tool, and that point is not moved with the selection. An arc, an incremental move or (on a lathe) a move without Z, or without Y away from the turning axis, from there would miss the moved path. Start the selection at a block that moves to an absolute position, with Z on a lathe (and Y where Y is not 0). The Z mirror adds a single pass from there, and a pass that takes its Z from a block above the selection. |
 | Translate | `selection-start` | The selection starts where the lines above it leave the tool, and that point is not moved with the selection. A move from there that does not go to a written position on every shifted axis, an arc, an incremental move, or a turning or facing pass (which goes back to that point) would miss the moved path, and so would a pass that takes its end point from a block above the selection. Start the selection at a block that moves to a position on every shifted axis, and give its first pass every value. |

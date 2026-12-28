@@ -298,8 +298,9 @@ impl Unclosed {
 /// The data entries without their end code of a scope ([`unclosed`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Open {
-    /// Those with a line in the scope: the opening block or a line of the data. Blank lines and
-    /// comments do not count.
+    /// Those with a line in the scope, the opening block or a line of the data, and those above it
+    /// in the same program: what the lines behind their `G10` set (`G91`, a plane, a zero point)
+    /// was never read. Blank lines and comments do not count.
     pub inside: Vec<Unclosed>,
     /// The first one that opens below the scope, in the program the scope ends in: a value
     /// written in the scope may be in force where that program goes on.
@@ -341,6 +342,8 @@ pub fn unclosed(
     let mut in_scope = false;
     // The scope is behind, and no program has started since.
     let mut same_program = true;
+    // Entries of the program so far that end in front of the scope.
+    let mut above_scope: Vec<Unclosed> = Vec::new();
     let mut state: Option<LineState> = None;
     let mut keep = |open: Unclosed, in_scope: bool, same_program: bool| {
         if in_scope {
@@ -352,8 +355,13 @@ pub fn unclosed(
     for (number, text) in (first - above.len() as i64..).zip(all()) {
         let (tokens, next) = lex::tokenize_line(text, cp, state);
         state = Some(next);
+        let written = |t: &Token| !matches!(t.kind, Kind::Whitespace | Kind::Comment);
+        let in_line = scope.contains(&number) && tokens.iter().any(written);
         match entry.step(&tokens) {
             Place::Outside => {
+                if !above_scope.is_empty() && entry.rule.starts_program(&tokens) {
+                    above_scope.clear();
+                }
                 if let Some(open) = open.take() {
                     keep(open, in_scope, same_program);
                 }
@@ -366,14 +374,22 @@ pub fn unclosed(
             Place::Data => {
                 if let Some(again) = opened(number, &tokens, &entry.rule) {
                     if let Some(open) = open.replace(again) {
-                        keep(open, in_scope, same_program);
+                        if !in_scope && open.line < scope.start {
+                            above_scope.push(open);
+                        } else {
+                            keep(open, in_scope, same_program);
+                        }
                     }
                     in_scope = false;
                 }
-                let written = |t: &Token| !matches!(t.kind, Kind::Whitespace | Kind::Comment);
-                in_scope |= scope.contains(&number) && tokens.iter().any(written);
+                in_scope |= in_line;
             }
             Place::End => open = None,
+        }
+        if in_line {
+            for open in above_scope.drain(..) {
+                keep(open, true, same_program);
+            }
         }
     }
     if let Some(open) = open.filter(|_| below.is_some()) {
@@ -551,7 +567,8 @@ mod tests {
         assert_eq!(ahead(1, 13), None);
         // An opening block inside the data: the entry above has no end, and a new one starts.
         let text = [
-            "G10 L52", "N1 R1", "G0 X1.", "G10 L50", "N2 R1", "G11", "G0 X1.",
+            "G10 L52", "N1 R1", "G0 X1.", "G10 L50", "N2 R1", "G11", "G0 X1.", "", "(NEXT)", "O2",
+            "G0 X1.",
         ];
         let twice: Vec<String> = text.iter().map(|line| line.to_string()).collect();
         let open = |from: usize, to: usize| {
@@ -560,12 +577,16 @@ mod tests {
             let inside: Vec<i64> = open.inside.iter().map(|open| open.line).collect();
             (inside, open.ahead.map(|open| open.line))
         };
-        for (from, to) in [(1, 7), (1, 1), (3, 3), (3, 7), (2, 4)] {
-            assert_eq!(open(from, to), (vec![1], None), "lines {from} to {to}");
+        for from in 1..=7 {
+            for to in from..=7 {
+                assert_eq!(open(from, to), (vec![1], None), "lines {from} to {to}");
+            }
         }
-        for (from, to) in [(4, 4), (4, 7), (5, 5), (7, 7)] {
+        // The next program is no concern of it, blank lines and comments in front included.
+        for (from, to) in [(8, 9), (8, 11), (10, 11), (11, 11)] {
             assert_eq!(open(from, to), (vec![], None), "lines {from} to {to}");
         }
+        assert_eq!(open(7, 11), (vec![1], None));
         // A control without a data entry has none.
         let brother = lex::compile_profile(&load("resolved/profiles/brother.json"));
         let brother = brother.expect("a profile");

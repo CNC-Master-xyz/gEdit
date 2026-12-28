@@ -669,21 +669,34 @@ const TWICE_LATHE: [&str; 13] = [
 /// that the first one has no end, although a `G11` stands further down.
 #[test]
 fn a_second_data_block_does_not_end_the_first() {
+    // From 11 (8 on the lathe) on the scope stands below the open entry: what the lines behind it
+    // set, here also a `G91`, was never read.
+    let mill = [
+        (1, 16),
+        (7, 15),
+        (7, 8),
+        (5, 6),
+        (11, 15),
+        (12, 15),
+        (14, 15),
+        (15, 15),
+    ];
+    let lathe = [
+        (1, 13),
+        (6, 12),
+        (6, 7),
+        (4, 5),
+        (8, 12),
+        (9, 12),
+        (11, 12),
+        (12, 12),
+    ];
+    let mut unread = TWICE;
+    unread[9] = "G80 G91";
     for (id, program, scopes, first, code) in [
-        (
-            MILL,
-            &TWICE[..],
-            [(1, 16), (7, 15), (7, 8), (5, 6)],
-            5,
-            "G10 L52",
-        ),
-        (
-            LATHE,
-            &TWICE_LATHE[..],
-            [(1, 13), (6, 12), (6, 7), (4, 5)],
-            4,
-            "G10 L3",
-        ),
+        (MILL, &TWICE[..], mill, 5, "G10 L52"),
+        (MILL, &unread[..], mill, 5, "G10 L52"),
+        (LATHE, &TWICE_LATHE[..], lathe, 4, "G10 L3"),
     ] {
         for (command, params) in changing() {
             if id == LATHE && ["rotate", "expand_cycles"].contains(&command) {
@@ -698,19 +711,33 @@ fn a_second_data_block_does_not_end_the_first() {
                 assert_eq!((rows[0].0, rows[0].1.as_str()), (first, "error"), "{what}");
                 assert!(rows[0].2.contains(code), "{what}");
             }
-            // Behind the second `G11` the program is read as if the first entry were closed.
-            let mut closed = program.to_vec();
+            // The next program is changed as if the first one were not there.
+            let next = match id {
+                MILL => &OPEN[10..],
+                _ => &[
+                    "O2",
+                    "G21 G18 G99 G97 S500 M3",
+                    "G0 X60. Z2.",
+                    "G1 X50. Z-1. F0.2",
+                    "M30",
+                ],
+            };
+            let mut file = program.to_vec();
+            file.extend(["", "(NEXT)"]);
+            file.extend(next);
+            let (from, last) = (program.len() + 1, file.len());
+            let (text, answer) = on_lines_of(id, command, &params, &file, (from, last));
+            let mut closed = file.clone();
             closed[first as usize] = "G11";
-            let last = program.len();
-            let (want, _) = on_lines_of(id, command, &params, &closed, (last - 2, last));
-            let (text, answer) = on_lines_of(id, command, &params, program, (last - 2, last));
+            let (want, _) = on_lines_of(id, command, &params, &closed, (from, last));
             let what = format!("{id} {command}: {}", answer.dump());
             assert_eq!(text, want, "{what}");
             assert_eq!(open_rows(&answer), [], "{what}");
-            // From the second opening block on, the first entry is no concern.
-            let (text, answer) = on_lines_of(id, command, &params, program, (last - 5, last));
-            assert_eq!(text[3..], want, "{id} {command}: {}", answer.dump());
-            assert_eq!(open_rows(&answer), [], "{id} {command}");
+            // The whole file: the row of the open one, and nothing is changed.
+            let (text, answer) = on_lines_of(id, command, &params, &file, (1, last));
+            let lines: Vec<i64> = open_rows(&answer).iter().map(|row| row.0).collect();
+            assert_eq!(text, file, "{id} {command}: {}", answer.dump());
+            assert_eq!(lines, [first], "{id} {command}: {}", answer.dump());
         }
         for (command, params) in reports() {
             for (from, to) in scopes {
