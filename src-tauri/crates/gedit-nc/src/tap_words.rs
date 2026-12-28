@@ -22,6 +22,7 @@ use crate::code_entry::{params_of, CodeEntries};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
+use crate::outside::{Exit, Leaves, Outside};
 use crate::re::{Flags, Regex};
 use crate::run::{self, Program};
 use crate::spindles;
@@ -145,16 +146,22 @@ impl Mark {
     /// `feed`. No line is named as one that taps.
     pub fn open_text(&self, word: &str, what: &str) -> Option<String> {
         let (code, line) = (&self.code, self.line);
-        let (cuts, cut, none) = if self.thread {
-            ("cuts a thread", "A thread may be cut", "no thread is cut")
+        let (cuts, cut, none, can) = if self.thread {
+            let can = "it can cut a thread with";
+            (
+                "cuts a thread",
+                "A thread may be cut",
+                "no thread is cut",
+                can,
+            )
         } else {
-            ("taps", "A tap may run", "no tap runs")
+            ("taps", "A tap may run", "no tap runs", "it can tap at")
         };
         let why = match self.how {
             How::Back(tap) => format!(
                 "{word} is in force where the program ends or comes back (line {line}), with \
-                 {code} of line {tap} still active. If another program calls this one, it can tap \
-                 at this {what}"
+                 {code} of line {tap} still active. If another program calls this one, {can} \
+                 this {what}"
             ),
             How::Near(tap) => format!(
                 "{word} is in force on line {line}, with {code} of line {tap} still active. gEdit \
@@ -172,6 +179,14 @@ impl Mark {
     }
 }
 
+/// The code whose lead or tapping feed a word of its own block is.
+#[derive(Clone, Debug)]
+pub struct OwnLead {
+    pub code: String,
+    /// The code cuts a thread and is no tap.
+    pub thread: bool,
+}
+
 /// What the program does with its speeds or feeds.
 #[derive(Debug, Default)]
 pub struct Taps {
@@ -181,9 +196,10 @@ pub struct Taps {
     pub blocks: HashSet<usize>,
     /// The words in force where the reading ends at an ISO part ([`Program::iso`]).
     pub at_iso: HashSet<Place>,
-    /// The feeds a thread or a tap writes in its own block, with its code, where threads keep
-    /// their words ([`thread_words::kept_by`]).
-    pub own_leads: HashMap<Place, String>,
+    /// The feeds a thread or a tap writes in its own block.
+    pub own_leads: HashMap<Place, OwnLead>,
+    /// Where programs of other files take over.
+    pub outside: Outside,
     /// The first `M` code beside an `S` that the code file does not know, as written: it may start
     /// a spindle ([`Unsettled::UnknownCode`]).
     pub unknown_code: Option<String>,
@@ -403,11 +419,6 @@ pub fn find<'a>(
         let joined: Vec<char> = all.join("\n").chars().collect();
         spelled_in(&written, &joined)
     };
-    if !may_tap && series_t.is_none() && program.iso.is_none() {
-        return out;
-    }
-    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
-    block::power_on_state(&mut tracker, cp);
     let calls: Vec<&Regex> = cp
         .patterns
         .outline
@@ -415,6 +426,11 @@ pub fn find<'a>(
         .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
         .map(|(_, regex)| regex)
         .collect();
+    if !may_tap && series_t.is_none() && program.iso.is_none() && !may_leave(all, &calls, cp) {
+        return out;
+    }
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    block::power_on_state(&mut tracker, cp);
     let axes = axis_letters(&cp.profile);
     let mut positions = axes.clone();
     if run::positions_unread(&cp.profile) {
@@ -444,6 +460,10 @@ pub fn find<'a>(
         chosen: HashMap::new(),
     };
     let mut ways = WaysReader::new(cp);
+    // The blocks that call a program, as far as the text of the block says so.
+    let mut exits: Vec<Exit> = Vec::new();
+    // The blocks that call one at every move from there on.
+    let mut later: HashSet<usize> = HashSet::new();
     // The line of every block.
     let mut lines: Vec<usize> = Vec::new();
     // The code of the definition under a keyword (`CYCL DEF 207`) that is the last one written.
@@ -457,6 +477,8 @@ pub fn find<'a>(
         let mut flags = BlockFlags::new(&tracker);
         let (mut moves, mut position, mut acts, mut calls_cycle) = (false, false, false, false);
         let (mut names, mut call_line) = (false, false);
+        // The call as it is written, where the block calls no cycle gEdit knows.
+        let mut leaves: Option<String> = None;
         // From which line and character on a word may not run.
         let mut optional: Option<(usize, usize)> = None;
         // The tap the block defines and the ones it runs alone.
@@ -593,7 +615,17 @@ pub fn find<'a>(
             if !call_line && !calls.is_empty() {
                 let text: Vec<char> = all[line.index].chars().collect();
                 let masked: Vec<char> = lex::mask_chars(&text, cp).chars().collect();
-                call_line = calls.iter().any(|call| call.search(&masked).is_some());
+                let found = calls.iter().find_map(|call| {
+                    let found = call.search(&masked)?;
+                    let named = call.group_index("text").and_then(|at| found.group(at));
+                    let (from, to) = named.unwrap_or((found.start(), found.end()));
+                    Some(text[from..to].iter().collect::<String>())
+                });
+                call_line = found.is_some();
+                let cycle = |(_, kind): &(&Json, Kind)| *kind == Kind::Call;
+                let known = line.written.iter().any(cycle);
+                let heads = ways::heads_a_program(line.tokens.iter());
+                leaves = found.filter(|_| !known && !heads);
             }
             let header = ways::heads_a_program(line.tokens.iter());
             position = position || writes_position(&line.tokens, &positions);
@@ -601,6 +633,26 @@ pub fn find<'a>(
             names = names || !header && line.tokens.iter().any(|token| token.kind == Kind::Call);
         }
         let ends = ways.add(&block, codes, moves || position || names && own.is_empty());
+
+        let away = ways.away();
+        if ways.repeats_call() {
+            later.insert(node);
+        }
+        if leaves.is_some() || away.is_some() {
+            let written = block.iter().find(|line| {
+                let blank = |token: &Token| matches!(token.kind, Kind::Whitespace | Kind::Comment);
+                !line.tokens.iter().all(blank)
+            });
+            let written = || written.map_or("", |line| lex::py_strip(line.text));
+            exits.push(Exit {
+                node,
+                leaves: match away {
+                    Some(ways::Away::Interrupt) => Leaves::Interrupt,
+                    _ => Leaves::Call,
+                },
+                text: leaves.unwrap_or_else(|| written().chars().take(40).collect()),
+            });
+        }
 
         // What the block's own taps take as their feed.
         if feeds {
@@ -632,7 +684,7 @@ pub fn find<'a>(
             runs[Slot::Modal as usize].push(node);
             runs[Slot::Mode as usize].push(node);
         }
-        if call_line {
+        if call_line || away == Some(ways::Away::Call) {
             calling.push(node);
         }
         let repeats = effects[Slot::Repeat as usize].contains_key(&node);
@@ -674,9 +726,10 @@ pub fn find<'a>(
             if thread_words::code_in(&flags, codes, true, &thread_words::names).is_some() {
                 out.blocks.extend(block.iter().map(|line| line.index));
             }
-            if feeds {
-                at.leads(codes, &read, &mut out.own_leads);
-            }
+        }
+        if feeds {
+            let change = series_t.is_some();
+            at.leads(codes, &cp.profile, &read, change, &mut out.own_leads);
         }
         // The words of a block that writes a tap: its speeds are the tap's. The feed is the
         // command's own to judge, but for a cycle written as a call, which takes the one in force.
@@ -778,6 +831,40 @@ pub fn find<'a>(
         if held[*node] & ways::REACHED != 0 {
             doubtful[Slot::Defined as usize].push(*node);
             doubtful[Slot::Repeat as usize].push(*node);
+        }
+    }
+    // A modal tap or thread that is still on there runs at the next position of that program. The
+    // values stay where it is surely on; where it only may be, the command warns of the value.
+    let still_on: Vec<(usize, Slot)> = ways
+        .returns()
+        .iter()
+        .filter(|node| held[**node] & ways::REACHED != 0)
+        .flat_map(|node| [Slot::Modal, Slot::Mode, Slot::Thread].map(|slot| (*node, slot)))
+        .collect();
+    if !still_on.is_empty() {
+        let off = may_be_off(&ways, &effects);
+        for (node, slot) in still_on {
+            let (behind, may_be_off) = behind(node, slot, &held, &off, &effects);
+            if !behind {
+                continue;
+            }
+            if !may_be_off {
+                doubtful[slot as usize].push(node);
+            } else if !exits
+                .iter()
+                .any(|exit| exit.node == node && matches!(exit.leaves, Leaves::Back(_)))
+            {
+                let tap = taps
+                    .iter()
+                    .rev()
+                    .filter(|tap| tap.thread == (slot == Slot::Thread));
+                let last = tap.clone().find(|tap| tap.node <= node).or(tap.last());
+                exits.push(Exit {
+                    node,
+                    leaves: Leaves::Back(last.map_or(0, |tap| tap.line)),
+                    text: String::new(),
+                });
+            }
         }
     }
     let both = SLOTS.iter().zip(&mut runs);
@@ -982,8 +1069,7 @@ pub fn find<'a>(
             .is_some_and(|(_, s)| *s);
         let known = out.marks.contains_key(&place);
         let tap = &taps[tap];
-        if hit.own && (out.own_leads.contains_key(&place) || tap.thread && series_t.is_none()) {
-            // The lead a thread block writes itself is the command's own to judge.
+        if hit.own && out.own_leads.contains_key(&place) {
             continue;
         }
         let mark = out.marks.entry(place).or_insert_with(|| Mark {
@@ -1039,6 +1125,33 @@ pub fn find<'a>(
         }
         mark_other_parts(&cuts, &words, &series_t.running(&ways), &mut out.marks);
     }
+    // The calls gEdit follows know best what is not here: `G66 P9010`, `MCALL TAPSUB`, `M98 P#1`.
+    let listed: HashSet<usize> = exits.iter().map(|exit| exit.node).collect();
+    let open = (0..ways.end()).filter(|node| ways.open(*node) && !listed.contains(node));
+    let open = open.map(|node| Exit {
+        node,
+        leaves: Leaves::Call,
+        text: ways.text(node).to_string(),
+    });
+    exits.extend(open.collect::<Vec<_>>());
+    exits.retain(|exit| {
+        // `G66 P9010` runs its program at the moves behind it, so the block itself has none.
+        let bodies = !ways.bodies(exit.node).is_empty() || later.contains(&exit.node);
+        let here = bodies && !ways.open(exit.node);
+        matches!(exit.leaves, Leaves::Interrupt | Leaves::Back(_)) || !here
+    });
+    for exit in &mut exits {
+        if exit.leaves == Leaves::Call && later.contains(&exit.node) {
+            exit.leaves = Leaves::CallAfterMoves;
+        }
+    }
+    exits.sort_by_key(|exit| exit.node);
+    out.outside = Outside {
+        lines: lines.iter().map(|line| program.number(*line)).collect(),
+        ways,
+        words,
+        exits,
+    };
     out
 }
 
@@ -1318,6 +1431,56 @@ pub fn part_start_of(profile: &Json) -> Option<Regex> {
     Regex::new(written, flags).ok()
 }
 
+/// What can hold before each block: a bit per slot says that no tap is in force there.
+fn may_be_off(ways: &Ways, effects: &[HashMap<usize, Vec<Effect>>; SLOTS.len()]) -> Vec<u64> {
+    ways.forward((1 << SLOTS.len()) - 1, &|node, before| {
+        let mut bits = before;
+        for (slot, effects) in effects.iter().enumerate() {
+            for effect in effects.get(&node).into_iter().flatten() {
+                match effect.tap {
+                    None => bits |= 1 << slot,
+                    Some(_) if !effect.optional => bits &= !(1 << slot),
+                    Some(_) => {}
+                }
+            }
+        }
+        bits
+    })
+}
+
+/// `(a tap can be in force behind the block, none can be)` for one slot.
+fn behind(
+    node: usize,
+    slot: Slot,
+    held: &[u64],
+    off: &[u64],
+    effects: &[HashMap<usize, Vec<Effect>>; SLOTS.len()],
+) -> (bool, bool) {
+    let bit = 1u64 << slot as usize;
+    let mut now = (held[node] & bit != 0, off[node] & bit != 0);
+    for effect in effects[slot as usize].get(&node).into_iter().flatten() {
+        let kept = |before: bool| effect.optional && before;
+        now = match effect.tap {
+            Some(_) => (true, kept(now.1)),
+            None => (kept(now.0), true),
+        };
+    }
+    now
+}
+
+/// Whether a line of the text can call a program of another file or name one for an interrupt.
+fn may_leave(lines: &[&str], calls: &[&Regex], cp: &CompiledProfile) -> bool {
+    let rules = ways::call_triggers(&cp.profile);
+    let modal = cp.profile.get("syntax").get("calls").is_true();
+    lines.iter().any(|line| {
+        let text: Vec<char> = line.chars().collect();
+        let masked = lex::mask_chars(&text, cp).to_uppercase();
+        let text: Vec<char> = masked.chars().collect();
+        let mut all = calls.iter().copied().chain(&rules);
+        modal && masked.contains("MCALL") || all.any(|call| call.is_match(&text))
+    })
+}
+
 /// Whether the block writes an `S` that can be a speed.
 fn writes_speed(block: &[BlockLine], flags: &BlockFlags) -> bool {
     let is_speed = |token: &Token| {
@@ -1400,9 +1563,16 @@ impl Here<'_, '_, '_> {
         self.moves && !(feeds && lead) || !feeds && code.is_some()
     }
 
-    /// Keeps the feeds the block writes for its own tap or thread, and the `K` of a `G34`: the change
-    /// of the lead belongs to the thread too.
-    fn leads(&self, codes: &CodeEntries, words: &[Word], out: &mut HashMap<Place, String>) {
+    /// Keeps the feeds the block writes for its own tap or thread, and with `change` the `K` of a
+    /// `G34`: the change of the lead belongs to the thread too (Mazak series T).
+    fn leads(
+        &self,
+        codes: &CodeEntries,
+        profile: &Json,
+        words: &[Word],
+        change: bool,
+        out: &mut HashMap<Place, OwnLead>,
+    ) {
         if !self.acts {
             return;
         }
@@ -1412,14 +1582,31 @@ impl Here<'_, '_, '_> {
         };
         let tap = self.flags.tapping_code.as_ref();
         let tap = tap.or(self.flags.ambiguous_code.as_ref().filter(elsewhere));
-        let thread = || thread_words::code_in(self.flags, codes, self.moves, &thread_words::names);
-        let Some(code) = tap.cloned().or_else(thread) else {
+        let is_thread = |code: &str| {
+            let entry = self.tracker.entry(code);
+            entry.is_some_and(|entry| thread_words::is_thread(entry, codes))
+        };
+        let in_force = || thread_words::code_in(self.flags, codes, self.moves, &is_thread);
+        let Some(code) = tap.cloned().or_else(in_force) else {
             return;
+        };
+        let entry = self.tracker.entry(&code);
+        // The `F` beside a lead in another word is a feed for the moves behind (Sinumerik `G33 K2`).
+        let takes = entry.is_none_or(|entry| match is_thread(&code) {
+            true => thread_words::lead_source(entry, &feed_address(profile)).is_some(),
+            false => feed_of(entry, codes, profile, false).is_some(),
+        });
+        if !takes {
+            return;
+        }
+        let own = OwnLead {
+            thread: is_thread(&code),
+            code: code.clone(),
         };
         let changes = self
             .block
             .iter()
-            .filter(|_| code == "G34")
+            .filter(|_| change && code == "G34")
             .flat_map(|line| {
                 let is_change = |token: &&Token| {
                     token.kind == Kind::Word && upper(token.address.as_deref().unwrap_or("")) == "K"
@@ -1428,7 +1615,7 @@ impl Here<'_, '_, '_> {
                 changes.map(|token| (line.index, token.start))
             });
         let places = words.iter().map(|word| word.place).chain(changes);
-        out.extend(places.map(|place| (place, code.clone())));
+        out.extend(places.map(|place| (place, own.clone())));
     }
 }
 

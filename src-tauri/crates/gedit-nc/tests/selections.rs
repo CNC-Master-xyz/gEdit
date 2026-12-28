@@ -131,11 +131,12 @@ fn same_as_whole(
     assert_eq!(lines, &all[from - 1..to], "{what}: the text");
     let changed = lines != &program[from - 1..to];
     let inside = |line: i64| line >= from as i64 && line <= to as i64;
-    // The three things only one of the two runs says: what is in force above the selection, a sum
-    // over all the lines of the run, and a cycle of a program that is not here, named at one call.
+    // What only one of the two runs says: what is in force above the selection, a sum over all the
+    // lines of the run, and a cycle or a value of a program that is not here, named at one call.
     let of_the_run = |message: &str| {
         message.starts_with("This run saw only the selection")
             || message.contains("without a decimal point: rounded whole")
+            || handed_over(message)
             || message.contains("calls a cycle that this program does not define")
     };
     // A thread at a speed of another line: said when that line was changed.
@@ -168,6 +169,12 @@ fn same_as_whole(
         unseen(listed) && changed,
         "{what}: the cycle of another program"
     );
+}
+
+/// The finding on a value that a program of another file can run at.
+fn handed_over(message: &str) -> bool {
+    message.contains("check it by hand.") && message.contains("of its own runs at the new")
+        || message.contains("a tap at the next position there runs at the new")
 }
 
 struct Case {
@@ -4202,5 +4209,242 @@ fn the_feed_at_a_thread_with_a_lead_of_its_own_is_scaled() {
             &["G185 X30 Z-10 C0 F1.5", "G180", "F0.4", "X4", "G1 X5"],
             &[(3, "F0.2")],
         ),
+    ]);
+}
+
+/// The findings on a program of another file, for the lines the run changes.
+fn handed(tap: &Tap) -> Vec<(i64, String)> {
+    let dialect = dialect(tap.entry);
+    let program = lines_of(tap.program);
+    let answer = run(tap.command, &dialect, &halving(tap.command), &program, None);
+    let (_, _, found) = answer.unwrap_or_else(|e| panic!("{}: {e}", tap.program.join(" | ")));
+    let found = found.into_iter();
+    found.filter(|(_, said)| handed_over(said)).collect()
+}
+
+/// A program that is not in the file can tap at the value in force at its call: one finding names
+/// the first call, the value and how many more calls there are (5b-01).
+#[test]
+fn a_changed_value_at_a_call_of_another_program_is_said_once() {
+    let taps = [
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "S500 M3", "M98 P100", "G1 X1.", "M98 P100", "S800", "M98 P200", "M30"],
+            changed: &[(2, "S250 M3"), (6, "S400")],
+            says: &[
+                (3, "M98 P100 calls a program or a part that is not in this file. S500 (line 2) was scaled"),
+                (3, "The same holds for 2 more calls."),
+            ],
+        },
+        // The call stands in a subprogram of the file, the speed in the program that calls that.
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "S500 M3", "M98 P2", "M30", "O2", "M98 P99", "M99"],
+            changed: &[(2, "S250 M3")],
+            says: &[(6, "S500 (line 2) was scaled and is in force there")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "S500 M3", "M198 P100", "M30"],
+            changed: &[(2, "S250 M3")],
+            says: &[(3, "S500 (line 2) was scaled")],
+        },
+        // The call runs at every move behind it, so the speed below it counts.
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "G66 P9010", "S700 M3", "X1.", "G67", "M30"],
+            changed: &[(3, "S350 M3")],
+            says: &[(2, "G66 P9010 calls a program or a part that is not in this file")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &["S500 M3", "MCALL TAPSUB", "X1", "MCALL", "M30"],
+            changed: &[(1, "S250 M3")],
+            says: &[(2, "S500 (line 1) was scaled")],
+        },
+        // The signal can come after the speed that stands below.
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "M96 P9010", "S500 M3", "M97", "M30"],
+            changed: &[(3, "S250 M3")],
+            says: &[(2, "names a program that a signal can start at any time")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: FEED,
+            program: &["O1", "G94 G1 X0. F500.", "M98 P100", "M30"],
+            changed: &[(2, "G94 G1 X0. F250.")],
+            says: &[(3, "F500. (line 2) was scaled")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: ARITHMETIC,
+            program: &["O1", "G94 G1 X0. F500.", "M98 P100", "M30"],
+            changed: &[(2, "G94 G1 X0. F250.")],
+            says: &[(3, "F500. (line 2) was changed")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &["S500 M3", "TAPSUB(3)", "M30"],
+            changed: &[(1, "S250 M3")],
+            says: &[(2, "S500 (line 1) was scaled")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "0 BEGIN PGM A MM",
+                "1 TOOL CALL 5 Z S1000 F200",
+                "2 CALL PGM TNC:\\B.H",
+                "3 M30",
+                "4 END PGM A MM",
+            ],
+            changed: &[(2, "1 TOOL CALL 5 Z S500 F200")],
+            says: &[(3, "S1000 (line 2) was scaled")],
+        },
+    ];
+    hold(&taps);
+    for tap in &taps {
+        let found = handed(tap);
+        assert_eq!(found.len(), 1, "{}: {found:?}", tap.program.join(" | "));
+    }
+}
+
+#[test]
+fn a_call_with_no_changed_value_in_force_says_nothing() {
+    let quiet = |entry, command, program, changed| Tap {
+        entry,
+        command,
+        program,
+        changed,
+        says: &[],
+    };
+    let mill = "fanuc-gcode/defaults";
+    let taps = [
+        // The program is in the file, and so are its taps.
+        quiet(
+            mill,
+            SPEED,
+            &["O1", "S500 M3", "M98 P2", "M30", "O2", "G1 X1.", "M99"],
+            &[(2, "S250 M3")],
+        ),
+        quiet(
+            mill,
+            SPEED,
+            &[
+                "O1", "S500 M3", "G66 P2", "X1.", "G67", "M30", "O2", "G1 X1.", "M99",
+            ],
+            &[(2, "S250 M3")],
+        ),
+        quiet(
+            mill,
+            SPEED,
+            &["O1", "M98 P5", "S500 M3", "M30"],
+            &[(3, "S250 M3")],
+        ),
+        // The speed before is replaced by one that stays.
+        quiet(
+            mill,
+            SPEED,
+            &["O1", "S500 M3", "G1 X1.", "S#1", "M98 P5", "M30"],
+            &[(2, "S250 M3")],
+        ),
+        // A cycle of the control is no program.
+        quiet(
+            "sinumerik-mill/defaults",
+            SPEED,
+            &["S500 M3", "CYCLE83(10,0,2,-20)", "M30"],
+            &[(1, "S250 M3")],
+        ),
+    ];
+    hold(&taps);
+    for tap in &taps {
+        let found = handed(tap);
+        assert!(found.is_empty(), "{}: {found:?}", tap.program.join(" | "));
+    }
+}
+
+/// `G84`, `S900`, `M99` without `G80`: the positions of the program that called this one tap at
+/// `S900` (5b-02).
+#[test]
+fn a_tap_still_on_at_the_return_keeps_its_speed_or_is_said() {
+    let mill = "fanuc-gcode/defaults";
+    let taps = [
+        Tap {
+            entry: mill,
+            command: SPEED,
+            program: &["O2", "S500 M3", "G84 X0. Y0. Z-5. R2. F500.", "S900", "M99"],
+            changed: &[],
+            says: &[
+                (2, "tapping block on line 3 (G84)"),
+                (4, "S900 is in force where the program ends or comes back (line 5), with G84 of line 3 still active"),
+            ],
+        },
+        // The tap may be off there: the speed is scaled, and the return is named.
+        Tap {
+            entry: mill,
+            command: SPEED,
+            program: &["O2", "S500 M3", "G84 X0. Y0. Z-5. R2. F500.", "/G80", "S900", "M99"],
+            changed: &[(5, "S450")],
+            says: &[(6, "with the tapping code of line 3 still on. S900 (line 5) was scaled")],
+        },
+        Tap {
+            entry: "fanuc-lathe/defaults",
+            command: FEED,
+            program: &["O2", "G99", "G32 Z-5. F2.", "F3.", "M99"],
+            changed: &[],
+            says: &[(4, "F3. is a thread pitch (G32)")],
+        },
+    ];
+    hold(&taps);
+    // Ended before the return, and a main program that comes back to nobody.
+    for end in ["G80", "G0 X1."] {
+        let dialect = dialect(mill);
+        let program = [
+            "O2",
+            "S500 M3",
+            "G84 X0. Y0. Z-5. R2. F500.",
+            end,
+            "S900",
+            "M99",
+        ];
+        let program: Vec<String> = program.map(str::to_string).to_vec();
+        let answer = run(SPEED, &dialect, &half(), &program, None);
+        let (lines, _, found) = answer.expect("a run");
+        assert_eq!(lines[4], "S450", "{end}: {found:?}");
+        assert!(
+            !found.iter().any(|(_, said)| handed_over(said)),
+            "{end}: {found:?}"
+        );
+    }
+}
+
+/// The `F` a thread writes itself is its lead: Address Arithmetic on `F` leaves it on every dialect,
+/// as it leaves the feed of a tap (5b-25).
+#[test]
+fn address_arithmetic_leaves_the_lead_a_thread_writes() {
+    hold(&[
+        Tap {
+            entry: "fanuc-lathe/defaults",
+            command: ARITHMETIC,
+            program: &["G32 Z-10. F1.5", "G0 X50.", "G1 X48. F2.", "M30"],
+            changed: &[(3, "G1 X48. F1.")],
+            says: &[(1, "the lead of the thread (G32)")],
+        },
+        // The lead stands under `K`: the `F` is a feed.
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: ARITHMETIC,
+            program: &["G33 Z-10 K2 F100", "M30"],
+            changed: &[(1, "G33 Z-10 K2 F50")],
+            says: &[],
+        },
     ]);
 }

@@ -62,6 +62,7 @@ pub mod lex;
 pub mod machine;
 pub mod mirror;
 pub mod modal;
+mod outside;
 pub mod path;
 pub mod program_checks;
 pub mod re;

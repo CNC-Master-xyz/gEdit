@@ -18,6 +18,7 @@ use crate::json::{py_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
 use crate::modal::{self, py_str, FeedModeTracker};
+use crate::outside::{self, Named};
 use crate::run::{
     self, choice_param, count_text, decimal_param, decimals_param, lower_first, or_list, thousands,
     Decimals, Finding, Findings, IsoBelow, Program,
@@ -2035,6 +2036,8 @@ fn walk(
     // The feeds in force when a tap that writes none runs.
     let taps = tap_words::find(program, cp, codes, &mut Feeds::new(&cp.profile));
     let letters = code_letters(codes.json());
+    // The feeds this run changed.
+    let mut changed = outside::Changed::new();
 
     // T090: a block is read to its end before a word of it is decided.
     let mut reader = BlockReader::new(cp, None);
@@ -2176,6 +2179,9 @@ fn walk(
                     _ => {}
                 }
                 if let Some(edit) = scale_token(token, &scene, reading, number, findings, counts)? {
+                    if selected {
+                        changed.insert(place, (token.text.to_string(), number));
+                    }
                     edits.push(edit);
                 }
             }
@@ -2202,6 +2208,12 @@ fn walk(
         }
     }
 
+    let named = Named {
+        word: "F",
+        what: "feed",
+        done: "scaled",
+    };
+    outside::report(&taps.outside, &changed, named, &mut findings);
     if counts.whole > 0 {
         let decimals = match params.decimals {
             Decimals::Count(count) => count,

@@ -121,8 +121,8 @@ pub fn unsettled_text(
 }
 
 /// The lead or the tapping feed a block writes itself, for a command that changes numbers.
-pub fn own_lead_text(code: &str) -> String {
-    if names(code) {
+pub fn own_lead_text(code: &str, thread: bool) -> String {
+    if thread {
         format!("the lead of the thread ({code}), so it is left as written")
     } else {
         format!(

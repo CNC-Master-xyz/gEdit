@@ -47,6 +47,9 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
+- **The scale commands, a program in another file:** at `M98 P100`, `M198 P100`, `G66 P9010`, `CALL PGM` or `TAPSUB` of a program that is not in the file nothing said that a tap there runs at the scaled speed or feed when it writes none of its own. One warning per run now names the first such call, the value in force there and the number of other calls. An interrupt program (`M96 P9010`) has a warning of its own. Address Arithmetic on `F` says the same.
+- **The scale commands, a tap that is still on at `M99`:** in `G84 …` / `S400` / `M99` without `G80` the `S400` was scaled without a word, although the program that called this one taps at it. It now stays as written. Where the tap only may still be on, a finding on the line of the return says so.
+- **Address Arithmetic on `F`:** the lead a thread writes itself (`G32 Z-10. F1.5`) was multiplied like a feed. It now stays as written on every control and is listed, as the feed of a tap was already.
 - **Heidenhain inch programs, the feed:** `F100` is shown as 10 inch/min, because the control counts `F` in tenths of an inch per minute there; it was shown as 100. The calculator now takes such a feed and writes it (12 inch/min becomes `F120`); it refused it before. It still refuses the feed of a cycle (`Q206`) and of a block that moves rotary axes alone. The time estimate and the limits of Scale feed rates still take `F100` as 100 inch/min.
 - **Inspector and hover, angles and factors:** `ROT Z45` and `AROT X30` of a Sinumerik and `Y45.` under `G16` of a Fanuc mill are shown in degrees, and `SCALE X2` without a unit. All were shown in mm.
 - **Fagor, motion colours:** a move to a parameter (`G1 X=P1`) has its colour.

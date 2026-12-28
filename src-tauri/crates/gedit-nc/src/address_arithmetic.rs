@@ -24,6 +24,7 @@ use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine;
 use crate::modal::{self, py_str, ModalInterpreter, Rotary, RotaryState};
+use crate::outside::{self, Named};
 use crate::re::Regex;
 use crate::run::{self, count_text, decimals_param, thousands, Decimals, IsoBelow};
 use crate::script::{self, Outcome};
@@ -5285,10 +5286,13 @@ impl<'a> Run<'a> {
     /// thread is cut at this feed, so it stays as written.
     fn tap_feed(&self, block: &Block<'a>, id: TokId) -> Option<(&'static str, String)> {
         let place = (block.lines[id.0].index, block.tok(id).start);
-        if let Some(code) = self.tap_feeds.own_leads.get(&place) {
-            let thread = thread_words::names(code);
-            let reason = if thread { "thread-lead" } else { "tap-feed" };
-            return Some((reason, thread_words::own_lead_text(code)));
+        if let Some(own) = self.tap_feeds.own_leads.get(&place) {
+            let reason = if own.thread {
+                "thread-lead"
+            } else {
+                "tap-feed"
+            };
+            return Some((reason, thread_words::own_lead_text(&own.code, own.thread)));
         }
         let own = |mark: &&tap_words::Mark| mark.how == How::Block;
         let mark = self.tap_feeds.marks.get(&place).filter(own);
@@ -5336,7 +5340,7 @@ impl<'a> Run<'a> {
         };
         if mark.thread && mark.how != How::Jump {
             return Some(if mark.how == How::Block {
-                thread_words::own_lead_text(code)
+                thread_words::own_lead_text(code, true)
             } else {
                 format!(
                     "the feed in force when the threading block in line {line} ({code}) {when}, which writes no lead of its own; it may be the lead of the thread, {keeps}"
@@ -6432,6 +6436,28 @@ fn apply_edits(lines: &[String], run: &Run) -> Vec<String> {
     out
 }
 
+/// The feeds this run changes, for the programs of other files that may run at them.
+fn changed_feeds(run: &Run) -> outside::Changed {
+    let known: HashSet<tap_words::Place> = run.tap_feeds.outside.places().collect();
+    let mut out = outside::Changed::new();
+    let blocks = run.blocks.iter();
+    for block in blocks.filter(|block| block.refusal.is_none() && block.inside) {
+        for (line, start, _, _) in &block.edits {
+            let line = &block.lines[*line];
+            let mut tokens = line.tokens.iter().filter(|_| line.inside);
+            let Some(token) = tokens.find(|token| token.start <= *start && *start < token.end)
+            else {
+                continue;
+            };
+            if known.contains(&(line.index, token.start)) {
+                let word = (token.text.to_string(), line.number);
+                out.insert((line.index, token.start), word);
+            }
+        }
+    }
+    out
+}
+
 /// The command's name in its errors.
 const SCRIPT: &str = "Address arithmetic";
 
@@ -6533,6 +6559,15 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     run.settle();
     let out = apply_edits(&all, &run);
     collect_findings(&run, &mut findings);
+    let named = Named {
+        word: "F",
+        what: "feed",
+        done: "changed",
+    };
+    let handed = outside::texts(&run.tap_feeds.outside, &changed_feeds(&run), named);
+    for (line, text) in handed {
+        findings.push((line, "warning", text, "outside-program"));
+    }
     findings.items.sort_by_key(|finding| finding.0);
     let message = summary(&run, &findings);
     Outcome::ok(&script::envelope(

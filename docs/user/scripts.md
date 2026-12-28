@@ -519,8 +519,9 @@ and the tap's are left: at the positions, each tool runs with its own cycle.
 with `M17` or `RET`, may be called by another one. If a cycle such as `CYCL DEF 207` is still defined
 there, or an `MCALL` is still on, the caller can tap at the speed in force there. That speed is left
 as written, and the finding says so. The manuals we read do not say whether the cycle is still
-defined behind the return. A `G84` that is still on at an `M99` is not covered: check the speed
-between the `G84` and the `M99` yourself. A label or a subprogram behind the program end of the same
+defined behind the return. A `G84` that is surely still on at an `M99` counts the same way: the
+speed in force at the `M99` is left. Where the `G84` only may still be on (its `G80` stands in a
+skipped block), the speed is scaled, and a finding on the line of the return says so. A label or a subprogram behind the program end of the same
 file goes back to its call (`LBL 0`, `M99`, `RET`, `RTS`), and only what runs behind that call counts.
 
 **When gEdit cannot tell where a jump or a call goes** (`GOTO#1`, `M98 P#1`, `CALL NAME1`, a computed
@@ -529,10 +530,17 @@ is left as written when the file has a tap that it can reach, directly or throug
 and the finding names the jump or the call. A condition is not worked out: both ways count. So now
 and then a value is left that no tap runs at. The finding says "is the speed in force" when the
 program runs straight on to the tap, and "can be the speed in force" when the way there goes through
-a jump, a call, a condition or a skipped block. You can change such a value by hand. A program in
-**another file** is not read: if it taps without a speed of its own, check the speed at the call
-yourself. A program with so many jumps, calls and skipped blocks that gEdit cannot follow it to the end
+a jump, a call, a condition or a skipped block. You can change such a value by hand. A program with so many jumps, calls and skipped blocks that gEdit cannot follow it to the end
 keeps the values it could not judge, and the finding says that.
+
+**A program in another file is not read.** When the program calls one (`M98 P100`, `M198 P100`,
+`CALL PGM`, `TAPSUB`) and a value that was scaled is in force there, one warning on the line of the
+first call says so: *M98 P100 calls a program or a part that is not in this file. S500 (line 2) was
+scaled and is in force there. In what it calls, a tap or a thread that writes no S of its own runs
+at the new speed: check it by hand.* It also counts the other calls of this kind. A program that
+writes its own `S` and `F` is not affected. An interrupt program (`M96 P9010`) gets a warning of
+its own, because a signal can start it at any time. Scale Feed Rates and Address Arithmetic on `F`
+say the same for the feed.
 
 **Which spindle taps.** A tap runs at the speed of the master spindle. Where the program names
 it (`SETMS(2)` on a Sinumerik), the speed of that spindle is left and the others are scaled as
@@ -1157,8 +1165,8 @@ what it left, so read the message.
 **On `F`, the feed a tap runs at is left as written.** That is the `F` of the tapping block, and
 the feed in force at a tap that writes none, by the same rules as in [Scale feed
 rates](#scale-feed-rates), with a selection too. It is listed with the line of the tap (*1 feed a
-tap runs at*): multiplied on its own it would cut a different thread. The feed in force at a thread
-that writes no `F` stays for the same reason.
+tap runs at*): multiplied on its own it would cut a different thread. The `F` that a thread writes as its lead
+(`G32 Z-10. F1.5`) and the feed in force at a thread that writes no `F` stay for the same reason.
 
 It never guesses what a number is worth. Each word's value is read the way **the
 machine** reads it ([Machines](machines.md)) and the result is written back in the word's

@@ -378,6 +378,16 @@ struct Site {
     /// The block jumps, and nothing on it is a condition.
     jumps: bool,
     text: String,
+    /// The block names a program that is not looked for in this file, and a signal starts it
+    /// (`M96 P9010`) or the block does (`M198 P100`).
+    away: Option<Away>,
+}
+
+/// How a program that is not looked for in this file is started.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Away {
+    Call,
+    Interrupt,
 }
 
 /// A rule of `numbering.calls`: a word that names a program by its number.
@@ -410,6 +420,8 @@ enum Return {
 pub struct WaysReader<'c> {
     cp: &'c CompiledProfile,
     calls: Vec<CallRule>,
+    /// The rules for the programs that are not looked for here: trigger, address, how they start.
+    away: Vec<(Regex, String, Away)>,
     locals: Vec<LocalRule>,
     names: bool,
     iso: bool,
@@ -535,16 +547,24 @@ fn is_plain(tokens: &[&Token]) -> bool {
     })
 }
 
+/// The trigger of a rule of `numbering.calls` or `numbering.references`.
+fn trigger_of(rule: &Json) -> Option<Regex> {
+    let flags = Flags {
+        ignore_case: false,
+        ecma: false,
+    };
+    Regex::new(&unicode_spaces(rule.get("trigger").as_str()?), flags).ok()
+}
+
+/// The triggers of `numbering.calls`, those of programs that are not looked for in the file too.
+pub fn call_triggers(profile: &Json) -> Vec<Regex> {
+    let rules = profile.get("numbering").get("calls").items().iter();
+    rules.filter_map(trigger_of).collect()
+}
+
 impl<'c> WaysReader<'c> {
     pub fn new(cp: &'c CompiledProfile) -> WaysReader<'c> {
         let numbering = cp.profile.get("numbering");
-        let compiled = |rule: &Json| {
-            let flags = Flags {
-                ignore_case: false,
-                ecma: false,
-            };
-            Regex::new(&unicode_spaces(rule.get("trigger").as_str()?), flags).ok()
-        };
         let text = |rule: &Json, key: &str| rule.get(key).as_str().map(upper);
         let calls = numbering.get("calls").items().iter();
         let calls = calls
@@ -553,7 +573,7 @@ impl<'c> WaysReader<'c> {
             .filter(|rule| !rule.get("external").is_true() && !rule.get("interrupt").is_true())
             .filter_map(|rule| {
                 Some(CallRule {
-                    trigger: compiled(rule)?,
+                    trigger: trigger_of(rule)?,
                     address: text(rule, "address")?,
                     count: text(rule, "repeatAddress").unwrap_or_else(|| "L".to_string()),
                     local: text(rule, "localAddress"),
@@ -561,6 +581,15 @@ impl<'c> WaysReader<'c> {
                 })
             })
             .collect();
+        let away = numbering.get("calls").items().iter();
+        let away = away.filter_map(|rule| {
+            let how = match rule.get("interrupt").is_true() {
+                true => Away::Interrupt,
+                false => rule.get("external").is_true().then_some(Away::Call)?,
+            };
+            Some((trigger_of(rule)?, text(rule, "address")?, how))
+        });
+        let away = away.collect();
         let locals = numbering.get("references").items().iter();
         let locals = locals
             // The block of a called program is the call rule's; a contour a cycle names between two
@@ -571,7 +600,7 @@ impl<'c> WaysReader<'c> {
                     let address = upper(one.as_str()?);
                     let single = address.chars().count() == 1 && address != "N";
                     Some(LocalRule {
-                        trigger: compiled(rule).filter(|_| single)?,
+                        trigger: trigger_of(rule).filter(|_| single)?,
                         address,
                         caller: rule.get("program").as_str() == Some("caller"),
                     })
@@ -582,6 +611,7 @@ impl<'c> WaysReader<'c> {
         WaysReader {
             cp,
             calls,
+            away,
             locals,
             names: cp.profile.get("syntax").get("calls").is_true(),
             iso: run::positions_unread(&cp.profile),
@@ -608,12 +638,30 @@ impl<'c> WaysReader<'c> {
             || site.nest.is_some()
             || site.end
             || site.label_end
-            || site.after_moves.is_some();
+            || site.after_moves.is_some()
+            || site.away.is_some();
         let ends = site.end;
         if found {
             self.sites.push(site);
         }
         ends
+    }
+
+    /// How the block added last starts a program that is not looked for in this file.
+    pub fn away(&self) -> Option<Away> {
+        self.site()?.away
+    }
+
+    /// Whether the block added last calls its program at every move from there on.
+    pub fn repeats_call(&self) -> bool {
+        let on = |site: &Site| matches!(site.after_moves, Some(AfterMoves::On(_)));
+        self.site().is_some_and(on)
+    }
+
+    /// What the block added last does, `None` where that is nothing.
+    fn site(&self) -> Option<&Site> {
+        let last = self.sites.last()?;
+        Some(last).filter(|site| site.node + 1 == self.moves.len())
     }
 
     fn line(&mut self, line: &BlockLine, codes: &CodeEntries, site: &mut Site) {
@@ -677,6 +725,12 @@ impl<'c> WaysReader<'c> {
         let heads = self.names && heads_a_program(tokens.iter().copied());
         if !heads && !(self.iso && (starts || ends)) {
             self.program_calls(line, tokens, &text, site);
+        }
+        for (trigger, named, how) in &self.away {
+            let names = |t: &&Token| t.kind == Kind::Word && address(t) == *named;
+            if trigger.search(&text).is_some() && tokens.iter().any(names) {
+                site.away = site.away.or(Some(*how));
+            }
         }
         site.repeats = site.repeats || site.goes.len() > goes && self.counts(tokens, &text);
         self.after_moves(line, codes, site.goes.len() > goes, site);

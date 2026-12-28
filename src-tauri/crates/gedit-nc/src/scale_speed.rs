@@ -16,6 +16,7 @@ use crate::decimal::{Context, Decimal};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
+use crate::outside::{self, Named};
 use crate::re::Regex;
 use crate::run::{
     self, count_text, lower_first, thousands, Decimals, Finding, Findings, IsoBelow, Program,
@@ -1458,6 +1459,8 @@ fn walk(
 
     // The last speed this run changed, which is the one a later thread block runs at.
     let mut last_speed: Option<(i64, String)> = None;
+    // The speeds this run changed.
+    let mut scaled = outside::Changed::new();
     // `(line, word)` while the speed in force is one this run changed.
     let mut in_force: Option<(i64, String)> = None;
     // True while a block that cuts a thread is in force. A tap is not among them.
@@ -1773,6 +1776,9 @@ fn walk(
                     tokens,
                 )?;
                 let changed = edit.is_some();
+                if changed && limit_code.is_none() {
+                    scaled.insert(place, (word.name.clone(), number));
+                }
                 edits.extend(edit);
                 if limit_code.is_none() {
                     if changed {
@@ -1810,6 +1816,12 @@ fn walk(
         }
     }
 
+    let named = Named {
+        word: "S",
+        what: "speed",
+        done: "scaled",
+    };
+    outside::report(&taps.outside, &scaled, named, &mut findings);
     if counts.changed > 0 {
         if let Some((line, code)) = call_of_unseen_cycle(program, cp, codes) {
             findings.add(
