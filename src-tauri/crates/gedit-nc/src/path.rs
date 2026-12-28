@@ -4354,7 +4354,11 @@ impl<'a> PathTracker<'a> {
             }
         };
         let entry = self.interp.entry(&running);
-        let cycle = entry.and_then(|entry| self.entries.of(entry).sets.text("cycle"));
+        let cycle = if self.interp.is_undescribed(&running) {
+            Some("define")
+        } else {
+            entry.and_then(|entry| self.entries.of(entry).sets.text("cycle"))
+        };
         if !matches!(cycle, Some("start") | Some("define")) {
             return; // a thread move (`G32`) is a move, not a cycle
         }

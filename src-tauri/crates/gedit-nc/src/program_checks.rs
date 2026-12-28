@@ -18,7 +18,7 @@ use crate::lex::{
     self, py_isspace, py_strip, CompiledProfile, Kind, LineState, NumericLiteral, Token,
 };
 use crate::machine::{self, Reading};
-use crate::modal::{self, py_str, ModalInterpreter};
+use crate::modal::{self, py_str, Definition, ModalInterpreter};
 use crate::re::{Flags, Match, Regex};
 use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
@@ -820,6 +820,8 @@ struct Run<'a> {
     defined_known: bool,
     /// What the cycle defined last does with the spindle at its call (a TNC); `None` before one.
     called_cycle: Option<CalledCycle>,
+    /// The file defined a cycle the code data describes. Before one, a call is not judged.
+    described_seen: bool,
     pass_live: Option<(String, i64)>,
     system_c_reported: bool,
     iso_reported: bool,
@@ -843,8 +845,6 @@ struct TcpSigns {
     /// The last block of a DIN/ISO program under any number or none (`N1240 %PART G71 *`); the
     /// profile knows it as `N99999999`.
     closes: Regex,
-    /// `SEL CYCLE`: a program is the cycle that the next call runs.
-    selects_cycle: Regex,
     /// What runs a program or a cycle this run does not read, or another mode of the machine.
     other: Regex,
 }
@@ -864,7 +864,6 @@ impl TcpSigns {
                 r"^\s*(?:\d+\s+)?(?:/\s*)?LBL(?![A-Z_])(?!\s*0(?![\d.]))|(?<![A-Z_])G98\s*L(?!\s*0(?![\d.]))",
             )?,
             closes: regex(r"^\s*(?:N\d+\s*)?%(?=\s?[^\s*;:]+\s+G7[01](?!\d))")?,
-            selects_cycle: regex(r"SEL\s+CYCLE")?,
             other: regex(
                 r"CYCL\s+DEF\s+12(?!\d)|(?<![A-Z_])G39(?!\d)|SEL\s+CYCLE|CALL\s+SELECTED|FUNCTION\s+MODE",
             )?,
@@ -1177,6 +1176,7 @@ impl<'a> Run<'a> {
             defined_seen: false,
             defined_known: false,
             called_cycle: None,
+            described_seen: false,
             pass_live: None,
             system_c_reported: false,
             iso_reported: false,
@@ -1669,6 +1669,19 @@ impl<'a> Run<'a> {
         known.or_else(|| closes?.closes.search(masked))
     }
 
+    /// Whether a call here counts as a run of a cycle.
+    fn call_counts(&self) -> bool {
+        self.described_seen && self.interp.defined_cycle().is_some()
+    }
+
+    /// The cycle in force, the defined one under a modal call (`M89`) included.
+    fn cycle_in_force(&self) -> Option<String> {
+        let undefined = self.interp.defined_cycle().is_none();
+        let active = self.interp.active_cycle();
+        let active = active.filter(|_| undefined || self.call_counts());
+        active.map(str::to_string)
+    }
+
     fn on(&self, check: usize) -> bool {
         self.enabled[check]
     }
@@ -1760,7 +1773,7 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
             tokens: Vec::new(),
             token_lines: Vec::new(),
             written: Vec::new(),
-            cycle_before: run.interp.active_cycle().map(str::to_string),
+            cycle_before: run.cycle_in_force(),
             data: place == Place::Data,
         });
         run.interp.update(&tokens, number, &masked, Some(lead));
@@ -2358,6 +2371,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     let mut contour_mark: Option<bool> = None;
     let mut busy: Vec<&Written<'a>> = Vec::new();
     let mut mcall_keyword = false;
+    run.described_seen |= matches!(run.interp.block_definition(), Some(Definition::Known(_)));
     for w in &block.written {
         let f = match &w.facts {
             Some(f) => f,
@@ -2390,7 +2404,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         }
         if f.cycle.as_deref() == Some("start") {
             starts_cycle = true;
-        } else if f.calls && run.interp.defined_cycle().is_some() {
+        } else if f.calls && run.call_counts() {
             calls_cycle = true;
         }
         if f.busy {
@@ -2524,7 +2538,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     if !runs_cycle
         && moves
         && !data_or_machine
-        && (run.interp.active_cycle().is_some() || (run.mcall.is_some() && !mcall_opened))
+        && (run.cycle_in_force().is_some() || (run.mcall.is_some() && !mcall_opened))
     {
         runs_cycle = true;
     }
@@ -2561,7 +2575,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     // -- tool change inside a cycle -----------------------------------------
     if tool_change && emit && run.on(TOOL_CHANGE_IN_CYCLE) {
         let modal_call = run.mcall.is_some() && !mcall_opened;
-        let active = run.interp.active_cycle().map(str::to_string);
+        let active = run.cycle_in_force();
         let cycle = if active.is_some() && !modal_call {
             block.cycle_before.clone()
         } else {
@@ -2832,12 +2846,9 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             run.defined_known = false;
         }
         // `SEL CYCLE` names a program that the next cycle call runs (TNC 640 cycles p. 66).
-        if let Some(signs) = &run.tcp_signs {
-            let selects = |line: &BlockLine| signs.selects_cycle.search(&line.masked).is_some();
-            if block.lines.iter().any(selects) {
-                run.defined_seen = true;
-                run.defined_known = true;
-            }
+        if run.interp.block_definition() == Some(Definition::Program) {
+            run.defined_seen = true;
+            run.defined_known = true;
         }
         // A label or a program called here may define the cycle, and its blocks run before the
         // ones below: from here on nobody knows whether a cycle is defined.
@@ -2954,104 +2965,37 @@ enum CalledCycle {
     Unread,
 }
 
-/// The cycle the block defines, for the call that comes. A cycle that works where it is defined
-/// leaves the one before it: a call runs the machining cycle that was defined last (TNC 640
-/// cycles p. 64-66, iTNC 530 cycles p. 53-55).
+/// The cycle the block defines, for the call that comes, as the interpreter reads it.
 fn note_cycle(run: &mut Run, block: &Block) {
-    let Some(signs) = &run.tcp_signs else {
+    if run.tcp_signs.is_none() {
         return;
-    };
-    let selects = |line: &BlockLine| signs.selects_cycle.search(&line.masked).is_some();
-    if block.lines.iter().any(selects) {
+    }
+    // A G code the database does not have at all may be a cycle of the machine builder.
+    let unknown = |w: &Written| w.entry.is_none() && head_of(&w.code) == "G";
+    if block.written.iter().any(unknown) {
         run.called_cycle = Some(CalledCycle::Unread);
         return;
     }
-    for w in &block.written {
-        let Some(entry) = w.entry else {
-            if head_of(&w.code) == "G" {
-                run.called_cycle = Some(CalledCycle::Unread);
-            }
-            continue;
-        };
-        if !facts_define(w) {
-            continue;
-        }
-        let read = run.interp.entries.of(entry);
-        let defined = if read.sets.text("cycle") != Some("define") {
-            // Only the keyword or the name is known, so the number says what it is.
-            match numbered_cycle(cycle_number(block, w)) {
-                Some(kind) => kind,
-                None => continue,
-            }
-        } else if matches!(w.code.as_str(), "CYCL DEF 12" | "G39" | "G238") {
-            // A program as the cycle, or the one that measures the machine (`numbered_cycle`).
+    let defined = match run.interp.block_definition() {
+        None => return,
+        Some(Definition::Machining) => CalledCycle::Needs,
+        Some(Definition::Program | Definition::Unread) => CalledCycle::Unread,
+        // A program as the cycle, or the one that measures the machine (`numbered_cycle`).
+        Some(Definition::Known(cycle))
+            if ["CYCL DEF 12", "G39", "G238"].contains(&cycle.code.as_str()) =>
+        {
             CalledCycle::Unread
-        } else {
-            match read.own_spindle {
+        }
+        Some(Definition::Known(cycle)) => {
+            let entry = run.interp.entry(&cycle.code);
+            match entry.and_then(|entry| run.interp.entries.of(entry).own_spindle) {
                 Some("starts") => CalledCycle::Starts,
                 Some("orients") => CalledCycle::Orients,
                 _ => CalledCycle::Needs,
             }
-        };
-        run.called_cycle = Some(defined);
-    }
-}
-
-fn facts_define(w: &Written) -> bool {
-    w.facts.as_ref().is_some_and(|f| f.defines)
-}
-
-/// The number of a cycle definition: `272` of `CYCL DEF 272 …`, `1` of `CYCL DEF 1.0 …`, `880` of
-/// `G880`.
-fn cycle_number(block: &Block, w: &Written) -> Option<i64> {
-    let text = if w.kind == Kind::Keyword {
-        let own = block.tokens.get(w.token)?.value_text.clone();
-        own.or_else(|| block.tokens.get(w.token + 1)?.value_text.clone())?
-    } else {
-        w.code.trim_start_matches(char::is_alphabetic).to_string()
+        }
     };
-    text.split('.').next()?.parse().ok()
-}
-
-/// What a cycle does that the code data does not describe, by its number; `None` for one that
-/// works where it is defined.
-///
-/// The machining cycles are the list "before a cycle call" of the TNC 426 (Klartext p. 230) and
-/// the table of the TNC 640 (cycles p. 896-898). From their definition work 239 (p. 425), 270, 271
-/// and 285 (p. 289, 315, 406), 800, 801 and 892 (p. 898) and all touch probe cycles, among them
-/// the cameras 600 and 601 (p. 615, 817, 822).
-///
-/// 238 moves the axes to measure the machine and cuts nothing (p. 422); p. 423 has it called and
-/// the table on p. 897 has it work from its definition, so it is not known here.
-fn numbered_cycle(number: Option<i64>) -> Option<CalledCycle> {
-    match number {
-        Some(239 | 270 | 271 | 285 | 400..=499 | 600 | 601 | 800 | 801 | 892 | 1400..=1499) => None,
-        Some(
-            1
-            | 3..=6
-            | 15
-            | 16
-            | 27..=29
-            | 39
-            | 210..=215
-            | 230
-            | 231
-            | 272..=276
-            | 286
-            | 287
-            | 292
-            | 810..=815
-            | 820..=824
-            | 830..=832
-            | 840..=842
-            | 850..=852
-            | 860..=862
-            | 870..=872
-            | 880
-            | 883,
-        ) => Some(CalledCycle::Needs),
-        _ => Some(CalledCycle::Unread),
-    }
+    run.called_cycle = Some(defined);
 }
 
 /// A `CYCL DEF` with a number the code data does not know: only the entry of the keyword itself is
