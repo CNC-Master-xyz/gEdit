@@ -1014,6 +1014,10 @@ Left empty, the values are read in the units of the program.
   or on a block that gets the motion code or the feed back from the cycle. Written out, the plain
   moves would not be skipped the same way. One case is written out, see
   *A hole that can be skipped* below.
+- **A position under a new `MCALL` while the one before is still on** (Sinumerik): when no hole
+  was written out under the first `MCALL CYCLE…`, or when it stands above the selection, it stays
+  in the program, and the control would drill it at the position as well. Cancel it with `MCALL`
+  first.
 - **`K0` with a position** (Fanuc): the manual does not say whether the control still goes to
   the position. `K0` without a position is not refused: the control stores the values and
   drills nothing, so the block stays as written, block number and all, and an information row
@@ -1047,8 +1051,7 @@ Left empty, the values are read in the units of the program.
   `CYCL CALL POS` is the feed of the move to that point for **its own block only**: the next
   block runs at the feed in force before the call.
 - **A selection that cuts a cycle** (its values above the selection, or blocks that run it
-  below), a position under a new `MCALL` while the `MCALL` of a line above the selection is still
-  on, a cycle whose mode would have to be restored below the selection, and a Klartext
+  below), a cycle whose mode would have to be restored below the selection, and a Klartext
   selection that does not reach `END PGM` (the blocks below would need new numbers).
   A selection may end while a `K0` block still holds its cycle, because that block stays as
   written; it is refused when a line that is written out ended the cycle or held a value the

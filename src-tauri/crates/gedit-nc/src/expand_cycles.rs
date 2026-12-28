@@ -962,6 +962,14 @@ impl<'a> Writer<'a> {
                 }
             }
             if gone.iter().any(|at| step.tokens[*at].kind == Kind::Call) {
+                let above = self.mcall_lines.keys().next_back().copied();
+                if let (Some(code), Some(above)) = (&self.before_cycle, above) {
+                    if !self.mcall_used.contains(&above) {
+                        // No hole was written out under the `MCALL` above, so it stays in the
+                        // program, and the control has it on when this one leaves.
+                        self.cycle_on = Some((code.clone(), above));
+                    }
+                }
                 self.mcall_lines.insert(self.lines[li].number, gone);
             }
         }
@@ -1252,8 +1260,8 @@ impl<'a> Writer<'a> {
             .collect();
         if let (Some((code, line)), true) = (&self.cycle_on, read.keep_block) {
             // The position stays as written, and the control would run its own cycle there too.
-            let detail = format!("{} (line {}) is still in force here", code, line);
-            self.refuse_at(li, "selection-inside", &detail);
+            let detail = format!("{} from line {} is still on here", code, line);
+            self.refuse_at(li, "call-form", &detail);
             self.follow(step);
             return;
         }

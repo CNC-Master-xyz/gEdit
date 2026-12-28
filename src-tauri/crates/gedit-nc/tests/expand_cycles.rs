@@ -430,7 +430,37 @@ fn a_position_under_mcall_that_runs_a_cycle_from_above_the_selection_too_is_refu
         "X10 Y10",
         "MCALL",
     ];
-    expand(SINUMERIK, &program, Some((5, 7))).refused(&["6 selection-inside"]);
+    expand(SINUMERIK, &program, Some((5, 7))).refused(&["6 call-form"]);
+    // In the whole program the `MCALL` of line 4 ran at no position, so it stays as written, and
+    // the control would drill it at X10 Y10.
+    let answer = expand(SINUMERIK, &program, None);
+    answer.refused(&["6 call-form"]);
+    assert!(
+        answer
+            .why()
+            .contains("CYCLE81 from line 4 is still on here"),
+        "{}",
+        answer.why()
+    );
+}
+
+#[test]
+fn an_mcall_that_replaces_one_with_holes_or_a_cancelled_one_is_written_out() {
+    for between in ["X5 Y5", "MCALL"] {
+        let program = [
+            "G17 G90 G94 G71 G40",
+            "S1000 M3 F100",
+            "G0 X0 Y0 Z20",
+            "MCALL CYCLE81(20,0,2,-5)",
+            between,
+            "MCALL CYCLE81(20,0,2,-9)",
+            "X10 Y10",
+            "MCALL",
+        ];
+        let answer = expand(SINUMERIK, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        assert!(!answer.text().contains("-9)"), "{}", answer.text());
+    }
 }
 
 // ---------------------------------------------------------------------------
