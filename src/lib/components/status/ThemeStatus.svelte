@@ -10,8 +10,8 @@
   The moon stands for dark, the sun for light; the tooltip says what a click does.
 -->
 <script lang="ts">
-  import Moon from 'lucide-svelte/icons/moon';
-  import Sun from 'lucide-svelte/icons/sun';
+  import Moon from '@lucide/svelte/icons/moon';
+  import Sun from '@lucide/svelte/icons/sun';
   import { commands } from '$lib/app/registry/commands';
   import { effectiveTheme } from '$lib/app/theme';
   import { t } from '$lib/i18n';

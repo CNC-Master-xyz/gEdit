@@ -16,10 +16,9 @@
 // No shortcut: §7.11 lists every default binding, and anything else would log a key
 // conflict that fails the runtime harness.
 
-import Moon from 'lucide-svelte/icons/moon';
-import SunMoon from 'lucide-svelte/icons/sun-moon';
+import Moon from '@lucide/svelte/icons/moon';
+import SunMoon from '@lucide/svelte/icons/sun-moon';
 import { get } from 'svelte/store';
-import { asIcon } from '$lib/app/icons';
 import { applyTheme, effectiveTheme, themeMode, type ThemeMode } from '$lib/app/theme';
 import { modals } from '$lib/app/modals';
 import { status } from '$lib/app/status';
@@ -86,7 +85,7 @@ export default {
       id: 'view.setTheme',
       title: 'theme.setTheme',
       category: 'theme.category',
-      icon: asIcon(SunMoon),
+      icon: SunMoon,
       global: true,
       run: (_c, arg) => (isMode(arg) ? setTheme(arg) : pickTheme()),
     },
@@ -94,7 +93,7 @@ export default {
       id: 'view.toggleDarkMode',
       title: 'theme.toggleDark',
       category: 'theme.category',
-      icon: asIcon(Moon),
+      icon: Moon,
       global: true,
       run: () => toggleDarkMode(),
     },
