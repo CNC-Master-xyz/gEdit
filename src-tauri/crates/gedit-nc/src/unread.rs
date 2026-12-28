@@ -256,6 +256,80 @@ pub fn swallowed_words<'a>(
         .map(|word| word.text)
 }
 
+/// True when a word of the block, or a call, begins at `at`, behind a formula that is complete: the
+/// `Z5.` of `V1=5 Z5.`, and no part of `V1=V2 + 5` or of `#1=ABS[#2]`.
+fn begins_behind_formula(tokens: &[Token], at: usize) -> bool {
+    let token = &tokens[at];
+    let has_value = |token: &Token| !token.value_text.as_deref().unwrap_or("").is_empty();
+    let begins = match token.kind {
+        Kind::Word => !address_of(token).is_empty() && (has_value(token) || token.index.is_some()),
+        Kind::Call => true,
+        _ => false,
+    };
+    let spaces = |token: &&Token| matches!(token.kind, Kind::Whitespace | Kind::Comment);
+    let before = tokens[..at].iter().rev().find(|token| !spaces(token));
+    let touches = at > 0 && !spaces(&&tokens[at - 1]);
+    begins
+        && before.is_some_and(|before| match before.kind {
+            Kind::Operator => matches!(before.text.trim(), ")" | "]"),
+            // The letters of `#1=ABS[#2]` are read one by one.
+            Kind::Word => has_value(before) || !touches,
+            Kind::Unknown => {
+                !touches
+                    || before.text.ends_with([')', ']'])
+                    || before.text.ends_with(|c: char| c.is_ascii_digit())
+            }
+            Kind::Keyword => !touches,
+            Kind::Continuation => false,
+            _ => true,
+        })
+}
+
+/// Where the value of an assignment to a variable ends (5d-68); it begins at `from`, behind the `=`.
+/// A comment ends it, and so does a word of the block behind the formula.
+pub fn formula_end(tokens: &[Token], from: usize) -> usize {
+    (from..tokens.len())
+        .find(|at| {
+            matches!(tokens[*at].kind, Kind::Comment | Kind::Continuation)
+                || *at > from && begins_behind_formula(tokens, *at)
+        })
+        .unwrap_or(tokens.len())
+}
+
+/// The places of the words behind the assignment to a variable in the same line (5d-68): the `Z5.`
+/// of `M8 V1=5 Z5.`. No manual says that a control takes the two in one block, and some say that an
+/// assignment needs a block of its own (Sinumerik 840D/810D, job planning 2006, p. 32; Fanuc
+/// B-63534EN p. 437 calls the block with the `=` a macro statement), so no command changes them.
+pub fn behind_assignment(tokens: &[Token]) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut variable = false;
+    let mut assigned = false;
+    let mut behind = false;
+    for (at, token) in tokens.iter().enumerate() {
+        match token.kind {
+            Kind::Whitespace | Kind::Comment => continue,
+            Kind::Continuation => (assigned, behind) = (false, false),
+            Kind::Operator if variable && token.text.trim() == "=" => assigned = true,
+            _ => {
+                behind = behind || assigned && begins_behind_formula(tokens, at);
+                if behind && matches!(token.kind, Kind::Word | Kind::Call) {
+                    out.push(at);
+                }
+            }
+        }
+        // `R[1]=5`: the number of the variable is a formula itself.
+        variable = token.kind == Kind::Variable || variable && token.kind == Kind::Expression;
+    }
+    out
+}
+
+/// What a command says of a word of [`behind_assignment`].
+pub fn behind_text(word: &str) -> String {
+    format!(
+        "{word} is left as written: it stands behind a variable that this block sets, and gEdit does not know whether the control reads both in one block."
+    )
+}
+
 /// Does the profile leave the words of such a block (`syntax.blockStartWords`)?
 pub fn leaves_words(profile: &Json) -> bool {
     matches!(profile.get("syntax").get("blockStartWords"), Json::Arr(_))

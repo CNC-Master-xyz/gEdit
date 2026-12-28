@@ -48,7 +48,7 @@ const MAX_KEEP_DECIMALS: i64 = 4;
 const QUOTE_LENGTH: usize = 60;
 
 /// The order of the refusal reasons: a block gets the first one.
-const BLOCK_REASONS: [&str; 17] = [
+const BLOCK_REASONS: [&str; 18] = [
     "unknown-code",
     "machine-position",
     "frame",
@@ -61,6 +61,7 @@ const BLOCK_REASONS: [&str; 17] = [
     "cycle-plane",
     "cycle-expression",
     "cycle-unresolved",
+    "cycle-behind-variable",
     "cycle-empty",
     "cycle-level-outside",
     "pole",
@@ -167,6 +168,10 @@ fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
             "cycle whose position depends on the machine",
             Some("cycles whose position depends on the machine"),
         ),
+        "cycle-behind-variable" => (
+            "cycle behind a variable that the block sets",
+            Some("cycles behind a variable that the block sets"),
+        ),
         "cycle-empty" => (
             "cycle with an empty position on the tool axis",
             Some("cycles with an empty position on the tool axis"),
@@ -232,6 +237,7 @@ fn short_text(reason: &str) -> &'static str {
         "cycle-plane" => "outside the XY plane",
         "cycle-expression" => "a variable position",
         "cycle-unresolved" => "a position whose reading depends on the machine",
+        "cycle-behind-variable" => "behind a variable that the block sets",
         "stored-feed" => "a stored feed number",
         "cycle-empty" => "an empty position on the tool axis",
         "cycle-level-outside" => "it starts at the level of the lines above the selection",
@@ -1141,6 +1147,17 @@ impl<'a> Block<'a> {
         self.words.iter().map(move |id| (*id, self.tok(*id)))
     }
 
+    /// The words and the calls behind the assignment to a variable (`V1=5 Z5.`, 5d-68).
+    fn behind_assignment(&self) -> HashSet<TokId> {
+        let lines = self.lines.iter().enumerate();
+        lines
+            .flat_map(|(li, line)| {
+                let places = unread::behind_assignment(&line.tokens);
+                places.into_iter().map(move |at| (li, at))
+            })
+            .collect()
+    }
+
     /// Which block of a two-block cycle this block is.
     fn cycle_block(&self) -> Option<i64> {
         let codes = self.codes();
@@ -1339,12 +1356,7 @@ fn read_block<'a>(
                         while k < count && tokens[k].kind == Kind::Whitespace {
                             k += 1;
                         }
-                        let mut end = k;
-                        while end < count
-                            && !matches!(tokens[end].kind, Kind::Comment | Kind::Continuation)
-                        {
-                            end += 1;
-                        }
+                        let end = unread::formula_end(tokens, k);
                         let values: Vec<usize> = (k..end)
                             .filter(|at| tokens[*at].kind != Kind::Whitespace)
                             .collect();
@@ -2955,6 +2967,17 @@ impl<'a> Run<'a> {
                 return Ok(());
             }
         }
+        if group.is_some() {
+            // A cycle call behind a variable that the block sets is not moved, like a word there.
+            let behind = block.behind_assignment();
+            let call = block.calls.iter().find(|(_, id)| behind.contains(id));
+            if let Some((_, id)) = call {
+                let text = unread::behind_text(&quote(&block.tok(*id).text));
+                let text = text.trim_end_matches('.').to_string();
+                block.refusal = Some(("cycle-behind-variable", text));
+                return Ok(());
+            }
+        }
         let mut refusal = if block.word_cycle {
             None
         } else {
@@ -3048,6 +3071,7 @@ impl<'a> Run<'a> {
         let additive = setup.params.additive;
         let writes_level = self.writes_level(block);
         let word_ids: Vec<TokId> = block.words.clone();
+        let behind = block.behind_assignment();
         let writes_fpol = block.addresses().contains(FK_POLE);
         for id in word_ids {
             let token = block.tok(id);
@@ -3066,6 +3090,19 @@ impl<'a> Run<'a> {
                             &written,
                         ));
                     }
+                }
+                continue;
+            }
+            if behind.contains(&id) {
+                let geometry = self.geometry_of(token, &address, &plain);
+                if has(&setup.words, &address)
+                    || cycle_words.contains(&id)
+                    || geometry.is_some_and(|geo| has(&setup.chosen, &geo.1))
+                {
+                    let written = quote(&token.text);
+                    let text = unread::behind_text(&written);
+                    let text = text.trim_end_matches('.').to_string();
+                    outcomes.push(Out::skip(id.0, "word-unread", text, &written));
                 }
                 continue;
             }

@@ -150,6 +150,18 @@ describe('variables and calculations of the control', () => {
     expect(notes(read(view, '#[100+1]=5'))).toEqual(['#[100+1]=5: variable']);
   });
 
+  // 5d-68: the value ends where the formula ends, as the crate reads it (`unread.rs`, `formula_end`).
+  it.each([
+    ['fanuc-gcode', 'calculator', '#101=5 G1 Z5.', ['#101=5', 'Z=5 mm'], []],
+    ['fanuc-gcode', 'calculator', '#102=#101+2 G1 Z5.', ['Z=5 mm'], ['#102=#101+2: variable']],
+    ['haas', 'setting-162-off', '#101=5 G1 Z5.', ['#101=5', 'Z=5 mm'], []],
+    ['sinumerik', null, 'R1=R2 * 3 Z5', ['Z=5 mm'], ['R1=R2 * 3: variable']],
+  ] as const)('%s %s: %s keeps the word behind the variable', (profile, preset, line, numbers, said) => {
+    const got = read(preset === null ? viewOf(profile) : onMachine(profile, preset), line);
+    expect(values(got)).toEqual(numbers);
+    expect(notes(got)).toEqual(said);
+  });
+
   it('never takes the number of a variable for arithmetic', () => {
     const got = read(viewOf('sinumerik'), 'G1 X=R1+2', '1+2');
     expect(got.kind).not.toBe('arithmetic');

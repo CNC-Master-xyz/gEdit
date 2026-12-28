@@ -2551,10 +2551,7 @@ fn q_role<'a>(block: &Block<'_, 'a>, i: usize) -> (Option<WordRole<'a>>, usize) 
     while k < count && tokens[k].kind == Kind::Whitespace {
         k += 1;
     }
-    let mut end = k;
-    while end < count && !matches!(tokens[end].kind, Kind::Comment | Kind::Continuation) {
-        end += 1;
-    }
+    let end = unread::formula_end(tokens, k);
     let values: Vec<usize> = (k..end)
         .filter(|at| tokens[*at].kind != Kind::Whitespace)
         .collect();
@@ -5183,7 +5180,17 @@ pub fn refusals_in<'a>(
     } else if let Some(head) = unknown_head(block) {
         add("unknown-code", &head);
     }
+    let behind = unread::behind_assignment(block.tokens);
     for role in &affected {
+        // An argument of a call has no place of its own.
+        let at = match role.place {
+            Some(place) => behind.iter().find(|at| **at == place),
+            None => (behind.iter()).find(|at| block.tokens[**at].kind == Kind::Call),
+        };
+        if let Some(at) = at {
+            add("word-unknown", lex::py_strip(&block.tokens[*at].text));
+            continue;
+        }
         if SWAPPED_ROLES.contains(&role.role) {
             continue;
         }

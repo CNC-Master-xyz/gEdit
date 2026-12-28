@@ -1468,7 +1468,9 @@ word whose reading **depends on the machine**; and a **value of a cycle** of a c
 (the depths, allowances and taper of a Fanuc lathe cycle, which are not positions). A count
 still changes when its address is chosen without an axis or an arc centre (`K` of `G83`). A word
 that gEdit cannot tell from the name in front of it (the `Z5` of Okuma `X=DIA1Z5`, written
-without a blank) is left too, as a warning (`word-unread`). A Sinumerik `Z=AC(3.25)` is an absolute
+without a blank) is left too, as a warning (`word-unread`), and so
+is a word behind a variable that the same block sets (`#1=5 G1 Z5.`, `V1=5 Z5.`, `R1=5 G1 Z5`): no
+manual says that the control reads both in one block. A Sinumerik `Z=AC(3.25)` is an absolute
 position and is moved; `Z=IC(2)` is an incremental distance and is left.
 
 A word that is no position of the chosen axis is never changed, whatever its letter. With the
@@ -1860,7 +1862,7 @@ Translate leaves the block as it is.
 | Translate | `axis-unwritten` | The shift moves an axis the program has not written before this block, so where a cut starts is not known. |
 | Rotate and mirror | `position-unknown` | gEdit does not know where the tool stands at the start of this block (an axis not written yet, a machine position, a calculation, a subprogram call, a probe move, a repeat count of 0, a jump, a tilted plane) and the transform needs that point. A cut that starts from an axis the program has not written yet is the same case. |
 | All three | `unknown-code` | A code the database for this control does not know; it may change how the positions after it are read. |
-| All three | `word-unknown` | A word gEdit cannot place: it may be a position, an angle or a direction, and it would be left as written. Rotate and mirror also give it for the **tool direction** `I`, `J`, `K` under Fanuc `G43.5`, `G41.6` or `G42.6` (until `G49` or `G40`), in the block that writes the code and in the blocks it governs, when the component lies along an axis the operation moves and is not 0: the path would turn and the direction would not. Translate leaves the direction as written, as a shift does not change it. It also stands for a position that is written without a blank behind the name of a variable (Okuma `X=DIA1Z5`), where gEdit cannot tell where the name ends: put a blank between the two. |
+| All three | `word-unknown` | A word gEdit cannot place: it may be a position, an angle or a direction, and it would be left as written. Rotate and mirror also give it for the **tool direction** `I`, `J`, `K` under Fanuc `G43.5`, `G41.6` or `G42.6` (until `G49` or `G40`), in the block that writes the code and in the blocks it governs, when the component lies along an axis the operation moves and is not 0: the path would turn and the direction would not. Translate leaves the direction as written, as a shift does not change it. It also stands for a position that is written without a blank behind the name of a variable (Okuma `X=DIA1Z5`), where gEdit cannot tell where the name ends: put a blank between the two. And for a word behind a variable that the same block sets (`#1=5 G1 Z5.`, Okuma `V1=5 Z5.`, Sinumerik `R1=5 G1 Z5`), because no manual says that the control reads both in one block: write the assignment in a block of its own. |
 
 **Selections**
 

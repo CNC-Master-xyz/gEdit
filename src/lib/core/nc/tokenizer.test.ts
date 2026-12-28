@@ -155,6 +155,23 @@ describe.each([
   });
 });
 
+// The crate finds the end of the value on these tokens (`unread.rs`, `formula_end`; 5d-68).
+describe('a word behind a variable that the same block sets (5d-68)', () => {
+  const kinds = (line: string, cp: CompiledProfile): string[] =>
+    tokenizeLine(line, cp).tokens.filter((t) => t.kind !== 'whitespace').map((t) => `${t.kind} ${t.text}`);
+
+  it.each(['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'mazak-t', 'brother'])('%s reads it as a word of its own', (id) => {
+    const cp = compileProfile(BUILTIN_PROFILE_JSON.find((p) => (p as { id: string }).id === id) as unknown as Profile);
+    expect(kinds('#1=5 G1 Z5.', cp)).toEqual(['variable #1', 'operator =', 'word 5', 'word G1', 'word Z5.']);
+    expect(kinds('#1=[#2 + 5.] * 2 Z5.', cp).at(-1)).toBe('word Z5.');
+  });
+
+  it('and so do Okuma and Sinumerik', () => {
+    expect(kinds('M8V1=5 Z5.', okuma)).toEqual(['word M8', 'variable V1', 'operator =', 'word 5', 'word Z5.']);
+    expect(kinds('R1=5 G1 Z5', sinumerik)).toEqual(['variable R1', 'operator =', 'word 5', 'word G1', 'word Z5']);
+  });
+});
+
 describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
   const texts = (line: string, cp: CompiledProfile): string[] => tokenizeLine(line, cp).tokens.map((t) => t.text);
 

@@ -2052,3 +2052,91 @@ fn an_okuma_position_lost_behind_a_name_is_named_by_every_command() {
         answer.refused(&["2 word-unread"]);
     }
 }
+
+/// The value of a variable ends where its formula ends. No manual says that the control reads a word
+/// behind it in the same block, so a word the command would change is named or refused.
+#[test]
+fn a_word_behind_the_assignment_to_a_variable_is_named() {
+    let z = [("dz", Json::Int(1))];
+    for (dialect, line) in [
+        (OKUMA, "M8 V1=5 Z5."),
+        (OKUMA, "M8V1=5 Z5."),
+        (OKUMA, "N10 V1=5 Z5. X20 F0.3"),
+        (OKUMA, "V1=V2+5 Z5."),
+        (OKUMA, "V1=[V2 + 5] * 2 Z5."),
+        (SINUMERIK, "R1=5 G1 Z5 F300"),
+        (SINUMERIK, "R1=5 R2=6 Z5"),
+        (SINUMERIK, "R[1]=5 Z5"),
+        ("okuma-osp-mill", "M8 VC1=5 Z5."),
+        (FANUC, "#1=5 G1 Z5."),
+        (FANUC, "#1=[#2 + 5.] * 2 G1 Z5."),
+        (FANUC, "#1=ABS[#2] Z5."),
+        (HAAS, "#1=5 G1 Z5."),
+        ("mazak", "#1=5 G1 Z5."),
+        ("brother", "#1=5 G1 Z5."),
+    ] {
+        let program = ["G90", "G0 X100. Z50.", line, "G1 X20. Z10."];
+        let answer = run("translate", dialect, &z, &program, None);
+        answer.refused(&["3 word-unknown"]);
+        let moved = add(dialect, &["Z"], &program, None);
+        moved.wrote(&["G90", "G0 X100. Z55.", line, "G1 X20. Z15."]);
+        assert_eq!(moved.findings(), ["3 word-unread"], "{line}");
+    }
+    let program = [
+        "G90 G17",
+        "G0 X0 Y0 Z10",
+        "R1=5 CYCLE81(10,0,2,-5)",
+        "G0 Z20",
+    ];
+    let mill = "sinumerik-mill";
+    run("translate", mill, &z, &program, None).refused(&["3 word-unknown"]);
+    let moved = add(mill, &["Z"], &program, None);
+    assert_eq!(moved.findings(), ["3 cycle-behind-variable"]);
+    assert_eq!(moved.text().split('\n').nth(2), Some(program[2]));
+    // A shift that does not touch the word needs no message.
+    let dx = [("dx", Json::Int(1))];
+    let program = ["G90", "G0 X1. Z1.", "#1=5 G1 Z5.", "X2."];
+    let answer = run("translate", FANUC, &dx, &program, None);
+    answer.wrote(&["G90", "G0 X2. Z1.", "#1=5 G1 Z5.", "X3."]);
+    let program = ["G90 G18", "G0 X100. Z50.", "M8 V1=5 Z5.", "G1 X20. Z10."];
+    let mirrored = run("mirror", OKUMA, &[], &program, None);
+    assert!(mirrored.findings().contains(&"3 word-unknown".to_string()));
+    assert_eq!(mirrored.text(), program.join("\n"));
+    let program = [
+        "G90 G17",
+        "G0 X10 Y20",
+        "R1=5 G2 X20 Y30 CR=15",
+        "G1 X50 Y60",
+    ];
+    let mirrored = run("mirror", SINUMERIK, &[], &program, None);
+    mirrored.refused(&["3 word-unknown"]);
+}
+
+/// A formula with blanks stays the value of its variable, and so does everything in it.
+#[test]
+fn a_formula_with_blanks_is_no_word_behind_the_variable() {
+    for (dialect, line) in [
+        (OKUMA, "V1=V2 + 5"),
+        (OKUMA, "V1=DIA1 MOD 3"),
+        (SINUMERIK, "R1=R2 * 3"),
+        (SINUMERIK, "R1=(R2 + 5) DIV 3"),
+        (SINUMERIK, "R1=5 R2=6"),
+        (HAAS, "#1=#2 MOD 5"),
+        (HAAS, "#1=ABS[#2]"),
+        (KLARTEXT, "Q1 = Q2 * SIN Q3"),
+    ] {
+        let axis = if dialect == KLARTEXT {
+            "L Z+10 F100"
+        } else {
+            "G1 Z10."
+        };
+        let moved = add(dialect, &["Z"], &["G90", axis, line, axis], None);
+        assert_eq!(
+            moved.findings(),
+            Vec::<String>::new(),
+            "{line}: {}",
+            moved.payload.dump()
+        );
+        assert_eq!(moved.text().split('\n').nth(2), Some(line));
+    }
+}
