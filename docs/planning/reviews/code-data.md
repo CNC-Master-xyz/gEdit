@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-648 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 617 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+710 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 617 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -16,7 +16,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc mill | `fanuc.json` | 104 |
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 41 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
-| Heidenhain Klartext | `heidenhain.json` | 139 |
+| Heidenhain Klartext | `heidenhain.json` | 199 |
 | Okuma | `okuma.json` | 143 (120 codes and 23 address words) |
 | Sinumerik (turning and milling) | `sinumerik.json` | 208 |
 | Okuma machining centre | `okuma-mill.json` | 617 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2719** |
+| **Total** | | **2779** |
 
 The 337 templates have their own page: [templates.md](templates.md).
 
@@ -656,7 +656,7 @@ File `fanuc-lathe-b.json`, 15 entries (1 in [the section of the cycle words](#fa
 
 ## Heidenhain Klartext
 
-File `heidenhain.json`, 139 entries (49 in [the 5h-06 section](#heidenhain-klartext-added-with-roadmap-5h-06-and-5h-33-49), 15 [that had no row](#heidenhain-klartext-marked-entries-that-had-no-row-15), 4 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
+File `heidenhain.json`, 199 entries (60 in [the section of the probing cycles](#heidenhain-klartext-the-probing-cycles-60), 49 in [the 5h-06 section](#heidenhain-klartext-added-with-roadmap-5h-06-and-5h-33-49), 15 [that had no row](#heidenhain-klartext-marked-entries-that-had-no-row-15), 4 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
 
 ### Heidenhain Klartext: Program, stock and radius compensation (5)
 
@@ -760,6 +760,17 @@ File `heidenhain.json`, 139 entries (49 in [the 5h-06 section](#heidenhain-klart
 | [ ] | `CYCL DEF 32` | Tolerance | 892905-18 p.370-373 | **Corrected:** `T` is in the unit of the program; it acts at once; what 0 means on a TNC 640. |
 | [ ] | `CYCL CALL PAT` | Cycle call at a pattern | 892905-18 p.81-82 | The `F` of the block is the feed between the points. |
 | [ ] | `FUNCTION TCPM` | Tool centre point control | 892903-18 p.449-451 | That an `F` with a value is the highest feed of the compensating moves: Scale Feed leaves it now, as it leaves the one of `M128`. |
+
+### Heidenhain Klartext: the probing cycles (60)
+
+Added on 2026-12-28 with roadmap 5h-34. gEdit reads none of the positions, datums and rotations of these cycles: the entry carries the mark `effectUnread`, so the commands treat the block as one with a code they do not know, as they did before. The DIN/ISO entries carry the same mark (5h-37), and both sides leave out only 441.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `TCH PROBE 400` to `485`, `600`, `601`, `1410`, `1411`, `1420` | The probing cycles of DIN/ISO | as the [DIN/ISO rows](#heidenhain-diniso-added-with-d74); 441: 892905-18 p.789-790, 340590-11 p.231 | 50 entries with the words of the `G` cycles of the same number, where `G53`/`G54`, `G28`, `G73` and `G72` read as the cycles 7, 8, 10, and 11 and 26. That 441 moves nothing and sets no datum: it is the only one the commands pass. |
+| [ ] | `TCH PROBE 0`, `1`, `3`, `4` | Reference plane, straight and polar; measure; measure in 3-D | 892905-18 p.736-737, p.779-783 | The text says what the numbered sub-blocks hold. That 3 and 4 write four Q parameters, with -1 in the fourth when no point was found, and that the program goes on. |
+| [ ] | `TCH PROBE 2`, `9` | Calibrate the radius and the length of the touch probe | 670388-12 p.461-462 | iTNC 530 only. |
+| [ ] | `TCH PROBE 30` to `33` | Calibrate the tool touch probe; measure length, radius, both | 892905-18 p.872-873, p.878-891 | The old forms of 480 to 483, with the state in a Q parameter of your choice instead of `Q199`. |
 
 ## Okuma
 
@@ -1008,7 +1019,7 @@ real program.
 | [ ] | `G271` to `G276`, `G285` to `G287`, `G291`, `G292`, words added 2026-12-28 (5h-31) | 11 (of the above) | 892905-18 p.294-304, p.315-324, p.374-388, p.406-421 | The words, the same as in the Klartext cycles with these numbers. That `G271` and `G285` act at their definition (p.315, 406): the table on p.897 marks `G271` as called. |
 | [ ] | Turning cycles `G810` to `G872`, `G880`, `G883`, changed 2026-12-28 (5h-06) | 28 (of the above) | TNC 640 cycles 892905-18 p.440-571, table p.898 | Every word with its text. That they wait for `G79` or `M99`. That `Q472` of `G830` to `G832` is the pitch, so Scale Feed leaves it. No word is marked as required. |
 | [ ] | `G800`, `G801`, `G892`, `G1000` to `G1033`, `G239`, changed 2026-12-28 (5h-06) | 12 (of the above) | 892905-18 p.446-455, p.464-466, p.585-603, p.424-425, tables p.897-901 | The words, and that each runs where it is written, without a call. Not marked so: `G892`, of which only the table on p.898 says it. **Open question:** `G238`: p.423 says that it needs a call, p.897 that it does not. |
-| [ ] | Probing, rotation: `G400` to `G405`, `G1410`, `G1411`, `G1420`, changed 2026-12-28 (5h-31) | 9 (of the above) | 892905-18 p.615-667 | The words, and what turns: the coordinate system or the table. That the 4xx cycles want `G53`, `G54`, `G28`, `G72` and `G73` off, and the 14xx only `G28` and `G72`; that the 4xx do not work in a tilted plane (p.645). `G403` with `Q312` at 4 to 6 changes the active line of the preset table (p.661-662). The example on p.643 is headed 1410 and belongs to 1411. |
+| [ ] | Probing, rotation: `G400` to `G405`, `G1410`, `G1411`, `G1420`, changed 2026-12-28 (5h-31, 5h-37) | 9 (of the above) | 892905-18 p.615-667 | The words, and what turns: the coordinate system or the table. That the 4xx cycles want `G53`, `G54`, `G28`, `G72` and `G73` off, and the 14xx only `G28` and `G72`; that the 4xx do not work in a tilted plane (p.645). `G403` with `Q312` at 4 to 6 changes the active line of the preset table (p.661-662). The example on p.643 is headed 1410 and belongs to 1411. |
 | [ ] | Probing, datum: `G408` to `G419`, changed 2026-12-28 (5h-31) | 12 (of the above) | 892905-18 p.671-724; 340590-11 p.112-119 | `Q303` and `Q305`: which table takes the datum, and when it becomes active. **Open questions:** `Q305` = 0 with `Q303` = 0: the example on p.725 sets the datum at once and says that `Q303` has no function, and the manual of the TNC 620 says so for every value of `Q303` (1096886-12 p.332), but p.672 names 0 only together with `Q303` = 1, and p.676 says that nothing becomes active by itself with `Q303` = 0; the text warns that it is set. p.672 lets a rotation (`G73`) stay on, the page of each cycle forbids it, so the text does not name it; `Q322` = 0 "turns" the hole to the Y axis (p.684, 689), which reads like a copy from 405, so it is left out; `Q305` goes to 9999 here and to 99999 in the rotation cycles; the examples on p.694 and p.699 carry each other's names. |
 | [ ] | Probing, measuring: `G420` to `G427`, `G430`, `G431`, changed 2026-12-28 (5h-31) | 10 (of the above) | 892905-18 p.725-783 | That none sets a datum, and that a tool in `Q330` is corrected inside the tolerance too (not by `G430`). **Open question:** p.730 wants every shift and rotation off, p.735 says that the results count in the shifted or rotated system. The page of `G425` says of `Q320` that it counts only for a datum in the probe axis, though the cycle sets none: left out. |
 | [ ] | Probe and tool: `G440`, `G441`, `G444`, `G460` to `G463`, `G480` to `G485`, changed 2026-12-28 (5h-31) | 13 (of the above) | 892905-18 p.784-805, p.872-894; `G440`: iTNC 530 cycles 606420-01 p.453-455; `G485`: 340590-11 p.312-317 | Where the probe or the tool stands before, and what is written into the tables. **Open questions:** `Q407` of `G462` ends at 9.9999 (p.795-797), of `G463` at 99.9999, where it is called a radius and described as a diameter: the text says radius, and `G462` has no upper limit; `Q199`: p.881 says that a program can read it only when breakage does not stop the control, 340590-11 p.299 that the control then does not evaluate it, so the text says only that the program has to stop by itself; `Q455` of `G460` has the range 1 to 30 and describes 0; its page has the same remark on `Q320` as `G425`. The table on p.900-901 names neither 440 nor 485. |

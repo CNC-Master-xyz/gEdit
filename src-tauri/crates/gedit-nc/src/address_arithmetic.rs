@@ -48,6 +48,10 @@ const MAX_KEEP_DECIMALS: i64 = 4;
 /// How long a block or a word may be in a finding before it is cut.
 const QUOTE_LENGTH: usize = 60;
 
+/// What the summary counts apart from `unknown-code`: a code the database describes, but not what
+/// it does to the positions (`effectUnread`). The finding keeps the reason `unknown-code`.
+const EFFECT_NOT_READ: &str = "effect-not-read";
+
 /// The order of the refusal reasons: a block gets the first one.
 const BLOCK_REASONS: [&str; 17] = [
     "unknown-code",
@@ -135,6 +139,10 @@ fn fk_point_axis(address: &str) -> Option<&'static str> {
 fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
     match reason {
         "unknown-code" => ("under a code the database does not know", None),
+        EFFECT_NOT_READ => (
+            "with positions gEdit does not read",
+            Some("with positions gEdit does not read"),
+        ),
         "machine-position" => ("machine position", Some("machine positions")),
         "frame" => ("inside a frame", None),
         "rotary-without-tcp" => (
@@ -1795,6 +1803,12 @@ impl<'a> Run<'a> {
             &|code| interp.entry(code),
             &self.setup.letters,
         );
+        if block.unknown.is_none() {
+            let mut lines = block.lines.iter();
+            block.unknown = lines.find_map(|line| {
+                (0..line.tokens.len()).find_map(|i| interp.unread_code(&line.tokens, i))
+            });
+        }
         if self.setup.leaves_words {
             // 5d-31: letters gEdit does not know, in front of words it does not read for them.
             let head = block
@@ -3402,13 +3416,12 @@ impl<'a> Run<'a> {
         let setup = &self.setup;
         let interp = &self.interp;
         if let Some(unknown) = &block.unknown {
-            return Some((
-                "unknown-code",
-                format!(
-                    "{} is not in the code database, and a code nobody described may be a machine position or a frame",
-                    unknown
-                ),
-            ));
+            let text = if interp.is_unread(unknown) {
+                format!("gEdit does not read the positions of {unknown}; it may set the datum or turn the coordinate system")
+            } else {
+                format!("{unknown} is not in the code database, and a code nobody described may be a machine position or a frame")
+            };
+            return Some(("unknown-code", text));
         }
         if let Some(system) = interp.unknown_system() {
             return Some((
@@ -6292,7 +6305,15 @@ fn summary(run: &Run, findings: &Findings) -> String {
     let mut word_counts: HashMap<&str, i64> = HashMap::new();
     for block in &blocks {
         match &block.refusal {
-            Some((reason, _)) => *block_counts.entry(reason).or_insert(0) += 1,
+            Some((reason, _)) => {
+                let code = block.unknown.as_deref();
+                let unread = code.is_some_and(|code| run.interp.is_unread(code));
+                let key = match *reason {
+                    "unknown-code" if unread => EFFECT_NOT_READ,
+                    reason => reason,
+                };
+                *block_counts.entry(key).or_insert(0) += 1
+            }
             None => {
                 for (_, reason, _) in &block.word_findings {
                     *word_counts.entry(reason).or_insert(0) += 1;
@@ -6323,7 +6344,7 @@ fn summary(run: &Run, findings: &Findings) -> String {
                 }
             ));
         };
-        for reason in BLOCK_REASONS.iter().chain(std::iter::once(&"selection")) {
+        for reason in BLOCK_REASONS.iter().chain(&[EFFECT_NOT_READ, "selection"]) {
             if let Some(count) = block_counts.get(reason).filter(|count| **count != 0) {
                 name(*count, reason);
             }
@@ -6440,7 +6461,7 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
             .unknown_to(&run.unknown_above, selected, &changed);
         if let (Some(first), Some((code, line))) = (changed.first(), code) {
             // NC-5: such a code may change how the blocks behind it are read.
-            let message = geom::unknown_code_note(&code, line);
+            let message = geom::unknown_code_note(&code, line, &run.interp);
             rows.push((*first, 0, "warning", message, "unknown-code-note"));
             told = Some(code);
         }
@@ -6452,17 +6473,13 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
     for (code, line, count) in unknown.filter(|seen| told.as_ref() != Some(&seen.0)) {
         // NC-5: a code nobody described, in a block with nothing to change, may still change
         // how the blocks after it are read.
-        rows.push((
-            *line,
-            0,
-            "warning",
-            format!(
-                "{}: a code the database does not know, in {} this run had nothing to change in; if it changes how the blocks after it are read (a polar or another coordinate mode), this run cannot see that. Check those blocks by hand.",
-                code,
-                count_text(*count, "block", None)
-            ),
-            "unknown-code-note",
-        ));
+        let blocks = count_text(*count, "block", None);
+        let message = if run.interp.is_unread(code) {
+            format!("{code}: gEdit does not read the positions of this code, in {blocks} this run had nothing to change in; if it sets the datum or turns the coordinate system, the positions after it count from there, and this run cannot see that. Check those blocks by hand.")
+        } else {
+            format!("{code}: a code the database does not know, in {blocks} this run had nothing to change in; if it changes how the blocks after it are read (a polar or another coordinate mode), this run cannot see that. Check those blocks by hand.")
+        };
+        rows.push((*line, 0, "warning", message, "unknown-code-note"));
     }
     rows.sort_by_key(|row| (row.0, row.1));
     for (number, _, severity, message, reason) in rows {

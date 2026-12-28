@@ -344,10 +344,11 @@ fn address_arithmetic_leaves_the_call_of_a_cycle_without_data() {
     );
 }
 
-/// The Klartext probing cycles have no entry (5h-34): they run where they are written, hold absolute
-/// positions, and some set the datum or turn the coordinate system. So the commands that move
-/// positions refuse the block, and a selection behind it gets the warning about an unknown code. An
-/// entry that makes one of these answers quieter is no help.
+/// The Klartext probing cycles run where they are written, hold absolute positions, and some set the
+/// datum or turn the coordinate system. Their entries say that gEdit does not read that
+/// (`effectUnread`, 5h-34), so the commands that move positions refuse the block, and a selection
+/// behind it gets the warning about an unknown code. An entry that makes one of these answers
+/// quieter is no help.
 #[test]
 fn a_probing_cycle_never_passes_a_command_that_moves_positions() {
     const MOVES: [(&str, &str); 3] = [
@@ -441,4 +442,162 @@ fn the_words_of_a_din_iso_probing_cycle_let_no_command_pass() {
         let outcome = commands::run("translate", &context, &lines).expect("a command");
         assert_ne!(outcome.code, 0, "{cycle}: {}", outcome.stdout);
     }
+}
+
+/// The commands that move the positions of a program, and the one that changes its numbers.
+const MOVES: [(&str, &str); 3] = [
+    ("translate", r#"{"dx": 5, "dy": 0, "dz": 7}"#),
+    ("rotate", r#"{"angle": 90}"#),
+    ("mirror", r#"{"about": "y-axis"}"#),
+];
+const ADD: (&str, &str) = (
+    "address_arithmetic",
+    r#"{"operation": "add", "operand": 5, "addresses": ["X"]}"#,
+);
+
+/// A probing cycle on line 4: the commands that move positions leave the program and say why, and a
+/// selection of the lines 5 to 7 gets the warning about it.
+fn never_passes(id: &str, cycle: &str, program: &[&str]) {
+    for (command, params) in MOVES {
+        let got = answer(id, command, params, program);
+        assert_eq!(got.text, program.join("\n"), "{command}: {}", got.whole);
+        let said = got.on(4);
+        assert!(
+            said.contains(&"unknown-code") || said.contains(&"expression"),
+            "{command}: {}",
+            got.whole
+        );
+    }
+    for (command, params) in MOVES.into_iter().chain([ADD]) {
+        let got = answer_for(id, command, params, program, (5, 7));
+        assert!(
+            got.on(5).contains(&"unknown-code-note"),
+            "{command} behind {cycle}: {}",
+            got.whole
+        );
+    }
+}
+
+/// The same as for Klartext once the positions of DIN/ISO are read: the marks of the entries alone
+/// hold every command back (5h-37).
+#[test]
+fn a_din_iso_probing_cycle_never_passes_a_command_that_moves_positions() {
+    for cycle in [
+        "N40 G55 P01 10 P02 X- X+0 Y+0 Z-5 *",
+        "N40 G400 Q263=+10 Q264=+3 *",
+        "N40 G404 Q307=+0 *",
+        "N40 G410 Q321=+50 Q322=+50 *",
+        "N40 G421 Q273=+50 Q274=+50 *",
+        "N40 G451 Q406=1 *",
+        "N40 G483 Q340=1 *",
+        "N40 G600 Q616=500 *",
+        "N40 G1410 Q1100=+0 *",
+    ] {
+        never_passes(
+            DIN_ISO,
+            cycle,
+            &[
+                "%T G71 *",
+                "N10 T5 G17 S3000 *",
+                "N30 G00 G40 G90 X+0 Y+0 Z+100 M3 *",
+                cycle,
+                "N50 G01 X+20 Y+10 Z+100 F300 *",
+                "N60 X+30 Y+20 *",
+                "N70 X+40 Y+30 *",
+                "N100 Z+100 M30 *",
+                "N99999999 %T G71 *",
+            ],
+        );
+    }
+}
+
+/// The old cycles over several blocks, a cycle whose words stand on lines of their own, and a number
+/// the database does not have: each refused, and warned about in front of a selection.
+#[test]
+fn a_probing_cycle_over_several_blocks_and_one_without_an_entry_are_held_back_too() {
+    for cycle in [
+        "TCH PROBE 0.0 REF. PLANE Q5 X-\nTCH PROBE 0.1 X+5 Y+0 Z-5",
+        "TCH PROBE 1.0 DATUM PLANE POLAR\nTCH PROBE 1.1 X ANGLE: +30\nTCH PROBE 1.2 X+5 Y+0 Z-5",
+        "TCH PROBE 410 DATUM ~\nQ321=+50 ;CENTER ~\nQ322=+50 ;CENTER",
+        "TCH PROBE 499 OWN CYCLE Q263=+10",
+    ] {
+        let mut program = vec![
+            "BEGIN PGM T MM",
+            "TOOL CALL 5 Z S3000",
+            "L X+0 Y+0 Z+100 R0 FMAX M3",
+        ];
+        program.extend(cycle.lines());
+        let behind = program.len() + 1;
+        program.extend([
+            "L X+20 Y+10 Z+100 R0 F300",
+            "L X+30 Y+20 F300",
+            "END PGM T MM",
+        ]);
+        for (command, params) in MOVES {
+            let got = answer(KLARTEXT, command, params, &program);
+            assert_eq!(got.text, program.join("\n"), "{command}: {}", got.whole);
+        }
+        for (command, params) in MOVES.into_iter().chain([ADD]) {
+            let range = (behind, behind + 1);
+            let got = answer_for(KLARTEXT, command, params, &program, range);
+            assert!(
+                got.on(behind as i64).contains(&"unknown-code-note"),
+                "{command} behind {cycle}: {}",
+                got.whole
+            );
+        }
+    }
+}
+
+/// The message does not say that gEdit does not know a code it has help for.
+#[test]
+fn the_message_about_a_probing_cycle_says_what_gedit_does_not_read() {
+    let program = |cycle| {
+        [
+            "BEGIN PGM T MM",
+            "L X+0 Y+0 Z+100 R0 FMAX M3",
+            cycle,
+            "L X+20 Y+10 F300",
+            "END PGM T MM",
+        ]
+    };
+    let (known, own) = (program("TCH PROBE 410 DATUM"), program("TCH PROBE 499 OWN"));
+    let (translate, params) = MOVES[0];
+    let refused = answer(KLARTEXT, translate, params, &known).on(3).join(" ");
+    assert!(
+        refused.contains("does not read the positions of TCH PROBE 410"),
+        "{refused}"
+    );
+    let behind = |program: &[&str]| {
+        answer_for(KLARTEXT, translate, params, program, (4, 4))
+            .on(4)
+            .join(" ")
+    };
+    assert!(
+        behind(&known).contains("gEdit does not read its positions"),
+        "{}",
+        behind(&known)
+    );
+    assert!(
+        behind(&own).contains("a code gEdit does not know"),
+        "{}",
+        behind(&own)
+    );
+    let (_, add) = ADD;
+    let whole = answer(KLARTEXT, ADD.0, add, &known).whole;
+    assert!(
+        whole.contains("1 with positions gEdit does not read"),
+        "{whole}"
+    );
+    // It has run where it stands: nothing of it is in force behind it.
+    let feed = answer_for(KLARTEXT, "scale_feed", r#"{"percent": 50}"#, &known, (4, 4));
+    assert!(!feed.whole.contains("in force here"), "{}", feed.whole);
+    // Cycle 441 only sets how the probe moves, so it holds nothing back.
+    let quiet = answer(
+        KLARTEXT,
+        translate,
+        params,
+        &program("TCH PROBE 441 FAST PROBING Q396=2000"),
+    );
+    assert!(quiet.text.contains("L X+25 Y+10 F300"), "{}", quiet.whole);
 }

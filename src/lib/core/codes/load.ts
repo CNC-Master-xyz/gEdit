@@ -644,6 +644,7 @@ function readEntry(
   if (ownSpindle !== undefined) entry.ownSpindle = ownSpindle;
   if (flag(raw.actsAtDefinition, `${path}.actsAtDefinition`, report)) entry.actsAtDefinition = true;
   if (flag(raw.builderDatum, `${path}.builderDatum`, report)) entry.builderDatum = true;
+  if (flag(raw.effectUnread, `${path}.effectUnread`, report)) entry.effectUnread = true;
   if (raw.actsAs !== undefined) {
     const codes = Array.isArray(raw.actsAs) ? raw.actsAs : [];
     const names = codes.filter((name): name is string => typeof name === 'string' && name.trim() !== '');

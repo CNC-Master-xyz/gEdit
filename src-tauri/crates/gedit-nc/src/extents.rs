@@ -360,6 +360,12 @@ fn message_of(slot: &Slot) -> String {
             times(count, "position", "positions"),
             detail
         ),
+        "unknown-code" if slot.key.starts_with(path::EFFECT_UNREAD) => format!(
+            "{}: gEdit does not read the positions of this code, in {}; they are not resolved, \
+             because the code may turn the coordinate system or set the datum.",
+            detail,
+            times(count, "block", "blocks")
+        ),
         "unknown-code" => format!(
             "{}: a code the code database does not know, in {}; the positions of those blocks \
              are not resolved, because the code may move them outside the program's frame.",

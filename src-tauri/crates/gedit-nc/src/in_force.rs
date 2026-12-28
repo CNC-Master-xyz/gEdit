@@ -902,13 +902,14 @@ fn code_letters(entries: &CodeEntries<'_>) -> HashSet<String> {
         .collect()
 }
 
-/// The code of a line that the database does not know, where it may change how positions are read.
+/// The code of a line that the database does not know, where it may change how positions are read,
+/// or one whose positions gEdit does not read.
 fn unknown_of(
     line: &BlockLine,
     heads: &HashSet<String>,
     tracker: &FeedModeTracker<'_>,
 ) -> Option<String> {
-    line.tokens.iter().find_map(|token| {
+    let unknown = line.tokens.iter().find_map(|token| {
         let address = token.address.as_deref()?.to_uppercase();
         let value = token.value_text.as_deref().unwrap_or("");
         let code = token.kind == Kind::Word
@@ -917,7 +918,9 @@ fn unknown_of(
             && !modal::is_assignment(token)
             && tracker.entry(&format!("{address}{value}")).is_none();
         code.then(|| lex::py_strip(&token.text).to_string())
-    })
+    });
+    let interp = tracker.interpreter();
+    unknown.or_else(|| (0..line.tokens.len()).find_map(|i| interp.unread_code(&line.tokens, i)))
 }
 
 fn line_of<'a, 'l>(

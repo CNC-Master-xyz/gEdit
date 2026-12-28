@@ -1445,6 +1445,10 @@ pub struct ModalInterpreter<'a> {
     pub entries: Rc<CodeEntries<'a>>,
     /// Written code (normalized) -> the place of its entry in `codes`.
     index: HashMap<String, usize>,
+    /// The database has a code whose positions are not read (`effectUnread`).
+    has_unread: bool,
+    /// The keywords of those codes that it has with a number behind them only (Klartext `TCH PROBE`).
+    numbered: HashSet<String>,
     facts: Vec<Facts>,
     profile: &'a Json,
 
@@ -1680,11 +1684,19 @@ impl<'a> ModalInterpreter<'a> {
             orients = orients || (code.starts_with('M') && words.contains(&speed_address));
             owners.insert(*place, (code, words, before));
         }
+        let numbered = index.iter().filter_map(|(code, place)| {
+            let (name, number) = code.rsplit_once(' ')?;
+            let unread = entries[*place].effect_unread && all_digits(number);
+            (unread && !index.contains_key(name)).then(|| name.to_string())
+        });
+        let numbered = numbered.collect();
         let cycle_is = |entry: &CodeEntry, value: &str| entry.sets.text("cycle") == Some(value);
 
         let mut interp = ModalInterpreter {
             cp,
             codes,
+            has_unread: entries.iter().any(|entry| entry.effect_unread),
+            numbered,
             facts: entries.iter().map(facts_of).collect(),
             profile,
             orients,
@@ -4186,6 +4198,42 @@ impl<'a> ModalInterpreter<'a> {
         }
         let codes = self.codes;
         self.entry_at(code).map(|place| &codes[place])
+    }
+
+    /// The code at `tokens[i]` that the commands have to take for unknown although the lexer or
+    /// the database knows it: one with an entry that says gEdit does not read its positions
+    /// (`effectUnread`, Klartext `TCH PROBE 410`), by the name of that entry, or a number the
+    /// database does not have behind the keyword of such a code (`TCH PROBE 499`).
+    pub fn unread_code(&self, tokens: &[Token], i: usize) -> Option<String> {
+        if !self.has_unread {
+            return None;
+        }
+        let token = &tokens[i];
+        let address = token.address.as_deref().unwrap_or("");
+        let code = match token.kind {
+            Kind::Word if address.is_empty() || is_assignment(token) => return None,
+            Kind::Word => format!("{address}{}", token.value_text.as_deref().unwrap_or("")),
+            Kind::Call => address.to_string(),
+            Kind::Keyword => keyword_code(tokens, i, &self.index),
+            _ => return None,
+        };
+        if let Some(place) = self.entry_at(&code) {
+            let named = self.codes[place].get("code").as_str().unwrap_or(&code);
+            return self.entries[place].effect_unread.then(|| named.to_string());
+        }
+        let numbered =
+            token.kind == Kind::Keyword && self.numbered.contains(&lex::normalize_code(&code));
+        numbered.then(|| match keyword_parts(tokens, i).1 {
+            Some(number) => format!("{code} {number}"),
+            None => code,
+        })
+    }
+
+    /// Whether the database describes `code`, a name of [`crate::path::Step::unknown_codes`]: the
+    /// code has an entry, and only its positions are not read.
+    pub fn is_unread(&self, code: &str) -> bool {
+        self.entry_at(code)
+            .is_some_and(|place| self.entries[place].effect_unread)
     }
 
     /// The code entry for a written code, following aliases, or `None`.

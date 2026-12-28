@@ -1300,10 +1300,12 @@ impl<'a, 'p> Walk<'a, 'p> {
             );
         }
         if kind == "frame" || kind == "unknown-code" {
-            return skip(
-                "position-unknown",
-                "a move in a frame or under a code gEdit does not know",
-            );
+            let code = step.unknown_codes.first().filter(|_| kind != "frame");
+            let why = match code.filter(|code| self.tracker.interp.is_unread(code)) {
+                Some(code) => format!("{code} has positions gEdit does not read"),
+                None => "a move in a frame or under a code gEdit does not know".to_string(),
+            };
+            return skip("position-unknown", why);
         }
         if kind != "move" {
             // `G37 Z-50.`, `G45 X300. D5`: the block moves, to a place gEdit does not compute.
@@ -3090,6 +3092,12 @@ fn unknown_text(unknowns: &[&path::Unknown], axis: &str, fallback: &str) -> Stri
                 unknown.detail.split(" (line").next().unwrap_or("")
             ),
             "frame" => format!("a frame is in force for {}", axis),
+            "unknown-code" if unknown.key.starts_with(path::EFFECT_UNREAD) => {
+                format!(
+                    "{} moves {}, and gEdit does not read how",
+                    unknown.detail, axis
+                )
+            }
             "unknown-code" => format!("a code gEdit does not know moves {}", axis),
             "multi-pass" | "cycle" => format!("a cycle left {} where the control puts it", axis),
             "cycle-position" => format!("{} is a position of the cycle it calls", axis),

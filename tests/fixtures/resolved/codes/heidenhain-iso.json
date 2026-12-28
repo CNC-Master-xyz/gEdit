@@ -1169,7 +1169,8 @@
           "required": true
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "code": "G56",
@@ -6909,7 +6910,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -6971,7 +6973,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -7059,7 +7062,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -7154,7 +7158,8 @@
           "unit": "angle"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -7178,7 +7183,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -7241,7 +7247,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -7332,7 +7339,8 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -7416,7 +7424,8 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -7509,7 +7518,8 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -7602,7 +7612,8 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -7718,7 +7729,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -7834,7 +7846,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -7942,7 +7955,8 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -8049,7 +8063,8 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -8151,7 +8166,8 @@
           "min": 0
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -8200,7 +8216,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -8295,7 +8312,8 @@
           "label": "Value the probed point gets in the probe axis, normally 0, as an absolute position"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -8358,7 +8376,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -8425,7 +8444,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -8552,7 +8572,8 @@
           "unit": "angle"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -8679,7 +8700,8 @@
           "unit": "angle"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -8779,7 +8801,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -8879,7 +8902,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -8965,7 +8989,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9048,7 +9073,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9137,7 +9163,8 @@
           "unit": "angle"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9231,7 +9258,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9293,7 +9321,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9326,7 +9355,8 @@
           "label": "Clearance height in the probe axis, as an absolute position"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9429,7 +9459,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9457,7 +9488,8 @@
           "label": "Name of the saved place instead of Q409, as text of up to 16 characters; to restore or delete it may hold the wildcards ?, $, # and *. Where several places fit, 1 restores the average of them and 3 deletes them all"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9608,7 +9640,8 @@
           "unit": "angle"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9745,7 +9778,8 @@
           "unit": "angle"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9805,7 +9839,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9865,7 +9900,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9879,7 +9915,8 @@
           "label": "Height the length refers to, for example the top of the ring, as an absolute position"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9913,7 +9950,8 @@
           "unit": "angle"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9955,7 +9993,8 @@
           "unit": "angle"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9969,7 +10008,8 @@
           "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -9997,7 +10037,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -10025,7 +10066,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -10053,7 +10095,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -10070,7 +10113,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -10091,7 +10135,8 @@
           "label": "Clearance height in the spindle axis, as an absolute position; the control raises a value that is too low"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -10125,7 +10170,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -10160,7 +10206,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -13412,7 +13459,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -13530,7 +13578,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "actsAtDefinition": true,
@@ -13627,7 +13676,8 @@
           "unit": "count"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "effectUnread": true
     },
     {
       "code": "M0",

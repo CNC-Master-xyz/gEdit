@@ -32,13 +32,13 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
 | Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
-| Heidenhain Klartext | 210 | 56 | 95 (83) | 10 | 47 |
+| Heidenhain Klartext | 270 | 116 | 155 (133) | 10 | 47 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (167) | 0 | 7 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 233 | 55 | 34 (29) | 8 | 29 |
 | Okuma OSP machining centre | 617 | 617 | 39 (26) | 0 | 37 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (40) | 11, and 1 program start for milling | 37, and 1 |
-| **Together** | | **2255** | | **50** | **355** |
+| **Together** | | **2315** | | **50** | **355** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -247,7 +247,7 @@ cycle 256, `Q376` of cycle 257, and cycle 233 itself on an iTNC 530, where cycle
 | Program parts | `LBL`, `CALL LBL`, `REP` | yes | subprogram, call, repeat (new) |
 | Turning by interpolation | 291, 292 | both (292 new) | none |
 | Turning, gear cutting | 8xx, 285–287 | 28 turning cycles and 285–287 (new) | none |
-| Probing | `TCH PROBE` 0 to 9, 30 to 33, 4xx and newer | none (the DIN/ISO file has the words) | none |
+| Probing | `TCH PROBE` 0 to 4, 9, 30 to 33, 400 to 485, 600, 601, 1410, 1411, 1420 | 60 (new); 0 to 33 without a form | none |
 
 Gaps, and why the entry is enough or missing. **No entry, because gEdit would become less careful:**
 cycles 270 and 239 act where they stand and hold no position, so with an entry Translate, Rotate and
@@ -256,11 +256,12 @@ axes; cycles 800, 801 and 892 set the turning up, and 800 turns the coordinate s
 runs a program of the machine builder, and Check Program would ask for a spindle it may not need.
 Unknown to gEdit, they are refused or reported, which is right.
 
-The **probing cycles** stay without an entry for the same reason, not for want of a manual: they run
+The **probing cycles** have an entry since 2026-12-28 (roadmap 5h-34), with a mark of its own: they run
 where they are written, hold absolute positions, and some of them set the datum or turn the
-coordinate system. Tried on 2026-12-28 with their words and every fitting mark: a selection behind
-the block then loses the warning that something unknown stands above it, because no mark says that
-the datum or the rotation comes from a measurement. What the crate would need stands in roadmap 5h-34.
+coordinate system, and gEdit reads none of that. So the commands go on treating the block as one with a
+code they do not know (they refuse it, or warn behind it), and the hover and Edit Cycle explain its words.
+Only cycle 441 is without the mark: it sets how the probe moves, and no axis moves. The old cycles 0 to 33
+write their values in numbered sub-blocks, so their text says what each holds and there is no form.
 
 **An entry without a template:** the cylinder surface cycles (the builder prepares the machine, and
 the contour lies on the unrolled surface; no position of them is reviewed, so the transformations

@@ -5549,7 +5549,10 @@ pub fn plane_findings<P: PlaneParams>(
                 let mut out = Obj::new();
                 out.insert("line", Json::Int(line));
                 out.insert("severity", Json::from("warning"));
-                out.insert("message", Json::Str(geom::unknown_code_note(&code, at)));
+                out.insert(
+                    "message",
+                    Json::Str(geom::unknown_code_note(&code, at, &run.tracker.interp)),
+                );
                 out.insert("reason", Json::from("unknown-code-note"));
                 warnings.push((line, 2, Json::Obj(out)));
             }

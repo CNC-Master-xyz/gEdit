@@ -68,6 +68,10 @@ pub const MOVES_FIRST: &str = "first:";
 /// The beginning of the `key` of an unknown `cycle-position` of a block that may end somewhere
 /// else than at the position it writes (`mayStopShort`: Fanuc `G37`, `G45`).
 pub const ENDS_ELSEWHERE: &str = "ends:";
+
+/// In front of the key of an `unknown-code` event: the database describes the code, and gEdit does
+/// not read what it does to the positions (`effectUnread`).
+pub const EFFECT_UNREAD: &str = "unread:";
 /// The words that count the turns of an arc or its repeats on the controls of the Fanuc
 /// family, where the arc code does not describe them (Fanuc spiral and conical
 /// interpolation: `L` revolutions, `Q` change of the radius per revolution).
@@ -2330,6 +2334,7 @@ impl<'a> PathTracker<'a> {
                         out.entries
                             .push((entry, canonical(entry, &code), token.kind));
                         out.ids.push(i);
+                        out.words.extend(interp.unread_code(tokens, i));
                         // 5h-30: Okuma `G151` stands for `M110`, `G138` and `G149`.
                         for name in self.entries.of(entry).acts_as {
                             let name = name.as_str().unwrap_or("");
@@ -2355,6 +2360,7 @@ impl<'a> PathTracker<'a> {
                         out.entries
                             .push((entry, canonical(entry, address), token.kind));
                         out.ids.push(i);
+                        out.words.extend(interp.unread_code(tokens, i));
                     }
                 }
                 Kind::Keyword => {
@@ -2391,6 +2397,7 @@ impl<'a> PathTracker<'a> {
                             .push((entry, canonical(entry, name), token.kind));
                         out.ids.push(i);
                     }
+                    out.words.extend(interp.unread_code(tokens, i));
                 }
                 _ => {}
             }
@@ -2665,7 +2672,11 @@ impl<'a> PathTracker<'a> {
             step.kind = "unknown-code";
             let axes: Vec<&String> = moves.iter().map(|(axis, _)| axis).collect();
             let word = &written.words[0];
-            self.miss(step, &axes, "unknown-code", word, word, None);
+            let key = match self.interp.is_unread(word) {
+                true => format!("{EFFECT_UNREAD}{word}"),
+                false => word.clone(),
+            };
+            self.miss(step, &axes, "unknown-code", word, &key, None);
             for (axis, place) in &moves {
                 let read = self.unknown_read(axis, *place, tokens, &distance, "unknown-code");
                 step.reads.push(read);

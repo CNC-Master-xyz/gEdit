@@ -783,6 +783,22 @@ export interface CodeEntry {
    */
   builderDatum?: boolean;
   /**
+   * 5h-34, 5h-37. The code is described here, but not what it does to the coordinates: it holds
+   * positions, moves axes to a place the program does not write, sets the datum or turns the
+   * coordinate system (a Heidenhain probing cycle), and gEdit does not read that. Every command
+   * that moves or measures positions takes the block for one with a code it does not know:
+   * Translate, Rotate and Mirror refuse it (`unknown-code`), and a selection behind it gets the
+   * warning. The help and Edit Cycle use the entry like any other. Only `true`.
+   *
+   * Not the profile's `syntax.positionsUnread`: that one is for a whole dialect whose positions are
+   * not read yet and goes when they are; this one is for one code, and it stays then.
+   *
+   * It is a mark of the **code**. Where only a word of a code that is read otherwise is not read
+   * (an axis word beside a code that does not explain it), the word is the unknown and the code keeps
+   * its reading; that is no case for this mark.
+   */
+  effectUnread?: boolean;
+  /**
    * 5h-30. The code switches several modes at once: both modal interpreters and the path tracker
    * apply the codes named here behind it, in this order, as if they were written in the block
    * (Okuma `G151`: `M110`, `G138`, `G149`). Only codes of the same file; their own `actsAs` is not

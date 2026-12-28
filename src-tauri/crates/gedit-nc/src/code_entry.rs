@@ -153,6 +153,10 @@ pub struct CodeEntry<'c> {
     /// `frameUnread`: the frame the code opens is no rotation, mirror or scaling, but words
     /// or moves gEdit cannot read as positions of the program.
     pub frame_unread: bool,
+    /// `effectUnread`: the code holds positions, sets the datum or turns the coordinate system,
+    /// and gEdit does not read that. The commands take it for a code they do not know. A mark of one
+    /// code, not of the whole dialect as `positionsUnread` of the profile.
+    pub effect_unread: bool,
     /// `actsAs`: the codes this one stands for, which act behind it as if they were written in
     /// the block (Okuma `G151`: `M110`, `G138`, `G149`).
     pub acts_as: &'c [Json],
@@ -281,6 +285,7 @@ impl<'c> CodeEntry<'c> {
             keeps_cycle: None,
             return_level: false,
             frame_unread: false,
+            effect_unread: false,
             acts_as: &[],
             machine_value: None,
             f_not_feed: false,
@@ -328,6 +333,7 @@ impl<'c> CodeEntry<'c> {
                 "keepsCycle" => read.keeps_cycle = one_of(value, &["always", "start-block"]),
                 "returnLevel" => read.return_level = value.is_true(),
                 "frameUnread" => read.frame_unread = value.is_true(),
+                "effectUnread" => read.effect_unread = value.is_true(),
                 "actsAs" => read.acts_as = value.items(),
                 "fNotFeed" => read.f_not_feed = value.is_true(),
                 "pitchFeed" => {

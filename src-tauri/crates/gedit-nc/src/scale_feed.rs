@@ -1977,7 +1977,11 @@ fn inherited_text(tracker: &FeedModeTracker, reading: &Reading) -> Option<String
             ambiguous_kind(&tracker.ambiguous_code, tracker)
         ));
     } else if let Some(cycle) = &tracker.active_cycle {
-        parts.push(format!("the cycle {}", cycle));
+        // One that ran where it was defined (Klartext `TCH PROBE 410`) is not in force here.
+        let entry = tracker.entry(cycle);
+        if !entry.is_some_and(|entry| tracker.entries().of(entry).acts_at_definition) {
+            parts.push(format!("the cycle {}", cycle));
+        }
     }
     match parts.as_slice() {
         [] => None,

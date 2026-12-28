@@ -2916,7 +2916,7 @@ fn collect(run: &Run, findings: &mut Findings) -> Result<Counts, String> {
     }
     if let Some(first) = changed.filter(|_| !any_refused) {
         if let Some((code, line)) = run.unknown_code() {
-            let message = geom::unknown_code_note(&code, line);
+            let message = geom::unknown_code_note(&code, line, &run.tracker.interp);
             rows.push((
                 first.number,
                 severity_order("warning"),

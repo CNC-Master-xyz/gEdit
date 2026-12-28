@@ -1944,7 +1944,7 @@ Translate leaves the block as it is.
 | All three | `distance-assumed` | The program does not say whether its positions are absolute or incremental before this block, and the machine sets no power-on mode; add G90 or G91 (or the control's form) at the top. |
 | Translate | `axis-unwritten` | The shift moves an axis the program has not written before this block, so where a cut starts is not known. |
 | Rotate and mirror | `position-unknown` | gEdit does not know where the tool stands at the start of this block (an axis not written yet, a machine position, a calculation, a subprogram call, a probe move, a repeat count of 0, a jump, a tilted plane) and the transform needs that point. A cut that starts from an axis the program has not written yet is the same case. |
-| All three | `unknown-code` | A code the database for this control does not know; it may change how the positions after it are read. |
+| All three | `unknown-code` | A code the database for this control does not know; it may change how the positions after it are read. Also a Heidenhain probing cycle: gEdit knows its words, and does not read its positions. |
 | All three | `word-unknown` | A word gEdit cannot place: it may be a position, an angle or a direction, and it would be left as written. Rotate and mirror also give it for the **tool direction** `I`, `J`, `K` under Fanuc `G43.5`, `G41.6` or `G42.6` (until `G49` or `G40`), in the block that writes the code and in the blocks it governs, when the component lies along an axis the operation moves and is not 0: the path would turn and the direction would not. Translate leaves the direction as written, as a shift does not change it. |
 
 **Selections**
@@ -2225,9 +2225,11 @@ subprogram and macro calls, positions that come from variables, Klartext free co
 the arcs `CT`, `CTP` and `CIP` under rotate and mirror, Okuma arcs by an `L` radius, and the
 cycles with positions of their own (pockets, patterns, `PATTERN DEF`), and the Klartext
 pocket cycles with an angle under rotate and mirror. A block that starts with a keyword
-gEdit does not know and that has no value (Klartext `TCH PROBE`, `FUNCTION …`, `DECLARE`,
-`SEL`) is refused as a code the database does not know, and an assignment to a system
-variable, or Klartext `FN 17`, as a coordinate shift. A scaling factor of 1 (Klartext cycles 11
+gEdit does not know and that has no value (Klartext `FUNCTION …`, `DECLARE`, `SEL`) is refused
+as a code the database does not know. So is a Heidenhain probing cycle (`TCH PROBE`, except 441, which only
+sets how the probe moves): gEdit explains its words, but it does not read the positions it holds, the datum it sets or
+the rotation it measures, and it warns when you change a selection behind one. An assignment to a system
+variable, or Klartext `FN 17`, is refused as a coordinate shift. A scaling factor of 1 (Klartext cycles 11
 and 26) ends the scaling, so it is no frame.
 Under the Z mirror, also not covered: a roughing cycle with its contour in the selection.
 

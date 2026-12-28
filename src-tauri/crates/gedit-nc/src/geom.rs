@@ -21,8 +21,8 @@ use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json};
 use crate::lex::{self, Kind, Token};
 use crate::machine;
-use crate::modal::{self, RotaryState};
-use crate::path::{self, OrdMap, PathTracker, Step};
+use crate::modal::{self, ModalInterpreter, RotaryState};
+use crate::path::{self, OrdMap, PathTracker, Step, EFFECT_UNREAD};
 use crate::re::Regex;
 use crate::thread_words;
 use crate::unread;
@@ -409,7 +409,12 @@ pub const RAPID_POINT: &str = "at rapid along Z at the point of ";
 
 /// The warning of a changed selection with a code outside it that gEdit does not know: nobody can
 /// say whether it is still in force there.
-pub fn unknown_code_note(code: &str, line: i64) -> String {
+pub fn unknown_code_note(code: &str, line: i64, interp: &ModalInterpreter) -> String {
+    if interp.is_unread(code) {
+        return format!(
+            "{code} (line {line}) stands outside the selection, and gEdit does not read its positions. If it sets the datum or turns the coordinate system, the positions behind it count from there, and the result can be wrong: check the changed blocks."
+        );
+    }
     format!(
         "{code} (line {line}) is a code gEdit does not know, and it stands outside the selection. If it is still in force at the selection and changes how positions are read, the result is wrong there: check the changed blocks. If you describe the code in a code file of your own, gEdit knows it."
     )
@@ -509,6 +514,11 @@ fn detail_text(item: &Refusal) -> Option<String> {
     }
     let detail = item.detail.as_str();
     match item.reason.as_str() {
+        "unknown-code" => detail.strip_prefix(EFFECT_UNREAD).map(|code| {
+            format!(
+                "gEdit does not read the positions of {code}; it may hold positions of its own, set the datum or turn the coordinate system, so it cannot be moved with the path"
+            )
+        }),
         "tcp-table" => info_text("tcp-table")
             .map(|text| text.replace("the table coordinate system", &tcp_table_system(detail))),
         "frame" => {
@@ -5178,7 +5188,11 @@ pub fn refusals_in<'a>(
         add("cycle-probe", &probe);
     }
     if let Some(first) = step.unknown_codes.first() {
-        add("unknown-code", first);
+        if tracker.interp.is_unread(first) {
+            add("unknown-code", &format!("{EFFECT_UNREAD}{first}"));
+        } else {
+            add("unknown-code", first);
+        }
     } else if let Some(head) = unknown_head(block) {
         add("unknown-code", &head);
     }
