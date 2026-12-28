@@ -1279,3 +1279,37 @@ fn a_lift_off_from_a_place_every_way_agrees_on_is_written_out() {
         assert_eq!(moves, lift, "{}", answer.text());
     }
 }
+
+// ---------------------------------------------------------------------------
+// A cycle that stays on in the written program (5c-45, 5c-46)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_direct_cycle_under_an_mcall_is_refused() {
+    let on = "MCALL CYCLE81(10,0,2,-5)";
+    let direct = "CYCLE82(10,0,2,-15,,1)";
+    for (body, line, from) in [
+        // The `MCALL` is above the selection.
+        (vec![on, "X10", direct, "MCALL", "X20"], 6, Some(6)),
+        // It runs at no position, so it stays in the program.
+        (vec![on, direct, "MCALL", "X20"], 5, None),
+        (vec![on, "X10", on, direct, "MCALL"], 7, None),
+        // It leaves with the holes under it, but what the control does inside the direct cycle
+        // is not described.
+        (vec![on, "X10", direct, "X20", "MCALL"], 6, None),
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        let scope = from.map(|from| (from, program.len()));
+        let answer = expand(SINUMERIK, &program, scope);
+        answer.refused(&[&format!("{} call-form", line)]);
+        assert!(
+            answer.why().contains("CYCLE81 from line"),
+            "{}",
+            answer.why()
+        );
+    }
+    // Behind the `MCALL` that ends it the direct cycle is written out.
+    let program = below_a_sinumerik_head(&[on, "X10", "MCALL", direct, "X20"]);
+    let answer = expand(SINUMERIK, &program, Some((7, 8)));
+    assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+}

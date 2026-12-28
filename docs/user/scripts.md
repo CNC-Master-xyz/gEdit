@@ -1018,6 +1018,9 @@ Left empty, the values are read in the units of the program.
   was written out under the first `MCALL CYCLE…`, or when it stands above the selection, it stays
   in the program, and the control would drill it at the position as well. Cancel it with `MCALL`
   first.
+- **A cycle called directly while an `MCALL` is on** (Sinumerik, `MCALL CYCLE81(…)`, then
+  `CYCLE82(…)`): the control runs the cycle of the `MCALL` after every block that moves, so it would
+  run it after each move written for the other cycle. Cancel it with `MCALL` first.
 - **`K0` with a position** (Fanuc): the manual does not say whether the control still goes to
   the position. `K0` without a position is not refused: the control stores the values and
   drills nothing, so the block stays as written, block number and all, and an information row

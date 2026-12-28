@@ -350,6 +350,16 @@ struct OutState {
     feed: Option<Decimal>,
 }
 
+/// A cycle the control runs in the written program.
+#[derive(Clone)]
+struct CycleOn {
+    code: String,
+    /// The line it was started on.
+    line: i64,
+    /// `MCALL` or `M89` repeats it: a motion code does not end it.
+    called: bool,
+}
+
 /// What a jump back leaves unknown at its target.
 type Entered = (BTreeSet<String>, Ways);
 
@@ -394,10 +404,12 @@ struct Writer<'a> {
     /// The lines the kept cycle was read from: the earliest line with one of its values or its
     /// code, and the line of the feed in force.
     kept_from: (i64, Option<i64>),
-    /// The cycle the control runs at this place of the written program, with the line it was
-    /// started on: one from above the selection, or one a block left as written stores (`K0`).
-    /// A hole written out ends it.
-    cycle_on: Option<(String, i64)>,
+    /// The cycle the control runs at this place of the written program: one from above the
+    /// selection, one a block left as written stores (`K0`), or one of an `MCALL` line that
+    /// stays. A hole written out ends it, but not one that is called.
+    cycle_on: Option<CycleOn>,
+    /// The `MCALL` cycle in force in the input before the line, whether its line stays or not.
+    before_mcall: Option<CycleOn>,
     /// The line that started the cycle in force, while the tool stands where a hole of it was
     /// written out and nothing but a stop or a coolant code came since.
     over_hole: Option<i64>,
@@ -494,6 +506,7 @@ impl<'a> Writer<'a> {
             cycle_kept: None,
             kept_from: (0, None),
             cycle_on: None,
+            before_mcall: None,
             over_hole: None,
             numbering_step: numbering.get("step").clone(),
             renumbers,
@@ -539,6 +552,10 @@ impl<'a> Writer<'a> {
             self.before_motion = self.in_motion();
             self.before_feed = self.in_feed();
             self.before_cycle = self.tracker.interp.active_cycle().map(str::to_string);
+            self.before_mcall = self
+                .cycle_in_force()
+                .filter(|_| self.tracker.interp.modal_call().is_none())
+                .filter(|cycle| cycle.called);
             self.enter(number);
             let (next, step) = self.tracker.line(text, number, state, true);
             state = Some(next);
@@ -633,9 +650,13 @@ impl<'a> Writer<'a> {
     }
 
     /// The cycle in force in the program as it was read.
-    fn cycle_in_force(&self) -> Option<(String, i64)> {
-        let active = self.tracker.interp.active_cycle_at();
-        active.map(|cycle| (cycle.code.clone(), cycle.line))
+    fn cycle_in_force(&self) -> Option<CycleOn> {
+        let interp = &self.tracker.interp;
+        interp.active_cycle_at().map(|cycle| CycleOn {
+            code: cycle.code.clone(),
+            line: cycle.line,
+            called: interp.cycle_is_called(),
+        })
     }
 
     /// A block further down goes back to the line `number`, which is read next.
@@ -960,7 +981,11 @@ impl<'a> Writer<'a> {
                     if !self.mcall_used.contains(&above) {
                         // No hole was written out under the `MCALL` above, so it stays in the
                         // program, and the control has it on when this one leaves.
-                        self.cycle_on = Some((code.clone(), above));
+                        self.cycle_on = Some(CycleOn {
+                            code: code.clone(),
+                            line: above,
+                            called: true,
+                        });
                     }
                 }
                 self.mcall_lines.insert(self.lines[li].number, gone);
@@ -1251,9 +1276,20 @@ impl<'a> Writer<'a> {
             .filter(|t| !matches!(t.kind, Kind::Comment | Kind::Skip))
             .map(|t| lex::py_strip(&t.text).to_string())
             .collect();
-        if let (Some((code, line)), true) = (&self.cycle_on, read.keep_block) {
-            // The position stays as written, and the control would run its own cycle there too.
-            let detail = format!("{} from line {} is still on here", code, line);
+        // Under `MCALL` the control runs its cycle after every block that moves, the blocks of a
+        // called program included, until `MCALL` stands alone (Siemens, NC-Programmierung 840D
+        // sl, software 4.92, DE 2019, p. 539 f.). Each move written for another cycle would run
+        // it. Where the `MCALL` line itself is written out too, what the control does inside the
+        // other cycle is not described.
+        let still = match &self.cycle_on {
+            Some(on) if read.keep_block || on.called => Some(on),
+            _ if !read.keep_block => self.before_mcall.as_ref(),
+            _ => None,
+        };
+        if let Some(on) = still {
+            // The position stays as written, or each written move is a position: the control
+            // would run its own cycle there too.
+            let detail = format!("{} from line {} is still on here", on.code, on.line);
             self.refuse_at(li, "call-form", &detail);
             self.follow(step);
             return;
@@ -1280,8 +1316,9 @@ impl<'a> Writer<'a> {
         };
         if self.cycle_on.is_some() {
             // A cycle from above the selection, or a block left as written (`K0`), is in force on
-            // the control. The first move written here carries its motion code, which ends the cycle there as
-            // `G80` does, and its feed, so it never runs the cycle or a cleared value.
+            // the control. The first move written here carries its motion code, which ends such a
+            // cycle there as `G80` does, and its feed, so it never runs the cycle or a cleared
+            // value. One that `MCALL` or `M89` calls is refused above: no motion code ends it.
             state = OutState {
                 motion: None,
                 feed: None,
