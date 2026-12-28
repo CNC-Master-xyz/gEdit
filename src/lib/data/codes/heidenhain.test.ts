@@ -441,7 +441,7 @@ describe('5h-06: the cycles added from the manuals', () => {
     }
   });
 
-  it('the threads of 830 to 832 follow their pitch, and the rate in percent is no feed (892905-18 p. 547-567)', () => {
+  it('the threads of 830 to 832 follow their pitch, and the rate in percent is no feed (892905-18 p. 556-567)', () => {
     expect(TURNING.filter((code) => entry(code)?.pitchFeed)).toEqual(['CYCL DEF 830', 'CYCL DEF 831', 'CYCL DEF 832']);
     expect(TURNING.filter((code) => entry(code)?.tapping)).toEqual([]);
     for (const n of [860, 861, 862, 870, 871, 872]) {

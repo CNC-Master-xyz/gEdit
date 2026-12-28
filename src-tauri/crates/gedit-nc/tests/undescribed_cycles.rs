@@ -179,7 +179,8 @@ const CALLED: i64 = 16;
 const CALLS: [&str; 2] = ["L X+50 Y+50 R0 FMAX M99", "L X+50 Y+50 R0 FMAX M89"];
 
 /// (the definition, the name the call has from there on). 272 and 880 have an entry since 5h-06, but
-/// none that says how they move, so nothing changes for them; the other two have none.
+/// none that says how they move, so they are left like the other two, which have none. 880 has words
+/// that hold positions since 5h-33, so Address Arithmetic gives them as the reason.
 const REPLACE: [(&str, &str); 4] = [
     ("CYCL DEF 272 OCM ROUGHING Q201=-7", "CYCL DEF 272"),
     ("CYCL DEF 880 HOBBING", "CYCL DEF 880"),
@@ -318,7 +319,11 @@ fn address_arithmetic_leaves_the_call_of_a_cycle_without_data() {
         let got = answer(KLARTEXT, "address_arithmetic", ADD, &klartext(cycle, last));
         assert!(got.text.contains(last), "{cycle}: {}", got.text);
         let said = got.on(CALLED);
-        assert!(said.contains(&"cycle-not-reviewed"), "{}", got.whole);
+        let reason = match cycle.starts_with("CYCL DEF 880") {
+            true => "cycle-position",
+            false => "cycle-not-reviewed",
+        };
+        assert!(said.contains(&reason), "{}", got.whole);
     }
     // The positions behind it under `M89` too.
     for cycle in ["SEL CYCLE \"TNC:\\X.H\"", "CYCL DEF 892 CHECK UNBALANCE"] {

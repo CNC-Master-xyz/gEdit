@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2670** |
+| **Total** | | **2717** |
 
 The 337 templates have their own page: [templates.md](templates.md).
 
@@ -753,7 +753,7 @@ File `heidenhain.json`, 139 entries (49 in [the 5h-06 section](#heidenhain-klart
 | [ ] | `CYCL DEF 286`, `CYCL DEF 287` | Gear hobbing; gear skiving | 892905-18 p.409-421 | Two entries with their words (5h-31): that they run at the call, that the rotary axes stay tilted after a helical gear (p.411, 417), that `Q260` is absolute, and that the cutting feeds always count per turn. Also `G286`, `G287`. |
 | [ ] | `CYCL DEF 292` | Turning by interpolation, contour finishing | 892905-18 p.382-387, p.897 | The ten words (5h-31), and that it runs at the call, with the centre where the tool stands. The example on p.386 writes `Q491=0`, the range on p.387 begins at 0.9999. Also `G292`. |
 | [ ] | `CYCL DEF 810` to `815`, `820` to `824`, `830` to `832`, `840` to `842`, `850` to `852`, `860` to `862`, `870` to `872`, `880`, `883` | The turning cycles that need a call | 892905-18 p.440-571, p.894-899 | 28 entries with the words of `G810` to `G883` (5h-33). That they run at the call; that the start and the end of the contour are absolute, with X as a diameter; that 830 to 832 follow the pitch `Q472`, so a scaled speed is said. The words of 810, 812, 815, 830 to 832, 840, 842, 860, 862, 880 and 883 were read again for Klartext; the others rest on the reading for DIN/ISO. |
-| [ ] | `CYCL DEF 30` | Run 3-D data | 670388-12 p.261-262, p.53 | The sub-blocks 30.1 to 30.6, and that it runs at the call. X, Y and Z of 30.2 and 30.3 are the area, not a move; Time still counts them as moves (roadmap 5h-33). |
+| [ ] | `CYCL DEF 30` | Run 3-D data | 670388-12 p.261-262, p.53 | The sub-blocks 30.1 to 30.6, and that it runs at the call. X, Y and Z of 30.2 and 30.3 are the area, not a move; Time still counts them as moves (roadmap 5h-36). |
 | [ ] | `CYCL DEF 230`, `CYCL DEF 231` | Multipass milling of a flat face; ruled surface | 670388-12 p.263-268, p.53 | Two entries with the words of `G230` and `G231`. That the start points and the corner points are absolute, and that the cycles position themselves from where the tool stands. |
 | [ ] | `CYCL DEF 209` | Rigid tapping with chip breaking | 892905-18 p.141-144; 670388-12 p.116-118 | **Corrected:** `Q256` is a factor of the pitch, not a distance; 0 in `Q257`; the range of `Q403`. Also `G209` of Heidenhain DIN/ISO. |
 | [ ] | `CYCL DEF 32` | Tolerance | 892905-18 p.370-373 | **Corrected:** `T` is in the unit of the program; it acts at once; what 0 means on a TNC 640. |

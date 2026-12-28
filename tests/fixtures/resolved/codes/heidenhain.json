@@ -4269,7 +4269,7 @@
     },
     {
       "code": "CYCL DEF 30",
-      "description": "Machines the points or the contour of another program, in several infeeds. It is written as numbered sub-blocks: 30.1 the file, 30.2 the lowest and 30.3 the highest X, Y and Z of the area to be milled, 30.4 the safety clearance, 30.5 the infeed and the plunging feed, 30.6 the milling feed and up to two M functions. The tool goes at rapid over the highest point first and then to the lowest X and Y. The positions of 30.2 and 30.3 are the area and no move of the tool, so gEdit does not shift or turn them. It runs at the next CYCL CALL, M99 or M89. For an iTNC 530, not for a TNC 640.",
+      "description": "Machines the points or the contour of another program, in several infeeds. It is written as numbered sub-blocks: 30.1 the file, 30.2 the lowest and 30.3 the highest X, Y and Z of the area to be milled, 30.4 the safety clearance, 30.5 the infeed and the plunging feed, 30.6 the milling feed and up to two M functions. The tool goes at rapid over the highest point first and then to the lowest X and Y. The positions of 30.2 and 30.3 are the area and no move of the tool, so gEdit does not shift or turn them; Extents and Time still count them as positions of the tool. It runs at the next CYCL CALL, M99 or M89. For an iTNC 530, not for a TNC 640.",
       "group": "cycle",
       "label": "Run 3-D data",
       "review": "pending",
@@ -5136,7 +5136,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut, on the radius",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "required": true
         },
         {
@@ -5149,6 +5150,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "required": true
         },
@@ -5247,7 +5249,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut, on the radius",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "position": "none",
           "required": true
         },
@@ -5262,6 +5265,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -5396,7 +5400,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut, on the radius",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "position": "none",
           "required": true
         },
@@ -5411,6 +5416,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -5500,7 +5506,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut, on the radius",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "position": "none",
           "required": true
         },
@@ -5515,6 +5522,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -5649,7 +5657,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut, on the radius",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "position": "none",
           "required": true
         },
@@ -5664,6 +5673,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -5742,7 +5752,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut, on the radius",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "required": true
         },
         {
@@ -5755,6 +5766,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "required": true
         },
@@ -5820,6 +5832,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "required": true
         },
@@ -5933,6 +5946,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -6082,6 +6096,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -6186,6 +6201,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -6335,6 +6351,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -6370,7 +6387,7 @@
     },
     {
       "code": "CYCL DEF 830",
-      "description": "A cycle that cuts a thread in turning mode (FUNCTION MODE TURN). The control keeps the feed and the spindle in step from the pitch Q472, so the feed override does nothing during a cut. Q472 is no feed. The contour comes from cycle 14 or SEL CONTOUR, written before it. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. The tool runs on behind the contour by Q466: keep that way free, the control does not check it. With the start point at a negative X, outside and inside change places in Q471. It runs at the next CYCL CALL, M99 or M89. For a TNC 640 with the turning option.",
+      "description": "A cycle that cuts a thread in turning mode (FUNCTION MODE TURN). The control keeps the feed and the spindle in step from the pitch Q472, so the feed override does nothing during a cut. Q472 is no feed. The contour comes from cycle 14 or SEL CONTOUR, written before it. The place where the tool stands at the call is the start point, and the tool returns to it. The tool runs on behind the contour by Q466: keep that way free, the control does not check it. With the start point at a negative X, outside and inside change places in Q471. It runs at the next CYCL CALL, M99 or M89. For a TNC 640 with the turning option.",
       "group": "cycle",
       "label": "Thread turning: parallel to the contour",
       "params": [
@@ -6474,7 +6491,7 @@
     },
     {
       "code": "CYCL DEF 831",
-      "description": "A cycle that cuts a thread in turning mode (FUNCTION MODE TURN). The control keeps the feed and the spindle in step from the pitch Q472, so the feed override does nothing during a cut. Q472 is no feed. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. With the start point at a negative X, outside and inside change places in Q471. It runs at the next CYCL CALL, M99 or M89. For a TNC 640 with the turning option.",
+      "description": "A cycle that cuts a thread in turning mode (FUNCTION MODE TURN). The control keeps the feed and the spindle in step from the pitch Q472, so the feed override does nothing during a cut. Q472 is no feed. The place where the tool stands at the call is the start point, and the tool returns to it. With the start point at a negative X, outside and inside change places in Q471. It runs at the next CYCL CALL, M99 or M89. For a TNC 640 with the turning option.",
       "group": "cycle",
       "label": "Thread turning: lengthwise",
       "params": [
@@ -6587,7 +6604,7 @@
     },
     {
       "code": "CYCL DEF 832",
-      "description": "A cycle that cuts a thread in turning mode (FUNCTION MODE TURN). The control keeps the feed and the spindle in step from the pitch Q472, so the feed override does nothing during a cut. Q472 is no feed. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. With the start point at a negative X, outside and inside change places in Q471. It runs at the next CYCL CALL, M99 or M89. For a TNC 640 with the turning option.",
+      "description": "A cycle that cuts a thread in turning mode (FUNCTION MODE TURN). The control keeps the feed and the spindle in step from the pitch Q472, so the feed override does nothing during a cut. Q472 is no feed. The place where the tool stands at the call is the start point, and the tool returns to it. With the start point at a negative X, outside and inside change places in Q471. It runs at the next CYCL CALL, M99 or M89. For a TNC 640 with the turning option.",
       "group": "cycle",
       "label": "Thread turning: extended",
       "params": [
@@ -6685,7 +6702,7 @@
         },
         {
           "address": "Q466",
-          "label": "Run-over in the direction of the pitch; it goes on behind the contour",
+          "label": "Run-over in the direction of the pitch, where the feed axes slow down; the manual counts it inside the thread contour",
           "min": 0,
           "position": "none",
           "required": true
@@ -6779,6 +6796,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "required": true
         },
@@ -6815,7 +6833,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut, on the radius",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "required": true
         },
         {
@@ -6840,7 +6859,7 @@
         {
           "address": "Q499",
           "label": "Direction of the contour: 0 as written, 1 the other way round",
-          "max": 2,
+          "max": 1,
           "min": 0,
           "required": true,
           "unit": "count"
@@ -6896,6 +6915,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -6917,7 +6937,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut, on the radius",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "position": "none",
           "required": true
         },
@@ -7065,6 +7086,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -7086,7 +7108,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut, on the radius",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "position": "none",
           "required": true
         },
@@ -7161,6 +7184,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "required": true
         },
@@ -7197,7 +7221,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "required": true
         },
         {
@@ -7222,7 +7247,7 @@
         {
           "address": "Q499",
           "label": "Direction of the contour: 0 as written, 1 the other way round",
-          "max": 2,
+          "max": 1,
           "min": 0,
           "required": true,
           "unit": "count"
@@ -7278,6 +7303,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -7299,7 +7325,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "position": "none",
           "required": true
         },
@@ -7447,6 +7474,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -7468,7 +7496,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "position": "none",
           "required": true
         },
@@ -7537,6 +7566,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "required": true
         },
@@ -7662,6 +7692,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -7841,6 +7872,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -7941,6 +7973,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "required": true
         },
@@ -8066,6 +8099,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -8245,6 +8279,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -8462,7 +8497,8 @@
         {
           "address": "Q463",
           "label": "Largest depth of cut, on the radius",
-          "min": 0,
+          "max": 999.999,
+          "min": 0.001,
           "position": "none",
           "required": true
         },
@@ -8492,6 +8528,7 @@
         {
           "address": "Q483",
           "label": "Allowance on the diameter",
+          "max": 99.999,
           "min": 0,
           "position": "none",
           "required": true
@@ -8512,7 +8549,7 @@
     },
     {
       "code": "CYCL DEF 883",
-      "description": "Finishes a turned contour while the angle between the tool and the part changes. The contour comes from cycle 14 or SEL CONTOUR, written before it. FUNCTION TCPM with REFPNT TIP-CENTER has to be on before the call. The control does not watch for collisions of the tool with the part. Q565 and Q566 are not written together with Q567. The place where the tool stands at the call is the start point: it bounds the area that is cut and the tool returns to it. It runs at the next CYCL CALL, M99 or M89. For a TNC 640 with options 50 and 158.",
+      "description": "Finishes a turned contour while the angle between the tool and the part changes. The contour comes from cycle 14 or SEL CONTOUR, written before it. FUNCTION TCPM with REFPNT TIP-CENTER has to be on before the call. The control does not watch for collisions of the tool with the part. Q565 and Q566 are not written together with Q567. The place where the tool stands at the call is the start point, and the tool returns to it. It runs at the next CYCL CALL, M99 or M89. For a TNC 640 with options 50 and 158.",
       "group": "cycle",
       "label": "Simultaneous finishing (turning)",
       "params": [
