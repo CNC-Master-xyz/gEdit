@@ -404,7 +404,10 @@ fn cycle_30_is_left_with_its_call() {
         for (command, params) in probes() {
             let was = old.run(command, &params, &program, from).spoken;
             let is = new.run(command, &params, &program, from).spoken;
-            let quiet: Vec<&usize> = was.iter().filter(|line| !is.contains(line)).collect();
+            // The scale commands name the call of a cycle they do not know (5b-73). This one is known.
+            let known = |line: usize| command.starts_with("scale_") && line == call;
+            let quiet = |line: &&usize| !is.contains(line) && !known(**line);
+            let quiet: Vec<&usize> = was.iter().filter(quiet).collect();
             assert!(quiet.is_empty(), "{command} from {from:?}: {quiet:?}");
         }
     }
