@@ -110,7 +110,7 @@ const HEIDENHAIN: readonly WordKindRow[] = [
   { kind: 'factor', codes: ['CYCL DEF 26'], words: ['X', 'Y', 'Z'] },
   // The angle of the spindle stop, `13.1 ANGLE 180`: the same, p. 369.
   { kind: 'angle', codes: ['CYCL DEF 13'], words: ['ANGLE', 'WINKEL'] },
-  // The parameters of the cycles, by the labels of the code data; each number means the same in every cycle here.
+  // The parameters of the cycles, by the labels of the code data; each number but Q256 means the same in every cycle here.
   // Clearances, depths, positions, infeeds, allowances, sizes, and the thread pitch Q239. Not listed: a factor, a
   // choice, a count and a percentage (Q2, Q9, Q15, Q213-Q215, Q343, Q351, Q366, Q367, Q370, Q377, Q395 …).
   {
@@ -118,10 +118,13 @@ const HEIDENHAIN: readonly WordKindRow[] = [
     codes: HEIDENHAIN_CYCLES,
     words: q(
       ...[1, 3, 4, 5, 6, 7, 8, 10, 14, 200, 201, 202, 203, 204, 205, 212, 216, 217, 218, 219, 220, 222, 223, 225, 226, 227, 237, 238, 239],
-      ...[244, 249, 250, 251, 252, 256, 257, 258, 259, 334, 335, 338, 342, 344, 356, 357, 358, 359, 368, 369, 375, 379, 386],
+      ...[244, 249, 250, 251, 252, 257, 258, 259, 334, 335, 338, 342, 344, 356, 357, 358, 359, 368, 369, 375, 379, 386],
       ...[424, 425, 435, 446, 447, 448, 513, 517, 571, 574],
     ),
   },
+  // The way back at a chip break: a distance, but a factor of the pitch in cycle 209 (the same, p. 143, 144).
+  { kind: 'length', codes: HEIDENHAIN_CYCLES.filter((code) => !code.endsWith('209')), words: q(256) },
+  { kind: 'factor', codes: ['CYCL DEF 209', 'G209'], words: q(256) },
   { kind: 'angle', codes: HEIDENHAIN_CYCLES, words: q(224, 248, 336, 374, 376, 378) },
   // In seconds: TNC 640, Zyklen (892905-18, 2019), p. 71.
   { kind: 'time', codes: HEIDENHAIN_CYCLES, words: q(210, 211, 255) },

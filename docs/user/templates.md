@@ -314,9 +314,10 @@ in the text.*
   added or removed, and no new cycle can be inserted
   ([why](dialects.md#code-help-and-cycles)).
 - **Heidenhain, both languages:** the point patterns (cycles 220, 221 and 224), the contour data
-  (cycle 20 or `G120`, and `G270`) and the datum from the preset table (cycle 247) have a form
-  like the machining cycles. A value written as a `Q` parameter or as a text (`Q216=Q10`,
-  `QS501="A1"`) is shown and not edited. `G418` has no form yet.
+  (cycle 20 or `G120`, `G270` and cycle 271), the gear data (cycle 285) and the datum from the
+  preset table (cycle 247) have a form like the machining cycles. In DIN/ISO `G800` and the
+  probing cycles have one too. A value written as a `Q` parameter or as a text (`Q216=Q10`,
+  `QS501="A1"`) is shown and not edited.
 - **Heidenhain Klartext:** a cycle is a block over several lines. A `Q` line is changed after
   the `=` only (`Q201=-15` to `Q201=-16.5`). A depth (`Q201`, and `Q344` of cycle 240) has to
   be negative or zero: a positive one reverses the cycle, and the form refuses it (*The largest
@@ -557,10 +558,12 @@ The manager opens on **New template from the selection**, with the lines in a bo
   (`KONTURLABEL1`, `KONTURLABEL1/2`, `CONTOUR LABEL1 /2`, `KONTURLABEL 1/2/3`), and
   `CONTOUR DEF P1 = LBL 1 I2 = LBL 2`, also over several lines. The draft says so, also when
   a list names a label that is not in the selection. A program named in `CONTOUR DEF`,
-  `SEL CONTOUR` or `DECLARE CONTOUR` is no label. If a contour list cannot be read (no
-  number in it, a label held in a parameter such as `LBL QS1`, a list that goes on past the
-  selection), the template keeps **all** labels of the selection as written, because none of
-  them can be told safe.
+  `SEL CONTOUR` or `DECLARE CONTOUR` is no label. The label that `BLK FORM ROTATION … LBL 1`
+  or a jump (`FN 9: … GOTO LBL 1`) names stays as written in the same way. If a contour list
+  cannot be read (no number in it, a list that goes on past the selection), or any block names
+  a label through a parameter (`CALL LBL QS1`), the template keeps **all** labels of the
+  selection as written, because none of them can be told safe. The number of a partial contour
+  or of a point (`P1 =`, `POS1 (`) is no value and cannot be ticked.
 - **The numbers in the lines are buttons you can tick** (*Click the numbers that should become
   values you fill in when you insert the template.*). Tick the `Z-5.` and it becomes a field,
   `{{z}}`, with `-5.` as its starting value and *Hole bottom (Z)* or the cycle's own parameter
@@ -657,7 +660,7 @@ of it, and a template of yours does not need it.
 
 ## What ships
 
-gEdit ships 337 built-in templates, every one marked *Review pending*. The names are as the
+gEdit ships 355 built-in templates, every one marked *Review pending*. The names are as the
 Insert panel shows them. Bold are the ones shown first in their group, the others follow them.
 The panel files them under the headings *Program*, *Tool change*, *Drilling*, *Tapping*,
 *Threading*, *Turning*, *Milling*, *Patterns* (holes on a line or a circle), *Moves*,
@@ -672,7 +675,7 @@ control has templates for them.
 | **Brother milling** | **Program start**, **Tool change (G100)**, **Drilling (G81)**, Drilling with dwell (G82), Peck drilling (G83), Chip-breaking drilling (G73), Tapping (G77), Tapping, left-hand (G78), Boring (G85), Fine boring (G76), Boring with spindle stop (G86), Boring with dwell (G89), Holes on a circle (G36), Set a work offset (G10 L2), Set an extra work offset (G10 L20), Local zero point (G52), Rotate a contour (G68, G69), Mirror a contour (G51.1, G50.1), Subprogram call (M98), Macro call with values (G65), Tool end, **Program end**, Tool change with the next tool in the block (G100 L), Drilling, slow entry and exit (G81), Peck drilling, pecks getting smaller (G83), Tapping in steps (G77, G78), Holes on a line (G37), Hole grid (G39), Mill a circle inside (G13), High-accuracy mode (M260), Subprogram in this file (M98 H) |
 | **Fanuc lathe** | **Program start**, **Tool start**, **Roughing and finishing (G71, G70)**, Face roughing and finishing (G72, G70), Pattern repeating and finishing (G73, G70), Turning pass by pass (G90), Facing pass by pass (G94), **Threading (G76)**, Threading pass by pass (G92), One threading pass (G32), Grooving (G75), Face grooving or drilling (G74), Drilling on the face (G83), Rigid tapping on the face (G84), Drilling on the side (G87), Rigid tapping on the side (G88), Boring on the face (G85), Boring on the side (G89), Milling on the face with C (G12.1, G13.1), Milling on the round side with C (G7.1), Tool end, **Program end**, Subprogram call (M98), Subprogram frame (O, M99), Macro call with values (G65). Under G-code system B, the program start, the tool start, the passes (`G77`, `G79`, `G78`, `G33`) and the drilling, tapping, boring and C-axis milling templates are versions of their own |
 | **Mazak EIA/ISO, series T** | **Program start**, **Tool change, upper turret (M6)**, Tool change, lower turret, Two turrets in one file (G109), **Roughing and finishing (G71, G70)**, Face roughing and finishing (G72, G70), Pattern repeating and finishing (G73, G70), **Threading (G76)**, Threading pass by pass (G92), Grooving (G75), Face grooving or drilling (G74), Drilling on the face (G83), Synchronous tapping on the face (G84.2), Drilling on the side (G87), Synchronous tapping on the side (G88.2), Turning pass by pass (G90), Facing pass by pass (G94), One threading pass (G32), Boring on the face (G85), Boring on the side (G89), Milling on the face with C (G12.1, G13.1), Tool end, **Program end**, Subprogram call (M98), Subprogram frame (O, M99), Macro call with values (G65) |
-| **Heidenhain Klartext** | **Program start**, **Tool call**, **Drilling (cycle 200)**, Universal drilling (cycle 203), Reaming (cycle 201), Boring (cycle 202), Universal deep-hole drilling (cycle 205), Rigid tapping (cycle 207), Tapping with a floating holder (cycle 206), Centering (cycle 240), Bore milling (cycle 208), Thread milling (cycle 262), Rectangular pocket (cycle 251), Circular pocket (cycle 252), Slot (cycle 253), Face milling (cycle 233), Point pattern on a circle (cycle 220), Point pattern on lines (cycle 221), Straight move (L), Circle around a centre (CC, C), Datum shift (TRANS DATUM AXIS), Cancel the datum shift (TRANS DATUM RESET), Tilt the working plane (PLANE SPATIAL), Cancel the tilt (PLANE RESET), Subprogram (LBL, LBL 0), Call a subprogram (CALL LBL), Repeat a program section (LBL, CALL LBL REP), Program stop, **Program end** |
+| **Heidenhain Klartext** | **Program start**, **Tool call**, **Drilling (cycle 200)**, Universal drilling (cycle 203), Reaming (cycle 201), Boring (cycle 202), Universal deep-hole drilling (cycle 205), Rigid tapping (cycle 207), Tapping with a floating holder (cycle 206), Rigid tapping with chip breaking (cycle 209), Centering (cycle 240), Bore milling (cycle 208), Thread milling (cycle 262), Rectangular pocket (cycle 251), Circular pocket (cycle 252), Slot (cycle 253), Circular slot (cycle 254), Rectangular stud (cycle 256), Circular stud (cycle 257), Face milling (cycle 233), Face milling (cycle 232), Contour pocket (cycles 14, 20, 22, 23, 24), Engraving (cycle 225), Point pattern on a circle (cycle 220), Point pattern on lines (cycle 221), Points in a row (PATTERN DEF ROW), Points in rows and columns (PATTERN DEF PAT), Points on a full circle (PATTERN DEF CIRC), Single points (PATTERN DEF POS), Straight move (L), Circle around a centre (CC, C), Contour with approach and departure (APPR, DEP), Datum shift (TRANS DATUM AXIS), Cancel the datum shift (TRANS DATUM RESET), Tilt the working plane (PLANE SPATIAL), Cancel the tilt (PLANE RESET), Tool tip control for 5 axes (FUNCTION TCPM), Tool tip control for 5 axes, older (M128, M129), Subprogram (LBL, LBL 0), Contour of a pocket or an island (LBL), Call a subprogram (CALL LBL), Repeat a program section (LBL, CALL LBL REP), Program stop, Dwell (cycle 9), Tolerance for fast contours (cycle 32), Tolerance back to the setting of the machine (cycle 32), **Program end** |
 | **Heidenhain DIN/ISO** | **Drilling (G200)**, Reaming (G201), Universal drilling (G203), Deep-hole drilling (G205), Tapping with a floating holder (G206), Rigid tapping (G207), Bore milling (G208). No program start and end |
 | **Fagor CNC 8065/8070, milling** | **Drilling (G81)**, Peck drilling, smaller pecks (G82), Deep-hole drilling (G83), Tapping (G84), Reaming (G85), Boring (G86), Rectangular pocket (G87), Round pocket (G88). No program start and end |
 | **Okuma lathe** | **Program start**, **Tool start**, Face drilling (G74), Tapping with the turning spindle (G77, G78), Synchronized tapping with the turning spindle (G107, G108), Threading (G71), Threading on the face (G72), Thread pass by pass (G33, G31), Face thread pass by pass (G32), LAP roughing and finishing (G85 or G86, G87), LAP roughing and finishing on the face (G82, G85, G87), Grooving (G73), Driven-tool drilling (G181), Driven-tool deep-hole drilling (G183), Driven-tool tapping (G184), Driven-tool synchronized tapping (G178, G179), the same four from the side of the part, Driven-tool reaming or boring (G189, G182) on the face and from the side, Driven-tool keyway on the side and on the face (G190), Driven-tool thread along Z (G185), Tool end, **Program end**, Subprogram call (CALL), Subprogram frame (O, RTS) |
@@ -690,7 +693,8 @@ templates do on purpose:
   after `MCALL` would drill at once where the tool stands.
 - The Fanuc lathe *Roughing and finishing* moves to the **cycle start point** (`G0 X… Z…`, a
   point outside the stock) before `G71`; `G70` returns there.
-- The Klartext depths (`Q201`, the centring diameter `Q344`) take **no positive value**.
+- The Klartext depths (`Q201`, `Q1` of the contour pocket, the centring diameter `Q344`) take **no
+  positive value**.
 - The Okuma sample values are for the **1 mm unit setting** (`X600` is 600 mm); the template
   descriptions say so, and the form warns on a machine set to 1 µm or 10 µm.
 - The Fanuc *Rigid tapping* computes `F` as pitch × speed, a feed **per minute**: `G94` has to
@@ -748,9 +752,21 @@ Things to know before you use one of these:
   the turning spindle* the spindle stands: write `M3` or `M4` again.
 - The Klartext templates write the parameter sets of the TNC 640. The form says which lines an
   older control does not know (`Q439`, `Q512`, `Q208` and `Q395` of cycle 205, `Q367` of cycle
-  233), and cycle 233 does not exist on an iTNC 530.
-- The Klartext point patterns (cycles 220 and 221) run the cycle defined just before them:
-  define it first and delete the line with `M99` behind it.
+  233, `Q437` of cycle 256, `Q376` of cycle 257); leave the field of `Q439` in cycle 254, of `Q437`
+  or of `Q376` empty and the line is left out. Cycle 233 does not exist on an iTNC 530: use cycle 232
+  there.
+- The Klartext point patterns (cycles 220 and 221, and the ones with `PATTERN DEF`) run the cycle
+  defined just before them: define it first and delete the line with `M99` behind it. The *Circular
+  slot* does not go with cycle 220; with the other patterns it needs `Q367` at 1, 2 or 3, because with 0
+  every slot lies in the same place.
+- The Klartext *Contour pocket* needs its contour in a subprogram behind `M30`: insert *Contour of a
+  pocket or an island* there, with the same label number.
+- The Klartext *Tolerance* stays in force until cycle 32 is written again: insert *Tolerance back to
+  the setting of the machine* behind the cuts. What 0 means there is written in the manual of the
+  TNC 640 only.
+- The two Klartext templates for tool tip control leave a comment line where the 5-axis moves go.
+  Start and end with the rotary axes at 0: after the function is off, a turning axis swings the tool
+  tip.
 - The Sinumerik templates write the argument lists of the current controls. Where an older
   control has another cycle for the job, the description names it (`CYCLE93` and `CYCLE930`,
   `CYCLE97` and `CYCLE99`, `CYCLE61` and `CYCLE71`).

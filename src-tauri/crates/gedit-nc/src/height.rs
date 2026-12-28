@@ -659,6 +659,7 @@ fn rig_of_code(
     let is_kept = |same: &dyn Fn(&Kept, &Numbers) -> bool| {
         kept.is_some_and(|kept| same(kept, &numbers_in(step, tracker)))
     };
+    let is_feed = |param: &Json| param.get("address").as_str() == Some("F");
     let known = match entry.get("group").as_str().unwrap_or("") {
         "tool" if only_names_a_tool(step, tracker) => return Rig::New,
         "lengthComp" if is_kept(&|kept, written| Kept::has(&kept.length, &written.length)) => true,
@@ -684,6 +685,8 @@ fn rig_of_code(
             (step.kind == "machine" && MACHINE.contains(&code))
                 || BETWEEN.contains(&code)
                 || ["G4", "G9", "M0", "M1", "STOP", "MSG"].contains(&code)
+                // Klartext: a slower feed downwards. On an Okuma mill `M103` chooses a pallet.
+                || code == "M103" && geom::params(entry).into_iter().any(is_feed)
         }
     };
     if known {
