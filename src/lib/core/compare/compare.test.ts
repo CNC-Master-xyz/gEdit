@@ -14,7 +14,9 @@ import { describe, expect, it } from 'vitest';
 import { applyMachine, effectiveMachine, noMachine } from '$lib/core/machines/effective';
 import type { EffectiveMachine, NumberInput } from '$lib/core/machines/types';
 import { compileProfile } from '$lib/core/profiles/compile';
+import type { CodeDb } from '$lib/core/codes/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
+import sinumerikCodes from '$lib/data/codes/sinumerik.json';
 import { diffLines } from '$lib/core/transforms/lineDiff';
 import { PROFILES, cpOf, type ProfileKey } from '../../../../tests/unit/helpers/compareProfiles';
 import { expectWithin } from '../../../../tests/unit/helpers/budget';
@@ -22,8 +24,10 @@ import {
   COMPARE_NOTE_KEYS,
   COMPARE_OPTION_KEYS,
   compareDefaults,
+  isIsoLine,
   normalizeLine,
   normalizeLines,
+  normalizedWords,
   offeredOptions,
   pointSignificant,
   prepareNormalize,
@@ -932,5 +936,48 @@ describe('M11 review fixes (2026-10-05)', () => {
     expect(alike(cpOf('okuma'), ['NAB(C)G1 X1'], ['NABG1 X1'])).toBe(false);
     expect(alike(cpOf('okuma'), ['G1 (C) X1'], ['G1 X1'])).toBe(true);
     expect(norm('fanuc', ['G1(A)X1'], ALL)).toEqual(['G1X1']);
+  });
+});
+
+// 5d-56. In the ISO part of a Sinumerik program round brackets hold a comment, nested ones too
+// (ISO milling, 840D sl / 828D (2012), p. 10); a `;` outside them starts one.
+describe('the ISO part of a Sinumerik program', () => {
+  const cp = cpOf('sinumerik');
+  const codes = sinumerikCodes as unknown as CodeDb;
+  const read = (line: string, o: Partial<CompareOptions> = {}, close = 'G290'): string =>
+    normalizeLines(['G291', line, close, 'M30'], cp, { ...ALL, ...o }, null, { codes }).text.split('\n').slice(1, -2).join('|');
+
+  it('drops the comments of ISO mode and nothing else', () => {
+    expect(read('(A ; B) Y5.')).toBe('Y5.');
+    expect(read('N30 G1 (A (B ; C) D) X1. (E) Y5. ; F (G')).toBe('G1 X1. Y5.');
+    expect(read('(A ; B')).toBe('');
+    expect(read('N30 (A ; B)')).toBe('');
+    // Without the option the comment stays as written, and the words behind it are still read.
+    expect(read('N30 (A ; B) Y5.0', { ignoreComments: false })).toBe('(A ; B) Y5.');
+    expect(read('N30 (A ; B) Y5.0', { ignoreComments: false })).not.toBe(read('N30 (A ; C) Y5.0', { ignoreComments: false }));
+    // The same line behind the part is Siemens code.
+    expect(normalizeLines(['G291', 'G1', 'G290', 'X=(R1+2) ; A'], cp, ALL, null, { codes }).text).toContain('X=(R1+2)');
+  });
+
+  it('loses no text: a comment inside a word, a program number, a value without a point', () => {
+    for (const [a, b] of [['X (A) 10.', 'X (B) 12.'], [':12', ':13'], ['X50', 'X50.'], ['G4 P500', 'G4 P600'], ['R2.5', 'R2.6'], ['#1=5', '#1=6'], ['G0 "(A ; B) X1.', 'G0 "(A ; B) X2.']]) {
+      expect(read(a), `${a} / ${b}`).not.toBe(read(b));
+    }
+  });
+
+  it('reads the G290 that ends the part in ISO mode too, and a bracket with a semicolon above the first switch', () => {
+    const text = (lines: string[]): string => normalizeLines(lines, cp, ALL, null, { codes }).text;
+    expect(text(['G291', 'X1.', 'G290 (A ; B)', 'M30'])).toBe(text(['G291', 'X1.', 'G290 (C ; D)', 'M30']));
+    expect(text(['G54', 'G0 Z1 (A ; B) X5', 'G291', 'M30'])).not.toBe(text(['G54', 'G0 Z1 (A ; B) X6', 'G291', 'M30']));
+  });
+
+  it('gives the aligned view the words of ISO mode, where they stand in the line', () => {
+    const lines = ['G291', 'N20 (A ; B) Y5.0', 'G290'];
+    const ctx = prepareNormalize(lines, cp, null, { codes });
+    expect([1, 2, 3].map((line) => isIsoLine(ctx, line))).toEqual([true, true, true]);
+    const { words } = normalizedWords(lines[1], cp, ALL, ctx, undefined, false, true);
+    expect(words.map(({ text, start, end }) => [text, start, end])).toEqual([['Y5.', 12, 16]]);
+    expect(prepareNormalize(['G0 X1', 'M30'], cp, null, { codes }).isoLines).toBeNull();
+    expect(prepareNormalize(lines, cp, null).isoLines).toBeNull();
   });
 });

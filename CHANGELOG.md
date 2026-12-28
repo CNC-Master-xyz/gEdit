@@ -168,6 +168,7 @@ Wrong reports of the built-in commands, fixed:
 - **Expand Drilling Cycles after a repeat count of 0 with a position** (Fanuc and Haas, `G81 X10. Y5. … K0`): the row of the next block said only that Y is not known. It now names the `K0` and its line.
 - **Address Arithmetic and the stroke limit `G22`** (Fanuc, Haas, Mazak): the list called it a macro call that runs after every position. It now says that the code stays in force and its words may be positions.
 - **Edit Cycle and the decimal point:** a point typed into a value that is written without one was dropped where the machine counts such values in steps (a Fanuc IS-B machine that reads a value without a point in increments: `5.` typed over `Q4000` became `Q5`, which is 0.005 mm). The point is now written. A new feed also gets its point on a machine that counts feeds in steps but reads lengths as written (Haas with setting 162 on and 77 off: a typed `200` was written `F200`, which is 0.02 mm/min).
+- **Compare, Sinumerik programs with an ISO part:** with *Comments* or *Block numbers* ignored, two different programs could look equal behind a `G291` (`(A ; B) Y5.` and `(A ; B) Y7.`). Compare now reads these lines as the ISO mode does, in Review mode and in the aligned view, so the difference shows, and a block that `G71 P50 Q60` or `M99 P60` names keeps its number. The note above the programs is gone.
 
 ## v1.2.0 (2026-12-08)
 

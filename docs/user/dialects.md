@@ -2198,6 +2198,12 @@ there. On the whole program, or on lines of the ISO part, Block skip can still r
 line it takes for Fanuc code, such as `#1=5` or `G71 P50 Q60`. Do not change the dialect to Fanuc
 then: the Siemens part would be read wrongly instead. Edit these lines by hand.
 
+**Compare** reads the ISO part as ISO code: round brackets hold a comment, also with a `;` inside, so
+`(A ; B) Y5.` and `(A ; B) Y7.` differ with *Comments* ignored. With *Block numbers* ignored a block
+keeps its number when a `P`, `Q` or `GOTO` of the ISO part names it (`G71 P50 Q60`, `M99 P60`), and
+all blocks keep theirs when such a target is a variable (`M99 P#1`). `X50` and `X50.` always differ
+there, because gEdit does not know how the ISO mode of your control reads a number without a point.
+
 **What gEdit does not check in the ISO part:**
 
 - **Check Program** warns at a `G291`, or at the first block of an ISO part above the first `G290`,
@@ -2205,10 +2211,6 @@ then: the Siemens part would be read wrongly instead. Edit these lines by hand.
 - the **tool list** shows `T0202` as `T202`, does not take `(DRILL 5)` as its description, and
   counts an `S800` inside a bracket comment as a speed;
 - the **program map** shows `M98 P2 L3` as a call of `L3`;
-- **Compare** can hide a change: with *Comments* ignored it drops everything behind a `;` inside
-  brackets, so `(A ; B) Y5.` and `(A ; B) Y7.` look the same; with *Block numbers* ignored it does
-  not see that `G71 P50 Q60` now names another block. Review mode says so above the programs. Switch
-  both options off for such a program;
 - **hover and completion** explain and offer the codes of the Siemens language;
 - **Insert File** puts the text of the file in as it is, and the automatic block number behind Enter
   carries on in the ISO part as in a Fanuc program.

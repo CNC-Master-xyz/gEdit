@@ -124,7 +124,6 @@ import { maskComments } from '$lib/core/nc/mask';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, ModalState } from '$lib/core/nc/types';
 import type { CodeDb } from '$lib/core/codes/types';
-import { isoKeyOf, isoParams, isoSwitch } from '$lib/core/profiles/isoSwitch';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import type { EffectiveMachine, EffectiveProfile } from '$lib/core/machines/types';
 import { channelNameOf, cutLines, scopeOf, setOfLines, type Cut } from '$lib/core/channels/scope';
@@ -188,7 +187,7 @@ export type CopyBlock = 'review' | 'notDocument' | 'locked' | 'noChange';
 
 /** One line of the review bar: what the user has to know to read the result. */
 export interface ReviewNote {
-  reason: 'machines' | 'blockNumbers' | 'noMachine' | 'profiles' | 'isoPart';
+  reason: 'machines' | 'blockNumbers' | 'noMachine' | 'profiles';
   text: string;
 }
 
@@ -440,7 +439,7 @@ export interface ReviewInput {
   profileId: string;
   /** What `side` is called in a note (already translated). */
   label: string;
-  /** The side's code database, for the modes at the place of a copy (review NC-6); absent: not read. */
+  /** The side's code database, for the ISO part of a Sinumerik program and the modes at the place of a copy (review NC-6); absent: not read. */
   codes?: CodeDb;
   /** The open document the side is, for the modal service's index; absent for a file or the saved version. */
   docId?: DocId;
@@ -464,7 +463,7 @@ function sideOf(
   o: CompareOptions,
   over: NormalizeOverrides,
 ): { normalized: Normalized; side: ReviewSide } {
-  const normalized = normalizeLines(input.lines, input.cp, o, input.machine, over);
+  const normalized = normalizeLines(input.lines, input.cp, o, input.machine, { ...over, codes: input.codes });
   return {
     normalized,
     // An empty side has no lines at all, which is the empty text and not one empty line.
@@ -500,9 +499,8 @@ function sharedOverrides(modified: ReviewInput, original: ReviewInput): Normaliz
  * the review bar says: that the two effective machines differ, that the sides are read
  * under different profiles or a side with no machine, and the notes of `normalizeLines`
  * itself (block numbers kept for a computed jump, a decimal point that counts because no
- * machine says how numbers are read). D7.6: a side with an ISO part (Sinumerik `G291`) is read in
- * one language, so a comment option may hide code there (`(A ; B) Y5.`) and a block number option
- * may hide a target (`G71 P50`): the bar says so instead of showing the two as equal in silence.
+ * machine says how numbers are read). The ISO part of a Sinumerik program is read with its own
+ * comments and targets (5d-56, `NormalizeContext.isoLines`), which needs the side's `codes`.
  */
 export function buildReview(modified: ReviewInput, original: ReviewInput, o: CompareOptions): ReviewView {
   const over = sharedOverrides(modified, original);
@@ -536,11 +534,6 @@ export function buildReview(modified: ReviewInput, original: ReviewInput, o: Com
         reason: note.key === COMPARE_NOTE_KEYS.blockNumbers ? 'blockNumbers' : 'noMachine',
         text: t(note.key, params),
       });
-    }
-    const iso = (o.ignoreComments || o.ignoreBlockNumbers) && input.codes ? isoSwitch(input.lines, input.cp, input.codes) : null;
-    if (iso !== null) {
-      const line = input.fileLines?.[iso.line - 1] ?? iso.line;
-      notes.push({ reason: 'isoPart', text: t(isoKeyOf('compare.noteIsoPart', iso), { side: input.label, ...isoParams({ code: iso.code, line }) }) });
     }
   }
   return { original: a.side, modified: m.side, notes };
@@ -1569,7 +1562,7 @@ export function createCompareService(deps: CompareDeps): CompareController {
     const over = sharedOverrides(inputs.modified, inputs.original);
     const wordSide = (input: ReviewInput) => ({
       cp: input.cp,
-      ctx: prepareNormalize(input.lines, input.cp, input.machine, over),
+      ctx: prepareNormalize(input.lines, input.cp, input.machine, { ...over, codes: input.codes }),
       lines: input.lines,
     });
     return { diff, reader: makePairReader(wordSide(inputs.original), wordSide(inputs.modified), get(reviewOptions)) };

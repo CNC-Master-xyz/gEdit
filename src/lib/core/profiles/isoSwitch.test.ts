@@ -249,12 +249,12 @@ describe('a machine whose control starts in ISO mode', () => {
     ];
     expect(said).toHaveLength(7);
     const part = isoPartAt(() => lines, 2, isoCp, codes)!;
-    for (const key of ['cycleForm.isoPart', 'templates.isoPart', 'compare.noteIsoPart']) {
+    for (const key of ['cycleForm.isoPart', 'templates.isoPart']) {
       expect(hasKey(isoKeyOf(key, part)), key).toBe(true);
-      said.push(t(isoKeyOf(key, part), { label: 'X', side: 'X', ...isoParams(part) }));
+      said.push(t(isoKeyOf(key, part), { label: 'X', ...isoParams(part) }));
     }
     for (const sentence of said) {
-      expect(sentence?.toLowerCase()).toContain(sentence?.includes('from start to end') ? 'the machine starts in iso mode and nothing switches back' : why.toLowerCase());
+      expect(sentence?.toLowerCase()).toContain(why.toLowerCase());
       expect(sentence).not.toMatch(/G29[01]|\{|undefined|null/);
     }
   });

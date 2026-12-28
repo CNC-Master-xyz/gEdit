@@ -11,6 +11,8 @@
 //  - the text commands that have to find the comments, the words or the jumps (`TEXT_COMMANDS`).
 //  - Edit Cycle and the templates, at a cursor in that part (`isoPartAt`).
 //
+// Compare refuses nothing: it reads the lines of that part as ISO mode does (`isoLinesOf`, `isoTokens`).
+//
 // The model, the same here and in `iso_parts` of `run.rs`; `tests/fixtures/iso-switch.json` holds
 // the two to each other. Pages: ISO turning and ISO milling, 840D sl / 828D (2012), and the 840D sl
 // programming manual.
@@ -102,6 +104,49 @@ function isoReading(line: string): { code: string; bracket: boolean; inner: bool
     else if (c === ';') inner = true;
   }
   return { code, bracket, inner };
+}
+
+/**
+ * The tokens of a line of an ISO part (5d-56): the comments of ISO mode as comments, and what is
+ * left read word by word. A line where a comment stands inside a word is one `unknown` token, so
+ * that nothing of it gets lost.
+ */
+export function isoTokens(line: string, cp: CompiledProfile): NcToken[] {
+  const comments: { start: number; end: number }[] = [];
+  let depth = 0;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (depth === 0 && c === ';') {
+      comments.push({ start: i, end: line.length });
+      break;
+    }
+    if (c === '(' && depth++ === 0) comments.push({ start: i, end: line.length });
+    else if (c === ')' && depth > 0 && --depth === 0) comments[comments.length - 1].end = i + 1;
+  }
+  let code = line;
+  for (const { start, end } of comments) code = code.slice(0, start) + ' '.repeat(end - start) + code.slice(end);
+  const out: NcToken[] = [];
+  const piece = (kind: TokenKind, start: number, end: number): void => {
+    if (end > start) out.push({ kind, text: line.slice(start, end), start, end });
+  };
+  let next = 0;
+  for (const token of tokenizeLine(code, cp).tokens) {
+    if (token.kind !== 'whitespace') {
+      // `:12` is a program number there, and no main block of the Siemens language.
+      out.push(token.kind === 'blockNumber' && !/^N/i.test(token.text) ? { ...token, kind: 'unknown' } : token);
+      continue;
+    }
+    let at = token.start;
+    for (; next < comments.length && comments[next].start < token.end; next++) {
+      const { start, end } = comments[next];
+      if (start < at || end > token.end) break;
+      piece('whitespace', at, start);
+      piece('comment', start, end);
+      at = end;
+    }
+    piece('whitespace', at, token.end);
+  }
+  return next === comments.length ? out : [{ kind: 'unknown', text: line, start: 0, end: line.length }];
 }
 
 function holds(line: string): Holds {
@@ -285,7 +330,8 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
             skippedAt = skip;
           } else if (skip !== skippedAt) skippedAt = null;
         } else if (to === 'native') {
-          if (open !== null && open.code === null) open = { ...open, code, line: at };
+          const part = open as IsoPart | null;
+          if (part !== null && part.code === null) open = { ...part, code, line: at };
           if (open === null && unknown && isoAbove && firstBlock !== null) {
             // The first line behind the head of the program.
             const start = programs.length > 1 ? programs[programs.length - 1] + 1 : 1;
@@ -421,6 +467,39 @@ function bracketCut({ programs, switched }: IsoReading, lines: readonly string[]
     }
   }
   return null;
+}
+
+/**
+ * The lines of a document that Compare reads as ISO mode does: 1 per such line (0-based), null when
+ * there is none. They are the lines of the ISO parts, the `G290` that ends one (the control still
+ * reads it in ISO mode), and the lines of `bracketCut`.
+ */
+export function isoLinesOf(lines: readonly string[], cp: CompiledProfile, codes: CodeDb): Uint8Array | null {
+  if (!switches(codes)) return null;
+  const { parts, programs, switched } = isoParts(lines, cp, codes);
+  if (parts.length === 0 && switched.length === 0) return null;
+  const out = new Uint8Array(lines.length);
+  const ends = new Set(switched);
+  for (const { first, last } of parts) out.fill(1, first - 1, ends.has(last + 1) ? last + 1 : last);
+  for (let i = 0; i < programs.length; i++) {
+    const end = programs[i + 1] ?? Infinity;
+    const below = switched.filter((line) => line >= programs[i] && line < end).pop() ?? 0;
+    for (let at = programs[i]; at <= below; at++) if (out[at - 1] === 0 && cutsBracket(lines[at - 1], cp)) out[at - 1] = 1;
+  }
+  return out.includes(1) ? out : null;
+}
+
+const JUMP = /(?:GOTO|[PQ])\s*(\d+)/gi;
+const COMPUTED_JUMP = /GOTO\s*[#[]|(?<![A-Z\d])(?:M0*9[89]|G0*7[0-3])(?!\d).*[PQ]\s*[#[]/i;
+
+/**
+ * The numbers that may name a block in a line of an ISO part, as written (`G71 P50 Q60`, `M99 P60`,
+ * `GOTO 100`), or null when a jump computes its target. A `P` that means something else counts too:
+ * Compare then keeps one block number more.
+ */
+export function isoTargets(line: string): string[] | null {
+  const { code } = isoReading(line);
+  return COMPUTED_JUMP.test(code) ? null : Array.from(code.matchAll(JUMP), (match) => match[1]);
 }
 
 const TEXT_KEYS = { comments: 'transforms.isoComments', words: 'transforms.isoSpaces', jumps: 'transforms.isoJumps' } as const;
