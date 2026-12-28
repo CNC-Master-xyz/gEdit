@@ -72,16 +72,16 @@ fn run(
     program: &[&str],
     selection: Option<(usize, usize)>,
 ) -> Answer {
-    run_marked(command, params, program, selection, &|_| ())
+    run_marked(command, params, program, selection, &|_, _| ())
 }
 
-/// [`run`] with what `mark` changes in the code data.
+/// [`run`] with what `mark` changes in the code data and in the profile.
 fn run_marked(
     command: &str,
     params: &[(&str, Json)],
     program: &[&str],
     selection: Option<(usize, usize)>,
-    mark: &dyn Fn(&mut Vec<Json>),
+    mark: &dyn Fn(&mut Vec<Json>, &mut Obj),
 ) -> Answer {
     let resolved =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
@@ -91,7 +91,12 @@ fn run_marked(
     let codes = effective.get("codes").as_str().expect("codes");
     let codes = load(&resolved.join(format!("codes/{}.json", codes)));
     let mut codes = codes.get("codes").items().to_vec();
-    mark(&mut codes);
+    let mut profile = effective
+        .get("profile")
+        .as_obj()
+        .expect("a profile")
+        .clone();
+    mark(&mut codes, &mut profile);
     let texts = |lines: &[&str]| Json::Arr(lines.iter().map(|line| Json::from(*line)).collect());
     let (from, to) = selection.unwrap_or((1, program.len()));
     let mut scope = vec![
@@ -124,7 +129,7 @@ fn run_marked(
             object(&[("line", Json::Int(1)), ("column", Json::Int(1))]),
         ),
         ("params", object(params)),
-        ("profile", effective.get("profile").clone()),
+        ("profile", Json::Obj(profile)),
         ("codes", Json::Arr(codes)),
         ("machine", effective.get("machine").clone()),
     ]);
@@ -322,7 +327,7 @@ fn standing(program: &[&str]) -> Vec<i64> {
         "G178", "G179", "G181", "G182", "G183", "G184", "G185", "G186", "G187", "G188", "G189",
         "G190", "G298",
     ];
-    let mark = |codes: &mut Vec<Json>| {
+    let mark = |codes: &mut Vec<Json>, _: &mut Obj| {
         for entry in codes {
             let mut fields = entry.as_obj().expect("an entry").clone();
             if TURNING.contains(&entry.get("code").as_str().unwrap_or("")) {
@@ -400,7 +405,14 @@ fn behind_a_driven_tap_it_is_not_known_whether_the_tool_turns_p233_p236_p247() {
 /// The frames of the lathe, with the rule for `COPY` and `G127` where `ruled`: the code data gets them
 /// later.
 fn frames_twice(program: &[&str], ruled: bool) -> Vec<i64> {
-    let mark = |codes: &mut Vec<Json>| {
+    let mark = |codes: &mut Vec<Json>, profile: &mut Obj| {
+        // `COPY` is read as a code only where the profile lists the word.
+        let syntax = profile.get("syntax").and_then(Json::as_obj);
+        let mut syntax = syntax.expect("syntax").clone();
+        let mut words = syntax.get("keywords").expect("keywords").items().to_vec();
+        words.extend(["COPY", "COPYE"].map(Json::from));
+        syntax.insert("keywords", Json::Arr(words));
+        profile.insert("syntax", Json::Obj(syntax));
         for (code, group, frame) in [
             ("COPY", "copy", "open"),
             ("COPYE", "copy", "close"),
