@@ -4292,7 +4292,8 @@ impl<'a> PathTracker<'a> {
     /// word with a length along the plane (`lengthAlong`: the radius of a circular pocket, Haas
     /// `G12`; the circle or the row of a hole pattern, `G70`, `G72`), or a hole pattern with
     /// positions of its own (Mazak `G34.1`) while a cycle is in force. A pattern leaves the tool
-    /// at its last hole, and drills to the depth of the cycle before it.
+    /// at its last hole, and drills to the depth of the cycle before it. Where no code says which
+    /// plane is in force, none of X, Y and Z is known.
     fn beside_position(
         &mut self,
         step: &mut Step<'a>,
@@ -4308,9 +4309,8 @@ impl<'a> PathTracker<'a> {
                     && !t.value_text.as_deref().unwrap_or("").is_empty()
             })
         };
-        let Some((a, b)) = plane_axes(plane) else {
-            return;
-        };
+        let known = plane_axes(plane);
+        let (a, b) = known.unwrap_or(("X", "Y"));
         let in_cycle = self.interp.active_cycle().is_some_and(|c| !c.is_empty());
         let mut found: Option<(&str, bool)> = None;
         for (entry, code, kind) in &written.entries {
@@ -4344,15 +4344,23 @@ impl<'a> PathTracker<'a> {
         // The positions a pattern with its own ones writes are reported already.
         let mut axes: Vec<&str> = [a, b]
             .into_iter()
-            .filter(|axis| !(pattern && word(axis)))
+            .filter(|axis| !(pattern && word(axis) && known.is_some()))
             .collect();
+        if known.is_none() {
+            axes.push("Z");
+        }
         if let Some(normal) = plane_normal(plane).filter(|normal| !word(normal)) {
             axes.push(normal);
         }
         let key = format!("{}{}", LEAVES_POSITION, code);
         let detail = format!("{} (line {})", code, line);
         self.miss(step, &axes, "cycle", &detail, &key, None);
-        for axis in [a, b] {
+        let lost: &[&str] = if known.is_some() {
+            &[a, b]
+        } else {
+            &["X", "Y", "Z"]
+        };
+        for axis in lost {
             if self.pos.contains_key(axis) {
                 self.pos.insert(axis, None);
             }

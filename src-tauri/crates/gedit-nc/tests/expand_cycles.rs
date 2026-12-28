@@ -1612,3 +1612,25 @@ fn a_retraction_plane_below_the_safety_distance_is_refused_where_the_way_out_is_
         assert!(answer.text().contains("G0 Z1\n"), "{}", answer.text());
     }
 }
+
+// ---------------------------------------------------------------------------
+// Extents, a pattern or a pocket without a plane code (5c-49)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn extents_lists_a_pattern_and_a_pocket_without_a_plane_code() {
+    let start = "G90 G0 X0. Y0. Z10.";
+    for body in [
+        vec![start, "G70 I50. J0. L6"],
+        vec![start, "G98 G81 Z-10. R2. F100. L0", "G70 I50. J0. L6"],
+        vec![start, "G12 I20. F100."],
+    ] {
+        let wanted = format!("{} cycle", body.len());
+        let listed = |program: &[&str]| run("extents", HAAS, &[], program, None).findings();
+        assert!(listed(&body).contains(&wanted), "{:?}", body);
+        // As with `G17`.
+        let mut plane = body.clone();
+        plane[0] = "G17 G90 G0 X0. Y0. Z10.";
+        assert!(listed(&plane).contains(&wanted), "{:?}", plane);
+    }
+}
