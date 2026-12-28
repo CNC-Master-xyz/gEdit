@@ -133,6 +133,7 @@
       "FUNCTION\\s+FILE\\s+(?:COPY|MOVE|DELETE)\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))"
     ],
     "colonWords": ["VCONST", "VC", "HSC-MODE"],
+    "bracketNames": ["POS", "ROW", "PAT", "FRAME", "CIRC", "PITCHCIRC"],
     "maxMCodes": 4,
     "tapeMarker": false
   },

@@ -3565,7 +3565,10 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 }
                 stood if left.beside.contains(&axis) => {
                     // Behind a second cycle: the point in front of the first one.
-                    let stood = stood.cloned();
+                    // A call on a pattern has moved it on already: the point in front of the call.
+                    let own = step.moves.iter().any(|(moved, _)| moved == axis);
+                    let before = || path::position(&step.before, axis).filter(|_| !own);
+                    let stood = stood.or_else(before).cloned();
                     let first = || self.beside.get(axis).map(|(stood, _)| stood.clone());
                     if let Some(stood) = stood.or_else(first) {
                         let line = format!("line {} ({})", step.line, quote(text));

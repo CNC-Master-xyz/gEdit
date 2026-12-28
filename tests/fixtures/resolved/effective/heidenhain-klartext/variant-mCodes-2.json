@@ -228,6 +228,14 @@
         "RR",
         "DR"
       ],
+      "bracketNames": [
+        "POS",
+        "ROW",
+        "PAT",
+        "FRAME",
+        "CIRC",
+        "PITCHCIRC"
+      ],
       "colonWords": [
         "VCONST",
         "VC",

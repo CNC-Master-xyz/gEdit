@@ -864,6 +864,12 @@ describe('the M12.5 syntax fields', () => {
     expect(pathsOf((p) => (syntaxOf(p).freeText = []))).toEqual(['syntax.freeText']);
   });
 
+  it('take the names of patterns that are letters', () => {
+    expect(pathsOf((p) => (syntaxOf(p).bracketNames = ['POS', 'ROW']))).toEqual([]);
+    expect(pathsOf((p) => (syntaxOf(p).bracketNames = ['POS1']))).toEqual(['syntax.bracketNames[0]']);
+    expect(pathsOf((p) => (syntaxOf(p).bracketNames = []))).toEqual(['syntax.bracketNames']);
+  });
+
   it('take colon words that are names', () => {
     expect(pathsOf((p) => (syntaxOf(p).colonWords = ['VC', 'HSC-MODE']))).toEqual([]);
     expect(pathsOf((p) => (syntaxOf(p).colonWords = ['VC:']))).toEqual(['syntax.colonWords[0]']);

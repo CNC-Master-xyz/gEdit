@@ -81,6 +81,9 @@
 //   syntax.colonWords              `VCONST:ON`, `VC:120`, `HSC-MODE:1`: one `word`, the name
 //                                  as listed for `address`, what follows the colon for
 //                                  `valueText` (a number, or letters such as `ON`)
+//   syntax.bracketNames            `POS1 (X+25 Y+33,5)`: names with a number whose words stand
+//                                  in round brackets behind them, where words are separated by
+//                                  blanks; the brackets end a word there, also over `~`
 //   syntax.callTargets             a program name behind a call keyword (Okuma `CALL OABCD`):
 //                                  one `programMarker` with neither address nor value
 //   syntax.labelAfter              the name behind a jump keyword (Sinumerik `GOTOF SKIPSIM`)
@@ -368,6 +371,8 @@ interface LexSpec {
   freeText: FreeTextRule[];
   /** M12.5 `syntax.colonWords`, as written in the profile (upper case unless case sensitive), longest first. */
   colonWords: string[];
+  /** 5h-41 `syntax.bracketNames`, upper case unless case sensitive: the names of a pattern (`POS1 (X+25 …)`). */
+  bracketNames: Set<string>;
   /** The first characters of the colon words, both cases unless case sensitive, so most words are not asked. */
   colonLeads: ReadonlySet<number>;
   /** M12.5 `syntax.callTargets`: the canonical keywords and the sticky name pattern. */
@@ -672,6 +677,7 @@ function buildSpec(cp: CompiledProfile): LexSpec {
     maskLeadPattern,
     freeText,
     colonWords,
+    bracketNames: new Set((Array.isArray(syntax.bracketNames) ? syntax.bracketNames : []).map((name) => (caseSensitive ? name : name.toUpperCase()))),
     colonLeads,
     callTargets: callPattern !== null && callAfter.size > 0 ? { after: callAfter, pattern: callPattern } : null,
     labelAfter: canonicalKeywords(syntax.labelAfter),
@@ -1182,6 +1188,64 @@ function readValue(line: string, p: number, limit: number, spec: LexSpec, allowL
   return null;
 }
 
+/**
+ * The word that fills the text from `p` to `end` where words are separated by blanks: where its
+ * value begins, and the value. Null when that text is no word with a value.
+ */
+function filledWordAt(line: string, p: number, end: number, spec: LexSpec): { split: number; value: ValueRead } | null {
+  let letters = p;
+  while (letters < end && isLetter(line.charCodeAt(letters))) letters++;
+  // The shortest address whose value fills the rest of the text wins, so `FQ50` is
+  // the feed from Q50 while `DR-0.02` is a delta radius. Past the letters the address
+  // may take digits with it, but only in front of a signed value, which is what tells
+  // the delta radius of tool 2 (`DR2+0.05`) from a plain `DR2`.
+  let digits = letters;
+  while (digits < end && isDigit(line.charCodeAt(digits))) digits++;
+  for (let s = p + 1; s <= digits; s++) {
+    if (s > letters) {
+      const sign = line.charCodeAt(s);
+      if (sign !== PLUS && sign !== MINUS) continue;
+    }
+    const value = readValue(line, s, end, spec, true);
+    if (value && value.end === end) return { split: s, value };
+  }
+  // B1: the points of `PLANE POINTS` and of the FK helper points carry their number
+  // inside the address, in front of one axis letter: `P1X+0`, `P3Z+27.5` (TNC 640
+  // user's manual, PLANE POINTS and FK auxiliary points). Only with a signed value, as
+  // for `DR2+0.05`, so `P1X` alone or `P1XY+1` stays what it was.
+  if (digits > letters && digits + 1 < end && isLetter(line.charCodeAt(digits))) {
+    const sign = line.charCodeAt(digits + 1);
+    if (sign === PLUS || sign === MINUS) {
+      const value = readValue(line, digits + 1, end, spec, false);
+      if (value && value.end === end) return { split: digits + 1, value };
+    }
+  }
+  return null;
+}
+
+/**
+ * Where the name at `p` that takes words in brackets ends when its bracket stands directly
+ * behind it (`syntax.bracketNames`: the `POS1` of `POS1(X+10`), or `p`.
+ */
+function bracketNameEndAt(line: string, p: number, limit: number, spec: LexSpec): number {
+  if (spec.bracketNames.size === 0) return p;
+  let letters = p;
+  while (letters < limit && isLetter(line.charCodeAt(letters))) letters++;
+  let end = letters;
+  while (end < limit && isDigit(line.charCodeAt(end))) end++;
+  if (end === letters || end >= limit || line.charCodeAt(end) !== PAREN_OPEN) return p;
+  const name = line.slice(p, letters);
+  return spec.bracketNames.has(spec.caseSensitive ? name : name.toUpperCase()) ? end : p;
+}
+
+/** True when the last token is a name with its number that takes words in brackets (`POS1 (`). */
+function endsBracketName(tokens: NcToken[], spec: LexSpec): boolean {
+  let at = tokens.length - 1;
+  while (at >= 0 && tokens[at].kind === 'whitespace') at--;
+  const token = tokens[at];
+  return token?.kind === 'word' && token.value !== undefined && token.address !== undefined && spec.bracketNames.has(token.address);
+}
+
 /** End of the whitespace-delimited chunk that starts at `p` (a comment or `"` ends it too). */
 function chunkEndAt(line: string, p: number, limit: number, spec: LexSpec): number {
   let i = p;
@@ -1636,6 +1700,8 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     return { tokens, state: { continuation: false, comment: true } };
   }
   let opensComment = false;
+  // 5h-41 `syntax.bracketNames`: the bracket behind a name of a pattern is open (`POS1 (X+25 ~`).
+  let inBrackets = prev?.continuation === true && prev.inBrackets === true;
 
   let p = pushSpace(tokens, line, 0, limit);
   // A line that continues the one above carries no block number and no program marker.
@@ -2139,48 +2205,29 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
         p = chunkEnd;
         continue;
       }
-      // The shortest address whose value fills the rest of the chunk wins, so `FQ50` is
-      // the feed from Q50 while `DR-0.02` is a delta radius. Past the letters the address
-      // may take digits with it, but only in front of a signed value, which is what tells
-      // the delta radius of tool 2 (`DR2+0.05`) from a plain `DR2`.
-      let digits = letters;
-      while (digits < chunkEnd && isDigit(line.charCodeAt(digits))) digits++;
-      let found: ValueRead | null = null;
-      let split = NO_CHAR;
-      for (let s = p + 1; s <= digits; s++) {
-        if (s > letters) {
-          const sign = line.charCodeAt(s);
-          if (sign !== PLUS && sign !== MINUS) continue;
-        }
-        const value = readValue(line, s, chunkEnd, spec, true);
-        if (value && value.end === chunkEnd) {
-          found = value;
-          split = s;
-          break;
-        }
+      // 5h-41: the bracket behind the name of a pattern ends the name (`POS1(X+10`), the closing
+      // one the last word between them (`Z+0)`). A block that begins with the name is not read.
+      let end = chunkEnd;
+      if (!starts) {
+        const name = bracketNameEndAt(line, p, chunkEnd, spec);
+        const close = inBrackets ? line.indexOf(')', p) : -1;
+        if (name > p) end = name;
+        else if (close > p && close < chunkEnd) end = close;
       }
-      // B1: the points of `PLANE POINTS` and of the FK helper points carry their number
-      // inside the address, in front of one axis letter: `P1X+0`, `P3Z+27.5` (TNC 640
-      // user's manual, PLANE POINTS and FK auxiliary points). Only with a signed value, as
-      // for `DR2+0.05`, so `P1X` alone or `P1XY+1` stays what it was.
-      if (!found && digits > letters && digits + 1 < chunkEnd && isLetter(line.charCodeAt(digits))) {
-        const sign = line.charCodeAt(digits + 1);
-        if (sign === PLUS || sign === MINUS) {
-          const value = readValue(line, digits + 1, chunkEnd, spec, false);
-          if (value && value.end === chunkEnd) {
-            found = value;
-            split = digits + 1;
-          }
-        }
+      let found = filledWordAt(line, p, end, spec);
+      if (!found && end < chunkEnd) {
+        end = chunkEnd;
+        found = filledWordAt(line, p, end, spec);
       }
       if (found) {
-        const token = push(tokens, 'word', line, p, chunkEnd);
-        describeWord(token, line.slice(p, split), spec, found);
+        const token = push(tokens, 'word', line, p, end);
+        describeWord(token, line.slice(p, found.split), spec, found.value);
         if (starts && unknownStartEndAt(line, p, chunkEnd, spec) > p) unreadFrom = tokens.length;
-        p = chunkEnd;
+        p = end;
         continue;
       }
       // Not a word at all: a program name, a path. One token, and on to the next chunk.
+      if (inBrackets && line.slice(p, chunkEnd).includes(')')) inBrackets = false;
       pushUnknown(tokens, line, p, chunkEnd);
       if (starts && unknownStartEndAt(line, p, chunkEnd, spec) > p) unreadFrom = tokens.length;
       p = chunkEnd;
@@ -2214,6 +2261,8 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     }
 
     if (spec.operators.has(code)) {
+      if (code === PAREN_OPEN && unreadFrom < 0 && endsBracketName(tokens, spec)) inBrackets = true;
+      else if (code === PAREN_CLOSE) inBrackets = false;
       p = push(tokens, 'operator', line, p, p + 1).end;
       continue;
     }
@@ -2232,6 +2281,7 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
 
   const state: LineState = { continuation: continuationStart >= 0 };
   if (opensComment) state.comment = true;
+  if (inBrackets && state.continuation) state.inBrackets = true;
   return { tokens, state };
 }
 
