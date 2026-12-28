@@ -349,7 +349,7 @@ describe('the milling cycles, position patterns and undercuts added with the con
 
 // Control help round, NC review of the templates (S1 to S5, S7).
 describe('the reviewed templates write safe blocks', () => {
-  type Field = { id: string; min?: number; default?: unknown; help?: string };
+  type Field = { id: string; min?: number; required?: boolean; default?: unknown; help?: string };
   const templates = (sinumerikJson as unknown as { templates: { id: string; body: string; params?: Field[] }[] }).templates;
   const template = (id: string) => {
     const found = templates.find((t) => t.id === id);
@@ -379,9 +379,26 @@ describe('the reviewed templates write safe blocks', () => {
   });
 
   it('S3: parting off switches to feed per revolution before the cycle', () => {
+    // G97 reads F in mm/rev as G95 does (840D sl NC programming, SW 4.94 (2020) p.98-101).
     const body = template('part-off').body;
-    expect(body.indexOf('G95')).toBeGreaterThanOrEqual(0);
-    expect(body.indexOf('G95')).toBeLessThan(body.indexOf('CYCLE92('));
+    expect(body.indexOf('G97')).toBeGreaterThanOrEqual(0);
+    expect(body.indexOf('G97')).toBeLessThan(body.indexOf('CYCLE92('));
+  });
+
+  it('5h-15: no template lets a cutting speed count as a spindle speed', () => {
+    // G94 and G95 end the constant cutting speed of G96, and the S written last then counts in rpm:
+    // S220 of the tool start becomes 220 rpm. Only the program start, which stands above every S,
+    // may write them. G97 alone keeps the speed the spindle has.
+    for (const db of ['sinumerik', 'sinumerik-mill']) {
+      for (const t of (BUILTIN_CODE_DB_JSON[db] as { templates?: { id: string; body: string }[] }).templates ?? []) {
+        if (t.id === 'program-start') continue;
+        expect(t.body, `${db}/${t.id}`).not.toMatch(/\bG9[45]\b/);
+      }
+    }
+    // G96 needs an F of its own block, because it may be what switches to feed per revolution.
+    expect(template('grooving').body).toMatch(/^\{\{N\}\}G96 S\{\{vc\}\} LIMS=\{\{lims\}\} F\{\{f\}\}\n\{\{N\}\}CYCLE93\(/);
+    expect(['vc', 'lims', 'f'].map((id) => [field('grooving', id)?.required, field('grooving', id)?.min])).toEqual([[true, 1], [true, 1], [true, 0.001]]);
+    for (const id of ['threading', 'thread-cutting']) expect(template(id).body, id).toMatch(/G97 S\{\{s\}\}/);
   });
 
   it('S4, S5: a safety distance or a step over of 0 is refused', () => {

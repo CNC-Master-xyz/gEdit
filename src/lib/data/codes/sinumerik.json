@@ -6805,11 +6805,31 @@
       "id": "grooving",
       "label": "Grooving (CYCLE93)",
       "group": "Turning",
-      "description": "Cuts a groove along Z on an outside diameter in several passes, with a chamfer or radius at the edges and at the bottom. It needs a grooving tool with both cutting edges stored in two D numbers in a row; call the first one before the cycle. CYCLE93 is the cycle of the older 840D controls. Current controls still run it; for a new program there use CYCLE930, which takes other arguments.",
+      "description": "Cuts a groove along Z on an outside diameter in several passes, with a chamfer or radius at the edges and at the bottom. It needs a grooving tool with both cutting edges stored in two D numbers in a row; call the first one before the cycle. The spindle has to turn already; the template sets the cutting speed, the speed limit and the feed. CYCLE93 is the cycle of the older 840D controls. Current controls still run it; for a new program there use CYCLE930, which takes other arguments.",
       "machineType": "lathe",
       "review": "pending",
-      "body": "{{N}}G95 F{{f}}\n{{N}}CYCLE93({{spd}},{{spl}},{{widg}},{{diag}},0,{{ang1}},{{ang2}},{{rco1}},{{rco2}},{{rci1}},{{rci2}},{{fal1}},{{fal2}},{{idep}},{{dtb}},5,{{vrt}})",
+      "body": "{{N}}G96 S{{vc}} LIMS={{lims}} F{{f}}\n{{N}}CYCLE93({{spd}},{{spl}},{{widg}},{{diag}},0,{{ang1}},{{ang2}},{{rco1}},{{rco2}},{{rci1}},{{rci2}},{{fal1}},{{fal2}},{{idep}},{{dtb}},5,{{vrt}})",
       "params": [
+        {
+          "id": "vc",
+          "label": "Cutting speed (m/min)",
+          "type": "integer",
+          "help": "The template sets the speed itself, so an S from the lines above does not count for the groove.",
+          "required": true,
+          "min": 1,
+          "max": 9999,
+          "default": 120
+        },
+        {
+          "id": "lims",
+          "label": "Highest spindle speed (rpm)",
+          "type": "integer",
+          "help": "LIMS= limits the spindle speed under constant cutting speed.",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": 2000
+        },
         {
           "id": "f",
           "label": "Feed (mm/rev)",
@@ -6993,7 +7013,7 @@
       "description": "Parts the workpiece off and breaks its edge with a radius. From a diameter you choose, it goes on with a lower feed and a fixed lower speed. Speeds and feeds are arguments. The part catcher is not used, because it needs a cycle of the machine builder. Older 840D controls may not have CYCLE92.",
       "machineType": "lathe",
       "review": "pending",
-      "body": "{{N}}G95\n{{N}}CYCLE92({{spd}},{{spl}},{{diag1}},{{diag2}},{{rc}},{{sdis}},{{sv1}},{{sv2}},{{sdac}},{{ff1}},{{ff2}},{{ss2}},0,0,,0,{{amode}})",
+      "body": "{{N}}G97\n{{N}}CYCLE92({{spd}},{{spl}},{{diag1}},{{diag2}},{{rc}},{{sdis}},{{sv1}},{{sv2}},{{sdac}},{{ff1}},{{ff2}},{{ss2}},0,0,,0,{{amode}})",
       "params": [
         {
           "id": "spd",
@@ -7107,7 +7127,7 @@
           "id": "ff1",
           "label": "Feed (mm/rev)",
           "type": "number",
-          "help": "The G95 in front of the cycle makes the control read both feeds as mm/rev.",
+          "help": "The G97 in front of the cycle makes the control read both feeds as mm/rev and keeps the spindle at the speed it has. The cycle sets its own speed.",
           "required": true,
           "min": 0.001,
           "max": 99,

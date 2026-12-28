@@ -449,6 +449,7 @@ Code entries and templates. Everything written here comes from the manuals knowl
 - [ ] 5h-12 **New Template from Selection, `BLK FORM ROTATION … LBL n`:** the label stays as written, but there is no note when it is outside the selection, and `LBL QS…` there does not keep the other labels. Found with 5h-09.
 - [ ] 5h-13 **New Template from Selection, `CALL LBL QS1`** is noted, but the numbered labels of the selection still become fields, although the string may name one of them. Found with 5h-09.
 - [x] 5h-14 **User guide, templates:** the page says a block number behind a block-delete slash (`/N40`) stays as written; it is written `/{{N}}` when nothing points at it. Found with 5h-09. *Done 2026-12-28:* the page says so now.
+- [x] 5h-15 **Sinumerik templates `grooving` and `part-off`:** they wrote `G95`, which ends the constant cutting speed of the shipped tool start, so its `S220` counted as 220 rpm. *Done 2026-12-28:* `grooving` asks for the cutting speed and the speed limit and writes `G96 S… LIMS=… F…`, `part-off` writes `G97`, which keeps the speed the spindle has and also reads the feeds in mm per revolution; the other templates write no `G94` or `G95` behind a speed.
 
 ### 5i Backlog features
 
