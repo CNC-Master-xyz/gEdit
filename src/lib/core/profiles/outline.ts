@@ -770,7 +770,7 @@ export class OutlineIndex {
       if (mark.kind === 'program') calls.length = 0;
       if (mark.macro === 'ends') calls.pop();
       const argument = calls.includes('opens');
-      if (mark.macro === 'opens' || mark.macro === 'nests') calls.push(mark.macro);
+      if (mark.macro === 'opens' || (mark.macro === 'nests' && calls.length > 0)) calls.push(mark.macro);
       if (argument && mark.kind === null) continue;
 
       // The tool in the spindle before this line, for `isSpeedOnlyCall` — a Klartext

@@ -798,6 +798,10 @@ fn unsettled_call(tokens: &[Token], masked: &[char], cp: &CompiledProfile) -> Op
     })
 }
 
+/// How deep nested macro calls are followed (`argumentsBehind`): a loop that opens one in every
+/// pass must not make the state grow.
+const MACRO_CALLS_MAX: usize = 16;
+
 /// The number [`UnreadTool::probe`] writes: long enough for every tool word a profile reads,
 /// and with no zero that an ignore rule could take for an offset or an unload.
 const PROBE_NUMBER: &str = "1111";
@@ -836,7 +840,13 @@ pub fn puts_away(masked: &[char], cp: &CompiledProfile) -> Option<String> {
 /// The words with letters behind the tool address that call a tool on this line (Okuma
 /// `TL=050607 TDG=010012`), as written; a plain `T` word is none.
 pub fn named_tool_words(tokens: &[Token], masked: &[char], cp: &CompiledProfile) -> Vec<String> {
-    let address = upper(cp.profile.get("addresses").get("tool").as_str().unwrap_or(""));
+    let address = upper(
+        cp.profile
+            .get("addresses")
+            .get("tool")
+            .as_str()
+            .unwrap_or(""),
+    );
     if address.is_empty() {
         return Vec::new();
     }
@@ -1959,7 +1969,11 @@ impl<'a> ModalInterpreter<'a> {
         for (_, place) in codes.iter() {
             let entry = self.entries[*place];
             if entry.modal_data() {
-                self.macro_calls.push(*place);
+                // One without such arguments (`G66`) counts only inside another.
+                let nests = entry.arguments_behind || !self.macro_calls.is_empty();
+                if nests && self.macro_calls.len() < MACRO_CALLS_MAX {
+                    self.macro_calls.push(*place);
+                }
                 continue;
             }
             let group = |place: usize| self.facts[place].group.as_deref();
@@ -1970,7 +1984,8 @@ impl<'a> ModalInterpreter<'a> {
             }
         }
         if self.block_arguments.is_some() {
-            codes.retain(|(code, place)| code.starts_with(['G', 'g']) && self.entries[*place].modal);
+            codes
+                .retain(|(code, place)| code.starts_with(['G', 'g']) && self.entries[*place].modal);
         }
     }
 
@@ -3967,7 +3982,11 @@ impl<'a> FeedModeTracker<'a> {
     fn written_of(&self, tokens: &[Token]) -> Vec<(usize, Kind)> {
         let mut out = Vec::new();
         // The control reads the block as if the call of the macro stood in front of it.
-        out.extend(self.interp.arguments_place(tokens).map(|place| (place, Kind::Word)));
+        out.extend(
+            self.interp
+                .arguments_place(tokens)
+                .map(|place| (place, Kind::Word)),
+        );
         for (i, token) in tokens.iter().enumerate() {
             let place = match token.kind {
                 Kind::Word => {

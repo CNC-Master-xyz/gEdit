@@ -237,6 +237,9 @@ function record(value: unknown): Record<string, unknown> {
 // The interpreter
 // ---------------------------------------------------------------------------
 
+/** How deep nested macro calls are followed (`argumentsBehind`). */
+const MACRO_CALLS_MAX = 16;
+
 type Cycle = { code: string; line: number; pitchFeed: boolean };
 type Frame = { code: string; line: number; group: string | null; nonzero?: string[] };
 type Block = ModalState['block'];
@@ -682,7 +685,10 @@ export class ModalInterpreter {
       const entry = this.entryOf(code);
       if (entry?.modal !== true) continue;
       if (entry.wordsAreData === true) {
-        s.macroCalls = [...s.macroCalls, entry];
+        // One without such arguments (`G66`) counts only inside another; a loop that opens one in
+        // every pass must not make the state grow.
+        const nests = entry.argumentsBehind === true || s.macroCalls.length > 0;
+        if (nests && s.macroCalls.length < MACRO_CALLS_MAX) s.macroCalls = [...s.macroCalls, entry];
       } else if (s.macroCalls.at(-1)?.group === entry.group) {
         s.macroCalls = s.macroCalls.slice(0, -1);
         s.blockArguments = false;

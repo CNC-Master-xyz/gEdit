@@ -1738,7 +1738,7 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
         ],
       ],
       [
-        "(CYCL\\s+DEF)(\\s+)(12\\.1)(\\s+)(PGM)(\\s+)([^\\s;~]+)",
+        "(CYCL\\s+DEF)(\\s+)(12\\.1)(\\s+)(PGM)(\\s+)([^\\s;~](?:[^;~]*?[^\\s;~])?)(?=\\s*(?:[;~]|$))",
         [
           "keyword",
           "",
@@ -1762,7 +1762,7 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
         ],
       ],
       [
-        "(CALL\\s+PGM)(\\s+)([^\\s;~"]+)",
+        "(CALL\\s+PGM)(\\s+)([^\\s;~"](?:[^;~"]*?[^\\s;~"])?)(?=\\s*(?:[;~]|$))",
         [
           "keyword",
           "",
@@ -1770,7 +1770,7 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
         ],
       ],
       [
-        "(SEL\\s+PGM)(\\s+)([^\\s;~"]+)",
+        "(SEL\\s+PGM)(\\s+)([^\\s;~"](?:[^;~"]*?[^\\s;~"])?)(?=\\s*(?:[;~]|$))",
         [
           "keyword",
           "",
@@ -1778,7 +1778,17 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
         ],
       ],
       [
-        "(SEL)(\\s+)((?:CYCLE|TABLE|PATTERN|CORR-TABLE))(\\s+)([^\\s;~"]+)",
+        "(SEL)(\\s+)((?:CYCLE|TABLE|PATTERN|CORR-TABLE))(\\s+)([^\\s;~"](?:[^;~"]*?[^\\s;~"])?)(?=\\s*(?:[;~]|$))",
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+        ],
+      ],
+      [
+        "(SEL)(\\s+)(CORR-TABLE)(\\s+)([^\\s;~"]+)",
         [
           "",
           "",
