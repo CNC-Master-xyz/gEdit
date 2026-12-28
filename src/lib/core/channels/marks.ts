@@ -44,6 +44,7 @@
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { GUARD_BUDGET_MS, guardJob } from '$lib/core/regexGuard/guard';
+import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { isLiteralPattern, type GuardProbe } from '$lib/core/regexGuard/job';
 import type { GuardRunner } from '$lib/core/regexGuard/runner';
 import { isWaitCode, parseWaitCodes, waitCodeId, waitCodeWordRe } from './codes';
@@ -427,6 +428,15 @@ function isBareWait(masked: string, start: number, end: number, address: number)
 const BLOCK_START = /^\s*(?:\/\d?\s*)?(?:N[ \t]*\d+)?/i;
 const HAS_WORD = /[A-Za-z0-9#]/;
 
+/** 5c-12: the block skip levels of a line (`SyncHit.skip`), or null. Asked only for a line with a mark. */
+function skipLevels(line: string, cp: CompiledProfile): string[] | null {
+  const rule = cp.profile.syntax?.blockSkip;
+  if (rule === undefined || ![...rule.chars].some((c) => line.includes(c))) return null;
+  const levels = new Set<string>();
+  for (const token of tokenizeLine(line, cp).tokens) if (token.kind === 'skip') levels.add(token.text.replace(/\D/g, '') || (rule.plainLevel ?? '/'));
+  return levels.size > 0 ? [...levels].sort() : null;
+}
+
 /** The partner word as `addressWords` reads it, digits after a blank included (`P1 2`, NC-08); global, built once per rule. */
 function partnerWordRe(address: string): RegExp {
   return new RegExp(`(?<![A-Za-z_])${address}(?![A-Za-z_])[ \\t]*[^\\sA-Za-z_(;=]*(?:[ \\t]+\\d[^\\sA-Za-z_(;=]*)*`, 'gi');
@@ -623,6 +633,8 @@ export function findMarks(
       hit = { ruleId: STOPS_AND_ENDS_RULE, mark: '', line: i + 1, partners: everyChannel, blocking: true };
     }
     if (hit === null) continue;
+    const skip = skipLevels(lines[i], cp);
+    if (skip !== null) hit.skip = skip;
     const at = o.channelOf(i + 1);
     const channels = typeof at === 'string' ? [at] : at.length > 0 ? at : [''];
     for (const channel of channels) {
@@ -810,10 +822,19 @@ export function patternStoppedProblem(path: string, pattern: string, budgetMs: n
   };
 }
 
+/**
+ * The engine gave up on a line of the program (5f-09): what the pattern finds is not all of it,
+ * so sections or waits could be missing without a word. `line` counts from 1 in the lines read.
+ */
+export function patternGaveUpProblem(path: string, pattern: string, line: number): ChannelProblem {
+  const shown = pattern.length > 60 ? `${pattern.slice(0, 57)}...` : pattern;
+  return { path, message: { key: 'channels.problems.patternGaveUp', params: { pattern: shown, line } } };
+}
+
 export type PatternGuard =
   /** `guarded: false` when nothing was checked (no pattern to check, no worker, or the worker broke). */
   | { ok: true; guarded: boolean }
-  /** The pattern that ran out of its budget, and the problem that says so. */
+  /** The pattern that ran out of its budget, or on which the engine gave up, and the problem that says so. */
   | { ok: false; problem: ChannelProblem };
 
 /**
@@ -852,6 +873,12 @@ export async function guardChannelPatterns(
     if (!verdict.ok) {
       const stopped = job.patterns.find((u) => u.path === verdict.probe) ?? job.patterns[0];
       return { ok: false, problem: patternStoppedProblem(stopped.path, stopped.pattern, verdict.budgetMs) };
+    }
+    if (verdict.gaveUp !== undefined) {
+      // A reading that may miss waits or sections is refused like a stopped one.
+      const { probe: path, line } = verdict.gaveUp;
+      const missed = job.patterns.find((u) => u.path === path) ?? job.patterns[0];
+      return { ok: false, problem: patternGaveUpProblem(missed.path, missed.pattern, line) };
     }
     guarded ||= verdict.guarded;
   }

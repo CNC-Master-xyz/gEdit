@@ -37,6 +37,7 @@ use std::rc::Rc;
 use crate::code_entry::CodeEntries;
 use crate::corner;
 use crate::cycles::{self, Hole};
+use crate::data_entry;
 use crate::decimal::{Context, Decimal};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -2046,6 +2047,11 @@ pub fn compute(context: &Json, lines: &[String]) -> Result<String, String> {
             walker.line(text, number);
         }
         walker.finish(marks);
+    }
+    for open in data_entry::unclosed(&cp, &[], body, Some(&[]), 1).inside {
+        let detail = open.warning("drawn");
+        out.not_drawn
+            .push((open.line, data_entry::UNCLOSED, detail));
     }
     out.not_drawn.sort_by_key(|(line, _, _)| *line);
     Ok(render(

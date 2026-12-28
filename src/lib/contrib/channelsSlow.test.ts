@@ -20,8 +20,12 @@ const none = { ...slow, problems: [], truncated: false } as ChannelSet;
 let current: ChannelSet = slow;
 let params: unknown = { layout: 'single-file', list: [{ id: '1', name: 'A' }], syncMarks: [] };
 
+/** Check Wait Codes asks the service's guarded check only (5f-05); the unguarded one is not there to call. */
+let guardedCheck: () => Promise<unknown> = () => Promise.reject(new Error('not asked'));
+const reports: unknown[] = [];
+
 vi.mock('$lib/stores/channels', () => ({
-  channels: { fresh: () => current, forDoc: () => current, params: () => params, ruleLabel: () => '' },
+  channels: { fresh: () => current, forDoc: () => current, params: () => params, ruleLabel: () => '', checkGuarded: () => guardedCheck() },
   sameMarkId: (a: string, b: string) => a === b,
 }));
 vi.mock('$lib/app/dialogs', () => ({ dialogs: {} }));
@@ -31,8 +35,8 @@ vi.mock('$lib/app/outlineService', () => ({ computeJumpLines: () => ({}), comput
 vi.mock('$lib/app/status', () => ({ status: { show: (text: string, o?: { error?: boolean }) => shown.push({ text, error: o?.error === true }) } }));
 vi.mock('$lib/monaco/editorService', () => ({ editor: { cursor: () => ({ line: 3 }), getLines: () => [], getLineCount: () => 0 } }));
 vi.mock('$lib/stores/documents', () => ({ docs: { getActiveId: () => 'd1', get: () => ({ title: 'x.nc', path: null }) } }));
-vi.mock('$lib/stores/machines', () => ({ machines: {} }));
-vi.mock('$lib/stores/results', () => ({ results: {} }));
+vi.mock('$lib/stores/machines', () => ({ machines: { effective: () => ({ machine: { id: null, name: 'Twin' } }) } }));
+vi.mock('$lib/stores/results', () => ({ results: { show: (r: unknown) => reports.push(r) } }));
 
 const { default: contribution } = await import('./channels');
 
@@ -76,5 +80,26 @@ describe('a program too slow to read for channels (PERF-2)', () => {
     expect((await run('channels.gotoPartner'))?.text).toBe(t('channels.nav.partnerNumber'));
     current = at('1');
     expect((await run('channels.gotoPartner'))?.text).toBe(t('channels.nav.partnerNone'));
+  });
+});
+
+describe('Check Wait Codes with a pattern that is stopped (5f-05)', () => {
+  const problem = { path: 'sectionStart', message: { key: 'channels.problems.patternStopped', params: { pattern: '(a+)+$', seconds: 2 } } };
+  const said = { text: t('channels.problems.patternStopped', problem.message.params), error: true };
+
+  it('says so when the reader stops one on another open channel, and shows no report', async () => {
+    current = { ...none, layout: 'multi-file' } as ChannelSet;
+    params = { layout: 'multi-file', list: [{ id: '1', name: 'A' }], syncMarks: [] };
+    guardedCheck = () => Promise.resolve({ stopped: problem });
+    reports.length = 0;
+    expect(await run('channels.checkSync')).toEqual(said);
+    expect(reports).toEqual([]);
+  });
+
+  it('says so, not "no channel settings", when the program already has its channels off for it', async () => {
+    current = { ...none, problems: [problem] } as unknown as ChannelSet;
+    reports.length = 0;
+    expect(await run('channels.checkSync')).toEqual(said);
+    expect(reports).toEqual([]);
   });
 });

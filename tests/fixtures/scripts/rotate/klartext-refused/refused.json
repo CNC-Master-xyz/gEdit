@@ -1,5 +1,5 @@
 {
-  "message": "Nothing was changed: 12 blocks cannot be rotated: 2 blocks in a frame, 1 coordinate setting or shift, 1 subprogram or macro call, 1 block with a variable or a calculation, 2 cycles not reviewed, 3 cycles with positions of their own, 1 free contour (FK) block, 1 move around a pole that is not known. No machine chosen: a word whose reading depends on the machine would refuse the run.",
+  "message": "Nothing was changed: 11 blocks cannot be rotated: 2 blocks in a frame, 1 coordinate setting or shift, 1 subprogram or macro call, 1 block with a variable or a calculation, 1 cycle not reviewed, 3 cycles with positions of their own, 1 free contour (FK) block, 1 move around a pole that is not known. No machine chosen: a word whose reading depends on the machine would refuse the run.",
   "findings": [
     {
       "line": 5,
@@ -41,12 +41,6 @@
       "line": 17,
       "severity": "error",
       "message": "12 CYCL DEF 999 UNBEKANNT ~: a cycle whose parameters gEdit has not been told about (or one the database does not know); its positions could not be moved with the path.",
-      "reason": "cycle-not-reviewed"
-    },
-    {
-      "line": 18,
-      "severity": "error",
-      "message": "Q1=+5: a cycle whose parameters gEdit has not been told about (or one the database does not know); its positions could not be moved with the path.",
       "reason": "cycle-not-reviewed"
     },
     {

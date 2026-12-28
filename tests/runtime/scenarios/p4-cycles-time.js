@@ -5,7 +5,7 @@
 //   A. Fanuc, a machine    `statistics/fanuc-mill-g81-g83`: every field of the form starts from the machine's motion block, the run
 //                          opens a new document with the golden's CSV and the golden's findings, the program is untouched; then the
 //                          same program as a table (the default output)
-//   B. Klartext            `statistics/klartext-cycl-call`: no machine page for Klartext, so the values are typed; the golden's CSV
+//   B. Klartext            `statistics/klartext-cycl-call`: no machine is chosen, so the values are typed; the golden's CSV
 //   C. The form left empty `statistics/fanuc-no-motion`: no machine, nothing typed: the lengths and the feed time, every value a
 //                          time needs said as "not set" with one finding each
 //   D. The limits rows     `program_checks/limits-fanuc-mill` and `limits-absent`: with a machine that has limits the "Spindle speed
@@ -149,7 +149,7 @@ scenario('p4-cycles-time', { timeout: 900 }, async (h) => {
     const golden = await statisticsGolden(h, 'klartext-cycl-call')
     const { made } = await estimates('Klartext cycle 200 by CYCL CALL', golden, 'p4-stat-klartext.h', {
       inspect: (shown) => {
-        h.check('B: Klartext has no machine page, so every field but the output format starts empty (the format is the one value the form remembers)', Object.entries(shown).every(([field, value]) => field === 'format' || value === ''), shown)
+        h.check('B: no machine is chosen, so every field but the output format starts empty (the format is the one value the form remembers)', Object.entries(shown).every(([field, value]) => field === 'format' || value === ''), shown)
       },
     })
     h.check('B: the new document is expected.csv, byte for byte', made.text === golden.csv, { diff: firstDifference(made.text, golden.csv) })

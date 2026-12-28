@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { cpOf } from '../../../../tests/unit/helpers/profiles';
-import { SLOW_RULE_MS, splitLines, testChannelRules } from './tester';
+import { createInlineRunner, type GuardRunner } from '$lib/core/regexGuard/runner';
+import type { GuardJob } from '$lib/core/regexGuard/job';
+import { SLOW_RULE_MS, splitLines, testChannelRules, testChannelRulesGuarded } from './tester';
 import type { ChannelParams } from './types';
 
 const cp = cpOf('fanuc-lathe');
@@ -71,5 +73,30 @@ describe('testChannelRules', () => {
   it('splits on any line ending, and an empty text has no lines', () => {
     expect(splitLines('a\r\nb\rc\nd')).toEqual(['a', 'b', 'c', 'd']);
     expect(splitLines('')).toEqual([]);
+  });
+});
+
+// 5f-05: the settings being edited have run on nothing yet; the background reader reads first.
+describe('testChannelRulesGuarded', () => {
+  const text = ['O1', 'G13', 'M901', 'G14', 'M901'].join('\n');
+
+  it('names a stopped pattern and reads nothing', async () => {
+    const jobs: GuardJob[] = [];
+    const slow: GuardRunner = {
+      run(job, budgetMs) {
+        jobs.push(job);
+        return Promise.resolve({ status: 'timeout', budgetMs, probe: 'sectionStart' });
+      },
+      dispose() {},
+    };
+    const r = await testChannelRulesGuarded(slow, text, '', cp, single);
+    expect(jobs[0].lines).toHaveLength(5);
+    expect(r).toMatchObject({ stopped: true, sections: [], marks: [], rules: [], outside: [], abandoned: false });
+    expect(r.problems.map((x) => [x.path, x.message.key])).toEqual([['sectionStart', 'channels.problems.patternStopped']]);
+  });
+
+  it('answers as testChannelRules when the patterns came through', async () => {
+    const r = await testChannelRulesGuarded(createInlineRunner(), text, '', cp, single, { now: () => 0 });
+    expect(r).toEqual(testChannelRules(text, '', cp, single, { now: () => 0 }));
   });
 });

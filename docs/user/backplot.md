@@ -229,6 +229,7 @@ in the plot or on a row goes to the line in the comparison.
 | A move whose start is not known | For example the first moves of a program, before every axis has been written. |
 | A move with one axis not known | An axis is known at only one end of the move, for example the first Z move after `G28`, or `G43 Z25.` at the start of a program. |
 | A move whose kind is not known | The program does not say whether it is a rapid or a feed move. |
+| Data without its end code | A Fanuc `G10 L52` (or another data block) has no `G11`. Everything below it, up to the next `G11` or the next program, reads as data and is not drawn. Check whether the `G11` is missing. |
 | A rounding or a chamfer at a corner | The size stands in the program, but the plot shows a sharp corner. On a Fanuc lathe a `C` in a `G1` along one axis counts as a chamfer until the program moves a C axis, and never under `G12.1`, where it is an axis. A `,R` or `,C` in a block without a feed move is not listed: the control ignores it there. |
 | A cycle gEdit cannot write out | Not a drilling cycle of a milling program, or one that Expand Drilling Cycles refuses too. |
 

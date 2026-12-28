@@ -347,9 +347,9 @@ describe('hoverText: a local variable among the assignment words (`syntax.extend
 
   it('keeps an address of the control an address, and an option address the database lacks undescribed', () => {
     expect(okumaHover('N40 SB=1200 M13', 'SB=')).toContain('**SB** — Driven\\-tool speed');
-    // `TP` is one of the control's own addresses (the profile lists it) that the database has
+    // `QA` is one of the control's own addresses (the profile lists it) that the database has
     // no entry for yet: that is "not described", never a variable.
-    const text = okumaHover('N50 T010101 TP=1', 'TP') as string;
+    const text = okumaHover('N50 G101 C90 QA=2', 'QA') as string;
     expect(text).toContain('does not describe this word yet');
     expect(text).not.toContain('Variable');
   });
@@ -369,14 +369,21 @@ describe('hoverText: a local variable among the assignment words (`syntax.extend
       ['TS=020007', 'TS', 'Turret to a mounted tool'],
       ['TSG=020007', 'TSG', 'Turret to a mounted tool'],
       ['TG=05 OG=1', 'OG', 'Offset group'],
+      // 5d-11: the words that stand beside a tool call.
+      ['TL=050505 BT=1', 'BT', 'Cutting position of the turret'],
+      ['T050505 TP=1', 'TP', 'Cutting position of the turret'],
+      ['TL=050505 BA=45', 'BA', 'Angle of the B axis'],
+      ['OF=12', 'OF', 'Another offset number'],
+      ['OS=2', 'OS', 'Edge of a grooving tool'],
+      ['TDS=1', 'TDS', 'Posture for the offset'],
     ] as const) {
       const text = okumaHover(line, name) as string;
       expect(text, `${name} in ${line}`).toContain(`**${name}** — ${label}`);
       expect(text, name).not.toContain('Variable');
     }
     // Known to be the control's own, and not described: never a variable of the program.
-    for (const name of ['BT', 'BA', 'OF', 'OS', 'TP']) expect(okumaHover(`${name}=1`, name), name).toContain('does not describe this word yet');
-    expect(okumaHover('TDS=1', 'TDS')).toBeNull();
+    for (const name of ['CL', 'QA']) expect(okumaHover(`${name}=1`, name), name).toContain('does not describe this word yet');
+    expect(okumaHover('ATP=1', 'ATP')).toBeNull();
   });
 
   it('describes the same words as before on a profile that lists no addresses', () => {

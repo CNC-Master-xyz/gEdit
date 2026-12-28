@@ -162,6 +162,17 @@ pub struct CodeEntry<'c> {
     pub tapping: bool,
     /// `tapping` by its truth value.
     pub tapping_truthy: bool,
+    /// `ownSpindle`, what the control does with the spindle by itself: `"starts"` when it
+    /// switches it on while this cycle runs (the call needs no spindle start before it, and is
+    /// none for what follows), `"orients"` when it stops it at an angle.
+    pub own_spindle: Option<&'c str>,
+    /// `actsAtDefinition`: the cycle works where it is defined and is never called.
+    pub acts_at_definition: bool,
+    /// `wordConflicts` as written; [`CodeEntry::word_conflicts`] reads its rows.
+    pub word_conflicts: &'c [Json],
+    /// `builderDatum`: the positions of the block count from a point the machine builder sets,
+    /// and not from the machine datum (Heidenhain `M92`).
+    pub builder_datum: bool,
     /// `tappingElsewhere`: the code taps on other controls of the family.
     pub tapping_elsewhere: bool,
     /// `pitchFeed`, `tapping` or `pitchFeedAmbiguous` by their truth value: the cycle
@@ -179,6 +190,30 @@ pub struct CodeEntry<'c> {
     pub arc_count: Option<(&'c str, ArcCountKind)>,
 }
 
+/// One row of `wordConflicts`: words of a code the control refuses in a state, where it takes
+/// the code itself (Brother: `,C` under scaling, `G10` with `L2` under a mirror).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WordConflict {
+    /// The addresses, upper case; one of them in the block is enough.
+    pub words: Vec<String>,
+    /// Only with one of these whole numbers behind the word; empty: with any value.
+    pub values: Vec<String>,
+    /// The states, as in `conflicts`.
+    pub conflicts: Vec<String>,
+    /// Only when the block writes the work offset in use.
+    pub offset_in_use: Option<OffsetInUse>,
+}
+
+/// How a block names the work offset it writes (`offsetInUse`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OffsetInUse {
+    /// The address of the number, upper case.
+    pub word: String,
+    /// The offset codes the number counts, from 1; empty: the number is the one written with
+    /// the offset code (`G54.1 P2`).
+    pub codes: Vec<String>,
+}
+
 /// What the count word of an arc code counts (`arcCount`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArcCountKind {
@@ -191,6 +226,36 @@ pub enum ArcCountKind {
 }
 
 impl<'c> CodeEntry<'c> {
+    /// The rows of `wordConflicts`. One that lacks a member it needs is left out: nothing is
+    /// refused on a row that cannot be read.
+    pub fn word_conflicts(&self) -> Vec<WordConflict> {
+        let texts = |value: &Json| -> Vec<String> {
+            let texts = value.items().iter().filter_map(Json::as_str);
+            texts.map(str::to_uppercase).collect()
+        };
+        let row = |row: &Json| {
+            let in_use = row.get("offsetInUse");
+            let offset_in_use = match in_use.as_obj() {
+                Some(_) => Some(OffsetInUse {
+                    word: in_use.get("word").as_str()?.to_uppercase(),
+                    codes: texts(in_use.get("codes")),
+                }),
+                None => None,
+            };
+            let states = row.get("conflicts").items().iter();
+            let read = WordConflict {
+                words: texts(row.get("words")),
+                values: texts(row.get("values")),
+                conflicts: states
+                    .filter_map(|c| c.as_str().map(str::to_string))
+                    .collect(),
+                offset_in_use,
+            };
+            (!read.words.is_empty() && !read.conflicts.is_empty()).then_some(read)
+        };
+        self.word_conflicts.iter().filter_map(row).collect()
+    }
+
     /// Reads the marks of one entry. Anything that is not an object reads as an entry with no
     /// marks.
     pub fn read(json: &'c Json) -> CodeEntry<'c> {
@@ -214,6 +279,10 @@ impl<'c> CodeEntry<'c> {
             pitch_feed_ambiguous: false,
             tapping: false,
             tapping_truthy: false,
+            own_spindle: None,
+            acts_at_definition: false,
+            word_conflicts: &[],
+            builder_datum: false,
             tapping_elsewhere: false,
             threads_truthy: false,
             expand: None,
@@ -263,6 +332,10 @@ impl<'c> CodeEntry<'c> {
                     read.tapping_truthy = value.truthy();
                     threads |= value.truthy();
                 }
+                "ownSpindle" => read.own_spindle = one_of(value, &["starts", "orients"]),
+                "actsAtDefinition" => read.acts_at_definition = value.is_true(),
+                "wordConflicts" => read.word_conflicts = value.items(),
+                "builderDatum" => read.builder_datum = value.is_true(),
                 "tappingElsewhere" => read.tapping_elsewhere = value.is_true(),
                 "expand" => read.expand = expand_of(json),
                 _ => {}

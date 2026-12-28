@@ -31,7 +31,7 @@
       "check": "Refused in this state",
       "checkId": "stateConflicts",
       "severity": "warning",
-      "message": "TOOL CALL: the control refuses it while tool centre point control is on (M128, line 5)"
+      "message": "7 TOOL CALL 2 Z S6000: the control refuses a tool call while tool centre point control is on (M128, line 5); switch it off with M129 before the tool call"
     },
     {
       "line": 13,

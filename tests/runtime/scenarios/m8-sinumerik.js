@@ -234,9 +234,9 @@ scenario('m8-sinumerik', { timeout: 540, files: REPO_FILE }, async (h) => {
   const alone = await suggestAt(h, scratch, 2, endOf(2))
   const aloneLabels = alone.db.map((row) => row.label)
   h.check('CYCLE8 offers the CYCLE8x cycles of the database, and nothing else', alone.showing && aloneLabels.length === cycles.length && cycles.every((code) => aloneLabels.includes(code)), { got: aloneLabels, want: cycles })
-  // M9 (WP9.1) added CYCLE800 and CYCLE832 to the database; by number they come after
-  // CYCLE89 and before CYCLE840.
-  h.check('in the order of their numbers: CYCLE89, then CYCLE800, CYCLE832 and CYCLE840', JSON.stringify(aloneLabels.slice(-4)) === JSON.stringify(['CYCLE89', 'CYCLE800', 'CYCLE832', 'CYCLE840']), aloneLabels)
+  // By number, not by spelling and not in the database's own order: CYCLE840 comes after CYCLE89, CYCLE800 and the rest.
+  const byNumber = [...cycles].sort((a, b) => Number(a.slice('CYCLE'.length)) - Number(b.slice('CYCLE'.length)))
+  h.check('in the order of their numbers: CYCLE89 before the three-digit cycles, CYCLE840 behind CYCLE832', JSON.stringify(aloneLabels) === JSON.stringify(byNumber) && byNumber.indexOf('CYCLE89') < byNumber.indexOf('CYCLE800') && byNumber.indexOf('CYCLE832') < byNumber.indexOf('CYCLE840'), { got: aloneLabels, want: byNumber })
   const behindMcall = await suggestAt(h, scratch, 3, endOf(3))
   h.check('behind MCALL, the same cycles', JSON.stringify(behindMcall.db.map((row) => row.label)) === JSON.stringify(aloneLabels), behindMcall.db.map((row) => row.label))
   const behindMove = await suggestAt(h, scratch, 4, endOf(4))

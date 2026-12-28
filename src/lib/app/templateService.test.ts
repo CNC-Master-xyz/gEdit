@@ -449,6 +449,20 @@ describe('the block number of new text near a data entry (Fanuc G10 L52 … G11)
     for (const line of [2, 3, 4]) expect(envAt(line), `line ${line}`).toEqual([null, false]);
   });
 
+  it('is none in a data entry however long it is, with and without the modal index (5c-08)', () => {
+    const long = ['N10 G10 L52', ...Array.from({ length: 12_000 }, (_, i) => `N${i + 1} R1`)];
+    expect(envAt(12_001, long)).toEqual([null, false]);
+    const asked: number[] = [];
+    const io = {
+      editor: { getLineCount: () => long.length, getLines: (_id: string, s: number, e: number) => long.slice(s - 1, e) },
+      docs: { get: () => undefined },
+      now: () => new Date(2026, 0, 1),
+      dataEntryKnown: (_id: string, line: number) => (asked.push(line), { line: Math.floor(line / 1000) * 1000, open: true }),
+    };
+    expect(templateEnv(io as never, 'd1', cp, 12_001).numbered).toBe(false);
+    expect(asked.length).toBe(1);
+  });
+
   it('is none in a program whose only N words are parameter numbers', () => {
     expect(envAt(5, ['O1', 'G10 L52', 'N3404 R1', 'G11', 'G0 X0', 'M30'])).toEqual([null, false]);
     expect(envAt(1, ['O1', 'G10 L52', 'N3404 R1', 'G11', 'G0 X0', 'M30'])).toEqual([null, false]);

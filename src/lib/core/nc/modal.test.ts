@@ -7,10 +7,13 @@
 // `null` before the build reaches a line, `applyChange` dropping only later snapshots,
 // `buildSome` within its budget, `statesAfter` equal to `stateAfter` line by line.
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { validateProfile } from '$lib/core/profiles/validate';
 import { PROFILES, ctx, indexOver, program, type Ctx } from '../../../../tests/unit/helpers/modalIndex';
+import { dataEntryAfter } from './dataEntry';
 import { maskComments } from './mask';
 import { ModalIndex, ModalInterpreter, SNAPSHOT_EVERY, STATES_MAX } from './modal';
 import { tokenizeLine } from './tokenizer';
@@ -289,6 +292,18 @@ describe('the defined cycle (rule 11)', () => {
     expect(s[4].modalCall).toBeNull();
     expect(s[5].block.cycle).toBeNull();
     expect(s[6].definedCycle?.code).toBe('CYCL DEF 200');
+  });
+});
+
+describe('a cycle the code data does not describe (rule 11, 5c-42)', () => {
+  /** The list both twins are held to (the crate reads it in `tests/undescribed_cycles.rs`). */
+  const shared = JSON.parse(readFileSync(resolve(process.cwd(), 'tests/fixtures/defined-cycle/cases.json'), 'utf8')) as {
+    cases: { name: string; profile: string; lines: [string, string, string][] }[];
+  };
+
+  it.each(shared.cases)('$name ($profile)', ({ profile, lines }) => {
+    const states = walk(ctx(profile), lines.map((row) => row[2]));
+    expect(states.map((s, i) => [s.definedCycle?.code ?? '', s.block.cycle ?? '', lines[i][2]])).toEqual(lines);
   });
 });
 
@@ -590,6 +605,24 @@ describe('ModalIndex', () => {
     for (let n = 0; n <= lines.length; n++) expect(index.stateAfter(n), `line ${n}`).toEqual(oracle[n]);
     // Backwards too: the reader's walk starts over from the nearest snapshot.
     for (let n = lines.length; n >= 0; n -= 7) expect(index.stateAfter(n), `line ${n}`).toEqual(oracle[n]);
+  });
+
+  it('knows from the nearest snapshot whether a data entry is open, also before it is built and after an edit', () => {
+    const lines = ['G0 X0', 'G10 L52', ...Array.from({ length: 40 }, (_, i) => `N${i + 1} R1`), 'G11', ...program(30)];
+    const index = indexOver(lines, 10);
+    expect(index.dataEntryKnown(35)).toEqual({ line: 0, open: false });
+    buildAll(index);
+    expect(index.dataEntryKnown(9)).toEqual({ line: 0, open: false });
+    for (const [line, want] of [[10, 10], [35, 30], [42, 40]]) expect(index.dataEntryKnown(line)).toEqual({ line: want, open: true });
+    expect(index.dataEntryKnown(55)).toEqual({ line: 50, open: false });
+    for (let n = 1; n <= lines.length; n++) {
+      const walked = dataEntryAfter((l) => lines[l - 1], n, ctx('fanuc-gcode').cp);
+      expect(dataEntryAfter((l) => lines[l - 1], n, ctx('fanuc-gcode').cp, (l) => index.dataEntryKnown(l)), `line ${n}`).toBe(walked);
+    }
+    // The G10 is gone: what the lines behind it knew is dropped at once.
+    lines[1] = 'G1 X1.';
+    index.applyChange(2, lines.length, (n) => lines[n - 1]);
+    expect(index.dataEntryKnown(35)).toEqual({ line: 0, open: false });
   });
 
   it('answers null outside the document', () => {

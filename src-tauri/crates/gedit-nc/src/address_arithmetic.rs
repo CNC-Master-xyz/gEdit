@@ -1726,7 +1726,7 @@ impl<'a> Run<'a> {
             selection_first: 1,
             selection_state: None,
             fk: RefCell::new(None),
-            data_entry: DataEntry::of(&cp.profile),
+            data_entry: DataEntry::of(cp),
             in_force: InForce::default(),
             starts_again: None,
             unknown_above: Vec::new(),
@@ -1749,7 +1749,7 @@ impl<'a> Run<'a> {
             return;
         }
         let code = match &self.data_entry {
-            Some(entry) => entry.code.clone(),
+            Some(entry) => entry.code().to_string(),
             None => return,
         };
         let found: Vec<(i64, &'static str, String)> = block
@@ -2524,16 +2524,21 @@ impl<'a> Run<'a> {
             .copied()
             .collect();
 
-        // A definition, known or not, replaces the one before it and ends a modal call.
+        // A definition, known or not, replaces the one before it. One that works where it is
+        // defined (`CYCL DEF 400`) leaves it, and so its call and `M89`.
         let defines: Vec<&'a Json> = cycles
             .iter()
             .filter(|(e, _)| sets_of(&self.interp.entries, e).text("cycle") == Some("define"))
             .map(|(e, _)| *e)
             .collect();
-        if !defines.is_empty() || block.generic_cycle.is_some() {
+        let replaces = !defines.is_empty() || self.interp.block_definition().is_some();
+        if replaces || block.generic_cycle.is_some() {
             let defined = self.new_group(GroupKind::Define, defines.last().copied(), number);
+            if !replaces {
+                return Some(defined);
+            }
             self.defined = Some(defined);
-            self.modal_call = false;
+            self.modal_call = self.interp.modal_call().is_some();
             let code = upper(&code_of(self.groups[defined].entry, ""));
             if let Some(served) = self.served.get(&code).copied() {
                 self.link(defined, served);
@@ -6442,6 +6447,10 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Ok(frame) => frame,
         Err(outcome) => return outcome,
     };
+    if let Some(refused) = frame.unclosed_refusal("") {
+        return Outcome::ok(&refused);
+    }
+    let (open, known_below) = (frame.unclosed_data().clone(), frame.known_below());
     let run::Setup {
         profile,
         cp,
@@ -6509,7 +6518,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
 
     let mut run = Run::new(setup, &cp, entries);
     run.is_selection = scope.selection;
-    run.following = following;
+    run.following = known_below;
     run.tap_feeds = tap_feeds;
     run.iso_below = iso_below;
     run.in_force = in_force;
@@ -6534,11 +6543,12 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     collect_findings(&run, &mut findings);
     findings.items.sort_by_key(|finding| finding.0);
     let message = summary(&run, &findings);
-    Outcome::ok(&script::envelope(
+    let payload = script::envelope(
         &out[above..].join("\n"),
         Some(&message),
         Some(&findings_json(&findings)),
-    ))
+    );
+    Outcome::ok(&run::say_open_ahead(&open, lines, payload))
 }
 
 #[cfg(test)]

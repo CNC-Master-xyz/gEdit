@@ -6,7 +6,7 @@
 // rule (AD-19 rules 1-12,
 // the defined cycle of §7.4 and rule 11b, the cycle a word in front of it makes modal
 // (Sinumerik `MCALL`), rules 13-17, the speed-limit bound, indexed assignment words,
-// the main spindle by number), driven by the **effective** compiled profile and code
+// the main spindle by number, rule 18 for the data lines of a Fanuc `G10 L52`), driven by the **effective** compiled profile and code
 // database it is given and by no dialect name. The reference is `tests/fixtures/modal/**`, every
 // golden unchanged (`modal.golden.test.ts`), and the per-line parity check
 // `tests/unit/modalStates.slow.test.ts`, which runs this interpreter over every golden's program
@@ -40,6 +40,7 @@ import { axisWordsOf, lookupCode, normalizeCode } from '$lib/core/codes/lookup';
 import type { CodeDb, CodeEntry, CodeSets } from '$lib/core/codes/types';
 import type { CompiledProfile, FeedUnit } from '$lib/core/profiles/types';
 import type { ParamSource } from '$lib/core/machines/types';
+import { dataEntryOf, dataEntryStep, type DataEntryRule, type KnownDataEntry } from './dataEntry';
 import { maskComments } from './mask';
 import { tokenizeLine } from './tokenizer';
 import { namesNoTool, nextTool } from './nextTool';
@@ -114,10 +115,42 @@ function namesMainSpindle(token: NcToken, speedAddress: string, mainSpindle: str
   return sameSpindle(address.slice(speed.length), mainSpindle);
 }
 
+/** The machining cycles that a call runs and the code data does not describe. */
+const MACHINING_CYCLES = new Set([
+  1, 3, 4, 5, 6, 15, 16, 27, 28, 29, 39, 210, 211, 212, 213, 214, 215, 230, 231, 272, 273, 274, 275, 276, 286, 287, 292, 810, 811, 812,
+  813, 814, 815, 820, 821, 822, 823, 824, 830, 831, 832, 840, 841, 842, 850, 851, 852, 860, 861, 862, 870, 871, 872, 880, 883,
+]);
+
+/** The cycles that work where they are defined, besides the touch probe cycles 400 to 499 and 1400 to 1499. */
+const DEFINITION_CYCLES = new Set([239, 270, 271, 285, 600, 601, 800, 801, 1000, 1001, 1002, 1030, 1032, 1033]);
+
+/**
+ * `numbered_cycle` in `modal.rs`, which names the manual pages: what a cycle that the code data
+ * does not describe is to the next call, by its number. `null` for one that works where it is
+ * defined and so leaves the cycle that a call runs.
+ */
+function numberedCycle(number: string | undefined): 'machining' | 'unread' | null {
+  const whole = (number ?? '').split('.')[0];
+  const n = /^[+-]?[0-9]+$/.test(whole) ? Number(whole) : NaN;
+  if (DEFINITION_CYCLES.has(n) || (n >= 400 && n <= 499) || (n >= 1400 && n <= 1499)) return null;
+  return MACHINING_CYCLES.has(n) ? 'machining' : 'unread';
+}
+
+/** `SEL CYCLE` names a program that the next cycle call runs (TNC 640 cycles p. 66). */
+const SELECTS_CYCLE = /SEL\s+CYCLE/i;
+
 /** `_next_code_token`: the next token that is not whitespace. */
 function nextCodeToken(tokens: readonly NcToken[], start: number): NcToken | undefined {
   for (let i = start; i < tokens.length; i++) if (tokens[i].kind !== 'whitespace') return tokens[i];
   return undefined;
+}
+
+/** The number of the keyword code at `tokens[i]`, its own or the one in the next token (`CYCL DEF` + `207`). */
+function keywordNumber(tokens: readonly NcToken[], i: number): string | undefined {
+  const own = tokens[i].valueText;
+  if (own !== undefined) return own;
+  const next = nextCodeToken(tokens, i + 1);
+  return next !== undefined && next.address === undefined ? next.valueText : undefined;
 }
 
 /** `_zero_words_of`: the angle words of `frameZeroWords`, upper case. */
@@ -291,6 +324,10 @@ interface Inner {
    * null while no such block is open (`_feed_back`).
    */
   feedBack: { feed: WordSeen | null; unitWord: string | null } | null;
+  /** Rule 18: the next line stands in a data entry (Fanuc `G10 L52` … `G11`). */
+  dataOpen: boolean;
+  /** Rule 18: the line just applied stands in one, the line with the end code included. */
+  dataLine: boolean;
 }
 
 function emptyBlock(): Block {
@@ -367,6 +404,10 @@ export class ModalInterpreter {
   private readonly hasEmptyCloses: boolean;
   /** Rule 11b: the database has a `'call-modal-next'` word at all (only then is a block searched for one). */
   private readonly hasModalNext: boolean;
+  /** The database has cycles that are defined and called (Heidenhain). */
+  private readonly hasDefinitions: boolean;
+  /** Such cycles are `G` codes (DIN/ISO). */
+  private readonly hasGDefinitions: boolean;
   /** Rule 17: the database has a `blockFeed` code at all (only then is a block searched for one). */
   private readonly hasBlockFeed: boolean;
   /** Rule 11b: the block being applied holds a `'call-modal-next'` word. */
@@ -383,6 +424,8 @@ export class ModalInterpreter {
   private owned: Map<NcToken, string> | null = null;
   /** The database has an M function that owns the speed word: `M19 S45`, an angle. */
   private orients = false;
+  /** Rule 18: the data entry the profile declares (`dataEntry.ts`), or null. */
+  private readonly dataEntry: DataEntryRule | null;
   private s!: Inner;
 
   // Per block, filled by `readValues` and read in the same `update` only (`_read_values`).
@@ -401,6 +444,7 @@ export class ModalInterpreter {
   constructor(cp: CompiledProfile, db: CodeDb) {
     this.cp = cp;
     this.db = db;
+    this.dataEntry = dataEntryOf(cp);
     const profile = record(cp.profile);
     const addresses = record(profile.addresses);
     this.feedAddress = nonEmpty(addresses.feed)?.toUpperCase() ?? 'F';
@@ -437,6 +481,8 @@ export class ModalInterpreter {
     this.zeroPrefix = typeof prefix === 'string' && prefix.length === 1 ? prefix.toUpperCase() : '';
     this.hasEmptyCloses = codes.some((e) => emptyClosesOf(e) !== null);
     this.hasModalNext = codes.some((e) => e.sets?.cycle === 'call-modal-next');
+    this.hasDefinitions = codes.some((e) => e.sets?.cycle === 'define');
+    this.hasGDefinitions = codes.some((e) => e.sets?.cycle === 'define' && /^G\d/.test(e.code));
     this.hasBlockFeed = codes.some((e) => e.blockFeed === true);
     this.heads = new Set();
     for (const entry of codes) {
@@ -513,6 +559,8 @@ export class ModalInterpreter {
       blockLower: false,
       blockOwner: null,
       feedBack: null,
+      dataOpen: false,
+      dataLine: false,
     };
     this.owned = null;
     const fromOf = (key: string): ParamSource | undefined => {
@@ -574,6 +622,7 @@ export class ModalInterpreter {
       }
       this.clearBlock();
     }
+    if (this.dataEntry !== null && this.dataLine(tokens, line, this.dataEntry)) return;
 
     // Two passes, because a block is not a sentence: every code of the block is applied
     // before a single address word is read (rules 4 and 6 depend on it).
@@ -584,6 +633,7 @@ export class ModalInterpreter {
     // behind it in the same block (if any) becomes the new one.
     this.modalNext = this.hasModalNext && codes.some((code) => this.entryOf(code)?.sets?.cycle === 'call-modal-next');
     if (this.modalNext) s.mcall = null;
+    if (this.hasDefinitions) this.applyUndescribed(tokens, line, masked);
     for (const code of codes) this.applyCode(code, line);
     if (this.hasStartFrames && !s.positionWritten) s.positionWritten = this.writesPosition(tokens, codes);
     if (this.hasBlockFeed && s.feedBack === null && codes.some((code) => this.entryOf(code)?.blockFeed === true)) {
@@ -599,6 +649,30 @@ export class ModalInterpreter {
     }
     if (!(this.hasRatesFor && codes.some((code) => this.entryOf(code)?.ratesFor !== undefined))) this.applyWords(tokens, line);
     if (masked !== '') this.applyTool(tokens, masked, line);
+  }
+
+  /**
+   * Rule 18: true when the line stands in a data entry (Fanuc `G10 L52` … `G11`), and then it is
+   * done. Its words are values the control stores (`T101 S3000 F200` fills the tool table), no
+   * modes, no feed, no speed and no tool. Of the line that ends the entry only its codes count.
+   */
+  private dataLine(tokens: NcToken[], line: number, rule: DataEntryRule): boolean {
+    const s = this.s;
+    let text = '';
+    // The text is read only behind an opening block: most programs never have one.
+    if (s.dataOpen) for (const token of tokens) text += token.text;
+    const step = dataEntryStep(s.dataOpen, text, tokens, this.cp, rule);
+    s.dataOpen = step.after;
+    s.dataLine = step.inside;
+    if (!step.inside) return false;
+    this.axisPlane = false;
+    this.modalNext = false;
+    this.owned = null;
+    if (!step.after) {
+      this.readValues([]);
+      for (const code of this.writtenCodes(tokens)) this.applyCode(code, line);
+    }
+    return true;
   }
 
   private clearBlock(): void {
@@ -989,6 +1063,46 @@ export class ModalInterpreter {
     }
   }
 
+  /**
+   * Rule 11: a definition of a cycle the database does not describe (`CYCL DEF 272`, `G880`,
+   * `SEL CYCLE`) replaces the one before it as well. A call runs it under the name it is written
+   * with, and nothing else is known of it. The number says which ones leave the cycle defined
+   * before (`numberedCycle`).
+   */
+  private applyUndescribed(tokens: readonly NcToken[], line: number, masked: string): void {
+    let found = SELECTS_CYCLE.test(masked) ? 'SEL CYCLE' : null;
+    let machining = false;
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      let number: string | undefined;
+      let name: string;
+      let entry: CodeEntry | null;
+      if (token.kind === 'keyword') {
+        name = token.address || token.text;
+        number = keywordNumber(tokens, i);
+        entry = this.entryOf(this.joinedCode(name, number) ?? name);
+        if (entry === null) continue;
+        if (number !== undefined) name = `${name} ${number.split('.')[0]}`;
+      } else if (this.hasGDefinitions && token.kind === 'word' && token.address?.toUpperCase() === 'G' && !isAssignment(token) && token.valueText) {
+        number = token.valueText;
+        name = token.address + number;
+        entry = this.entryOf(name);
+      } else {
+        continue;
+      }
+      const undescribed = entry === null || (entry.group === 'cycle' && entry.sets?.cycle === undefined && entry.actsAtDefinition !== true);
+      const definition = undescribed ? numberedCycle(number) : null;
+      if (definition === null) continue;
+      found = name;
+      machining = definition === 'machining';
+    }
+    if (found === null) return;
+    this.s.definedCycle = { code: found, line, pitchFeed: false };
+    // The next machining cycle defined with `CYCL DEF` ends `M89`. Behind one nobody knows and
+    // behind `SEL CYCLE` the positions still count as calls.
+    if (machining) this.s.modalCall = null;
+  }
+
   /** Rule 11: a cycle defined once and run where it is called (§7.4 rules 1–4). */
   private applyDefined(cycle: 'define' | 'call' | 'call-modal', code: string, line: number, pitch: boolean): void {
     const s = this.s;
@@ -1248,6 +1362,7 @@ export class ModalInterpreter {
       tcp: s.tcp === null ? null : Object.freeze({ code: s.tcp.code, line: s.tcp.line }),
       pitchFeedAmbiguous: s.blockAmbiguous ?? s.modalAmbiguous,
       block: Object.freeze(block),
+      ...(s.dataLine && this.dataEntry !== null ? { dataEntry: this.dataEntry.openText } : {}),
     }) as ModalState;
   }
 
@@ -1255,6 +1370,11 @@ export class ModalInterpreter {
   snapshot(): unknown {
     const snap: Snapshot = { inner: cloneInner(this.s) };
     return snap;
+  }
+
+  /** Rule 18: whether a data entry is open behind the line of a `snapshot()`. */
+  static dataOpen(s: unknown): boolean {
+    return (s as Snapshot).inner.dataOpen;
   }
 
   /** Puts back a `snapshot()` of an interpreter built with the same profile and database. */
@@ -1478,6 +1598,15 @@ export class ModalIndex {
     this.copier.restore(snap.interp);
     const lineState = snap.lineState === undefined ? undefined : Object.freeze({ ...snap.lineState });
     return Object.freeze({ line: k * this.every, interp: Object.freeze(this.copier.snapshot() as object), lineState });
+  }
+
+  /**
+   * The nearest valid snapshot at or before `line`, and whether a data entry is open behind it (rule 18): the
+   * rest of the way is `dataEntryAfter`'s. Nothing is copied: Enter asks this.
+   */
+  dataEntryKnown(line: number): KnownDataEntry {
+    const k = Math.max(0, Math.min(this.baseOf(Math.min(line, this.lineCount)), this.valid - 1));
+    return { line: k * this.every, open: ModalInterpreter.dataOpen(this.snapshots[k].interp) };
   }
 
   /** The interpreter `snapshotAtOrBefore` copies through; neither a build's nor a reader's. */

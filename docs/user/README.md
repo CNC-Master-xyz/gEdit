@@ -164,8 +164,8 @@ the channels of a program lined up at their waits, use the channel view: **Chann
 the first 50 open, with a message. You can also drag files onto the window from Finder or
 Explorer; folders are ignored with a message.
 
-Double-click on an NC file opens it in the running gEdit on Windows and macOS; on Linux use
-**Open** or drop the files on the window ([Folders and files from the
+Double-click on an NC file opens it in the running gEdit (on Linux with the `.deb` or `.rpm`
+package; see [Folders and files from the
 system](folders.md#opening-files-from-the-system)).
 
 A file that is already open is brought forward instead of being opened twice, and the status
@@ -837,7 +837,8 @@ So, whatever you switch on:
 - **A parameter number stays** (Fanuc): between `G10 L52` and `G11` the `N` is the number of
   the parameter the line writes, so `N1420 P1 R20000` and `N1421 P1 R20000` are different
   lines. Every line behind such a `G10` keeps its `N`, the line with the `G11` included, and
-  a value there keeps its decimal point whatever the machine
+  a value there keeps its decimal point whatever the machine. With *Number format* left out,
+  `N01420 R010` and `N1420 R10` are the same line; a `T` there is compared as written
   ([which `G10` this holds for](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)).
 - **Labels stay**: Okuma `NLAP1`, Sinumerik `LOOP_A:`, Klartext `LBL`. A block number
   glued to a name (`N30XNOW=62` on Sinumerik or Okuma) stays too, since the control

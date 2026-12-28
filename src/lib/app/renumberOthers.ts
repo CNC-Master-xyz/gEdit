@@ -36,7 +36,7 @@ import { get, writable } from 'svelte/store';
 import { dialogs as appDialogs } from '$lib/app/dialogs';
 import { lockRefusal } from '$lib/app/readOnlyLock';
 import { status as appStatus } from '$lib/app/status';
-import { applyOtherReferences, findOtherReferences, renumberedSourceOf } from '$lib/core/transforms/otherReferences';
+import { applyOtherReferences, findOtherReferences, renumberedSourceOf, touchedAny } from '$lib/core/transforms/otherReferences';
 import { applyLines as applyLinesToModel } from '$lib/monaco/applyLines';
 import { editor as appEditor } from '$lib/monaco/editorService';
 import { docs as appDocs } from '$lib/stores/documents';
@@ -114,6 +114,7 @@ const ROW_KEYS: Record<OtherReferenceKind, string> = {
   lands: 'renumberOthers.row.lands',
   callers: 'renumberOthers.row.callers',
   kept: 'renumberOthers.row.kept',
+  twice: 'renumberOthers.row.twice',
 };
 
 /** One same-profile document as it was read for the list: the ids and versions the list depends on. */
@@ -259,11 +260,19 @@ export function createRenumberOthers(deps: RenumberOthersDeps): RenumberOthersSe
       source,
       others.map(({ lines, cp }) => ({ lines, cp })),
     );
+    // 5c-21: that `M198 P` may be the number of a file is said once, on the first row it matters for.
+    let external = false;
     others.forEach((other, i) => {
       const refs = found[i] ?? [];
       if (refs.length === 0) return;
       docs.push({ docId: other.meta.id, title: other.meta.title, version: deps.editor.versionId(other.meta.id), refs });
       for (const ref of refs) {
+        const params = { text: ref.text, newText: ref.newText ?? '', program: ref.program === '' ? t('renumberOthers.nameless') : ref.program };
+        const what = [t(ROW_KEYS[ref.kind], params)];
+        if (ref.external === true && ref.kind === 'update' && !external) {
+          external = true;
+          what.push(t('renumberOthers.row.external'));
+        }
         refRows.push({
           kind: ref.kind,
           row: {
@@ -271,7 +280,7 @@ export function createRenumberOthers(deps: RenumberOthersDeps): RenumberOthersSe
             docId: other.meta.id,
             line: ref.line,
             text: rowText(other.lines[ref.line - 1] ?? ''),
-            what: t(ROW_KEYS[ref.kind], { text: ref.text, newText: ref.newText ?? '', program: ref.program }),
+            what: what.join(' '),
           },
         });
       }
@@ -293,7 +302,7 @@ export function createRenumberOthers(deps: RenumberOthersDeps): RenumberOthersSe
     }
     // Nothing to look for (P4d review CODE-7): no program was touched, or the dialect has no
     // reference that names a block of another program. No document is read for that.
-    if (outcome.programs.length === 0 || !namesOtherPrograms(effective.cp)) return null;
+    if (!touchedAny(outcome) || !namesOtherPrograms(effective.cp)) return null;
     const sourceLines = deps.editor.getLines(docId, 1, deps.editor.getLineCount(docId));
     // The programs and calls of the renumbered document are read from its whole text after the
     // run (a run on a selection hands over only the selection's lines).

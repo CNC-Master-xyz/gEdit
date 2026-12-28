@@ -681,10 +681,15 @@ describe('the machine-parameter declaration', () => {
     expect(lathePaths((p) => (choices(p)[1].codes = 'fanuc-lathe-c'))).toEqual([]);
   });
 
-  it('lets an overlay set four members and nothing else', () => {
+  it('lets an overlay set its members and nothing else', () => {
     expect(lathePaths((p) => (choices(p)[1].overlay = { numbering: { step: 10 } }))).toEqual([]);
     expect(lathePaths((p) => (choices(p)[1].overlay = { syntax: { decimalPointSignificant: true } }))).toEqual([
-      'machineParams.variants[0].choices[1].overlay.syntax',
+      'machineParams.variants[0].choices[1].overlay.syntax.decimalPointSignificant',
+    ]);
+    // 5d-44: how many M codes a block takes differs between the generations of a control.
+    expect(lathePaths((p) => (choices(p)[1].overlay = { syntax: { maxMCodes: 2 } }))).toEqual([]);
+    expect(lathePaths((p) => (choices(p)[1].overlay = { syntax: { maxMCodes: 0 } }))).toEqual([
+      'machineParams.variants[0].choices[1].overlay.syntax.maxMCodes',
     ]);
     expect(lathePaths((p) => (choices(p)[1].overlay = { codes: 'fanuc' }))).toEqual([
       'machineParams.variants[0].choices[1].overlay.codes',

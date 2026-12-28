@@ -590,8 +590,13 @@ describe('TransformResult.renumbered (§6.6 rule 11)', () => {
     ]);
   });
 
-  it('leaves out a program without a name, and is absent where no number changed', () => {
-    expect(run(FANUC, ['G0 X0', 'G1 X1'], FREE).renumbered).toEqual({ byText: false, prefix: 'N', programs: [] });
+  it('lists a program without a name apart (5c-21), and is absent where no number changed', () => {
+    expect(run(FANUC, ['N1 G0 X0', 'G1 X1'], FREE).renumbered).toEqual({
+      byText: false,
+      prefix: 'N',
+      programs: [],
+      nameless: [{ changed: new Map([[1, '10']]), created: new Set([10, 20]), duplicated: new Set() }],
+    });
     expect(run(FANUC, ['O1000', 'N10 G0 X0', 'N20 M30'], {}).renumbered).toBeUndefined();
     // Spacing alone is no changed number.
     expect(run(FANUC, ['O1000', 'N10 G0 X0', 'N20 M30'], { alignColumn: 8 }).renumbered).toBeUndefined();

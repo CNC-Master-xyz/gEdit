@@ -46,6 +46,7 @@ function harness(over: Partial<BootstrapDeps> = {}): Harness {
   const deps: BootstrapDeps = {
     setContextProvider: () => log.push('setContextProvider'),
     commandContext: () => CONTEXT,
+    readAhead: () => void log.push('readAhead'),
     loadSettings: async () => log.push('loadSettings'),
     activateLanguage: async () => log.push('activateLanguage'),
     loadUiState: async () => log.push('loadUiState'),
@@ -81,6 +82,7 @@ describe('startApp', () => {
     await createStartApp(h.deps)();
     expect(h.log).toEqual([
       'setContextProvider',
+      'readAhead',
       'loadSettings',
       'activateLanguage',
       'loadUiState',
@@ -100,7 +102,7 @@ describe('startApp', () => {
   });
 
   // P4.37 (§6.9 rule 39): the first messages are already in the right language, so the set is awaited
-  // before the user files are read and before the commands, ribbon and panels are registered.
+  // before the user files are applied (they are only asked for earlier) and before the commands, ribbon and panels are registered.
   it('waits for the language set before anything else is read or registered', async () => {
     let finish!: () => void;
     const slow = new Promise<void>((resolve) => (finish = resolve));
@@ -115,7 +117,7 @@ describe('startApp', () => {
     await vi.waitFor(() => expect(h.log).toContain('activateLanguage start'));
     // Nothing after the language has run while the set is still loading.
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(h.log).toEqual(['setContextProvider', 'loadSettings', 'activateLanguage start']);
+    expect(h.log).toEqual(['setContextProvider', 'readAhead', 'loadSettings', 'activateLanguage start']);
     finish();
     await started;
     const at = (name: string): number => h.log.indexOf(name);

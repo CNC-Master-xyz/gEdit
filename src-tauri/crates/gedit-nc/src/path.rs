@@ -2114,7 +2114,10 @@ impl<'a> PathTracker<'a> {
                 self.flow.reset(&self.axes);
             }
         }
-        if self.flow_on {
+        // A line of a data entry (Fanuc `G10 L52` … `G11`) moves nothing and names no block: its
+        // `N` is a parameter number, its `X` a value the control stores.
+        let data = self.interp.is_data_line(&tokens);
+        if self.flow_on && !data {
             self.flow_before(&tokens, number);
         }
         self.interp.update(&tokens, number, &masked, None);
@@ -2125,7 +2128,7 @@ impl<'a> PathTracker<'a> {
         };
         step.before = before.clone();
         step.levels = self.levels.clone();
-        let wrote = self.block(&mut step, &tokens, number, record);
+        let wrote = !data && self.block(&mut step, &tokens, number, record);
         let homed = self.homed(&step);
         if !homed.is_empty() {
             let mut levels = (*self.levels).clone();
@@ -2143,8 +2146,11 @@ impl<'a> PathTracker<'a> {
         step.pole = self.pole.clone();
         step.pole_line = self.pole_line;
         self.last = Some(step.after.clone());
-        step.tokens = tokens;
-        step.masked = masked;
+        // No command reads a word of a data line.
+        if !data {
+            step.tokens = tokens;
+            step.masked = masked;
+        }
         if self.flow_on {
             self.flow_after(&mut step, number);
         }
@@ -4418,7 +4424,11 @@ impl<'a> PathTracker<'a> {
             }
         };
         let entry = self.interp.entry(&running);
-        let cycle = entry.and_then(|entry| self.entries.of(entry).sets.text("cycle"));
+        let cycle = if self.interp.is_undescribed(&running) {
+            Some("define")
+        } else {
+            entry.and_then(|entry| self.entries.of(entry).sets.text("cycle"))
+        };
         if !matches!(cycle, Some("start") | Some("define")) {
             return; // a thread move (`G32`) is a move, not a cycle
         }

@@ -7,7 +7,7 @@
 //!   the effective profile `resolved/effective/index.json` names for it, the state after
 //!   every line in the goldens' notation (`render` below). The
 //!   first state of a golden is whole; each later one holds only the keys whose value
-//!   differs from the state before it.
+//!   differs from the state before it (`"dataEntry": null`: the key is gone again).
 //! - `owner-public.json`: for every owner-public program (`tests/fixtures/nc/owner-public`),
 //!   with the effective profile `owner-public-profiles.json` names for it (that file is
 //!   written by the TypeScript test: the profile detection picks is TypeScript's), one digest
@@ -105,6 +105,10 @@ fn render(state: &Json) -> Json {
     // Only on a database with a code that makes the spindle word a position (Okuma `G297`).
     if let Some(angle) = state.as_obj().and_then(|obj| obj.get("spindleAngle")) {
         out.insert("spindleAngle", angle.clone());
+    }
+    // Only on a line of a data entry (Fanuc `G10 L52` … `G11`).
+    if let Some(code) = state.as_obj().and_then(|obj| obj.get("dataEntry")) {
+        out.insert("dataEntry", code.clone());
     }
     Json::Obj(out)
 }
@@ -279,6 +283,10 @@ fn goldens_text() -> String {
                     if before.get(key) != value {
                         delta.insert(key, value.clone());
                     }
+                }
+                // The one key a state may lose again: `null` says that it is gone.
+                if !before.get("dataEntry").is_null() && state.get("dataEntry").is_null() {
+                    delta.insert("dataEntry", Json::Null);
                 }
                 Json::Obj(delta)
             };

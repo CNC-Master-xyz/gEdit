@@ -3776,6 +3776,21 @@ fn a_finding_calls_no_other_line_a_tapping_block() {
             changed: &[],
             says: &[(1, "tapping block on line 2 (CYCLE84)"), (4, "S800 is in force on line 5, with CYCLE84 of line 2 still active. gEdit cannot tell whether that line taps")],
         },
+        // The external call `M198` (5c-19), also of a program that has the number of one in this file.
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "S500 M3", "G84 X0. Y0. Z-10. R2. F625.", "S800", "M198 P2000", "G80", "M30", "O2000", "M99"],
+            changed: &[],
+            says: &[(2, "(G84)"), (4, "S800 is in force on line 5, with G84 of line 3 still active. gEdit cannot tell whether that line taps")],
+        },
+        Tap {
+            entry: "fanuc-lathe/defaults",
+            command: SPEED,
+            program: &["O1", "G97 S500 M3", "G84 Z-10. R2. F1.25", "S800", "M198 <PART>", "G80", "M30"],
+            changed: &[],
+            says: &[(2, "(G84)"), (4, "S800 is in force on line 5, with G84 of line 3 still active. gEdit cannot tell whether that line taps")],
+        },
         Tap {
             entry: "fanuc-gcode/defaults",
             command: SPEED,

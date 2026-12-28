@@ -1282,7 +1282,9 @@ fn hidden_cycle(step: &Step, tracker: &PathTracker) -> Option<String> {
     }
     let running = running.filter(|r| !r.is_empty())?;
     let entry = interp.entry(&running);
-    if !one_of(sets_in(interp, entry).get("cycle"), &["start", "define"]) {
+    if !one_of(sets_in(interp, entry).get("cycle"), &["start", "define"])
+        && !interp.is_undescribed(&running)
+    {
         return None;
     }
     if step.kind == "frame" {

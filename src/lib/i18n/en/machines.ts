@@ -443,6 +443,9 @@ export default {
       sectionEndHelp: 'Optional. Without it a section runs to the next start.',
       sectionSeparator: 'Separator inside one start line',
       sectionSeparatorHelp: 'Optional. One character, for example /, when one line starts several {nouns}.',
+      sectionLinesUnnumbered: 'Section lines take no block number',
+      sectionLinesUnnumberedHelp:
+        'Tick this when a number in front of the line that starts or ends a section hides it, as with $1. Renumber, the number on Enter and templates then write none on these lines.',
       fileName: 'File names match',
       fileNameHelp: 'A pattern for the name, with (?<stem>…) and (?<channel>…). Optional.',
       fileNameFor: 'The other files are named',
@@ -484,6 +487,7 @@ export default {
     unitMm: 'Millimetres (mm)',
     unitInch: 'Inches',
 
+    viewLabel: 'Part of the page',
     motionTitle: 'Motion',
     rapidTitle: 'Rapid rate',
     rapid: 'Rapid rate {axis} ({unit})',

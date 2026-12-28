@@ -50,6 +50,8 @@ export default {
     longLines: '{count} lines longer than {max} characters were not read for channels and wait codes.',
     /** T171: a pattern of the channel rules ran past its time budget in the background reader and was stopped. */
     patternStopped: 'The pattern “{pattern}” took longer than {seconds} seconds on this program and was stopped, so channels are off for it. Make the pattern simpler: avoid a repeat inside a repeat, such as (a+)+.',
+    /** 5f-09: the engine answered "no match" because it gave up; channels are off, as for a stopped pattern. */
+    patternGaveUp: 'The pattern “{pattern}” needs too many steps on line {line}, and the search gave up there, so channels are off for this program. Make the pattern simpler: avoid a repeat inside a repeat, such as (a+)+.',
   },
 
   /** The program map. */
@@ -86,7 +88,7 @@ export default {
     unassignedTooltip: 'This program is not tied to a channel yet. Click to choose one.',
     /** The resolution ran out of its time (`channels.problems.tooSlow`): said, never silent (M12 fix F4). */
     tooSlow: 'Channels: too slow to read',
-    /** T171: a pattern of the channel rules ran past its time budget and was stopped (`channels.problems.patternStopped`). */
+    /** T171: a pattern of the channel rules ran past its time budget and was stopped (`channels.problems.patternStopped`), or was given up on (`patternGaveUp`, 5f-09). */
     patternStopped: 'Channels: pattern stopped',
   },
 
@@ -189,6 +191,29 @@ export default {
     sharesBlock: 'Warning: {mark} in {channel} shares its block with other words; write a wait code in a block of its own.',
     /** Manual check D2-5, a warning: a Siemens WAITM mark number outside 0 to 99. */
     markOutOfRange: 'Warning: {mark} in {channel} is not a mark number from {min} to {max}.',
+    /** 5c-11, a warning: one program starts again with M99, the other one ends. */
+    repeatsAlone:
+      'Warning: {channel} starts again from the top with {code} (line {line}), but {other} ends with {otherCode} (line {otherLine}). In its second pass {channel} waits at {mark} for {other}, which no longer runs. Check whether both programs are meant to end like this.',
+    /** `repeatsAlone` for an M99 on a block-skip line with an end behind it. */
+    repeatsAloneSkip:
+      'Warning: with block skip off, {channel} starts again from the top with /{code} (line {line}), but {other} ends with {otherCode} (line {otherLine}). In its second pass {channel} waits at {mark} for {other}, which no longer runs. Check whether both programs are meant to end like this.',
+    /** 5c-12, warnings: the waits meet, but only some of them stand on a line with `/`. A wait with a
+     *  number, on a control that also has an alarm for two different waits (Fanuc). `others` and
+     *  `otherLines` are one name and one line, or several with commas. */
+    skippedAlarm:
+      'Warning: {mark} in {channel} (line {line}) stands on a block-skip line (/), in {others} (line {otherLines}) it does not. With block skip on, the wait in {others} has no answer: that side stops there, and when {channel} comes to another wait code, the control stops with an alarm. Write the / in both or in none.',
+    /** A wait with a number (Sinumerik `WAITM`). */
+    skippedWait:
+      'Warning: {mark} in {channel} (line {line}) stands on a block-skip line (/), in {others} (line {otherLines}) it does not. With block skip on, the wait in {others} has no answer, and that side does not go on. Write the / in both or in none.',
+    /** A wait without a number (Okuma `M100`): the later ones shift. */
+    skippedCount:
+      'Warning: {mark} in {channel} (line {line}) stands on a block-skip line (/), in {others} (line {otherLines}) it does not. With block skip on, {channel} has one {mark} less, so from here on the two sides wait at the wrong places. Write the / in both or in none.',
+    /** An order number (Okuma `P`). */
+    skippedOrder:
+      'Warning: {mark} in {channel} (line {line}) stands on a block-skip line (/), in {others} (line {otherLines}) it does not. With block skip on, the {mark} in {others} does not wait for {channel}. Write the / in both or in none.',
+    /** Both sides have a `/`, with different levels. */
+    skippedLevels:
+      'Warning: {mark} stands on a block-skip line in {channel} ({level}, line {line}) and in {others} ({otherLevel}, line {otherLines}), but with different levels. When only one of the two is switched on, one side misses this wait. Write the same level in both.',
     truncated: 'The check took too long and was stopped; the findings below are incomplete.',
   },
 

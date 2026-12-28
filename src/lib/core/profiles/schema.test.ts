@@ -378,7 +378,9 @@ const BROKEN: BrokenCase[] = [
   { name: 'no tool number place', base: mill, patch: (p) => delete obj(p, 'toolCall').toolFrom },
   { name: 'a tool change trigger that does not compile', base: mill, patch: (p) => (obj(p, 'toolCall').trigger = 'M6('), vo: 'pattern-compiles' },
   { name: 'a pattern of a perhaps tool change that does not compile', base: mill, patch: (p) => (obj(p, 'toolCall').unsettled = 'G('), vo: 'pattern-compiles' },
-  { name: 'a pattern switched off in a file that builds on nothing', base: mill, patch: (p) => (obj(p, 'toolCall').unsettled = null), vo: 'nothing-to-switch-off' },
+  { name: 'a pattern switched off in a file that builds on nothing', base: mill, patch: (p) => (obj(p, 'toolCall').unsettled = null) },
+  { name: 'a colour theme switched off where the parent has no colours', base: child, patch: (p) => (p.colors = { dark: null }), vo: 'nothing-to-switch-off' },
+  { name: 'a null in a variant overlay, which switches nothing off', base: lathe, patch: (p) => (choicesOf(p)[0].overlay = { toolCall: { ignore: null } }) },
   { name: 'a needed pattern switched off', base: child, patch: (p) => (p.toolCall = { trigger: null }) },
   { name: 'a next tool pattern without the group tool', base: mill, patch: (p) => (obj(p, 'toolCall').next = 'L(\\d+)') },
   { name: 'a next tool as a number', base: mill, patch: (p) => (obj(p, 'toolCall').next = 5) },
@@ -445,7 +447,8 @@ const BROKEN: BrokenCase[] = [
   { name: 'a setting without choices', base: lathe, patch: (p) => (variants(p)[0].choices = []) },
   { name: 'a choice value twice', base: lathe, patch: (p) => (choicesOf(p)[1].value = choicesOf(p)[0].value), vo: 'unique-by-member' },
   { name: 'a choice code list that does not exist', base: lathe, patch: (p) => (choicesOf(p)[1].codes = 'fanuc-lathe-c'), vo: 'code-db-exists' },
-  { name: 'an overlay that changes the syntax', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { syntax: {} }) },
+  { name: 'an overlay that changes the syntax', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { syntax: { strings: true } }) },
+  { name: 'an overlay with no M code in a block', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { syntax: { maxMCodes: 0 } }) },
   { name: 'an overlay tool number place "previous"', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { toolCall: { toolFrom: 'previous' } }) },
   { name: 'overlay diameter addresses as one text', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { addresses: { diameter: 'X' } }) },
   { name: 'an overlay step of 0', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { numbering: { step: 0 } }) },
@@ -562,6 +565,7 @@ const ACCEPTED: { name: string; base: () => Json; patch: (p: Json) => void }[] =
   { name: 'empty machine settings', base: mill, patch: (p) => (p.machineParams = {}) },
   { name: 'an empty power-on state', base: mill, patch: (p) => (p.modal = { initial: {} }) },
   { name: 'one arc direction word', base: mill, patch: (p) => (obj(p, 'addresses').arcDirectionWords = { 'DR+': 'ccw' }) },
+  { name: 'an overlay that changes the most M codes in a block', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { syntax: { maxMCodes: 2 } }) },
   { name: 'an overlay that changes only the step', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { numbering: { step: 10 } }) },
   { name: 'an overlay with members of a later version', base: lathe, patch: (p) => (choicesOf(p)[1].overlay = { toolCall: { later: 1 }, modal: { later: 2 } }) },
   { name: 'a feeds-without-a-point choice with empty steps', base: mill, patch: (p) => ((obj(numberInput(p), 'pointlessFeeds').choices as Json[])[0].classes = {}) },
@@ -744,7 +748,8 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
   ['machineParams.variants[]', members<VariantDecl>()(['id', 'label', 'default', 'defaultBy', 'choices'])],
   ['machineParams.variants[].defaultBy', members<NonNullable<VariantDecl['defaultBy']>>()(['variant', 'values'])],
   ['machineParams.variants[].choices[]', members<VariantChoice>()(['value', 'label', 'codes', 'overlay', 'detect'])],
-  ['machineParams.variants[].choices[].overlay', members<ProfileOverlay>()(['modal', 'toolCall', 'numbering', 'addresses'])],
+  ['machineParams.variants[].choices[].overlay', members<ProfileOverlay>()(['modal', 'toolCall', 'numbering', 'addresses', 'syntax'])],
+  ['machineParams.variants[].choices[].overlay.syntax', members<NonNullable<ProfileOverlay['syntax']>>()(['maxMCodes'])],
   ['machineParams.channels', members<ChannelPresetsDecl>()(['waitLetters', 'presets'])],
   ['machineParams.channels.presets[]', members<ChannelPreset>()(['id', 'label', 'value', 'source', 'verify'])],
   ['machineParams.extraAxes', members<ExtraAxesDecl>()(['source', 'verify'])],
@@ -1026,6 +1031,7 @@ describe('schemas/profile.schema.json (P4.39a)', () => {
     expect(closed.sort()).toEqual(
       [
         '#/$defs/overlay',
+        '#/$defs/overlay/properties/syntax',
         '#/$defs/roleColors',
         '#/properties/colors',
         '#/$defs/machineParams/properties/numberInput/properties/pointlessFeeds/properties/choices/items/properties/classes',
@@ -1054,5 +1060,64 @@ describe('schemas/profile.schema.json (P4.39a)', () => {
     expect(DEFS.roleColors.propertyNames).toEqual({ enum: [...ROLES] });
     expect((DEFS.roleColors.additionalProperties as Json).pattern).toBe(HEX_COLOR.source);
     expect(JSON.stringify(at('files.extensions'))).toContain(JSON.stringify({ enum: [...NON_NC_EXTENSIONS] }));
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// `null` (5f-01): in a file with extends it takes an inherited member away (resolve.ts)
+// ---------------------------------------------------------------------------------------------
+
+/** The path of every member below plain objects; a list is one member (inside it `null` is a value). */
+function memberPaths(value: unknown, at: string[] = [], out = new Map<string, string[]>()): Map<string, string[]> {
+  if (!isRecord(value)) return out;
+  for (const [key, member] of Object.entries(value)) {
+    if (at.length === 0 && ['$schema', 'id', 'name', 'shortName', 'extends'].includes(key)) continue;
+    const path = [...at, key];
+    out.set(JSON.stringify(path), path);
+    memberPaths(member, path, out);
+  }
+  return out;
+}
+
+/** Every member a built-in profile or `every-member.json` writes. */
+const MEMBER_PATHS = [...[...RESOLVED_BUILTINS.map((entry) => entry.profile), EVERY_MEMBER].reduce((all, p) => memberPaths(p, [], all), new Map<string, string[]>()).values()];
+
+const reach = (value: unknown, path: string[]): unknown => path.reduce<unknown>((node, key) => (isRecord(node) ? node[key] : undefined), value);
+
+describe('null in a profile (5f-01)', () => {
+  it('is allowed by the schema in a file with extends wherever gEdit takes it', () => {
+    const wrong: string[] = [];
+    let taken = 0;
+    for (const path of MEMBER_PATHS) {
+      // A parent that has the section the member is in, and if one does, the member too.
+      const has = RESOLVED_BUILTINS.filter((entry) => isRecord(reach(entry.profile, path.slice(0, -1))));
+      const parents = [...has.filter((entry) => reach(entry.profile, path) !== undefined), ...has].slice(0, 1);
+      for (const { profile } of parents) {
+        const nested = path.reduceRight<unknown>((inner, key) => ({ [key]: inner }), null) as Json;
+        const file = { ...child(), extends: profile.id, ...nested };
+        if (codeProblems(file).length > 0) continue;
+        taken++;
+        if (schemaProblems(file).length > 0) wrong.push(`${String(profile.id)}: ${path.join('.')}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(taken).toBeGreaterThan(100);
+  });
+
+  it('is refused by both in a file without extends', () => {
+    const takenByCode: string[] = [];
+    const missedBySchema: string[] = [];
+    let checked = 0;
+    for (const path of MEMBER_PATHS) {
+      const entry = RESOLVED_BUILTINS.find((r) => reach(r.profile, path) !== undefined);
+      if (entry === undefined) continue;
+      const file = completeFrom(entry.profile.id as string);
+      (reach(file, path.slice(0, -1)) as Json)[path[path.length - 1]] = null;
+      checked++;
+      if (codeProblems(file).length === 0) takenByCode.push(path.join('.'));
+      if (schemaProblems(file).length === 0) missedBySchema.push(path.join('.'));
+    }
+    expect({ takenByCode, missedBySchema }).toEqual({ takenByCode: [], missedBySchema: [] });
+    expect(checked).toBeGreaterThan(100);
   });
 });
