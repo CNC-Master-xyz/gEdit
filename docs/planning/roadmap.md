@@ -84,7 +84,7 @@ The owner asked on 2026-12-28 for the phase to be done as fast as possible, with
 | feeds | The two scale commands, the taps and threads, the Tool List, the feed and speed in force, the inspector | 5b-01 to 5b-23; 5d-08, 5d-10, 5d-23, 5d-34, 5d-35, 5d-37, 5d-41, 5d-47, 5d-51, 5d-57 |
 | cycles | Expand Drilling Cycles, Extents, Statistics and Time, Edit Cycle, the Backplot | 5c-01, 5c-02, 5c-04, 5c-14 to 5c-18, 5c-22 to 5c-26; 5d-03, 5d-04, 5d-05, 5d-07, 5d-13, 5d-17, 5d-18, 5d-19, 5d-21, 5d-27, 5d-28 |
 | checks | Check Program, Check Wait Codes, Renumber, the Fanuc data lines, the program map | 5c-03, 5c-05 to 5c-12, 5c-19 to 5c-21; 5d-06, 5d-20, 5d-29, 5d-30, 5d-32, 5d-36, 5d-44, 5d-45, 5d-48, 5d-50, 5d-53 |
-| dialects | How a program is read, coloured, searched and recognised | 5d-09, 5d-16, 5d-22, 5d-24, 5d-31, 5d-33, 5d-38, 5d-39, 5d-40, 5d-42, 5d-43, 5d-46, 5d-49, 5d-52, 5d-54, 5d-55, 5d-56, 5d-58 |
+| dialects | How a program is read, coloured, searched and recognised | 5d-09, 5d-16, 5d-22, 5d-24, 5d-31, 5d-33, 5d-38, 5d-39, 5d-40, 5d-42, 5d-43, 5d-46, 5d-49, 5d-52, 5d-54, 5d-55, 5d-56, 5d-58, 5d-59 to 5d-68 |
 | app | The app window, the settings dialog and code leftovers | 5f-01 to 5f-21 |
 | help | Code entries and templates | 5h-01 to 5h-10; 5d-01, 5d-11 |
 | ci | Tests, CI and the runtime suite on GitHub | 5g-01 to 5g-05; of 5g-10 and 5g-11 what a hosted runner can answer |
@@ -300,11 +300,11 @@ Dialect `okuma-osp-mill` ([D7.1](more-dialects.md#d71-okuma-osp-machining-centre
 The tool words of a lathe with a tool changer, in `okuma-osp` ([the paper](syntax/okuma-p300s-additions.md#6-what-was-built)).
 
 - [ ] 5d-08 **Two words of the tool changer in one block** (`TL=050607 TDG=010012`): the first number counts, without a warning. No page shows such a block.
-- [x] 5d-09 **`TD=010005M423` without a space:** the tool is read, the `M423` has no colour and no help. *Done 2026-12-28:* the value of `TD=`, `TL=`, `TDG=`, `TG=` and every other `=` word ends where its number ends, so the word behind it has its colour and its help, and every command reads it.
+- [x] 5d-09 **`TD=010005M423` without a space:** the tool is read, the `M423` has no colour and no help. *Done 2026-12-28:* the value of `TD=`, `TL=`, `TDG=`, `TG=` and every other `=` word ends where its number ends, so the word behind it has its colour and its help, and every command reads it. Behind a variable or a formula the end is not known (5d-67).
 - [ ] 5d-10 **`TD=0`:** feeds behind it, before the next call, stay with the tool before, as after a plain `T0000`.
 - [ ] 5d-11 **Words without a help text:** `BT=`, `BA=`, `OF=`, `OS=`, `TDS=`, `TP=`.
 - [ ] 5d-57 **`TL=` read without a machine:** the tool list says once that it assumed two-digit offsets (`TL=012112` is tool 21 then, and tool 12 on a machine with 200 or more offsets). The owner's answer 5.0-04.
-- [x] 5d-58 **Packed blocks:** `F9FA=300` and `P1FA=300` were read as one word named `F9FA` or `P1FA`, `FA=300M54` as `FA` with the value `300M54`, and the scale commands, Tool List and Address Arithmetic passed such a word without a message. *Done 2026-12-28:* an address in front of `=` is letters or one letter with digits, and a number, a closed bracket or a variable ends where the next letter stands. A name that runs on (`X=DIA1F0.2`) cannot be told apart: it stays unread, and the scale commands and Tool List name the lost speed or feed. No manual says that blanks may be left out in general; the one for the tool changer prints `TD=010005M423`.
+- [x] 5d-58 **Packed blocks:** `F9FA=300` and `P1FA=300` were read as one word named `F9FA` or `P1FA`, `FA=300M54` as `FA` with the value `300M54`, and the scale commands, Tool List and Address Arithmetic passed such a word without a message. *Done 2026-12-28:* an address in front of `=` is letters or one letter with digits, and a number, a closed bracket or a variable ends where the next letter stands. A name that runs on (`X=DIA1F0.2`) cannot be told apart: it stays unread, and the scale commands and Tool List name the lost speed or feed. Not covered: a word behind a variable or a formula of the Sinumerik (5d-67), and a Sinumerik block that begins with packed axis words (5d-66). No manual says that blanks may be left out in general; the one for the tool changer prints `TD=010005M423`.
 
 #### Haas and Mazak
 
@@ -324,7 +324,7 @@ Dialect `brother` ([D7.3](more-dialects.md#d73-brother-and-hurco-nc)).
 - [ ] 5d-19 **Extents:** `G81 … K0` / `G36 …` gives no depth and lists no later holes; `M98 P100 X99.` counts `X99.`, which the control ignores.
 - [ ] 5d-20 **Check Program:** `M142` / `M303 S500` / `G100 T2` / `G1 X40.` warns about a spindle start; alarms not reported for `G10 L2`/`L20`/`L98`/`L99`, corner `C` and `R`, spiral and cone under scaling, mirroring or rotation, and `G17`–`G19` under `G68`.
 - [ ] 5d-21 **Refused more than needed:** a negative `Q` in `G73`/`G83` (`G83 … Q-4.`); the reason given for `G120` is wrong.
-- [ ] 5d-22 **Not expressible today:** one or three `M` codes in a block as a machine setting; the meaning of `R` in `G100`; the control generation; hiding the parent's template `tilted-plane` (its id now carries the mirror).
+- [ ] 5d-22 **Not expressible today:** one or three `M` codes in a block as a machine setting; the meaning of `R` in `G100`; the control generation; hiding the parent's template `tilted-plane` (its id now carries the mirror). *Design, 2026-12-28:* (1) A machine setting *M codes in a block*, three (default) or one; it sets the `maxMCodes` that Check Program reads, and a machine may change only this one member of `syntax`. (2) A machine setting *Control*: any (default, says nothing), C00, B00 or A00; Check Program warns once per line at a code this control does not have, and no other command refuses because of it. (3) Brother's own template for the tilted plane gets its own id, so the list shows one entry. (4) `R` in `G100` gets no setting before a program of a machine with a tool arm shows what is needed; the commands must not change it silently.
 
 #### Mazak series T
 
@@ -385,6 +385,10 @@ Dialect `fagor-8065` ([D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26); [t
 - [ ] 5d-62 **The inspector and the state in force** read the ISO part of a Sinumerik program as Siemens code (found with 5d-54), so a value can be wrong there and behind it. Upper-Case Typing and Auto Space do not know the bracket comments of that part. Both limits are in the user guide.
 - [ ] 5d-63 **Okuma `WHILE [...] DO 1` … `END 1`** is not followed as a loop (found by the lane checks): Translate and Extents say nothing about a `G91` in it that changes the state for the next pass. Mirror has to go on refusing `G1 X40 WHILE Z-10`, and Translate `G1 X40 DO=5 Z-10 F0.2`. Code data.
 - [ ] 5d-64 **Klartext, an axis with only a sign** (`TCH PROBE 0.1 X- Z-5`) has no colour, although it is read as a word (found with 5d-46).
+- [ ] 5d-65 **Okuma lathe, `V1=LD+5`:** the right side of an assignment can be read as address words (`LD`). It must stay one value, and a command that changes text must leave the line alone. To be checked when 5h-02 is on `dev`. Low priority.
+- [ ] 5d-66 **Sinumerik, a block that begins with packed axis words** and ends in an `=` word (`X10Y20CR=15`, `G2X10Y20CR=15`, `G1X10Y20RND=2`) is read as one name in front of the `=`: Translate, Mirror and Extents leave the block out without a message and move the others. A letter with a number and no `=`, bracket, comma or operator behind it is an address (840D sl programming manual 2019, p. 51). Older than 5d-58.
+- [ ] 5d-67 **Sinumerik, a word behind a variable or a formula without a blank** (`X=R1F300`, `X=(R1+5)F300`, `X=10*SIN(30)F300`, `X=R1Y5F300`) is not read, and Scale Feed Rates, Scale Spindle Speeds, Tool List, Address Arithmetic and Translate do not say so. The same on the Okuma lathe for `X=VC1Y=5F300`, for Translate on `X=VC1Y5`, and for Address Arithmetic on `X=DIA1F0.2`.
+- [ ] 5d-68 **An axis word behind a variable assignment in the same block** (Okuma `M8 V1=5 Z5.`, `N10 V1=5 Z5. X20 F0.3`): Translate, Mirror and Address Arithmetic leave the `Z5.` as it is without a message, while Extents counts it.
 
 ### 5e Speed
 
