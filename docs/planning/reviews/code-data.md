@@ -392,7 +392,6 @@ Files `fanuc-lathe.json` and `fanuc-lathe-b.json` (roadmap 5h-06). `G36`, `G37`,
 | [ ] | `G83` to `G85`, `G87` to `G89`, `G83.5`, `G83.6`, `G87.5`, `G87.6` | Hole position `C`, clamp code `M`, distance back `,D`, peck `Q` of the two taps | B-64694EN-1 p.93-104, p.116-117; B-64484EN-1 p.92-95, p.110-111 | The clamp code of your machine, and that `,D` is there (0i-F Plus only). Address Arithmetic now changes the positions of a block with these words in system A; before, it left the block with a note. **Open question:** the text says the clamp code stays until `G80`, the examples write it in every hole. |
 | [ ] | `G85`, `G89` | Way out at twice the feed | B-64694EN-1 p.102-103 | At the same feed on a machine set to the Series 15 format. |
 | [ ] | `G32` (system A), `G33` (system B) | Start angle `Q` | B-64694EN-1 p.31-36; B-64484EN-1 p.30-35 | Counted in 0.001°, no decimal point, in every pass again. |
-| [ ] | `G2`, `G3` | Spiral words `L` and `Q`, taken over from the mill | B-64484EN p.84-89 (the manual for both kinds, with the form for the ZX plane); options overview of the 30i-A, p.5 (an option on the turning path too) | That your lathe has the option. The descriptions of the 16i to 21i-B name it for the milling series only (B-63522GE-02 p.90). |
 | [ ] | `H` (address, system A) | C axis, as a step | B-64694EN-1 p.26 | That `H` is a step of the C axis in degrees. |
 
 ### Okuma: added on 2026-12-28 (17)
