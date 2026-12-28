@@ -84,7 +84,7 @@ The owner asked on 2026-12-28 for the phase to be done as fast as possible, with
 | feeds | The two scale commands, the taps and threads, the Tool List, the feed and speed in force, the inspector | 5b-01 to 5b-23; 5d-08, 5d-10, 5d-23, 5d-34, 5d-35, 5d-37, 5d-41, 5d-47, 5d-51, 5d-57 |
 | cycles | Expand Drilling Cycles, Extents, Statistics and Time, Edit Cycle, the Backplot | 5c-01, 5c-02, 5c-04, 5c-14 to 5c-18, 5c-22 to 5c-26; 5d-03, 5d-04, 5d-05, 5d-07, 5d-13, 5d-17, 5d-18, 5d-19, 5d-21, 5d-27, 5d-28 |
 | checks | Check Program, Check Wait Codes, Renumber, the Fanuc data lines, the program map | 5c-03, 5c-05 to 5c-12, 5c-19 to 5c-21; 5d-06, 5d-20, 5d-29, 5d-30, 5d-32, 5d-36, 5d-44, 5d-45, 5d-48, 5d-50, 5d-53 |
-| dialects | How a program is read, coloured, searched and recognised | 5d-09, 5d-16, 5d-22, 5d-24, 5d-31, 5d-33, 5d-38, 5d-39, 5d-40, 5d-42, 5d-43, 5d-46, 5d-49, 5d-52, 5d-54, 5d-55, 5d-56, 5d-58, 5d-59 to 5d-68 |
+| dialects | How a program is read, coloured, searched and recognised | 5d-09, 5d-16, 5d-22, 5d-24, 5d-31, 5d-33, 5d-38, 5d-39, 5d-40, 5d-42, 5d-43, 5d-46, 5d-49, 5d-52, 5d-54, 5d-55, 5d-56, 5d-58, 5d-59 to 5d-69 |
 | app | The app window, the settings dialog and code leftovers | 5f-01 to 5f-21 |
 | help | Code entries and templates | 5h-01 to 5h-10; 5d-01, 5d-11 |
 | ci | Tests, CI and the runtime suite on GitHub | 5g-01 to 5g-05; of 5g-10 and 5g-11 what a hosted runner can answer |
@@ -379,7 +379,7 @@ Dialect `heidenhain-iso` ([D7.4](more-dialects.md#d74-heidenhain-diniso)), a fir
 - [ ] 5d-35 **Inspector:** `G01` stays shown after `G79:G01 X+3`, the radius compensation after `G73`, and the feed of an inch program as inch/min (most manuals say tenths, the one of the TNC 426 does not; Klartext too).
 - [x] 5d-36 **A tool call while `M128` is on** is not reported by Check Program. *Done 2026-12-28:* Reported in both dialects for a tool number, a name or a Q parameter, when the state is certain; a `TOOL CALL` with only a speed or an allowance is no longer reported.
 - [ ] 5d-37 **The `S500` of a block gEdit does not know** is still the speed in force for the inspector and the time estimate (DIN/ISO `OPEN FILE S500.H`), and in Klartext (`OPEN FILE S500`) for the tool list too.
-- [ ] 5d-38 **Edit Cycle** has no form for `G220`, `G221`, `G224`, `G120`, `G270`, `G247`, `G418`, `G800`; a comment line between two value lines hides the values below it (Klartext too).
+- [ ] 5d-38 **Edit Cycle** has no form for `G220`, `G221`, `G224`, `G120`, `G270`, `G247`, `G418`, `G800`; a comment line between two value lines hides the values below it (Klartext too). *2026-12-28:* Edit Cycle has a form for `G220`, `G221`, `G224`, `G120`, `G270` and `G247` and for their Klartext cycles (220, 221, 224, 20, 247). A cycle with a comment or blank line between its value lines is refused with the line, because the built-in commands read it only up to there and no manual says that a comment may stand there. Left: `G418` and `G800` wait for code data (their words).
 - [x] 5d-39 **Search by word:** `L4` does not find the call `L4,3`; `%NAME` and `P02 -10` cannot be searched as words. *Done 2026-12-28:* on Heidenhain DIN/ISO a search by word finds `L4,3` under `L4`, a program name with its `%` (a replace changes the program's own lines only) and a value such as `P02 -10`.
 - [x] 5d-40 **Detection:** a line `%MPF100 G71` in a Sinumerik piece opens it as DIN/ISO; a short Fanuc piece without `O…` gets no warning under this dialect. *Done 2026-12-28:* `%MPF100 G71` opens as Sinumerik unless the line ends in `*`, and a short Fanuc piece with a block no TNC writes is refused under DIN/ISO by the cleanups and the replacing scripts.
 - [ ] 5d-41 **Decimals:** half of `S3000,5` is written `S1500,` (Klartext too).
@@ -418,6 +418,7 @@ Dialect `fagor-8065` ([D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26); [t
 - [ ] 5d-66 **Sinumerik, a block that begins with packed axis words** and ends in an `=` word (`X10Y20CR=15`, `G2X10Y20CR=15`, `G1X10Y20RND=2`) is read as one name in front of the `=`: Translate, Mirror and Extents leave the block out without a message and move the others. A letter with a number and no `=`, bracket, comma or operator behind it is an address (840D sl programming manual 2019, p. 51). Older than 5d-58.
 - [ ] 5d-67 **Sinumerik, a word behind a variable or a formula without a blank** (`X=R1F300`, `X=(R1+5)F300`, `X=10*SIN(30)F300`, `X=R1Y5F300`) is not read, and Scale Feed Rates, Scale Spindle Speeds, Tool List, Address Arithmetic and Translate do not say so. The same on the Okuma lathe for `X=VC1Y=5F300`, for Translate on `X=VC1Y5`, and for Address Arithmetic on `X=DIA1F0.2`.
 - [ ] 5d-68 **An axis word behind a variable assignment in the same block** (Okuma `M8 V1=5 Z5.`, `N10 V1=5 Z5. X20 F0.3`): Translate, Mirror and Address Arithmetic leave the `Z5.` as it is without a message, while Extents counts it.
+- [ ] 5d-69 **The inspector and a cycle's value lines** (found with 5d-38): it shows the values below a comment line as not written, and on a point pattern block it shows the parameters of the cycle the pattern runs, not those of the pattern.
 
 ### 5e Speed
 
