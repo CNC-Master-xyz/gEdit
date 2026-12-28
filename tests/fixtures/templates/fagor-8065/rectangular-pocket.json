@@ -1,0 +1,26 @@
+{
+  "$format": 1,
+  "codes": "fagor-8065",
+  "profile": "fagor-8065",
+  "template": "rectangular-pocket",
+  "values": {
+    "a": "15",
+    "m": "M1",
+    "q": "5",
+    "c": "6",
+    "l": "0.3",
+    "h": "300",
+    "v": "80"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G98 X10 Y10 F150\nN120 G87 Z2 I-10 D2 A15 J40 K20 M1 Q5 B5 C6 L0.3 H300 V80\nN130 G80"
+}

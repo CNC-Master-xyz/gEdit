@@ -72,17 +72,6 @@ fn run(
     program: &[&str],
     selection: Option<(usize, usize)>,
 ) -> Answer {
-    run_marked(command, params, program, selection, &|_, _| ())
-}
-
-/// [`run`] with what `mark` changes in the code data and in the profile.
-fn run_marked(
-    command: &str,
-    params: &[(&str, Json)],
-    program: &[&str],
-    selection: Option<(usize, usize)>,
-    mark: &dyn Fn(&mut Vec<Json>, &mut Obj),
-) -> Answer {
     let resolved =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
     // An Okuma number is not read without the unit system of its machine.
@@ -90,13 +79,6 @@ fn run_marked(
         load(&resolved.join(format!("effective/{}/preset-okuma-1mm.json", OKUMA_LATHE)));
     let codes = effective.get("codes").as_str().expect("codes");
     let codes = load(&resolved.join(format!("codes/{}.json", codes)));
-    let mut codes = codes.get("codes").items().to_vec();
-    let mut profile = effective
-        .get("profile")
-        .as_obj()
-        .expect("a profile")
-        .clone();
-    mark(&mut codes, &mut profile);
     let texts = |lines: &[&str]| Json::Arr(lines.iter().map(|line| Json::from(*line)).collect());
     let (from, to) = selection.unwrap_or((1, program.len()));
     let mut scope = vec![
@@ -129,8 +111,8 @@ fn run_marked(
             object(&[("line", Json::Int(1)), ("column", Json::Int(1))]),
         ),
         ("params", object(params)),
-        ("profile", Json::Obj(profile)),
-        ("codes", Json::Arr(codes)),
+        ("profile", effective.get("profile").clone()),
+        ("codes", Json::Arr(codes.get("codes").items().to_vec())),
         ("machine", effective.get("machine").clone()),
     ]);
     let input: Vec<String> = program[from - 1..to]
@@ -320,23 +302,13 @@ fn a_move_beside_a_drawing_word_keeps_the_numbers_of_the_drawing() {
     ]);
 }
 
-/// The lines Check Program names for a cut with a spindle that stands, where the cycles of the
-/// driven tool carry `ownSpindle: "starts"`.
+// ---------------------------------------------------------------------------
+// The cycles that start the driven tool themselves (`ownSpindle`, roadmap 5c-72)
+// ---------------------------------------------------------------------------
+
+/// The lines Check Program names for a cut with a spindle that stands.
 fn standing(program: &[&str]) -> Vec<i64> {
-    const TURNING: [&str; 13] = [
-        "G178", "G179", "G181", "G182", "G183", "G184", "G185", "G186", "G187", "G188", "G189",
-        "G190", "G298",
-    ];
-    let mark = |codes: &mut Vec<Json>, _: &mut Obj| {
-        for entry in codes {
-            let mut fields = entry.as_obj().expect("an entry").clone();
-            if TURNING.contains(&entry.get("code").as_str().unwrap_or("")) {
-                fields.insert("ownSpindle", Json::from("starts"));
-                *entry = Json::Obj(fields);
-            }
-        }
-    };
-    let answer = run_marked("program_checks", &[], program, None, &mark);
+    let answer = run("program_checks", &[], program, None);
     let rows = answer.payload.get("rows").items();
     rows.iter()
         .filter(|row| row.get("checkId").as_str() == Some("spindleOff"))
@@ -402,87 +374,338 @@ fn behind_a_driven_tap_it_is_not_known_whether_the_tool_turns_p233_p236_p247() {
     }
 }
 
-/// The frames of the lathe, with the rule for `COPY` and `G127` where `ruled`: the code data gets them
-/// later.
-fn frames_twice(program: &[&str], ruled: bool) -> Vec<i64> {
-    let mark = |codes: &mut Vec<Json>, profile: &mut Obj| {
-        // `COPY` is read as a code only where the profile lists the word.
-        let syntax = profile.get("syntax").and_then(Json::as_obj);
-        let mut syntax = syntax.expect("syntax").clone();
-        let mut words = syntax.get("keywords").expect("keywords").items().to_vec();
-        words.extend(["COPY", "COPYE"].map(Json::from));
-        syntax.insert("keywords", Json::Arr(words));
-        profile.insert("syntax", Json::Obj(syntax));
-        for (code, group, frame) in [
-            ("COPY", "copy", "open"),
-            ("COPYE", "copy", "close"),
-            ("G127", "slope", "open"),
-            ("G126", "slope", "close"),
-            ("G11", "turned", "open"),
-            ("G10", "turned", "close"),
-        ] {
-            codes.retain(|entry| entry.get("code").as_str() != Some(code));
-            let mut fields = vec![
-                ("code", Json::from(code)),
-                ("group", Json::from(group)),
-                ("frame", Json::from(frame)),
-                ("axisWords", Json::from("data")),
-            ];
-            if ruled && ["COPY", "G127"].contains(&code) {
-                let rule = Json::from(format!("frame:{group}"));
-                fields.push(("conflicts", Json::Arr(vec![rule])));
-            }
-            codes.push(object(&fields));
-        }
+// ---------------------------------------------------------------------------
+// The codes the lathe learned with roadmap 5h-06
+// ---------------------------------------------------------------------------
+
+/// `code` between two moves, and `end` behind the second one.
+fn between<'a>(code: &'a str, end: &'a str) -> Vec<&'a str> {
+    vec![
+        "G90 G95 G97 S500 M3",
+        "G0 X60 Z5",
+        code,
+        "G1 X50 Z-5 F0.2",
+        end,
+        "G0 X70 Z8",
+        "M2",
+    ]
+}
+
+/// A code that moves or turns the coordinate system: the positions up to its end are refused, and
+/// the end opens nothing (LG32-164-R30 p. 311-316, 418-424; LG32-163-R10 p. 123-124, 208-213;
+/// LG33-019-R22 p. 521-524). Before, Address Arithmetic changed the move between the two with one
+/// line for the unknown code, changed the words of `COPY` without a word, and took the X behind
+/// `G171` for a diameter.
+#[test]
+fn positions_under_a_moved_coordinate_system_are_refused() {
+    for (open, close) in [
+        ("G11 X10 Z20 A30", "G10"),
+        ("COPY Z-10 Q3", "COPYE Z-10"),
+        ("G127 B30", "G126"),
+        ("G171 ATP=1", "G136"),
+        ("G171 AHP=4", "G136"),
+    ] {
+        let program = between(open, close);
+        let answer = translate((0, 0, 1), &program, None);
+        answer.wrote(&program);
+        assert_eq!(answer.findings(), ["3 frame", "4 frame"], "{open}");
+        let answer = add(1, &["X", "Z", "C"], &program, None);
+        let mut after = program.clone();
+        after[1] = "G0 X61 Z6";
+        after[5] = "G0 X71 Z9";
+        answer.wrote(&after);
+        let extents = run("extents", &[], &program, None);
+        assert!(
+            extents.findings().contains(&"4 frame".to_string()),
+            "{open}"
+        );
+    }
+}
+
+/// The mirrored X the manual only names (LG33-019-R22 p. 521): nothing says what else the block of
+/// its end code may hold, so the end stays unknown and the positions are refused to the end.
+#[test]
+fn a_mode_the_manual_only_names_has_no_end() {
+    let program = between("G105", "G104");
+    let answer = translate((0, 0, 1), &program, None);
+    answer.wrote(&program);
+    for line in ["3 ", "4 ", "5 ", "6 "] {
+        assert!(
+            answer.findings().iter().any(|row| row.starts_with(line)),
+            "line {line}: {:?}",
+            answer.findings()
+        );
+    }
+    // The end code alone is still named as unknown.
+    assert_eq!(
+        translate((0, 0, 1), &["G90 G0 X60 Z5", "G104"], None).findings(),
+        ["2 unknown-code"]
+    );
+}
+
+/// The B-axis mode and the tool offset turned with the B axis end with their own codes
+/// (LG32-163-R10 p. 376-381), so the positions behind the ends are plain again. Before, the ends
+/// were unknown codes, and everything from there to the end of the program was refused.
+#[test]
+fn the_modes_of_the_b_axis_end_with_their_own_codes() {
+    let program = [
+        "G90 G95 G97 S500 M3",
+        "G0 X60 Z8",
+        "G149",
+        "G158 TD=020002",
+        "G0 X50 Z5",
+        "G160",
+        "G148",
+        "G0 X60 Z5",
+        "G1 X50 Z-5 F0.2",
+        "G0 X70 Z8",
+    ];
+    let answer = translate((0, 0, 1), &program, None);
+    answer.wrote(&program);
+    assert_eq!(answer.findings(), ["3 frame", "4 frame", "5 frame"]);
+    // Address Arithmetic changes the positions behind the two ends, and none between them.
+    let mut after = program;
+    after[1] = "G0 X61 Z9";
+    after[7] = "G0 X61 Z6";
+    after[8] = "G1 X51 Z-4 F0.2";
+    after[9] = "G0 X71 Z9";
+    add(1, &["X", "Z"], &program, None).wrote(&after);
+    // Behind them a selection moves; only one of the two ends is not enough.
+    translate((0, 0, 1), &program, Some((8, 10))).wrote(&[
+        "G0 X60 Z6",
+        "G1 X50 Z-4 F0.2",
+        "G0 X70 Z9",
+    ]);
+    let mut open = program;
+    open[6] = "M1";
+    translate((0, 0, 1), &open, Some((8, 10))).wrote(&open[7..]);
+}
+
+/// The manual shows `G148` and `G160` without another word, so with one the mode is not taken as
+/// ended. `G10` and `G126` end their system in any case, and `G254` names all axes, on the workpiece
+/// that turns with the C axis (LG32-164-R8 p. 491-494): a block of these with a position is refused,
+/// and what follows is plain.
+#[test]
+fn a_position_beside_the_end_of_a_mode_is_refused() {
+    for (open, close) in [("G158", "G160 X50 Z-20"), ("G149", "G148 X50 Z-20")] {
+        let program = between(open, close);
+        let answer = translate((0, 0, 1), &program, Some((5, 7)));
+        answer.wrote(&program[4..]);
+        assert_eq!(answer.findings(), ["5 frame", "6 frame"], "{close}");
+    }
+    for (open, close) in [
+        ("G11 X10 Z20 A30", "G10 X50 Z-20"),
+        ("G127 B30", "G126 X50 Z-20"),
+        ("G255 X100 Z100 Y0 C0 B0 T1", "G254 X100 Z100 Y0 C0 B0"),
+    ] {
+        let program = between(open, close);
+        let answer = translate((0, 0, 1), &program, Some((5, 7)));
+        answer.wrote(&program[4..]);
+        assert_eq!(answer.findings(), ["5 coordinate-shift"], "{close}");
+        translate((0, 0, 1), &program, Some((6, 7))).wrote(&["G0 X70 Z9", "M2"]);
+    }
+}
+
+/// `COPY` is not possible under slant machining, and with a `G11` before it it is (LG32-164-R30
+/// p. 313-314, 316). Behind the end of a system the next one is right, whatever stands beside the end
+/// code (LG32-163-R10 p. 210-211 names only a system that is on).
+#[test]
+fn a_system_is_reported_only_while_another_is_on() {
+    let conflicts = |program: &[&str]| {
+        let answer = run("program_checks", &[], program, None);
+        let rows = answer.payload.get("rows").items().iter();
+        rows.filter(|row| row.get("checkId").as_str() == Some("stateConflicts"))
+            .map(|row| row.get("line").dump())
+            .collect::<Vec<_>>()
     };
-    let answer = run_marked("program_checks", &[], program, None, &mark);
-    let rows = answer.payload.get("rows").items();
-    rows.iter()
-        .filter(|row| row.get("checkId").as_str() == Some("stateConflicts"))
-        .filter_map(|row| row.get("line").as_int())
-        .collect()
+    for (program, lines) in [
+        (["G127 B30", "COPY Q2 X10", "COPYE", "G126"], vec!["3"]),
+        (["G11 X10 A20", "COPY Q2 X10", "COPYE A90", "G10"], vec![]),
+        (["G11 X10", "G10 G0 X50 Z5", "G127 B30", "G126"], vec![]),
+        (["G127 B30", "G126 G0 X50 Z5", "G127 B45", "G126"], vec![]),
+        (["G127 B30", "G126 G0 X50 Z5", "G11 X10", "G10"], vec![]),
+    ] {
+        let program = [&["G0 G90 X60 Z5"], &program[..], &["M2"]].concat();
+        let lines: Vec<String> = lines.iter().map(|line: &&str| line.to_string()).collect();
+        assert_eq!(conflicts(&program), lines, "{program:?}");
+    }
 }
 
 /// `COPY` in `COPY` (LG32-164-R30, p. 313 to 314) and `G127` in `G127` (LG32-163-R10, p. 210 to
-/// 211) are an alarm; `G11` in `G11` is right (LG32-164-R30, p. 311) and has no rule.
+/// 211) are an alarm; `G11` in `G11` is right (LG32-164-R30, p. 311).
 #[test]
-fn a_frame_in_its_own_frame_p313_and_p210() {
-    for (open, close) in [
-        ("COPY X40 Z-10 Q3", "COPYE X-5"),
-        ("G127 X40 Z0 B30", "G126"),
+fn a_system_in_itself_is_reported_where_the_control_refuses_it_p313_p210() {
+    for (open, close, found) in [
+        ("COPY Q2 X10", "COPYE", vec![4]),
+        ("G127 B30", "G126", vec![4]),
+        ("G11 X10 A20", "G10", vec![]),
     ] {
-        let twice = [
-            "G50 S2000",
-            open,
-            "G1 X30 F0.2",
-            open,
-            "G1 X20",
-            close,
-            "M02",
-        ];
-        assert_eq!(frames_twice(&twice, true), [4], "{open}");
-        assert_eq!(frames_twice(&twice, false), Vec::<i64>::new(), "{open}");
-        let apart = [
-            "G50 S2000",
-            open,
-            "G1 X30 F0.2",
-            close,
-            open,
-            "G1 X20",
-            close,
-            "M02",
-        ];
-        assert_eq!(frames_twice(&apart, true), Vec::<i64>::new(), "{open}");
+        let conflicts = |body: &[&str]| {
+            let program = [&["G0 G90 X60 Z5"], body, &["M2"]].concat();
+            let answer = run("program_checks", &[], &program, None);
+            let rows = answer.payload.get("rows").items().iter();
+            rows.filter(|row| row.get("checkId").as_str() == Some("stateConflicts"))
+                .filter_map(|row| row.get("line").as_int())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(conflicts(&[open, "G0 X50", open, close]), found, "{open}");
+        let apart = [open, "G0 X50", close, open, close];
+        assert_eq!(conflicts(&apart), Vec::<i64>::new(), "{open}");
     }
-    let turned = "G11 X40 Z0 C30";
-    let program = [
-        "G50 S2000",
-        turned,
-        "G1 X30 F0.2",
-        turned,
-        "G1 X20",
-        "G10",
-        "M02",
-    ];
-    assert_eq!(frames_twice(&program, true), Vec::<i64>::new());
+}
+
+/// No word in the block of such a code is a feed or the target of a move, and most of them the
+/// manual only names. So an `F` there is left and named, and a position behind a code that ends the
+/// frame is left and named, as with the unknown code before.
+#[test]
+fn the_words_beside_a_frame_code_are_values() {
+    for block in [
+        "G11 X10 F0.2",
+        "G158 X50 F0.2",
+        "G126 X50 F0.2",
+        "G160 X50 F0.2",
+        "G254 X50 F0.2",
+    ] {
+        let program = ["G90 G95 G97 S500 M3", "G0 X60 Z5", block, "M1"];
+        let half = run("scale_feed", &[("percent", Json::Int(50))], &program, None);
+        half.wrote(&program);
+        assert!(
+            half.findings().iter().any(|row| row.starts_with("3 ")),
+            "{block}"
+        );
+        let sum = add(1, &["X", "Z"], &program, None);
+        sum.wrote(&["G90 G95 G97 S500 M3", "G0 X61 Z6", block, "M1"]);
+        assert!(
+            sum.findings().iter().any(|row| row.starts_with("3 ")),
+            "{block}"
+        );
+    }
+}
+
+/// `G302` takes off the last step of up to three, so nothing says that the positions are plain
+/// again (LG32-164-R30 p. 421-422).
+#[test]
+fn g302_does_not_end_the_coordinate_conversion() {
+    let program = between("G303 Z5 CP=30", "G302");
+    let answer = translate((0, 0, 1), &program, None);
+    answer.wrote(&program);
+    assert_eq!(
+        answer.findings(),
+        ["3 frame", "4 frame", "5 frame", "6 frame"]
+    );
+    // Above a selection, or alone in it: the same.
+    let answer = add(1, &["X", "Z"], &program, Some((5, 7)));
+    answer.wrote(&program[4..]);
+}
+
+/// The driven-tool cycles that got their words: a shift still leaves the block, and the feed of
+/// `G190` and `G296` is scaled while the lead of `G185` and of `G107` stays.
+#[test]
+fn a_cycle_with_new_words_is_still_left_by_a_shift() {
+    for (cycle, scaled) in [
+        ("G107 X0 Z-20 K5 F1.5 D90", None),
+        ("G185 X40 Z-20 C0 K3 F2 SA=10", None),
+        (
+            "G190 X50 Z-20 C0 I3 D1 E40 F120",
+            Some("G190 X50 Z-20 C0 I3 D1 E40 F60"),
+        ),
+        (
+            "G296 X50 Z-20 C0 K3 F60 HS=0.2",
+            Some("G296 X50 Z-20 C0 K3 F30 HS=0.2"),
+        ),
+    ] {
+        let program = between(cycle, "G180");
+        for answer in [
+            translate((0, 0, 1), &program, None),
+            add(1, &["X", "Z", "C"], &program, None),
+        ] {
+            assert!(
+                answer
+                    .findings()
+                    .contains(&"3 cycle-not-reviewed".to_string()),
+                "{cycle}: {:?}",
+                answer.findings()
+            );
+            assert_eq!(answer.text().split('\n').nth(2), Some(cycle));
+        }
+        let half = run("scale_feed", &[("percent", Json::Int(50))], &program, None);
+        assert_eq!(
+            half.text().split('\n').nth(2),
+            Some(scaled.unwrap_or(cycle)),
+            "{cycle}"
+        );
+        // An F that stays, or a second feed that stays, is named.
+        assert_eq!(
+            half.findings().iter().any(|row| row.starts_with("3 ")),
+            !cycle.starts_with("G296"),
+            "{cycle}: {:?}",
+            half.findings()
+        );
+    }
+}
+
+/// The manual does not say whether `G107` and `G108` stay on (LG32-164-R30 p. 401-408). So they
+/// count as staying on: a position alone in the next block is refused, and `G0` ends the cycle.
+#[test]
+fn a_position_behind_synchronized_tapping_is_refused() {
+    for tap in ["G107 X0 Z-20 K5 F1.5", "G108 X0 Z-20 K5 F1.5"] {
+        let program = ["G90 G95 G97 S500", "G0 X60 Z5", tap, "X20", "G0 X70 Z8"];
+        let answer = add(1, &["X", "Z"], &program, None);
+        answer.wrote(&["G90 G95 G97 S500", "G0 X61 Z6", tap, "X20", "G0 X71 Z9"]);
+        assert_eq!(
+            answer.findings(),
+            ["3 cycle-not-reviewed", "4 cycle-not-reviewed"],
+            "{tap}"
+        );
+    }
+}
+
+/// `G297` goes through the bore and cuts from a point the block does not name
+/// (LG33-019-R22 p. 243-245): Extents says so.
+#[test]
+fn back_boring_from_an_unknown_point_is_named() {
+    let program = between("G297 X50 Z-10 C0 K30 F60 HS=0.2", "G180");
+    assert_eq!(run("extents", &[], &program, None).findings(), ["3 frame"]);
+    assert_eq!(
+        translate((0, 0, 1), &program, None).findings(),
+        ["3 frame", "4 frame"]
+    );
+}
+
+/// Left out of the data on purpose: each of these is named as unknown today, and no mark says what
+/// it does to the positions (LG32-163-R10 p. 268; LG33-019-R22 p. 64-67, 288-293, 520-524).
+#[test]
+fn a_code_no_mark_describes_stays_unknown() {
+    for code in [
+        "G62 Z1",
+        "G69 X50 Z-20 R5 D2 F0.2",
+        "G70 X50 Z-20 R5 D2 F0.2",
+        "G79 Y10 Z-20 F1",
+        "G22 Z10",
+        "G28",
+        "G304",
+        "G475",
+    ] {
+        let findings = translate((0, 0, 1), &between(code, "M1"), None).findings();
+        assert_eq!(findings, ["3 unknown-code"], "{code}");
+    }
+}
+
+/// The machine macros the manual only names (LG33-019-R22 p. 523) have no entry either: they are
+/// calls, and behind one Address Arithmetic still names the unknown code, also from a selection.
+#[test]
+fn a_named_macro_is_a_call_and_stays_unknown() {
+    for code in ["G172", "G205 X1", "G214"] {
+        let program = between(code, "M1");
+        assert_eq!(
+            translate((0, 0, 1), &program, None).findings(),
+            ["3 call"],
+            "{code}"
+        );
+        assert_eq!(
+            add(1, &["X", "Z"], &program, Some((4, 4))).findings(),
+            ["4 unknown-code-note"],
+            "{code}"
+        );
+    }
 }

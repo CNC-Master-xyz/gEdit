@@ -402,7 +402,7 @@ At most three digits. One M code per block, or up to three by a user parameter; 
 | `M479` | Blow-off cycle for liquid. 1, alone | new | C 274 |
 | `M480`–`M487` | Four signals, on / off in pairs | new | C 275, 279 |
 | `M490`–`M494` / `M495` * | **Coolant through the spindle on (five pressures or types) / off** | new | C 275 |
-| `M496` `M497` `M498` `M499` | Back washing, tool washing off, spindle blow on / off. C 185 calls `M497` "washing on", C 275 and C3 286 "off" **(verify)**. `M498` and `M499` alone, although C 185 allows them with `G100` | new | C 275, 185 |
+| `M496` `M497` `M498` `M499` | Back washing, tool washing off, spindle blow on / off. `M497` is "off", for the next tool change only: C 275, C3 286 and three papers of the machines say it; C 185 prints "on", a misprint (settled 2026-12-28, 5h-06). `M498` and `M499` alone, although C 185 allows them with `G100` | new | C 275, 185 |
 | `M501`–`M599` | Bring the pot with tool 1–99 to the loading place. Alone | new | C 275 |
 | `M800`–`M899` `M900`–`M999` | Signals for the machine builder's PLC. 1 | new | C 275 |
 | other two-digit numbers | sent out as a number. `M7`, `M10`, `M11` and so on have **no fixed meaning** | – | C 279 |
@@ -669,7 +669,7 @@ Forms, words in order. Values in the data must be our own; every length and `F` 
 6. Factory values of the two unit parameters on B00 (§2.1).
 7. `#3000` or `#6000` for the alarm text on C00 (§8.4).
 8. `IF […]` with an assignment, with or without `THEN` (§8.1).
-9. `M497`: washing on or off (§6). `G97`: active at power-on (§5.1). Start angle letter of `G376` (§5.3).
+9. `G97`: active at power-on (§5.1). Start angle letter of `G376` (§5.3).
 10. The factory value of "Multiple M codes in one block" (§2.2).
 11. A real Brother program. None is in the fixtures: the markers of §9 are tested only against false hits, and the dialect ships marked "not tried on real output".
 

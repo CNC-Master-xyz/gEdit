@@ -2109,7 +2109,7 @@
 {},
 {},
 {},
-{},
+{"frame": "G171"},
 {},
 {"tool": "07", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}},
 {"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "0.08", "line": 26, "variable": false}},

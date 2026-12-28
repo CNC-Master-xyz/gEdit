@@ -10,10 +10,11 @@ import { hoverAt } from '$lib/core/codes/hoverText';
 import { inspectBlock } from '$lib/core/codes/inspect';
 import { axisWordsOf, frameOf, lookupCode } from '$lib/core/codes/lookup';
 import { loadCodeDb, type CodeDbProblem } from '$lib/core/codes/load';
-import type { CodeEntry } from '$lib/core/codes/types';
+import type { CodeEntry, CodeParam } from '$lib/core/codes/types';
 import { t } from '$lib/i18n';
 import codesSchema from '../../../../schemas/codes.schema.json';
 import { applyCycleForm, cycleFormAt } from '$lib/core/templates';
+import { checkValue } from '$lib/core/codes/inspect';
 import { contextAt, openDoc } from '../../../../tests/unit/helpers/hoverDoc';
 import { testValidator } from '../../../../tests/unit/helpers/jsonSchema';
 
@@ -28,12 +29,11 @@ const codesWith = (predicate: (e: CodeEntry) => boolean): string[] => db.codes.f
 const range = (from: number, to: number, step = 1): string[] => Array.from({ length: (to - from) / step + 1 }, (_, i) => `G${from + i * step}`);
 
 describe('the code file', () => {
-  it('loads without a problem, fits the schema, stands alone and ships no template', () => {
+  it('loads without a problem, fits the schema and stands alone', () => {
     expect(problems).toEqual([]);
     const schema = testValidator().compile(codesSchema);
     expect(schema(raw) ? [] : schema.errors).toEqual([]);
     expect(raw).not.toHaveProperty('extends');
-    expect(raw).not.toHaveProperty('templates');
   });
 
   it('names each code once, with a label, a help text and the mark that nobody at a machine has checked it', () => {
@@ -140,12 +140,12 @@ describe('a word of a cycle or a call that looks like a code', () => {
   it('is no M function and no tool in the inspector', () => {
     expect(kinds('G87 Z2 I-20 J50 K30 M2 Q5')).toEqual([
       'G87 code Rectangular pocket',
-      'Z2 cycleParam Reference height, where the feed starts',
+      'Z2 cycleParam Reference height, where the feed starts; left out, the present height',
       'I-20 cycleParam Depth',
-      'J50 cycleParam Half length of the pocket',
+      'J50 cycleParam Half length of the pocket; the sign is the cutting direction: plus clockwise, minus counter-clockwise',
       'K30 cycleParam Half width of the pocket',
-      'M2 cycleParam Kind of corner',
-      'Q5 cycleParam Size of the corner',
+      'M2 cycleParam Kind of corner: 0 square, 1 rounded, 2 chamfered',
+      'Q5 cycleParam Radius of the rounding or size of the chamfer',
     ]);
     expect(kinds('#PCALL SLOT M30').at(-1)).not.toMatch(/ code | unknown /);
     expect(kinds('M30 G180 A1')[0]).toBe('M30 code End of program');
@@ -155,7 +155,7 @@ describe('a word of a cycle or a call that looks like a code', () => {
     const doc = openDoc('fagor-8065', '%PART');
     const line = 'G87 Z2 I-20 J50 K30 M2 Q5';
     const hover = hoverAt(line, line.indexOf('M2'), doc.cp, db, t);
-    expect(hover?.markdown).toBe('**M** \u2014 Kind of corner');
+    expect(hover?.markdown).toBe('**M** \u2014 Kind of corner: 0 square, 1 rounded, 2 chamfered');
     expect(hoverAt('M2', 0, doc.cp, db, t)?.markdown).toContain('End of program');
   });
 
@@ -164,7 +164,7 @@ describe('a word of a cycle or a call that looks like a code', () => {
       'G2 code Arc, clockwise', 'X160 address X axis', 'Y0 address Y axis',
       'I50 address Centre in the first axis, from the start point under G262, from part zero under G261',
       'J0 address Centre in the second axis',
-      'G81 code Drilling', 'Z2 cycleParam Reference height, where the feed starts', 'I-20 cycleParam Depth',
+      'G81 code Drilling', 'Z2 cycleParam Reference height, where the feed starts; left out, the present height', 'I-20 cycleParam Depth',
     ]);
   });
 });
@@ -215,5 +215,93 @@ describe('Edit Cycle', () => {
   it('leaves a calculated value alone', () => {
     expect(edit('N30 G81 Z2 I[P1*2]', 'I', '-12')).toMatchObject({ ok: false });
     expect(edit('N30 G81 Z2 I[P1*2]', 'Z', '3')).toMatchObject({ ok: true, lines: ['N30 G81 Z3 I[P1*2]'] });
+  });
+});
+
+// 5h-06. CY = the cycles manual of the CNC 8070 (Ref. 0809), Q = its quick reference (Ref. 0706).
+describe('5h-06: the hole patterns', () => {
+  const words = (code: string): CodeParam[] => entry(code).params ?? [];
+  const label = (code: string, address: string) => words(code).find((p) => p.address === address)?.label ?? '';
+
+  it('X and Y of G163 to G165 go from the first point to the centre, not the other way round (CY p.57-65)', () => {
+    for (const code of ['G163', 'G164', 'G165']) {
+      expect(entry(code).description, code).toMatch(/from this( first)? point to the centre, not the other way round/);
+      for (const axis of ['X', 'Y']) expect(label(code, axis), `${code} ${axis}`).toMatch(new RegExp(`^From the first point to the centre, ${axis} \\(signed`));
+    }
+  });
+
+  it('K alone runs counter-clockwise only when the tool goes straight or at rapid (CY p.57, 60)', () => {
+    for (const code of ['G163', 'G164']) expect(label(code, 'K'), code).toBe('Number of points, the first one counted; with C0 or C1 they run counter-clockwise');
+  });
+
+  it('A of G165 is the line that halves the chord, and A or I is written (CY p.63-65)', () => {
+    expect(label('G165', 'A')).toMatch(/^Angle of the line that halves the chord at a right angle/);
+    expect(label('G165', 'I')).toMatch(/^Length of the chord; .*instead of A$/);
+    expect(entry('G165').description).toMatch(/one more point/);
+  });
+
+  it('G160 to G162 have no feed: only the patterns on a circle take C and F (CY p.47-56)', () => {
+    for (const code of ['G160', 'G161', 'G162']) expect(words(code).map((p) => p.address).filter((a) => a === 'F' || a === 'C'), code).toEqual([]);
+    for (const code of ['G163', 'G164', 'G165']) expect(words(code).find((p) => p.address === 'F'), code).toMatchObject({ unit: 'feed', label: expect.stringMatching(/counts only with C1, C2 or C3$/) });
+  });
+
+  it('the points to leave out keep their three digits behind the point', () => {
+    for (const code of ['G160', 'G161', 'G162', 'G163', 'G164']) {
+      const skipped = words(code).filter((p) => 'PQRSTUV'.includes(p.address));
+      expect(skipped.map((p) => p.address).join(''), code).toBe('PQRSTUV');
+      for (const p of skipped) expect(p, `${code} ${p.address}`).toMatchObject({ unit: 'count', decimals: true, label: expect.stringContaining('10.013') });
+    }
+    const lines = ['%PART', 'T1 D1 M6', 'G81 Z2 I-20', 'G163 X30 Y0 K12 Q10.013'];
+    const doc = openDoc('fagor-8065', lines.join('\n'));
+    const view = { profile: doc.profile, cp: doc.cp, db, machine: doc.machine };
+    const { after } = contextAt(doc, 4);
+    const word = inspectBlock({ line: 4, lineCount: 4, getLine: (n: number) => lines[n - 1] ?? '' }, view, null, after).words.find((w) => w.written === 'Q10.013');
+    expect(word && checkValue(word, '10.012', view)).toBeNull();
+  });
+});
+
+describe('5h-06: the cycles and the probe', () => {
+  it('#PROBE says that the number chooses the cycle and what the words mean in each (Q p.27-31)', () => {
+    const text = entry('#PROBE').description ?? '';
+    expect(text).toMatch(/^The number behind it chooses the cycle/);
+    for (const part of ['1 measures the tool', '2 calibrates', '3 measures a surface', '8 a hole', '9 a round boss', 'On a lathe 1 to 4 are other cycles']) expect(text).toContain(part);
+    // Q p.27 (1), p.30-31 (10, 11): a position to start from, not the point that is measured.
+    expect(text).toContain('in 1 the position of the table probe, in 10 and 11 the position of the probe at the call');
+    // The words mean something else in every cycle, so none is listed for all of them.
+    expect(entry('#PROBE').params).toBeUndefined();
+  });
+
+  it('H and V of the pockets are feeds, the sign of J is the cutting direction (CY p.36-46)', () => {
+    for (const code of ['G87', 'G88']) {
+      const word = (address: string) => entry(code).params?.find((p) => p.address === address);
+      for (const address of ['H', 'V']) expect(word(address), `${code} ${address}`).toMatchObject({ unit: 'feed' });
+      expect(word('J')?.label, code).toMatch(/plus clockwise, minus counter-clockwise/);
+    }
+  });
+
+  it('the templates write the position first, the cycle in a block of its own, and G80 at the end (CY p.15, 16)', () => {
+    const own = raw.templates as { id: string; body: string; description: string }[];
+    expect(own.map((template) => template.id)).toEqual(['drill', 'drill-decreasing', 'peck-drill', 'tapping', 'ream', 'bore', 'rectangular-pocket', 'circular-pocket']);
+    for (const template of own) {
+      const lines = template.body.split('\n');
+      expect(lines, template.id).toHaveLength(3);
+      expect(lines[0], template.id).toMatch(/^\{\{N\}\}\{\{ret\}\} \{\{x\}\} \{\{y\}\} F/);
+      expect(lines[1], template.id).toMatch(/^\{\{N\}\}G8[1-8] Z\{\{z\}\} I\{\{i\}\}/);
+      expect(lines[2], template.id).toBe('{{N}}G80');
+      expect(template.description, template.id).toContain('for the CNC 8065 they are not confirmed');
+      // CY p.15-16: a cycle still active runs again at the position block.
+      expect(template.description, template.id).toContain('no other cycle active');
+    }
+  });
+
+  it('the pocket templates leave out the word for square corners and write the way to the surface (CY p.36-40)', () => {
+    const own = raw.templates as { id: string; params: { id: string; default?: string; help?: string; choices?: { value: string }[] }[] }[];
+    const of = (id: string, name: string) => own.find((t) => t.id === id)?.params.find((p) => p.id === name);
+    expect(of('rectangular-pocket', 'm')).toMatchObject({ default: '', choices: [{ value: '' }, { value: 'M1' }, { value: 'M2' }] });
+    for (const id of ['rectangular-pocket', 'circular-pocket']) {
+      expect(of(id, 'z')?.default, id).toBe('2');
+      expect(of(id, 'd')?.default, id).toBe('2');
+      expect(of(id, 'c')?.help, id).toMatch(/More than the tool diameter is an error/);
+    }
   });
 });

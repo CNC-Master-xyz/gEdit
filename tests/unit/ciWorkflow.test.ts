@@ -79,11 +79,17 @@ describe('ci.yml: a pull request of documentation only needs no macOS runner', (
 
 describe('ci.yml: which systems the Rust and bundle jobs run on', () => {
   /** The matrix expression of the job `rust`, evaluated as GitHub does for strings with && and ||. */
-  function rustSystems(event: string, ref: string): string[] {
+  function rustSystems(event: string, ref: string, inputs: { macos?: string } = {}): string[] {
     const expression = /os: \$\{\{ (fromJSON\(.*\)) \}\}\n/.exec(job(CI, 'rust'))?.[1];
     if (!expression) throw new Error('the job rust has no matrix expression');
-    const run = new Function('github', 'fromJSON', `return ${expression.replaceAll('==', '===')};`) as (github: object, fromJSON: (text: string) => string[]) => string[];
-    return run({ event_name: event, ref }, (text) => JSON.parse(text) as string[]);
+    type Run = (github: object, inputs: object, fromJSON: (text: string) => string[], format: (pattern: string, value: string) => string) => string[];
+    const run = new Function('github', 'inputs', 'fromJSON', 'format', `return ${expression.replaceAll('==', '===')};`) as Run;
+    return run(
+      { event_name: event, ref },
+      inputs,
+      (text) => JSON.parse(text) as string[],
+      (pattern, value) => pattern.replace('{0}', value),
+    );
   }
 
   it('runs Rust on Windows and Linux only on a pull request, which takes no macOS runner', () => {
@@ -100,6 +106,16 @@ describe('ci.yml: which systems the Rust and bundle jobs run on', () => {
     expect(rustSystems(event, ref)).toEqual(['macos-15', 'windows-latest', 'ubuntu-22.04']);
   });
 
+  it('takes the Intel image only when a run by hand asks for it', () => {
+    expect(CI).toContain('options: [macos-15, macos-15-intel]\n        default: macos-15\n');
+    expect(rustSystems('workflow_dispatch', 'refs/heads/dev', { macos: 'macos-15-intel' })).toEqual(['macos-15-intel', 'windows-latest', 'ubuntu-22.04']);
+    expect(rustSystems('workflow_dispatch', 'refs/heads/dev', { macos: 'macos-15' })).toEqual(['macos-15', 'windows-latest', 'ubuntu-22.04']);
+  });
+
+  it('keeps a run by hand out of the group of the push runs, which it would cancel', () => {
+    expect(CI).toContain("group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && '-manual' || '' }}\n");
+  });
+
   it('asks for a macOS runner in the job rust only', () => {
     for (const name of ['changes', 'checks', 'python', 'bundle']) expect(job(CI, name), name).not.toMatch(/^(?!\s*#).*macos/m);
   });
@@ -112,7 +128,7 @@ describe('ci.yml: which systems the Rust and bundle jobs run on', () => {
     expect(rust).toContain('src-tauri/target/debug/bundle/dmg/*.dmg');
     // after every test, so that a failed bundle keeps no test from running
     expect(rust.indexOf('npx tauri build --debug')).toBeGreaterThan(rust.lastIndexOf('cargo test'));
-    expect(rust).toContain("timeout-minutes: ${{ matrix.os == 'macos-15' && 105 || 45 }}\n");
+    expect(rust).toContain("timeout-minutes: ${{ startsWith(matrix.os, 'macos') && 105 || 45 }}\n");
   });
 
   it('builds no bundle in the job bundle on a push to dev, which builds the macOS one only', () => {
