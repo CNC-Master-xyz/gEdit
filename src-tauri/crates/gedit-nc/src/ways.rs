@@ -2132,3 +2132,59 @@ impl Returns<'_> {
         found
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::block::{self, BlockReader};
+    use crate::modal::FeedModeTracker;
+
+    /// A computed call may run every program of the text. The calls of one program share a place for
+    /// that, and beyond [`ANY_WAYS`] all calls of the text do. The ways are counted, not timed: with
+    /// ways of its own for every call the text below has 400 x 400 more in the first program alone.
+    #[test]
+    fn computed_calls_share_the_ways_to_the_programs() {
+        let read = |path: &str| {
+            let root = concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../tests/fixtures/resolved/"
+            );
+            let text = std::fs::read_to_string(format!("{root}{path}")).expect("a fixture");
+            Json::parse(&text).expect("JSON")
+        };
+        let cp = lex::compile_profile(&read("profiles/fanuc-gcode.json")).expect("a profile");
+        let codes = read("codes/fanuc.json");
+        let count = |lines: &[String]| -> usize {
+            let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+            let mut tracker = FeedModeTracker::new(codes.get("codes").items());
+            let entries = Rc::clone(tracker.entries());
+            let mut reader = WaysReader::new(&cp);
+            let mut blocks = BlockReader::new(&cp, None);
+            let mut walk = blocks.blocks(&lines, 0);
+            while let Some(mut block) = walk.next_block() {
+                for line in block.iter_mut() {
+                    block::read_line(&mut tracker, line, false, false);
+                }
+                reader.add(&block, &entries, false);
+            }
+            let ways = reader.finish(false);
+            assert_eq!(ways.end(), lines.len());
+            ways.before.values().map(Vec::len).sum()
+        };
+        let programs = |many: usize, body: &str| -> Vec<String> {
+            let one = |at: usize| [format!("O{}", at + 2), body.to_string(), "M99".to_string()];
+            (0..many).flat_map(one).collect()
+        };
+        let call = || "M98 P#1".to_string();
+        let mut lines = vec!["O1".to_string()];
+        lines.extend((0..400).map(|_| call()));
+        lines.push("M30".to_string());
+        lines.extend(programs(400, "X10."));
+        let ways = count(&lines);
+        assert!((800..10 * 400).contains(&ways), "{ways} ways");
+        // Every program has a call: a place each, until there are too many ways.
+        assert_eq!(ANY_WAYS, 100_000);
+        let ways = count(&programs(1_000, &call()));
+        assert!((1_000..3 * ANY_WAYS).contains(&ways), "{ways} ways");
+    }
+}

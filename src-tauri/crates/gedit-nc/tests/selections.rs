@@ -3230,7 +3230,8 @@ fn a_modal_call_begun_in_a_subprogram_goes_on_behind_its_return() {
     ]);
 }
 
-/// A computed call may run any program of the text. Thousands of them share one place for it.
+/// A computed call may run any program of the text. Thousands of them share one place for it: the
+/// ways are counted in `ways::tests::computed_calls_share_the_ways_to_the_programs`.
 #[test]
 fn thousands_of_computed_calls_are_read() {
     let many = 3_000;
@@ -3247,13 +3248,10 @@ fn thousands_of_computed_calls_are_read() {
         ]);
         program.push("M99".to_string());
     }
-    let start = std::time::Instant::now();
     let (lines, message, found) =
         run(SPEED, &dialect, &half(), &program, None).expect("the program is read");
     assert_eq!(lines, program, "{message}");
     assert!(!found.is_empty());
-    // 41 seconds with a way from every call to every program.
-    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
 }
 
 /// Mazak series T: a thread keeps its words along the same ways as a tap, and a subprogram belongs to
