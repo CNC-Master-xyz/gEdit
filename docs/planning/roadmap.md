@@ -268,6 +268,7 @@ The Backplot, from the open points of [its design note](backplot.md#open-points)
 - [ ] 5c-25 **Backplot, a block that writes the position the tool already stands at** gives a segment of length zero.
 - [ ] 5c-26 **Backplot, turning very large programs:** a WebGL line layer, if the measurement of [5e](#5e-speed) shows that Canvas 2D is not smooth; otherwise this item is closed with the numbers.
 - [ ] 5c-27 **Backplot, a click while a comparison is open does nothing:** the plot and the rows under *Not drawn* ask the editor to go to a block, and the editor does nothing and says nothing while a comparison is shown in its place (read in the code, not run). No program is changed.
+- [ ] 5c-28 **Backplot, a corner rounding or a chamfer is left out without a word:** Klartext `RND R5` and `CHF 2` have no row under *Not drawn*, and the plot shows a sharp corner (read in the code, not run). To probe as well: Fanuc `,R` and `,C`, Sinumerik `RND=` and `CHF=`. The guide does not name roundings and chamfers. No program is changed.
 
 ### 5d The dialects added since v1.2.0
 
