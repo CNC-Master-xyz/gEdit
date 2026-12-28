@@ -173,7 +173,7 @@ Other points:
 | A dwell that the control counts in its smallest step (`G4 P1000`) | A row that says gEdit does not convert it |
 | A word whose step gEdit does not know, on a machine that counts in steps (`A45000`) | A row that says its value is not known here |
 | A Sinumerik feed after `G70` or `G71` while the program's units differ from those of the machine | A row that says it is not clear whether it is in mm or in inch |
-| A feed per minute in a Heidenhain inch program (`F`, `Q206`) | A row that says why, see below |
+| In a Heidenhain inch program, the feed of a cycle (`Q206`) or of a rotary axis alone (`L A+90 F100`) | A row that says why, see below |
 | The feed of a Heidenhain cycle (`Q206`) while `M136` is in force, where it is a variable or calculation | A row that says the unit is not clear |
 | `G` and `M` codes, block and program numbers, also where another word names one (`M98 P1000`), labels, comments | Nothing, without a row |
 
@@ -188,10 +188,16 @@ positions. After `G70` or `G71` it stays in the units of the machine, which gEdi
 A cutting speed under `G96` and the lead of a thread (`K` or `I` of `G33`, `G34`, `G331`, `G332`) follow
 all four codes.
 
-For a feed in a Heidenhain inch program you read *In an inch program this control may count a feed in
-tenths of an inch. gEdit does not read {word} reliably there yet, so the calculator takes no such feed
-and writes none.* No machine setting changes that. `FU`, `FZ` and positions are not affected, and
-**Calculate Selection** still works on a sum in such a feed.
+In a Heidenhain inch program the control counts `F` in tenths of an inch per minute. `F100` comes to the
+tape as 10 inch/min, and 12 inch/min is written as `F120`, 10.25 inch/min as `F102.5`. `FU`, `FZ` and
+positions are in inch. Behind a bare `F` the calculator writes no number: insert the result as a word.
+
+The feed of a cycle (`Q206`) and the feed of a block that moves only rotary axes are refused there: *In an
+inch program it is not certain what {word} counts here. This control counts the F of a path in tenths of
+an inch per minute, but the manuals do not say it for the feed of a cycle, and the F of a rotary axis is
+in degrees per minute. The calculator takes no such feed and writes none.* The same holds for an `F`
+behind an `M` function gEdit does not know. No machine setting changes that. **Calculate Selection** still
+works on a sum in such a feed.
 
 If there is nothing to take at all, you read *The selection has no value the calculator can take.*
 
@@ -667,20 +673,21 @@ Not fixed in this version.
 
 In the reading of the program that the calculator builds on:
 
-- **Heidenhain inch programs, `F`.** The control counts `F` there in tenths of an inch per minute, so
-  `F100` runs 10 inch/min. Elsewhere in gEdit it shows as 100 inch/min. The calculator **refuses** such
-  a feed, to the tape and into the program.
-- **Sinumerik, `G70` and `G71`.** gEdit takes them as the unit of `F` too, but the control reads `F`
-  in its basic system; only `G700` and `G710` switch the feed. The calculator **refuses** a feed after
-  `G70` or `G71` while the program's units differ from those of the machine. It cannot know the basic
-  system of your control: set the units of the machine to it. If they do not match, a feed after `G70`
-  or `G71` can be **taken** in the wrong unit.
-- **`M19 S90`** is a spindle position. On Fanuc and similar controls the calculator **takes** it as a
-  spindle speed of 90: it arrives on the tape so, **Use State at Cursor** fills it, and a speed can be
-  written over it.
+- **Heidenhain inch programs, the feed of a cycle.** No manual we found says whether `Q206` and the
+  other feeds of a cycle count tenths of an inch there, as `F` does. The calculator **refuses** them, to
+  the tape and into the program.
+- **Sinumerik, `G70` and `G71`.** After them the control goes on reading `F` in its basic system; only
+  `G700` and `G710` switch the feed. gEdit takes the units of the machine for the basic system, in mm
+  when no machine is chosen, but it cannot know that of your control: set the units of the machine to it.
+  The calculator **refuses** a feed after `G70` or `G71` while the program's units differ from those of
+  the machine. If the machine is set wrong, a feed can be **taken** in the wrong unit.
+- **`M19 S90`** is a spindle position on a Fanuc mill or lathe, a Mazak mill, Sinumerik and Fagor: an
+  angle, and the speed written before stays in force. On an Okuma lathe gEdit does not know what an `S`
+  beside `M19` is, and takes it for a speed.
 - **`M103 F20`** in Klartext is a percentage. The calculator sends it as a plain number and writes no
-  card feed there. gEdit still keeps it as the last feed, so **Use State at Cursor** fills no feed until
-  the program has the next one.
+  card feed there, and **Use State at Cursor** goes on with the feed written before.
+- **`VC:120`** in Klartext is a cutting speed. The `S` written before it is not in force any more, so
+  **Use State at Cursor** fills no speed until the program has the next `S`.
 - **Arguments of a macro** (Fanuc `G65 P9010 S5 F3.`, Mazak `G136 S5`). They are no speed and no feed:
   the speed and the feed written above the call stay in force, and **Use State at Cursor** fills those.
   What the macro itself sets, gEdit does not know. The calculator sends the arguments as plain numbers,

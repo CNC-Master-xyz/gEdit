@@ -107,6 +107,10 @@ dialects it is for is only offered on those.
 the values you used last time — running the same thing again is what the key is for. To
 change a parameter, start it from **F9** or from its button, which opens the form.
 
+If a script of yours has taken the place of the one you ran last, for example after **Copy to My
+Scripts**, **Cmd/Ctrl+F9** runs yours, with the same values. If more than one script has taken its
+place, or the script you ran last is gone, nothing runs and gEdit says so.
+
 What then happens, in order:
 
 1. **Parameters.** If it declares any, a form opens, pre-filled with the values you used last
@@ -253,6 +257,9 @@ gets one, and a value that would round to zero is left as it was and reported. T
 where the control counts feeds in steps although it reads positions in whole units (Haas with
 setting 162 on and setting 77 off, or a Fanuc lathe's feed per revolution while no machine is
 chosen): a fixed number of decimals does not add a point there.
+
+With a limit or a filter set and no machine chosen, the run says once that it assumed mm for the feeds behind a
+Sinumerik `G70` or `G71`: the control reads them in the units the machine is set up in.
 
 It leaves alone, and reports, the feeds it must not touch: **thread leads** (in a tapping
 or threading cycle the `F` carries a lead rather than a feed rate — the finding names the
@@ -412,8 +419,17 @@ scaled. What a tap takes when it writes no `F` comes from the control's manual:
 | Klartext `CYCL DEF 207` (`Q239`), `CYCL DEF 17` and `CYCL DEF 18` (the pitch in sub-block 17.3 or 18.2), Sinumerik `CYCLE84`, `G331`, `G332`, Brother `G77`, `G78`: the pitch stands in the cycle | is not used, scaled like any other |
 | the taps of Haas, Mazak (milling and series T) and the Okuma lathe, Brother `G74`, `G84`, Okuma mill `G272` to `G284`, Fanuc `G63`, `G84.2`, `G84.3` | gEdit does not know: left as written, and the finding says so |
 
-The way to the tap is the one described [under the speeds](#scale-spindle-speeds): jumps, calls and
-the active cycle are followed.
+**A thread that writes no `F` keeps the feed in force the same way**, on every control.
+`G99 G1 X0. Z5. F1.5` / `G32 Z-10.`: the thread can be cut with `F1.5` as its lead, so the command
+leaves it and lists it with the line of the thread (*1 feed at a thread left as written*). This
+covers the threading moves and cycles whose `F` is the lead (`G32`, `G33`, `G76`, `G92` on a
+lathe, the Okuma `G31` to `G35`, `G71` and `G72`, Brother `G392`). A Mazak thread with its lead
+under `E` and a Sinumerik `G33` with its lead under `I`, `J` or `K` take nothing from the feed in
+force, so it is scaled. The `F` of a Sinumerik `G34` or `G35` is the change of the lead: at such a
+block without an `F` the feed in force is left too.
+
+The way to the tap or the thread is the one described [under the speeds](#scale-spindle-speeds):
+jumps, calls and the active cycle are followed.
 
 ### Scale spindle speeds
 
@@ -430,8 +446,8 @@ DIN/ISO `G207`) while a call of the database's `cycle` group that starts nothing
 under the same keyword, such as another parameter set of 207, does not end it) — plus, for a
 tapping block with no speed word of its own, the speed in force there. The run counts these speeds and reports "N tapping speeds left as
 written"; threading keeps the old behaviour, scaled with a warning, because it is not a tap
-in the database's own reading. On **Mazak series T** a thread keeps its speed as well, and the feed in
-force at a thread that writes no lead is left too: the manual ties the axes to the spindle there.
+in the database's own reading. On **Mazak series T** a thread keeps its speed as well: the manual ties the axes to the spindle
+there.
 When such a program starts more than one spindle, has a part for each turret, or writes an `S`
 beside an `M` code gEdit does not know, gEdit cannot tell which `S` a tap or a thread runs at; it
 then leaves and lists every one it could be. **Okuma's `G84` and `G88`, and the Fanuc lathe's `G74`,
@@ -531,8 +547,9 @@ and the tap's are left: at the positions, each tool runs with its own cycle.
 with `M17` or `RET`, may be called by another one. If a cycle such as `CYCL DEF 207` is still defined
 there, or an `MCALL` is still on, the caller can tap at the speed in force there. That speed is left
 as written, and the finding says so. The manuals we read do not say whether the cycle is still
-defined behind the return. A `G84` that is still on at an `M99` is not covered: check the speed
-between the `G84` and the `M99` yourself. A label or a subprogram behind the program end of the same
+defined behind the return. A `G84` that is surely still on at an `M99` counts the same way: the
+speed in force at the `M99` is left. Where the `G84` only may still be on (its `G80` stands in a
+skipped block), the speed is scaled, and a finding on the line of the return says so. A label or a subprogram behind the program end of the same
 file goes back to its call (`LBL 0`, `M99`, `RET`, `RTS`), and only what runs behind that call counts.
 
 **When gEdit cannot tell where a jump or a call goes** (`GOTO#1`, `M98 P#1`, `CALL NAME1`, a computed
@@ -541,19 +558,46 @@ is left as written when the file has a tap that it can reach, directly or throug
 and the finding names the jump or the call. A condition is not worked out: both ways count. So now
 and then a value is left that no tap runs at. The finding says "is the speed in force" when the
 program runs straight on to the tap, and "can be the speed in force" when the way there goes through
-a jump, a call, a condition or a skipped block. You can change such a value by hand. A program in
-**another file** is not read: if it taps without a speed of its own, check the speed at the call
-yourself. A program with so many jumps, calls and skipped blocks that gEdit cannot follow it to the end
+a jump, a call, a condition or a skipped block. You can change such a value by hand. A program with so many jumps, calls and skipped blocks that gEdit cannot follow it to the end
 keeps the values it could not judge, and the finding says that.
+
+**A program in another file is not read.** When the program calls one (`M98 P100`, `M198 P100`,
+`CALL PGM`, `TAPSUB`) and a value that was scaled is in force there, one warning on the line of the
+first call says so: *M98 P100 calls a program or a part that is not in this file. S500 (line 2) was
+scaled and is in force there. In what it calls, a tap or a thread that writes no S of its own runs
+at the new speed: check it by hand.* It also counts the other calls of this kind. A program that
+writes its own `S` and `F` is not affected. An interrupt program (`M96 P9010`) gets a warning of
+its own, because a signal can start it at any time. A Sinumerik cycle that gEdit does not know
+(`CYCLE899(…)`) is named as such, because it may tap. Scale Feed Rates and Address Arithmetic on `F`
+say the same for the feed.
 
 **Which spindle taps.** A tap runs at the speed of the master spindle. Where the program names
 it (`SETMS(2)` on a Sinumerik), the speed of that spindle is left and the others are scaled as
 usual. The `SETMS` is followed along the same ways: when it stands in an `IF`, the tap can run with
 either spindle, and both speeds are left. Where the program does not name it, and more than one
 spindle has a speed (`S500 M3` / `S2=1000 M2=3` / `CYCLE84(…)`, or a second `S1000 P2` on a Fanuc
-control), each of these speeds is left as written and the finding says why. A plain `S` with an `M` code of the machine builder
-(`S1000 M203`) counts as the speed in force from there on: the tap below runs at it, and an `S`
-above it is scaled. On an Okuma lathe `G77`, `G78`, `G107` and `G108` tap with the main spindle
+control), each of these speeds is left as written and the finding says why.
+
+On a **Fanuc lathe** and in the **Mazak milling** dialect the machine builder starts the other
+spindles and the driven tools with `M` codes of his own, and all of them share the word `S`. The
+same number means something else on every machine: `M203` is the second spindle on one lathe, the
+milling spindle on a Mazak series T and the turning spindle on an Integrex e. With `S500 M3` /
+`S1000 M203` / `G84` gEdit cannot tell which of the two speeds the tap runs at, so it leaves both,
+and the finding names the `M` code. The same holds when an `M` code stands in a block of its own.
+The speed of a spindle that `M5` has stopped before the tap is scaled. An `M` code beside the start of the main spindle (`S500 M3
+M41`) changes nothing, and a program that starts only one spindle has only one speed for its tap.
+A profile of your own that extends one of the two does the same. For another machine of this kind,
+write `"addresses": { "sharedSpindleWord": true }` in its profile.
+
+On **Mazak series T** gEdit knows the codes, but not which `S` a spindle takes when it starts again
+without one, so there too every speed the tap could run at is left.
+
+**Speeds of more than one spindle are scaled together** where all of them are written with `S`. The
+run then says once which they are: *The speeds this run scaled belong to more than one spindle:
+S400 in line 1 (the main spindle) and S2000 in line 2 (the milling spindle).* To scale one spindle
+only, select its lines.
+
+On an Okuma lathe `G77`, `G78`, `G107` and `G108` tap with the main spindle
 and its `S`, and `G178`, `G179`, `G184` and `G298` with the driven tool and its `SB=`.
 
 ### Tool list
@@ -614,7 +658,10 @@ with a note.
 A speed or feed written **before** the turret indexes (`G97 S1500 M03`, then `T0202`)
 belongs to the new tool: a value counts for the tool that moves next. Only a tool that has not
 moved since its own call keeps what stands behind that call (`T5 M6`, `S500 M3`, then `T6 M6`:
-the 500 is the speed of T5). A dwell is in no range,
+the 500 is the speed of T5). A call, a repeat and a cycle count as a move, because they may cut
+with the tool in use. Where gEdit cannot know that (a jump, a `G200` or `M200` of the machine
+builder, a Sinumerik name such as `PART1` that may be a program or a statement), the list gives the value to neither tool, and a line under the table names it. A dwell is
+in no range,
 and neither is a driven tool's `SB=` or a numbered spindle's `S3=`: the speed column is the
 plain `S` of the main spindle, so a driven tool shows no speed of its own. On Sinumerik and
 Fagor an `S` beside `M19` is the angle the spindle turns to and no speed; one with the number of
@@ -622,10 +669,13 @@ a spindle (`M19 S2=45`) is named under the table.
 
 The `S` and `F` of a macro call (`G65 P9010 S600`, `G66`) are values for the macro and no speed or
 feed of a tool: they are in no row. One line under the table says how many such blocks there are
-and where the first is. A `T` in such a call is still read as a tool word, and a line says so.
+and where the first is. A `T` in such a call is a value for the macro as well: it is no tool of the
+list, of the program map or of a later `M6`. Between `G66.1` and `G67` every word of every block goes
+to the macro; the list, the scale commands, Address Arithmetic and the reports leave these blocks out.
 
-A speed by a parameter or a calculation (`S#5`, `SQ5`, `S=R5*2`) has a value only when the program
-runs. It is not in the range, and a line under the table names it.
+A speed or feed by a parameter or a calculation (`S#5`, `SQ5`, `S=R5*2`, `F#5`, `FQ5`, `F=R5`) has a
+value only when the program runs. It is not in the range, and a line under the table names it, one
+line for the speeds and one for the feeds of a tool.
 
 A range is in one unit: the one the control starts in — per revolution on a lathe, marked
 `/rev` — or, for a tool with no value in that unit, the one it has (`/tooth` and `surface`
@@ -1215,6 +1265,11 @@ replaced by a typical one. Fill the machine's Motion data in once and the form i
   would write, so the estimate of a program and the estimate of its expansion agree. The two
   peck values and their units come from the form.
 
+**Sinumerik `G70` and `G71`** set the units of the positions only: the control reads `F` in the units the
+machine is set up in. With no machine chosen the estimate assumes mm for the feed and says so once, on the
+line of the `G70` or `G71`. If the machine is set up in inch, the times are different. Choose the machine to
+settle it. `G700` and `G710` set the units of the feed too, so they need no machine.
+
 **Not estimated.** A block the estimate cannot time is never guessed: it is counted with its
 line, in the table and as a finding. The kinds: a cycle the control works out the passes of
 (the Fanuc lathe `G71` to `G73` and their contour blocks, a multi-pass thread cycle), a
@@ -1265,7 +1320,8 @@ what it left, so read the message.
 **On `F`, the feed a tap runs at is left as written.** That is the `F` of the tapping block, and
 the feed in force at a tap that writes none, by the same rules as in [Scale feed
 rates](#scale-feed-rates), with a selection too. It is listed with the line of the tap (*1 feed a
-tap runs at*): multiplied on its own it would cut a different thread.
+tap runs at*): multiplied on its own it would cut a different thread. The `F` that a thread writes as its lead
+(`G32 Z-10. F1.5`) and the feed in force at a thread that writes no `F` stay for the same reason.
 
 It never guesses what a number is worth. Each word's value is read the way **the
 machine** reads it ([Machines](machines.md)) and the result is written back in the word's
@@ -2059,12 +2115,30 @@ where the lines above leave the tool. In `G0 X30. Y10. Z50.` / `G1 Z-5. F100.` /
 second line, the tool would plunge beside the turned contour. Rotate and mirror refuse that
 (`selection-start`). When the point comes from a rapid move of the same tool, the row names that line: start
 the selection there. Otherwise write X and Y in a move of its own in front of the plunge (`G0 X30. Y10.`), and start the selection
-at that move. Written into the plunge itself, they would make it a ramp from the unturned point. A feed move up is
+at that move. Written into the plunge itself, they would make it a ramp from the unturned point. `POS[Z]=-5` on a
+Sinumerik counts as a feed move. A feed move up is
 allowed, and so is a plunge at a point the run leaves where it is (on the mirror line, in the centre of the
 rotation). A rapid move along Z (`G43 H2 Z50.`, `L Z+100 R0 FMAX`, `G91 G28 Z0.`) is no plunge when the
 first move in X or Y is at rapid too, so you can select one tool from its change to the next. When that move
-is at feed (`G0 Z-5.` / `G1 X50. F100.`), the tool would go down at the point above the selection and cut
-from there: that is refused, unless the rapid move goes up.
+is at feed (`G0 Z-5.` / `G1 X50. F100.`, or `L X+50 Y+5 F100 M99`), the tool would go down at the point above
+the selection and cut from there: that is refused, unless the rapid move goes up or the tool is back at its
+first height before the cut.
+
+Whether a move goes up has to show on every way to the block (a jump, a loop, a `/` line). Behind a tool
+change, a retract such as `G30 P2` or `M140 MB MAX`, a new zero point and a Sinumerik or Klartext cycle the
+height is not known, and the move counts as one down. Behind a Fanuc drilling cycle the tool stands at the
+`R` point (`G99`) or at the height in front of the cycle (`G98`). A feed move down is allowed where the same
+tool has already been as low at the same point and the next move in X or Y is at rapid.
+
+A height written above counts only while tool, table and zero point stay the same. gEdit goes by it behind
+moves in X, Y and Z, feed, speed, coolant, `G90`/`G91`, `G40` to `G42`, `G80`, a drilling cycle of the Fanuc
+kind, a return in X, Y or Z (`G28 Z0.`), a dwell, a stop (`M0`, `M1`), jumps, comments and calculations with
+the variables of the program (`#1=5`, `R1=SIN(R2)`, `Q1=5`). The `D1`, `G43 H1` or `G54` that is in force
+may be written again, when the block names no second one; behind `G53`, `G28` or `G30`, `G43 H1` is a new
+one. Behind anything else, such as an axis A, B, C, U, V or W, a `T`, another `D`, `H` or zero point, `G49`,
+`G20`, `G10`, `#5223=`, `M60` or a code gEdit does not know, the height is not known until a block writes Z
+again, and where the tool had been before no longer counts.
+A `G28` or `G30` that names no axis is no way up.
 
 **Behind a new zero point** (`G54` to `G59`, `G54.1 P2`, `G154 P3`, `G52`, Okuma `G15 H2`, Sinumerik `G505`,
 Klartext `CYCL DEF 247`) the last X and Y still count from the old one. Rotate needs both words of a move,

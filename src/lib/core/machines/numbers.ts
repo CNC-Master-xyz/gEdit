@@ -420,6 +420,8 @@ interface ClassReading {
   mode: NumberReading;
   /** Decimal text; the increment (`increment`) or the value of "1" (`scale`). */
   unit: string;
+  /** A scaled word without a point may be written with one: the step is a unit, no smallest step. */
+  fractions?: true;
 }
 
 /** The classes whose unit follows the program's mm/inch state. Angles and dwell do not. */
@@ -472,9 +474,16 @@ function unitOf(cls: NumberClass, input: NumberInput, units: 'mm' | 'inch', mode
  * added. The unit still has to be **declared**, never guessed: a preset that names no
  * increment gives such a word no value and it is reported.
  */
-function readingFor(cls: ValueClass, input: NumberInput | null, units: 'mm' | 'inch'): ClassReading | null {
+function readingFor(cls: ValueClass, input: NumberInput | null, units: 'mm' | 'inch', feedInchStep?: string): ClassReading | null {
   // No declaration: the profile's own JSON decides, and it says what it says — as written.
-  if (input === null || typeof input !== 'object') return { mode: 'calculator', unit: '1' };
+  if (input === null || typeof input !== 'object') {
+    // 5b-14: but Heidenhain counts the feed per minute of an inch program in tenths of an inch, for
+    // the resolution (TNC 640 Klartext 892903-18, p. 96 and 122, DIN/ISO 892909-18, p. 124; TNC 426/430
+    // Klartext 340 135-17, p. 468: ten times greater). The feed word takes decimals there (`F0.2`
+    // under M136), so a fraction of a tenth can be written.
+    if (cls === 'feedPerMin' && units === 'inch' && typeof feedInchStep === 'string') return { mode: 'scale', unit: feedInchStep, fractions: true };
+    return { mode: 'calculator', unit: '1' };
+  }
   // A feed per tooth or an inverse-time feed: no machine declares how it reads one (M9),
   // so on a profile that declares number input at all, it has no reading.
   if (cls === 'feedPerTooth' || cls === 'inverseTime') return null;
@@ -543,7 +552,7 @@ export function valueOf(
   // A count and a word with no class are never converted. The type says so, but a caller
   // driven by JSON (a script, a golden) can still ask, and it gets the same answer.
   if (cls === null || (cls as string) === 'count') return null;
-  const reading = readingFor(cls, m?.numberInput ?? null, units);
+  const reading = readingFor(cls, m?.numberInput ?? null, units, m?.feedInchStep);
   if (reading === null) return null;
 
   const literal = toDec(lit.raw);
@@ -579,7 +588,7 @@ export function writeBack(
 ): { text: string; rounded: boolean } | { error: Msg } {
   if (!original || typeof original.raw !== 'string') return { error: WRITE_BACK_ERRORS.noReading };
   if (cls === null || (cls as string) === 'count') return { error: WRITE_BACK_ERRORS.noReading };
-  const reading = readingFor(cls, m?.numberInput ?? null, units);
+  const reading = readingFor(cls, m?.numberInput ?? null, units, m?.feedInchStep);
   if (reading === null) return { error: WRITE_BACK_ERRORS.noReading };
 
   const wanted = toDec(value);
@@ -595,7 +604,7 @@ export function writeBack(
 
   // A word without a point cannot carry a fraction, so a count is written as a count. In
   // `calculator` mode the profile's own number format decides, as it did in Phase 1.
-  const useFmt: NumberFormatOptions = !asWritten && !original.hasPoint ? { ...fmt, decimals: 0 } : fmt;
+  const useFmt: NumberFormatOptions = !asWritten && !original.hasPoint && reading.fractions !== true ? { ...fmt, decimals: 0 } : fmt;
   const text = formatNumber(decText(literal), original, useFmt, { decimalPointSignificant: true });
 
   const back = parseWritten(text);

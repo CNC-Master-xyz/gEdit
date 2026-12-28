@@ -1769,6 +1769,13 @@
           "x-gedit-kind": "pattern",
           "x-gedit-advanced": true
         },
+        "putsAway": {
+          "title": "Tool put away",
+          "description": "A line without a tool change that takes the tool away. The speeds and feeds behind it, up to the next tool change, belong to no tool of the Tool List. Name the word the list shows (?<word>…). null switches off the one of the profile this one builds on.",
+          "$ref": "#/$defs/patternOrOff",
+          "x-gedit-kind": "pattern",
+          "x-gedit-advanced": true
+        },
         "next": {
           "title": "Next tool on the change line",
           "description": "Finds the tool a tool change selects for the change after it, when that one writes no tool number of its own (Brother G100 T1 L2). It has to name the number with the group (?<tool>…). null switches off the one of the profile this one builds on.",
@@ -1907,6 +1914,25 @@
           ],
           "minimum": 1,
           "maximum": 9,
+          "x-gedit-advanced": true
+        },
+        "feedInchStep": {
+          "title": "Feed step in an inch program",
+          "description": "What F1 is worth in inch per minute in an inch program, where that is not 1 inch per minute: 0.1 on a Heidenhain control, where F100 is 10 inch per minute. It counts for a feed per minute only, and only on a control without a setting for how numbers are read. Left out: F1 is 1 inch per minute.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?=.*[1-9])[0-9]+([.][0-9]+)?$",
+          "x-gedit-advanced": true
+        },
+        "sharedSpindleWord": {
+          "title": "Spindles share the speed word",
+          "description": "Turn this on for a machine where the machine builder starts a second spindle or driven tools with M codes of his own, and all spindles take their speed from the same word: S500 M3 and S1000 M203 on many lathes. Scale Spindle Speeds then leaves every speed a tap could run at when an S stands beside an M code gEdit does not know. Left out: such an S replaces the one before it.",
+          "type": [
+            "boolean",
+            "null"
+          ],
           "x-gedit-advanced": true
         },
         "mainSpindle": {

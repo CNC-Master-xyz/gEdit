@@ -44,6 +44,7 @@ const PARAMS: Readonly<Record<string, readonly string[]>> = {
   'scripts.needsSelection': ['script'],
   'scripts.noInputToReplace': ['script'],
   'scripts.noLastScript': [],
+  'scripts.lastReplaced': ['script'],
   'scripts.running': ['script'],
   'scripts.cancelling': [],
   'scripts.cancelFailed': [],

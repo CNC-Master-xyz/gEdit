@@ -38,6 +38,13 @@ function unsettledCall(masked: string, cp: CompiledProfile, tokens: readonly NcT
   return word === undefined ? null : { written: word.text.trim(), probe: masked, station };
 }
 
+/** A line without a tool change that takes the tool away (`toolCall.putsAway`: Okuma `TD=0 M423`). */
+export function putsAway(masked: string, cp: CompiledProfile): boolean {
+  if (cp.re.toolPutsAway === undefined) return false;
+  const address = rulesOf(cp).address;
+  return (masked.includes(address) || masked.includes(address.toLowerCase())) && cp.re.toolPutsAway.test(masked);
+}
+
 /** Long enough for every tool word a profile reads, and with no zero that an ignore rule could take for an offset. */
 const PROBE_NUMBER = '1111';
 

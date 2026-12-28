@@ -1,0 +1,10 @@
+{
+  "about": "5b-24: G100 and M6 end the cutter compensation, though they are motion codes; the G40 the program wrote itself stays.",
+  "input": "compensation.nc",
+  "states": [
+    {"line": 6, "after": {"groups": {"compensation": "G41"}}},
+    {"line": 7, "after": {"groups": {"compensation": null}}},
+    {"line": 8, "after": {"groups": {"compensation": "G42"}}},
+    {"line": 10, "after": {"groups": {"compensation": "G40"}}}
+  ]
+}

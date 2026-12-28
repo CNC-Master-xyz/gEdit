@@ -27,6 +27,11 @@
       "message": "F3000. is an argument or a data value of G65, not a feed rate of this program, so it is left as written."
     },
     {
+      "line": 18,
+      "severity": "warning",
+      "message": "G65 P9810 calls a program or a part that is not in this file. F800. (line 17) was scaled and is in force there. In what it calls, a tap or a thread that writes no F of its own runs at the new feed: check it by hand."
+    },
+    {
       "line": 20,
       "severity": "warning",
       "message": "F487. is not scaled: this block writes G195, which the code database does not know, so gEdit cannot tell whether its F is a feed rate or the lead of a builder's cycle. Check the block and scale it by hand if it really is a feed."
