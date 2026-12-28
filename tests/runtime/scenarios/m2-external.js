@@ -152,7 +152,7 @@ scenario('m2-external', { timeout: 240 }, async (h) => {
   await h.waitFor(() => tab()?.dataset.external === 'deleted', { timeout: 5000 })
   h.check('a deleted file marks the tab', tab()?.dataset.external === 'deleted', tab()?.dataset.external)
   h.check('the buffer is kept and the document is modified again', ctx.editor.getText(id).startsWith(mine) && tab()?.dataset.dirty === '1', { dirty: tab()?.dataset.dirty })
-  h.check('the status bar says so', h.q('status-message')?.dataset.error === '1' && /f01-mill-3tools\.nc/.test(h.q('status-message')?.textContent ?? ''), h.q('status-message')?.textContent)
+  h.check('the status bar says so, as a warning', h.q('status-message')?.dataset.warning === '1' && /f01-mill-3tools\.nc/.test(h.q('status-message')?.textContent ?? ''), h.q('status-message')?.textContent)
   await h.waitFor(() => !!banner(), { timeout: 5000 })
   const goneActions = [...(banner()?.querySelectorAll('[data-action]') ?? [])].map((e) => /** @type {HTMLElement} */ (e).dataset.action)
   h.check('the banner offers only Keep for a file that is gone', JSON.stringify(goneActions) === JSON.stringify(['keep']), goneActions)

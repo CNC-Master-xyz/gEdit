@@ -127,6 +127,7 @@ export const LINK_REASONS = [
   'roundsToZero', // the result is not 0, and its decimals would write 0
   'noCard', // no card is open
   'nothingToFill', // the open card takes nothing the state has
+  'cardUnits', // { fields, card, program }: a value in the units of the program, and the card is in the others
   'changed', // the program changed in between
 ] as const;
 export type LinkReason = (typeof LINK_REASONS)[number];
@@ -431,13 +432,27 @@ export interface CardSessionService {
   /** Moves the mark. The old result keeps its value and becomes an input. */
   setResult(fieldId: string): void;
   setUnits(choice: 'auto' | CalcUnits): void;
-  /** Use State at Cursor: puts the values into the fields that take them and answers their ids. Never into the result field. */
-  fill(values: Partial<Record<ModalQuantity, DecimalText>>): string[];
+  /**
+   * Use State at Cursor: puts the values into the fields that take them, never into the result
+   * field. A field that an earlier call filled and this one does not is emptied, so that the card
+   * never holds values of two blocks. What the user typed stays, and so does a calculated value once
+   * the user has moved the result mark away from it. Without a field to fill nothing changes.
+   */
+  fill(values: Partial<Record<ModalQuantity, DecimalText>>): StateFill;
   /**
    * Puts the result field or an output on the tape; null when it has no value. With `once`, a
    * current row that is this value already is answered and none is added.
    */
   keep(id: string, once?: boolean): TapeValueRow | null;
+}
+
+/** What Use State at Cursor did to the card: field ids. */
+export interface StateFill {
+  filled: string[];
+  /** Filled at another block before, and emptied now; only fields that showed a value in the units of the card. */
+  emptied: string[];
+  /** The state has a value for them, but the units switch is set against the program and their unit differs. */
+  otherUnits: string[];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -481,8 +496,13 @@ export interface CalculatorContext {
     tool: string | null;
     values: Partial<Record<ModalQuantity, StateValue>>;
     /** The speed or feed in force that cannot be taken, and why. */
-    issues: CalcIssue[];
+    issues: StateIssue[];
   };
+}
+
+/** `issues` of the state. */
+export interface StateIssue extends CalcIssue {
+  of: 'speed' | 'feed';
 }
 
 /** The context while no program is open. */

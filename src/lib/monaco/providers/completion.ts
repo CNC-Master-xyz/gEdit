@@ -101,6 +101,7 @@ export function registerCompletion(monaco: Monaco, profileId: string): Disposabl
       const result = completionsAt(line, position.column - 1, cp, db, {
         t,
         prev: stateBefore(model, position.lineNumber, cp),
+        lineAbove: (back) => (position.lineNumber - back >= 1 ? model.getLineContent(position.lineNumber - back) : null),
         templates:
           docId === null || offered.length === 0
             ? undefined

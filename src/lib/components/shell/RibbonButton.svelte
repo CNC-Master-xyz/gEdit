@@ -16,6 +16,8 @@
     command?: string;
     icon?: Component;
     disabled?: boolean;
+    /** A toggle's state (`aria-pressed`); undefined for a button that is no toggle. */
+    pressed?: boolean;
     testid?: string;
     /** Phase 3 (P3.5): `data-review`, a template's `pending` mark; omitted from the DOM when absent. */
     review?: string;
@@ -30,6 +32,7 @@
     command = undefined,
     icon = undefined,
     disabled = false,
+    pressed = undefined,
     testid = 'cmd-button',
     review = undefined,
     script = undefined,
@@ -44,6 +47,7 @@
   data-command={command}
   data-review={review}
   data-script-id={script}
+  aria-pressed={pressed}
   title={title || label}
   {disabled}
   {onclick}
@@ -117,6 +121,23 @@
   .btn-icon :global(svg) {
     width: 22px;
     height: 22px;
+  }
+  /* A toggle that is on: framed and filled, so that it shows without colour too. After the
+     hover rules, which it has to win over. */
+  .ribbon-btn[aria-pressed='true'],
+  .ribbon-btn[aria-pressed='true']:hover:not(:disabled) {
+    background-color: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .ribbon-btn[aria-pressed='true'] .btn-icon {
+    color: var(--accent-text);
+  }
+  .ribbon-btn[aria-pressed='true']:disabled {
+    background-color: var(--surface-active);
+    border-color: var(--text-disabled);
+  }
+  .ribbon-btn[aria-pressed='true']:disabled .btn-icon {
+    color: var(--text-disabled);
   }
   .btn-label {
     max-width: 96px;

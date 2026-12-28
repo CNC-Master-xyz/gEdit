@@ -100,7 +100,7 @@ export interface UserConfigDeps {
   /** The head of a document, for detection; empty while it has no model. */
   text(id: string): string;
   setProfile(id: string, profileId: string): void;
-  status(text: string): void;
+  status(text: string, o?: { warning?: boolean }): void;
   report(data: ReportData): void;
   /** The two user folders (`config_load`), or null before they are known. */
   paths: Readable<ConfigPaths | null>;
@@ -430,7 +430,7 @@ export function createUserConfig(deps: UserConfigDeps): UserConfigService & User
 
     const back = restore();
     const moved = redetect();
-    if (moved > 0) deps.status(t('userConfig.load.redetected', { count: moved }));
+    if (moved > 0) deps.status(t('userConfig.load.redetected', { count: moved }), { warning: true });
     else if (back > 0) deps.status(t('userConfig.load.restored', { count: back }));
     const capped = capProblems(problems);
     publish(capped.problems, true, capped.dropped);
@@ -481,7 +481,7 @@ export const userConfig: UserConfigService & UserConfigPackages = createUserConf
   docs: () => appDocs.all(),
   text: (id) => (appEditor.hasModel(id) ? appEditor.getLines(id, 1, DETECT_LINES).join('\n') : ''),
   setProfile: (id, profileId) => appFiles.setProfile(id, profileId),
-  status: (text) => appStatus.show(text),
+  status: (text, o) => appStatus.show(text, o),
   report: (data) => appResults.show(data),
   paths: appSettings.paths,
   caseInsensitivePaths: isMacPlatform() || isWindowsPlatform(),
