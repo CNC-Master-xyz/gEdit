@@ -2710,7 +2710,8 @@
         {
           "address": "M",
           "label": "M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -2789,7 +2790,8 @@
         {
           "address": "M",
           "label": "Direction of the spindle that taps (M3, M4, M203, M204), and the M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -2868,7 +2870,8 @@
         {
           "address": "M",
           "label": "Direction of the spindle that taps (M3, M4, M203, M204), and the M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -2946,7 +2949,8 @@
         {
           "address": "M",
           "label": "M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -3031,7 +3035,8 @@
         {
           "address": "M",
           "label": "M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -3110,7 +3115,8 @@
         {
           "address": "M",
           "label": "Direction of the spindle that taps (M3, M4, M203, M204), and the M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -3189,7 +3195,8 @@
         {
           "address": "M",
           "label": "Direction of the spindle that taps (M3, M4, M203, M204), and the M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
@@ -3267,7 +3274,8 @@
         {
           "address": "M",
           "label": "M code of the C axis clamp",
-          "position": "none"
+          "position": "none",
+          "unit": "count"
         }
       ]
     },
