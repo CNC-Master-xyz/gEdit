@@ -4893,7 +4893,11 @@ impl<'a> PathTracker<'a> {
     /// What of the ways to the block holds after it, and what the block itself starts from
     /// ([`Step::ways`]).
     fn ways_after(&mut self, step: &mut Step<'a>, line: i64) {
-        if !step.tokens.iter().any(|token| token.kind == Kind::Skip) {
+        // What a block writes that can be skipped does not hold on the way past it: the tool
+        // stands at two levels behind `/G0 Z20.`, `/G0 Z20.` as well.
+        let skips = step.tokens.iter().any(|token| token.kind == Kind::Skip);
+        let open = skips.then(|| (self.flow.ways.level, self.flow.ways.modes.clone()));
+        if !skips {
             let moves = step.entries.iter().any(|(entry, _, _)| {
                 entry.get("group").as_str() == Some("motion")
                     && self.entries.of(entry).sets.get("motion").truthy()
@@ -4960,6 +4964,10 @@ impl<'a> PathTracker<'a> {
         // The block's own codes count for the block.
         let kept = &self.flow.ways.modes;
         step.ways.modes.retain(|mode| kept.contains(mode));
+        if let Some((level, modes)) = open {
+            self.flow.ways.level |= level;
+            self.flow.ways.modes.extend(modes);
+        }
     }
 
     /// The ways to the block `at` further up, reached again from here by its number.

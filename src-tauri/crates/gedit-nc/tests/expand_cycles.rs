@@ -1672,3 +1672,34 @@ fn a_hole_behind_an_unknown_g_code_is_refused_until_the_cycle_is_written_again()
         }
     }
 }
+
+#[test]
+fn a_level_or_a_mode_that_two_skipped_lines_in_a_row_write_is_not_known() {
+    // The second line writes the same as the first: with both skipped neither holds.
+    for (line, holds) in [
+        ("/G0 Z20.", "G0 X4. Z15."),
+        ("/G80 G0 Z20.", "G0 X4. Z15."),
+        ("/G91", "G90 X4."),
+        ("/G99", "G98 X4."),
+    ] {
+        let mut program = vec![
+            HEAD,
+            "G0 X0. Y0. Z10. S1000 M3",
+            line,
+            line,
+            "X4.",
+            "G85 X17. Y26. Z-8. R3. F150.",
+            "G80",
+        ];
+        let refused = expand(FANUC, &program, None);
+        assert!(
+            refused.findings().contains(&"6 start-unknown".to_string()),
+            "{line}: {}",
+            refused.payload.dump()
+        );
+        // Until a line that always runs writes it.
+        program[4] = holds;
+        let answer = expand(FANUC, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+    }
+}
