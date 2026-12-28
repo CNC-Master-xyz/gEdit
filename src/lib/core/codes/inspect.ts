@@ -48,7 +48,7 @@ import type { Msg } from '$lib/app/types';
 import { valueOf } from '$lib/core/machines/numbers';
 import type { EffectiveMachine, ParamSource, Reading, ResolvedClass } from '$lib/core/machines/types';
 import { parseNumber } from '$lib/core/nc/numbers';
-import type { RewriteHow } from '$lib/core/nc/rewriteWord';
+import { rewriteWord, type RewriteHow } from '$lib/core/nc/rewriteWord';
 import { closesBlock } from '$lib/core/nc/blockEnd';
 import { dataEntryOf, endsEntry } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
@@ -1281,17 +1281,17 @@ function numberText(n: number): string {
   return n.toFixed(20).replace(/\.?0+$/, '');
 }
 
+/** The values tried as the smallest one a word takes: the machines count in powers of ten. */
+const SMALLEST = ['0.000001', '0.00001', '0.0001', '0.001', '0.01', '0.1', '1', '10', '100'];
+
 /**
- * One step of a machine that counts a number written without a point in steps and takes one with a
- * point as written (`Q1` = 0.001 mm on IS-B), or null for any other word.
+ * The lower bound for the message (5h-21). A bound just above 0 stands for "not 0", and many words
+ * cannot be written that finely: then it is the smallest power of ten that `takes` accepts.
  */
-export function countedStep(how: RewriteHow | undefined): string | null {
-  const one = parseNumber('1');
-  const pointed = parseNumber('1.');
-  if (!how || how.cls === null || how.cls === 'count' || !one || !pointed) return null;
-  if (valueOf(pointed, how.cls, how.params, how.units) !== '1') return null;
-  const step = valueOf(one, how.cls, how.params, how.units);
-  return step === null || step === '1' ? null : step;
+export function lowestTaken(min: number, takes: (typed: string) => boolean): string {
+  const bound = numberText(min);
+  if (min <= 0 || takes(bound)) return bound;
+  return SMALLEST.find((typed) => compareDecimal(typed, bound) > 0 && takes(typed)) ?? bound;
 }
 
 /**
@@ -1299,8 +1299,7 @@ export function countedStep(how: RewriteHow | undefined): string | null {
  * comma is read as the point), a whole number for the tool word, `D` and `H` written as plain
  * register numbers and every `unit: 'count'` parameter without `decimals`, the parameter's `min`/`max` (against
  * the typed, effective value). `null` when it may be written; the message otherwise. Never
- * corrects the value. A lower bound finer than one step of the machine (0.000001 stands for "above
- * 0") is said as that step (5h-21).
+ * corrects the value. The lower bound it names is one that can be written (`lowestTaken`).
  */
 export function checkValue(word: InspectedWord, typed: string, view: InspectView): Msg | null {
   if (!word.edit.ok) return word.edit.reason;
@@ -1319,11 +1318,12 @@ export function checkValue(word: InspectedWord, typed: string, view: InspectView
     return { key: 'inspector.why.wholeNumber' };
   }
   // A tool, `D` or `H` register number is never negative (`-0` neither: no sign at all).
-  if (plainRegister && lit.sign === '-') return { key: 'inspector.why.min', params: { min: '0' } };
   const min = word.param?.min;
+  if (plainRegister && lit.sign === '-' && !(typeof min === 'number' && min > 0)) return { key: 'inspector.why.min', params: { min: '0' } };
   if (typeof min === 'number' && compareDecimal(text, numberText(min)) < 0) {
-    const step = min > 0 ? countedStep(word.how) : null;
-    return { key: 'inspector.why.min', params: { min: step !== null && compareDecimal(numberText(min), step) < 0 ? step : numberText(min) } };
+    const { token, how } = word;
+    const line = `${' '.repeat(token.start)}${token.text}`;
+    return { key: 'inspector.why.min', params: { min: lowestTaken(min, (value) => how === undefined || rewriteWord(line, token, value, how).ok) } };
   }
   const max = word.param?.max;
   if (typeof max === 'number' && compareDecimal(text, numberText(max)) > 0) {
