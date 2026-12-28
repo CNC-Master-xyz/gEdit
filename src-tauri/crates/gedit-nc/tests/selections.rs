@@ -4086,3 +4086,53 @@ fn a_thread_that_goes_on_is_asked_along_the_ways() {
         },
     ]);
 }
+
+/// Rotate and Mirror leave the first way down of a selection where it is only when every block
+/// above it is known to keep the height (`src/height.rs`). A dwell and `G96` with its axis and
+/// spindle do (Mazak Matrix, H740PB0031E, p. 129-131, 135, 136); behind the tool check `M200` of a
+/// Brother nobody knows the height, and `M203` is a subprogram call and answers as `M98` does.
+#[test]
+fn the_way_down_stays_only_behind_codes_that_keep_the_height() {
+    let turn = Json::parse(r#"{"cx": 0, "cy": 0, "angle": 90, "decimals": "keep"}"#).unwrap();
+    let flip =
+        Json::parse(r#"{"about": "y-axis", "px": 0, "py": 0, "angle": 0, "decimals": "keep"}"#)
+            .unwrap();
+    let answers = |dialect: &Dialect, between: &str, inside: bool| {
+        let lines = [
+            "G90 G21 G17 G54",
+            "T1 M6",
+            "G0 X10. Y20.",
+            "G43 H1 Z-5.",
+            between,
+            "G1 Z-5. F200.",
+            "X30. Y5.",
+            "G0 Z50.",
+        ];
+        let lines: Vec<String> = lines.iter().map(|line| line.to_string()).collect();
+        let from = if inside { 5 } else { 6 };
+        [("rotate", &turn), ("mirror", &flip)].map(|(command, params)| {
+            let answer = run(command, dialect, params, &lines, Some((from, lines.len())));
+            let (text, _, findings) = answer.expect("an answer");
+            let findings: Vec<_> = findings
+                .into_iter()
+                .map(|(line, said)| (line, said.replace(between, "...")))
+                .collect();
+            (text[text.len() - 2] != "X30. Y5.", findings)
+        })
+    };
+    let (mazak, brother) = (dialect("mazak/defaults"), dialect("brother/defaults"));
+    for inside in [true, false] {
+        for keeps in ["G4 X2.", "G4 P2000", "G96 S200 P1 R1"] {
+            for (changed, _) in answers(&mazak, keeps, inside) {
+                assert!(changed, "{keeps}, inside: {inside}");
+            }
+        }
+        for (changed, _) in answers(&brother, "M200", inside) {
+            assert!(!changed, "M200, inside: {inside}");
+        }
+        assert_eq!(
+            answers(&brother, "M203 P100", inside),
+            answers(&brother, "M98 P100", inside)
+        );
+    }
+}
