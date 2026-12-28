@@ -5386,6 +5386,142 @@ fn a_run_says_when_it_scales_the_speeds_of_more_than_one_spindle() {
     }
 }
 
+/// A spindle that starts without a speed of its own can take the last `S` of the program, which was
+/// written for the other spindle, or go on with its own last one: no manual says which. Both stay,
+/// and no other speed does (5b-74).
+#[test]
+fn a_spindle_that_starts_again_without_a_speed_can_take_the_last_one() {
+    const T: &str = "mazak-t/defaults";
+    const MAY: &str = "may be the speed of the tapping block on line";
+    const TAP: &str = "G84 Z-10. F1.";
+    let turn = |program, changed, says| Tap {
+        entry: T,
+        command: SPEED,
+        program,
+        changed,
+        says,
+    };
+    hold(&[
+        turn(
+            &["S700 M203", "M205", "M3", "S600 M203", TAP, "G80", "M30"],
+            &[],
+            &[(1, MAY), (4, MAY)],
+        ),
+        turn(
+            &["S500 M3", "M203", "S600 M3", TAP, "G80", "M30"],
+            &[],
+            &[(1, MAY), (3, MAY)],
+        ),
+        // The start stands in a subprogram, or may not run.
+        turn(
+            &[
+                "O1",
+                "S700 M203",
+                "M205",
+                "M98 P2",
+                "S600 M203",
+                TAP,
+                "G80",
+                "M30",
+                "O2",
+                "M3",
+                "M99",
+            ],
+            &[],
+            &[(2, MAY), (5, MAY)],
+        ),
+        turn(
+            &["S700 M203", "M205", "/M3", "S600 M203", TAP, "G80", "M30"],
+            &[],
+            &[(1, MAY), (4, MAY)],
+        ),
+        // The speeds before and behind the one in force at that start are no tap's.
+        turn(
+            &[
+                "S800 M203",
+                "S700 M203",
+                "M205",
+                "M3",
+                "S900 M203",
+                "S600 M203",
+                TAP,
+                "G80",
+                "M30",
+            ],
+            &[(1, "S400 M203"), (5, "S450 M203")],
+            &[(2, MAY), (6, MAY)],
+        ),
+        // The spindle got a speed of its own, or stands still at the tap.
+        turn(
+            &[
+                "S700 M203",
+                "M205",
+                "S400 M3",
+                "S600 M203",
+                TAP,
+                "G80",
+                "M30",
+            ],
+            &[(1, "S350 M203")],
+            &[(3, MAY), (4, MAY)],
+        ),
+        turn(
+            &[
+                "S700 M203",
+                "M205",
+                "M3",
+                "S500 M3",
+                "S600 M203",
+                TAP,
+                "G80",
+                "M30",
+            ],
+            &[(1, "S350 M203")],
+            &[(4, MAY), (5, MAY)],
+        ),
+        turn(
+            &[
+                "S700 M203",
+                "M205",
+                "M3",
+                "G1 X1. F.2",
+                "M5",
+                "S600 M203",
+                TAP,
+                "G80",
+                "M30",
+            ],
+            &[(1, "S350 M203")],
+            &[(6, MAY)],
+        ),
+        // It takes up its own speed again.
+        turn(
+            &["S700 M3", "M5", "M3", "S500 M3", TAP, "G80", "M30"],
+            &[(1, "S350 M3")],
+            &[(4, "is the speed in force when the tapping block")],
+        ),
+        // The same on the lathe whose other spindles gEdit does not know by name.
+        Tap {
+            entry: "fanuc-lathe/defaults",
+            command: SPEED,
+            program: &[
+                "G97 S700 M203",
+                "M3",
+                "S900 M203",
+                "S600 M203",
+                TAP,
+                "G80",
+                "M30",
+            ],
+            changed: &[(3, "S450 M203")],
+            says: &[
+                (1, "gEdit does not know M203"),
+                (4, "gEdit does not know M203"),
+            ],
+        },
+    ]);
+}
+
 /// `GOTOS` behind an `IF` goes back to the start of the program like the one alone in its block, so a
 /// tap up there runs at the speed in force at the jump (5b-76).
 #[test]

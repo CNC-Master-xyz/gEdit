@@ -86,7 +86,7 @@ fn drives(word: &Word) -> Drives {
 }
 
 /// How many facts one pass over the ways carries.
-const FACTS: usize = 60;
+pub const FACTS: usize = 60;
 /// How many passes look for the values at one block.
 const PASSES: usize = 4;
 

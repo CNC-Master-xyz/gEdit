@@ -837,6 +837,7 @@ impl<'a> tap_words::Reader<'a> for Speeds<'_, 'a> {
                     number: true,
                     tool_call: false,
                     optional,
+                    taken_by: Vec::new(),
                 });
             }
             // A block that chooses the master spindle changes the words behind it.

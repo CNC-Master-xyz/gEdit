@@ -593,7 +593,8 @@ A profile of your own that extends one of the two does the same. For another mac
 write `"addresses": { "sharedSpindleWord": true }` in its profile.
 
 On **Mazak series T** gEdit knows the codes, but not which `S` a spindle takes when it starts again
-without one, so there too every speed the tap could run at is left.
+without one, so there too every speed the tap could run at is left: the last `S` written for that spindle, and the
+last one written for another spindle.
 
 **Speeds of more than one spindle are scaled together** where all of them are written with `S`. The
 run then says once which they are: *The speeds this run scaled belong to more than one spindle:

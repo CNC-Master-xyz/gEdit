@@ -23,7 +23,7 @@ use crate::control_names::{control_name, ControlName};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
-use crate::outside::{Exit, Leaves, Outside, Standing};
+use crate::outside::{self, Exit, Leaves, Outside, Standing};
 use crate::re::{Flags, Regex};
 use crate::run::{self, Program};
 use crate::spindles;
@@ -51,6 +51,9 @@ pub struct Word {
     pub tool_call: bool,
     /// The word stands behind a skip mark or an `IF`: the value before may stay in force.
     pub optional: bool,
+    /// The other spindles that start without a speed of their own while this one is in force, where
+    /// the spindles share the word `S`.
+    pub taken_by: Vec<String>,
 }
 
 /// What a command reads off a block.
@@ -977,16 +980,23 @@ pub fn find<'a>(
     {
         for name in &series_t.turning {
             // A tap runs with a spindle that turns.
-            let turns = |node: usize| !series_t.builder || series_t.may_turn(name, node);
-            search.run(&Pass {
-                wanted: Wanted::MaySpin(name.clone(), series_t.others(name)),
-                runs: &runs,
-                alone: &alone,
-                doubtful: &doubtful,
-                at: &turns,
-                master: None,
-                taps: &|_| true,
-            });
+            let may_turn = |node: usize| series_t.may_turn(name, node);
+            let turns = |node: usize| !series_t.builder || may_turn(node);
+            let own = Wanted::MaySpin(name.clone(), series_t.others(name));
+            let passes: [(Wanted, &dyn Fn(usize) -> bool); 2] =
+                [(own, &turns), (Wanted::Taken(name.clone()), &may_turn)];
+            let taken = series_t.taken.values().any(|names| names.contains(name));
+            for (wanted, at) in passes.into_iter().take(1 + usize::from(taken)) {
+                search.run(&Pass {
+                    wanted,
+                    runs: &runs,
+                    alone: &alone,
+                    doubtful: &doubtful,
+                    at,
+                    master: None,
+                    taps: &|_| true,
+                });
+            }
         }
     } else {
         let at = |node: usize| masters.of(held[node]);
@@ -1297,8 +1307,8 @@ struct SeriesT {
     names: Vec<String>,
     /// What can turn before and in each block: a bit per spindle, and [`STILL`].
     spinning: Vec<u64>,
-    /// `(a, b)`: the spindle `b` can start with the `S` that was written for `a`.
-    taken: HashSet<(String, String)>,
+    /// The spindles that can start with the `S` of a block that was written for another one.
+    taken: HashMap<usize, BTreeSet<String>>,
 }
 
 /// What a block says about the spindles and their speed.
@@ -1491,23 +1501,62 @@ impl SeriesT {
             bits
         };
         let before = ways.forward(STILL, &through);
-        let mut taken: HashSet<(String, String)> = HashSet::new();
-        for turn in self
-            .turns
-            .iter()
-            .filter(|turn| !turn.speed || turn.optional)
-        {
-            for name in self.starts_at(turn) {
-                let of = |other: &&String| before[turn.node] & speed_of(other) != 0;
-                let others = self.names.iter().filter(of).filter(|other| **other != name);
-                taken.extend(others.map(|other| (other.clone(), name.clone())));
+        // The blocks that start a spindle while the `S` of another one can be in force.
+        let mut late: Vec<(usize, Vec<String>)> = Vec::new();
+        for turn in self.turns.iter().filter(|t| !t.speed || t.optional) {
+            let mut starts = self.starts_at(turn);
+            starts.retain(|name| before[turn.node] & speeds & !speed_of(name) != 0);
+            if !starts.is_empty() {
+                late.push((turn.node, starts));
             }
         }
+        let taken = self.speeds_taken(ways, &late);
         // A tap runs with what turns when its block has begun.
         let spinning = before.iter().enumerate();
         let spinning = spinning.map(|(node, before)| before | through(node, *before));
         self.spinning = spinning.collect();
         self.taken = taken;
+    }
+
+    /// For each block with the `S` of one spindle the others that `late` starts while it is in force.
+    /// No manual at hand says whether such a spindle turns at the last `S` of the program or at the
+    /// last one written for it (searched for Mazak `M203`), so both can be its speed.
+    fn speeds_taken(
+        &self,
+        ways: &Ways,
+        late: &[(usize, Vec<String>)],
+    ) -> HashMap<usize, BTreeSet<String>> {
+        let mut taken: HashMap<usize, BTreeSet<String>> = HashMap::new();
+        if late.is_empty() {
+            return taken;
+        }
+        let owned = self.turns.iter().filter(|turn| turn.speed);
+        let owned = owned.filter(|turn| self.starting.contains_key(&turn.node));
+        let owned: Vec<usize> = owned.map(|turn| turn.node).collect();
+        for part in owned.chunks(outside::FACTS) {
+            let before = ways.forward(0, &|node, before| {
+                let Some(turn) = self.turn(node).filter(|turn| turn.speed) else {
+                    return before;
+                };
+                let kept = match turn.optional {
+                    true => before,
+                    false => before & ways::REACHED,
+                };
+                let own = part.binary_search(&node).map_or(0, |at| 1u64 << at);
+                kept | own
+            });
+            for (node, starts) in late {
+                let on = part.iter().enumerate();
+                for (_, speed) in on.filter(|(at, _)| before[*node] & (1 << at) != 0) {
+                    let others = starts.iter().filter(|name| self.starting[speed] != **name);
+                    let others: Vec<String> = others.cloned().collect();
+                    if !others.is_empty() {
+                        taken.entry(*speed).or_default().extend(others);
+                    }
+                }
+            }
+        }
+        taken
     }
 
     /// Whether this spindle can turn at the block. Where none turns that gEdit knows of, each may:
@@ -1604,10 +1653,7 @@ impl SeriesT {
         };
         let mut others: Vec<String> = spindles::GROUPS.iter().map(|one| one.to_string()).collect();
         others.extend(self.turning.iter().filter(code).cloned());
-        // The `S` of another spindle is this one's too, where this one starts with it in force.
-        let taken =
-            |one: &String| self.builder && self.taken.contains(&(one.clone(), name.to_string()));
-        others.retain(|one| one != name && !taken(one));
+        others.retain(|one| one != name);
         others
     }
 
@@ -1623,6 +1669,11 @@ impl SeriesT {
                         word.spindles = vec![Some(name.to_string())];
                         word.plain = false;
                     }
+                }
+            }
+            for (node, names) in &self.taken {
+                for word in words.get_mut(node).into_iter().flatten() {
+                    word.taken_by = names.iter().cloned().collect();
                 }
             }
             return Some(match self.unknown.is_empty() {
@@ -2085,6 +2136,7 @@ impl<'a> Reader<'a> for Feeds {
                     number: token.value.is_some(),
                     tool_call,
                     optional: false,
+                    taken_by: Vec::new(),
                 });
             }
         }

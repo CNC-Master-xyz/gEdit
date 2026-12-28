@@ -83,6 +83,9 @@ pub enum Wanted {
     /// written without a code that starts a spindle, which ends nothing (Mazak series T).
     /// Behind it the spindles whose speeds are surely not those of this one.
     MaySpin(String, Vec<String>),
+    /// A speed of another spindle that was in force when this one started without its own
+    /// ([`Word::taken_by`]).
+    Taken(String),
     Feed,
     ToolCallFeed,
 }
@@ -118,6 +121,12 @@ impl Wanted {
                         .all(|own| own.as_deref() == Some(name.as_str())),
                 )
             }
+            Wanted::Taken(name) => (
+                word.taken_by.contains(name),
+                spindles
+                    .iter()
+                    .all(|own| own.as_deref() == Some(name.as_str())),
+            ),
             Wanted::Feed => (true, true),
             Wanted::ToolCallFeed => (word.tool_call, word.tool_call),
         };
