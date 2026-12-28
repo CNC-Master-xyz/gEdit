@@ -183,6 +183,9 @@ async function fixture(h, name) {
 /** The status bar's message carries the error mark. @param {Harness} h */
 const isError = (h) => messageIsError(h)
 
+/** … or the warning mark: it was done, and the user has something to check. @param {Harness} h */
+const isWarning = (h) => h.q('status-message')?.getAttribute('data-warning') === '1'
+
 /** Waits until the status bar says nothing, after clearing it (so a later check reads this action's message only). @param {Harness} h */
 async function quiet(h) {
   context(h).status.clear()
@@ -886,7 +889,7 @@ scenario('p4-comfort', { timeout: 900 }, async (h) => {
     await insertFrom(h, 'file.insertFile', insertFanuc.path)
     h.check('Insert File with the cursor in column 1 of line 7 puts the file\'s lines before it, numbers as they are', textOf(h, id) === after(fanucLines, 6, insertLines).concat('').join('\n'), textOf(h, id).split('\n'))
     h.check('the inserted lines are selected, first to last', ctx.editor.selectionLines()?.startLine === 7 && ctx.editor.selectionLines()?.endLine === 10, ctx.editor.selectionLines())
-    h.check('the status bar names the file and the lines, and warns of nothing (the program has not ended there)', message(h) === ctx.t('insertFile.done', { count: 4, name: 'insert-fanuc.nc', where: ctx.t('insertFile.atLines', { first: 7, last: 10 }) }) && !isError(h), { message: message(h), error: isError(h) })
+    h.check('the status bar names the file and the lines, and warns of nothing (the program has not ended there)', message(h) === ctx.t('insertFile.done', { count: 4, name: 'insert-fanuc.nc', where: ctx.t('insertFile.atLines', { first: 7, last: 10 }) }) && !isWarning(h) && !isError(h), { message: message(h), error: isError(h) })
     await undoKey(h)
     h.check('one undo takes the whole insert back', textOf(h, id) === FANUC.text, textOf(h, id).split('\n'))
 
@@ -901,7 +904,7 @@ scenario('p4-comfort', { timeout: 900 }, async (h) => {
     await quiet(h)
     await insertFrom(h, 'file.insertFile', insertFanuc.path)
     h.check('Insert File at line 1, column 1 puts the lines below the leading % and the program-start line O1001', textOf(h, id) === after(fanucLines, 2, insertLines).concat('').join('\n'), textOf(h, id).split('\n'))
-    h.check('lines 3 to 6 are selected and nothing is warned of', ctx.editor.selectionLines()?.startLine === 3 && ctx.editor.selectionLines()?.endLine === 6 && message(h) === ctx.t('insertFile.done', { count: 4, name: 'insert-fanuc.nc', where: ctx.t('insertFile.atLines', { first: 3, last: 6 }) }) && !isError(h), { selection: ctx.editor.selectionLines(), message: message(h) })
+    h.check('lines 3 to 6 are selected and nothing is warned of', ctx.editor.selectionLines()?.startLine === 3 && ctx.editor.selectionLines()?.endLine === 6 && message(h) === ctx.t('insertFile.done', { count: 4, name: 'insert-fanuc.nc', where: ctx.t('insertFile.atLines', { first: 3, last: 6 }) }) && !isWarning(h) && !isError(h), { selection: ctx.editor.selectionLines(), message: message(h) })
     await undoKey(h)
 
     // On the closing % line, after it: the control reads nothing behind the % that ends the tape.
@@ -909,7 +912,7 @@ scenario('p4-comfort', { timeout: 900 }, async (h) => {
     await quiet(h)
     await insertFrom(h, 'file.insertFile', insertFanuc.path)
     h.check('Insert File after the closing % goes ahead (lines 11 to 14)', textOf(h, id) === [...fanucLines, ...insertLines, ''].join('\n'), textOf(h, id).split('\n'))
-    h.check('and warns in red that the % at line 10 ends the tape, not of the program end too', message(h).includes(ctx.t('insertFile.afterTapeEnd', { line: 10 })) && !message(h).includes(ctx.t('insertFile.afterProgramEnd', { line: 9 })) && isError(h), { message: message(h), error: isError(h) })
+    h.check('and warns that the % at line 10 ends the tape, not of the program end too', message(h).includes(ctx.t('insertFile.afterTapeEnd', { line: 10 })) && !message(h).includes(ctx.t('insertFile.afterProgramEnd', { line: 9 })) && isWarning(h) && !isError(h), { message: message(h), error: isError(h) })
     await undoKey(h)
     h.check('(one undo)', textOf(h, id) === FANUC.text)
 
@@ -918,7 +921,7 @@ scenario('p4-comfort', { timeout: 900 }, async (h) => {
     await insertFrom(h, 'file.appendFile', insertFanuc.path)
     h.check('Append File puts the lines before the closing %, which stays the last line', textOf(h, id) === [...fanucLines.slice(0, 9), ...insertLines, '%', ''].join('\n'), textOf(h, id).split('\n'))
     h.check('and selects them: lines 10 to 13', ctx.editor.selectionLines()?.startLine === 10 && ctx.editor.selectionLines()?.endLine === 13, ctx.editor.selectionLines())
-    h.check('behind the M30 on line 9 the program has ended: the insert went ahead and the status bar warns, as an error', message(h).includes(ctx.t('insertFile.afterProgramEnd', { line: 9 })) && isError(h), { message: message(h), error: isError(h) })
+    h.check('behind the M30 on line 9 the program has ended: the insert went ahead and the status bar warns', message(h).includes(ctx.t('insertFile.afterProgramEnd', { line: 9 })) && isWarning(h) && !isError(h), { message: message(h), error: isError(h) })
     await undoKey(h)
     h.check('one undo', textOf(h, id) === FANUC.text)
 
@@ -929,7 +932,7 @@ scenario('p4-comfort', { timeout: 900 }, async (h) => {
     await quiet(h)
     await insertFrom(h, 'file.insertFile', frame.path)
     h.check('the file\'s two % lines are left out: O2000 and its comment go in before line 6', textOf(h, id) === after(fanucLines, 5, linesOf(frame.text).slice(1, -1)).concat('').join('\n'), textOf(h, id).split('\n'))
-    h.check('the status bar says so and warns in red that O2000 starts a program in the middle of this one', message(h).includes(ctx.t('insertFile.tapeMarksLeftOut', { count: 2 })) && message(h).includes(ctx.t('insertFile.programFrameStart', { line: 6, text: 'O2000' })) && isError(h), { message: message(h), error: isError(h) })
+    h.check('the status bar says so and warns that O2000 starts a program in the middle of this one', message(h).includes(ctx.t('insertFile.tapeMarksLeftOut', { count: 2 })) && message(h).includes(ctx.t('insertFile.programFrameStart', { line: 6, text: 'O2000' })) && isWarning(h) && !isError(h), { message: message(h), error: isError(h) })
     await undoKey(h)
     h.check('(one undo again)', textOf(h, id) === FANUC.text)
 
@@ -938,7 +941,7 @@ scenario('p4-comfort', { timeout: 900 }, async (h) => {
     await quiet(h)
     await revealLine(h, two, 8, 1)
     await insertFrom(h, 'file.insertFile', insertFanuc.path)
-    h.check('in the second program of a file the insert does not warn', message(h).includes('Inserted 4 lines') && !message(h).includes(ctx.t('insertFile.afterProgramEnd', { line: 4 })) && !isError(h), { message: message(h), error: isError(h) })
+    h.check('in the second program of a file the insert does not warn', message(h).includes('Inserted 4 lines') && !message(h).includes(ctx.t('insertFile.afterProgramEnd', { line: 4 })) && !isWarning(h) && !isError(h), { message: message(h), error: isError(h) })
     h.check('and went in before line 8', lineOf(h, two, 8) === insertLines[0] && lineOf(h, two, 12) === 'N20 G0 X2', textOf(h, two).split('\n'))
 
     // Klartext: the numbers.

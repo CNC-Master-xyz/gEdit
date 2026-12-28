@@ -237,7 +237,7 @@ async function run(mode: Mode, context: CommandContext): Promise<void> {
 
   // What came in is what is selected, so it is plain to see.
   editor.selectLines(id, plan.beforeLine, plan.beforeLine + plan.lines.length - 1);
-  status.show(doneText(plan, name, { nulStripped: source.nulStripped }), { error: plan.warnings.length > 0 });
+  status.show(doneText(plan, name, { nulStripped: source.nulStripped }), { warning: plan.warnings.length > 0 });
 }
 
 export default {

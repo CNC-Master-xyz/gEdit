@@ -34,9 +34,14 @@ type Kind = 'IF' | 'SWITCH' | 'WHILE' | 'FOR' | 'LOOP' | 'REPEAT' | 'DO' | 'DON'
 interface Frame {
   kind: Kind;
   /** The nearest end of each branch so far, or null; the last entry is the branch being read. */
-  branches: (ProgramEnd | null)[];
+  branches: (ReachingEnd | null)[];
   /** A branch without a condition was read (`ELSE`, `$DEFAULT`): one of the branches always runs. */
   otherwise: boolean;
+  /**
+   * The skip mark of a block of the structure itself (`/IF …`, `/ENDIF`), or null. With the switch at the machine on,
+   * the control skips these blocks, and what stands inside runs on every way.
+   */
+  skip: string | null;
 }
 
 /** What one block does to the structures, before the blocks around it are asked. */
@@ -164,81 +169,126 @@ export function structureReader(cp: CompiledProfile): (line: string) => Structur
   };
 }
 
-/** True when leaving `kind` tells nothing about an end inside it: its blocks run at least once. */
-export function runsOnce(kind: Kind): boolean {
-  return RUNS_ONCE.has(kind);
+/** A program end with what it came from. */
+export interface ReachingEnd extends ProgramEnd {
+  /** Every end it stands for: when all branches of an `IF` end the program, one of each branch. */
+  by: readonly number[];
+  /** The skip mark of the block (`/`, `/2`), or null. */
+  skip: string | null;
+}
+
+export interface EndReader {
+  /** The next line of the program; answers what it does to the structures. */
+  read(line: number, text: string): StructureStep | null;
+  /** The ends that count for a block standing right behind the lines read, in order. */
+  ends(): ReachingEnd[];
+  /** True while an end that `mine` picks counts for that block, or can still count behind the structures that are open. */
+  pending(mine: (line: number) => boolean): boolean;
 }
 
 /**
- * The program ends among the lines `from` to `to` that are ends for the block behind `to`, in order. An end inside
- * a structure that is closed again is none, unless every branch of it ends the program. A structure still open at
- * `to` holds the block behind `to` as well, so the end of the branch being read counts.
+ * Reads a program line by line and knows which ends count behind them. An end inside a structure that is closed again
+ * is none, unless every branch of it ends the program. A structure that is still open holds the block behind the
+ * lines read as well, so the end of the branch being read counts.
  */
-export function programEnds(read: LineReader, from: number, to: number, cp: CompiledProfile): ProgramEnd[] {
-  const out: ProgramEnd[] = [];
-  if (cp.re.programEnd.length === 0) return out;
+export function endReader(cp: CompiledProfile): EndReader {
   const stepAt = structureReader(cp);
   const headOf = blockHeadReader(cp);
+  const out: ReachingEnd[] = [];
   const frames: Frame[] = [];
   /** Every end inside a structure: unsure ones when the structures do not match. */
-  const inside: number[] = [];
+  const inside: ReachingEnd[] = [];
   let matches = true;
 
-  const add = (end: ProgramEnd): void => {
+  const add = (end: ReachingEnd): void => {
     const top = frames.at(-1);
     if (top === undefined) {
       out.push(end);
       return;
     }
-    inside.push(end.line);
     const last = top.branches.length - 1;
     if (last >= 0 && (end.sure || top.branches[last]?.sure !== true)) top.branches[last] = end;
   };
+  /** The ends of `frame` that count when its own blocks are skipped: those without the same skip mark. */
+  const leftOver = (frame: Frame): ReachingEnd[] =>
+    frame.skip === null ? [] : frame.branches.flatMap((end) => (end && end.skip !== frame.skip ? [{ ...end, sure: false }] : []));
   const close = (): void => {
     const frame = frames.pop();
-    const last = frame?.branches.at(-1);
-    if (frame === undefined || !last) return;
-    if ((runsOnce(frame.kind) || frame.otherwise) && frame.branches.every((end) => end?.sure === true)) add(last);
+    if (frame === undefined) return;
+    const ends = frame.branches.filter((end) => end !== null);
+    const last = frame.branches.at(-1);
+    if (last && (RUNS_ONCE.has(frame.kind) || frame.otherwise) && frame.branches.every((end) => end?.sure === true)) {
+      add({ ...last, by: ends.flatMap((end) => end.by) });
+    } else {
+      leftOver(frame).forEach(add);
+    }
   };
 
-  for (let line = from; line <= to; line++) {
-    const text = read(line);
-    if (text.trim() === '') continue;
-    if (isProgramStartLine(text, cp)) {
-      // A structure does not reach into the next program.
-      if (frames.length > 0) matches = false;
-      frames.length = 0;
-    }
-    if (isProgramEndLine(text, cp)) {
+  return {
+    read(line, text) {
+      if (text.trim() === '') return null;
+      if (isProgramStartLine(text, cp)) {
+        // A structure does not reach into the next program.
+        if (frames.length > 0) matches = false;
+        frames.length = 0;
+      }
+      const step = stepAt(text);
+      const isEnd = isProgramEndLine(text, cp);
+      if (step === null && !isEnd) return null;
       const masked = maskComments(text, cp);
-      const { end } = headOf(masked, false);
-      // A block with a skip mark is left out when the switch at the machine is on; `IF … THEN M30` is conditional.
-      add({ line, sure: !masked.slice(0, end).includes('/') && !/^[\s:]*\$?IF(?![A-Z0-9_])/i.test(masked.slice(end)) });
-    }
-    const step = stepAt(text);
-    if (step === null) continue;
-    const top = frames.at(-1);
-    if (step.does === 'open') {
-      // The lines from `$SWITCH` to its first `$CASE` are no branch.
-      frames.push({ kind: step.kind, branches: step.inElse ? [null, null] : step.kind === 'SWITCH' ? [] : [null], otherwise: step.inElse });
-    } else if (top === undefined || !(top.kind === step.kind || (step.kind === 'DON' && top.kind === 'DO'))) {
-      matches = false;
-    } else if (step.does === 'close') {
-      close();
-    } else {
-      top.branches.push(null);
-      top.otherwise ||= step.otherwise;
-      if (step.closes) close();
-    }
-  }
+      const { end: headEnd } = headOf(masked, false);
+      const skip = /\/\s*\d*/.exec(masked.slice(0, headEnd))?.[0].replace(/\s/g, '') ?? null;
 
-  for (const frame of frames) {
-    const end = frame.branches.at(-1);
-    if (end) out.push(end);
-  }
-  if (!matches) {
-    const lines = new Set([...out.map((end) => end.line), ...inside]);
-    return [...lines].sort((a, b) => a - b).map((line) => ({ line, sure: false }));
-  }
-  return out.sort((a, b) => a.line - b.line);
+      const top = frames.at(-1);
+      let closes = false;
+      if (step?.does === 'open') {
+        // The lines from `$SWITCH` to its first `$CASE` are no branch.
+        frames.push({ kind: step.kind, branches: step.inElse ? [null, null] : step.kind === 'SWITCH' ? [] : [null], otherwise: step.inElse, skip });
+      } else if (step !== null) {
+        if (top === undefined || !(top.kind === step.kind || (step.kind === 'DON' && top.kind === 'DO'))) {
+          matches = false;
+        } else {
+          top.skip ??= skip;
+          closes = step.does === 'close' || step.closes;
+          if (step.does === 'branch') {
+            top.branches.push(null);
+            top.otherwise ||= step.otherwise;
+          }
+        }
+      }
+      if (isEnd) {
+        // A block with a skip mark is left out when the switch at the machine is on; `IF … THEN M30` and the `ELSE M30`
+        // below such an `IF` are conditional.
+        const conditional = step === null && /^[\s:]*\$?(?:IF|ELSE)(?![A-Z0-9_])/i.test(masked.slice(headEnd));
+        const end: ReachingEnd = { line, sure: skip === null && !conditional, by: [line], skip };
+        if (frames.length > 0) inside.push(end);
+        add(end);
+      }
+      if (closes) close();
+      return step;
+    },
+    ends() {
+      if (!matches) {
+        const byLine = new Map([...out, ...inside].map((end) => [end.line, { ...end, sure: false }]));
+        return [...byLine.values()].sort((a, b) => a.line - b.line);
+      }
+      const open = frames.flatMap((frame) => {
+        const end = frame.branches.at(-1);
+        return end?.sure ? [end] : [...leftOver(frame), ...(end ? [end] : [])];
+      });
+      return [...out, ...open].sort((a, b) => a.line - b.line);
+    },
+    pending(mine) {
+      const picked = (end: ReachingEnd | null): boolean => end !== null && end.by.some(mine);
+      return out.some(picked) || frames.some((frame) => frame.branches.some(picked)) || (!matches && inside.some(picked));
+    },
+  };
+}
+
+/** The program ends among the lines `from` to `to` that are ends for the block behind `to`, in order (`endReader`). */
+export function programEnds(read: LineReader, from: number, to: number, cp: CompiledProfile): ProgramEnd[] {
+  if (cp.re.programEnd.length === 0) return [];
+  const reader = endReader(cp);
+  for (let line = from; line <= to; line++) reader.read(line, read(line));
+  return reader.ends();
 }
