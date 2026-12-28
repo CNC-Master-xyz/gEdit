@@ -527,10 +527,12 @@ The manager opens on **New template from the selection**, with the lines in a bo
   use ([Contour numbers](#contour-numbers)). A pointer to a block **outside** the selection
   (`G70 P100 Q200` without its contour) stays as written, and the draft says so. So does
   a value that names a block of **another program** (`M99 P30`, `M98 P1000 Q10`) or that
-  the profile never rewrites (a milling `G73 Q… P…`, where the words are a peck and a dwell
-  or a contour): it stays as written and the draft says so, even when the selection has a
-  block with that number. The form for inserting a template still refuses a number that
-  such a word uses in the program (*Q60 on line 4 already points at 60. Choose a number nothing in the program points at.*): it does not guess that the
+  gEdit cannot tell from a block number (`G71 P… Q…` in a milling program, which has no
+  `G71` of its own): it stays as written and the draft says so, even when the selection has a
+  block with that number. The `Q` and `P` of a milling `G73` are the peck depth and the
+  dwell: they are numbers like any other, which you can tick. The form for inserting a
+  template still refuses a number that such a word, or a milling `G73 Q… P…`, uses in the
+  program (*Q60 on line 4 already points at 60. Choose a number nothing in the program points at.*): it does not guess that the
   word names no block of this program. A Klartext label (`LBL`, `CALL LBL`) stays as written
   as well. That includes every label that a **contour list** (`CYCL DEF 14.1`) names, in any
   spelling the control or a post uses (`KONTURLABEL1`, `KONTURLABEL1/2`,

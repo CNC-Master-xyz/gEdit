@@ -321,16 +321,52 @@ describe('P3b fix NC: block numbers that the selection points at (NC-02)', () =>
     expect(d.notes).toEqual(kept('Q10'));
   });
 
-  it('WX-NC-2: a peck depth and a dwell of a mill G73 are no block numbers, though N10 and N20 are selected', () => {
+  it('WX-NC-2 (5h-08): a peck depth and a dwell of a mill G73 are no block numbers, though N10 and N20 are selected, and nothing says they are', () => {
     const d = draftOf('fanuc-gcode', 'fanuc', ['N10 G90 G54 G0 X0 Y0', 'N20 G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.', 'N30 G80']);
     expect(d.body.split('\n')).toEqual(['{{N}}G90 G54 G0 X0 Y0', '{{N}}G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.', '{{N}}G80']);
     expect(d.references).toBeUndefined();
-    expect(d.notes).toEqual(kept('Q10 P20'));
+    expect(d.notes).toBeUndefined();
+    // Ordinary words of the cycle: the peck and the dwell can be ticked like the depth.
+    expect(summary(d)).toEqual(expect.arrayContaining(['Q=10→q', 'P=20→p']));
+    expect(d.candidates.find((c) => c.address === 'Q')?.param).toMatchObject({ label: 'Peck depth', type: 'integer' });
     // The template inserted behind N500 keeps the peck and the dwell as written.
     const t = draftToTemplate(d, new Set(), META);
     expect(problemsOf(t)).toEqual([]);
     const r = renderTemplate(t, {}, { cp: cpOf('fanuc-gcode'), prevBlockNumber: 500, numbered: true, sys: SYS });
     expect(r.ok && r.text.split('\n')[1]).toBe('N520 G98 G73 X10. Y10. Z-20. R2. Q10 P20 F100.');
+  });
+
+  // 5h-08: a `P` and `Q` beside a `G70` to `G76` get the note only where they name blocks. A mill
+  // has no `G70` to `G72` of its own, so there the profile's rule stays (gEdit cannot tell).
+  const BLOCK_CODES: [profile: string, codes: string, noted: string[]][] = [
+    ['fanuc-gcode', 'fanuc', ['G70', 'G71', 'G72']],
+    ['haas', 'haas', []],
+    ['mazak', 'mazak', []],
+    ['brother', 'brother', []],
+    ['fanuc-lathe', 'fanuc-lathe', ['G70', 'G71', 'G72', 'G73']],
+    ['fanuc-lathe', 'fanuc-lathe-b', ['G70', 'G71', 'G72', 'G73']],
+    ['mazak-t', 'mazak-t', ['G70', 'G71', 'G72', 'G73']],
+    ['okuma-osp', 'okuma', []],
+    ['okuma-osp-mill', 'okuma-mill', []],
+    ['sinumerik', 'sinumerik', []],
+    ['sinumerik-mill', 'sinumerik-mill', []],
+  ];
+  for (const [profile, codes, noted] of BLOCK_CODES) {
+    it(`5h-08: ${codes}: G70 to G76 with P and Q, the note for ${noted.join(' ') || 'none of them'}`, () => {
+      const got = ['G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76'].filter((code) => {
+        const d = draftOf(profile, codes, [`${code} P100 Q200`]);
+        if (d.notes === undefined) return false;
+        expect(d.notes, code).toEqual(kept('P100 Q200'));
+        return true;
+      });
+      expect(got).toEqual(noted);
+    });
+  }
+
+  it('5h-08: a P that names a block stays one beside a mill G73 (M99 P)', () => {
+    const d = draftOf('fanuc-gcode', 'fanuc', ['N10 G73 Z-20. R2. Q5. F100. M99 P10']);
+    expect(d.notes).toEqual(kept('P10'));
+    expect(d.candidates.some((c) => c.address === 'P')).toBe(false);
   });
 });
 

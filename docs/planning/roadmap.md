@@ -440,7 +440,7 @@ Code entries and templates. Everything written here comes from the manuals knowl
 - [ ] 5h-05 **Fanuc lathe `rough-finish`:** the depth of cut still accepts 0.
 - [ ] 5h-06 **Gaps per control:** [the control help coverage page](control-help-coverage.md).
 - [ ] 5h-07 **Okuma lathe: `DEF WORK`, `PS` and `LC`** are not among the keywords of the profile and not in the code data (T125).
-- [ ] 5h-08 **New Template from Selection, a kept mill `G73 Q… P…`** gets the note that these words "point at blocks outside the selection", which is wrong for a peck and a dwell.
+- [x] 5h-08 **New Template from Selection, a kept mill `G73 Q… P…`** gets the note that these words "point at blocks outside the selection", which is wrong for a peck and a dwell. *Done 2026-12-28:* where the code of the block reads `Q` or `P` as a length or a time (a mill `G73`), they are ordinary numbers with no note; a mill `G70` to `G72`, which the code data does not have, keeps the note.
 - [ ] 5h-09 **New Template from Selection reads the contour list of `CYCL DEF 14.1` only,** not the `CONTOUR DEF` forms.
 - [ ] 5h-10 **Templates, a block-number reference that is never rewritten** still counts as a reference. This is the recorded decision of the session that built it; the owner may leave it so.
 

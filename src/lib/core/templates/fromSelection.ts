@@ -49,9 +49,12 @@
 //     template service then offers and checks numbers the program does not use (NC-01). A
 //     reference to a block outside the selection stays as written, is no candidate either, and
 //     the draft says so (`templates.fromSelection.referencedKept`); so does a reference whose rule
-//     says `rewrite: false` (a mill `G73 Q… P…`, a peck and a dwell or a contour) or that names a
-//     block of another program (`M99 P30`, `M98 P1000 Q10`; v1.2.0 WX-NC-2), even where the
-//     selection has a block of that number. Klartext labels: rule 9. A block number behind a block-delete slash that
+//     says `rewrite: false` or that names a block of another program (`M99 P30`, `M98 P1000 Q10`;
+//     v1.2.0 WX-NC-2), even where the selection has a block of that number. 5h-08: a `rewrite:
+//     false` word of the program's own (the mill `G70`–`G73` `P`/`Q` rule: what gEdit cannot tell)
+//     is no reference at all, and so a candidate like any other word, where the entry of the block's
+//     code reads its `P` or `Q` as something else than a count (the peck depth of a mill `G73`),
+//     and no other code of the block declares the word. Klartext labels: rule 9. A block number behind a block-delete slash that
 //     nothing points at is `/{{N}}` (v1.2.0 T157: the loader takes `{{N}}` right behind a leading
 //     slash); a referenced one is `/N{{p}}` like any other.
 //  7. **Least increments** (review NC-10): a word whose parameter the database reads in least
@@ -136,6 +139,22 @@ function candidateOf(token: NcToken, db: CodeDb, codeAddresses: ReadonlySet<stri
   return { token, prefix, written, address: token.address, end: token.end };
 }
 
+/**
+ * 5h-08: true where the codes of the block say that `address` is a value and no block number: one of
+ * them reads its `P` or `Q` with a unit a block number never has (the peck depth of a mill `G73` is a
+ * length, so its `P` is the dwell), and no other code of the block declares the address (`M99 P`).
+ * A code the database does not have says nothing, and the profile's reference rule stands.
+ */
+function isValueWord(address: string, codes: readonly CodeEntry[]): boolean {
+  const cycle = codes.find((entry) =>
+    ['P', 'Q'].some((letter) => {
+      const unit = paramOf(entry, letter)?.unit;
+      return unit !== undefined && unit !== 'count';
+    }),
+  );
+  return cycle !== undefined && !codes.some((entry) => entry !== cycle && paramOf(entry, address) !== null);
+}
+
 /** The next token that is not whitespace, or -1. */
 function next(tokens: readonly NcToken[], i: number): number {
   for (let j = i + 1; j < tokens.length; j++) if (tokens[j].kind !== 'whitespace') return j;
@@ -205,9 +224,10 @@ export function templateFromSelection(lines: readonly string[], cp: CompiledProf
     if (addresses.size === 0) return out;
     for (const word of referencesOn(tokens[n], line, cp, addresses, labels)) {
       if (word.ambiguous) continue;
+      if (!word.rewrite && word.program === 'own' && isValueWord(word.address, codesOfLine[n] ?? [])) continue;
       const from = line.toUpperCase().lastIndexOf(word.address.toUpperCase(), word.start);
-      // Rule 6 (v1.2.0 WX-NC-2): a word the profile says not to rewrite (`G73 Q… P…` on a mill: a peck and
-      // a dwell, or a contour) or that names another program's block (`M99 P30`, `M98 P1000 Q10`) is kept.
+      // Rule 6 (v1.2.0 WX-NC-2): a word the profile says not to rewrite, or that names another program's
+      // block (`M99 P30`, `M98 P1000 Q10`), is kept.
       const fixed = !word.rewrite || word.program !== 'own';
       out.push({ address: word.address, start: word.start, end: word.end, key: keyOfDigits(word.text), written: line.slice(from < 0 ? word.start : from, word.end).trim(), name: false, fixed });
     }
@@ -493,7 +513,7 @@ interface Ref {
   name: boolean;
   /**
    * True for a word that never becomes the selection's parameter (WX-NC-2): its rule says `rewrite: false`
-   * (a mill `G73 Q… P…` may be a peck and a dwell) or it names a block of another program (`M99 P`,
+   * (a mill `G71 P… Q…`, a code its database does not have) or it names a block of another program (`M99 P`,
    * `M98 P… Q…`). It stays as written, is no candidate, and the draft says so.
    */
   fixed: boolean;
