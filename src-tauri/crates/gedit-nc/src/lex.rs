@@ -59,6 +59,16 @@ pub enum Kind {
     Unknown,
 }
 
+/// The token kinds that stand in front of a block's first word without being one.
+pub const LEAD_KINDS: [Kind; 6] = [
+    Kind::Whitespace,
+    Kind::BlockNumber,
+    Kind::Skip,
+    Kind::Comment,
+    Kind::Continuation,
+    Kind::Label,
+];
+
 impl Kind {
     pub fn as_str(self) -> &'static str {
         match self {

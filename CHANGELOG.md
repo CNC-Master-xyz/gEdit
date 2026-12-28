@@ -341,6 +341,7 @@ Wrong reports of the built-in commands, fixed:
 - **Scale Feed Rates, Heidenhain:** the `F` of `FUNCTION TCPM` is the highest feed of the compensating moves, not of the path. It keeps its value now and is reported, as the one of `M128` is, and Tool List and Statistics and Time no longer take it for the feed of the path.
 - **Address Arithmetic, Klartext cycle 271:** adding to `Z` changes its surface `Q203` and its clearance height `Q260` too, as in cycle 20. gEdit did not know the cycle and left it as written, with a warning.
 - **Heidenhain Klartext, help texts:** `Q437` of cycle 256 and `Q376` of cycle 257 are no longer called required (an iTNC 530 does not have them; `G257` of DIN/ISO too), cycle 24 and `G124` know the coarse tool `Q438`, the tolerance of cycle 32 is in the unit of the program, and `APPR` says with which feed the way to the contour runs.
+- **Klartext, `PATTERN DEF` in Extents, Statistics and Time and the Backplot:** the points of the pattern counted as moves of the tool, also when nothing called the pattern, so the ranges were wrong and the next move started from a point of the pattern. The block moves nothing now. The holes are listed as not resolved at the `CYCL CALL PAT`, and the position is not known behind it until the program writes it.
 
 ## v1.2.0 (2026-12-08)
 
