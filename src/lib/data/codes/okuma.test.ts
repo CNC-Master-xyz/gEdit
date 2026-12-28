@@ -1069,6 +1069,9 @@ describe('5h-03: a cycle word takes 0 only where 0 means something', () => {
     expect(required('G86')).toEqual(['D']);
     expect(required('G87')).toEqual([]);
     expect(required('G88')).toEqual(['D', 'H']);
+    // The LAP codes have no form in Edit Cycle: the hover is where a user reads it.
+    const c = ctx('okuma-osp');
+    expect(hoverAt('G88 NLAP1 D0.8 H2.6 B60', 1, c.cp, c.db, t)?.markdown).toMatch(/Required: D, H/);
     // Alarm 2421 (D). Alarm 2419 names a missing F, but no page says whether an F in force counts.
     expect(required('G183')).toEqual(['D']);
     for (const code of ['G181', 'G182', 'G189']) expect(required(code), code).toEqual([]);

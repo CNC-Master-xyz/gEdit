@@ -473,12 +473,7 @@
       { "code": "CALL", "declared": {"call": true}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "MODIN", "declared": {"call": true}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "GOTO", "declared": {"flow": "jump"}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} },
-      { "code": "IF", "declared": {"flow": "jump"}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} },
-      { "code": "PAINT", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
-      { "code": "PAINTI", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
-      { "code": "PAINTS", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
-      { "code": "PAINTP", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
-      { "code": "PAINTT", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} }
+      { "code": "IF", "declared": {"flow": "jump"}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} }
     ],
     "okuma-mill": [
       { "code": "G0", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },

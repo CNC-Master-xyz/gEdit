@@ -236,8 +236,8 @@ fn all_answers(program: &[&str]) -> Vec<(&'static str, Answer)> {
     ]
 }
 
-/// The blank moves nothing: every command answers as if the lines were comments, and leaves them
-/// as written. A mark that makes the words of a drawing line data (`wordsAreData`) breaks this:
+/// The blank moves nothing: every command answers as if the lines were empty, and leaves them as
+/// written. A mark that makes the words of a drawing line data (`wordsAreData`) breaks this:
 /// the position is forgotten there, so the move under G91 is refused and not measured.
 #[test]
 fn a_blank_changes_no_answer() {
@@ -248,7 +248,8 @@ fn a_blank_changes_no_answer() {
         "G0 X70 Z5",
         "M2",
     ];
-    let comments = ["(BLANK)"; BLANK.len()];
+    // Not comments: the tool list would take one for the description of the tool.
+    let empty = [""; BLANK.len()];
     for (place, parts) in [
         ("top", [&BLANK[..], &start[..], &cuts[..]]),
         ("middle", [&start[..], &BLANK[..], &cuts[..]]),
@@ -256,7 +257,7 @@ fn a_blank_changes_no_answer() {
         let program = parts.concat();
         let from = program.iter().position(|line| *line == BLANK[0]).unwrap();
         let mut plain = program.clone();
-        plain[from..from + BLANK.len()].copy_from_slice(&comments);
+        plain[from..from + BLANK.len()].copy_from_slice(&empty);
         for ((name, with), (_, without)) in all_answers(&program).iter().zip(all_answers(&plain)) {
             for key in ["message", "findings", "rows"] {
                 assert_eq!(
@@ -265,8 +266,13 @@ fn a_blank_changes_no_answer() {
                     "{name}, blank at the {place}: {key}"
                 );
             }
-            // A command that lists writes no text.
-            if with.payload.get("text").as_str().is_none() {
+            // The text of a command that lists is its report, not the program.
+            if ["extents", "time_estimate", "program_checks", "tool_list"].contains(name) {
+                assert_eq!(
+                    with.payload.get("text").dump(),
+                    without.payload.get("text").dump(),
+                    "{name}, blank at the {place}: text"
+                );
                 continue;
             }
             let mut expected: Vec<&str> = without.text().split('\n').collect();
