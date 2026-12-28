@@ -679,3 +679,193 @@ fn a_cycle_that_may_be_one_to_call_gives_no_fault() {
     assert_eq!(klartext.in_body(check, &["CYCL CALL"]), ["1 error"]);
     assert_eq!(iso.in_body(check, &["G79"]), ["1 error"]);
 }
+
+// -- the labels of a TNC, and the jumps to them (5d-29, 5d-30) ----------------------
+
+/// `(line, message)` of the jump targets of a program with these numbered lines behind its start.
+fn targets(control: &Control, body: &[&str]) -> Vec<(i64, String)> {
+    let (head, end) = if control.dialect == KLARTEXT {
+        ("0 BEGIN PGM T MM", "99 END PGM T MM")
+    } else {
+        ("%T G71 *", "N99999999 %T G71 *")
+    };
+    let program = [&[head], body, &[end]].concat();
+    control
+        .found("jumpTargets", &program)
+        .into_iter()
+        .map(|(at, message)| {
+            let line = at.strip_suffix(" error").expect("an error");
+            (line.parse().expect("a line"), message)
+        })
+        .collect()
+}
+
+fn row(line: i64, message: &str) -> (i64, String) {
+    (line, message.to_string())
+}
+
+#[test]
+fn a_call_of_a_label_that_stands_nowhere_is_an_error() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let iso = Control::new(DIN_ISO, "defaults");
+    let none = [];
+    for (block, label) in [
+        ("5 CALL LBL 4", "4"),
+        ("5 CALL LBL1 REP 10/10", "1"),
+        ("CALL LBL 04 REP 3 ; LBL 4", "4"),
+        ("5 CALL LBL \"UP1\"", "\"UP1\""),
+        ("5 FN 9: IF +Q1 EQU +Q3 GOTO LBL 5", "5"),
+        ("FN12: IF+10 LT+10 GOTO LBL5", "5"),
+        ("5 FN 10: IF +Q1 NE +0 GOTO LBL \"END\"", "\"END\""),
+    ] {
+        let message = format!("{block}: no label {label} in this program");
+        assert_eq!(targets(&klartext, &[block]), [row(2, &message)]);
+        let set = format!("9 LBL {label}");
+        assert_eq!(targets(&klartext, &[block, "8 M30", &set, "9 LBL 0"]), none);
+        assert_eq!(targets(&klartext, &[&set, block]), none);
+    }
+    for (block, label) in [
+        ("N20 L4,0 *", "4"),
+        ("L4,3*", "4"),
+        ("N20 L \"UP1\",0 *", "\"UP1\""),
+        ("N20 D09 P01 +Q1 P02 +0 P03 9 *", "9"),
+        ("D9 P01 +Q1 P02 +0 P03 9 *", "9"),
+        ("N20 D12 P01 +Q1 P02 +Q3 P03 \"END\" *", "\"END\""),
+    ] {
+        let message = format!("{block}: no label {label} in this program");
+        assert_eq!(targets(&iso, &[block]), [row(2, &message)]);
+        let set = format!("N90 G98 L{label} *");
+        assert_eq!(
+            targets(&iso, &[block, "N80 M30 *", &set, "N95 G98 L0 *"]),
+            none
+        );
+    }
+    // Numbers compare as numbers.
+    assert_eq!(targets(&klartext, &["1 LBL 04", "2 CALL LBL 4"]), none);
+    // The label of another program of the file is none of this one.
+    let two = [
+        "0 BEGIN PGM A MM",
+        "1 CALL LBL 1",
+        "2 M30",
+        "3 END PGM A MM",
+        "0 BEGIN PGM B MM",
+        "1 LBL 1",
+        "2 LBL 0",
+        "3 END PGM B MM",
+    ];
+    assert_eq!(klartext.found("jumpTargets", &two).len(), 1);
+}
+
+#[test]
+fn a_label_is_set_once_and_label_0_is_not_called() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let iso = Control::new(DIN_ISO, "defaults");
+    let twice =
+        "label 4 is set 2 times in this program (lines 2, 4); the control takes each label once";
+    assert_eq!(
+        targets(&klartext, &["1 LBL 4", "2 LBL 0", "3 LBL 04", "4 LBL 0"]),
+        [row(4, twice)]
+    );
+    assert_eq!(
+        targets(
+            &iso,
+            &["N1 G98 L4 *", "N2 G98 L0 *", "N3 G98 L4 *", "N4 G98 L0 *"]
+        ),
+        [row(4, twice)]
+    );
+    assert_eq!(
+        targets(&klartext, &["1 LBL \"UP\"", "2 LBL \"UP\""]).len(),
+        1
+    );
+    assert_eq!(
+        targets(&klartext, &["1 CALL LBL 0", "2 FN 9: IF +0 EQU +0 GOTO LBL 0", "3 LBL 0"]),
+        [
+            row(2, "1 CALL LBL 0: label 0 only ends a subprogram; it cannot be called"),
+            row(3, "2 FN 9: IF +0 EQU +0 GOTO LBL 0: label 0 only ends a subprogram; a jump cannot go to it"),
+        ]
+    );
+    assert_eq!(
+        targets(&iso, &["N1 L0,0 *", "N2 D11 P01 +0 P02 +0 P03 0 *"]).len(),
+        2
+    );
+}
+
+#[test]
+fn where_the_label_is_not_certain_nothing_is_said() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let iso = Control::new(DIN_ISO, "defaults");
+    let none = [];
+    for body in [
+        &["1 CALL LBL QS5"][..],
+        &["1 CALL LBL Q5", "2 FN 9: IF +Q1 EQU +Q3 GOTO LBL QS5"],
+        // Upper and lower case, a number as a name: not in the manuals.
+        &["1 CALL LBL \"up1\"", "2 LBL \"UP1\"", "3 LBL \"Up1\""],
+        &["1 CALL LBL 4", "2 LBL \"4\""],
+        &["1 CALL LBL 4", "2 LBL QS1"],
+        // A label nobody calls, and the label of another function.
+        &["1 LBL 7", "2 LBL 0"],
+        &[
+            "1 BLK FORM ROTATION Z DIM_D LBL 5",
+            "2 CYCL DEF 14.0 CONTOUR",
+            "3 CYCL DEF 14.1 CONTOUR LABEL1 /2",
+        ],
+        &["1 FUNCTION COUNT REPEAT LBL \"X\""],
+        &["/1 LBL 3", "/2 LBL 3"],
+        &["1 ; CALL LBL 9"],
+    ] {
+        assert_eq!(targets(&klartext, body), none, "{body:?}");
+    }
+    for body in [
+        &[
+            "N1 L Q5 *",
+            "N2 D09 P01 +Q1 P02 +Q3 P03 QS5 *",
+            "N3 D09 P01 +Q1 P02 +Q3 P03 Q5 *",
+        ][..],
+        &["N1 G99 T1 L+0 R+5 *", "N2 G99 T1 L5 R+5 *"],
+        &[
+            "N1 D01 P01 +Q1 P02 +Q3 P03 5 *",
+            "N2 D19 P01 +1 P02 +2 P03 5 *",
+        ],
+        &["N1 G98 L99 *"],
+        &["N1 G200 Q200=2 Q201=-20 *", "N2 G01 X+1 F100 *"],
+    ] {
+        assert_eq!(targets(&iso, body), none, "{body:?}");
+    }
+    // A part of a program: its label may stand in the rest.
+    assert_eq!(
+        klartext.found("jumpTargets", &["1 CALL LBL 4", "2 LBL 5", "3 LBL 5"]),
+        []
+    );
+    let program = [
+        "0 BEGIN PGM T MM",
+        "1 CALL LBL 4",
+        "2 L X+1",
+        "3 END PGM T MM",
+    ];
+    let part = klartext.answer(&program, Some((2, 3)));
+    assert_eq!(findings(&part, "jumpTargets"), []);
+}
+
+#[test]
+fn the_first_of_two_programs_without_its_last_block_gets_a_warning() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let second = ["0 BEGIN PGM B MM", "1 M30", "2 END PGM B MM"];
+    let found = |first: &[&str]| klartext.found("programFrame", &[first, &second].concat());
+    let cut = found(&["0 BEGIN PGM A MM", "1 M30"]);
+    assert_eq!(cut.len(), 1, "{cut:?}");
+    assert_eq!(cut[0].0, "3 warning");
+    assert_eq!(
+        cut[0].1,
+        "0 BEGIN PGM B MM: a new program starts, and the last block of the program 0 BEGIN PGM A MM (line 1) is missing: END PGM with its name"
+    );
+    assert_eq!(found(&["0 BEGIN PGM A MM", "1 M30", "2 END PGM A MM"]), []);
+    // The last block of a DIN/ISO program may stand without its number.
+    let iso = Control::new(DIN_ISO, "defaults");
+    let found = iso.found("programFrame", &["%A G71 *", "N10 M30 *", "%A G71 *"]);
+    assert!(
+        !found
+            .iter()
+            .any(|(_, message)| message.contains("a new program starts")),
+        "{found:?}"
+    );
+}

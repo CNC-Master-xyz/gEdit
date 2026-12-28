@@ -750,6 +750,8 @@ struct Run<'a> {
     /// The control is a Heidenhain TNC (its words hold `FUNCTION TCPM`): it takes no tool call while
     /// `M128` or `FUNCTION TCPM` is on ([`check_tool_under_tcp`]).
     tcp_signs: Option<TcpSigns>,
+    /// The labels of a TNC ([`check_tnc_labels`]).
+    label_signs: Option<LabelSigns>,
 
     // -- the database --
     has_spindle: bool,
@@ -843,6 +845,88 @@ impl TcpSigns {
             )?,
         })
     }
+}
+
+/// How a TNC program writes its labels, on the line without its comment. The label is the group
+/// `number` or `name`; a label in a parameter (`CALL LBL QS5`, `P03 Q5`) matches nothing.
+///
+/// iTNC 530 Klartext, NC SW 340490 (2010), p. 272-275; TNC 640 Klartext and DIN/ISO, p. 246-250
+/// (labels) and p. 277-279 (the jumps); TNC 426 Klartext p. 372-373, DIN/ISO p. 258-259.
+struct LabelSigns {
+    /// `LBL 4`, `LBL "UP1"`; `G98 L4`, `G98 L "UP1"`.
+    set: Regex,
+    /// A label that `set` may not read (`G98` without a plain `L`).
+    any_set: Regex,
+    /// `CALL LBL 4 REP 3`; `L4,3`, `L "UP1",0`: `L` is the first word of the block.
+    call: Regex,
+    /// `FN 9: IF … GOTO LBL 5` to `FN 12`; `D09 … P03 5` to `D12`.
+    jump: Regex,
+}
+
+impl LabelSigns {
+    fn new(klartext: bool) -> Option<LabelSigns> {
+        let regex = |source: &str| {
+            let flags = Flags {
+                ignore_case: true,
+                ecma: true,
+            };
+            Regex::new(source, flags).ok()
+        };
+        const LABEL: &str = r#"\s*(?:(?<number>\d+)(?![\d.])|"(?<name>[^"]*)")"#;
+        let block = if klartext {
+            r"^\s*(?:/\s*)?(?:\d+\s+)?(?:/\s*)?"
+        } else {
+            r"^\s*(?:/\s*)?(?:N\d+\s*)?(?:/\s*)?"
+        };
+        Some(if klartext {
+            LabelSigns {
+                set: regex(&format!("{block}LBL{LABEL}"))?,
+                any_set: regex(&format!("{block}LBL(?![A-Z_])"))?,
+                call: regex(&format!(r"{block}CALL\s+LBL{LABEL}"))?,
+                jump: regex(&format!(
+                    r"{block}FN\s*(?:0?9|1[0-2])(?!\d).*GOTO\s*LBL{LABEL}"
+                ))?,
+            }
+        } else {
+            LabelSigns {
+                set: regex(&format!(r"(?<![A-Z_])G98\s*L{LABEL}"))?,
+                any_set: regex(r"(?<![A-Z_])G98(?![\d.])")?,
+                // `G99 T1 L+0 R+5` is a tool, and so is no call.
+                call: regex(&format!(r"{block}(?!.*(?<![A-Z_])G9[89](?![\d.]))L{LABEL}"))?,
+                jump: regex(&format!(
+                    r"{block}D(?:0?9|1[0-2])(?!\d).*(?<![A-Z_])P03(?!\d){LABEL}"
+                ))?,
+            }
+        })
+    }
+
+    /// The label a match names: `4` (a number without its leading zeros) or `"UP1"`, as written.
+    fn label(regex: &Regex, chars: &[char]) -> Option<String> {
+        let found = regex.search(chars)?;
+        match named_group(regex, chars, &found, "number") {
+            Some(number) => Some(int_text(&number)),
+            None => named_group(regex, chars, &found, "name").map(|name| format!("\"{name}\"")),
+        }
+    }
+}
+
+/// The labels of one TNC program and what goes to them.
+#[derive(Default)]
+struct TncLabels {
+    /// Each label set, but label 0: its line, and whether the block can be skipped (`/`).
+    set: BTreeMap<String, Vec<(i64, bool)>>,
+    /// A label stands in the program that is not read.
+    unread: bool,
+    /// Each call, repeat and jump with its label.
+    uses: Vec<LabelUse>,
+}
+
+struct LabelUse {
+    label: String,
+    line: i64,
+    jump: bool,
+    /// The block as the message shows it.
+    text: String,
 }
 
 fn pattern_kind<'a>(cp: &'a CompiledProfile, kind: &str) -> Vec<&'a Regex> {
@@ -1014,6 +1098,7 @@ impl<'a> Run<'a> {
                 })
                 .then(TcpSigns::new)
                 .flatten(),
+            label_signs: None,
 
             has_spindle: false,
             has_motion: false,
@@ -1093,6 +1178,9 @@ impl<'a> Run<'a> {
     // -- what the profile and the database offer ------------------------------
 
     fn read_profile(&mut self) {
+        if self.tcp_signs.is_some() && self.on(JUMP_TARGETS) {
+            self.label_signs = LabelSigns::new(self.end_pgm);
+        }
         let profile = self.profile;
         let syntax = profile.get("syntax");
         self.paren_comments = self
@@ -4561,6 +4649,8 @@ struct Program {
     marked: HashMap<String, Vec<i64>>,
     /// D7.7: the open structures (`FLOW_PAIRS`), and the line of each.
     flow: Vec<(&'static str, i64)>,
+    /// The labels of a TNC program.
+    tnc: TncLabels,
 }
 
 /// A block that is one unconditional jump (`GOTOB START`): the jump keyword is the first
@@ -4594,6 +4684,21 @@ fn is_code(token: &Token) -> bool {
         .text
         .chars()
         .any(|c| py_isprintable(c) && !py_isspace(c))
+}
+
+/// What a TNC program lacks that ends with `M2` or `M30` only.
+fn last_block_missing(run: &Run, start: &str, line: i64) -> String {
+    let last_block = if run.end_pgm {
+        "END PGM with its name"
+    } else {
+        "the block that repeats its name"
+    };
+    format!(
+        "the last block of the program {} (line {}) is missing: {}",
+        shown(start),
+        line,
+        last_block
+    )
 }
 
 /// The checks that need the whole program: `programFrame`, `profileTargets`,
@@ -4743,6 +4848,7 @@ impl Document {
         }
         self.read_references(run, number, masked, tokens, has_labels);
         self.read_do_end(run, number, tokens);
+        self.read_tnc_labels(run, number, text, tokens);
         if has_code && !started && self.first_code.is_none() {
             self.first_code = Some(number);
         }
@@ -4816,6 +4922,23 @@ impl Document {
                     named
                 ),
             );
+        } else if program.any_end && run.end_record && program.hard_end.is_none() && whole {
+            // `M30`, the subprograms, and then the next program. The last block of a DIN/ISO
+            // program without its number (`%PART G71 *`) reads like a start with the same name.
+            let other = program.name.as_deref().map(upper) != name.as_deref().map(upper);
+            if let Some(start) = program.start_text.clone().filter(|_| other) {
+                let line = program.line;
+                run.add(
+                    PROGRAM_FRAME,
+                    number,
+                    "warning",
+                    format!(
+                        "{}: a new program starts, and {}",
+                        shown(text),
+                        last_block_missing(run, &start, line)
+                    ),
+                );
+            }
         }
         self.close(run);
         self.programs.push(Program {
@@ -4985,20 +5108,14 @@ impl Document {
             // with an error where another program calls one without it (TNC 640 DIN/ISO p. 253,
             // Klartext p. 253, TNC 128 p. 169).
             if let Some(start) = start {
-                let last_block = if run.end_pgm {
-                    "END PGM with its name"
-                } else {
-                    "the block that repeats its name"
-                };
+                let missing = last_block_missing(run, &start, program.line);
                 run.add(
                     PROGRAM_FRAME,
                     last_text,
                     "warning",
                     format!(
-                        "the file ends here, and the last block of the program {} (line {}) is missing: {}; the file may be cut short, and a program that calls this one stops with an error",
-                        shown(&start),
-                        program.line,
-                        last_block
+                        "the file ends here, and {}; the file may be cut short, and a program that calls this one stops with an error",
+                        missing
                     ),
                 );
             }
@@ -5054,6 +5171,52 @@ impl Document {
                 named
             ),
         );
+    }
+
+    /// The labels of a TNC, and the calls, repeats and jumps that name one. A label from a
+    /// parameter and the `LBL` of another function (`BLK FORM ROTATION`, cycle 14) is not read.
+    fn read_tnc_labels(&mut self, run: &Run, number: i64, text: &str, tokens: &[Token]) {
+        let Some(signs) = &run.label_signs else {
+            return;
+        };
+        // Cheap first: most blocks hold neither a label nor a call.
+        let names_one = |t: &Token| {
+            let address = upper(address_of(t));
+            address.ends_with("LBL")
+                || address == "P03"
+                || address == "L" && t.kind == Kind::Word
+                || address == "G" && int_text(value_text_of(t)) == "98"
+        };
+        if !tokens.iter().any(names_one) {
+            return;
+        }
+        let comment = tokens.iter().find(|t| t.kind == Kind::Comment);
+        let mut chars = chars_of(text);
+        chars.truncate(comment.map_or(chars.len(), |t| t.start));
+        let skipped = tokens.iter().any(|t| t.kind == Kind::Skip);
+        let labels = &mut self.current().tnc;
+        if let Some(label) = LabelSigns::label(&signs.set, &chars) {
+            if label != "0" {
+                labels.set.entry(label).or_default().push((number, skipped));
+            }
+            return;
+        }
+        if signs.any_set.search(&chars).is_some() {
+            labels.unread = true;
+            return;
+        }
+        let mut goes = |regex: &Regex, jump: bool| {
+            if let Some(label) = LabelSigns::label(regex, &chars) {
+                labels.uses.push(LabelUse {
+                    label,
+                    line: number,
+                    jump,
+                    text: shown(py_strip(text)),
+                });
+            }
+        };
+        goes(&signs.call, false);
+        goes(&signs.jump, true);
     }
 
     // -- references and jumps -----------------------------------------------
@@ -5344,6 +5507,7 @@ impl Document {
             check_after_end(run, program);
             check_profiles(run, program);
             check_jumps(run, program, &self.programs);
+            check_tnc_labels(run, program);
         }
     }
 }
@@ -5467,6 +5631,59 @@ fn check_profiles(run: &mut Run, program: &Program) {
                     );
                 }
             }
+        }
+    }
+}
+
+/// The labels of a TNC program: one that is called and stands nowhere, one that is set twice, and
+/// label 0, which only ends a subprogram.
+///
+/// The control refuses a label number that is set a second time and a call of label 0 (TNC 426
+/// Klartext p. 372-373, TNC 640 p. 246-250) and stops at a call of a label that does not exist
+/// (error 364 of the iTNC 530). Without the start line this is a part of a program: the label may
+/// stand in the rest of it.
+fn check_tnc_labels(run: &mut Run, program: &Program) {
+    if program.start_text.is_none() {
+        return;
+    }
+    let labels = &program.tnc;
+    // The manuals do not say whether `LBL "up1"` is `LBL "UP1"`, or `LBL "4"` is `LBL 4`.
+    let alike = |a: &str, b: &str| upper(a).trim_matches('"') == upper(b).trim_matches('"');
+    for go in &labels.uses {
+        let message = if go.label == "0" {
+            let refused = if go.jump {
+                "a jump cannot go to it"
+            } else {
+                "it cannot be called"
+            };
+            format!("{}: label 0 only ends a subprogram; {}", go.text, refused)
+        } else if labels.unread || labels.set.keys().any(|label| alike(label, &go.label)) {
+            continue;
+        } else {
+            format!("{}: no label {} in this program", go.text, go.label)
+        };
+        run.add(JUMP_TARGETS, go.line, "error", message);
+    }
+    for (label, lines) in &labels.set {
+        // Of two blocks that can be skipped the program may mean one or the other.
+        let sure: Vec<i64> = lines
+            .iter()
+            .filter(|(_, skipped)| !skipped)
+            .map(|(line, _)| *line)
+            .collect();
+        if sure.len() > 1 {
+            let listed: Vec<String> = sure.iter().map(i64::to_string).collect();
+            run.add(
+                JUMP_TARGETS,
+                sure[1],
+                "error",
+                format!(
+                    "label {} is set {} times in this program (lines {}); the control takes each label once",
+                    label,
+                    sure.len(),
+                    listed.join(", ")
+                ),
+            );
         }
     }
 }
