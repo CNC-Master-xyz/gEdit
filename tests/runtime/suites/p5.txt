@@ -14,5 +14,5 @@ p5-backplot
 # with the camera kept.
 p5-backplot-lathe
 
-# The list of what is not drawn, a refused program, a file that is not NC, a program over 20,000 lines (out of date, Refresh), channels.
+# The list of what is not drawn, a refused program, a program over 20,000 lines (out of date, Refresh), channels.
 p5-backplot-states

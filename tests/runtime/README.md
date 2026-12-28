@@ -213,7 +213,7 @@ The scenarios of the Backplot panel (Phase 5, item 5g-05, `suites/p5.txt`): `gh 
 |---|---|
 | a milling program in 3D: opening, real pixels, true arc, toggles and ribbon tab, cursor to plot and plot to cursor, caliper, standard views, tool vectors, zoom, pan, rotate, Fit, 2D/3D, hide and show | `p5-backplot` |
 | a turning program in 2D: Update, X as a radius, centre line, lathe caliper, view mode kept per document, an edit drawn again with the camera kept | `p5-backplot-lathe` |
-| the list of what is not drawn, a refused program, a file that is not NC, a program over 20,000 lines, channels | `p5-backplot-states` |
+| the list of what is not drawn, a refused program, a program over 20,000 lines, channels | `p5-backplot-states` |
 
 The Phase 4 criteria of P4e "Side by side" that the running app proves (`suites/p4e.txt`, plan `docs/planning/phase-4-implementation.md` §2.2 and §5 P4e; the three `p4-perf` rows at the end stay in `suites/p4a.txt`, with the rest of that scenario):
 
