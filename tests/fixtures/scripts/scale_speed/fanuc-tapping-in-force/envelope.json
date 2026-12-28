@@ -15,6 +15,11 @@
       "line": 21,
       "severity": "info",
       "message": "S500 is an argument or a data value of G65, not a spindle speed of this program, so it is left as written."
+    },
+    {
+      "line": 21,
+      "severity": "warning",
+      "message": "G65 P9010 calls a program or a part that is not in this file. S3000 (line 20) was scaled and is in force there. In what it calls, a tap or a thread that writes no S of its own runs at the new speed: check it by hand."
     }
   ]
 }

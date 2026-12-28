@@ -21,6 +21,7 @@
       "W"
     ],
     "feed": "F",
+    "feedInchStep": "0.1",
     "feedUnitWords": {
       "FU": "per-rev",
       "FZ": "per-tooth"
@@ -215,11 +216,12 @@
       "CYCL\\s+DEF\\s+9\\.1\\s+(?<text>[A-Z][A-Z.\\-]*)(?=\\s*[+-]?\\d)",
       "(?:BEGIN|END)\\s+PGM\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s+(?:MM|INCH)\\s*(?:;|$))",
       "(?:BEGIN|END)\\s+PGM\\s+(?<text>[^\\s;]+)(?=\\s*$)",
-      "CYCL\\s+DEF\\s+12\\.1\\s+PGM\\s+(?<text>[^\\s;~]+)",
+      "CYCL\\s+DEF\\s+12\\.1\\s+PGM\\s+(?<text>[^\\s;~](?:[^;~]*?[^\\s;~])?)(?=\\s*(?:[;~]|$))",
       "FN\\s*16\\s*:\\s*(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))",
-      "CALL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
-      "SEL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
-      "SEL\\s+(?:CYCLE|TABLE|PATTERN|CORR-TABLE)\\s+(?<text>[^\\s;~\"]+)",
+      "CALL\\s+PGM\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
+      "SEL\\s+PGM\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
+      "SEL\\s+(?:CYCLE|TABLE|PATTERN|CORR-TABLE)\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
+      "SEL\\s+CORR-TABLE\\s+(?<text>[^\\s;~\"]+)",
       "FUNCTION\\s+FILE\\s+(?:COPY|MOVE|DELETE)\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))"
     ],
     "incrementalPrefix": "I",

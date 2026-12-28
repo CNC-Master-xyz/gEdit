@@ -344,3 +344,147 @@ fn the_time_of_a_feed_at_diameter_0_without_a_speed_limit() {
         assert!(message.contains("feed 0:06.7"), "{profile}: {message}");
     }
 }
+
+/// 5b-06: between Fanuc `G66.1` and `G67` every word is an argument of the macro (B-64694EN,
+/// p. 486-487; Mazak H740PB6043G, p. 283-284). The commands scaled and moved such words, and the
+/// statistics counted their positions.
+#[test]
+fn the_arguments_behind_a_macro_call_for_every_block() {
+    let program = |call: &str| -> Vec<String> {
+        [
+            "G90 G54 G0 X0. Y0. Z0.",
+            "S500 M3",
+            "G1 X100. F100.",
+            call,
+            "X900. S600 F700.",
+            "G67",
+            "G1 X200.",
+            "X300. S800 F200.",
+        ]
+        .map(str::to_string)
+        .to_vec()
+    };
+    let half = object(&[("percent", Json::from(50i64))]);
+    let halved = |address: &str| {
+        object(&[
+            ("operation", Json::from("multiply")),
+            ("operand", Json::Float(0.5)),
+            ("addresses", Json::Arr(vec![Json::from(address)])),
+        ])
+    };
+    for profile in ["fanuc-gcode", "haas", "mazak"] {
+        let lines = program("G66.1 P9010 A1.");
+        for (command, params, changed) in [
+            ("scale_speed", half.clone(), "X300. S400 F200."),
+            ("scale_feed", half.clone(), "X300. S800 F100."),
+            ("address_arithmetic", halved("F"), "X300. S800 F100."),
+            ("address_arithmetic", halved("X"), "X150. S800 F200."),
+            ("translate", object(&[("dx", Json::from(5i64))]), ""),
+        ] {
+            let out = answer_with(command, profile, &lines, params);
+            // An answer without a text changes nothing.
+            if let Some(text) = out.get("text").as_str() {
+                assert!(text.contains(changed), "{profile} {command}: {text}");
+                assert!(text.contains(&lines[4]), "{profile} {command}: {text}");
+            } else {
+                assert_eq!(changed, "", "{profile} {command}: {}", out.dump());
+            }
+        }
+        let out = answer("extents", profile, &lines).dump();
+        assert!(
+            out.contains("300") && !out.contains("900"),
+            "{profile}: {out}"
+        );
+        // A rotation among the arguments is in force behind them, and the move under it is nowhere.
+        let turned = [
+            "G17 G21 G90 G0 X0. Y0.",
+            "G66.1 P1",
+            "G68 X0 Y0 R45.",
+            "G67",
+            "G0 X10. Y10.",
+            "M30",
+        ];
+        let turned = turned.map(str::to_string);
+        let out = answer("extents", profile, &turned);
+        for row in out.get("rows").items() {
+            assert_eq!(row.get("max").as_str(), Some("0"), "{profile}");
+            assert_eq!(row.get("unresolved").as_int(), Some(1), "{profile}");
+        }
+        assert!(!out.get("rows").items().is_empty(), "{profile}");
+        // The moves of 100 mm at F100 and, behind `G67`, at F200: the block between them is none.
+        let time = answer("time_estimate", profile, &lines);
+        let time = time.get("message").as_str().unwrap();
+        assert!(time.contains("feed 1:30.0"), "{profile}: {time}");
+        // `G66` runs its macro behind the moves, so its blocks are blocks of the program.
+        let out = answer_with(
+            "scale_speed",
+            profile,
+            &program("G66 P9010 A1."),
+            half.clone(),
+        );
+        let text = out.get("text").as_str().unwrap();
+        assert!(text.contains("X900. S300 F700."), "{profile}: {text}");
+    }
+}
+
+/// 5b-12: a `T` among the words of a macro call is no tool change, so no check of a tool change
+/// looks at its block.
+#[test]
+fn the_checks_leave_the_tool_word_of_a_macro_call() {
+    let lines: Vec<String> = [
+        "T0101",
+        "G97 S500 M3",
+        "G65 P9010 T0100",
+        "G1 X10. F.1",
+        "M30",
+    ]
+    .map(str::to_string)
+    .to_vec();
+    let out = answer("program_checks", "fanuc-lathe", &lines)
+        .get("rows")
+        .dump();
+    assert!(!out.contains("cancelled the tool offset"), "{out}");
+    let plain: Vec<String> = ["T0101", "G97 S500 M3", "T0100", "G1 X10. F.1", "M30"]
+        .map(str::to_string)
+        .to_vec();
+    let out = answer("program_checks", "fanuc-lathe", &plain)
+        .get("rows")
+        .dump();
+    assert!(out.contains("cancelled the tool offset"), "{out}");
+}
+
+/// 5b-07: the name behind `CYCL DEF 12.1 PGM` and `SEL PATTERN` goes to the end of the block, so
+/// the `S500` in it is no speed. The commands rewrote the name.
+#[test]
+fn the_name_of_a_program_or_a_pattern_is_not_scaled() {
+    let half = object(&[("percent", Json::from(50i64))]);
+    for block in [
+        "3 CYCL DEF 12.1 PGM PART S500 F900",
+        "3 SEL PATTERN PART S500 F900",
+        "3 SEL PGM PART S500 F900",
+        "3 CALL PGM PART S500 F900",
+        "3 SEL TABLE PART S500 F900 ; S1",
+    ] {
+        let lines: Vec<String> = [
+            "0 BEGIN PGM A MM",
+            "1 TOOL CALL 5 Z S800",
+            "2 L X+10 R0 F100 M3",
+            block,
+            "4 L X+20",
+            "5 END PGM A MM",
+        ]
+        .map(str::to_string)
+        .to_vec();
+        for (command, scaled) in [
+            ("scale_speed", "TOOL CALL 5 Z S400"),
+            ("scale_feed", "R0 F50 M3"),
+        ] {
+            let out = answer_with(command, "heidenhain-klartext", &lines, half.clone());
+            let text = out.get("text").as_str().unwrap();
+            assert!(text.contains(scaled), "{command}: {text}");
+            assert!(text.contains(block), "{command}: {text}");
+        }
+        let list = answer("tool_list", "heidenhain-klartext", &lines);
+        assert_eq!(row_text(&list.get("rows").items()[0]), "T5@2 S800 F100");
+    }
+}

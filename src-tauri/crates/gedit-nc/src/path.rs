@@ -2145,6 +2145,12 @@ impl<'a> PathTracker<'a> {
             calls: Vec::new(),
         };
         let interp = &self.interp;
+        if let Some(entry) = interp.arguments_of(tokens) {
+            // The control reads the block as if the call of the macro stood in front of it.
+            let first = tokens.iter().position(|token| token.kind == Kind::Word);
+            out.entries.push((entry, canonical(entry, ""), Kind::Word));
+            out.ids.push(first.unwrap_or(0));
+        }
         for (i, token) in tokens.iter().enumerate() {
             match token.kind {
                 Kind::Word => {

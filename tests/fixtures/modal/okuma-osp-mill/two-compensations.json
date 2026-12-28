@@ -1,0 +1,9 @@
+{
+  "about": "5b-24: G43 ends the compensation in three dimensions (G44) and leaves G41, which is another group.",
+  "input": "two-compensations.MIN",
+  "states": [
+    {"line": 4, "after": {"groups": {"compensation": "G41"}}},
+    {"line": 5, "after": {"groups": {"compensation": "G41", "comp3d": "G43"}}},
+    {"line": 6, "after": {"groups": {"compensation": "G40"}}}
+  ]
+}

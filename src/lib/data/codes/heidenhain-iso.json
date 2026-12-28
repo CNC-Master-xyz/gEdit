@@ -8021,7 +8021,8 @@
       "code": "DEP LT",
       "group": "motion",
       "sets": {
-        "motion": "feed"
+        "motion": "feed",
+        "radiusComp": "off"
       },
       "review": "pending",
       "label": "Depart on a tangential line",
@@ -8039,7 +8040,8 @@
       "code": "DEP LN",
       "group": "motion",
       "sets": {
-        "motion": "feed"
+        "motion": "feed",
+        "radiusComp": "off"
       },
       "review": "pending",
       "label": "Depart on a normal line",
@@ -8058,7 +8060,8 @@
       "group": "motion",
       "sets": {
         "motion": "feed",
-        "path": "arc"
+        "path": "arc",
+        "radiusComp": "off"
       },
       "review": "pending",
       "label": "Depart on a tangential arc",
@@ -8082,7 +8085,8 @@
       "group": "motion",
       "sets": {
         "motion": "feed",
-        "path": "arc"
+        "path": "arc",
+        "radiusComp": "off"
       },
       "review": "pending",
       "label": "Depart on an arc and a line",
@@ -8184,7 +8188,8 @@
       "group": "motion",
       "sets": {
         "motion": "feed",
-        "path": "arc"
+        "path": "arc",
+        "radiusComp": "off"
       },
       "verify": true,
       "review": "pending",

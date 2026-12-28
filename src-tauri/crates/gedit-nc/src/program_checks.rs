@@ -19,6 +19,7 @@ use crate::lex::{
 };
 use crate::machine::{self, Reading};
 use crate::modal::{self, py_str, Definition, ModalInterpreter};
+use crate::named_spindles::{self, NamedSpindles};
 use crate::re::{Flags, Match, Regex};
 use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
@@ -476,7 +477,9 @@ fn written_codes<'a>(
         let code = match token.kind {
             Kind::Word => {
                 let address = address_of(token);
-                if address.is_empty() || modal::is_assignment(token) {
+                // `M3.S1` is the code M3 with the name of its spindle.
+                let assigned = modal::is_assignment(token) && named_spindle(token).is_none();
+                if address.is_empty() || assigned {
                     continue;
                 }
                 format!("{}{}", address, value_text_of(token))
@@ -554,6 +557,8 @@ struct Block<'a> {
     /// A line of a data entry (Fanuc `G10 L52` … `G11`, without the end line): its words are
     /// parameter numbers and table values, so no check of a block applies.
     data: bool,
+    /// Its words are the arguments of a macro, so a `T` or an `M6` among them changes no tool.
+    to_macro: bool,
 }
 
 impl<'a> Block<'a> {
@@ -785,6 +790,9 @@ struct Run<'a> {
 
     // -- the state of the program being read --
     running: HashSet<String>,
+    /// The spindles of a control whose M functions name one (`syntax.codeSuffix`, Fagor `M3.S1`):
+    /// they are followed here and not in `running`.
+    named: Option<NamedSpindles>,
     spindle_known: bool,
     /// The machine has a turning spindle beside the milling spindle (Brother).
     has_turning: bool,
@@ -1151,6 +1159,7 @@ impl<'a> Run<'a> {
             travel_missing: Vec::new(),
 
             running: HashSet::new(),
+            named: None,
             spindle_known: false,
             has_turning: false,
             turning_known: false,
@@ -1513,6 +1522,7 @@ impl<'a> Run<'a> {
         self.flush_never();
         let known = self.from_start;
         self.running = HashSet::new();
+        self.named = self.names_spindles().then(|| NamedSpindles::new(known));
         self.in_part = false;
         self.spindle_known = known;
         self.turning_known = known;
@@ -1547,11 +1557,22 @@ impl<'a> Run<'a> {
         self.work_range = Vec::new();
     }
 
+    /// The M functions of the control name a spindle (Fagor `M3.S1`).
+    fn names_spindles(&self) -> bool {
+        self.suffix_address.as_deref() == Some("M")
+    }
+
+    /// Whether a spindle may turn.
+    fn turns(&self) -> bool {
+        !self.running.is_empty() || self.named.as_ref().is_some_and(NamedSpindles::may_turn)
+    }
+
     /// The first code after the end of a program or a subprogram: only a jump or a call comes
     /// here (`M98 Q1000`, `CALL LBL 1`), so what the lines above switched on or off does not
     /// hold.
     fn after_end(&mut self) {
         self.running = HashSet::new();
+        self.named = self.names_spindles().then(|| NamedSpindles::new(false));
         self.spindle_known = false;
         self.turning_known = false;
         self.offset_in_use = None;
@@ -1775,8 +1796,12 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
             written: Vec::new(),
             cycle_before: run.cycle_in_force(),
             data: place == Place::Data,
+            to_macro: false,
         });
         run.interp.update(&tokens, number, &masked, Some(lead));
+        current.to_macro |= run.interp.words_to_macro();
+        // The blocks between `G66.1` and `G67` write arguments only.
+        current.data |= run.interp.arguments_of(&tokens).is_some();
         let base = current.tokens.len();
         let written = written_codes(&tokens, run, number, base);
         open_block = tokens.iter().any(|t| t.kind == Kind::Continuation);
@@ -2030,6 +2055,7 @@ fn line_checks(
         && run.tool_address.is_some()
         && run.tool_trigger.is_some()
         && !place.inside()
+        && !run.interp.words_to_macro()
     {
         check_tool_words(run, number, tokens);
     }
@@ -2637,7 +2663,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                 run.cancel_reported = true;
             }
         }
-        for i in &words {
+        for i in words.iter().filter(|_| !block.to_macro) {
             let t = &tokens[*i];
             if Some(upper(address_of(t))) != run.tool_address
                 || t.value.is_none()
@@ -4028,6 +4054,9 @@ fn station_in(pattern: &Regex, chars: &[char], found: &Match) -> String {
 
 /// A tool line of the profile's tool rule (`toolCall.trigger`, not `toolCall.ignore`).
 fn is_tool_change(run: &Run, block: &Block) -> bool {
+    if block.to_macro {
+        return false;
+    }
     let trigger = match run.tool_trigger {
         Some(trigger) => trigger,
         None => return false,
@@ -4139,13 +4168,16 @@ fn spindle_cut_checks(
     tool_change: bool,
     emit: bool,
 ) {
-    let running_before = !run.running.is_empty();
+    let running_before = run.turns();
     let known_before = run.spindle_known;
     // A tool change on a machining centre takes the tool out of the spindle: the spindle
     // stops. A turret indexes while the spindle turns, so on a lathe it changes nothing.
     if tool_change && !run.lathe {
         // The turning spindle of a Brother holds the workpiece and turns on.
         run.running.remove("main");
+        if let Some(named) = &mut run.named {
+            named.change_tool();
+        }
         run.spindle_known = run.turning_known || !run.has_turning;
         run.stop = (StopKind::ToolChange, block.line, shown(&block.text()));
         run.stop_reported = false;
@@ -4156,6 +4188,7 @@ fn spindle_cut_checks(
             .is_some_and(|entry| modal::rates_for(entry) == Some("other-side"))
     };
     let here = !block.written.iter().any(|w| other_side(&w));
+    note_speeds(run, block);
     for w in busy.iter().filter(|_| here) {
         if facts(w).orients {
             // The spindle is held at an angle: a feed move into a groove is wanted (the examples
@@ -4164,19 +4197,22 @@ fn spindle_cut_checks(
             run.spindle_known = false;
         }
         if let Some((key, on)) = facts(w).spindle {
-            spindle_event(
-                run,
-                key.to_string(),
-                on,
-                w.line,
-                &block.tokens[w.token].text,
-            );
+            let token = &block.tokens[w.token];
+            if run.named.is_some() {
+                named_spindle_event(run, block, token, on, w.line);
+            } else {
+                spindle_event(run, key.to_string(), on, w.line, &token.text);
+            }
         }
     }
-    // `M3.S1`, `M5.S2`: the spindle stands behind the code, and which one is the master is not
-    // read. A string that is a macro may hold any block.
+    // `M3.POS`: what stands behind the code is no spindle's name. A string that is a macro may
+    // hold any block.
     if block.tokens.iter().any(|t| match t.kind {
-        Kind::Word => t.index.is_some() && run.suffix_address == Some(upper(address_of(t))),
+        Kind::Word => {
+            t.index.is_some()
+                && named_spindle(t).is_none()
+                && run.suffix_address == Some(upper(address_of(t)))
+        }
         Kind::String => run.macros,
         _ => false,
     }) {
@@ -4236,7 +4272,7 @@ fn spindle_cut_checks(
     if !cut || !emit || run.in_part {
         return;
     }
-    if running_before || !run.running.is_empty() {
+    if running_before || run.turns() {
         return;
     }
     if !(known_before && run.spindle_known) || run.stop_reported {
@@ -4269,6 +4305,112 @@ fn spindle_cut_checks(
         run.turning_rows.push((check, block.line, message));
     }
     run.stop_reported = true;
+}
+
+/// The spindle an M function names behind a point (`M3.S1`, `M3.S`; Fagor 8065 programming
+/// manual, Ref. 1309, p. 120): `1`, empty for `S`; `None` for a plain `M3` and for anything else
+/// there.
+fn named_spindle(token: &Token) -> Option<String> {
+    let name = upper(token.index.as_deref()?);
+    let number = name.strip_prefix('S')?;
+    (token.text.contains('.') && named_spindles::place(number).is_some())
+        .then(|| number.to_string())
+}
+
+/// The spindles whose speed stands in the block (`S1000`, `S2=500`), or `None` where the word may
+/// be something else of a code beside it (`M19 S45`).
+fn speeds_in(run: &Run, block: &Block) -> Option<Vec<u8>> {
+    let mut found = Vec::new();
+    for t in block.tokens.iter().filter(|t| t.kind == Kind::Word) {
+        let plain = t.index.is_none() && upper(address_of(t)) == run.speed_address;
+        let number = match run.interp.numbered_speed(t) {
+            None if plain => String::new(),
+            None => continue,
+            Some(number) => number,
+        };
+        found.push(named_spindles::place(&number)?);
+    }
+    let owns = |w: &Written| {
+        w.facts
+            .as_ref()
+            .is_some_and(|f| f.params.contains(&run.speed_address))
+    };
+    (found.is_empty() || !block.written.iter().any(owns)).then_some(found)
+}
+
+/// The speeds and the master spindle (`#MASTER S2`) that the block writes.
+fn note_speeds(run: &mut Run, block: &Block) {
+    if run.named.is_none() {
+        return;
+    }
+    let speeds = speeds_in(run, block).unwrap_or_default();
+    let master = run
+        .interp
+        .named_main()
+        .filter(|(_, line)| (block.line..block.line + block.lines.len() as i64).contains(line))
+        .map(|(name, _)| named_spindles::place(name));
+    let Some(named) = &mut run.named else { return };
+    if let Some(master) = master {
+        named.name_master(master);
+    }
+    for spindle in speeds {
+        named.speed(spindle);
+    }
+}
+
+/// `M3`, `M3.S1`, `M5` of a control whose M functions name a spindle.
+fn named_spindle_event(run: &mut Run, block: &Block, token: &Token, on: bool, line: i64) {
+    let suffix = named_spindle(token);
+    run.spindle_ever |= on;
+    if suffix.is_none() && token.index.is_some() {
+        return; // `M3.POS`: the check takes the state for not known.
+    }
+    let target = suffix.as_deref().and_then(named_spindles::place);
+    let speeds = speeds_in(run, block);
+    let master_named = run.interp.named_main().is_some();
+    let Some(named) = &mut run.named else { return };
+    if on {
+        run.spindle_known = true;
+        if let Some(target) = target {
+            named.start(target);
+            return;
+        }
+        // The spindles whose speed stands in the block and that have no M function of their own.
+        let own: Vec<u8> = block
+            .written
+            .iter()
+            .filter(|w| w.facts.as_ref().is_some_and(|f| f.spindle.is_some()))
+            .filter_map(|w| named_spindles::place(&named_spindle(&block.tokens[w.token])?))
+            .collect();
+        let Some(mut speeds) = speeds else {
+            run.spindle_known = false;
+            return;
+        };
+        speeds.retain(|spindle| !own.contains(spindle));
+        for spindle in &speeds {
+            match spindle {
+                0 => named.start_plain(master_named),
+                _ => named.start(*spindle),
+            }
+        }
+        if speeds.is_empty() {
+            named.start_master();
+        }
+        return;
+    }
+    // A stop under a name says nothing of the others: it leaves open what was open.
+    match target {
+        Some(target) if !named.stop(target) => return,
+        Some(_) => {}
+        None => {
+            named.stop_master();
+            run.spindle_known = true;
+        }
+    }
+    if !named.may_turn() {
+        run.stop = (StopKind::Code, line, token.text.clone());
+        run.stop_reported = false;
+    }
 }
 
 fn spindle_event(run: &mut Run, key: String, on: bool, line: i64, text: &str) {

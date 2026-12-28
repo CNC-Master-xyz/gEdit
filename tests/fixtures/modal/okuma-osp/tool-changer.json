@@ -14,7 +14,7 @@
     { "line": 40, "after": { "tool": "", "block": { "toolChange": true } } },
     { "line": 45, "after": { "tool": "02", "block": { "toolChange": true } } },
     { "line": 49, "about": "MTM= in the block: the word moves a tool in the magazine.", "after": { "tool": "02", "block": { "toolChange": false } } },
-    { "line": 58, "about": "TD=0 puts the tool away and names none.", "after": { "tool": "02", "block": { "toolChange": false } } },
-    { "line": 61, "after": { "tool": "02" } }
+    { "line": 58, "about": "TD=0 puts the tool away: none is in use until the next call.", "after": { "tool": null, "block": { "toolChange": false } } },
+    { "line": 61, "after": { "tool": null } }
   ]
 }

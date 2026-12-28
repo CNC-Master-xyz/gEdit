@@ -1,0 +1,14 @@
+{
+  "about": "5d-51: while no #MASTER names the main spindle, the speed in force is known only as long as one spindle alone has one, S among them.",
+  "input": "main-spindle.nc",
+  "states": [
+    {"line": 3, "about": "One spindle alone has a speed.", "after": {"speed": {"valueText": "1500", "line": 3}}},
+    {"line": 4, "after": {"speed": {"valueText": "1600", "line": 4}}},
+    {"line": 5, "about": "S2 has a speed too, and which of the two is the main spindle is a setting of the machine.", "after": {"speed": null}},
+    {"line": 6, "about": "Not the one written last.", "after": {"speed": null}},
+    {"line": 7, "after": {"speed": null}},
+    {"line": 8, "about": "S2 is the main spindle now. Its speed is shown from the next S2= on.", "after": {"speed": null}},
+    {"line": 9, "after": {"speed": null}},
+    {"line": 10, "after": {"speed": {"valueText": "400", "line": 10}}}
+  ]
+}

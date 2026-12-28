@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { macroLinesOf } from '$lib/core/codes/macroCalls';
 import { ModalInterpreter } from '$lib/core/nc/modal';
 import { maskComments } from '$lib/core/nc/mask';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
@@ -28,7 +29,7 @@ const CASES = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../tests/f
 describe('the programs of the Tool List cases', () => {
   it.each(CASES.map((c) => [`${c.profile}: ${c.lines.join(' | ')}`, c] as const))('%s', (_, c) => {
     const { cp, db } = viewOf(c.profile);
-    const outline = new OutlineIndex(cp);
+    const outline = new OutlineIndex(cp, macroLinesOf(db));
     outline.reset(c.lines);
     const tools = outline.items().filter((item) => item.kind === 'tool');
     const map = tools.map((item) => `${item.text.split(' — ')[0]}@${item.line}`);
@@ -57,6 +58,10 @@ describe('the blocks whose tool word nobody can read (`toolCall.unsettled`)', ()
       ['mazak-t', 'lathe'],
       ['okuma-osp', 'lathe'],
     ]);
+  });
+
+  it('5d-10: only the Okuma lathe has a word that puts the tool away', () => {
+    expect([...resolved.values()].filter((profile) => profile.toolCall.putsAway !== undefined).map((profile) => profile.id)).toEqual(['okuma-osp']);
   });
 
   it('are never taken over from a parent of the other machine type', () => {
