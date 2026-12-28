@@ -1591,6 +1591,84 @@ describe('ScriptService.runLast', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Run Last when another script of the same file name takes its place (5f-23)
+// ---------------------------------------------------------------------------
+
+describe('ScriptService.runLast after the script list changed', () => {
+  const ORIGINAL = 'pkg-shop:scale.py';
+  const COPY = 'user:scale.py';
+  const scale = (id: string, over: Partial<ScriptEntry> = {}): ScriptEntry =>
+    entry(id, { meta: meta({ params: PERCENT }), ...over });
+
+  /** The package script, run once with 80 percent. */
+  async function ranOriginal(): Promise<Harness> {
+    const h = await ready({ entries: [scale(ORIGINAL)] });
+    h.formAnswers = [{ percent: 80 }];
+    await h.service.run(ORIGINAL);
+    return h;
+  }
+
+  /** What `scripts_list` answers after the copy: the original stays, marked shadowed. */
+  async function copied(h: Harness, ...own: ScriptEntry[]): Promise<void> {
+    // A built-in command of the same file name takes no part in it.
+    const builtIn = scale('bundled:scale.py', { builtIn: true });
+    h.entries = [builtIn, scale(ORIGINAL, { shadowed: true }), ...(own.length > 0 ? own : [scale(COPY, { editable: true })])];
+    await h.service.rescan();
+  }
+
+  it('runs the copy, with the values of the last run, again and again', async () => {
+    const h = await ranOriginal();
+    await copied(h);
+
+    await h.service.runLast();
+    await h.service.runLast();
+
+    expect(h.requests.map((r) => r.scriptId)).toEqual([ORIGINAL, COPY, COPY]);
+    expect(h.requests.map((r) => (r.context as ScriptContextV2).params)).toEqual([
+      { percent: 80 },
+      { percent: 80 },
+      { percent: 80 },
+    ]);
+    expect(h.forms).toHaveLength(1);
+    expect(get(h.ui).lastScript).toBe(COPY);
+  });
+
+  // The values of the run that is repeated, not what the copy's form held some time ago.
+  it('prefers the values of the last run to older ones remembered for the copy', async () => {
+    const h = await ranOriginal();
+    h.ui.update((state) => ({ ...state, lastParams: { ...state.lastParams, [formKey(COPY)]: { percent: 50 } } }));
+    await copied(h);
+
+    await h.service.runLast();
+
+    expect((h.requests[1].context as ScriptContextV2).params).toEqual({ percent: 80 });
+  });
+
+  it('runs none of them when two scripts took its place, and says so', async () => {
+    const h = await ranOriginal();
+    await copied(h, scale(COPY), scale('user:turning/scale.py', { group: 'turning', fileName: 'scale.py' }));
+
+    await h.service.runLast();
+
+    expect(h.requests).toHaveLength(1);
+    expect(lastStatus(h)).toMatchObject({ error: true, text: 'scripts.lastReplaced {"script":"Scale feed rates"}' });
+  });
+
+  it('refuses when the copy that ran is gone, and does not fall back to the original', async () => {
+    const h = await ranOriginal();
+    await copied(h);
+    await h.service.run(COPY, { skipForm: true });
+    h.entries = [scale(ORIGINAL)];
+    await h.service.rescan();
+
+    await h.service.runLast();
+
+    expect(h.requests.map((r) => r.scriptId)).toEqual([ORIGINAL, COPY]);
+    expect(lastStatus(h)).toMatchObject({ error: true, text: `scripts.notFound {"script":"${COPY}"}` });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // A header edited after the last scan
 // ---------------------------------------------------------------------------
 

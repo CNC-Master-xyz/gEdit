@@ -300,6 +300,62 @@ describe('an end inserted into a structure, and structures with a skip mark (5f-
     }
   });
 
+  it('is no sure end when only the ELSE has a skip mark: its blocks then belong to the IF (5f-24)', () => {
+    const maybe = (line: number) => [{ kind: 'afterPossibleEnd', line }];
+    const FAGOR = cpOf('fagor-8065');
+    expect(below(['O1', 'IF[#1EQ1]THEN', 'M30', '/ELSE', 'M30', 'ENDIF'], FANUC)).toEqual(maybe(5));
+    expect(below(['%L A', '$IF P1==1', '#RET', '/$ELSE', '#RET', '$ENDIF'], FAGOR)).toEqual(maybe(5));
+    expect(below(['%L A', '$SWITCH P1', '$CASE 1', '#RET', '$BREAK', '/$DEFAULT', '#RET', '$ENDSWITCH'], FAGOR)).toEqual(maybe(7));
+    expect(below(['PROC PART', 'IF R1==1', 'M30', '/ELSE', 'M30', 'ENDIF'], SINU)).toEqual(maybe(5));
+    // Another skip level than the IF: the ELSE can go alone here too.
+    expect(below(['O1', '/IF[#1EQ1]THEN', 'M30', '/2ELSE', 'M30', '/ENDIF'], FANUC)).toEqual(maybe(5));
+    // An ELSE that goes with only one of the IF and the ENDIF.
+    expect(below(['O1', 'IF[#1EQ1]THEN', 'M30', '/ELSE', 'M30', '/ENDIF'], FANUC)).toEqual(maybe(5));
+    expect(below(['O1', '/IF[#1EQ1]THEN', 'M30', '/ELSE', 'M30', 'ENDIF'], FANUC)).toEqual(maybe(5));
+    // The ENDIF stays while the IF and the ELSE go: it then closes the IF around them.
+    const crossed = ['O1', 'IF[#1EQ1]THEN', '/IF[#2EQ1]THEN', 'M30', '/ELSE', 'M30', 'ENDIF', 'G1 X9', '/ENDIF'];
+    expect(insertAt(crossed, 8, FANUC, ['G1 X2'])).toEqual(maybe(6));
+    // The same for an end of the file that goes into the ELSE.
+    expect(insertAt(['O1', 'IF[#1EQ1]THEN', 'M30', '/ELSE', 'G0 X1', 'ENDIF', 'G1 X9'], 6, FANUC, ['M30'])).toEqual([...maybe(3), { kind: 'possibleEnd', line: 6, text: 'M30' }]);
+  });
+
+  it('stays a sure end when a skip mark leaves an end on every way (5f-24)', () => {
+    const FAGOR = cpOf('fagor-8065');
+    // Without the $ELSEIF its blocks belong to the $IF, and the $ELSE still ends the program otherwise.
+    expect(below(['%L A', '$IF P1==1', '#RET', '/$ELSEIF P1==2', '#RET', '$ELSE', '#RET', '$ENDIF'], FAGOR)).toEqual([{ kind: 'afterProgramEnd', line: 7 }]);
+    expect(below(['O1', '/IF[#1EQ1]THEN', 'M30', '/ELSE', 'M30', '/ENDIF'], FANUC)).toEqual([{ kind: 'afterProgramEnd', line: 5 }]);
+    // Inside the branch that is read, right behind its end, nothing runs in either state of the switch.
+    expect(insertAt(['O1', 'IF[#1EQ1]THEN', 'M30', '/ELSE', 'M30', 'G0 X1', 'ENDIF'], 6, FANUC, ['G1 X2'])).toEqual([{ kind: 'afterProgramEnd', line: 5 }]);
+  });
+
+  it('reads every skip level of a structure and of a block (5f-25)', () => {
+    const maybe = (line: number) => [{ kind: 'afterPossibleEnd', line }];
+    const IF = 'IF[#1EQ1]THEN';
+    // With only switch 2 on, the ELSE or the ENDIF goes and the insert stands behind the M30.
+    expect(below(['O1', `/${IF}`, '/M30', '/2ELSE'], FANUC)).toEqual(maybe(3));
+    expect(below(['O1', `/${IF}`, '/M30', '/2ENDIF'], FANUC)).toEqual(maybe(3));
+    // Two marks on a block: with only switch 3 on, the ELSE goes alone.
+    expect(below(['O1', `/1${IF}`, 'M30', '/1/3ELSE', 'M30', '/1ENDIF'], FANUC)).toEqual(maybe(5));
+    expect(below(['O1', `/1${IF}`, '/1M30', '/1 /3ENDIF'], FANUC)).toEqual(maybe(3));
+    // The end goes with every mark of its structure: it never counts behind it.
+    expect(below(['O1', `/1${IF}`, '/1/3M30', '/1ENDIF'], FANUC)).toEqual([]);
+    expect(below(['O1', `/3/1${IF}`, '/1 /3M30', '/1/3ENDIF'], FANUC)).toEqual([]);
+    // The mark of the opening block alone: with it on, the `M30` stands in no `IF` any more.
+    expect(below(['O1', `/${IF}`, 'M30', 'ENDIF'], FANUC)).toEqual(maybe(3));
+  });
+
+  it('reads a bare skip mark as the plain level of the profile (5f-25)', () => {
+    const sure = (line: number) => [{ kind: 'afterProgramEnd', line }];
+    const maybe = (line: number) => [{ kind: 'afterPossibleEnd', line }];
+    const fanuc = (mark: string) => ['O1', '/IF[#1EQ1]THEN', 'M30', `${mark}ELSE`, 'M30', '/ENDIF'];
+    const sinu = (mark: string) => ['PROC PART', '/IF R1==1', 'M30', `${mark}ELSE`, 'M30', '/ENDIF'];
+    expect(below(fanuc('/1'), FANUC)).toEqual(sure(5));
+    expect(below(fanuc('/0'), FANUC)).toEqual(maybe(5));
+    expect(below(sinu('/0'), SINU)).toEqual(sure(5));
+    expect(below(sinu('/1'), SINU)).toEqual(maybe(5));
+    expect(below(['O1', '/IF[#1EQ1]THEN', '/1M30', '/ENDIF'], FANUC)).toEqual([]);
+  });
+
   it('Fanuc: the one statement behind ELSE is conditional too', () => {
     expect(below(['O1', 'IF[#1EQ1]THEN #2=0', 'ELSE M30'], FANUC)).toEqual([{ kind: 'afterPossibleEnd', line: 3 }]);
     expect(below(['O1', 'IF[#1EQ1]THEN', 'M30', 'ELSE M30'], FANUC)).toEqual([{ kind: 'afterProgramEnd', line: 4 }]);

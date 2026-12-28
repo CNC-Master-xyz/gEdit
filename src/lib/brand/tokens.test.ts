@@ -434,6 +434,24 @@ describe('no colour is written out in a component', () => {
     expect(offenders).toEqual([]);
   });
 
+  // A `var(--…)` of a name nothing defines is no error to CSS: the rule is dropped and the text
+  // keeps the colour around it (5f-22: `--text-dim`, so nothing in two dialogs was dimmed).
+  it('uses no variable that is defined nowhere', () => {
+    const texts = walk(SRC)
+      .map(rel)
+      .filter((f) => /\.(svelte|css|html|ts)$/.test(f) && !/\.test\.ts$/.test(f) && !f.includes('/data/'))
+      .map((file) => ({ file, text: read(file).replace(/\/\*[\s\S]*?\*\//g, '') }));
+    // In a rule or a `style` attribute, with Svelte's `style:`, or as a name in a string
+    // that a script hands to `setProperty`.
+    const DEFINITION = /(?:style:|['"])?(--[\w-]+)(?=\s*:|['"=])/g;
+    const defined = new Set(texts.flatMap(({ text }) => [...text.matchAll(DEFINITION)].map((m) => m[1])));
+    const offenders = texts.flatMap(({ file, text }) =>
+      // With a fallback the rule holds without the variable.
+      [...text.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)].filter((m) => !defined.has(m[1])).map((m) => `${file}: ${m[1]}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
   it('has none of the old blues anywhere in the sources', () => {
     const blues = /#(?:0078d4|005fb8|2b88d8|004a93|0e639c|1177bb)\b/i;
     const offenders = walk(SRC)
