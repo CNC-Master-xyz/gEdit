@@ -64,6 +64,8 @@ export interface UserKeyService {
   analyse(bindings?: UserBindings): Record<KeyPlatform, MergedKeys>;
   /** The platform this window runs on. */
   readonly platform: KeyPlatform;
+  /** Start-up only (CODE-4): asks for the file now; the next `load()` takes the answer. Applies and says nothing. */
+  readAhead(): void;
 }
 
 export interface UserKeysDeps {
@@ -88,6 +90,8 @@ export function createUserKeys(deps: UserKeysDeps): UserKeyService {
   // not changed since (CODE-6), so a hand-written entry survives an edit of another command.
   let read: UserBindings = {};
   let dropped: Record<string, unknown> = {};
+  /** The read `readAhead` started, until the first load takes it. */
+  let early: Promise<KeybindingsLoad> | null = null;
 
   // Every change of the file runs in this chain, one after the other, and works out its new
   // bindings from the store when its turn comes: two quick edits are both kept (CODE-5).
@@ -109,7 +113,9 @@ export function createUserKeys(deps: UserKeysDeps): UserKeyService {
       return;
     }
     try {
-      const file = await deps.load();
+      const pending = early ?? deps.load();
+      early = null;
+      const file = await pending;
       const parsed = parseUserKeys(file.keybindings);
       const { bindings, problems } = parsed;
       read = bindings;
@@ -164,6 +170,12 @@ export function createUserKeys(deps: UserKeysDeps): UserKeyService {
     state: { subscribe: store.subscribe },
     platform,
     load,
+    readAhead: () => {
+      if (!deps.available || early !== null) return;
+      early = deps.load();
+      // `load` awaits it and reports a failure; until then it is not an unhandled one.
+      early.catch(() => {});
+    },
     analyse,
     setKey: (id, value) => queued(() => commit((bindings) => setKeyFor(bindings, id, platform, value))),
     reset: (id) => queued(() => commit((bindings) => setKeyFor(bindings, id, platform, undefined))),

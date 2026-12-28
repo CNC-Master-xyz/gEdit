@@ -395,7 +395,7 @@ Measured after 5a to 5d, on a quiet machine. An item is done when the number is 
 
 Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked against the code on 2026-12-28:
 
-- [ ] 5f-06 **Start-up, calls one after the other** (CODE-4): the keys load in parallel now; the settings, the language, the window state, the user's configuration and the machines still load in a row.
+- [x] 5f-06 **Start-up, calls one after the other** (CODE-4): the keys load in parallel now; the settings, the language, the window state, the user's configuration and the machines still load in a row. *Done 2026-12-28:* The user's files, the packages and the key bindings are asked for together with the settings and applied in the order as before, so one round trip to the backend is waited for where there were two (machines and window state come with the settings' own answer). Measured with delayed fakes (`bootstrap.startup.test.ts`), not in the running app.
 - [ ] 5f-07 **A key of the user's own is orphaned when a script is copied** to the user's folder (CODE-8).
 - [ ] 5f-08 **Import Configuration, two names in a zip that differ only in their Unicode form** (NFC and NFD) are not seen as one (SEC-3); only upper and lower case are folded.
 - [x] 5f-09 **A regular expression the web engine gives up on** misses quietly: no note says so. *Done 2026-12-28:* A line that was slow to answer "no match" is asked again in a form that cannot fail, and where the engine gave up, Find All and Find in Folder say the search is not complete, Replace All changes nothing and channels are off, each naming the line.
