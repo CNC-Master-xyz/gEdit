@@ -208,7 +208,6 @@ describe('formSections', () => {
   });
 
   it('describes every member the built-in profiles write (the form drops none of them)', () => {
-    const offered = new Set(fieldsOf(sections()).map((f) => f.path));
     const topLevel = new Set(['id', 'extends', '$schema']);
     const walk = (value: unknown, path: string, out: string[]): void => {
       if (typeof value !== 'object' || value === null || Array.isArray(value)) return out.push(path) as unknown as void;
@@ -216,6 +215,9 @@ describe('formSections', () => {
     };
     const missing: string[] = [];
     for (const source of BUILTIN_PROFILE_SOURCES) {
+      const file = source.raw as Obj;
+      const list = formSections({ schema, file, resolved: resolvedOf(file.id as string) as unknown as Obj, builtin: true });
+      const offered = new Set(fieldsOf(list).map((f) => f.path));
       const paths: string[] = [];
       walk(source.raw, '', paths);
       for (const path of paths) {
@@ -226,6 +228,16 @@ describe('formSections', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('shows a group that the file switches off as one row, and as its members where it does not', () => {
+    const listed = (id: string) => {
+      const list = formSections({ schema, file: rawOf(id), resolved: resolvedOf(id) as unknown as Obj, builtin: true });
+      return fieldsOf(list).filter((f) => f.path.startsWith('syntax.blockNumber.dataEntry'));
+    };
+    expect(listed('brother')).toMatchObject([{ path: 'syntax.blockNumber.dataEntry', kind: 'json', own: null, readOnly: true }]);
+    expect(listed('mazak').map((f) => f.path)).toContain('syntax.blockNumber.dataEntry.values');
+    expect(listed('mazak').map((f) => f.path)).not.toContain('syntax.blockNumber.dataEntry');
   });
 });
 

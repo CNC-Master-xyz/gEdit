@@ -129,7 +129,9 @@ impl Rule {
             let comment = token.kind == Kind::Comment;
             line.extend(token.text.chars().map(|c| if comment { ' ' } else { c }));
         }
-        self.starts.iter().any(|regex| regex.search(&line).is_some())
+        self.starts
+            .iter()
+            .any(|regex| regex.search(&line).is_some())
     }
 }
 
@@ -208,14 +210,15 @@ mod tests {
     }
 
     fn places_with(cp: &CompiledProfile, lines: &[&str]) -> Vec<Place> {
-        let mut entry = DataEntry::of(cp).expect("the profile declares data entry");
+        // A profile without a data entry has every line outside.
+        let mut entry = DataEntry::of(cp);
         let mut state = None;
         lines
             .iter()
             .map(|line| {
                 let (tokens, next) = lex::tokenize_line(line, cp, state);
                 state = Some(next);
-                entry.step(&tokens)
+                entry.as_mut().map_or(Place::Outside, |e| e.step(&tokens))
             })
             .collect()
     }

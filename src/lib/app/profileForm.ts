@@ -285,7 +285,8 @@ export function formSections(input: ProfileFormInput): ProfileFormSection[] {
   const leaves = (path: string, raw: unknown, into: ProfileFormField[]): void => {
     if (NEVER_OFFERED.includes(path)) return;
     const node = resolveNode(raw, root);
-    if (isGroup(node) && !SHOWN_AS_JSON.includes(path)) {
+    // A group the file switches off (`"dataEntry": null`) is one row: its members say nothing then.
+    if (isGroup(node) && !SHOWN_AS_JSON.includes(path) && getAt(input.file, path) !== null) {
       for (const [name, child] of propertiesOf(node)) leaves(`${path}.${name}`, child, into);
       return;
     }

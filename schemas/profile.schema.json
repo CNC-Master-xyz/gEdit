@@ -455,8 +455,11 @@
             },
             "dataEntry": {
               "title": "Data entry",
-              "description": "Where the letter of a block number carries data instead, for example a parameter number between G10 L52 and G11 on Fanuc. Renumbering, removing block numbers and the automatic block number leave these lines as they are.",
-              "type": "object",
+              "description": "Where the letter of a block number carries data instead, for example a parameter number between G10 L52 and G11 on Fanuc. Renumbering, removing block numbers and the automatic block number leave these lines as they are. null switches off the one of the profile this one builds on.",
+              "type": [
+                "object",
+                "null"
+              ],
               "properties": {
                 "code": {
                   "title": "Starts with",
