@@ -8,6 +8,7 @@
 
 use std::path::PathBuf;
 
+use gedit_nc::backplot;
 use gedit_nc::commands;
 use gedit_nc::json::{Json, Obj};
 
@@ -71,7 +72,7 @@ impl Brother {
         self
     }
 
-    fn run(&self, command: &str, params: &str, program: &[&str]) -> Answer {
+    fn context(&self, params: &str, program: &[&str]) -> Json {
         let mut context = json(
             r#"{"contract": 2,
                 "document": {"path": null, "name": "input.nc", "profile": "brother",
@@ -89,7 +90,25 @@ impl Brother {
         context = with(&context, "params", json(params));
         context = with(&context, "profile", self.profile.clone());
         context = with(&context, "codes", Json::Arr(self.codes.clone()));
-        context = with(&context, "machine", self.machine.clone());
+        with(&context, "machine", self.machine.clone())
+    }
+
+    /// `line reason` of the blocks behind the second line the Backplot does not draw.
+    fn not_drawn(&self, program: &[&str]) -> Vec<String> {
+        let lines: Vec<String> = program.iter().map(|line| line.to_string()).collect();
+        let plot = backplot::compute(&self.context("{}", program), &lines).expect("a backplot");
+        let plot = Json::parse(&plot).expect("a JSON answer");
+        let rows = plot.get("notDrawn").items().iter();
+        rows.filter(|row| row.get("line").as_int() > Some(2))
+            .map(|row| {
+                let reason = row.get("reason").as_str().unwrap_or("");
+                format!("{} {}", row.get("line").dump(), reason)
+            })
+            .collect()
+    }
+
+    fn run(&self, command: &str, params: &str, program: &[&str]) -> Answer {
+        let context = self.context(params, program);
         let input: Vec<String> = program.iter().map(|line| line.to_string()).collect();
         let outcome = commands::run(command, &context, &input).expect("a command");
         assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
@@ -489,4 +508,52 @@ fn a_spindle_angle_is_not_scaled_with_the_axes() {
     let answer = brother.double(r#"["X", "R"]"#, &program);
     assert_eq!(answer.text(), ["G90 G17 G54", "M19 R90. X20."]);
     assert_eq!(answer.findings(), ["2 angle"]);
+}
+
+/// The third centre letter is the height of one turn (C p. 41 to 45), so `K2.` over a rise of
+/// 6 mm is a cone of three turns, not the half turn between its end points. Extents and
+/// Statistics and Time took it for that half turn; no command follows it now, as with `L`.
+#[test]
+fn a_cone_by_the_third_centre_letter_is_no_plain_arc() {
+    let brother = Brother::new();
+    let program = |arc: &'static str| ["G90 G17 G54", "G0 X0. Y0. Z0.", arc, "G1 X50."];
+    let time = r#"{"motionUnits": "mm", "rapidX": 30000, "rapidY": 30000, "rapidZ": 30000,
+                   "rapidKind": "straight", "toolChange": 4}"#;
+    for arc in [
+        "G2 X20. Y0. Z-6. I5. J0. K2. F100.",
+        "G2 X20. Y0. Z-6. I10. K#1 F100.",
+        "G2 X20. Y0. Z-6. I5. J0. L3 F100.",
+        "G18 G2 X20. Z0. Y6. I5. K0. J2. F100.",
+        "G19 G2 Y20. Z0. X6. J5. K0. I2. F100.",
+    ] {
+        let extents = brother.run("extents", "{}", &program(arc));
+        assert_eq!(extents.findings(), ["3 arc"], "{arc}");
+        let open: Vec<i64> = extents
+            .payload
+            .get("rows")
+            .items()
+            .iter()
+            .filter(|row| row.get("scope").as_str() == Some("program"))
+            .filter_map(|row| row.get("unresolved").as_int())
+            .collect();
+        assert_eq!(open.iter().sum::<i64>(), 2, "{arc}");
+        let estimate = brother.run("time_estimate", time, &program(arc));
+        assert!(
+            estimate
+                .findings()
+                .contains(&"3 position-unknown".to_string()),
+            "{arc}"
+        );
+        assert_eq!(brother.not_drawn(&program(arc)), ["3 arc"], "{arc}");
+    }
+    // No height, or a centre letter of the plane itself: the arc between the end points.
+    for arc in [
+        "G2 X20. Y0. Z-6. I10. J0. F100.",
+        "G2 X20. Y0. Z-6. I10. J0. K0. F100.",
+        "G18 G2 X20. Z0. I10. K1. F100.",
+    ] {
+        let extents = brother.run("extents", "{}", &program(arc));
+        assert!(extents.findings().is_empty(), "{arc}");
+        assert!(brother.not_drawn(&program(arc)).is_empty(), "{arc}");
+    }
 }

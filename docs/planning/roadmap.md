@@ -312,7 +312,7 @@ Dialects `haas` and `mazak` ([D7.2](more-dialects.md#d72-haas-milling-and-mazak-
 Dialect `brother` ([D7.3](more-dialects.md#d73-brother-and-hurco-nc)).
 
 - [ ] 5d-17 **`M200`:** `G0 Z20.` / `M200` / a drilling cycle: Expand returns to Z20. No CNC-C00 page says where Z stands. A refusal mark is possible.
-- [ ] 5d-18 **A cone by the third centre letter:** `G2 X20. Y0. Z-6. I5. J0. K2.` is three turns; Extents and Time count a half turn.
+- [x] 5d-18 **A cone by the third centre letter:** `G2 X20. Y0. Z-6. I5. J0. K2.` is three turns; Extents and Time count a half turn. *Done 2026-12-28:* Extents, Statistics and Time and the Backplot call such a cone not resolved, as they do with `L` and `Q`: the letter is the height of one turn (CNC-C00 NC programming, 2012, p. 41 to 45), the radius changes from turn to turn, and gEdit does not work out spirals.
 - [ ] 5d-19 **Extents:** `G81 … K0` / `G36 …` gives no depth and lists no later holes; `M98 P100 X99.` counts `X99.`, which the control ignores.
 - [ ] 5d-20 **Check Program:** `M142` / `M303 S500` / `G100 T2` / `G1 X40.` warns about a spindle start; alarms not reported for `G10 L2`/`L20`/`L98`/`L99`, corner `C` and `R`, spiral and cone under scaling, mirroring or rotation, and `G17`–`G19` under `G68`.
 - [ ] 5d-21 **Refused more than needed:** a negative `Q` in `G73`/`G83` (`G83 … Q-4.`); the reason given for `G120` is wrong.

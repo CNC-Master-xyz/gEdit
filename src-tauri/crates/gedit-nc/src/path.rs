@@ -3590,6 +3590,20 @@ impl<'a> PathTracker<'a> {
                 return true;
             }
         };
+        // Brother: the third centre letter is the height of one turn and makes a cone or a
+        // spiral of the arc, as the count word of the code does (CNC-C00 NC programming, 2012,
+        // p. 41-45), so the block is left open like one with that word. Only an arc with a
+        // count nobody can follow has this form.
+        let spiral = motion
+            .as_deref()
+            .and_then(|motion| self.interp.entry(motion))
+            .and_then(|entry| self.entries.of(entry).arc_count)
+            .is_some_and(|(_, kind)| kind == ArcCountKind::Unknown)
+            && centre_words.iter().any(|w| {
+                let axis = centre_axis(w);
+                axis != Some(a) && axis != Some(b) && word_of(w).is_some_and(|k| !zero(k))
+            });
+        let count = if spiral { ArcCount::Unread } else { count };
         let direction = direction.unwrap_or_default();
         if words.contains_key(ANGLE_WORD) && !targets.contains_key(a) && !targets.contains_key(b) {
             // An arc by its centre (or radius) and its opening angle, with no end point.

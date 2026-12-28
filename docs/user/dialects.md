@@ -821,7 +821,7 @@ not notice is under [Brother: check these by hand](#brother-check-these-by-hand)
 | `G141`, `G142` | Mirror refuses the program |
 | The spindle speed `L` of a drill-and-tap cycle | Scale Spindle Speed changes only `S` |
 | A tapping cycle or a thread | Its pitch and speed are left |
-| Spirals and cones (`G2`, `G3` with `L` or `Q`) | Extents and Statistics and Time call them "not resolved" |
+| Spirals and cones (`G2`, `G3` with `L`, `Q` or the third centre letter, such as `K` under `G17`) | Extents and Statistics and Time call them "not resolved", and the Backplot lists them under *Not drawn* |
 
 ### Brother: check these by hand
 
@@ -837,8 +837,6 @@ them.
 
 - **Extents** takes no notice of the depth and the later holes of hole patterns (`G36` to `G39`
   after `K0`), and it counts axis words in an `M98` block although the control ignores them.
-- **A cone written with only the third centre letter** is read as a plain arc by Extents and
-  Statistics and Time.
 - **Check Program** warns after a tool change under `M142` that the spindle was not started,
   although the change does not stop the turning spindle.
 - **Alarms Check Program does not report:** some codes under scaling, mirroring or rotation
