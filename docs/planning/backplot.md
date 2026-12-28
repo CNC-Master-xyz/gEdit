@@ -70,4 +70,3 @@ The panel listens only while it is shown. An edit waits for a short pause and th
 - The runtime-harness scenarios for the panel are not written.
 - Single passes of a lathe (`G90`, `G92`, `G94` and the system B codes) are drawn as four moves in the order of the Fanuc manual: rapid, feed, feed, rapid, and for a threading pass rapid, feed, rapid, rapid. Neither the code files nor Statistics and Time state these moves, so this is a fact to *verify* (the owner). The Okuma passes `G31` to `G33` stay listed until the code file says which word is the taper.
 - Other lathe cycles (`G70`, `G76`, drilling on a lathe profile) are listed, not drawn.
-- A block that writes a position the tool already stands at gives a segment of length zero.

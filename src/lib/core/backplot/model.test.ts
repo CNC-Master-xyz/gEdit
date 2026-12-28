@@ -296,4 +296,27 @@ describe('programmed points', () => {
     const model = buildModel(data, { mode: '3d', channel: 1 });
     expect(Array.from(model.points.line)).toEqual([12, 20]);
   });
+
+  it('a block that writes the position the tool stands at makes no segment: its point has the channel of the one before it', () => {
+    const data = makeData(
+      [
+        { from: [0, 0, 0], to: [1, 0, 0], line: 2, channel: 0 },
+        { from: [0, 0, 0], to: [2, 0, 0], line: 12, fromLine: 11, channel: 1 },
+      ],
+      {
+        channels: ['$1', '$2'],
+        points: [
+          { line: 2, at: [1, 0, 0] },
+          { line: 3, at: [1, 0, 0] },
+          { line: 4, at: [1, 0, 0] },
+          { line: 11, at: [0, 0, 0] },
+          { line: 12, at: [2, 0, 0] },
+          { line: 13, at: [2, 0, 0] },
+        ],
+      },
+    );
+    expect(Array.from(buildModel(data, { mode: '3d', channel: 0 }).points.line)).toEqual([2, 3, 4]);
+    expect(Array.from(buildModel(data, { mode: '3d', channel: 1 }).points.line)).toEqual([11, 12, 13]);
+    expect(buildModel(data, { mode: '3d' }).points.count).toBe(6);
+  });
 });

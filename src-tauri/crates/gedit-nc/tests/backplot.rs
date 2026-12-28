@@ -362,6 +362,53 @@ fn p3(x: f64, y: f64, z: f64) -> [Option<f64>; 3] {
     p(x, y, z)
 }
 
+/// 5c-25: a block that writes the position the tool stands at moves nothing: a programmed
+/// point, no segment. A full circle does move.
+#[test]
+fn a_block_that_stays_where_the_tool_stands_has_a_point_and_no_segment() {
+    let out = run(
+        MILL,
+        concat!(
+            "G21 G17 G90 G98\n",
+            "G0 X0. Y0. Z10.\n",
+            "G1 X0. Y0. F100.\n",       // 3: stays
+            "X5.\n",                    // 4
+            "G2 X5. Y0. I5. J0.\n",     // 5: a full circle
+            "G81 X5. Z-3. R10. F50.\n", // 6: over the tool, R at the start level
+            "G80\n",
+            "G0 X5. Z10.\n", // 8: stays
+            "X9.\n",
+            "M30\n",
+        ),
+    );
+    assert_eq!(
+        segs(&out),
+        vec![
+            // The line still begins at the block that brought the tool there.
+            s(4, 2, 1, 0, p(0.0, 0.0, 10.0), p(5.0, 0.0, 10.0)),
+            s(5, 4, 2, 0, p(5.0, 0.0, 10.0), p(5.0, 0.0, 10.0)),
+            s(6, 4, 1, 1, p(5.0, 0.0, 10.0), p(5.0, 0.0, -3.0)),
+            s(6, 6, 0, 1, p(5.0, 0.0, -3.0), p(5.0, 0.0, 10.0)),
+            s(9, 6, 0, 0, p(5.0, 0.0, 10.0), p(9.0, 0.0, 10.0)),
+        ]
+    );
+    let pts: Vec<i64> = points(&out).iter().map(|p| p.0).collect();
+    assert_eq!(pts, vec![2, 3, 4, 5, 6, 8, 9]);
+    assert_eq!(not_drawn(&out), vec![(2, "start-unknown".to_string())]);
+    // A single pass that starts at the diameter it cuts: no move in.
+    let out = run(
+        LATHE,
+        "G21 G18 G99\nG0 X42. Z2.\nG90 X42. Z-20. F0.25\nM30\n",
+    );
+    assert_eq!(
+        segs(&out),
+        vec![
+            s(3, 2, 1, 1, xz(21.0, 2.0), xz(21.0, -20.0)),
+            s(3, 3, 0, 1, xz(21.0, -20.0), xz(21.0, 2.0)),
+        ]
+    );
+}
+
 #[test]
 fn a_variable_is_not_drawn_and_says_why() {
     let out = run(

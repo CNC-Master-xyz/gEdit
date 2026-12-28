@@ -152,7 +152,8 @@ programs the move. So a click on the line from the point at `N20` to the point a
 
 **From the editor to the plot.** As the cursor moves in the editor, the plot marks that block's
 point, the line that leaves it, and the move the block makes. A block without coordinates marks the
-last point before it.
+last point before it. A block that writes the position the tool already stands at has a point and
+no line of its own.
 
 ---
 

@@ -1083,8 +1083,11 @@ impl<'a, 'o> Walk<'a, 'o> {
         // The programmed point: the end of the pass.
         self.point(step, number, &corners[1].1, unclear);
         let mut from = start.clone();
-        for (i, (kind, to)) in corners.into_iter().enumerate() {
-            let from_line = if i == 0 { self.last_line } else { number };
+        let mut from_line = self.last_line;
+        for (kind, to) in corners {
+            if to == from {
+                continue; // the pass has no way to go here (it starts at the diameter it cuts)
+            }
             self.emit(
                 number,
                 from_line,
@@ -1095,6 +1098,7 @@ impl<'a, 'o> Walk<'a, 'o> {
                 unwritten,
             );
             from = to;
+            from_line = number;
         }
         if thread {
             self.out.pass_runout = true;
@@ -1214,6 +1218,12 @@ impl<'a, 'o> Walk<'a, 'o> {
                 );
                 return;
             }
+        }
+        // The block writes the position the tool stands at: its point is all there is to draw.
+        if step.arc.is_none()
+            && (0..3).all(|i| start[i] == end[i] && (!moved[i] || end[i].is_some()))
+        {
+            return;
         }
         let from_line = self.last_line;
         let seg = match self.emit(number, from_line, kind, flags, start, end, unwritten) {
@@ -1382,7 +1392,11 @@ impl<'a, 'o> Walk<'a, 'o> {
                         to[i] = Some(self.to_report(value, &units));
                     }
                 }
+                if to == cur {
+                    continue; // a hole under the tool, or an R at the level it stands on
+                }
                 let from_line = if first { self.last_line } else { number };
+                first = false;
                 if self
                     .emit(
                         number,
@@ -1401,7 +1415,6 @@ impl<'a, 'o> Walk<'a, 'o> {
                         "where the cycle starts is not known".to_string(),
                     );
                 }
-                first = false;
                 cur = to;
             }
         }
