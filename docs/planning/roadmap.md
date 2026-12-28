@@ -292,6 +292,7 @@ The Backplot, from the open points of [its design note](backplot.md#open-points)
 - [ ] 5c-40 **Mills under `G95` without a `G97`** (Fanuc, Haas, Mazak, Brother, Fagor): Statistics and Time does not estimate, because it does not know the unit of `S`, although the calculator reads the same `S` as revolutions per minute.
 - [ ] 5c-41 **Brother, the axis words of an `M98` block:** the commands that change text still take them as positions (`M98 P100 X99.`). The control ignores them, so the machine does the same as before; the text changes for nothing.
 - [ ] 5c-43 **Okuma machining centre, `G43` clears the radius compensation in the reading of the drilling cycles** (`cycles.rs`), although `G41` stays on (read in the code by the lane feeds, not run). To follow the modal state, once the pull request of that lane is on `dev`.
+- [ ] 5c-44 **Sinumerik `CYCLE85` with the return level below the safety distance:** `CYCLE85(1,0,2,-15,,0.5,100,100)` is written out with its end at Z2 and not at the return level Z1, without a word. `CYCLE81` ends at Z1.
 
 ### 5d The dialects added since v1.2.0
 
