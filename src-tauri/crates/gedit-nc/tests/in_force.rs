@@ -4733,6 +4733,33 @@ fn two_offsets_in_one_block_are_not_known() {
     }
 }
 
+/// Klartext `M103` slows the feed on the way down and moves nothing. The one of the Okuma mill
+/// chooses a pallet (5a-71).
+#[test]
+fn a_slower_feed_downwards_keeps_the_height() {
+    let klartext = [
+        "TOOL CALL 1 Z S3000",
+        "L X+30 Y+7 Z+50 R0 FMAX",
+        "L Z-5 F100 M103 F20",
+        "L Z+50 FMAX",
+        "L Z-5 F100",
+        "L X+60 Y+9",
+        "M30",
+    ];
+    both_change(KLARTEXT, &klartext, (5, 6));
+    let okuma = [
+        "G17 G90 G15 H1 G0 X31. Y7. Z50.",
+        "X30.",
+        "G1 Z-5. F100.",
+        "M103",
+        "G0 Z50.",
+        "G1 Z-5. F100.",
+        "G0 X60. Y9.",
+        "M2",
+    ];
+    not_silent(OKUMA, &okuma, (6, 7));
+}
+
 /// The R point of a cycle that runs counts in the units and in the mode it was written in (5a-43).
 #[test]
 fn an_r_point_in_other_units_or_under_g91_does_not_count() {
