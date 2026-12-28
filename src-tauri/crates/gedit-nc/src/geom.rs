@@ -3609,8 +3609,8 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
             axes.extend(["X", "Y", "Z"]);
         }
     }
-    // Mazak `G45` to `G48`: the move is longer or shorter by an offset than it is written
-    // (SmoothG programming, H749PB0026E, p. 182).
+    // `G45` to `G48`: the move is longer or shorter by an offset than it is written, on every axis
+    // the block names (Mazak SmoothG programming, H749PB0026E, p. 182).
     let entries = Rc::clone(&tracker.entries);
     let stretched = |entry: &Json| {
         let mut params = code_entry::addressed_params_of(entry);
@@ -3621,7 +3621,20 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
             })
     };
     if step.entries.iter().any(|(entry, _, _)| stretched(entry)) {
-        axes.extend(["X", "Y"]);
+        axes.extend(["X", "Y", "Z"].into_iter().filter(|axis| written(&[axis])));
+    }
+    // A move the data says gEdit cannot read may go along each axis it knows: a Fanuc grinding cycle
+    // cuts in along one its block does not write (`G75 I1. J1. K5. X60.`, B-64484EN-2, p. 125-126 and
+    // 131-135). The Brother `G102` moves X and Z only.
+    for (entry, _, _) in &step.entries {
+        let read = entries.of(entry);
+        if read.frame_unread && read.sets.text("motion").is_some() {
+            let moves = |axis: &&str| {
+                let mut params = code_entry::addressed_params_of(entry);
+                params.any(|param| param.get("address").as_str() == Some(*axis))
+            };
+            axes.extend(["X", "Y", "Z"].into_iter().filter(moves));
+        }
     }
     let code = |of: &[&str]| {
         let mut codes = step.entries.iter();

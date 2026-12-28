@@ -5172,7 +5172,8 @@ fn a_pocket_or_a_circle_of_holes_moves_the_tool_away() {
         &["G81 Z-5. R2. F100. L0", "G34.1 X0. Y0. I20. J0. K6", "G80"],
     );
     // The offset makes the move longer or shorter than it is written.
-    not_known_behind(MAZAK, &["G45 X60. D1"]);
+    not_known_behind(MAZAK, &["G45 Y40. D1"]);
+    known_behind(MAZAK, &["G45 X60. D1"], "50");
     not_known_behind(MAZAK, &["G48 G0 X60. Y40. D1"]);
     not_known_behind(
         BROTHER,
@@ -5206,6 +5207,37 @@ fn a_column_of_pockets_is_refused_for_the_cycle() {
         .map(|(_, why, _)| why.as_str())
         .collect();
     assert_eq!(reasons, ["cycle-position"; 3], "{:?}", answer.findings);
+}
+
+/// The Fanuc mill: a grinding cycle cuts in along an axis its block does not write (B-64484EN-2,
+/// p. 125-126 and 131-135), `G37` ends where the sensor answers, and a repeated subprogram where its
+/// last run ends. A code that moves nothing, or not that axis, keeps the point.
+#[test]
+fn a_fanuc_code_that_moves_an_axis_by_other_words_moves_the_tool_away() {
+    for cycle in ["G75", "G77", "G78", "G79"] {
+        let block = format!("{cycle} I1. J1. K5. X60. R100. F1000.");
+        not_known_behind(MILL, &[&block]);
+        not_known_behind(MILL, &[&block, "M8", "G0 Z50."]);
+        known_behind(MILL, &[&block, "G0 X60. Y40."], "40");
+    }
+    not_known_behind(MILL, &["G72.1 P100 L3 X60. Y40. R30."]);
+    not_known_behind(MILL, &["G72.2 P100 L3 I10. J5."]);
+    not_known_behind(MILL, &["G2.2 X60. I10. J5. R10. F100."]);
+    for code in ["G37 Y40.", "G45 Y40. D5", "G48 G0 X60. Y40. D5"] {
+        not_known_behind(MILL, &[code]);
+    }
+    let kept = [
+        "G37 Z-50.",
+        "G45 X60. D5",
+        "G81.1 Z-5. Q-10. R2. F100.",
+        "G40.1",
+        "G160",
+    ];
+    for code in kept {
+        known_behind(MILL, &[code], "50");
+    }
+    // An arc in the plane of X and Z does not touch Y.
+    known_behind(BROTHER, &["G102 X60. Z-5. I7. K8. F200."], "50");
 }
 
 /// A program of the user, or a cycle nobody describes, called at every position (Sinumerik `MCALL`
@@ -5323,9 +5355,10 @@ fn expand_writes_the_position_of_a_hole_behind_a_cycle_that_moved_the_tool() {
         "G0 X50 Y50",
         "Z50",
         "MEAS=1 G1 Z-10 F100",
+        "G0 Z50",
         "CYCLE81(50,0,2,-5)",
         "M30",
     ];
-    let answer = run(SINUMERIK, "expand", &measured, Some((6, 6)));
+    let answer = run(SINUMERIK, "expand", &measured, Some((7, 7)));
     assert!(!answer.changed.is_empty(), "{:?}", answer.findings);
 }
