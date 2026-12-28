@@ -133,7 +133,7 @@ export function createExternalChangeService(
     if (!doc || doc.external === 'deleted') return;
     forget(id);
     deps.docs.update(id, { external: 'deleted', metaDirty: true });
-    deps.status.show(t('external.deletedStatus', { name: doc.title }), { error: true });
+    deps.status.show(t('external.deletedStatus', { name: doc.title }), { warning: true });
   }
 
   /** The file matches the stamp again (an editor that saved it back, an undone change). */
@@ -291,7 +291,7 @@ export function createExternalChangeService(
     const doc = deps.docs.get(id);
     if (!doc || doc.external === 'changed') return;
     deps.docs.update(id, { external: 'changed' });
-    deps.status.show(t('external.changedStatus', { name: doc.title }));
+    deps.status.show(t('external.changedStatus', { name: doc.title }), { warning: true });
   }
 
   /**

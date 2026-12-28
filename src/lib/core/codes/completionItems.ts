@@ -18,7 +18,11 @@
 //     `X=AC(|`): the arguments are the call's positional values, and a code from the
 //     database written there would be a code in a cycle parameter (G8 M8);
 //   - a code with required parameters inserts as a snippet with one tab stop per
-//     parameter.
+//     parameter;
+//   - of a cycle written in two blocks (`CodeEntry.blocks`, Fanuc lathe `G71` to `G76`) only the
+//     required words of the block being written go in (5f-16): the second block's when the block
+//     above is the first block of the same cycle, else the first block's. An entry that does not
+//     say which block a word belongs to inserts the bare code.
 //
 // Phase 3 (P3.5, Phase 3 plan §6.7): **templates** are offered too, where the line is empty up to
 // the word being typed (nothing before it but blanks: no block number, no earlier word), and
@@ -33,12 +37,14 @@
 // warning on an entry that is not verified yet) come from `t()`.
 
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import { cycleBlockOf, declaresBlocks, paramsOfBlock, type CycleBlock } from './blocks';
+import { addressesWritten, PAIR_SKIP_LINES, writesAsWord } from './inspect';
 import { completionsFor } from './lookup';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import type { LineState, NcToken } from '$lib/core/nc/types';
 import type { Translate } from '$lib/app/types';
 import type { TemplateDef } from '$lib/core/templates/types';
-import type { CodeDb, CodeEntry } from './types';
+import type { CodeDb, CodeEntry, CodeParam } from './types';
 
 /** What kind of thing a suggestion is; the provider maps it to a Monaco icon. */
 export type CompletionKind = 'code' | 'cycle' | 'keyword' | 'template';
@@ -69,6 +75,13 @@ export interface CompletionOptions {
   t?: Translate;
   /** The state the line before the cursor left behind (Klartext `~`). */
   prev?: LineState;
+  /**
+   * The line `back` lines above the one being written (1 is the line above), null outside the
+   * program. It tells which block of a two-block cycle is being written; without it, the first.
+   */
+  lineAbove?: (back: number) => string | null;
+  /** The block above, already read; `completionsAt` sets it from `lineAbove`. */
+  above?: { tokens: readonly NcToken[]; db: CodeDb };
   /**
    * The profile the text is written for; it decides how a snippet is laid out (the
    * continuation marker of a multi-line cycle, and whether a word address takes a space
@@ -153,9 +166,32 @@ function styleOf(cp: CompiledProfile | undefined): SnippetStyle {
   };
 }
 
-/** `G83 Z${1} R${2} Q${3} F${4}`, or null when the entry has no required parameter. */
-function snippetFor(entry: CodeEntry, style: SnippetStyle): string | null {
-  const required = (entry.params ?? []).filter((param) => param.required);
+/**
+ * Whether `tokens` are the first block of the two-block cycle `entry`. A feed, a speed or a tool may stand in any
+ * block (`G71 U2. R.5 F.25`), so it does not make the block the second one, unless the second block cannot do
+ * without it (the lead `F` of `G76`).
+ */
+function isFirstBlock(entry: CodeEntry, tokens: readonly NcToken[], cp: CompiledProfile | undefined): boolean {
+  const { feed, spindle, tool } = cp?.profile.addresses ?? {};
+  const anywhere = new Set([feed, spindle, tool].filter((address) => !paramsOfBlock(entry, 2).some((p) => p.required && p.address === address)));
+  return cycleBlockOf(entry, [...addressesWritten(tokens)].filter((address) => !anywhere.has(address))) === 1;
+}
+
+/**
+ * The required parameters of the block being written, and those of the cycle's other block. `block` is
+ * null for a code of one block, and for a two-block cycle whose entry does not say which word is whose.
+ */
+function requiredOf(entry: CodeEntry, o: Pick<CompletionOptions, 'above' | 'profile'>): { here: CodeParam[]; other: CodeParam[]; block: CycleBlock | null } {
+  const all = (entry.params ?? []).filter((param) => param.required);
+  if (entry.blocks !== 2) return { here: all, other: [], block: null };
+  if (!declaresBlocks(entry)) return { here: [], other: all, block: null };
+  const block = o.above && writesAsWord(o.above.tokens, entry, o.above.db) && isFirstBlock(entry, o.above.tokens, o.profile) ? 2 : 1;
+  const here = paramsOfBlock(entry, block).filter((param) => param.required);
+  return { here, other: all.filter((param) => !here.includes(param)), block };
+}
+
+/** `G83 Z${1} R${2} Q${3} F${4}`, or null when `required` is empty. */
+function snippetFor(entry: CodeEntry, required: readonly CodeParam[], style: SnippetStyle): string | null {
   if (required.length === 0) return null;
 
   const code = escapeSnippet(entry.code);
@@ -205,12 +241,17 @@ function kindOf(entry: CodeEntry, snippet: boolean): CompletionKind {
 }
 
 /** The description plus the notes, as plain text. */
-function documentationFor(entry: CodeEntry, t: Translate | undefined): string | undefined {
+function documentationFor(entry: CodeEntry, required: ReturnType<typeof requiredOf>, t: Translate | undefined): string | undefined {
   const lines: string[] = [];
   if (entry.description) lines.push(entry.description);
   if (t) {
-    const required = (entry.params ?? []).filter((param) => param.required).map((param) => param.address);
-    if (required.length > 0) lines.push(t('assistant.completion.required', { list: required.join(', ') }));
+    const list = (params: readonly CodeParam[]): string => params.map((param) => param.address).join(', ');
+    if (required.here.length > 0) lines.push(t('assistant.completion.required', { list: list(required.here) }));
+    // The words the snippet leaves out: the user has to know that the cycle needs them.
+    if (required.other.length > 0) {
+      const key = required.block === null ? 'requiredInTwo' : required.block === 1 ? 'requiredInSecond' : 'requiredInFirst';
+      lines.push(t(`assistant.completion.${key}`, { list: list(required.other) }));
+    }
     if (entry.modal) lines.push(t('assistant.completion.modal'));
     // An entry nobody has confirmed yet may be offered, but it says so (content rule).
     if (entry.verify) lines.push(t('assistant.completion.unverified'));
@@ -223,14 +264,15 @@ export function completionItems(entries: CodeEntry[], o: CompletionOptions = {})
   const snippets = o.snippets !== false;
   const style = styleOf(o.profile);
   return entries.map((entry, i) => {
-    const snippet = snippets ? snippetFor(entry, style) : null;
+    const required = requiredOf(entry, o);
+    const snippet = snippets ? snippetFor(entry, required.here, style) : null;
     return {
       label: entry.code,
       insertText: snippet ?? entry.code,
       snippet: snippet !== null,
       kind: kindOf(entry, snippet !== null),
       detail: entry.label,
-      documentation: documentationFor(entry, o.t),
+      documentation: documentationFor(entry, required, o.t),
       sortText: String(i).padStart(4, '0'),
     };
   });
@@ -435,6 +477,20 @@ export function completionContext(
 }
 
 /**
+ * The tokens of the block above, stepping over blank and comment lines as far as the inspector does when it
+ * looks for the other block of a two-block cycle; null when there is none that near.
+ */
+function blockAbove(lineAbove: (back: number) => string | null, cp: CompiledProfile): NcToken[] | null {
+  for (let back = 1; back <= PAIR_SKIP_LINES + 1; back++) {
+    const text = lineAbove(back);
+    if (text === null) return null;
+    const { tokens } = tokenizeLine(text, cp);
+    if (tokens.some((token) => token.kind !== 'comment' && token.kind !== 'whitespace')) return tokens;
+  }
+  return null;
+}
+
+/**
  * The suggestions for a position in a line: the whole path from the text to the specs.
  *
  * Null means "no suggestions here at all" (a comment, a string, the arguments of a call);
@@ -453,7 +509,8 @@ export function completionsAt(
 
   // The snippet layout follows the profile the line is written in, so the caller never
   // has to pass it twice.
-  const options: CompletionOptions = { ...o, profile: o.profile ?? cp };
+  const tokens = o.lineAbove ? blockAbove(o.lineAbove, cp) : null;
+  const options: CompletionOptions = { ...o, profile: o.profile ?? cp, above: tokens === null ? undefined : { tokens, db } };
 
   if (context.wide) {
     const entries = completionsFor(db, context.wide.prefix, true);

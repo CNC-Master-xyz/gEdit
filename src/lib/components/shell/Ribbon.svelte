@@ -3,8 +3,8 @@
 
   Nothing about a feature is known here: tabs, groups and buttons all come from
   `ribbon.entries` and `commands`, so adding a feature never touches this file (AD-3).
-  Enablement is re-read whenever `commands.changed` bumps, which happens on every
-  (un)registration and on every context change.
+  Enablement and the pressed state of a toggle are re-read whenever `commands.changed` bumps,
+  which happens on every (un)registration and on every context change.
 
   Test ids: `ribbon`, `ribbon-tab` (`data-tab`, `aria-selected`), and `cmd-button`
   (`data-command`, `disabled`) from RibbonButton.
@@ -47,6 +47,7 @@
     label: string;
     title: string;
     enabled: boolean;
+    pressed: boolean | undefined;
   }
 
   /** Tooltip: the command title plus its shortcut in the platform's notation. */
@@ -71,6 +72,7 @@
           label: def ? t(def.title) : item.command,
           title: def ? tooltipOf(def) : item.command,
           enabled: commands.isEnabled(item.command),
+          pressed: commands.isPressed(item.command),
         };
       }),
     }));
@@ -129,6 +131,7 @@
               title={button.title}
               icon={button.def?.icon}
               disabled={!button.enabled}
+              pressed={button.pressed}
               onclick={() => void commands.run(button.item.command)}
             />
           {/each}

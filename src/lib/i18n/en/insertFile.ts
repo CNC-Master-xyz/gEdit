@@ -26,13 +26,17 @@ export default {
   tapeMarksLeftOut_one: 'Left out the % line of the file.',
   tapeMarksLeftOut_other: 'Left out the {count} % lines of the file.',
   /** Said after an insert that went ahead below a program end. */
-  afterProgramEnd: 'The program ends at line {line}. The inserted blocks come after it and do not run unless they are called.',
+  afterProgramEnd: 'The program ends at line {line}. The inserted blocks come after it and do not run unless they are called or jumped to.',
+  /** The same, where gEdit cannot tell whether the end is one on every way: a skipped block, or `IF` and `ENDIF` that do not match. */
+  afterPossibleEnd: 'The program may end at line {line}: gEdit cannot tell whether that block always runs. Check whether the inserted blocks run.',
   /** Said after an insert that went ahead below the `%` that ends the tape. */
   afterTapeEnd: 'The % at line {line} ends the tape. The control reads nothing after it, so it does not read the inserted lines.',
   /** An inserted line starts a program, and blocks of the program follow the insert. `{line}` is the document's line. */
   programFrameStart: 'Line {line} (“{text}”) starts a program in the middle of this one: the blocks below it now belong to that program. Check the program.',
   /** An inserted line ends the program, and blocks of the program follow the insert. */
   programFrameEnd: 'Line {line} (“{text}”) ends the program in the middle: the blocks below it do not run. Check the program.',
+  /** The same, where gEdit cannot tell whether the end is one on every way. */
+  possibleEnd: 'Line {line} (“{text}”) may end the program in the middle: gEdit cannot tell whether that block always runs. Check the blocks below it.',
 
   /** Nothing was inserted. */
   noDocument: 'Open a program first.',

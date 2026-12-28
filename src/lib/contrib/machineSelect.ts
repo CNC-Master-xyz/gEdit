@@ -212,7 +212,7 @@ async function pickMachine(): Promise<void> {
           (warning === null
             ? ''
             : ' ' + t('machines.typeDiffers', { name: warning.name, machineType: typeName(warning.machineType), documentType: typeName(warning.documentType) })),
-        warning === null ? undefined : { sticky: true },
+        warning === null ? undefined : { sticky: true, warning: true },
       );
       return;
     }

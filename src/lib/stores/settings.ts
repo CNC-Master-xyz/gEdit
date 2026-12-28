@@ -61,7 +61,7 @@ function showReport(report: SettingsLoadReport): void {
   }
   if (report.warnings.length > 0) {
     status.show(t('theme.settingsIgnored', { count: report.warnings.length }), {
-      error: true,
+      warning: true,
       detail: report.warnings.join(' · '),
     });
   }

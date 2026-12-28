@@ -308,7 +308,7 @@ async function newFrom(argument: unknown): Promise<boolean> {
     await userConfig.load();
   }
   if (openError === undefined) status.show(t('userConfig.create.created', { name: `${stem}.json` }));
-  else status.show(t('userConfig.create.createdNotOpened', { name: `${stem}.json` }), { error: true, detail: detailOf(openError) });
+  else status.show(t('userConfig.create.createdNotOpened', { name: `${stem}.json` }), { warning: true, detail: detailOf(openError) });
   return true;
 }
 
@@ -343,7 +343,7 @@ async function importFile(argument: unknown): Promise<void> {
     const own = problems.some(
       (p) => p.severity !== 'info' && p.kind === kind && (p.file === name || (kind === 'codes' && p.profileId === stem)),
     );
-    status.show(t(own ? 'userConfig.importer.doneProblems' : 'userConfig.importer.done', { name }), own ? { error: true } : undefined);
+    status.show(t(own ? 'userConfig.importer.doneProblems' : 'userConfig.importer.done', { name }), own ? { warning: true } : undefined);
   } catch (err) {
     status.show(t('userConfig.importer.failed'), { error: true, detail: detailOf(err) });
   }
@@ -377,7 +377,7 @@ async function reload(): Promise<void> {
     profiles: list.filter((entry) => entry.kind === 'profiles').length,
     codes: list.filter((entry) => entry.kind === 'codes').length,
   };
-  if (problems.length > 0) status.show(t('userConfig.reloaded.problems', { ...params, count: problems.length }), { error: true });
+  if (problems.length > 0) status.show(t('userConfig.reloaded.problems', { ...params, count: problems.length }), { warning: true });
   else status.show(t('userConfig.reloaded.done', params));
 }
 
