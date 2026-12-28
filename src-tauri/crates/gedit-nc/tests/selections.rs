@@ -4257,6 +4257,28 @@ fn a_changed_value_at_a_call_of_another_program_is_said_once() {
             changed: &[(2, "S250 M3")],
             says: &[(3, "S500 (line 2) was scaled")],
         },
+        // A Klartext call in a DIN/ISO program.
+        Tap {
+            entry: "heidenhain-iso/defaults",
+            command: SPEED,
+            program: &["%P G71 *", "N10 T4 G17 S1000 M3 *", "N20 CALL PGM TNC:\\WORK\\A.H *", "N99999999 %P G71 *"],
+            changed: &[(2, "N10 T4 G17 S500 M3 *")],
+            says: &[(3, "S1000 (line 2) was scaled")],
+        },
+        Tap {
+            entry: "heidenhain-iso/defaults",
+            command: SPEED,
+            program: &["%P G71 *", "N10 SEL PGM \"A.H\" *", "N20 T4 G17 S1000 M3 *", "N30 CALL SELECTED PGM *", "N99999999 %P G71 *"],
+            changed: &[(3, "N20 T4 G17 S500 M3 *")],
+            says: &[(4, "S1000 (line 3) was scaled")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &["0 BEGIN PGM P MM", "1 SEL PGM \"A.H\"", "2 TOOL CALL 5 Z S1000", "3 CALL SELECTED PGM", "4 END PGM P MM"],
+            changed: &[(3, "2 TOOL CALL 5 Z S500")],
+            says: &[(4, "S1000 (line 3) was scaled")],
+        },
         // The call runs at every move behind it, so the speed below it counts.
         Tap {
             entry: "fanuc-gcode/defaults",
@@ -4360,6 +4382,18 @@ fn a_call_with_no_changed_value_in_force_says_nothing() {
             SPEED,
             &["O1", "S500 M3", "G1 X1.", "S#1", "M98 P5", "M30"],
             &[(2, "S250 M3")],
+        ),
+        // A contour is chosen, no program is called.
+        quiet(
+            "heidenhain-iso/defaults",
+            SPEED,
+            &[
+                "%P G71 *",
+                "N10 T4 G17 S1000 M3 *",
+                "N20 %:CNT PART.H *",
+                "N99999999 %P G71 *",
+            ],
+            &[(2, "N10 T4 G17 S500 M3 *")],
         ),
         // A jump stays in its program, also to a block that is not there.
         quiet(
@@ -4591,6 +4625,52 @@ fn a_speed_beside_an_unknown_m_code_can_be_another_spindles() {
         },
     ];
     hold(&taps);
+}
+
+/// In a DIN/ISO program the `S` of `SEL TABLE "A.D"` was read as a speed that replaces the one above,
+/// and the speed of the tap was scaled (5b-70).
+#[test]
+fn a_letter_of_a_text_is_no_speed_that_ends_the_one_of_a_tap() {
+    const LEFT: &str = "the speed in force when the tapping block on line 4 (G206) runs";
+    let texts = [
+        r#"SEL TABLE "A.D""#,
+        r#"SEL PGM "A.H""#,
+        "SEL TABLE PART S500",
+        "SEL TABLE S.D",
+        "Q1 = S500",
+    ];
+    let dialect = dialect("heidenhain-iso/defaults");
+    for text in texts {
+        let block = format!("N20 {text} *");
+        let program = lines_of(&[
+            "%P G71 *",
+            "N10 T4 G17 S1000 M3 *",
+            &block,
+            "N30 G206 Q200=2 Q201=-20 *",
+            "N40 G79 *",
+            "N99999999 %P G71 *",
+        ]);
+        let params = object(vec![("percent", Json::Int(50))]);
+        let (after, _, found) = run(SPEED, &dialect, &params, &program, None).expect("a run");
+        assert_eq!(after, program, "{text}: {found:?}");
+        let said = found
+            .iter()
+            .any(|(line, message)| *line == 2 && message.contains(LEFT));
+        assert!(said, "{text}: {found:?}");
+    }
+    // A speed gEdit reads as one still replaces the speed above it.
+    let program = lines_of(&[
+        "%P G71 *",
+        "N10 T4 G17 S1000 M3 *",
+        "N20 S500 *",
+        "N30 G206 Q200=2 Q201=-20 *",
+        "N40 G79 *",
+        "N99999999 %P G71 *",
+    ]);
+    let params = object(vec![("percent", Json::Int(50))]);
+    let (after, _, _) = run(SPEED, &dialect, &params, &program, None).expect("a run");
+    assert_eq!(after[1], "N10 T4 G17 S500 M3 *");
+    assert_eq!(after[2], "N20 S500 *");
 }
 
 /// A profile of the user that extends a shipped one has an id of its own and the members of its

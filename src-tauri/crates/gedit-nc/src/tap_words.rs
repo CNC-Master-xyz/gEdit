@@ -627,7 +627,8 @@ pub fn find<'a>(
                     let found = call.search(&masked)?;
                     let named = call.group_index("text").and_then(|at| found.group(at));
                     let (from, to) = named.unwrap_or((found.start(), found.end()));
-                    Some(text[from..to].iter().collect::<String>())
+                    let file = ways::selects_a_file(&text[from..to]);
+                    (!file).then(|| text[from..to].iter().collect::<String>())
                 });
                 call_line = found.is_some();
                 let cycle = |(_, kind): &(&Json, Kind)| *kind == Kind::Call;
@@ -715,7 +716,7 @@ pub fn find<'a>(
         }
         let mut read = read.words;
         for word in &mut read {
-            word.optional = optional.is_some_and(|from| word.place >= from);
+            word.optional |= optional.is_some_and(|from| word.place >= from);
         }
         let at = Here {
             node,
@@ -1552,11 +1553,18 @@ fn may_leave(lines: &[&str], calls: &[&Regex], cp: &CompiledProfile) -> bool {
     let rules = ways::call_triggers(&cp.profile);
     let modal = cp.profile.get("syntax").get("calls").is_true();
     lines.iter().any(|line| {
+        // The outline of a DIN/ISO program lists no Klartext call, that of Klartext no selected one.
+        let calls_klartext = || {
+            let line = line.to_uppercase();
+            line.contains("CALL PGM ") || line.contains("CALL SELECTED PGM")
+        };
         let text: Vec<char> = line.chars().collect();
         let masked = lex::mask_chars(&text, cp).to_uppercase();
         let text: Vec<char> = masked.chars().collect();
         let mut all = calls.iter().copied().chain(&rules);
-        modal && masked.contains("MCALL") || all.any(|call| call.is_match(&text))
+        modal && masked.contains("MCALL")
+            || calls_klartext()
+            || all.any(|call| call.is_match(&text))
     })
 }
 

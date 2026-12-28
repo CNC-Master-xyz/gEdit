@@ -547,12 +547,43 @@ fn is_plain(tokens: &[&Token]) -> bool {
         Kind::BlockNumber | Kind::Operator | Kind::Variable | Kind::Expression => true,
         Kind::Keyword => MOVES.contains(&address(token).as_str()),
         Kind::Word => match token.address.as_deref().map(upper).as_deref() {
-            None | Some("M" | "L" | "D" | "P" | "O" | "H" | "T") => false,
+            // `CALL SELECTED PGM` is no keyword of a profile.
+            None | Some("M" | "L" | "D" | "P" | "O" | "H" | "T" | "CALL") => false,
             Some("G") => value(token).parse::<f64>().is_ok_and(|code| code < 60.0),
             Some(_) => true,
         },
         _ => false,
     })
+}
+
+/// `TNC:\WORK\TAP.H`: the name of the program without its folder and its type.
+fn name_in_path(path: &str) -> String {
+    let file = unquoted(path);
+    let file = file.rsplit(['\\', '/', ':']).next().unwrap_or(file);
+    let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+    program_name(stem)
+}
+
+/// DIN/ISO `%:CNT NAME` selects a contour, `%:TAB:` and `%:PAT:` a table (iTNC 530,
+/// DIN/ISO, NC software 340490-04, p. 361, 434, 462): no program is called.
+pub fn selects_a_file(text: &[char]) -> bool {
+    let start: String = text.iter().take(5).collect();
+    start.starts_with("%:") && upper(&start) != "%:PGM"
+}
+
+/// A call as Klartext writes it, also in a DIN/ISO program: the path behind `CALL PGM`, or `None` for
+/// `CALL SELECTED PGM`, which runs the program a `SEL PGM` above has chosen.
+fn klartext_call(block: &[char]) -> Option<Option<String>> {
+    let line: String = block.iter().collect();
+    let line = lex::py_strip(line.split(['*', ';']).next()?);
+    let starts = |words: &str| upper(line).starts_with(words);
+    if starts("CALL SELECTED PGM") {
+        return Some(None);
+    }
+    let path = line
+        .get("CALL PGM ".len()..)
+        .filter(|_| starts("CALL PGM "))?;
+    Some(Some(lex::py_strip(path).to_string()))
 }
 
 /// The trigger of a rule of `numbering.calls` or `numbering.references`.
@@ -1039,6 +1070,11 @@ impl<'c> WaysReader<'c> {
         }
         let first = tokens[0];
         let next = tokens.get(1);
+        let klartext = klartext_call(&text[first.start..]);
+        if klartext == Some(None) {
+            site.goes.push(Go::Unknown(Reach::Program));
+            return;
+        }
         if first.kind == Kind::Keyword {
             match address(first).as_str() {
                 "CALL LBL" => {
@@ -1047,12 +1083,8 @@ impl<'c> WaysReader<'c> {
                 }
                 "CALL PGM" | "SEL PGM" => {
                     if let Some(next) = next {
-                        // `TNC:\WORK\TAP.H`: the name without its folder and its type.
-                        let file = unquoted(&next.text);
-                        let file = file.rsplit(['\\', '/', ':']).next().unwrap_or(file);
-                        let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
                         site.goes
-                            .push(program(vec![program_name(stem)], None, true));
+                            .push(program(vec![name_in_path(&next.text)], None, true));
                     }
                 }
                 _ => {}
@@ -1076,8 +1108,14 @@ impl<'c> WaysReader<'c> {
                 };
                 site.goes
                     .push(named.map_or(Go::Unknown(Reach::LabelCall), Go::Local));
+            } else if let Some(Some(path)) = klartext {
+                site.goes
+                    .push(program(vec![name_in_path(&path)], None, true));
             } else if let Some(at) = text.iter().position(|c| *c == '%') {
                 let line: String = text[at + 1..].iter().collect();
+                if selects_a_file(&text[at..]) {
+                    return;
+                }
                 let name = line.trim_start_matches(":PGM").trim_start_matches(':');
                 let name = lex::py_strip(name)
                     .split([' ', '*', ';'])

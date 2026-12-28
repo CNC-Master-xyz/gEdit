@@ -207,6 +207,12 @@ impl Params {
             .collect();
     }
 
+    /// True when the dialect is read in part and the block holds text that is no row of words.
+    fn has_unread_text(&self, tokens: &[Token]) -> bool {
+        let axes = self.unread_axes.as_ref();
+        axes.is_some_and(|axes| unread::has_unread_text(tokens, axes))
+    }
+
     /// True when `spindle` (as written: `1`, `01`) is the main spindle's number.
     fn is_main(&self, spindle: Option<&str>) -> bool {
         match (&self.main_spindle, spindle) {
@@ -753,6 +759,26 @@ fn selected_spindle(block: &[BlockLine], tracker: &FeedModeTracker) -> Option<St
     selected
 }
 
+/// Why the speed word at `at` may be a piece of a name or of a formula, in a dialect that is read
+/// in part.
+fn may_be_a_name(
+    line: &BlockLine,
+    unread_text: bool,
+    at: usize,
+    codes: &CodeEntries,
+) -> Option<&'static str> {
+    let defines = |entry: &Json| codes.of(entry).sets.text("cycle") == Some("define");
+    if unread_text {
+        Some("gEdit does not read every word of this block, so it may be part of a name")
+    } else if unread::is_behind_operator(&line.tokens, at) {
+        Some("it stands in a formula")
+    } else if code_with(&line.entries, defines).is_some() {
+        Some("it stands in the definition of a cycle, so it may be part of the name")
+    } else {
+        None
+    }
+}
+
 /// The speed words of a block, for the search for the speeds the taps run at.
 struct Speeds<'p, 'a> {
     params: &'p Params,
@@ -782,7 +808,16 @@ impl<'a> tap_words::Reader<'a> for Speeds<'_, 'a> {
         let speeds = !(flags.f_not_feed || flags.data_code.is_some() || clamp);
         let other = selected_spindle(block, tracker);
         for line in block {
+            let unread_text = self.params.has_unread_text(&line.tokens);
             for word in speed_words(&line.tokens, self.params) {
+                // The `S` of `SEL TABLE "A.D"` is a letter, and that of `SEL TABLE PART S500` may be
+                // a speed or a piece of the name: the speed above it may stay in force.
+                let optional = self.params.unread_axes.is_some()
+                    && may_be_a_name(line, unread_text, word.value, codes).is_some();
+                let text = line.tokens[word.value].value_text.as_deref();
+                if optional && text.unwrap_or("").is_empty() {
+                    continue;
+                }
                 let owned = flags.own_word_of(line.index, word.value).is_some();
                 let angle = self.angle.is_some() && may_be_angle(&word);
                 if !speeds || word.kind == WordKind::Limit || owned || angle {
@@ -801,7 +836,7 @@ impl<'a> tap_words::Reader<'a> for Speeds<'_, 'a> {
                     plain: plain && out.master.is_none(),
                     number: true,
                     tool_call: false,
-                    optional: false,
+                    optional,
                 });
             }
             // A block that chooses the master spindle changes the words behind it.
@@ -1558,31 +1593,13 @@ fn walk(
                 (&mut unlisted, &mut uncounted)
             };
             let mut edits: Vec<(usize, usize, String)> = Vec::new();
-            let unread_text = params
-                .unread_axes
-                .as_ref()
-                .is_some_and(|axes| unread::has_unread_text(tokens, axes));
+            let unread_text = params.has_unread_text(tokens);
             for word in speed_words(tokens, params) {
                 // A dialect that is read in part: an `S` in text gEdit does not read, in a formula
                 // or behind the code of a cycle may be a piece of a name. It is left and said; a
                 // lone `S` with no value is a letter of that text and nothing to say.
                 if params.unread_axes.is_some() {
-                    let reason = if unread_text {
-                        Some("gEdit does not read every word of this block, so it may be part of a name")
-                    } else if unread::is_behind_operator(tokens, word.value) {
-                        Some("it stands in a formula")
-                    } else if code_with(&line.entries, |entry| {
-                        codes.of(entry).sets.text("cycle") == Some("define")
-                    })
-                    .is_some()
-                    {
-                        Some(
-                            "it stands in the definition of a cycle, so it may be part of the name",
-                        )
-                    } else {
-                        None
-                    };
-                    if let Some(reason) = reason {
+                    if let Some(reason) = may_be_a_name(line, unread_text, word.value, codes) {
                         let value = &tokens[word.value];
                         if value.value_text.as_deref().unwrap_or("").is_empty() {
                             continue;
