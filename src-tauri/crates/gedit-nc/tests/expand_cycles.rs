@@ -1279,3 +1279,640 @@ fn a_lift_off_from_a_place_every_way_agrees_on_is_written_out() {
         assert_eq!(moves, lift, "{}", answer.text());
     }
 }
+
+// ---------------------------------------------------------------------------
+// A cycle that stays on in the written program (5c-45, 5c-46)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_direct_cycle_under_an_mcall_is_refused() {
+    let on = "MCALL CYCLE81(10,0,2,-5)";
+    let direct = "CYCLE82(10,0,2,-15,,1)";
+    for (body, line, from) in [
+        // The `MCALL` is above the selection.
+        (vec![on, "X10", direct, "MCALL", "X20"], 6, Some(6)),
+        // It runs at no position, so it stays in the program.
+        (vec![on, direct, "MCALL", "X20"], 5, None),
+        (vec![on, "X10", on, direct, "MCALL"], 7, None),
+        // It leaves with the holes under it, but what the control does inside the direct cycle
+        // is not described.
+        (vec![on, "X10", direct, "X20", "MCALL"], 6, None),
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        let scope = from.map(|from| (from, program.len()));
+        let answer = expand(SINUMERIK, &program, scope);
+        answer.refused(&[&format!("{} call-form", line)]);
+        assert!(
+            answer.why().contains("CYCLE81 from line"),
+            "{}",
+            answer.why()
+        );
+    }
+    // Behind the `MCALL` that ends it the direct cycle is written out.
+    let program = below_a_sinumerik_head(&[on, "X10", "MCALL", direct, "X20"]);
+    let answer = expand(SINUMERIK, &program, Some((7, 8)));
+    assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+}
+
+#[test]
+fn a_cycle_from_above_that_is_ended_on_one_way_only_is_refused() {
+    let first = "G81 X3. Y8. Z-12. R2. F80.";
+    let second = "G85 X26. Y26. Z-20. R2. F150.";
+    for dialect in [FANUC, HAAS] {
+        for (between, refused) in [
+            (vec!["/G80"], true),
+            (vec!["/G0 X5."], true),
+            (vec!["/G80", "M8"], true),
+            // Only one of the two lines always runs.
+            (vec!["/G80", "G80"], false),
+            (vec!["/G80", "G0 Z20."], false),
+            (vec!["G80", "/G0 X5."], false),
+            (vec!["G80"], false),
+        ] {
+            let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3", first];
+            program.extend(&between);
+            program.extend([second, "G80"]);
+            let at = program.len() - 1;
+            let answer = expand(dialect, &program, Some((at, at + 1)));
+            if refused {
+                answer.refused(&[&format!("{} start-unknown", at)]);
+                let why = "the drilling cycle is not the same on every way";
+                assert!(answer.why().contains(why), "{}", answer.why());
+            } else {
+                assert_eq!(answer.findings(), [""; 0], "{:?}", between);
+            }
+        }
+    }
+    // A jump over the `G80` does the same as the switch.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        first,
+        "IF[#1EQ1]GOTO100",
+        "G80",
+        "N100",
+        second,
+        "G80",
+    ];
+    expand(FANUC, &program, Some((7, 8))).refused(&["7 start-unknown"]);
+}
+
+#[test]
+fn an_mcall_from_above_that_is_ended_on_one_way_only_is_refused() {
+    let on = "MCALL CYCLE81(10,0,2,-5)";
+    let direct = "CYCLE82(10,0,2,-15,,1)";
+    let called = "MCALL CYCLE82(10,0,2,-15,,1)";
+    for (body, from, refused) in [
+        (vec![on, "X10", "/MCALL", direct, "X20"], 7, Some(7)),
+        // The new `MCALL` line leaves with its holes, and does not end the old one.
+        (
+            vec![on, "X10", "/MCALL", called, "X20", "MCALL"],
+            7,
+            Some(7),
+        ),
+        // A motion code does not end an `MCALL`.
+        (vec![on, "/MCALL", "G0 X10", direct, "X20"], 7, Some(7)),
+        (
+            vec![on, "IF R1>0 GOTOF NEXT", "MCALL", "NEXT:", direct, "X20"],
+            8,
+            Some(8),
+        ),
+        (vec![on, "X10", "/MCALL", "MCALL", direct, "X20"], 8, None),
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        let answer = expand(SINUMERIK, &program, Some((from, program.len())));
+        match refused {
+            Some(line) => answer.refused(&[&format!("{} start-unknown", line)]),
+            None => assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump()),
+        }
+    }
+}
+
+#[test]
+fn a_level_that_a_skipped_line_above_the_selection_leaves_is_not_known() {
+    // Behind the `G0` no cycle is on, but the tool stands at Z20 or at Z10.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 X3. Y8. Z-12. R2. F80.",
+        "/G80 G0 Z20.",
+        "G0 X4.",
+        "G85 X17. Y26. Z-8. R3. F150.",
+        "G80",
+    ];
+    expand(FANUC, &program, Some((6, 7))).refused(&["6 start-unknown"]);
+    let mut written = program;
+    written[4] = "G0 X4. Z15.";
+    let answer = expand(FANUC, &written, Some((6, 7)));
+    assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+    // The same in a whole program, where no cycle is on at that line.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "/G80 G0 Z20.",
+        "G0 X4.",
+        "G85 X17. Y26. Z-8. R3. F150.",
+        "G80",
+    ];
+    expand(FANUC, &program, None).refused(&["5 start-unknown"]);
+    // `/G80` alone changes nothing there.
+    let mut written = program;
+    written[2] = "/G80";
+    let answer = expand(FANUC, &written, None);
+    assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+}
+
+#[test]
+fn a_feed_that_is_not_the_same_on_every_way_is_refused() {
+    let drill = "G81 X26. Y26. Z-20. R2.";
+    let own = "G81 X26. Y26. Z-20. R2. F80.";
+    for (body, refused) in [
+        (vec!["F100.", "/F150.", drill, "G80"], Some(5)),
+        (vec!["F100.", "/G95 F0.1", "X3.", drill, "G80"], Some(6)),
+        (
+            vec!["F100.", "/G1 X1. F150.", "G0 X2.", drill, "G80"],
+            Some(6),
+        ),
+        // Written again on a line that always runs.
+        (vec!["/F150.", "F100.", drill, "G80"], None),
+        (vec!["F100.", "/F150.", own, "X30.", "G80"], None),
+        // The same feed.
+        (vec!["F100.", "/F100.", drill, "G80"], None),
+        (vec!["F100.", "/X5.", drill, "G80"], None),
+    ] {
+        let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3"];
+        program.extend(&body);
+        for selection in [false, true] {
+            // The selection starts at the cycle, with the skipped line above it.
+            let at = program.iter().position(|line| line.starts_with("G81"));
+            let at = at.expect("a cycle") + 1;
+            let answer = expand(FANUC, &program, selection.then_some((at, program.len())));
+            match refused {
+                Some(line) => {
+                    answer.refused(&[&format!("{} start-unknown", line)]);
+                    let why = "the feed is not the same on every way";
+                    assert!(answer.why().contains(why), "{}", answer.why());
+                }
+                None => assert_eq!(answer.findings(), [""; 0], "{:?}", body),
+            }
+        }
+    }
+}
+
+#[test]
+fn a_jump_back_to_a_block_number_brings_the_feed_it_has() {
+    let drill = "G81 X5. Y5. Z-5. R2.";
+    let head = [HEAD, "G0 X0. Y0. Z10. S1000 M3", "F100."];
+    let back = "IF[#1LT3]GOTO100";
+    for dialect in [FANUC, HAAS] {
+        // `F100.` above the loop is the only feed.
+        let mut program = head.to_vec();
+        program.extend(["N100 G0 X3. Y3. Z10.", drill, "X10.", "G80", back, "M30"]);
+        let answer = expand(dialect, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        // Another one is written in the loop, or can be.
+        for feed in ["F150.", "/F150."] {
+            let mut program = head.to_vec();
+            program.extend(["N100 G0 X3. Y3. Z10.", drill, "G80", feed, back, "M30"]);
+            expand(dialect, &program, None).refused(&["5 start-unknown"]);
+        }
+        // Another one between the jump and its block does not come back with it.
+        let mut program = head.to_vec();
+        program.extend(["F150.", "N100 G0 X3. Y3. Z10.", drill, "G80", "F100."]);
+        program.extend([back, "M30"]);
+        expand(dialect, &program, None).refused(&["6 start-unknown"]);
+    }
+}
+
+/// An operation with the skip mark on every line leaves no cycle on, whether it runs or not.
+#[test]
+fn an_optional_operation_ends_its_cycle_in_both_positions_of_the_switch() {
+    let on = "MCALL CYCLE81(10,0,2,-5)";
+    let next = [on, "X20", "MCALL"];
+    let select = |above: &[&str]| {
+        let mut body = above.to_vec();
+        body.extend(next);
+        let program = below_a_sinumerik_head(&body);
+        let first = program.len() - 2;
+        (
+            expand(SINUMERIK, &program, Some((first, program.len()))),
+            format!("{} start-unknown", first),
+        )
+    };
+    let start = "/MCALL CYCLE81(10,0,2,-5)";
+    let (answer, _) = select(&["F100", start, "/X10", "/MCALL", "G0 X1 Y1 Z10"]);
+    assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+    for above in [
+        // The level of the mark is another switch.
+        vec!["F100", start, "/X10", "/1 MCALL", "G0 X1 Y1 Z10"],
+        // The cycle is on without the switch.
+        vec!["F100", on, "X10", "/MCALL", "G0 X1 Y1 Z10"],
+        vec!["F100", on, start, "/X10", "/MCALL", "G0 X1 Y1 Z10"],
+        // A jump over the start or the end of the operation.
+        vec![
+            "F100",
+            "MCALL CYCLE81(10,0,2,-5)",
+            "IF R1>0 GOTOF LAB1",
+            "MCALL",
+            start,
+            "LAB1:",
+            "/MCALL",
+            "G0 X1 Y1 Z10",
+        ],
+    ] {
+        let (answer, wanted) = select(&above);
+        answer.refused(&[&wanted]);
+    }
+}
+
+#[test]
+fn a_mode_written_back_behind_a_cycle_has_to_be_the_same_on_every_way() {
+    // `CYCLE85` names its feeds itself, and the control goes on with the feed before it.
+    let ream = "CYCLE85(10,0,2,-15,,0.5,100,200)";
+    for (body, wanted) in [
+        (
+            vec!["F100", "/F150", ream, "G1 X20"],
+            vec!["6 start-unknown"],
+        ),
+        (vec!["F100", "/F150", ream, "G1 X20 F90"], vec![]),
+        (vec!["F100", ream, "G1 X20"], vec![]),
+        // The motion code.
+        (vec!["/G1 X5 F200", ream, "X20"], vec!["5 start-unknown"]),
+        (vec!["/G1 X5 F200", ream, "G0 X20"], vec![]),
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        let answer = expand(SINUMERIK, &program, None);
+        if wanted.is_empty() {
+            assert_eq!(answer.findings(), [""; 0], "{:?}", body);
+        } else {
+            answer.refused(&wanted);
+        }
+    }
+}
+
+#[test]
+fn a_feed_that_two_ways_in_a_row_leave_open_is_written_and_not_taken_as_known() {
+    // With both lines passed the feed is still F100: the hole has to write its own F150.
+    let own = "G81 X26. Y26. Z-20. R2. F150.";
+    for between in [
+        vec!["/F150.", "/F150."],
+        vec![
+            "IF[#1EQ1]GOTO10",
+            "F150.",
+            "N10",
+            "IF[#1EQ1]GOTO20",
+            "F150.",
+            "N20",
+        ],
+    ] {
+        let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3", "F100."];
+        program.extend(&between);
+        program.extend([own, "G80"]);
+        let answer = expand(FANUC, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        assert!(
+            answer.text().contains("G1 Z-20. F150."),
+            "{}",
+            answer.text()
+        );
+        // Without its own `F` it is refused.
+        let last = program.len() - 2;
+        program[last] = "G81 X26. Y26. Z-20. R2.";
+        let wanted = format!("{} start-unknown", last + 1);
+        expand(FANUC, &program, None).refused(&[&wanted]);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A `/` in the middle of a block (5c-48)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_slash_in_the_middle_of_a_block_is_refused() {
+    let drill = "G81 X5. Y5. Z-5. R2. F100.";
+    for (body, wanted) in [
+        (vec![drill, "X10. /Y20.", "G80"], "4 block-skip"),
+        (vec![drill, "X10. /2 Y20.", "G80"], "4 block-skip"),
+        (vec!["G81 X5. Y5. /Z-5. R2. F100.", "G80"], "3 block-skip"),
+        (vec![drill, "X10. /M8", "X30.", "G80"], "4 block-skip"),
+        (vec![drill, "(A) /X10.", "G80"], "4 block-skip"),
+        // With nothing behind it the slash skips nothing, and must not move to the start.
+        (vec![drill, "X10. /", "X30.", "G80"], "4 block-skip"),
+        (vec![drill, "X10. /2", "X30.", "G80"], "4 block-skip"),
+        (
+            vec!["G81 X5. Y5. Z-5. R2. F100. /(TEXT)", "G80"],
+            "3 block-skip",
+        ),
+    ] {
+        let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3"];
+        program.extend(&body);
+        for dialect in [FANUC, HAAS] {
+            let answer = expand(dialect, &program, None);
+            answer.refused(&[wanted]);
+            assert!(
+                answer.why().contains("is not at the start of the block"),
+                "{}",
+                answer.why()
+            );
+        }
+    }
+    let on = "MCALL CYCLE81(10,0,2,-5)";
+    for body in [
+        vec![on, "X10 Y10", "X10 /Y20", "MCALL"],
+        vec![on, "X10 Y10", "N10 /Y20", "MCALL"],
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        expand(SINUMERIK, &program, None).refused(&["6 block-skip"]);
+    }
+}
+
+/// What stands behind the slash holds with the switch off only, like a line of its own: a cycle
+/// that needs it is refused, also behind an `=`, until it is written again.
+#[test]
+fn what_stands_behind_a_slash_above_a_cycle_is_open_until_it_is_written_again() {
+    let here = "G81 Z-5. R2. F100.";
+    let no_feed = "G81 X5. Y5. Z-5. R2.";
+    let drill = "G81 X5. Y5. Z-5. R2. F100.";
+    for (line, cycle, again) in [
+        ("G0 X3. /Y3.", here, "Y1."),
+        ("X3. /F50.", no_feed, "F100."),
+        ("#1=5 /F150.", no_feed, "F100."),
+        ("X=5. /Z20.", drill, "Z10."),
+        ("#101=1 /G91", drill, "G90"),
+        ("IF[#1/2GT3]THEN #2=1 /Z20.", drill, "Z10."),
+    ] {
+        let program = [HEAD, "G0 X0. Y0. Z10. S1000 M3 F100.", line, cycle, "G80"];
+        for dialect in [FANUC, HAAS] {
+            expand(dialect, &program, None).refused(&["4 start-unknown"]);
+            let mut written = program.to_vec();
+            written.insert(3, again);
+            let answer = expand(dialect, &written, None);
+            assert_eq!(answer.findings(), [""; 0], "{} {}", dialect, line);
+        }
+    }
+    for line in ["S1=500 /F300", "R1=5 /F300", "R1=R2/2 /F300"] {
+        let cycle = "CYCLE82(10,0,2,-15,,0)";
+        let program = below_a_sinumerik_head(&["F200", line, cycle, "X45"]);
+        let at = format!("{} start-unknown", program.len() - 1);
+        expand(SINUMERIK, &program, None).refused(&[&at]);
+        let program = below_a_sinumerik_head(&[line, "F200", cycle, "X45"]);
+        let answer = expand(SINUMERIK, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", line);
+    }
+    // What stands before the slash always runs.
+    let program = [HEAD, "G0 X3. Z20. F90. /Y3.", "Y1.", "G81 Z-5. R2.", "G80"];
+    let answer = expand(FANUC, &program, None);
+    assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+    // The cycle above ends on both ways, or on one only.
+    let above = |line| [HEAD, "G0 X0. Y0. Z10. S1000 M3", drill, line, drill, "G80"];
+    let answer = expand(FANUC, &above("G80 /M88"), None);
+    assert_eq!(answer.findings(), [""; 0]);
+    expand(FANUC, &above("M88 /G80"), None).refused(&["4 block-skip", "5 start-unknown"]);
+}
+
+#[test]
+fn a_slash_that_changes_no_written_move_is_no_reason_to_refuse() {
+    let drill = "G81 X5. Y5. Z-5. R2. F100.";
+    for line in [
+        "G0 X3. /M8",
+        "G0 X3. /",
+        "G0 X3. /Y3.",
+        "T1 /M6",
+        "M8 /M88",
+        "G0 Z20. F90. /M88",
+        "G0 X[#1/2.] Y1.",
+        "G0 X3. (A / B)",
+        // Divisions.
+        "#1=#2/3.",
+        "#1=#2/#3",
+        "GOTO#1/2",
+        "IF[[#1/2]EQ1]GOTO5",
+        "IF[#1EQ#2]THEN #3=#4/2",
+        // Names.
+        "O<A/B>",
+        "%A/B",
+        "M98 <A/B>",
+        "M98 <//CNC_MEM/USER/A>",
+        "M98 P<//CNC_MEM/USER/A>",
+        "G65 <A/B> A1.",
+    ] {
+        let program = [
+            HEAD,
+            "G0 X0. Y0. Z10. S1000 M3",
+            line,
+            "N5 G90 G0 X1. Y1. Z10.",
+            drill,
+            "G80",
+        ];
+        for dialect in [FANUC, HAAS, BROTHER] {
+            let answer = expand(dialect, &program, None);
+            assert_eq!(answer.findings(), [""; 0], "{} {}", dialect, line);
+        }
+    }
+    // Nothing is written on the line that ends the cycle, and what is written back behind a
+    // cycle needs no place in a block that has it.
+    for line in ["G80 /M9", "G80 G0 X9. F100. /M9", "G1 X9. F100. /"] {
+        let program = [HEAD, "G0 X0. Y0. Z10. S1000 M3", drill, line, drill, "G80"];
+        let answer = expand(FANUC, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", line);
+    }
+}
+
+#[test]
+fn a_division_in_a_sinumerik_condition_is_no_block_skip() {
+    for line in [
+        "IF R1/2>3 GOTOF ENDE",
+        "IF (R1/2)==3 GOTOF ENDE",
+        "IF NOT (R1/2) GOTOF ENDE",
+        "IF NOT R1 / 2 GOTOF ENDE",
+        "IF R1/R2==R3 GOTOF ENDE",
+        "CASE R1/2 OF 1 GOTOF ENDE",
+        "GOTOF \"L\"<<R1/2",
+        "WHEN $AA_IM[X]>5/2 DO M8",
+        "R1=R2/SIN(30)",
+        "%_N_A/B_MPF",
+        "STOPRE /M8",
+    ] {
+        let program = below_a_sinumerik_head(&[
+            line,
+            "ENDE:",
+            "G90 G0 X1 Y1 Z10 F200",
+            "CYCLE81(10,0,2,-5)",
+            "G0 X7",
+        ]);
+        let answer = expand(SINUMERIK, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", line);
+    }
+    for (head, end) in [
+        ("WHILE R1/2>3", "ENDWHILE"),
+        ("WHILE R1<R2/2", "ENDWHILE"),
+        ("REPEAT", "UNTIL R1/2>3"),
+    ] {
+        let program =
+            below_a_sinumerik_head(&[head, "G0 X1 Y1 Z10 F200", "CYCLE81(10,0,2,-5)", end]);
+        let answer = expand(SINUMERIK, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", head);
+    }
+}
+
+/// On the Heidenhain controls the mark belongs to the whole block: a `/` behind other words is
+/// a division or text.
+#[test]
+fn a_heidenhain_block_has_no_skip_in_its_middle() {
+    for line in [
+        "* - OP 10 / 20",
+        "* - D12 / FINISH",
+        "FN 9: IF +Q1 EQU +Q2/2 GOTO LBL 9",
+    ] {
+        let program = [
+            "BEGIN PGM T MM",
+            "TOOL CALL 5 Z S2000 F300",
+            "L Z+100 R0 FMAX M3",
+            line,
+            "L X+0 Y+0 Z+50 R0 FMAX",
+            "CYCL DEF 200 DRILLING ~",
+            "  Q200=2 ~",
+            "  Q201=-20 ~",
+            "  Q206=150 ~",
+            "  Q202=50 ~",
+            "  Q210=0 ~",
+            "  Q203=+0 ~",
+            "  Q204=50 ~",
+            "  Q211=0",
+            "L X+10 Y+10 R0 FMAX M99",
+            "M30",
+            "LBL 9",
+            "END PGM T MM",
+        ];
+        let answer = expand("heidenhain-klartext", &program, None);
+        // (The definition stays: a warning.)
+        assert_eq!(answer.findings(), ["6 definition-kept"], "{}", line);
+        assert!(answer.text().contains("L Z-20"), "{}", answer.text());
+    }
+}
+
+#[test]
+fn a_retraction_plane_below_the_safety_distance_is_refused_where_the_way_out_is_not_described() {
+    // Reference plane 0, safety distance 2, retraction plane 1.
+    for cycle in [
+        "CYCLE85(1,0,2,-15,,0.5,100,100)",
+        "CYCLE86(1,0,2,-15,,0.5,3,0,0,0,0)",
+        "CYCLE86(1,0,2,-15,,0.5,3,1,0,0,0)",
+        "CYCLE89(1,0,2,-15,,0.5)",
+    ] {
+        let program = below_a_sinumerik_head(&[cycle, "G0 X20"]);
+        let answer = expand(SINUMERIK, &program, None);
+        answer.refused(&["4 variant-unknown"]);
+        assert!(
+            answer
+                .why()
+                .contains("the retraction plane is below the safety distance"),
+            "{}",
+            answer.why()
+        );
+        // At the safety distance and above it nothing is open.
+        for level in ["2", "10"] {
+            let cycle = cycle.replacen("(1,", &format!("({},", level), 1);
+            let program = below_a_sinumerik_head(&[&cycle, "G0 X20"]);
+            let answer = expand(SINUMERIK, &program, None);
+            assert_eq!(answer.findings(), [""; 0], "{}", cycle);
+        }
+    }
+    // The other cycles leave the hole in one move to the retraction plane.
+    for cycle in ["CYCLE81(1,0,2,-15)", "CYCLE82(1,0,2,-15,,0.5)"] {
+        let program = below_a_sinumerik_head(&[cycle, "G0 X20"]);
+        let answer = expand(SINUMERIK, &program, None);
+        assert!(answer.text().contains("G0 Z1\n"), "{}", answer.text());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Extents, a pattern or a pocket without a plane code (5c-49)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn extents_lists_a_pattern_and_a_pocket_without_a_plane_code() {
+    let start = "G90 G0 X0. Y0. Z10.";
+    for body in [
+        vec![start, "G70 I50. J0. L6"],
+        vec![start, "G98 G81 Z-10. R2. F100. L0", "G70 I50. J0. L6"],
+        vec![start, "G12 I20. F100."],
+    ] {
+        let wanted = format!("{} cycle", body.len());
+        let listed = |program: &[&str]| run("extents", HAAS, &[], program, None).findings();
+        assert!(listed(&body).contains(&wanted), "{:?}", body);
+        // As with `G17`.
+        let mut plane = body.clone();
+        plane[0] = "G17 G90 G0 X0. Y0. Z10.";
+        assert!(listed(&plane).contains(&wanted), "{:?}", plane);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A code gEdit does not know under a cycle (5c-51)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_hole_behind_an_unknown_g_code_is_refused_until_the_cycle_is_written_again() {
+    let drill = "G81 X5. Y5. Z-5. R2. F100.";
+    for dialect in [FANUC, HAAS] {
+        for (body, refused) in [
+            (vec!["G181", "X30.", "G80"], Some(5)),
+            (vec!["G181", "M8", "X30.", "X40.", "G80"], Some(6)),
+            (vec!["/G181", "X30.", "G80"], Some(5)),
+            // A cycle, a cancel code or a motion code that gEdit knows follows.
+            (vec!["G181", "G85 X30. Z-5. R2.", "X40.", "G80"], None),
+            (vec!["G181", "G80", "X30."], None),
+            (vec!["G181", "G0 X30.", "G80"], None),
+            (vec!["G181", "G80", drill, "G80"], None),
+            // No cycle is on, or the code is known, or it is an `M` code.
+            (vec!["G80", "G181", drill, "G80"], None),
+            (vec!["G4 P100", "X30.", "G80"], None),
+            (vec!["G61", "X30.", "G80"], None),
+            (vec!["M181", "X30.", "G80"], None),
+        ] {
+            let mut program = vec![HEAD, "G0 X0. Y0. Z10. S1000 M3", drill];
+            program.extend(&body);
+            let answer = expand(dialect, &program, None);
+            match refused {
+                Some(line) => {
+                    answer.refused(&[&format!("{} call-form", line)]);
+                    let why = "G181 on line 4 is not in the code database";
+                    assert!(answer.why().contains(why), "{}", answer.why());
+                }
+                None => assert_eq!(answer.findings(), [""; 0], "{:?}", body),
+            }
+        }
+    }
+}
+
+#[test]
+fn a_level_or_a_mode_that_two_skipped_lines_in_a_row_write_is_not_known() {
+    // The second line writes the same as the first: with both skipped neither holds.
+    for (line, holds) in [
+        ("/G0 Z20.", "G0 X4. Z15."),
+        ("/G80 G0 Z20.", "G0 X4. Z15."),
+        ("/G91", "G90 X4."),
+        ("/G99", "G98 X4."),
+    ] {
+        let mut program = vec![
+            HEAD,
+            "G0 X0. Y0. Z10. S1000 M3",
+            line,
+            line,
+            "X4.",
+            "G85 X17. Y26. Z-8. R3. F150.",
+            "G80",
+        ];
+        let refused = expand(FANUC, &program, None);
+        assert!(
+            refused.findings().contains(&"6 start-unknown".to_string()),
+            "{line}: {}",
+            refused.payload.dump()
+        );
+        // Until a line that always runs writes it.
+        program[4] = holds;
+        let answer = expand(FANUC, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+    }
+}
