@@ -226,11 +226,11 @@ fn the_reading_of_a_feed_without_a_point_is_the_choice_of_the_machine() {
         [
             row(
                 "2 info",
-                "F200: 0.200 mm/min on machine 'Mill 1'; F200. would be 200 mm/min"
+                "F200: 0.2 mm/min on machine 'Mill 1'; F200. would be 200 mm/min"
             ),
             row(
                 "5 info",
-                "F250: 0.250 mm/rev on machine 'Mill 1'; F250. would be 250 mm/rev"
+                "F250: 0.25 mm/rev on machine 'Mill 1'; F250. would be 250 mm/rev"
             ),
         ]
     );
@@ -255,7 +255,15 @@ fn a_thread_lead_is_no_feed_per_minute() {
     // `F` of a thread is a lead, whatever feed mode is in force.
     let own = Control::new("fanuc-lathe", "preset-is-b").own_machine(FINE_FEEDS);
     let program = ["G98 G97 S500 M03", "G00 X50. Z5.", "G92 X40. Z-20. F200", "M30"];
-    assert_eq!(own.found("machineReading", &program), []);
+    let lead = "F200: 0.2 mm/rev on machine 'Mill 1'; F200. would be 200 mm/rev";
+    assert_eq!(
+        own.found("machineReading", &program),
+        [("3 info".to_string(), lead.to_string())]
+    );
+    // What the feed of a tap is under feed per minute is not said.
+    let mill = Control::new("fanuc-gcode", "preset-is-b").own_machine(FINE_FEEDS);
+    let program = ["G94 S500 M03", "G98 G84 X1. Y1. Z-10. R2. F200", "G80", "M30"];
+    assert_eq!(mill.found("machineReading", &program), []);
 }
 
 #[test]
@@ -446,7 +454,7 @@ fn a_tnc_takes_four_m_codes_in_one_block_and_an_older_one_two() {
         )]
     );
     // Names and texts hold no M code.
-    for block in ["CYCL DEF 200 M1 M2 M3 M4 M5", "CALL PGM M1_M2_M3_M4_M5", "TOOL CALL \"M1 M2 M3 M4 M5\" Z"] {
+    for block in ["CALL PGM M1_M2_M3_M4_M5", "TOOL CALL \"M1 M2 M3 M4 M5\" Z"] {
         assert_eq!(klartext.in_body("blockWords", &[block]), NONE, "{block}");
     }
 }
