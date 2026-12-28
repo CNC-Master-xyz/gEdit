@@ -239,6 +239,8 @@ describe('the helpers of the markup', () => {
     const grammar = sections.flatMap((s) => s.fields).find((f) => f.path === 'grammar')!;
     expect(choiceFrom(grammar, 'iso')).toBe('iso');
     expect(choiceValue({ ...grammar, own: 'iso' })).toBe('iso');
+    // A `null` that takes the inherited value away is "not set", not the word "null" (5f-01).
+    expect(choiceValue({ ...grammar, own: null })).toBe('');
   });
 
   it('reads a table cell: a number as a number, an empty end as null, anything else as the text', () => {

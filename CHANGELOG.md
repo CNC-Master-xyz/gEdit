@@ -50,6 +50,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
+- **Profile files and their schema:** an editor that checks a profile against `schemas/profile.schema.json` no longer underlines a `null` that takes an inherited setting away in a profile with `extends`, and it underlines a `null` in a profile without it. The profile form saves such a file too; before, it listed the `null` as a problem.
 - **Import Configuration, one name stored two ways:** a zip with two names that a Mac keeps as one file (an accented letter stored in two ways, or `ß` and `ss`) is refused now. Before, one file could replace the other without a word.
 - **Copy to My Scripts:** a key you gave the original script now runs your copy. Before, the key did nothing after the copy.
 - **Import Configuration, more than 50 refused entries:** the last row of the list now says *and more*. Before, it looked like a refusal of the whole file.
