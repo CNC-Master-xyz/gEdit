@@ -671,7 +671,10 @@ struct Signs {
     /// A name runs a program (`syntax.calls`, Sinumerik).
     names: bool,
     klartext: bool,
-    iso: bool,
+    /// A `%` in front of a name can run a program: Heidenhain DIN/ISO, and Fagor as the ways read it.
+    percent: bool,
+    /// `L5` runs a part of this program (Heidenhain DIN/ISO).
+    labels: bool,
     /// The branches, loops and jumps the ways do not read.
     branch: Regex,
 }
@@ -684,6 +687,7 @@ impl Signs {
         let klartext = words.filter_map(Json::as_str).any(|word| word == "SEL PGM");
         // Fagor leaves the positions unread too, and its `L NAME` runs another file.
         let fagor = syntax.get("statements").as_str().is_some();
+        let percent = crate::run::positions_unread(&cp.profile);
         let branch = if names {
             // Back to the start of the program, and a text that is run as a block (840D sl NC
             // programming, SW 4.94, p. 1241-1275).
@@ -705,7 +709,8 @@ impl Signs {
         Signs {
             names,
             klartext,
-            iso: crate::run::positions_unread(&cp.profile) && !fagor,
+            percent,
+            labels: percent && !fagor,
             branch: Regex::new(branch, flags).expect("the words of a branch"),
         }
     }
@@ -747,12 +752,19 @@ impl Signs {
                 }
             };
         }
-        if self.iso {
-            let text: String = masked.iter().collect();
-            return if first.kind == Kind::Word && address(first) == "L" {
+        if self.percent {
+            if self.labels && first.kind == Kind::Word && address(first) == "L" {
+                return Some(Runs::Here);
+            }
+            let front = |c: &char| c.is_ascii_digit() || c.is_whitespace() || "N/".contains(*c);
+            let text: String = masked.iter().skip_while(|c| front(c)).collect();
+            // `%:PGM:` selects, `%<>%` runs it. Elsewhere the sign is a part of a text
+            // (`#MSG ["LOAD 100%"]`).
+            let here = text.contains('%') && !text.starts_with('%') && address(first) != "L";
+            return if here {
                 Some(Runs::Here)
             } else {
-                text.contains("%:PGM:").then_some(Runs::Selects)
+                text.starts_with("%:PGM:").then_some(Runs::Selects)
             };
         }
         if !self.names {

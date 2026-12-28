@@ -571,6 +571,28 @@ fn a_word_of_the_control_is_no_call() {
     }
 }
 
+/// A `%` in a text runs no program.
+#[test]
+fn a_percent_sign_in_a_text_is_no_call() {
+    for (text, found) in [
+        (r##"#MSG ["LOAD 100%"]"##, vec!["7 spindleOff"]),
+        (r##"#WRITE ["X %D",P1]"##, vec!["7 spindleOff"]),
+        ("L BOHRUNG", vec![]),
+    ] {
+        let program = [
+            "%TEIL",
+            "T1 M6",
+            "S1000 M3",
+            "G1 X1 F100",
+            "M5",
+            text,
+            "G1 X20 F100",
+            "M30",
+        ];
+        assert_eq!(spindle("fagor-8065", &program), found, "{text}");
+    }
+}
+
 /// A check that reports once names the first block a run comes to.
 #[test]
 fn a_check_that_reports_once_looks_at_the_later_blocks() {
