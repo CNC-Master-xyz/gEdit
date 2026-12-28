@@ -456,7 +456,7 @@ pub fn way_text(item: &Refusal) -> Option<String> {
             let (from, advice) = match point {
                 "" => (
                     "the lines above leave it",
-                    "The first move of the selection has to write X and Y",
+                    "Write X and Y in a move of its own in front of the plunge, and start the selection at that move",
                 ),
                 line => (&*format!("{line} leaves it"), "Start the selection at that line"),
             };
@@ -476,7 +476,7 @@ pub fn way_text(item: &Refusal) -> Option<String> {
                 ));
             }
             Some(format!(
-                "{line} sets the zero point, and behind it no block that always runs writes {axes}. The value above it can count from another zero point, so gEdit cannot tell where the tool stands here. Write {axes} as a position in a move behind the new zero point and in front of this block, or in this block when it is a straight move"
+                "{line} sets the zero point, and behind it no block that always runs writes {axes}. The value above it can count from another zero point, so gEdit cannot tell where the tool stands here. Write {axes} as a position in a move behind the new zero point and in front of this block, or in this block when it is a straight move that already writes X or Y"
             ))
         }
         "position-unknown" if detail.starts_with(ZERO_AGAIN) => {

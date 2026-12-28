@@ -3322,7 +3322,7 @@ fn a_plunge_names_the_line_to_start_at_only_where_one_can_start_there() {
         "where line 1 (G17 G90 G54 G0 X5. Y5. Z50.)",
     );
     leaves(MILL, "rotate", &lines, Some((2, 4)), expected);
-    let write = "The first move of the selection has to write X and Y";
+    let write = "Write X and Y in a move of its own in front of the plunge";
     for (lines, from) in [
         (
             vec![

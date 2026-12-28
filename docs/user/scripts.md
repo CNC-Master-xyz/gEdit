@@ -1938,7 +1938,8 @@ A feed move down in front of the first X and Y of the selection, or a drilling c
 where the lines above leave the tool. In `G0 X30. Y10. Z50.` / `G1 Z-5. F100.` / `X50.`, selected from the
 second line, the tool would plunge beside the turned contour. Rotate and mirror refuse that
 (`selection-start`). When the point comes from a rapid move of the same tool, the row names that line: start
-the selection there. Otherwise the first move of the selection has to write X and Y. A feed move up is
+the selection there. Otherwise write X and Y in a move of its own in front of the plunge (`G0 X30. Y10.`), and start the selection
+at that move. Written into the plunge itself, they would make it a ramp from the unturned point. A feed move up is
 allowed, and so is a plunge at a point the run leaves where it is (on the mirror line, in the centre of the
 rotation). A rapid move along Z (`G43 H2 Z50.`, `L Z+100 R0 FMAX`, `G91 G28 Z0.`) is no plunge when the
 first move in X or Y is at rapid too, so you can select one tool from its change to the next. When that move
