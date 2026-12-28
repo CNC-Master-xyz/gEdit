@@ -109,8 +109,8 @@ reads one zip file.
 
 It never writes the recent-file list and session, the window position, backup and recovery
 folders, or any `.bak` file. A file that import would refuse (larger than 1 MB, a name outside
-the rules, a link, text that is not UTF-8 text, or a second name that is the same as another once
-capitals are ignored) is left out and listed in the answer, so exporting a configuration and then
+the rules, a link, text that is not UTF-8 text, or a second name that a Mac would keep as the same
+file as another) is left out and listed in the answer, so exporting a configuration and then
 opening that zip in the import shows every file as *same as yours*. The zip cannot be saved inside
 the configuration folder, and it is at most 16 MB. The first entry, `gedit-config.json`, says
 which version made the file, when, and on what system.
@@ -190,7 +190,8 @@ if there are more, the last row says *and more*), when it cannot be trusted:
   together; or unpacks to far more than its size (a zip bomb);
 - an entry's name would leave the configuration folder (a leading `/`, `..`, a backslash, a
   colon or a drive name, a control character, a name Windows cannot hold), or two names are
-  the same once capitals are ignored;
+  the same once capitals are ignored and once an accented letter counts as the same however it
+  is stored (`ß` counts as `ss`), because a Mac keeps one file for both;
 - an entry is a link or another kind of special file, or uses a compression gEdit does not
   read.
 

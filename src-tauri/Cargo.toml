@@ -32,6 +32,9 @@ tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-window-state = "2"
 toml = "0.9"
+# Unicode normalisation of the names in a configuration zip: a Mac keeps one file for two names that
+# differ only in that form. Already in the lock file, through `url`. Licence: Unicode-3.0.
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 # The configuration zip (P4g, P4.36; docs/planning/phase-4-implementation.md §6.9): exact
 # version, no default features. The default set pulls in AES, bzip2, deflate64, LZMA, PPMd,
 # xz, zstd and the `time` crate; a configuration zip is written by gEdit with plain deflate,

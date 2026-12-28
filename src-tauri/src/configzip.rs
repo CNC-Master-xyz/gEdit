@@ -36,6 +36,7 @@ use std::collections::HashSet;
 use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 
+use icu_normalizer::DecomposingNormalizerBorrowed;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use tauri::AppHandle;
@@ -896,11 +897,22 @@ fn join_segments(base: &Path, segments: &[&str]) -> PathBuf {
     path
 }
 
-/// What two entry names are the same under: the name without a closing `/`, case folded (a file
-/// system that folds case keeps one of two such files). The inventory refuses an archive holding
-/// two such names; the export uses the same key to leave the second out.
+/// What two entry names are the same under: the name without a closing `/`, with upper and lower
+/// case folded and in one Unicode form. A Mac keeps one file for two such names (`é` written as
+/// one character or as `e` with an accent mark, `ß` and `ss`, the long `ſ` and `s`), as does any
+/// file system that folds case. The inventory refuses an archive holding two such names; the
+/// export uses the same key to leave the second out.
 fn duplicate_key(name: &str) -> String {
-    name.trim_end_matches('/').to_lowercase()
+    let nfd = DecomposingNormalizerBorrowed::new_nfd();
+    // Folded letter by letter, by way of the capitals, which joins `ſ` to `s` and `ß` to `ss`.
+    let folded: String = nfd
+        .normalize(name.trim_end_matches('/'))
+        .chars()
+        .flat_map(char::to_lowercase)
+        .flat_map(char::to_uppercase)
+        .flat_map(char::to_lowercase)
+        .collect();
+    nfd.normalize(&folded).into_owned()
 }
 
 /// The bytes a JSON object is written as (the shape `config::save_json_object` writes).
@@ -3657,6 +3669,28 @@ mod tests {
             refused(&bytes),
             vec![(String::new(), RefusalReason::TotalTooBig)]
         );
+    }
+
+    #[test]
+    fn two_names_one_computer_keeps_as_one_file_are_refused() {
+        // 5f-08: the composed and the decomposed `é`, the long `ſ` and `s`, `ß` and `ss`.
+        for (first, second) in [
+            ("scripts/caf\u{e9}.py", "scripts/cafe\u{301}.py"),
+            ("scripts/Caf\u{c9}.py", "scripts/cafe\u{301}.py"),
+            ("scripts/\u{17f}pan.py", "scripts/span.py"),
+            ("scripts/ma\u{df}.py", "scripts/MASS.py"),
+            ("scripts/ma\u{1e9e}.py", "scripts/mass.py"),
+        ] {
+            let bytes = config_zip(&[(first, b"a"), (second, b"b")]);
+            assert_eq!(
+                refused(&bytes),
+                vec![(second.to_string(), RefusalReason::Duplicate)],
+                "{first} and {second}"
+            );
+        }
+        // Different letters stay two files.
+        let bytes = config_zip(&[("scripts/cafe.py", b"a"), ("scripts/caf\u{e9}.py", b"b")]);
+        assert!(inventory(&bytes).is_ok());
     }
 
     #[test]
