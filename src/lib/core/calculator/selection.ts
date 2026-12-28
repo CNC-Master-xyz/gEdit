@@ -234,7 +234,7 @@ export function isMainSpindleWord(token: NcToken, view: InspectView): boolean {
 export function speedWordUnit(token: NcToken, after: ModalState, view: InspectView): ValueUnit | null {
   if ((view.profile.addresses?.speedLimitWords ?? []).some((word) => upper(word) === upper(token.address))) return 'rpm';
   // A dwell in revolutions, or a position of the spindle: a number of another kind.
-  if (!isMainSpindleWord(token, view) || after.block.fNotFeed || after.spindleAngle) return null;
+  if (!isMainSpindleWord(token, view) || after.block.fNotFeed || after.spindleAngle || after.dataEntry !== undefined) return null;
   if (after.block.speedLimit) return 'rpm';
   const unit = speedUnitOf(after, view);
   if (unit === 'surface') return unitsAfter(after, view.machine) === 'inch' ? 'ft/min' : 'm/min';
