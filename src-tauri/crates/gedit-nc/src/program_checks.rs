@@ -5109,13 +5109,16 @@ impl<'l> Document<'l> {
     /// the file.
     fn code_follows(&self, index: i64) -> bool {
         let rest = self.lines.iter().skip(index as usize + 1);
-        rest.map(|text| py_strip(text))
-            .find(|text| !text.is_empty() && !text.starts_with(';'))
-            .is_some_and(|text| {
-                let numbered = text.strip_prefix(['N', 'n']).unwrap_or(text);
-                let block = numbered.trim_start_matches(|c: char| c.is_ascii_digit());
-                !block.trim_start().starts_with('%')
-            })
+        // A comment, a structure line (`* - …`), a bare number and a control character at the end of
+        // the file are no code.
+        rest.map(|text| {
+            let text = py_strip(text);
+            let numbered = text.strip_prefix(['N', 'n']).unwrap_or(text);
+            let block = numbered.trim_start_matches(|c: char| c.is_ascii_digit());
+            block.trim_start_matches(|c: char| c.is_whitespace() || c.is_control())
+        })
+        .find(|block| !block.is_empty() && !block.starts_with([';', '*']))
+        .is_some_and(|block| !block.starts_with('%'))
     }
 
     fn current(&mut self) -> &mut Program {

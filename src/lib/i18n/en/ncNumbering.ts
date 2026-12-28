@@ -53,7 +53,7 @@ export default {
       /** 5d-48: a reference into the whole file (Fagor `#ABORT`) whose number stands twice, before the run or after it. */
       numberTwice: 'Not renumbered: the block number that line {line} names ({text}) stands more than once in this file, so gEdit cannot tell which block it means. Nothing was changed.',
       numberTwiceAfter:
-        'Not renumbered: after this run, the block number that line {line} names ({text}) would stand more than once in this file. Renumber the whole file, not a part of it. Nothing was changed.',
+        'Not renumbered: after this run, the block number that line {line} names ({text}) would name another block than now, or stand more than once in this file. Renumber the whole file, not a part of it. Nothing was changed.',
       /** D7.7: a program the run cannot be sure of (`numbering.refuse`); it names the line. */
       reference: 'Not renumbered: line {line} depends on a block number in a way gEdit does not follow ({text}). Nothing was changed.',
       numberInBlock: 'Not renumbered: in line {line}, {text} does not stand at the start of the block, and gEdit cannot tell what it is. Nothing was changed.',

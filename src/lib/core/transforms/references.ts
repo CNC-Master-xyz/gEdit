@@ -637,7 +637,9 @@ export function fileReferenceBroken(
     const now = fileTargetOf(after, row, key);
     // The same part is not enough: the number may stand twice in it now, or on another block with a colon.
     const [was, is] = [siteOf(scan, before, word.key), siteOf(after, now, key)];
-    if (now === before && (was?.count !== 1 || (is?.count === 1 && is.row === was.row))) continue;
+    // One that names no block yet may not find one by chance either.
+    const same = was === undefined ? is === undefined : was.count !== 1 || (is?.count === 1 && is.row === was.row);
+    if (now === before && same) continue;
     return { reason: 'numberTwiceAfter', line: scan.firstLine + row, text: scan.scanned[row].trim() };
   }
   return null;

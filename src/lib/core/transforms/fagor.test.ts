@@ -261,6 +261,10 @@ describe('Renumber follows #ABORT into the whole file (5d-48)', () => {
     const twice = run(renumber, part.slice(3), { start: 1 }, { firstLine: 4, document: part });
     expect(twice.lines).toEqual(['M30']);
     expect(twice.summary).toEqual({ key: 'ncNumbering.renumber.refused.numberTwiceAfter', params: { line: 3, text: 'N2 #ABORT N1' } });
+    // A number that stands nowhere may not come to stand in its own part.
+    const none = ['%MAIN', 'N1 #ABORT N500', 'N2 G1 X1', 'M30'];
+    expect(run(renumber, none.slice(2), { start: 500 }, { firstLine: 3, document: none }).lines).toEqual(none.slice(2));
+    expect(run(renumber, none.slice(2), { start: 600 }, { firstLine: 3, document: none }).lines).toEqual(['N600 G1 X1', 'N610 M30']);
     // A colon beside the plain number would take the #ABORT to another block.
     const taken = ['%MAIN', 'N10 M3 S100', '#ABORT N10', 'N30: G1 X1', 'M30'];
     const other = run(renumber, taken.slice(3), { start: 10 }, { firstLine: 4, document: taken });

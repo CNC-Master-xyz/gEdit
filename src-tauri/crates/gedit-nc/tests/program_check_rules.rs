@@ -1166,6 +1166,11 @@ fn the_first_of_two_programs_without_its_last_block_gets_a_warning() {
             assert!(found[0].1.contains(&missing), "{found:?}");
         }
         assert_eq!(warned(&[&first[..], &[last]].concat()), []);
+        // No code behind the last block: a comment, a structure line, the end mark of a file.
+        for behind in ["N80 ; end", "* - end", "N80 * - end", "\u{1a}", "\u{3}"] {
+            let program = [&first[..], &[last, behind]].concat();
+            assert_eq!(warned(&program), [], "{behind:?}");
+        }
     }
 }
 
