@@ -2,9 +2,13 @@
 // address, and what a missing end code does. The transforms that act on the answer have their
 // golden cases (`tests/fixtures/transforms/**/data-entry*`).
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { compileProfile } from '$lib/core/profiles/compile';
+import type { CompiledProfile } from '$lib/core/profiles/types';
 import { cpOf } from '../../../../tests/unit/helpers/profiles';
-import { DATA_ENTRY_LOOKBACK, dataEntryAfter, dataEntryOf, dataEntryStep, dataEntryStepOf } from './dataEntry';
+import { DATA_ENTRY_LOOKBACK, dataEntryAfter, dataEntryOf, dataEntryStep, dataEntryStepOf, type DataEntryRule } from './dataEntry';
 import { tokenizeLine } from './tokenizer';
 
 const FANUC = cpOf('fanuc-gcode');
@@ -26,6 +30,41 @@ function insideOf(lines: readonly string[], cp = FANUC): number[] {
   });
   return found;
 }
+
+/** One case of the list both twins of the rule are held to (the crate reads it in `data_entry.rs`). */
+interface SharedCase {
+  name: string;
+  profiles: string[];
+  /** Replaces the profile's `program.start`. */
+  programStart?: string[];
+  lines: ['out' | 'data' | 'end', string][];
+}
+
+function patched(id: string, start: string[] | undefined): CompiledProfile {
+  const cp = cpOf(id);
+  if (start === undefined) return cp;
+  return compileProfile({ ...cp.profile, program: { ...cp.profile.program, start } });
+}
+
+describe('the cases both twins share', () => {
+  const shared = JSON.parse(readFileSync(resolve(process.cwd(), 'tests/fixtures/data-entry/cases.json'), 'utf8')) as { cases: SharedCase[] };
+
+  it.each(shared.cases.flatMap((c) => c.profiles.map((id) => ({ ...c, id }))))('$name ($id)', ({ id, programStart, lines }) => {
+    const text = lines.map((row) => row[1]);
+    const cp = patched(id, programStart);
+    const rule = dataEntryOf(cp);
+    expect(rule).not.toBeNull();
+    let on = false;
+    const places = text.map((line) => {
+      const step = dataEntryStep(on, line, tokenizeLine(line, cp).tokens, cp, rule as DataEntryRule);
+      on = step.after;
+      return !step.inside ? 'out' : step.after ? 'data' : 'end';
+    });
+    expect(places).toEqual(lines.map((row) => row[0]));
+    // The text-only form and the look upwards agree with the walk.
+    insideOf(text, cp);
+  });
+});
 
 describe('data entry blocks', () => {
   it('begin behind the G10 and include the G11', () => {

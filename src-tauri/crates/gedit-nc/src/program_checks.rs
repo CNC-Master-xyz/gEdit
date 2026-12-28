@@ -1497,7 +1497,7 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
     let mut block: Option<Block<'a>> = None;
     let mut open_block = false;
     let mut doc = Document::new(run);
-    let mut data_entry = DataEntry::of(&cp.profile);
+    let mut data_entry = DataEntry::of(cp);
     // D7.7: the line of the `#COMMENT BEGIN` that is open.
     let mut comment_open: Option<i64> = None;
     for (number, text) in (start..).zip(above.iter().chain(lines.iter())) {

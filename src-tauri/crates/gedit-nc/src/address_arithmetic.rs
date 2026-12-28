@@ -1726,7 +1726,7 @@ impl<'a> Run<'a> {
             selection_first: 1,
             selection_state: None,
             fk: RefCell::new(None),
-            data_entry: DataEntry::of(&cp.profile),
+            data_entry: DataEntry::of(cp),
             in_force: InForce::default(),
             starts_again: None,
             unknown_above: Vec::new(),
@@ -1749,7 +1749,7 @@ impl<'a> Run<'a> {
             return;
         }
         let code = match &self.data_entry {
-            Some(entry) => entry.code.clone(),
+            Some(entry) => entry.code().to_string(),
             None => return,
         };
         let found: Vec<(i64, &'static str, String)> = block

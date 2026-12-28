@@ -3543,10 +3543,10 @@ impl<'a> FeedModeTracker<'a> {
         self.publish();
     }
 
-    /// Reads the data entries `profile` declares from here on: the words of their lines are
+    /// Reads the data entries the profile declares from here on: the words of their lines are
     /// data of the code that opened them, as the words of that code's own block are.
-    pub fn watch_data_entry(&mut self, profile: &Json) {
-        self.data_entry = DataEntry::of(profile);
+    pub fn watch_data_entry(&mut self, cp: &CompiledProfile) {
+        self.data_entry = DataEntry::of(cp);
     }
 
     fn clear_block_flags(&mut self) {
@@ -3662,7 +3662,7 @@ impl<'a> FeedModeTracker<'a> {
         if let Some(entry) = &mut self.data_entry {
             self.in_data_entry = entry.step(tokens).inside();
             if self.in_data_entry && self.block_data.is_none() {
-                self.block_data = Some(entry.code.clone());
+                self.block_data = Some(entry.code().to_string());
             }
         }
         for (place, _) in &self.written {

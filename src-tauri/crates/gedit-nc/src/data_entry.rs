@@ -11,10 +11,16 @@
 //! * the opening block (the code beside the word with one of its values, plain numbers only)
 //!   is an ordinary block;
 //! * every line behind it is inside, up to and including the one with the end code;
-//! * a program marker (`%`, `O1234`) ends a data entry whose end code is missing.
+//! * a program marker (`%`, `O1234`), or any line the profile starts a program with
+//!   (`program.start`), ends a data entry whose end code is missing.
+//!
+//! `tests/fixtures/data-entry/cases.json` holds both to one list of cases.
+
+use std::rc::Rc;
 
 use crate::json::Json;
-use crate::lex::{Kind, Token};
+use crate::lex::{CompiledProfile, Kind, Token};
+use crate::re::Regex;
 
 /// Where a line stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,15 +40,22 @@ impl Place {
     }
 }
 
-/// The data entry mode of a program read line by line.
-#[derive(Clone, Debug)]
-pub struct DataEntry {
-    /// The opening code as the profile writes it (`G10`), for a message.
-    pub code: String,
+/// What a profile declares, read once.
+#[derive(Debug)]
+struct Rule {
+    code: String,
     open: (String, String),
     end: (String, String),
     word: String,
     values: Vec<String>,
+    /// `program.start`: the lines a program starts with.
+    starts: Vec<Regex>,
+}
+
+/// The data entry mode of a program read line by line.
+#[derive(Clone, Debug)]
+pub struct DataEntry {
+    rule: Rc<Rule>,
     on: bool,
 }
 
@@ -75,10 +88,55 @@ fn plain_value(token: &Token) -> Option<String> {
     Some(without_zeros(whole))
 }
 
+impl Rule {
+    /// The line has a word `address` whose plain number `wanted` accepts.
+    fn has(&self, tokens: &[Token], address: &str, wanted: impl Fn(&str) -> bool) -> bool {
+        tokens.iter().any(|token| {
+            token.kind == Kind::Word
+                && token
+                    .address
+                    .as_deref()
+                    .is_some_and(|written| written.to_uppercase() == address)
+                && plain_value(token).is_some_and(|value| wanted(&value))
+        })
+    }
+
+    fn ends(&self, tokens: &[Token]) -> bool {
+        self.has(tokens, &self.end.0, |value| value == self.end.1)
+    }
+
+    /// The line opens a data entry and does not end it again. The word is looked for first: it
+    /// is rare (`L`), the address of the code (`G`) is on most lines.
+    fn opens(&self, tokens: &[Token]) -> bool {
+        let listed = |value: &str| self.values.iter().any(|known| known == value);
+        self.has(tokens, &self.word, listed)
+            && self.has(tokens, &self.open.0, |value| value == self.open.1)
+            && !self.ends(tokens)
+    }
+
+    /// A program marker (`%`, `O1000`), or any line the profile starts a program with, outside
+    /// a comment.
+    fn starts_program(&self, tokens: &[Token]) -> bool {
+        let first = tokens.iter().find(|t| t.kind != Kind::Whitespace);
+        if first.is_some_and(|t| t.kind == Kind::ProgramMarker) {
+            return true;
+        }
+        if self.starts.is_empty() {
+            return false;
+        }
+        let mut line: Vec<char> = Vec::new();
+        for token in tokens {
+            let comment = token.kind == Kind::Comment;
+            line.extend(token.text.chars().map(|c| if comment { ' ' } else { c }));
+        }
+        self.starts.iter().any(|regex| regex.search(&line).is_some())
+    }
+}
+
 impl DataEntry {
-    /// The declaration of `profile`, or `None` where the block number is never data.
-    pub fn of(profile: &Json) -> Option<DataEntry> {
-        let number = profile.get("syntax").get("blockNumber");
+    /// The declaration of the profile, or `None` where the block number is never data.
+    pub fn of(cp: &CompiledProfile) -> Option<DataEntry> {
+        let number = cp.profile.get("syntax").get("blockNumber");
         let entry = number.get("dataEntry");
         entry.as_obj()?;
         if number.get("mode").as_str() == Some("leading-integer") {
@@ -94,14 +152,23 @@ impl DataEntry {
                 _ => None,
             })
             .collect();
-        Some(DataEntry {
+        let rule = Rule {
             code: code.to_string(),
             open: code_parts(code)?,
             end: code_parts(entry.get("end").as_str()?)?,
             word: entry.get("word").as_str()?.to_uppercase(),
             values,
+            starts: cp.patterns.program_start.clone(),
+        };
+        Some(DataEntry {
+            rule: Rc::new(rule),
             on: false,
         })
+    }
+
+    /// The opening code as the profile writes it (`G10`), for a message.
+    pub fn code(&self) -> &str {
+        &self.rule.code
     }
 
     /// Whether the next line stands inside the data.
@@ -111,27 +178,12 @@ impl DataEntry {
 
     /// Takes the next line's tokens and says where the line stands.
     pub fn step(&mut self, tokens: &[Token]) -> Place {
-        let first = tokens.iter().find(|t| t.kind != Kind::Whitespace);
-        let inside = self.on && first.is_none_or(|t| t.kind != Kind::ProgramMarker);
-        let (mut opens, mut ends, mut word) = (false, false, false);
-        for token in tokens.iter().filter(|t| t.kind == Kind::Word) {
-            let address = match token.address.as_deref() {
-                Some(address) => address.to_uppercase(),
-                None => continue,
-            };
-            let mine = address == self.open.0 || address == self.end.0 || address == self.word;
-            let Some(value) = (if mine { plain_value(token) } else { None }) else {
-                continue;
-            };
-            opens |= address == self.open.0 && value == self.open.1;
-            ends |= address == self.end.0 && value == self.end.1;
-            word |= address == self.word && self.values.contains(&value);
-        }
-        if inside {
+        if self.on && !self.rule.starts_program(tokens) {
+            let ends = self.rule.ends(tokens);
             self.on = !ends;
             return if ends { Place::End } else { Place::Data };
         }
-        self.on = opens && word && !ends;
+        self.on = self.rule.opens(tokens);
         Place::Outside
     }
 
@@ -146,22 +198,70 @@ mod tests {
     use super::*;
     use crate::lex;
 
-    fn fanuc() -> lex::CompiledProfile {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../tests/fixtures/resolved/profiles/fanuc-gcode.json"
-        );
-        let text = std::fs::read_to_string(path).expect("the resolved profile");
-        lex::compile_profile(&Json::parse(&text).expect("JSON")).expect("a profile")
+    fn fixtures() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures")
+    }
+
+    fn load(name: &str) -> Json {
+        let text = std::fs::read_to_string(fixtures().join(name)).expect(name);
+        Json::parse(&text).expect("JSON")
+    }
+
+    fn places_with(cp: &CompiledProfile, lines: &[&str]) -> Vec<Place> {
+        let mut entry = DataEntry::of(cp).expect("the profile declares data entry");
+        let mut state = None;
+        lines
+            .iter()
+            .map(|line| {
+                let (tokens, next) = lex::tokenize_line(line, cp, state);
+                state = Some(next);
+                entry.step(&tokens)
+            })
+            .collect()
     }
 
     fn places(lines: &[&str]) -> Vec<Place> {
-        let cp = fanuc();
-        let mut entry = DataEntry::of(&cp.profile).expect("Fanuc declares data entry");
-        lines
-            .iter()
-            .map(|line| entry.step(&lex::tokenize_line(line, &cp, None).0))
-            .collect()
+        let profile = load("resolved/profiles/fanuc-gcode.json");
+        places_with(&lex::compile_profile(&profile).expect("a profile"), lines)
+    }
+
+    /// The list `src/lib/core/nc/dataEntry.test.ts` holds the app's rule to.
+    #[test]
+    fn the_cases_both_twins_share() {
+        let cases = load("data-entry/cases.json");
+        let mut seen = 0;
+        for case in cases.get("cases").items() {
+            let name = case.get("name").as_str().expect("a name");
+            let (mut lines, mut want) = (Vec::new(), Vec::new());
+            for row in case.get("lines").items() {
+                want.push(row.items()[0].as_str().expect("a place"));
+                lines.push(row.items()[1].as_str().expect("a line"));
+            }
+            for id in case.get("profiles").items() {
+                let id = id.as_str().expect("a profile");
+                let mut profile = load(&format!("resolved/profiles/{}.json", id));
+                let start = case.get("programStart");
+                if !start.is_null() {
+                    let mut program = profile.get("program").as_obj().expect("program").clone();
+                    program.insert("start", start.clone());
+                    let mut whole = profile.as_obj().expect("a profile").clone();
+                    whole.insert("program", Json::Obj(program));
+                    profile = Json::Obj(whole);
+                }
+                let cp = lex::compile_profile(&profile).expect("a profile");
+                let got: Vec<&str> = places_with(&cp, &lines)
+                    .iter()
+                    .map(|place| match place {
+                        Place::Outside => "out",
+                        Place::Data => "data",
+                        Place::End => "end",
+                    })
+                    .collect();
+                assert_eq!(got, want, "{} ({})", name, id);
+                seen += 1;
+            }
+        }
+        assert!(seen >= 20, "{} cases", seen);
     }
 
     #[test]

@@ -1,0 +1,75 @@
+{
+  "about": "Which lines stand in a data entry (Fanuc G10 L52 ... G11), for both twins of the rule: src/lib/core/nc/dataEntry.ts and src-tauri/crates/gedit-nc/src/data_entry.rs. A row is [place, line]; the place is out, data or end (the line with the end code). programStart replaces the profile's program.start patterns. Written by hand.",
+  "cases": [
+    {
+      "name": "the lines behind the G10 up to and including the G11",
+      "profiles": ["fanuc-gcode", "fanuc-lathe", "haas", "mazak", "mazak-t", "brother"],
+      "lines": [
+        ["out", "N10 G10 L50"],
+        ["data", "N3404 R1"],
+        ["data", "(PITCH) N1420 P1 R20000"],
+        ["data", ""],
+        ["end", "N40 G11"],
+        ["out", "N50 G0 X0"]
+      ]
+    },
+    {
+      "name": "without a G11, a program number ends it",
+      "profiles": ["fanuc-gcode", "fanuc-lathe", "haas", "mazak", "mazak-t", "brother"],
+      "lines": [
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["data", "(O2000)"],
+        ["data", "N2 R1 (O2000)"],
+        ["out", "O2000 (NEXT)"],
+        ["out", "N1 G0 X0"]
+      ]
+    },
+    {
+      "name": "without a G11, the other spellings of a program start end it",
+      "profiles": ["fanuc-gcode", "fanuc-lathe", "haas", "mazak", "mazak-t", "brother"],
+      "lines": [
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["out", " :1234"],
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["out", "<PART_1>"],
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["out", "%"],
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["out", "% (END)"],
+        ["out", "N1 G0"]
+      ]
+    },
+    {
+      "name": "without a G11, a line only the profile knows as a program start ends it",
+      "profiles": ["fanuc-gcode", "haas", "mazak-t"],
+      "programStart": ["^\\s*O(?<name>\\d+)", "\\*PROG\\s*(?<name>\\d+)"],
+      "lines": [
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["data", "(*PROG 20)"],
+        ["out", "*PROG 20"],
+        ["out", "N1 G0 X0"],
+        ["out", "G10 L50"],
+        ["data", "N1 R1"],
+        ["out", "N5 *PROG 21"],
+        ["out", "N1 G0 X0"]
+      ]
+    },
+    {
+      "name": "a program start that opens a data entry itself",
+      "profiles": ["fanuc-gcode", "fanuc-lathe"],
+      "lines": [
+        ["out", "G10 L52"],
+        ["data", "N1 R1"],
+        ["out", "O2000 G10 L52"],
+        ["data", "N1 R1"],
+        ["end", "G11"]
+      ]
+    }
+  ]
+}

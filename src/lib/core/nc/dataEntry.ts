@@ -17,8 +17,8 @@
 //    a comment token, so `(G10 L52)` opens nothing.
 //  - Every line behind it is **inside**, up to and including the line with the end code: the
 //    control still reads that line in the mode. A line inside is left as it is written.
-//  - A program marker or program start (`%`, `O1234`) is outside and ends a data entry that
-//    has no end code. Without one it runs to the end of the text: a line left without a
+//  - A program marker (`%`, `O1234`), or any line the profile starts a program with
+//    (`program.start`), is outside and ends a data entry that has no end code. Without one it runs to the end of the text: a line left without a
 //    number is seen, a changed parameter number is not.
 //
 // What a line does to the mode does not depend on the lines above it (it opens, it ends, or
@@ -26,11 +26,14 @@
 // **upwards** for the nearest line that does something (`dataEntryAfter`) and gets the
 // answer a walk from the top gives.
 //
+// The twin in the crate is `src-tauri/crates/gedit-nc/src/data_entry.rs`; both are held to
+// `tests/fixtures/data-entry/cases.json`.
+//
 // Cost: a profile without the declaration costs one lookup per run. With it, a line costs
 // one pass over its tokens and no object of its own.
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
-import { isLoneTapeMark, isProgramStartLine, type LineReader } from './blockNumbering';
+import { isProgramStartLine, type LineReader } from './blockNumbering';
 import { tokenizeLine } from './tokenizer';
 import type { NcToken } from './types';
 
@@ -111,19 +114,23 @@ function endsEntry(tokens: readonly NcToken[], rule: DataEntryRule): boolean {
   return false;
 }
 
-/** True when the line opens a data entry and does not end it again. */
+/**
+ * True when the line opens a data entry and does not end it again. The word is looked for
+ * first: it is rare (`L`), the address of the code (`G`) is on most lines.
+ */
 function opensEntry(tokens: readonly NcToken[], rule: DataEntryRule): boolean {
-  let code = false;
   let word = false;
   for (const token of tokens) {
-    if (plainValueOf(token, rule.open.address) === rule.open.value) code = true;
     const value = plainValueOf(token, rule.word);
     if (value !== null && rule.values.has(value)) word = true;
   }
-  return code && word && !endsEntry(tokens, rule);
+  if (!word) return false;
+  let code = false;
+  for (const token of tokens) if (plainValueOf(token, rule.open.address) === rule.open.value) code = true;
+  return code && !endsEntry(tokens, rule);
 }
 
-/** True for a program marker (`%`, `O1000`) and for any line the profile starts a program with. */
+/** True for a program marker (`%`, `O1000`), and for any line the profile starts a program with. */
 function leavesEntry(line: string, tokens: readonly NcToken[], cp: CompiledProfile): boolean {
   for (const token of tokens) {
     if (token.kind === 'whitespace') continue;
@@ -131,6 +138,14 @@ function leavesEntry(line: string, tokens: readonly NcToken[], cp: CompiledProfi
     break;
   }
   return isProgramStartLine(line, cp);
+}
+
+/** Letters, digits, a block skip and blanks: no program marker but a program number starts with one. */
+const NO_MARK = /^\s*(?:[A-Za-z0-9/#]|$)/;
+
+/** `leavesEntry` for a caller that has the text only: a line of words is answered without the tokenizer. */
+function leavesEntryOf(line: string, cp: CompiledProfile): boolean {
+  return NO_MARK.test(line) ? isProgramStartLine(line, cp) : leavesEntry(line, tokenizeLine(line, cp).tokens, cp);
 }
 
 /**
@@ -169,8 +184,7 @@ export function dataEntryAfter(read: LineReader, line: number, cp: CompiledProfi
     // Open since line `n`, unless a program starts below it. Asked only here, so that a key
     // press in a program without data entries costs one cheap test for each line.
     for (let m = n + 1; m <= line; m++) {
-      const below = read(m);
-      if (isLoneTapeMark(below, cp) || isProgramStartLine(below, cp)) return false;
+      if (leavesEntryOf(read(m), cp)) return false;
     }
     return true;
   }
