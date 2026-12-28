@@ -269,6 +269,12 @@ The Backplot, from the open points of [its design note](backplot.md#open-points)
 - [ ] 5c-26 **Backplot, turning very large programs:** a WebGL line layer, if the measurement of [5e](#5e-speed) shows that Canvas 2D is not smooth; otherwise this item is closed with the numbers.
 - [ ] 5c-27 **Backplot, a click while a comparison is open does nothing:** the plot and the rows under *Not drawn* ask the editor to go to a block, and the editor does nothing and says nothing while a comparison is shown in its place (read in the code, not run). No program is changed.
 - [ ] 5c-28 **Backplot, a corner rounding or a chamfer is left out without a word:** Klartext `RND R5` and `CHF 2` have no row under *Not drawn*, and the plot shows a sharp corner (read in the code, not run). To probe as well: Fanuc `,R` and `,C`, Sinumerik `RND=` and `CHF=`. The guide does not name roundings and chamfers. No program is changed.
+- [ ] 5c-29 **Edit Cycle takes every `D` and `H` for the number of an offset:** on the Okuma lathe `G71 … D0.4 H1.84` and `G74 … D3.5` are "not an integer", also when nothing was changed. There they are lengths, and the code entry says so. A refusal, not a wrong value.
+- [ ] 5c-30 **Fanuc, a cone by the third centre letter:** `G2 X20. Y0. Z-6. I5. J0. K2.` is counted as a plain half turn by Extents, Statistics and Time and the Backplot, as on Brother before 5d-18 (30i-B B-64484EN, p. 86 and 90). Spiral interpolation is an option there, so it needs a mark in the code data.
+- [ ] 5c-31 **An arc whose start and end radius differ is read as a plain arc without a word:** `G2 X20. Y0. I5. J0.` from X0 Y0 (radius 5 at the start, 15 at the end). The tolerance of the controls was not looked up.
+- [ ] 5c-32 **The message for an arc that is not resolved can name the wrong thing:** it takes the first code of the block (`G91` for `G91 G2 … L3`, `G18` for `G18 G2 …`), for a Brother arc with `Q` it names the centre and not the turns, and `G91 G2 Z-1. L3` is called a straight move.
+- [ ] 5c-33 **Edit Cycle reads back only the values it changed,** not the untouched words of the block. No fault is known (34,650 random edits left the other words alone); a comparison of the whole block would be a further safety net.
+- [ ] 5c-37 **Sinumerik `TURN=1.5`,** which the control does not allow, counts 2.5 turns in Statistics and Time and 2 in the Backplot.
 
 ### 5d The dialects added since v1.2.0
 
