@@ -216,8 +216,9 @@ export interface ModalState {
    * P9 (§7.4, AD-19, Klartext). The cycle the last `sets.cycle: 'define'` entry stored
    * (`CYCL DEF 200`). One definition serves every call after it; no call and no tool change
    * ends it, only the next `'define'` replaces it. A cycle that takes effect where it is
-   * defined (a datum shift, a plane tilt) carries no `'define'` and leaves it alone. Always
-   * `null` on a database without `'define'` entries (every ISO dialect).
+   * defined (a datum shift, a plane tilt) carries no `'define'` and leaves it alone. A
+   * cycle the database does not describe (`CYCL DEF 272`) is stored under the name it is
+   * written with. Always `null` on a database without `'define'` entries (every ISO dialect).
    */
   definedCycle: { code: string; line: number; pitchFeed: boolean } | null;
   /**

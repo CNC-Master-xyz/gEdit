@@ -7,6 +7,8 @@
 // `null` before the build reaches a line, `applyChange` dropping only later snapshots,
 // `buildSome` within its budget, `statesAfter` equal to `stateAfter` line by line.
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { validateProfile } from '$lib/core/profiles/validate';
@@ -323,6 +325,18 @@ describe('the defined cycle (rule 11)', () => {
     expect(s[4].modalCall).toBeNull();
     expect(s[5].block.cycle).toBeNull();
     expect(s[6].definedCycle?.code).toBe('CYCL DEF 200');
+  });
+});
+
+describe('a cycle the code data does not describe (rule 11, 5c-42)', () => {
+  /** The list both twins are held to (the crate reads it in `tests/undescribed_cycles.rs`). */
+  const shared = JSON.parse(readFileSync(resolve(process.cwd(), 'tests/fixtures/defined-cycle/cases.json'), 'utf8')) as {
+    cases: { name: string; profile: string; lines: [string, string, string][] }[];
+  };
+
+  it.each(shared.cases)('$name ($profile)', ({ profile, lines }) => {
+    const states = walk(ctx(profile), lines.map((row) => row[2]));
+    expect(states.map((s, i) => [s.definedCycle?.code ?? '', s.block.cycle ?? '', lines[i][2]])).toEqual(lines);
   });
 });
 
