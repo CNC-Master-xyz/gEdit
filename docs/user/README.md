@@ -104,6 +104,11 @@ is; one click changes to the other. **View ▸ Dark Mode** does the same. The ch
 (System, Light or Dark) stays with **View ▸ Theme** and the [settings](#settings); with
 *System* chosen, the switch shows what the system says, and a click sets Light or Dark.
 
+Messages appear on the left of the status bar. A **warning** has a frame and a warning sign:
+nothing failed, but there is something to check, for example a save without a backup, a program
+that was deleted on disk, or a machine that does not fit the program. An **error** is filled red:
+what you asked for was not done. Any other message is plain text.
+
 A dialect with a question mark (`Fanuc T?`) is a guess: the program fits none of the dialects
 well. Click it to keep the guess or to choose the control — see [When gEdit is not
 sure](dialects.md#when-gedit-is-not-sure).
@@ -736,7 +741,10 @@ chosen, every reading. See [The hover in context](inspector.md#the-hover-in-cont
 Typing offers completions from the same database: the codes of the active dialect with
 their descriptions, and, on a line with nothing before the word, the
 [templates](templates.md#templates-in-completion) of the program. A completion that inserts more
-than the code itself — a cycle with its words — shows the snippet icon; a plain code does not. Both are switched in `Settings ▸ Assistance`, and completion can be
+than the code itself — a cycle with its words — shows the snippet icon; a plain code does not. A
+cycle that is written in two blocks (Fanuc lathe `G71` to `G73`, `G76`) gets only the words of the block
+you are writing: the second block's when its first block stands right above, else the first
+block's, and the note names the words the other block needs. Both are switched in `Settings ▸ Assistance`, and completion can be
 set to appear automatically, only when you ask for it, or not at all.
 
 The descriptions are written by the project, in its own words, for the subset of code that

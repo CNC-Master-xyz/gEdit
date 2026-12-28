@@ -13,7 +13,10 @@ import okumaCodesJson from '$lib/data/codes/okuma.json';
 import sinumerikCodesJson from '$lib/data/codes/sinumerik.json';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { t } from '$lib/i18n';
+import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { loadCodeDb } from './load';
+import { resolveCodeDbFiles } from './resolve';
+import { cpOf } from '../../../../tests/unit/helpers/profiles';
 import { completionContext, completionItems, completionsAt, templateMatches } from './completionItems';
 import { loadTemplates, type TemplateDef } from '$lib/core/templates';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
@@ -490,5 +493,59 @@ describe('completion: templates', () => {
     expect(templateMatches('Peck drilling (G83)', 'peck dr')).toBe(true);
     expect(templateMatches('Peck drilling (G83)', 'ill')).toBe(false);
     expect(templateMatches('Bohrung Grundloch', 'grund')).toBe(true);
+  });
+});
+
+// 5f-16: completion wrote every required word of the entry, so the first block of `G71` came with the `P` and `Q`
+// of the second one.
+describe('completion: a cycle written in two blocks', () => {
+  const lathe = cpOf('fanuc-lathe');
+  const latheDb = loadCodeDb(resolveCodeDbFiles(BUILTIN_CODE_DB_JSON)['fanuc-lathe']);
+
+  /** The item for `code` typed on the line below `above`. */
+  const below = (above: readonly string[], code: string, cp = lathe, db: CodeDb = latheDb) => {
+    const line = `N50 ${code}`;
+    const result = completionsAt(line, line.length, cp, db, { t, lineAbove: (back) => above[above.length - back] ?? null });
+    const item = result?.items.find((candidate) => candidate.label === code);
+    expect(item, code).toBeDefined();
+    return item!;
+  };
+
+  it('writes no word of the second block into the first', () => {
+    for (const code of ['G71', 'G72', 'G73', 'G76']) {
+      const item = below(['G0 X50. Z2.'], code);
+      expect(item.insertText, code).toBe(code);
+      expect(item.snippet, code).toBe(false);
+      expect(item.kind, code).toBe('code');
+    }
+    expect(below([], 'G71').documentation).toContain('This cycle has a second block, with the same code. It needs: P, Q');
+    expect(below([], 'G71').documentation).not.toContain('Required:');
+    expect(below([], 'G76').documentation).toContain('It needs: F');
+  });
+
+  it('writes the words of the second block below the first one, over a comment and a blank line too', () => {
+    expect(below(['N40 G71 U2. R.5'], 'G71').insertText).toBe('G71 P${1} Q${2}');
+    expect(below(['G72 W2. R.5', '(ROUGH)', ''], 'G72').insertText).toBe('G72 P${1} Q${2}');
+    expect(below(['G76 P021060 Q100 R50'], 'G76').insertText).toBe('G76 F${1}');
+    expect(below(['G71 U2. R.5'], 'G71').documentation).toContain('Required: P, Q');
+  });
+
+  it('starts a new cycle below a finished one, below another cycle and below a bare code', () => {
+    expect(below(['G71 U2. R.5', 'G71 P10 Q20 U.4 W.1 F.25'], 'G71').insertText).toBe('G71');
+    expect(below(['G72 W2. R.5'], 'G71').insertText).toBe('G71');
+    expect(below(['G71'], 'G71').insertText).toBe('G71');
+    expect(below(['(G71 U2. R.5)'], 'G71').insertText).toBe('G71');
+  });
+
+  it('keeps every required word of a cycle of one block', () => {
+    expect(below(['G71 U2. R.5'], 'G70').insertText).toBe('G70 P${1} Q${2}');
+    expect(completionItems([entry('G83', fanuc)], { t })[0].insertText).toBe('G83 Z${1} R${2} Q${3} F${4}');
+  });
+
+  it('writes the bare code where a code file does not say which word belongs to which block', () => {
+    const own = { ...entry('G71', latheDb), params: [{ address: 'P', label: 'first', required: true }, { address: 'Q', label: 'last', required: true }] };
+    const item = completionItems([own], { t })[0];
+    expect(item.insertText).toBe('G71');
+    expect(item.documentation).toContain('This cycle is written in two blocks. They need: P, Q');
   });
 });
