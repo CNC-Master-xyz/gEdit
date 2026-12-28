@@ -201,52 +201,97 @@ fn the_deep_hole_words_of_the_tapping_cycles_are_words_of_their_own() {
 // DEF WORK to END: the blank for the graphic (5h-07)
 // ---------------------------------------------------------------------------
 
-/// LG32-110-R5 p. 92-106. `D10` in the brackets is a variable (LG37-005-R4 p. 258).
-const BLANK: [&str; 10] = [
-    "DEF WORK",
-    "PS LC,[0,0],[70,96],4",
-    "PAINTS LC,[-100,0],[D10,46],0",
-    "PT LF,LC,[0,0],[120,120],[50,0]",
+/// The form of the lines: LG32-110-R5 p. 92-106. `D10` and `S5` in the brackets are variables of
+/// the drawing (LG37-005-R4 p. 258), not a depth and a speed.
+const BLANK: [&str; 8] = [
+    "DEF WORK [M]",
+    "PS LC,[0,0],[84,62],4",
+    "PS LC,[0,0],[84,62]",
+    "PAINTS LC,[-15,0],[D10,24],0",
+    "PT LF,LC,[0,0],[90,S5],[35,0]",
+    "PP LC,[0,0],[V1*2,62],1,4",
     "END",
     "DRAW",
-    "G0 X60 Z5",
-    "G1 X50 Z-20 F0.2",
-    "G0 X60 Z5",
-    "M2",
 ];
 
+/// The commands that read or change positions, feeds and speeds.
+fn all_answers(program: &[&str]) -> Vec<(&'static str, Answer)> {
+    let half = [("percent", Json::Int(50))];
+    vec![
+        ("translate", translate((10, 0, 10), program, None)),
+        (
+            "mirror",
+            run("mirror", &[("about", Json::from("z"))], program, None),
+        ),
+        (
+            "address_arithmetic",
+            add(5, &["X", "Z", "D", "L", "C", "S", "F"], program, None),
+        ),
+        ("scale_feed", run("scale_feed", &half, program, None)),
+        ("scale_speed", run("scale_speed", &half, program, None)),
+        ("extents", run("extents", &[], program, None)),
+        ("time_estimate", run("time_estimate", &[], program, None)),
+        ("program_checks", run("program_checks", &[], program, None)),
+        ("tool_list", run("tool_list", &[], program, None)),
+    ]
+}
+
+/// The blank moves nothing: every command answers as if the lines were comments, and leaves them
+/// as written. A mark that makes the words of a drawing line data (`wordsAreData`) breaks this:
+/// the position is forgotten there, so the move under G91 is refused and not measured.
 #[test]
-fn the_numbers_of_the_blank_are_data() {
-    let blank = |answer: &Answer| {
-        answer
-            .text()
-            .split('\n')
-            .take(6)
-            .collect::<Vec<_>>()
-            .join("\n")
-    };
-    let before = BLANK[..6].join("\n");
-    let answers = [
-        translate((10, 0, 10), &BLANK, None),
-        run("mirror", &[("about", Json::from("z"))], &BLANK, None),
-        add(5, &["X", "Z", "D", "L", "C", "S", "F"], &BLANK, None),
-        run("scale_feed", &[("percent", Json::Int(50))], &BLANK, None),
-        run("scale_speed", &[("percent", Json::Int(50))], &BLANK, None),
+fn a_blank_changes_no_answer() {
+    let start = ["G90 G95", "T0101", "G97 S800 M3", "G0 X60 Z5"];
+    let cuts = [
+        "G91 G1 X-5 Z-10 F0.2",
+        "G90 G2 X61 Z-8 L3",
+        "G0 X70 Z5",
+        "M2",
     ];
-    for answer in &answers {
-        assert_eq!(blank(answer), before, "{}", answer.payload.dump());
+    let comments = ["(BLANK)"; BLANK.len()];
+    for (place, parts) in [
+        ("top", [&BLANK[..], &start[..], &cuts[..]]),
+        ("middle", [&start[..], &BLANK[..], &cuts[..]]),
+    ] {
+        let program = parts.concat();
+        let from = program.iter().position(|line| *line == BLANK[0]).unwrap();
+        let mut plain = program.clone();
+        plain[from..from + BLANK.len()].copy_from_slice(&comments);
+        for ((name, with), (_, without)) in all_answers(&program).iter().zip(all_answers(&plain)) {
+            for key in ["message", "findings", "rows"] {
+                assert_eq!(
+                    with.payload.get(key).dump(),
+                    without.payload.get(key).dump(),
+                    "{name}, blank at the {place}: {key}"
+                );
+            }
+            // A command that lists writes no text.
+            if with.payload.get("text").as_str().is_none() {
+                continue;
+            }
+            let mut expected: Vec<&str> = without.text().split('\n').collect();
+            expected[from..from + BLANK.len()].copy_from_slice(&BLANK);
+            with.wrote(&expected);
+        }
     }
 }
 
+/// A move beside a drawing word is no form of the manual. Its words move with the rest of the
+/// program, and the numbers in the brackets and the fill pattern stay.
 #[test]
-fn the_blank_is_not_measured() {
-    // The two rows of the moves (X and Z), and no line above line 7.
-    let answer = run("extents", &[], &BLANK, None);
-    let rows = answer.payload.get("rows");
-    assert_eq!(rows.items().len(), 2, "{}", answer.payload.dump());
-    for row in rows.items() {
-        for key in ["minLine", "maxLine"] {
-            assert!(row.get(key).as_int().unwrap_or(0) >= 7, "{}", row.dump());
-        }
-    }
+fn a_move_beside_a_drawing_word_keeps_the_numbers_of_the_drawing() {
+    let program = [
+        "G90 G95",
+        "G0 X60 Z5",
+        "G1 X50 Z-3 F0.2 PS LC,[0,0],[84,62],4",
+        "G0 X70",
+        "M2",
+    ];
+    translate((10, 0, 10), &program, None).wrote(&[
+        "G90 G95",
+        "G0 X70 Z15",
+        "G1 X60 Z7 F0.2 PS LC,[0,0],[84,62],4",
+        "G0 X80",
+        "M2",
+    ]);
 }

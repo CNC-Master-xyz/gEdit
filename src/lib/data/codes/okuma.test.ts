@@ -1103,8 +1103,10 @@ describe('5h-07: the blank for the graphic (DEF WORK to END)', () => {
     expect(help('DRAW', 'DRAW')).toMatch(/It moves nothing/);
   });
 
-  it('moves nothing, and every word of a drawing line is data', () => {
-    for (const code of ['PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT']) expect(entry(code).wordsAreData, code).toBe(true);
+  it('moves nothing, and no word of a drawing line has a value a command could change', () => {
+    // The numbers stand in brackets. `wordsAreData` would protect nothing and make the commands
+    // forget where the tool stands (tests/okuma_lathe.rs of the crate, `a_blank_changes_no_answer`).
+    for (const code of ['PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT']) expect(entry(code).wordsAreData, code).toBeUndefined();
     for (const code of ['DEF WORK', 'DEF WORKF', 'PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT', 'DRAW', 'END']) {
       expect(entry(code).review, code).toBe('pending');
       expect(entry(code).sets, code).toBeUndefined();
