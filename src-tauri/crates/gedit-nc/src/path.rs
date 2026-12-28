@@ -2063,8 +2063,7 @@ impl<'a> PathTracker<'a> {
             codes.contains(code) && !plain
         });
         let moved = |at: &usize| step.moves.iter().find(|(_, place)| place == at);
-        for at in from..step.tokens.len() {
-            let token = &step.tokens[at];
+        for (at, token) in step.tokens.iter().enumerate().skip(from) {
             let address = token.address.as_deref().unwrap_or("").to_uppercase();
             match token.kind {
                 Kind::Whitespace | Kind::Comment => {}
