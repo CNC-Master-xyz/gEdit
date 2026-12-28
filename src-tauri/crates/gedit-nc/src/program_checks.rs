@@ -824,7 +824,10 @@ struct Run<'a> {
     stop_reported: bool,
     motion_modal: Option<&'static str>,
     motion_code: Option<String>,
-    radius_comp: Option<(String, i64)>,
+    /// The radius compensations in force, the last one written at the end: the place of the group
+    /// in `ModalInterpreter::comp_groups`, the code and its line. An Okuma machining centre has two
+    /// at the same time (`G41` and `G44`).
+    radius_comp: Vec<(usize, String, i64)>,
     length_comp: Option<(String, i64)>,
     mcall: Option<(String, i64)>,
     in_contour: bool,
@@ -1199,7 +1202,7 @@ impl<'a> Run<'a> {
             stop_reported: false,
             motion_modal: None,
             motion_code: None,
-            radius_comp: None,
+            radius_comp: Vec::new(),
             length_comp: None,
             mcall: None,
             in_contour: false,
@@ -1586,7 +1589,7 @@ impl<'a> Run<'a> {
         self.stop_reported = false;
         self.motion_modal = None;
         self.motion_code = None;
-        self.radius_comp = None;
+        self.radius_comp.clear();
         self.length_comp = None;
         self.mcall = None;
         self.in_contour = false;
@@ -1633,7 +1636,7 @@ impl<'a> Run<'a> {
         self.stop_reported = false;
         self.motion_modal = None;
         self.motion_code = None;
-        self.radius_comp = None;
+        self.radius_comp.clear();
         self.length_comp = None;
         self.mcall = None;
         self.in_contour = false;
@@ -3016,21 +3019,15 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     // -- radius and length compensation, as the block leaves them ------------
     for w in &busy {
         let f = facts(w);
-        match f.radius {
-            Some(true) => run.radius_comp = Some((f.code.clone(), w.line)),
-            Some(false) => run.radius_comp = None,
-            None => {}
+        if let Some(on) = f.radius {
+            note_radius(run, line, f, w.line, on);
         }
         match f.length {
             Some(true) => run.length_comp = Some((f.code.clone(), w.line)),
             Some(false) => run.length_comp = None,
             None => {}
         }
-        for (state, on) in [
-            (State::Radius, f.radius),
-            (State::Length, f.length),
-            (State::Tcp, f.tcp),
-        ] {
+        for (state, on) in [(State::Length, f.length), (State::Tcp, f.tcp)] {
             match on {
                 Some(true) => run.trace.makes(state, line, Cause::new(w.line, &f.code)),
                 Some(false) => run.trace.mark(state, line, false),
@@ -4847,6 +4844,25 @@ fn conflict_in_force(
     None
 }
 
+/// The code `f` on line `at`, of the block at `line`, switches a radius compensation `on` or off.
+/// Which ones end there is the rule of the modal state.
+fn note_radius(run: &mut Run, line: i64, f: &Facts, at: i64, on: bool) {
+    let groups = run.interp.comp_groups().iter().enumerate();
+    let group = f.group.as_deref();
+    let ended = groups.filter(|(_, other)| run.interp.ends_compensation(group, other));
+    let ended: Vec<usize> = ended.map(|(place, _)| place).collect();
+    run.radius_comp.retain(|(place, ..)| !ended.contains(place));
+    for place in &ended {
+        run.trace.mark(State::Radius(*place), line, false);
+    }
+    if on {
+        let place = ended.first().copied().unwrap_or(0);
+        run.radius_comp.push((place, f.code.clone(), at));
+        run.trace
+            .makes(State::Radius(place), line, Cause::new(at, &f.code));
+    }
+}
+
 /// The codes and the frames of the block that a condition `code:` or `frame:` of `conflicts` names.
 fn note_opened(run: &mut Run, block: &Block) {
     if run.places.is_empty() {
@@ -4997,11 +5013,11 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<Condition> {
                 Rests::on(State::Tcp, &Cause::new(tcp.line, &tcp.code), named),
             ),
         },
-        "radiusComp" => match &run.radius_comp {
+        "radiusComp" => match run.radius_comp.last() {
             None => NOT,
-            Some((code, line)) => on(
+            Some((place, code, line)) => on(
                 format!("radius compensation is on ({}, line {})", code, line),
-                Rests::on(State::Radius, &Cause::new(*line, code), named),
+                Rests::on(State::Radius(*place), &Cause::new(*line, code), named),
             ),
         },
         "lengthComp" => match &run.length_comp {

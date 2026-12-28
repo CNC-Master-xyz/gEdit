@@ -36,7 +36,9 @@ const STATES: usize = 1024;
 pub enum State {
     /// No spindle runs.
     Spindle,
-    Radius,
+    /// A radius compensation, by the place of its group in `ModalInterpreter::comp_groups`: `G43`
+    /// of an Okuma machining centre ends `G44` and leaves `G41` on.
+    Radius(usize),
     Length,
     Tcp,
     /// The modal cycle, and the one a word calls after every move (`MCALL`).
@@ -294,13 +296,18 @@ impl Trace {
         once.gate = Some(gate);
     }
 
-    /// The codes a finding can rest on instead of the noted one.
-    fn causes(&self, rests: &Rests) -> &[Cause] {
-        let causes = match &rests.opened {
-            Some(opened) => self.opened.get(opened),
-            None => self.causes.get(&rests.state),
-        };
-        causes.map_or(&[], Vec::as_slice)
+    /// The codes a finding can rest on instead of the noted one, with the state each of them makes:
+    /// one radius compensation can take the place of another.
+    fn causes(&self, rests: &Rests) -> Vec<(State, &Cause)> {
+        if let Some(opened) = &rests.opened {
+            let causes = self.opened.get(opened).into_iter().flatten();
+            return causes.map(|cause| (rests.state, cause)).collect();
+        }
+        let radius = |state: &State| matches!(state, State::Radius(_));
+        let alike = |state: &State| *state == rests.state || radius(state) && radius(&rests.state);
+        let states = self.causes.iter().filter(|(state, _)| alike(state));
+        let causes = states.map(|(state, causes)| causes.iter().map(|cause| (*state, cause)));
+        causes.flatten().collect()
     }
 
     /// What becomes of every finding, or `None` where they all stay: the program runs in the order
@@ -347,8 +354,8 @@ impl Trace {
             if !holds(gate.line, Some(rests)) && asked.insert((rests.state, rests.opened.as_ref()))
             {
                 others.push((rests.state, Since::Start));
-                let causes = self.causes(rests).iter();
-                others.extend(causes.map(|cause| (rests.state, cause.since())));
+                let causes = self.causes(rests).into_iter();
+                others.extend(causes.map(|(state, cause)| (state, cause.since())));
             }
         }
         let others = self.follow(others, &program, &carried, &node)?;
@@ -361,16 +368,16 @@ impl Trace {
             let Some(says) = rests.says.as_ref().filter(|_| noted.comes(at)) else {
                 return Other::None;
             };
-            let causes = self.causes(rests).iter();
-            let causes = causes.chain(gate.from_start.then_some(&start));
-            let fact = |cause: &Cause| (rests.state, cause.since());
-            let causes = causes.filter(|cause| cause.since() != rests.since);
+            let start = gate.from_start.then_some((rests.state, &start));
+            let causes = self.causes(rests).into_iter().chain(start);
+            let causes = causes.filter(|(_, cause)| cause.since() != rests.since);
             let mut found: Vec<&Cause> = Vec::new();
-            for cause in causes {
-                if !others.follows(fact(cause)) {
+            for (state, cause) in causes {
+                let fact = (state, cause.since());
+                if !others.follows(fact) {
                     return Other::Unread;
                 }
-                if others.holds(at, fact(cause), false) {
+                if others.holds(at, fact, false) {
                     found.push(cause);
                 }
             }

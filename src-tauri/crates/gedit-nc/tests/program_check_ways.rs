@@ -10,6 +10,7 @@ const MILL: &str = "fanuc-gcode";
 const LATHE: &str = "fanuc-lathe";
 const KLARTEXT: &str = "heidenhain-klartext";
 const SINUMERIK: &str = "sinumerik-mill";
+const OKUMA_MILL: &str = "okuma-osp-mill";
 const NONE: [&str; 0] = [];
 
 fn load(path: &str) -> Json {
@@ -1124,5 +1125,56 @@ fn a_cycle_without_data_replaces_the_one_before_it() {
     assert_eq!(
         undefined("6 L Z+100 FMAX", "7 L Z+99 FMAX"),
         ["10 cycleUndefined"]
+    );
+}
+
+// -- two compensations at a time (5c-69) ------------------------------------------
+
+/// `G43` ends only the compensation of `G44`, and nothing else does (Okuma machining centre,
+/// MG33-018-R11, p. 117); `G15` is refused under both (p. 60, p. 118).
+#[test]
+fn g43_of_an_okuma_mill_leaves_g41_on_p117() {
+    let program = |body: &[&'static str]| [&["O0150", "G90 G17"], body, &["M02"]].concat();
+    let found = |body: &[&'static str]| conflicts(OKUMA_MILL, &program(body));
+    let g41 = "G41 D1 G1 X10 F500";
+    let g44 = "G44 X10 Y10 Z10 I1 J1 K1 D2";
+    assert_eq!(found(&[g41, "G43", "G15 H2"]), ["5 stateConflicts"]);
+    let answer = report(OKUMA_MILL, &program(&[g41, "G43", "G15 H2"]), None).dump();
+    assert!(
+        answer.contains("radius compensation is on (G41, line 3)"),
+        "{answer}"
+    );
+    assert_eq!(found(&[g41, "G43", "G40", "G15 H2"]), NONE);
+    assert_eq!(found(&[g44, "G43", "G15 H2"]), NONE);
+    // `G40` ends the other one only.
+    assert_eq!(found(&[g44, "G40", "G15 H2"]), ["5 stateConflicts"]);
+    // Behind the end of a program only a jump comes here: what stood above does not count.
+    assert_eq!(found(&[g41, "M02", "N100 G43", "G15 H2"]), NONE);
+}
+
+/// Each of the two is followed along the ways by itself.
+#[test]
+fn a_jump_over_g41_or_g44_is_read_for_each() {
+    let program = |first: &'static str, second: &'static str| {
+        [
+            "O0150", "G90 G17", first, "GOTO N10", second, "N10 G43", "G15 H2", "M02",
+        ]
+    };
+    let g41 = "G41 D1 G1 X10 F500";
+    let g44 = "G44 X10 Y10 Z10 I1 J1 K1 D2";
+    assert_eq!(
+        conflicts(OKUMA_MILL, &program(g41, "G4 F1")),
+        ["7 stateConflicts"]
+    );
+    assert_eq!(conflicts(OKUMA_MILL, &program("G4 F1", g41)), NONE);
+    assert_eq!(conflicts(OKUMA_MILL, &program(g44, "G4 F1")), NONE);
+    // The jumped-over one gives way to the one that is on.
+    let mut both = program(g41, g44);
+    both[5] = "N10 G4 F1";
+    assert_eq!(conflicts(OKUMA_MILL, &both), ["7 stateConflicts"]);
+    let answer = report(OKUMA_MILL, &both, None).dump();
+    assert!(
+        answer.contains("radius compensation is on (G41, line 3)"),
+        "{answer}"
     );
 }

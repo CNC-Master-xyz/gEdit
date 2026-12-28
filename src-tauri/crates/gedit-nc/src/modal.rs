@@ -1456,7 +1456,7 @@ pub struct ModalInterpreter<'a> {
     surface_words: HashSet<String>,
     /// The modal groups with a code that switches the radius compensation on (`G41`, Okuma
     /// `G44`).
-    comp_groups: HashSet<String>,
+    comp_groups: BTreeSet<String>,
     has_modal_next: bool,
     /// The database has cycles that are defined and called (Heidenhain).
     has_definitions: bool,
@@ -2661,14 +2661,23 @@ impl<'a> ModalInterpreter<'a> {
     /// own group is: the DIN/ISO rotation `G73` ends `G41` (TNC 640 cycles 892905-18, 2019,
     /// p. 235-236: the definition of the rotation cancels it). A group that has a compensation
     /// of its own (Okuma machining centre, `G43` and `G44` in three dimensions) ends no other:
-    /// `G43` leaves `G41` on.
-    fn end_compensation(&mut self, group: Option<&str>) {
+    /// `G43` leaves `G41` on. Whether a code of `group` ends the compensation of the group `other`.
+    pub fn ends_compensation(&self, group: Option<&str>, other: &str) -> bool {
         let only = group.filter(|group| self.comp_groups.contains(*group));
+        only.is_none_or(|only| other == only)
+    }
+
+    /// The groups with a code that switches a radius compensation on.
+    pub fn comp_groups(&self) -> &BTreeSet<String> {
+        &self.comp_groups
+    }
+
+    fn end_compensation(&mut self, group: Option<&str>) {
         let ended: Vec<String> = self
             .groups
             .iter()
             .filter(|(name, value)| {
-                only.is_none_or(|only| name == only)
+                self.ends_compensation(group, name)
                     && self.entry_at(&value.code).is_some_and(|place| {
                         self.entries[place].sets.text("radiusComp") == Some("on")
                     })
