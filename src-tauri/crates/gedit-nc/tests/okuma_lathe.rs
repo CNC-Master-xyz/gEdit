@@ -197,6 +197,23 @@ fn the_deep_hole_words_of_the_tapping_cycles_are_words_of_their_own() {
     }
 }
 
+/// 5d-65: behind an `=` stand names of the program, however they begin.
+#[test]
+fn a_name_behind_an_equals_sign_is_no_deep_hole_word() {
+    for line in ["V1=LD+5", "V1=LK+5", "V1=LD2.", "V1=LK2. "] {
+        let program = [&DEEP_TAPPING[..2], &[line], &DEEP_TAPPING[4..]].concat();
+        for axis in ["L", "D", "K", "LD", "LK"] {
+            let answer = add(1, &[axis], &program, None);
+            assert_eq!(answer.text().split('\n').nth(2), Some(line), "{axis}");
+            let said = answer.findings();
+            assert!(
+                !said.iter().any(|found| found.starts_with("3 ")),
+                "{line} {axis}: {said:?}"
+            );
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // DEF WORK to END: the blank for the graphic (5h-07)
 // ---------------------------------------------------------------------------
