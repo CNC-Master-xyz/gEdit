@@ -1611,9 +1611,9 @@ impl<'a> ModalInterpreter<'a> {
                 .iter()
                 .any(|entry| cycle_is(entry, "call-modal-next")),
             has_definitions: entries.iter().any(|entry| cycle_is(entry, "define")),
-            has_g_definitions: codes.iter().any(|entry| {
-                let code = entry.get("code").as_str().unwrap_or("");
-                entry.get("sets").get("cycle").as_str() == Some("define") && head_of(code) == "G"
+            has_g_definitions: entries.iter().any(|entry| {
+                let code = entry.json.get("code").as_str().unwrap_or("");
+                cycle_is(entry, "define") && head_of(code) == "G"
             }),
             owners,
             owner_heads,
