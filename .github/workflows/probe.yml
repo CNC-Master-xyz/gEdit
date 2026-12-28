@@ -1,5 +1,5 @@
 # Probe for roadmap items 5g-10 and 5g-11. Lives only on the branch `ci-probe`, never merged.
-# Which jobs run is chosen by a tag in the last commit message: [shell], [win], [linux], [all].
+# Which jobs run is chosen by a tag in the last commit message: [shell], [windiag], [win], [linux].
 name: Probe
 
 on:
@@ -29,7 +29,7 @@ jobs:
         run: ./probe/pyalias.ps1
 
   win-app:
-    if: contains(github.event.head_commit.message, '[win]') || contains(github.event.head_commit.message, '[all]')
+    if: contains(github.event.head_commit.message, '[win')
     strategy:
       fail-fast: false
       matrix:
@@ -65,9 +65,35 @@ jobs:
         with:
           path: src-tauri/target/release/bundle/nsis
           key: ${{ steps.installer.outputs.cache-primary-key }}
-      - name: (c) (d) (e) and the app's own python check
+      - name: install, and what can be seen of the running app
+        timeout-minutes: 8
         shell: pwsh
-        run: ./probe/win-app.ps1
+        run: ./probe/win-diag.ps1
+      - name: "(c) (d) one double-click after the other"
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[win]') }}
+        timeout-minutes: 10
+        shell: pwsh
+        run: ./probe/win-open.ps1
+      - name: "(c) several files at once"
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[win]') }}
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./probe/win-multi.ps1
+      - name: "(c) several starts with gEdit closed, repeated"
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[win]') }}
+        timeout-minutes: 18
+        shell: pwsh
+        run: ./probe/win-race.ps1
+      - name: "(e) subst and mapped drives"
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[win]') }}
+        timeout-minutes: 10
+        shell: pwsh
+        run: ./probe/win-folders.ps1
+      - name: "(b) gEdit itself with no Python"
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[win]') }}
+        timeout-minutes: 6
+        shell: pwsh
+        run: ./probe/win-python.ps1
 
   linux-app:
     if: contains(github.event.head_commit.message, '[linux]') || contains(github.event.head_commit.message, '[all]')
