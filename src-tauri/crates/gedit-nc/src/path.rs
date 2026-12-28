@@ -3229,7 +3229,11 @@ impl<'a> PathTracker<'a> {
             let address = upper(address);
             let axis = self.axes.axis_of(&address).or_else(|| {
                 // `IX+5`: the letter of an incremental word stays in front of its axis.
-                let prefix = self.profile.get("syntax").get("incrementalPrefix").as_str()?;
+                let prefix = self
+                    .profile
+                    .get("syntax")
+                    .get("incrementalPrefix")
+                    .as_str()?;
                 self.axes.axis_of(address.strip_prefix(prefix)?)
             });
             named.extend(axis.map(str::to_string));

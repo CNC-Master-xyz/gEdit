@@ -1194,9 +1194,9 @@ Check these by hand.
 - **Colouring** cannot tell apart the distance `D10` of a free contour and the function `D10`,
   or `*` as the end of a block and as multiplication, and it leaves the `#` of `G53 #5`
   without a colour.
-- **Some words are split.** `FUNCTION COUNT INC` is read as `I`, `N` and `C`; `RESET`, `ANGLE`,
-  `REPEAT` and `TARGET` are unknown text. The hover has no help on them, and in an `FK` block it
-  calls the distance `D5` a square root.
+- **Part counter.** gEdit knows `INC`, `RESET`, `TARGET` and `REPEAT` behind `FUNCTION COUNT`. The
+  two softkeys that set the counter to a value and add a value to it have no word in the manuals,
+  so such a block is not read.
 - **`SQ` without a blank.** Behind `=` or a sign of a calculation (`Q3=SQ10+SQ20`) `SQ` is read as
   the square. Elsewhere it is a speed given by a Q parameter (`T4 G17 SQ5`): empty in the tool
   list, and Scale Spindle Speeds leaves it with a finding. The manuals do not say whether the

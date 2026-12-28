@@ -1370,14 +1370,21 @@ fn a_position_behind_an_unknown_klartext_word_is_refused_and_named() {
         // Address Arithmetic adds to the axis of each block by itself.
         let moved = command == "address_arithmetic";
         let mut wanted = program;
-        wanted[2] = if moved { "2 L X+1 Y+0 R0 FMAX M3" } else { wanted[2] };
+        wanted[2] = if moved {
+            "2 L X+1 Y+0 R0 FMAX M3"
+        } else {
+            wanted[2]
+        };
         assert_eq!(answer.text(), wanted.join("\n"), "{command}");
         let said = answer.payload.get("findings").dump();
         assert!(said.contains("DEF1"), "{command}: {said}");
     }
     let extents = run("extents", KLARTEXT, &[], &program, None);
     let said = extents.payload.dump();
-    assert!(said.contains("DEF1: a code the code database does not know"), "{said}");
+    assert!(
+        said.contains("DEF1: a code the code database does not know"),
+        "{said}"
+    );
     assert!(!said.contains("\"90\""), "{said}");
 }
 

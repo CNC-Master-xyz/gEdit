@@ -89,7 +89,9 @@ pub fn left_words<'a>(
                 .is_some_and(|_| {
                     let value = text[address.len()..].trim_start();
                     value.contains(|c: char| c.is_ascii_digit())
-                        && value.chars().all(|c| c.is_ascii_digit() || "+-.,".contains(c))
+                        && value
+                            .chars()
+                            .all(|c| c.is_ascii_digit() || "+-.,".contains(c))
                 })
         })
 }
@@ -102,7 +104,9 @@ pub fn leaves_words(profile: &Json) -> bool {
 /// The letters and the number of a token left unread that would be a word in any other block:
 /// `X` of `X+10`, `S` of `S500`, `X` of `XQ5`.
 pub fn left_address(token: &Token) -> Option<&str> {
-    let value = token.text.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+    let value = token
+        .text
+        .trim_start_matches(|c: char| c.is_ascii_alphabetic());
     let letters = &token.text[..token.text.len() - value.len()];
     let has_value = value.starts_with(|c: char| c.is_ascii_digit() || "+-.,".contains(c));
     (token.kind == Kind::Unknown && !letters.is_empty() && has_value).then_some(letters)

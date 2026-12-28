@@ -96,7 +96,11 @@
     },
     "D": {
       "label": "Q parameter function",
-      "description": "D00 to D38 calculate with Q parameters, compare them and jump, or exchange data. It is no cutter radius offset number. In an FK block D is the distance to a parallel element."
+      "description": "D00 to D38 calculate with Q parameters, compare them and jump, or exchange data. It is no cutter radius offset number. In an FK block D is the distance of the reference point PDX, PDY from the element."
+    },
+    "DP": {
+      "label": "Distance to a parallel element",
+      "description": "In an FK block: how far the element runs from the one it is parallel to."
     },
     "P": {
       "label": "Cycle or function parameter",
@@ -8502,7 +8506,17 @@
       },
       "review": "pending",
       "label": "Free contour: straight line",
-      "description": "Straight line of which not every value is known. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not."
+      "description": "Straight line of which not every value is known. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not.",
+      "ownWords": [
+        "D"
+      ],
+      "params": [
+        {
+          "address": "D",
+          "label": "Distance of the reference point PDX, PDY from the element",
+          "unit": "length"
+        }
+      ]
     },
     {
       "code": "FLT",
@@ -8512,7 +8526,17 @@
       },
       "review": "pending",
       "label": "Free contour: tangential straight line",
-      "description": "Straight line that joins the element before it smoothly, of which not every value is known. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not."
+      "description": "Straight line that joins the element before it smoothly, of which not every value is known. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not.",
+      "ownWords": [
+        "D"
+      ],
+      "params": [
+        {
+          "address": "D",
+          "label": "Distance of the reference point PDX, PDY from the element",
+          "unit": "length"
+        }
+      ]
     },
     {
       "code": "FC",
@@ -8523,7 +8547,17 @@
       },
       "review": "pending",
       "label": "Free contour: arc",
-      "description": "Arc of which not every value is known; DR+ or DR- gives its direction. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not."
+      "description": "Arc of which not every value is known; DR+ or DR- gives its direction. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not.",
+      "ownWords": [
+        "D"
+      ],
+      "params": [
+        {
+          "address": "D",
+          "label": "Distance of the reference point PDX, PDY from the element",
+          "unit": "length"
+        }
+      ]
     },
     {
       "code": "FCT",
@@ -8534,7 +8568,17 @@
       },
       "review": "pending",
       "label": "Free contour: tangential arc",
-      "description": "Arc that joins the element before it smoothly, of which not every value is known. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not."
+      "description": "Arc that joins the element before it smoothly, of which not every value is known. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not.",
+      "ownWords": [
+        "D"
+      ],
+      "params": [
+        {
+          "address": "D",
+          "label": "Distance of the reference point PDX, PDY from the element",
+          "unit": "length"
+        }
+      ]
     },
     {
       "code": "BLK FORM CYLINDER",
@@ -8542,7 +8586,18 @@
       "axisWords": "data",
       "review": "pending",
       "label": "Stock: cylinder",
-      "description": "A round bar or tube as the stock for the graphics: tool axis, radius R or diameter D, length L, and if wanted the distance DIST to the datum and the inside radius RI. It makes no move. On the TNC 620 and TNC 640."
+      "description": "A round bar or tube as the stock for the graphics: tool axis, radius R or diameter D, length L, and if wanted the distance DIST to the datum and the inside radius RI. It makes no move. On the TNC 620 and TNC 640.",
+      "ownWords": [
+        "D"
+      ],
+      "params": [
+        {
+          "address": "D",
+          "label": "Diameter of the stock",
+          "min": 0,
+          "unit": "length"
+        }
+      ]
     },
     {
       "code": "BLK FORM ROTATION",
@@ -8583,6 +8638,7 @@
     },
     {
       "code": "FUNCTION FEED",
+      "aliases": ["FUNCTION FEED DWELL RESET", "FUNCTION FEED DWELL"],
       "group": "feedmode",
       "review": "pending",
       "label": "Repeated dwell while cutting",
@@ -8605,6 +8661,7 @@
     },
     {
       "code": "FUNCTION S-PULSE",
+      "aliases": ["FUNCTION S-PULSE RESET"],
       "group": "spindle",
       "review": "pending",
       "label": "Pulsing spindle speed",
@@ -8655,6 +8712,7 @@
     },
     {
       "code": "FUNCTION LIFTOFF",
+      "aliases": ["FUNCTION LIFTOFF RESET", "FUNCTION LIFTOFF ANGLE"],
       "group": "program",
       "axisWords": "data",
       "review": "pending",
@@ -8677,6 +8735,7 @@
     },
     {
       "code": "FUNCTION COUNT",
+      "aliases": ["FUNCTION COUNT INC", "FUNCTION COUNT RESET", "FUNCTION COUNT TARGET", "FUNCTION COUNT REPEAT"],
       "group": "program",
       "review": "pending",
       "label": "Part counter",
@@ -8684,6 +8743,7 @@
     },
     {
       "code": "FUNCTION PROG PATH",
+      "aliases": ["FUNCTION PROG PATH IS CONTOUR", "FUNCTION PROG PATH OFF"],
       "group": "comp3d",
       "verify": true,
       "review": "pending",
@@ -8700,6 +8760,7 @@
     },
     {
       "code": "FUNCTION CORRDATA",
+      "aliases": ["FUNCTION CORRDATA RESET"],
       "group": "tool",
       "verify": true,
       "review": "pending",

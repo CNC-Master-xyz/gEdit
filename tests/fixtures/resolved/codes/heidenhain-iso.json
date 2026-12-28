@@ -57,7 +57,7 @@
       "label": "Arc centre in Y"
     },
     "D": {
-      "description": "D00 to D38 calculate with Q parameters, compare them and jump, or exchange data. It is no cutter radius offset number. In an FK block D is the distance to a parallel element.",
+      "description": "D00 to D38 calculate with Q parameters, compare them and jump, or exchange data. It is no cutter radius offset number. In an FK block D is the distance of the reference point PDX, PDY from the element.",
       "label": "Q parameter function"
     },
     "DAT": {
@@ -75,6 +75,10 @@
     "DL": {
       "description": "In the tool call: oversize on the length of the tool, added to the value in the tool table. With M197 a length at the corner.",
       "label": "Length oversize"
+    },
+    "DP": {
+      "description": "In an FK block: how far the element runs from the one it is parallel to.",
+      "label": "Distance to a parallel element"
     },
     "DR": {
       "description": "In the tool call: oversize on the radius of the tool. In an FK arc DR+ is counter-clockwise and DR- clockwise.",
@@ -8497,6 +8501,16 @@
       "description": "Straight line of which not every value is known. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not.",
       "group": "motion",
       "label": "Free contour: straight line",
+      "ownWords": [
+        "D"
+      ],
+      "params": [
+        {
+          "address": "D",
+          "label": "Distance of the reference point PDX, PDY from the element",
+          "unit": "length"
+        }
+      ],
       "review": "pending",
       "sets": {
         "motion": "feed"
@@ -8507,6 +8521,16 @@
       "description": "Straight line that joins the element before it smoothly, of which not every value is known. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not.",
       "group": "motion",
       "label": "Free contour: tangential straight line",
+      "ownWords": [
+        "D"
+      ],
+      "params": [
+        {
+          "address": "D",
+          "label": "Distance of the reference point PDX, PDY from the element",
+          "unit": "length"
+        }
+      ],
       "review": "pending",
       "sets": {
         "motion": "feed"
@@ -8517,6 +8541,16 @@
       "description": "Arc of which not every value is known; DR+ or DR- gives its direction. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not.",
       "group": "motion",
       "label": "Free contour: arc",
+      "ownWords": [
+        "D"
+      ],
+      "params": [
+        {
+          "address": "D",
+          "label": "Distance of the reference point PDX, PDY from the element",
+          "unit": "length"
+        }
+      ],
       "review": "pending",
       "sets": {
         "motion": "feed",
@@ -8528,6 +8562,16 @@
       "description": "Arc that joins the element before it smoothly, of which not every value is known. Free contour programming: what the drawing does not give is left out, and the control works it out from the blocks around it. The manuals of the TNC 620 and TNC 640 describe it for this format, the older ones do not.",
       "group": "motion",
       "label": "Free contour: tangential arc",
+      "ownWords": [
+        "D"
+      ],
+      "params": [
+        {
+          "address": "D",
+          "label": "Distance of the reference point PDX, PDY from the element",
+          "unit": "length"
+        }
+      ],
       "review": "pending",
       "sets": {
         "motion": "feed",
@@ -8540,6 +8584,17 @@
       "description": "A round bar or tube as the stock for the graphics: tool axis, radius R or diameter D, length L, and if wanted the distance DIST to the datum and the inside radius RI. It makes no move. On the TNC 620 and TNC 640.",
       "group": "program",
       "label": "Stock: cylinder",
+      "ownWords": [
+        "D"
+      ],
+      "params": [
+        {
+          "address": "D",
+          "label": "Diameter of the stock",
+          "min": 0,
+          "unit": "length"
+        }
+      ],
       "review": "pending"
     },
     {
@@ -8580,6 +8635,10 @@
       "verify": true
     },
     {
+      "aliases": [
+        "FUNCTION FEED DWELL RESET",
+        "FUNCTION FEED DWELL"
+      ],
       "code": "FUNCTION FEED",
       "description": "FUNCTION FEED DWELL stops the feed again and again so that the chip breaks, while the spindle keeps turning: D-TIME is the pause and F-TIME the cutting time between two pauses, both in seconds. It stays on until FUNCTION FEED DWELL RESET or the end of the program. Switch it off before cutting a thread. On the TNC 620 and TNC 640.",
       "group": "feedmode",
@@ -8602,6 +8661,9 @@
       "review": "pending"
     },
     {
+      "aliases": [
+        "FUNCTION S-PULSE RESET"
+      ],
       "code": "FUNCTION S-PULSE",
       "description": "Makes the spindle speed swing up and down around the programmed value, so that the machine does not start to vibrate at a constant speed. P-TIME is the length of one swing, SCALE how far the speed moves away from its value. A speed limit is never exceeded. FUNCTION S-PULSE RESET ends it. The machine maker decides how it works. On the TNC 620 and TNC 640.",
       "group": "spindle",
@@ -8652,6 +8714,10 @@
       "review": "pending"
     },
     {
+      "aliases": [
+        "FUNCTION LIFTOFF RESET",
+        "FUNCTION LIFTOFF ANGLE"
+      ],
       "axisWords": "data",
       "code": "FUNCTION LIFTOFF",
       "description": "Moves the tool up to 2 mm off the contour when the program is stopped, when the control stops it, or when the power fails. TCS with X, Y and Z gives the direction as a vector in the tool system; ANGLE TCS with SPB gives it as an angle between Z and X, and 0 lifts along the tool axis. FUNCTION LIFTOFF RESET, M149 or the end of the program ends it. The tool table has to allow it for the tool, and the machine maker has to enable it. On the TNC 640.",
@@ -8674,6 +8740,12 @@
       "review": "pending"
     },
     {
+      "aliases": [
+        "FUNCTION COUNT INC",
+        "FUNCTION COUNT RESET",
+        "FUNCTION COUNT TARGET",
+        "FUNCTION COUNT REPEAT"
+      ],
       "code": "FUNCTION COUNT",
       "description": "Works with the part counter of the control: INC adds one, RESET sets it to zero, TARGET gives the number of parts wanted, and REPEAT with a label goes back there while parts are still to be made. There is one counter for all programs, and the machine maker has to enable it. On the TNC 640.",
       "group": "program",
@@ -8681,6 +8753,10 @@
       "review": "pending"
     },
     {
+      "aliases": [
+        "FUNCTION PROG PATH IS CONTOUR",
+        "FUNCTION PROG PATH OFF"
+      ],
       "code": "FUNCTION PROG PATH",
       "description": "With IS CONTOUR the 3D radius compensation takes the full radius and corner radius of the tool, so the coordinates are those of the part. OFF goes back to the oversizes only. It stays on until it is switched off. On the TNC 640.",
       "group": "comp3d",
@@ -8697,6 +8773,9 @@
       "verify": true
     },
     {
+      "aliases": [
+        "FUNCTION CORRDATA RESET"
+      ],
       "code": "FUNCTION CORRDATA",
       "description": "Uses a line of the compensation table chosen before. It counts until the next tool change or the end of the program; RESET takes it back. On the TNC 640.",
       "group": "tool",

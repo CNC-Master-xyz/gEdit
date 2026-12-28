@@ -328,7 +328,7 @@ describe('the keywords of the profile', () => {
     }
     // 640 367: F-TIME is a time, no feed. It is a word of its own, so the block has no F.
     const words = tokenizeLine('N10 FUNCTION FEED DWELL D-TIME0.5 F-TIME5 *', cp).tokens.filter((t) => t.kind === 'keyword').map((t) => t.address);
-    expect(words).toEqual(['FUNCTION FEED', 'D-TIME', 'F-TIME']);
+    expect(words).toEqual(['FUNCTION FEED DWELL', 'D-TIME', 'F-TIME']);
   });
 });
 

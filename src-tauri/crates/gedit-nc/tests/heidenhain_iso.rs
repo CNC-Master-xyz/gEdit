@@ -807,7 +807,10 @@ fn a_block_that_begins_with_unknown_letters_has_no_word_for_the_tool_list() {
     let program = ["%P G71 *", "N10 TQ5 G17 S500 *", "N99999999 %P G71 *"];
     let said = Iso::new().answer("tool_list", "{}", &program);
     let said = said.get("findings").dump();
-    assert!(said.contains("Tool change with a tool number gEdit cannot read (TQ5)"), "{said}");
+    assert!(
+        said.contains("Tool change with a tool number gEdit cannot read (TQ5)"),
+        "{said}"
+    );
 }
 
 /// `TOOL CALL "NAME"` is printed in turning mode (640 p. 497, 500).

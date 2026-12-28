@@ -47,6 +47,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
+- **Heidenhain DIN/ISO, words behind `FUNCTION`:** `FUNCTION COUNT INC` was read as the letters `I`, `N` and `C`, and `RESET`, `TARGET`, `REPEAT` and `ANGLE` were unknown text. They are now read as whole words, and the hover text of the part counter, the pulsing spindle speed, the repeated dwell and the lift-off covers them. The hover text no longer calls the distance `D5` of a free contour, or the diameter `D50` of a round blank, a function of the Q parameters.
 - **Files with `.i` open in gEdit from the system:** the installer for Windows and macOS registers gEdit for Heidenhain DIN/ISO programs. On macOS gEdit is a second choice for them, because C compilers use the same extension. `.h` stays unregistered.
 - **Detection:** a Sinumerik program that starts with `%MPF100 G71` no longer opens as Heidenhain DIN/ISO, and a tape start such as `%MPF100` or `%SPF234` decides for Sinumerik. A short piece of a Fanuc program that is open as Heidenhain DIN/ISO is refused by the cleanups and the scripts that replace text when it has a block no TNC writes (`G54.1 P`, `M98 P1234`, `G43 H1`, `G28 U0`).
 - **Search by word, Heidenhain DIN/ISO:** with *Whole address* on, `L4` finds the call `L4,3` too and a replace keeps the `,3`; `%NAME` finds a program's own lines and the calls that name it (a replace changes only the program's own lines); `P02 -10` finds a value of a parameter function.

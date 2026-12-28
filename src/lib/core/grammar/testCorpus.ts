@@ -95,6 +95,13 @@ export const DIALECTS: Dialect[] = (
         'N10 T4 G17 SQ5 *',
         'N10 FUNCTION S-PULSE P-TIME10 SCALE5*',
         'N10 FUNCTION LIFTOFF TCS X+0 Y+0.5 Z+0.5 *',
+        // 5d-33: the words behind FUNCTION.
+        'N10 FUNCTION COUNT INC *',
+        'N10 FUNCTION COUNT TARGET10*',
+        'N10 FUNCTION COUNT REPEAT LBL "A" *',
+        'N10 FUNCTION FEED DWELL RESET*',
+        'N10 FUNCTION LIFTOFF ANGLE TCS SPB+20 *',
+        'N10 FUNCTION PROG PATH IS CONTOUR *',
         'N10 %:PGM: "TNC:\\SUB.I" *',
         'N10 %:TAB: "ZERO.D" *',
         'N10 / %SUB *',

@@ -417,7 +417,7 @@ const BLOCK_HEAD: ReadonlySet<NcToken['kind']> = new Set<NcToken['kind']>(['whit
 function isUnreadBlock(tokens: readonly NcToken[], ctx: RoleContext): boolean {
   if (ctx.startWords === null) return false;
   const head = tokens.find((token) => !BLOCK_HEAD.has(token.kind));
-  if (head?.kind === 'unknown') return /^[A-Za-z]{2}/.test(head.text);
+  if (head?.kind === 'unknown') return /^[A-Za-z]{2}/.test(head.text) && !ctx.startWords.has((/^[A-Za-z_]+/.exec(head.text)?.[0] ?? '').toUpperCase());
   return head?.kind === 'word' && head.incremental !== true && (head.address ?? '').length > 1 && !ctx.startWords.has((head.address ?? '').toUpperCase());
 }
 
