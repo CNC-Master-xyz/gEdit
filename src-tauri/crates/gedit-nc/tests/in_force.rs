@@ -3529,3 +3529,41 @@ fn a_rapid_move_down_in_front_of_a_cut_is_refused() {
         }
     }
 }
+
+/// `G54` again in a program that has no other zero point is no change, behind a jump, a loop and a
+/// `/` line too. Another zero point, a shift or a called program anywhere takes that away.
+#[test]
+fn the_only_zero_point_of_a_program_again_is_no_change() {
+    let start = "G17 G21 G90 G54 G0 X30. Y7. Z50.";
+    let head = [start, "WHILE[#1LT3]DO1", "G1 Y9."];
+    let kept: [&[&str]; 3] = [
+        &["WHILE[#1LT3]DO1", "G1 Y9.", "G54", "END1", "M30"],
+        &["/G54", "G0 X5.", "M30"],
+        &["IF[#1EQ1]GOTO2", "G0 X30. Y7.", "N2 G54", "G0 X5.", "M30"],
+    ];
+    let open: [&[&str]; 4] = [
+        &["G54", "END1", "G55 G0 X1. Y1.", "M30"],
+        &["G55", "G54", "END1", "M30"],
+        &["G54", "END1", "G52 X10. Y0.", "M30"],
+        &["G54", "END1", "M98 P77", "M30"],
+    ];
+    for name in ["mirror", "rotate"] {
+        for below in kept {
+            let answer = run(MILL, name, &[&[start][..], below].concat(), None);
+            assert!(
+                !answer.changed.is_empty(),
+                "{below:?}: {:?}",
+                answer.findings
+            );
+        }
+        for below in open {
+            let lines = [&head[..], below].concat();
+            let end = lines.iter().position(|line| *line == "END1").unwrap_or(0) as i64 + 1;
+            let expected = (end, "position-unknown", "has set the zero point by then");
+            leaves(MILL, name, &lines, Some((1, end as usize)), expected);
+        }
+    }
+    let late = ["G17 G21 G90 G0 X30. Y7. Z50.", "G54", "G0 X5.", "M30"];
+    let expected = (3, "position-unknown", "line 2 (G54) sets the zero point");
+    leaves(MILL, "rotate", &late, None, expected);
+}

@@ -1951,7 +1951,9 @@ Klartext `CYCL DEF 247`) the last X and Y still count from the old one. Rotate n
 so `G54 G0 X5. Y5.` / `G55` / `G0 X20.` is refused (`position-unknown`), in a selection and in the whole
 program, and the row names the line that sets the zero point: write X and Y in the first move behind it.
 Mirror in X needs X only: `G0 X20.` is mirrored there, but `G0 Y20.`, an arc, a distance or a plunge in
-front of the first X is refused. Selecting the same zero point again (`G54` behind `G54`) changes nothing.
+front of the first X is refused. Selecting the same zero point again (`G54` behind `G54`) changes nothing. Behind a jump, a loop or a `/` line
+that holds when the whole program has only this one zero point, selects it before the first move, shifts
+nothing and calls no other program.
 A loop that changes the zero point and comes back to a block that writes only one axis (`WHILE` / `G1 Y9.` /
 `G55` / `END1`) is refused at the line that goes back.
 Klartext also needs a new `CC` behind the new zero point. When only the lines above the selection shift the

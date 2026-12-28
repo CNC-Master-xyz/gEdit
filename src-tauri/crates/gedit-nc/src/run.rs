@@ -1804,6 +1804,8 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     plunge: Option<(i64, &'static str, String)>,
     /// The highest Z a block that may be skipped has left, while no block since has written Z.
     z_high: Option<Decimal>,
+    /// The whole program has one zero point: selecting it again is no change.
+    one_zero: bool,
     /// The zero point has changed since a block has surely written Z.
     z_old_zero: bool,
     /// The same for a rapid move down along Z, until the first move of the plane says whether it
@@ -1901,6 +1903,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             dive: None,
             z_high: None,
             z_old_zero: false,
+            one_zero: false,
             plunge_goes_on: None,
             shift_above: None,
             unplaced_above: BTreeMap::new(),
@@ -3130,6 +3133,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
 
     /// Keeps the axes that stand at a value written under another zero point.
     fn note_zero(&mut self, step: &Step<'a>) {
+        if self.one_zero {
+            return;
+        }
         if self.met.contains(&step.line) {
             self.system = None;
         }
@@ -3176,6 +3182,17 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             self.z_high = None;
             self.z_old_zero = false;
         }
+    }
+
+    /// A block was refused because of the zero point it starts from.
+    fn zero_refused(&self) -> bool {
+        let zero = |refusal: &Refusal| {
+            refusal.detail.starts_with(geom::OLD_ZERO)
+                || refusal.detail.starts_with(geom::ZERO_AGAIN)
+        };
+        self.blocks
+            .iter()
+            .any(|block| block.refusals.iter().any(zero))
     }
 
     /// The block writes the axis from the zero point in force.
@@ -4735,6 +4752,33 @@ fn plane_run<P: PlaneParams>(
             "changed",
         ));
     }
+    let following = following_lines(context).filter(|_| scope.selection);
+    let mut run = walked(setup, run_reasons, following.as_deref(), false)?;
+    if run.zero_refused() && has_one_zero(setup, following.as_deref()) {
+        run = walked(setup, run_reasons, following.as_deref(), true)?;
+    }
+    let written = run.apply(setup.lines);
+    if run.refused().is_empty() && (!run.exact || run.blocks.iter().any(|b| b.rounded != 0)) {
+        run.check_arcs(&scope.preceding, &written)?;
+    }
+    let refused = run.refused();
+    let (findings, dropped) = plane_findings(&run, &refused)?;
+    let message = plane_message(&run, &refused, dropped);
+    let text = if refused.is_empty() {
+        written.join("\n")
+    } else {
+        setup.text()
+    };
+    Ok(script::envelope(&text, Some(&message), Some(&findings)))
+}
+/// The run behind its walk through the program.
+fn walked<'a, P: PlaneParams>(
+    setup: &'a Setup<'a, P>,
+    run_reasons: &'a [(&'a str, &'a str)],
+    following: Option<&[String]>,
+    one_zero: bool,
+) -> Result<PlaneRun<'a, P>, String> {
+    let (context, scope) = (setup.context, &setup.scope);
     let mut run = PlaneRun::new(
         context,
         &setup.cp,
@@ -4742,9 +4786,9 @@ fn plane_run<P: PlaneParams>(
         &setup.params,
         run_reasons,
     );
+    run.one_zero = one_zero;
     if scope.selection {
-        let following = following_lines(context);
-        let program = whole_program(context, scope, setup.lines, following.as_deref());
+        let program = whole_program(context, scope, setup.lines, following);
         run.in_force = InForce::read(&setup.cp, &setup.codes, &program.lines, program.first);
         run.in_force
             .read_keywords(context, &setup.cp, &setup.codes, &program.lines);
@@ -4759,17 +4803,42 @@ fn plane_run<P: PlaneParams>(
         }
     }
     run.walk(&scope.preceding, setup.lines, scope.first)?;
-    let written = run.apply(setup.lines);
-    if run.refused().is_empty() && (!run.exact || run.blocks.iter().any(|b| b.rounded != 0)) {
-        run.check_arcs(&scope.preceding, &written)?;
+    Ok(run)
+}
+
+/// Whether the program selects one and the same zero point everywhere, does it before its first
+/// move and its first jump, and has nothing that shifts it or may do so.
+fn has_one_zero<P: PlaneParams>(setup: &Setup<'_, P>, following: Option<&[String]>) -> bool {
+    let program = whole_program(setup.context, &setup.scope, setup.lines, following);
+    let codes = Rc::clone(&setup.codes);
+    let mut tracker = PathTracker::with_entries(setup.context, &setup.cp, codes, false, true);
+    let (mut state, mut zero) = (None, None::<String>);
+    for (at, text) in program.lines.iter().enumerate() {
+        let (next, step) = tracker.line(text, program.first + at as i64, state, false);
+        state = Some(next);
+        geom::observe(&step, &mut tracker);
+        // A part of the program that runs again has the same codes; another program may not.
+        let part = |(_, code, _): &(&Json, String, Kind)| code.starts_with("CALL LBL");
+        let calls = geom::call_at(&geom::block_of(&step, &tracker)).is_some();
+        if (calls && !step.entries.iter().any(part))
+            || !step.unknown_codes.is_empty()
+            || step.kind == "frame"
+            || geom::shift_in(&step, &tracker) == Some(true)
+        {
+            return false;
+        }
+        match geom::system_in(&step, &tracker) {
+            Some(None) => return false,
+            Some(Some(system)) => match &zero {
+                Some(zero) if *zero != system => return false,
+                None if geom::may_not_run(&step) => return false,
+                _ => zero = Some(system),
+            },
+            None => {}
+        }
+        if zero.is_none() && (step.kind == "move" || step.parts || !step.flow.is_empty()) {
+            return false;
+        }
     }
-    let refused = run.refused();
-    let (findings, dropped) = plane_findings(&run, &refused)?;
-    let message = plane_message(&run, &refused, dropped);
-    let text = if refused.is_empty() {
-        written.join("\n")
-    } else {
-        setup.text()
-    };
-    Ok(script::envelope(&text, Some(&message), Some(&findings)))
+    zero.is_some()
 }
