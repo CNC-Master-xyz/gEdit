@@ -1042,6 +1042,47 @@ fn contour_control_stands_in_a_block_of_its_own_in_every_form_it_has() {
     }
 }
 
+/// 5h-20: an end of block written as `;` is no word. Check Program called `G8 P1;` a code with
+/// something beside it. Words behind a `;` still count.
+#[test]
+fn a_written_end_of_block_is_no_word_beside_the_code() {
+    for (id, blocks) in [
+        (FANUC, &["G8 P1", "G5.1 Q1", "G54.4 P1"][..]),
+        (HAAS, &["G8 P1", "G5.1 Q1"]),
+        ("fanuc-lathe", &["G8 P1", "G5.1 Q1"]),
+        (MAZAK, &["G54.4 P1"]),
+        (OKUMA_MILL, &["G62 X1 Y0 Z0"]),
+    ] {
+        let dialect = Dialect::new(id);
+        let alone = |block: &str| {
+            dialect
+                .checked(&["G90 G21 G17", "G0 X10. Z5.", block, "M2"])
+                .contains(&"3 aloneInBlock".to_string())
+        };
+        for block in blocks {
+            for end in [";", " ;", "; (FINISH)", " (FINISH);", ";;"] {
+                let block = format!("{}{}", block, end);
+                assert!(!alone(&block), "{}: {}", id, block);
+            }
+            for more in [" M8;", "; M8", "; G1 X20. F100.;"] {
+                let block = format!("{}{}", block, more);
+                assert!(alone(&block), "{}: {}", id, block);
+            }
+        }
+    }
+    // The end of a data entry (`G10 L50` ... `G11;`).
+    for id in [FANUC, HAAS] {
+        let program = ["G10 L50;", "N5140 R500;", "G11;", "M2;"];
+        let rows = Dialect::new(id).checked(&program);
+        assert!(
+            !rows.iter().any(|row| row.ends_with(" aloneInBlock")),
+            "{}: {:?}",
+            id,
+            rows
+        );
+    }
+}
+
 /// The feed beside `G5.1 Q1` and `G5 P10000` is the feed from there on as well (B-63534EN-02
 /// p.536-537), so the commands go on reading it as one.
 #[test]
