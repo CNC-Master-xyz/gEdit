@@ -519,3 +519,48 @@ export function notDrawableTexts(model: BackplotModel): string[] {
   if (model.arcs.reduced) out.push(t('backplot.arcsReduced'));
   return out;
 }
+
+/** Where a click goes: the editor, or an open comparison that covers it. */
+export interface GoToBlockDeps {
+  /** The document an open comparison shows, or `null` with none open. */
+  comparedDoc(): string | null;
+  /** Puts the cursor of the comparison on a line of its document; says in the status bar when there is no such line. */
+  goToComparedLine(line: number): boolean;
+  reveal(docId: string, line: number): void;
+}
+
+/**
+ * Goes to a block of the plotted program. A comparison takes the place of the editors, and
+ * `editor.reveal` then does nothing: the block is shown in the comparison when that shows the program.
+ */
+export function goToBlock(deps: GoToBlockDeps, docId: string | null, line: number): void {
+  if (docId === null) return;
+  if (deps.comparedDoc() === docId) deps.goToComparedLine(line);
+  else deps.reveal(docId, line);
+}
+
+/** An element Svelte has bound: `bind:this` gives `undefined` before the first one and `null` after it went away. */
+type Bound<T> = T | null | undefined;
+
+/** Tells the size of the box, now and when it changes, until the returned function runs. No box, nothing to watch. */
+export function followSize(box: Bound<HTMLElement>, resize: (width: number, height: number) => void): (() => void) | undefined {
+  if (box == null || typeof ResizeObserver === 'undefined') return undefined;
+  const observer = new ResizeObserver(() => {
+    const rect = box.getBoundingClientRect();
+    resize(Math.floor(rect.width), Math.floor(rect.height));
+  });
+  observer.observe(box);
+  return () => observer.disconnect();
+}
+
+/** A wheel listener that may cancel the page's scroll, until the returned function runs. */
+export function followWheel(canvas: Bound<HTMLCanvasElement>, wheel: (event: WheelEvent) => void): (() => void) | undefined {
+  if (canvas == null) return undefined;
+  canvas.addEventListener('wheel', wheel, { passive: false });
+  return () => canvas.removeEventListener('wheel', wheel);
+}
+
+/** The canvas's drawing context, or `null` where there is no canvas to draw on. */
+export function contextOf(canvas: Bound<HTMLCanvasElement>): CanvasRenderingContext2D | null {
+  return canvas == null ? null : canvas.getContext('2d');
+}

@@ -202,7 +202,8 @@ coordinates, **over each other**. A note says so when the program uses more than
 ## What is not drawn
 
 Everything gEdit cannot place is listed in the panel under **Not drawn**, by reason, with the line.
-A click on a row goes to that line. Nothing is guessed.
+A click on a row goes to that line. Nothing is guessed. While a comparison of the program is open, a click
+in the plot or on a row goes to the line in the comparison.
 
 | Reason | What it means |
 |---|---|
