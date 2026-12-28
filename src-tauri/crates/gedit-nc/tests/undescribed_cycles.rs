@@ -430,7 +430,8 @@ fn the_words_of_a_din_iso_probing_cycle_let_no_command_pass() {
         let program = program(cycle);
         let got = answer(DIN_ISO, "address_arithmetic", ADD, &program);
         assert!(got.text.contains(cycle), "{}", got.whole);
-        assert!(got.on(4).contains(&"cycle-not-reviewed"), "{}", got.whole);
+        // 5h-37: the whole block is held back, as one with a code gEdit does not know.
+        assert!(got.on(4).contains(&"unknown-code"), "{}", got.whole);
 
         let lines: Vec<String> = program.iter().map(|line| line.to_string()).collect();
         let effective = load(&format!("resolved/effective/{DIN_ISO}/defaults.json"));
@@ -546,6 +547,78 @@ fn a_probing_cycle_over_several_blocks_and_one_without_an_entry_are_held_back_to
                 got.whole
             );
         }
+    }
+}
+
+/// Wherever the probing block leaves the tool, a run on a selection does not move that point: an
+/// arc, a distance and a plunge right behind it are refused, not only warned about.
+#[test]
+fn a_selection_that_goes_on_from_a_probing_block_is_refused() {
+    let klartext = ["L IX-43 F300", "CR X+20 Y+20 R+30 DR+", "L Z-5 F300"];
+    let din_iso = ["G91 G01 X-43 F300 *", "G02 X+20 Y+20 R+30 F300 *"];
+    let klartext = klartext.map(|first| (KLARTEXT, "", first, "L X-22 Y-14 F300"));
+    let din_iso = din_iso.map(|first| (DIN_ISO, " *", first, "G90 G01 X-22 Y-14 *"));
+    for (id, end, first, last) in klartext.into_iter().chain(din_iso) {
+        let start: &[&str] = match id {
+            KLARTEXT => &["TOOL CALL 5 Z S3000", "L Z+100 R0 FMAX M3"],
+            _ => &["T5 G17 S3000 *", "G00 G40 G90 Z+100 M3 *"],
+        };
+        let probes: &[&str] = match id {
+            KLARTEXT => &[
+                "TCH PROBE 0.1 X+24 Y+14 Z+16",
+                "TCH PROBE 499.1 X+24 Y+14",
+                "TCH PROBE 410 DATUM Q321=+50",
+                "TCH PROBE 444 PROBING IN 3-D Q263=+50",
+            ],
+            _ => &["G55 P01 10 P02 Z- X+24 Y+14 Z+16", "G410 Q321=+50"],
+        };
+        for place in ["", "X+10 Y+7"] {
+            for probe in probes {
+                let moved = match id {
+                    KLARTEXT => format!("L {place} F300"),
+                    _ => format!("G01 {place} F300 *"),
+                };
+                let probe = format!("{probe}{end}");
+                let mut program = start.to_vec();
+                if !place.is_empty() {
+                    program.push(&moved);
+                }
+                program.extend([probe.as_str(), first, last]);
+                let line = program.len() - 1;
+                for command in ["rotate", "mirror"] {
+                    let params = match command {
+                        "rotate" => r#"{"angle": 90}"#,
+                        _ => r#"{"about": "y-axis"}"#,
+                    };
+                    let got = answer_for(id, command, params, &program, (line, line + 1));
+                    let whole = format!("{command} {program:?}: {}", got.whole);
+                    assert_eq!(got.text, program.join("\n"), "{whole}");
+                    assert!(got.on(line as i64).contains(&"selection-start"), "{whole}");
+                }
+            }
+        }
+    }
+}
+
+/// A probing cycle moves the tool: Translate does not write an axis into a move behind it from
+/// where the tool stood in front of it.
+#[test]
+fn no_word_is_added_from_the_point_in_front_of_a_probing_cycle() {
+    for cycle in [
+        "TCH PROBE 410 DATUM Q321=+50",
+        "TCH PROBE 444 PROBING IN 3-D Q263=+50",
+    ] {
+        let program = [
+            "TOOL CALL 5 Z S3000",
+            "L X+10 Y+7 Z+100 R0 FMAX M3",
+            cycle,
+            "L X+21 F300",
+            "L X-22 Y-14 Z+50 F300",
+        ];
+        let (command, params) = MOVES[0];
+        let got = answer_for(KLARTEXT, command, params, &program, (4, 5));
+        assert_eq!(got.text, program.join("\n"), "{}", got.whole);
+        assert!(got.on(4).contains(&"selection-start"), "{}", got.whole);
     }
 }
 

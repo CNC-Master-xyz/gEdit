@@ -1447,7 +1447,7 @@ pub struct ModalInterpreter<'a> {
     index: HashMap<String, usize>,
     /// The database has a code whose positions are not read (`effectUnread`).
     has_unread: bool,
-    /// The keywords of those codes that it has with a number behind them only (Klartext `TCH PROBE`).
+    /// The keywords of those codes that take a number behind them (Klartext `TCH PROBE`).
     numbered: HashSet<String>,
     facts: Vec<Facts>,
     profile: &'a Json,
@@ -1687,7 +1687,7 @@ impl<'a> ModalInterpreter<'a> {
         let numbered = index.iter().filter_map(|(code, place)| {
             let (name, number) = code.rsplit_once(' ')?;
             let unread = entries[*place].effect_unread && all_digits(number);
-            (unread && !index.contains_key(name)).then(|| name.to_string())
+            unread.then(|| name.to_string())
         });
         let numbered = numbered.collect();
         let cycle_is = |entry: &CodeEntry, value: &str| entry.sets.text("cycle") == Some(value);
@@ -4217,16 +4217,22 @@ impl<'a> ModalInterpreter<'a> {
             Kind::Keyword => keyword_code(tokens, i, &self.index),
             _ => return None,
         };
-        if let Some(place) = self.entry_at(&code) {
-            let named = self.codes[place].get("code").as_str().unwrap_or(&code);
-            return self.entries[place].effect_unread.then(|| named.to_string());
+        if token.kind == Kind::Keyword && self.numbered.contains(&lex::normalize_code(&code)) {
+            // Only the keyword was found: the number behind it has no entry.
+            if let Some(number) = keyword_parts(tokens, i).1 {
+                return Some(format!("{code} {number}"));
+            }
         }
-        let numbered =
-            token.kind == Kind::Keyword && self.numbered.contains(&lex::normalize_code(&code));
-        numbered.then(|| match keyword_parts(tokens, i).1 {
-            Some(number) => format!("{code} {number}"),
-            None => code,
-        })
+        let place = self.entry_at(&code)?;
+        let named = self.codes[place].get("code").as_str().unwrap_or(&code);
+        self.entries[place].effect_unread.then(|| named.to_string())
+    }
+
+    /// Whether `code`, a name of [`crate::path::Step::unknown_codes`], came from
+    /// [`Self::unread_code`]: it probes, and leaves the tool where the program does not say.
+    pub fn probes(&self, code: &str) -> bool {
+        let numbered = |(name, _): (&str, &str)| self.numbered.contains(&lex::normalize_code(name));
+        self.is_unread(code) || code.rsplit_once(' ').is_some_and(numbered)
     }
 
     /// Whether the database describes `code`, a name of [`crate::path::Step::unknown_codes`]: the

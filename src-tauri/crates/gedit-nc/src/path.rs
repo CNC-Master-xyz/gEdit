@@ -2410,6 +2410,10 @@ impl<'a> PathTracker<'a> {
     /// Moves the path by one block; false when the block writes nothing that can.
     fn block(&mut self, step: &mut Step<'a>, tokens: &[Token], line: i64, record: bool) -> bool {
         let moved = self.block_moves(step, tokens, line, record);
+        if step.unknown_codes.iter().any(|c| self.interp.probes(c)) {
+            // A probing cycle moves the tool, and gEdit does not read where it leaves it.
+            self.forget_path();
+        }
         if step.kind != "data" {
             for read in &step.reads {
                 if !self.axes.angular.contains(&read.axis) {

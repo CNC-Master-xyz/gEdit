@@ -2030,6 +2030,8 @@ struct Opened {
     text: String,
     /// Several ways to the block bring the tool to different points.
     meets: bool,
+    /// The block probes (`TCH PROBE 0.1 X+5`): the tool moves, and gEdit does not read where to.
+    probes: bool,
 }
 
 /// A block that takes the tool down along Z, or drills, at a point of the plane that the run does
@@ -2502,6 +2504,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if modal::program_start_of(text, self.cp).is_some() {
             self.homed.clear();
         }
+        let interp = &self.tracker.interp;
+        let probes = step.unknown_codes.iter().any(|code| interp.probes(code));
         for axis in PLANE {
             let codes = || {
                 let entries = step.entries.iter();
@@ -2526,11 +2530,12 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
             // Known behind the block above and not in front of this one: several ways meet here.
             let before = path::position(&step.before, axis).is_some();
-            if self.placed.remove(axis) || before {
+            if self.placed.remove(axis) || before || probes {
                 let opened = Opened {
                     line: step.line,
                     text: quote(text),
-                    meets: !before,
+                    meets: !before && !probes,
+                    probes,
                 };
                 self.opened.insert(axis, opened);
             }
@@ -3408,7 +3413,25 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if open && beside.is_none() {
             let falling = self.falling(step, roles);
             let cuts = arc || falling == Falling::Cuts;
-            if cuts || self.counts_from_start(roles) {
+            let counts = self.counts_from_start(roles);
+            let cause = match cuts || counts || falling != Falling::No {
+                true => self.unwritten_start(&known)?.flatten(),
+                false => None,
+            };
+            if cause.is_some_and(|cause| cause.probes) {
+                // Wherever the probing leaves the tool, the run does not move that point.
+                if falling != Falling::No {
+                    let point = match falling {
+                        Falling::Rapid => geom::RAPID_POINT,
+                        _ => geom::UNMOVED_POINT,
+                    };
+                    let says = Says::Refuses("selection-start", point.to_string());
+                    self.note_fall(step, falling, says);
+                } else {
+                    let what = if arc { "an arc" } else { "an incremental move" };
+                    block.refuse("selection-start", written, what);
+                }
+            } else if cuts || counts {
                 self.note_unwritten_start(step, &known)?;
             } else if falling != Falling::No && self.start_unwritten.is_none() {
                 if let Some(cause) = self.unwritten_start(&known)? {
@@ -5664,7 +5687,7 @@ pub fn plane_findings<P: PlaneParams>(
             if let Some((at, cause)) = unwritten {
                 let why = match cause {
                     None => "No line above this block says where the tool stands.".to_string(),
-                    Some(Opened { line, text, meets }) if *meets => format!("Where the tool stands before this block is not known: the program can come to line {line} ({text}) from another place."),
+                    Some(Opened { line, text, meets, .. }) if *meets => format!("Where the tool stands before this block is not known: the program can come to line {line} ({text}) from another place."),
                     Some(Opened { line, text, .. }) => format!("Where the tool stands before this block is not known: line {line} ({text}) leaves it open."),
                 };
                 let mut out = Obj::new();

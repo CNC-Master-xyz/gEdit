@@ -789,7 +789,8 @@ export interface CodeEntry {
    * coordinate system (a Heidenhain probing cycle), and gEdit does not read that. Every command
    * that moves or measures positions takes the block for one with a code it does not know:
    * Translate, Rotate and Mirror refuse it (`unknown-code`), and a selection behind it gets the
-   * warning. The help and Edit Cycle use the entry like any other. Only `true`.
+   * warning. Behind it no command knows where the tool stands. The help and Edit Cycle use the
+   * entry like any other. Only `true`.
    *
    * Not the profile's `syntax.positionsUnread`: that one is for a whole dialect whose positions are
    * not read yet and goes when they are; this one is for one code, and it stays then.

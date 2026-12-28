@@ -264,7 +264,7 @@
         },
         "effectUnread": {
           "title": "The effect on the coordinates is not read",
-          "description": "true on a code that has an entry for the help, but holds positions, moves axes to a place the program does not write, sets the datum or turns the coordinate system in a way gEdit does not read (a Heidenhain probing cycle). The commands treat the block as one with a code they do not know: Translate, Rotate and Mirror refuse it, and a selection behind it gets a warning. Not the same as positionsUnread of a profile: that one is for a whole dialect whose positions are not read yet and goes when they are, this one is for one code and stays then.",
+          "description": "true on a code that has an entry for the help, but holds positions, moves axes to a place the program does not write, sets the datum or turns the coordinate system in a way gEdit does not read (a Heidenhain probing cycle). The commands treat the block as one with a code they do not know: Translate, Rotate and Mirror refuse it, and a selection behind it gets a warning. Where the tool stands behind it is not known. Not the same as positionsUnread of a profile: that one is for a whole dialect whose positions are not read yet and goes when they are, this one is for one code and stays then.",
           "type": "boolean"
         },
         "actsAs": {
