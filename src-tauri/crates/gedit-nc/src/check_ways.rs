@@ -9,11 +9,11 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::block::{self, BlockLine, BlockReader};
+use crate::block::{self, BlockLine};
 use crate::carried::{Carried, Effect};
 use crate::code_entry::CodeEntries;
 use crate::json::Json;
-use crate::lex::{self, CompiledProfile, Kind};
+use crate::lex::{self, CompiledProfile, Kind, LineState};
 use crate::modal::FeedModeTracker;
 use crate::re::{Flags, Regex};
 use crate::tap_words;
@@ -72,6 +72,7 @@ pub enum Since {
 /// A code that made a state, as a finding names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cause {
+    /// 0 for what holds from the start of the program.
     pub line: i64,
     pub name: String,
     /// The spindle stands because of a tool change.
@@ -84,6 +85,14 @@ impl Cause {
             line,
             name: name.to_string(),
             change: false,
+        }
+    }
+
+    fn since(&self) -> Since {
+        if self.line > 0 {
+            Since::Line(self.line)
+        } else {
+            Since::Start
         }
     }
 }
@@ -125,24 +134,12 @@ impl Rests {
         }
     }
 
-    pub fn on(
-        state: State,
-        cause: &Cause,
-        says: impl Fn(&Cause) -> String + 'static,
-    ) -> Rests {
+    pub fn on(state: State, cause: &Cause, says: impl Fn(&Cause) -> String + 'static) -> Rests {
         Rests {
             said: says(cause),
             says: Some(Rc::new(says)),
-            ..Rests::on_line(state, cause.line)
-        }
-    }
-
-    /// The finding names no cause, and has these words where it would name one.
-    pub fn without(self, said: &str, says: impl Fn(&Cause) -> String + 'static) -> Rests {
-        Rests {
-            says: Some(Rc::new(says)),
-            said: said.to_string(),
-            ..self
+            since: cause.since(),
+            state,
         }
     }
 
@@ -165,6 +162,9 @@ pub struct Gate {
     /// blocks it is true for as well.
     pub tail: String,
     pub later: Vec<i64>,
+    /// The state from the start of the program is a cause too (the spindle, in a program that starts
+    /// it somewhere).
+    pub from_start: bool,
 }
 
 /// What becomes of a finding.
@@ -214,6 +214,7 @@ impl Trace {
             row: None,
             tail,
             later: Vec::new(),
+            from_start: false,
         });
         self.gates.len() - 1
     }
@@ -267,21 +268,24 @@ impl Trace {
         });
         let failed: BTreeSet<State> = failed.collect();
         let causes = |state: State| self.causes.get(&state).into_iter().flatten();
-        let others = failed.iter().flat_map(|state| {
-            let facts = causes(*state).map(|cause| (*state, Since::Line(cause.line)));
-            facts.collect::<Vec<Fact>>()
-        });
-        let others = self.follow(others.collect(), &program, &carried, &node)?;
+        let mut others: Vec<Fact> = Vec::new();
+        for state in &failed {
+            others.push((*state, Since::Start));
+            others.extend(causes(*state).map(|cause| (*state, cause.since())));
+        }
+        let others = self.follow(others, &program, &carried, &node)?;
         // The nearest one above the block, else the last one below it.
-        let other = |line: i64, rests: Option<&Rests>| {
-            let rests = rests?;
+        let start = Cause::new(0, "");
+        let other = |line: i64, gate: &Gate| {
+            let rests = gate.rests.as_ref()?;
             let says = rests.says.as_ref()?;
             let at = node(line)?;
             let reaches = |cause: &&Cause| {
-                let fact = (rests.state, Since::Line(cause.line));
+                let fact = (rests.state, cause.since());
                 others.facts.binary_search(&fact).is_ok() && others.holds(at, fact, false)
             };
-            let found = causes(rests.state).filter(reaches);
+            let start = gate.from_start.then_some(&start);
+            let found = causes(rests.state).chain(start).filter(reaches);
             let found = found.max_by_key(|cause| (cause.line < line, cause.line))?;
             Some((found.clone(), says(found)))
         };
@@ -293,7 +297,7 @@ impl Trace {
             let lines_of = std::iter::once(&gate.line).chain(&gate.later);
             for line in lines_of {
                 let own = holds(*line, rests);
-                let cause = if own { None } else { other(*line, rests) };
+                let cause = if own { None } else { other(*line, gate) };
                 if own || cause.is_some() {
                     let moved = *line != gate.line;
                     let block = moved.then(|| (*line, program.text(node(*line), lines)));
@@ -423,30 +427,60 @@ impl Program {
         let mut optional: Vec<usize> = Vec::new();
         let mut jumps: HashSet<usize> = HashSet::new();
         let mut parts: Vec<usize> = Vec::new();
-        let mut blocks = BlockReader::new(cp, None);
-        let mut walk = blocks.blocks(lines, 0);
+        let moves_only = MovesOnly::of(cp, axes);
+        let mut state: Option<LineState> = None;
+        let mut index = 0;
         let mut node = 0;
-        while let Some(mut block) = walk.next_block() {
+        while index < lines.len() {
             let mut moves = false;
-            for line in block.iter_mut() {
-                block::read_line(&mut tracker, line, false, true);
+            let mut block: Vec<BlockLine> = Vec::new();
+            while let Some(text) = lines.get(index) {
+                let head = lex::continues_block(text, cp);
+                let open = state.is_some_and(|state| state.continuation);
+                if !block.is_empty() && !open && !head {
+                    break;
+                }
+                let known = !open && !head && !state.is_some_and(|state| state.comment);
+                let number = known.then(|| moves_only.number_of(text)).flatten();
+                let read = number.map_or(*text, |(number, _)| number);
+                let (tokens, next) = lex::tokenize_line(read, cp, state);
+                state = Some(next);
+                index += 1;
                 node_of.push(node);
+                let mut line = BlockLine {
+                    index: index - 1,
+                    text: read,
+                    tokens,
+                    head,
+                    entries: Vec::new(),
+                    written: Vec::new(),
+                    owners: HashMap::new(),
+                };
+                if let Some((_, axis)) = number {
+                    moves = moves || axis;
+                    block.push(line);
+                    continue;
+                }
+                block::read_line(&mut tracker, &mut line, false, true);
                 moves = moves
                     || line.tokens.iter().any(|t| {
                         t.kind == Kind::Word
                             && axes.contains(&t.address.as_deref().unwrap_or("").to_uppercase())
                     });
-                let masked = || lex::mask_chars(&line.text.chars().collect::<Vec<char>>(), cp);
-                let holds = |rule: &Regex| {
-                    let masked: Vec<char> = masked().chars().collect();
-                    rule.search(&masked).is_some()
-                };
-                if files.iter().any(holds) {
-                    calls.push(node);
+                if !files.is_empty() || part_start.is_some() {
+                    let text: Vec<char> = text.chars().collect();
+                    let masked: Vec<char> = lex::mask_chars(&text, cp).chars().collect();
+                    if files.iter().any(|rule| rule.search(&masked).is_some()) {
+                        calls.push(node);
+                    }
+                    if part_start
+                        .as_ref()
+                        .is_some_and(|rule| rule.search(&masked).is_some())
+                    {
+                        parts.push(node);
+                    }
                 }
-                if part_start.as_ref().is_some_and(holds) {
-                    parts.push(node);
-                }
+                block.push(line);
             }
             if block
                 .iter()
@@ -483,6 +517,90 @@ impl Program {
     }
 }
 
+/// Lines that only move the axes (`N20 G1 X10. Y-5. F100.`): most of a program, and nothing of them
+/// but their number says where a run goes.
+struct MovesOnly {
+    /// The letters of an axis or a feed, which need a number behind them.
+    letters: [bool; 128],
+    feed: Option<u8>,
+}
+
+impl MovesOnly {
+    fn of(cp: &CompiledProfile, axes: &HashSet<String>) -> MovesOnly {
+        let feed = cp.profile.get("addresses").get("feed").as_str();
+        MovesOnly::with(axes.iter().map(String::as_str), feed)
+    }
+
+    fn with<'n>(axes: impl Iterator<Item = &'n str>, feed: Option<&'n str>) -> MovesOnly {
+        let mut letters = [false; 128];
+        for name in axes.chain(feed) {
+            if let [letter] = name.as_bytes() {
+                letters[usize::from(letter & 127)] = letter.is_ascii_uppercase();
+            }
+        }
+        for letter in *b"GN" {
+            letters[usize::from(letter)] = false;
+        }
+        let feed = feed.and_then(|name| name.as_bytes().first().copied());
+        MovesOnly { letters, feed }
+    }
+
+    /// The block number in front of such a line, or an empty text, and whether an axis moves; `None`
+    /// for any other line.
+    fn number_of<'l>(&self, text: &'l str) -> Option<(&'l str, bool)> {
+        let bytes = text.as_bytes();
+        let blanks = |mut at: usize| {
+            while matches!(bytes.get(at), Some(b' ' | b'\t')) {
+                at += 1;
+            }
+            at
+        };
+        let digits = |mut at: usize| {
+            while bytes.get(at).is_some_and(u8::is_ascii_digit) {
+                at += 1;
+            }
+            at
+        };
+        let mut at = blanks(0);
+        let mut number = "";
+        if bytes.get(at) == Some(&b'N') {
+            let end = digits(at + 1);
+            if end == at + 1 {
+                return None;
+            }
+            number = &text[..end];
+            at = blanks(end);
+        }
+        if bytes.get(at) == Some(&b'G') {
+            let end = digits(at + 1);
+            if !matches!(&bytes[at + 1..end], b"0" | b"1" | b"00" | b"01")
+                || bytes.get(end) == Some(&b'.')
+            {
+                return None;
+            }
+            at = blanks(end);
+        }
+        let (mut words, mut moves) = (0, false);
+        while let Some(letter) = bytes.get(at) {
+            if !letter.is_ascii() || !self.letters[usize::from(*letter)] {
+                return None;
+            }
+            let value = at + 1;
+            at = value;
+            while matches!(bytes.get(at), Some(b'0'..=b'9' | b'.' | b'+' | b'-')) {
+                at += 1;
+            }
+            if at == value {
+                return None;
+            }
+            words += 1;
+            moves = moves || self.feed != Some(*letter);
+            at = blanks(at);
+        }
+        (words > 0).then_some((number, moves))
+    }
+}
+
 /// The calls of a program on another device (Fanuc `M198`): the ways leave them out.
 fn calls_of_files(cp: &CompiledProfile) -> Vec<Regex> {
     let rules = cp.profile.get("numbering").get("calls").items().iter();
@@ -516,4 +634,38 @@ fn is_jump(line: &BlockLine) -> bool {
                 .trim_start_matches('0');
             t.address.as_deref() == Some("D") && ["9", "10", "11", "12"].contains(&number)
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_that_only_moves_gives_its_number() {
+        let lines = MovesOnly::with(["X", "Y", "Z", "IX"].into_iter(), Some("F"));
+        for (text, number) in [
+            ("G1 X10. Y-5.", Some(("", true))),
+            ("N20 G01X.5F100.", Some(("N20", true))),
+            (" N20 X+1 Z2", Some((" N20", true))),
+            ("F100.", Some(("", false))),
+            ("", None),
+            ("N20", None),
+            ("G2 X1.", None),
+            ("G1.1 X1.", None),
+            ("G10 X1.", None),
+            ("N X1.", None),
+            ("N20: X1.", None),
+            ("/X1.", None),
+            ("X1. M5", None),
+            ("X#1", None),
+            ("X=1", None),
+            ("XY", None),
+            ("X1. (A)", None),
+            ("X1. \u{e9}", None),
+            ("GOTO 20", None),
+            ("L X1.", None),
+        ] {
+            assert_eq!(lines.number_of(text), number, "{text}");
+        }
+    }
 }

@@ -25,7 +25,8 @@ pub struct Effect {
     pub gives: u64,
     /// The block may not run (`/`, `IF`): what holds before it can hold behind it too.
     pub optional: bool,
-    /// The bits nobody can tell behind the block: it runs a program that is not in the text.
+    /// The bits nobody can tell behind the block: it runs a program that is not in the text. Where
+    /// the block may not run they are still known.
     pub lost: u64,
 }
 
@@ -45,11 +46,64 @@ fn through(first: Passed, then: Passed) -> Passed {
     (then.0 | first.0 & then.1, first.1 & then.1)
 }
 
+/// What can hold before the blocks a run comes to. The main programs come to most blocks, a called
+/// one to a few.
+enum Before {
+    Most(Vec<Option<Passed>>),
+    Few(HashMap<usize, Passed>),
+}
+
+impl Default for Before {
+    fn default() -> Before {
+        Before::Few(HashMap::new())
+    }
+}
+
+impl Before {
+    fn get(&self, node: usize) -> Option<Passed> {
+        match self {
+            Before::Most(all) => all.get(node).copied().flatten(),
+            Before::Few(some) => some.get(&node).copied(),
+        }
+    }
+
+    /// Adds what a way brings, and answers whether it is new.
+    fn join(&mut self, node: usize, more: Passed) -> bool {
+        match self {
+            Before::Most(all) => {
+                if node >= all.len() {
+                    all.resize(node + 1, None);
+                }
+                join(&mut all[node], more)
+            }
+            Before::Few(some) => {
+                let mut known = some.get(&node).copied();
+                let new = join(&mut known, more);
+                some.extend(known.filter(|_| new).map(|known| (node, known)));
+                new
+            }
+        }
+    }
+
+    fn each(&self, mut take: impl FnMut(usize, Passed)) {
+        match self {
+            Before::Most(all) => {
+                for (node, known) in all.iter().enumerate() {
+                    if let Some(known) = known {
+                        take(node, *known);
+                    }
+                }
+            }
+            Before::Few(some) => some.iter().for_each(|(node, known)| take(*node, *known)),
+        }
+    }
+}
+
 /// The main programs as one (`body` is `None`), or a called program.
 #[derive(Default)]
 struct Part {
     body: Option<usize>,
-    before: HashMap<usize, Passed>,
+    before: Before,
     /// What holds where it comes back; `None` until it does.
     back: Option<Passed>,
     callers: BTreeSet<(usize, usize)>,
@@ -63,6 +117,8 @@ pub struct Carried<'w> {
     /// Whether the written order leads to a block. Where it only counts because nothing else
     /// leads there (behind `M30` or a jump), no run comes.
     written: Vec<bool>,
+    /// The blocks that only go to the next one: no jump, no call, no return.
+    straight: Vec<bool>,
     calls: bool,
 }
 
@@ -73,6 +129,7 @@ impl<'w> Carried<'w> {
             steps: HashMap::new(),
             elsewhere: HashMap::new(),
             written: Vec::new(),
+            straight: vec![true; ways.end() + 1],
             calls: false,
         };
         // The places no block stands at are found from the blocks they lead to.
@@ -116,6 +173,29 @@ impl<'w> Carried<'w> {
             if at <= ways.end() {
                 let above = ways.before(at).last();
                 out.written.push(above.is_some_and(|way| way.sure));
+                out.straight[at] &= ways.bodies(at).is_empty();
+            }
+            for body in ways.bodies(at) {
+                for end in ways.body(*body).ends.iter() {
+                    out.straight
+                        .get_mut(*end)
+                        .into_iter()
+                        .for_each(|s| *s = false);
+                }
+            }
+        }
+        for node in out.steps.keys().chain(out.elsewhere.keys()) {
+            out.straight
+                .get_mut(*node)
+                .into_iter()
+                .for_each(|s| *s = false);
+        }
+        for body in out.elsewhere.values().flatten().map(|(body, _)| *body) {
+            for end in ways.body(body).ends.iter() {
+                out.straight
+                    .get_mut(*end)
+                    .into_iter()
+                    .for_each(|s| *s = false);
             }
         }
         out
@@ -130,29 +210,66 @@ impl<'w> Carried<'w> {
     /// `first`. `None` for a program with too many ways.
     pub fn before(&self, effects: &HashMap<usize, Effect>, first: u64) -> Option<Vec<Option<u64>>> {
         let ways = self.ways;
-        let mut parts = vec![Part::default()];
+        let mut parts = vec![Part {
+            before: Before::Most(vec![None; ways.end() + 1]),
+            ..Part::default()
+        }];
+        // The effect of each block, by its place in `known`; 0 for none.
+        let mut effect_of: Vec<u32> = vec![0; ways.end() + 1];
+        let mut known: Vec<Effect> = vec![Effect::default()];
+        for (node, effect) in effects {
+            if let Some(place) = effect_of.get_mut(*node) {
+                *place = known.len() as u32;
+                known.push(*effect);
+            }
+        }
+        let effects = known;
         let mut part_of: HashMap<usize, usize> = HashMap::new();
         let mut open: Vec<(usize, usize)> = Vec::new();
         for entry in ways.entries().iter().rev() {
-            parts[0].before.insert(*entry, (first, 0));
+            parts[0].before.join(*entry, (first, 0));
             open.push((0, *entry));
         }
         let own = |node: usize, before: Passed| -> (Passed, u64) {
-            let Some(effect) = effects.get(&node) else {
-                return (before, !0);
+            let effect = match effect_of.get(node) {
+                None | Some(0) => return (before, !0),
+                Some(place) => &effects[*place as usize],
             };
             let keeps = if effect.optional { !0 } else { !effect.ends };
             let behind = (before.0 & keeps | effect.gives, before.1 & keeps);
-            (behind, !effect.lost)
+            (behind, if effect.optional { !0 } else { !effect.lost })
+        };
+        let optional = |node: usize| {
+            let place = effect_of.get(node).copied().unwrap_or(0);
+            effects[place as usize].optional
         };
         let mut steps = 0;
         let most = LEAST + PASSES * ways.end();
-        while let Some((part, node)) = open.pop() {
+        while let Some((part, mut node)) = open.pop() {
+            let Some(mut before) = parts[part].before.get(node) else {
+                continue;
+            };
+            // Down to the next block that goes somewhere else.
+            while self.straight.get(node) == Some(&true) {
+                steps += 1;
+                let ((gives, lets), known) = own(node, before);
+                before = (gives & known, lets & known);
+                if self.written.get(node + 1) != Some(&true)
+                    || !parts[part].before.join(node + 1, before)
+                {
+                    break;
+                }
+                node += 1;
+                before = parts[part].before.get(node).unwrap_or(before);
+            }
             steps += 1;
             if steps > most {
                 return None;
             }
-            let (behind, known) = own(node, parts[part].before[&node]);
+            if self.straight.get(node) == Some(&true) {
+                continue;
+            }
+            let (behind, known) = own(node, before);
             let mut after = ways.passes(node).then_some(behind);
             let mut to: Vec<(usize, Passed)> = Vec::new();
             let none = Vec::new();
@@ -163,7 +280,7 @@ impl<'w> Carried<'w> {
                     let start = ways.body(body).start;
                     parts.push(Part {
                         body: Some(body),
-                        before: HashMap::from([(start, (0, !0))]),
+                        before: Before::Few(HashMap::from([(start, (0, !0))])),
                         ..Part::default()
                     });
                     open.push((parts.len() - 1, start));
@@ -191,7 +308,7 @@ impl<'w> Carried<'w> {
                     open.extend(parts[part].callers.iter().copied());
                 }
                 // A return behind a skip mark or an `IF` may not run.
-                if !back || effects.get(&node).is_some_and(|effect| effect.optional) {
+                if !back || optional(node) {
                     to.extend(
                         self.steps
                             .get(&node)
@@ -205,11 +322,7 @@ impl<'w> Carried<'w> {
                 }
             }
             for (target, bits) in to {
-                let mut known = parts[part].before.get(&target).copied();
-                if join(&mut known, bits) {
-                    parts[part]
-                        .before
-                        .extend(known.map(|known| (target, known)));
+                if parts[part].before.join(target, bits) {
                     open.push((part, target));
                 }
             }
@@ -223,20 +336,21 @@ impl<'w> Carried<'w> {
             for part in 1..parts.len() {
                 let mut bits = entered[part];
                 for (caller, node) in &parts[part].callers {
-                    let ((gives, lets), _) = own(*node, parts[*caller].before[node]);
+                    let before = parts[*caller].before.get(*node).unwrap_or_default();
+                    let ((gives, lets), _) = own(*node, before);
                     bits |= gives | lets & entered[*caller];
                 }
                 changed = changed || bits != entered[part];
                 entered[part] = bits;
             }
         }
-        let mut out = vec![None; ways.end() + 1];
+        let mut out: Vec<Option<u64>> = vec![None; ways.end() + 1];
         for (part, entered) in parts.iter().zip(entered) {
-            for (node, (gives, lets)) in &part.before {
-                if let Some(bits) = out.get_mut(*node) {
+            part.before.each(|node, (gives, lets)| {
+                if let Some(bits) = out.get_mut(node) {
                     *bits = Some(bits.unwrap_or(0) | gives | lets & entered);
                 }
-            }
+            });
         }
         Some(out)
     }

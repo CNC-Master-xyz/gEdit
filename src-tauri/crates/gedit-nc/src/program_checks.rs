@@ -839,6 +839,8 @@ struct Run<'a> {
     trace: Trace,
     /// The finding for the spindle stop in force, and the one for the cancelled offset.
     stop_gate: Option<usize>,
+    /// The first finding of the program being read, among those of `trace`.
+    program_gates: usize,
     cancel_gate: Option<usize>,
     /// The line that switched the constant surface speed on.
     surface_from: Option<i64>,
@@ -1193,6 +1195,7 @@ impl<'a> Run<'a> {
             never_rows: Vec::new(),
             trace: Trace::default(),
             stop_gate: None,
+            program_gates: 0,
             cancel_gate: None,
             surface_from: None,
             work_range: Vec::new(),
@@ -1592,6 +1595,16 @@ impl<'a> Run<'a> {
         for (check, line, message, gate) in std::mem::take(&mut self.turning_rows) {
             if self.main_program {
                 self.add_gated(check, line, "warning", message, gate);
+            }
+        }
+        let gates = self.trace.gates.len();
+        let since = std::mem::replace(&mut self.program_gates, gates);
+        if self.spindle_ever && self.from_start {
+            for gate in &mut self.trace.gates[since..] {
+                gate.from_start = gate
+                    .rests
+                    .as_ref()
+                    .is_some_and(|r| r.state == State::Spindle);
             }
         }
         let rows = std::mem::take(&mut self.never_rows);
@@ -2763,7 +2776,12 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                     word, at
                 );
                 let message = format!("{}{}", shown(&block.text()), tail);
-                let cancelled = |cause: &Cause| format!("{} cancelled the tool offset (line {})", cause.name, cause.line);
+                let cancelled = |cause: &Cause| {
+                    format!(
+                        "{} cancelled the tool offset (line {})",
+                        cause.name, cause.line
+                    )
+                };
                 let rests = Rests::on(State::Offset, &Cause::new(at, &word), cancelled);
                 let gate = run.trace.gate(line, Some(rests), tail);
                 run.add_gated(OFFSET_CANCEL_CUT, line, "warning", message, gate);
@@ -2912,9 +2930,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             (State::Tcp, f.tcp),
         ] {
             match on {
-                Some(true) => run
-                    .trace
-                    .makes(state, line, Cause::new(w.line, &f.code)),
+                Some(true) => run.trace.makes(state, line, Cause::new(w.line, &f.code)),
                 Some(false) => run.trace.mark(state, line, false),
                 None => {}
             }
@@ -3108,7 +3124,10 @@ fn check_tool_under_tcp(run: &mut Run, block: &Block, tool_called: bool, emit: b
                 } else {
                     "M129"
                 };
-                format!("({}, line {}); switch it off with {}", cause.name, cause.line, off)
+                format!(
+                    "({}, line {}); switch it off with {}",
+                    cause.name, cause.line, off
+                )
             };
             let cause = Cause::new(tcp.line, &tcp.code);
             let message = format!(
@@ -4527,12 +4546,7 @@ fn spindle_cut_checks(
     let kind = run.stop.0;
     let cause = stop_cause(&run.stop);
     let check = stop_check(&cause);
-    let rests = if kind == StopKind::Never {
-        Rests::on_start(State::Spindle)
-            .without(": a cut before the program starts a spindle", stop_text)
-    } else {
-        Rests::on(State::Spindle, &cause, stop_text)
-    };
+    let rests = Rests::on(State::Spindle, &cause, stop_text);
     let tail = rests.said.clone();
     let message = format!("{}{}", shown(&block.text()), tail);
     let rests = Some(rests);
@@ -4567,7 +4581,9 @@ fn stop_check(cause: &Cause) -> usize {
 /// What a finding says behind the text of the cut.
 fn stop_text(cause: &Cause) -> String {
     let Cause { line, name, change } = cause;
-    if *change {
+    if *line == 0 {
+        ": a cut before the program starts a spindle".to_string()
+    } else if *change {
         format!(": the first cut after the tool change on line {line} ({name}), and no spindle start between them")
     } else {
         format!(": a cut while the spindle is stopped ({name} on line {line})")
@@ -4748,7 +4764,8 @@ type Condition = (bool, Option<String>, Option<Rests>);
 fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<Condition> {
     let interp = &run.interp;
     const NOT: Option<Condition> = Some((false, None, None));
-    let on = |text: String, rests: Rests| -> Option<Condition> { Some((true, Some(text), Some(rests))) };
+    let on =
+        |text: String, rests: Rests| -> Option<Condition> { Some((true, Some(text), Some(rests))) };
     let named = check_ways::code_and_line;
     let place = |text: String, line: i64| -> Option<Condition> {
         let rests = (line > 0).then(|| Rests::on_line(State::Place, line));

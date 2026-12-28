@@ -183,6 +183,22 @@ fn another_cause_that_reaches_the_block_keeps_the_finding() {
     change[3] = "M3";
     assert_eq!(spindle(MILL, &change), NONE);
 
+    // The start of the program is a cause too, where the program starts the spindle at all.
+    let mut first = [
+        "O0001",
+        "GOTO 100",
+        "N50 M5",
+        "N100 G1 X20. F100.",
+        "M3",
+        "M30",
+    ];
+    assert_eq!(
+        messages(MILL, &SPINDLE, &first),
+        ["4 N100 G1 X20. F100.: a cut before the program starts a spindle"]
+    );
+    first[4] = "G0 X0.";
+    assert_eq!(spindle(MILL, &first), NONE);
+
     // The same for a state that a code is refused in.
     let conflict = [
         "O0001",
@@ -198,7 +214,15 @@ fn another_cause_that_reaches_the_block_keeps_the_finding() {
     );
     // A subprogram is cut into with the spindle its caller stopped.
     let called = [
-        "O0001", "M3 S500", "M5", "M98 P100", "M30", "O0100", "G1 X10. F100.", "M3", "M99",
+        "O0001",
+        "M3 S500",
+        "M5",
+        "M98 P100",
+        "M30",
+        "O0100",
+        "G1 X10. F100.",
+        "M3",
+        "M99",
     ];
     assert_eq!(
         messages(MILL, &SPINDLE, &called),
@@ -336,6 +360,10 @@ fn behind_a_program_of_another_file_the_spindle_is_not_known() {
         assert_eq!(spindle(MILL, &program), NONE, "{call}");
         let change = ["O0001", "T2 M6", call, "G1 X10. F100.", "M30"];
         assert_eq!(spindle(MILL, &change), NONE, "{call}");
+        // Where the call is skipped, nobody started the spindle.
+        let skipped = format!("/{call}");
+        let program = ["O0001", "M3 S500", "M5", &skipped, "G1 X10. F100.", "M30"];
+        assert_eq!(spindle(MILL, &program), ["5 spindleOff"], "{call}");
         // The program stops it again behind the call.
         let again = ["O0001", "M3 S500", call, "M5", "G1 X10. F100.", "M30"];
         assert_eq!(spindle(MILL, &again), ["5 spindleOff"], "{call}");

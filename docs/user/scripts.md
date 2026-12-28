@@ -661,19 +661,20 @@ finding. Click a row to jump to the line.
 **Jumps, loops and calls.** Check Program reads the program from top to bottom. A finding that
 rests on something further up is then checked against the ways the program can run: jumps
 (`GOTO`, `IF`), loops, blocks with `/`, and calls of a program or a label in the same file. It
-stays only where a run brings that state to the block. So an `M5` that a `GOTO` always jumps over
-gives no *cut while the spindle is stopped*, and a subprogram that starts the spindle counts at the
-place where it is called. This holds for the checks of the spindle, the tool change in a cycle, the
-offset cancel, the speed after tapping, the speed clamp, the thread under surface speed, the codes
-refused in a state, the cycle call and the modal call. A condition is not worked out: both ways
-count. Three limits:
+stays only where a run brings that state to the block, and names the line the state comes from. So
+an `M5` that a `GOTO` always jumps over gives no *cut while the spindle is stopped*, and a
+subprogram that starts the spindle counts at the place where it is called. This holds for the checks
+of the spindle, the tool change in a cycle, the offset cancel, the speed after tapping, the speed
+clamp, the thread under surface speed, the codes refused in a state, the cycle call and the modal
+call. A condition is not worked out: both ways count. Three limits:
 
 - A problem that exists only on the way of a jump is not found: `G41`, a jump over the `G40`, and
   then a code the control refuses under compensation.
 - What a program in another file does is not known (`M98 P100` without `O100` in the file, `M198`,
   `CALL PGM`). Behind such a call nothing is said about the spindle, the cancelled tool offset, the
-  modal cycle, the defined cycle and the speed clamp until the program sets them again. Radius and
-  length compensation, frames and tool centre point control are taken as the program left them.
+  modal cycle, the defined cycle and the speed clamp until the program sets them again, unless
+  the call itself can be skipped (`/M98 P100`). Radius and length compensation, frames and tool
+  centre point control are taken as the program left them.
 - For a selection the lines above and below it are read too. Where the document is too long for
   that, the selection is checked as it is written.
 
