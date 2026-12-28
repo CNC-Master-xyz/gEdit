@@ -98,6 +98,10 @@ const FK_KEPT: [&str; 34] = [
     "RPA", "RAN", "PAR", "RCCX", "RCCY", "RCCPR", "RCCPA",
 ];
 
+/// The distances and diameters of a Klartext point pattern (`ROW1 (X+20 Y+20 D+15 ...)`, the `DX` and
+/// `DY` of a grid and a frame, the `D` of a circle: TNC 640 cycles, 892905-18, p. 76-79).
+const PATTERN_SIZES: [&str; 3] = ["D", "DX", "DY"];
+
 type Refusal = Option<(&'static str, String)>;
 type Run2<T> = Result<T, String>;
 /// A token of a block: the line of the block, the token of that line.
@@ -130,6 +134,26 @@ fn fk_point_axis(address: &str) -> Option<&'static str> {
         "P1Y" | "P2Y" | "P3Y" | "CCY" | "PDY" => Some("Y"),
         "P1Z" | "P2Z" | "P3Z" => Some("Z"),
         _ => None,
+    }
+}
+
+/// Whether a piece the tokenizer could not cut begins with a word under `address` (`Y+(Q1+3)`), with
+/// an `I` in front where it is a distance.
+fn begins_with(piece: &str, address: &str) -> bool {
+    let piece = upper(piece);
+    let value = |part: &str| {
+        let value = part.strip_prefix(address)?.chars().next()?;
+        (value.is_ascii_digit() || "+-.,Q".contains(value)).then_some(())
+    };
+    value(&piece).is_some() || piece.strip_prefix('I').and_then(value).is_some()
+}
+
+/// Whether the token is a word under `address` whose value the tokenizer did not read.
+fn unread_as(token: &Token, address: &str) -> bool {
+    match token.kind {
+        Kind::Unknown => begins_with(&token.text, address),
+        Kind::Word => addr(token) == address && vt(token).is_empty(),
+        _ => false,
     }
 }
 
@@ -1682,6 +1706,8 @@ struct Run<'a> {
     /// Codes the database lacks, met in blocks the run had nothing to change in: (code,
     /// first line, blocks).
     unknown_seen: Vec<(String, i64, i64)>,
+    /// The first lines of the blocks with a code the database lacks.
+    unknown_lines: HashSet<i64>,
     /// The blocks inside the run that call a program or a program part.
     calls_seen: Vec<(i64, String)>,
     call_rules: Vec<Regex>,
@@ -1693,6 +1719,10 @@ struct Run<'a> {
     modal_lengths: Vec<ModalLength>,
     level_above: bool,
     level_inside: bool,
+    /// The point pattern of the run in force that writes a surface of its own: its line.
+    surface: Option<i64>,
+    /// The cycle groups of the run whose surface such a pattern adds to, with its line (5a-68).
+    on_surface: Vec<(usize, i64)>,
     is_selection: bool,
     following: Option<Vec<String>>,
     /// The feeds that a tap runs at although they stand outside its block, by their place.
@@ -1740,6 +1770,7 @@ impl<'a> Run<'a> {
             level_group: None,
             rotary,
             unknown_seen: Vec::new(),
+            unknown_lines: HashSet::new(),
             calls_seen: Vec::new(),
             call_rules: geom::call_rules(&cp.patterns),
             pass_entry: None,
@@ -1749,6 +1780,8 @@ impl<'a> Run<'a> {
             modal_lengths: Vec::new(),
             level_above: false,
             level_inside: false,
+            surface: None,
+            on_surface: Vec::new(),
             is_selection: false,
             following: None,
             tap_feeds: Taps::default(),
@@ -1879,6 +1912,7 @@ impl<'a> Run<'a> {
         if !pending.is_empty() {
             self.finish(pending)?;
         }
+        self.note_surface();
         self.end_state = state;
         Ok(())
     }
@@ -2061,6 +2095,7 @@ impl<'a> Run<'a> {
         self.track_modal(&mut block);
         let group = self.place(&mut block);
         self.link_level(&block, group);
+        self.track_surface(&block);
         block.word_cycle = self.word_cycle_runs(&block, group);
         self.record_pass(&block);
         let frame = self.interp.frame();
@@ -2069,6 +2104,9 @@ impl<'a> Run<'a> {
             .is_some_and(|frame| block.lines.iter().any(|line| line.number == frame.line));
         if block.inside && self.calls_program(&block) {
             self.calls_seen.push((block.number(), block.as_written()));
+        }
+        if block.unknown.is_some() {
+            self.unknown_lines.insert(block.number());
         }
         if !block.inside {
             if let Some(unknown) = &block.unknown {
@@ -2101,6 +2139,130 @@ impl<'a> Run<'a> {
         }
         self.blocks.push(block);
         Ok(())
+    }
+
+    /// Whether the block only defines points for a later call (Klartext `PATTERN DEF`): a keyword
+    /// whose parameters all hold positions of that call, none of them an axis word.
+    fn defines_points(&self, block: &Block<'a>) -> bool {
+        block.entries.iter().any(|(entry, kind, _)| {
+            let sets = sets_of(&self.interp.entries, entry);
+            let mut params = params_of(entry).peekable();
+            *kind == Kind::Keyword
+                && sets.get("cycle").is_null()
+                && sets.get("motion").is_null()
+                && params.peek().is_some()
+                && params.all(|param| {
+                    let address = upper(param.get("address").as_str().unwrap_or(""));
+                    modal::position_of(param) == Some("other") && !has(&self.setup.axes, &address)
+                })
+        })
+    }
+
+    /// The pieces of a point pattern that the tokenizer could not cut and that begin with a word
+    /// this run changes, or with a size it would have to scale; and such a letter with no number.
+    fn unread_points(&self, block: &Block<'a>) -> Vec<TokId> {
+        let mut out = Vec::new();
+        if !self.defines_points(block) {
+            return out;
+        }
+        let sizes = PATTERN_SIZES.iter().copied();
+        let sizes = sizes.filter(|_| !self.plane_scaled().is_empty());
+        let words = self.setup.words.iter().map(String::as_str);
+        let wanted: Vec<&str> = words.chain(sizes).collect();
+        for (li, line) in block.lines.iter().enumerate() {
+            for (at, token) in line.tokens.iter().enumerate() {
+                if wanted.iter().any(|address| unread_as(token, address)) {
+                    out.push((li, at));
+                }
+            }
+        }
+        out
+    }
+
+    /// The distances and the diameter of a point pattern are not scaled with its points (5a-69).
+    fn pattern_refusal(&self, block: &Block<'a>) -> Refusal {
+        let hit = self.plane_scaled();
+        if hit.is_empty() || !self.defines_points(block) {
+            return None;
+        }
+        let (_, size) = block.word_tokens().find(|(_, token)| {
+            PATTERN_SIZES.contains(&addr(token).as_str())
+                && !vt(token).is_empty()
+                && !is_zero(token.value.as_ref())
+        })?;
+        Some((
+            "not-scaled",
+            format!(
+                "{} is a distance or a diameter of the pattern, which is not scaled with {}, so the pattern cannot be scaled in one piece",
+                quote(&size.text),
+                and_list(&sorted(&hit))
+            ),
+        ))
+    }
+
+    /// Follows the cycle and the point pattern of the run that a later call uses together. The
+    /// control adds the surface `Z` of the pattern to the one of the cycle (TNC 640 cycles,
+    /// 892905-18, p. 75), so a shift of both would move the holes twice (5a-68).
+    fn track_surface(&mut self, block: &Block<'a>) {
+        if !block.inside || !self.setup.params.additive || !self.setup.moves_tool_axis {
+            return;
+        }
+        // The call may stand where the block leads to.
+        let leads = |entry: &Json| !entry.get("flow").is_null();
+        if self.calls_program(block) || block.codes().into_iter().any(leads) {
+            self.note_surface();
+        }
+        if self.defines_points(block) {
+            let mut tokens = block.lines.iter().flat_map(|line| &line.tokens);
+            let writes = tokens.any(|token| {
+                token.kind == Kind::Word && addr(token) == TOOL_AXIS || unread_as(token, TOOL_AXIS)
+            });
+            self.surface = writes.then(|| block.number());
+        }
+    }
+
+    /// The cycle in force of the run and the pattern in force of the run belong together. So does
+    /// data for cycles that the run does not hold (Klartext cycle 271 without 272): the points of a
+    /// pattern shift the zero point of such a cycle (892905-18, p. 82).
+    fn note_surface(&mut self) {
+        let Some(line) = self.surface else {
+            return;
+        };
+        let unused = |at: &&usize| self.groups[**at].linked.is_empty();
+        let data = self.served.values().filter(unused);
+        let from = self.selected.0;
+        let mut groups: Vec<usize> = data.chain(&self.defined).copied().collect();
+        groups.retain(|at| self.groups[*at].line >= from);
+        groups.sort_unstable();
+        for group in groups {
+            if !self.on_surface.iter().any(|(known, _)| *known == group) {
+                self.on_surface.push((group, line));
+            }
+        }
+    }
+
+    /// The surface moves with the pattern, so the cycle stays as written, as it does in a run that
+    /// holds the call on the pattern.
+    fn settle_surface(&mut self) {
+        for (group, pattern) in std::mem::take(&mut self.on_surface) {
+            let mut members = self.groups[group].members.clone();
+            for linked in self.groups[group].linked.clone() {
+                members.extend(&self.groups[linked].members);
+            }
+            for member in members {
+                let block = &mut self.blocks[member];
+                if !block.inside || block.refusal.is_some() || block.cycle_changed == 0 {
+                    continue;
+                }
+                block.refusal = Some((
+                    "cycle-position",
+                    format!(
+                        "the pattern in line {pattern} writes a surface {TOOL_AXIS} of its own, and the control adds it to the surface of this cycle: a shift of both would move the holes twice, so the cycle is left as written"
+                    ),
+                ));
+                block.clear();
+            }
+        }
     }
 
     /// Whether the block runs another program or a program part.
@@ -2792,10 +2954,11 @@ impl<'a> Run<'a> {
         {
             return false;
         }
-        !block
-            .codes()
-            .iter()
-            .any(|entry| modal::axis_words_of(entry) == Some("data"))
+        !self.defines_points(block)
+            && !block
+                .codes()
+                .iter()
+                .any(|entry| modal::axis_words_of(entry) == Some("data"))
     }
 
     /// A block under a modal cycle that writes one of its parameters (`R3.` alone).
@@ -2872,6 +3035,9 @@ impl<'a> Run<'a> {
                 return true;
             }
         }
+        if !self.unread_points(block).is_empty() || self.pattern_refusal(block).is_some() {
+            return true;
+        }
         if !setup.scaled_axes.is_empty() && self.writes_length(block) {
             return true;
         }
@@ -2936,7 +3102,8 @@ impl<'a> Run<'a> {
             block.refusal = Some(refusal);
             return Ok(());
         }
-        if let Some(refusal) = self.own_positions(block, &plain) {
+        let own = self.own_positions(block, &plain);
+        if let Some(refusal) = own.or_else(|| self.pattern_refusal(block)) {
             block.refusal = Some(refusal);
             return Ok(());
         }
@@ -3275,7 +3442,9 @@ impl<'a> Run<'a> {
                 let why = format!("a value of {code}, so it is left as written");
                 ("data", why)
             });
-            let kept = owned.or_else(|| self.tap_feed(block, id));
+            let kept = owned
+                .or_else(|| self.tap_feed(block, id))
+                .or_else(|| self.lead_word(block, &address));
             if let Some((reason, why)) = kept.filter(|_| outcome.is_edit()) {
                 let written = quote(&token.text);
                 let text = format!("{written}: {why}");
@@ -3290,6 +3459,20 @@ impl<'a> Run<'a> {
         }
         for (arg, class) in &cycle_args {
             outcomes.push(self.arg_outcome(block, arg, class.as_deref())?);
+        }
+
+        if let Some(id) = self.unread_points(block).first().copied() {
+            // `POS1 (X+25 Y +33) POS2 (X+15 Y+3)`: one hole would move and the other one not.
+            outcomes.retain(|outcome| outcome.skipped().is_some());
+            let written = quote(&block.tok(id).text);
+            outcomes.push(Out::skip(
+                id.0,
+                "unreadable",
+                format!(
+                    "{written}: gEdit cannot read this word of the pattern, so all points of this block are left as written; write the number right behind the letter, as in Y+33.5"
+                ),
+                &written,
+            ));
         }
 
         if !geometry.is_empty() && outcomes.iter().any(Out::is_edit) {
@@ -5437,6 +5620,32 @@ impl<'a> Run<'a> {
         self.feed_in_force(place).map(|why| (reason, why))
     }
 
+    /// Why a word besides the feed stays, because it is the lead of a thread or the change of it:
+    /// the `K` of Sinumerik `G33` and `G331`, the `K` of Fanuc `G34`, the `E` of Okuma `G34`
+    /// (5a-18). The code data gives a lead the unit `feedPerRev`, and the change under `I`, `J`, `K`
+    /// no unit, because it is neither a length along an axis nor a feed.
+    fn lead_word(&self, block: &Block<'a>, address: &str) -> Option<(&'static str, String)> {
+        let feed = self.setup.profile.get("addresses").get("feed").as_str();
+        if address == upper(feed.unwrap_or("F")) {
+            return None; // `tap_feed`
+        }
+        let owns = |entry: &&Json| param_named(entry, address).is_some();
+        let entry = block.codes().into_iter().find(owns).or(self.motion_entry)?;
+        let param = param_named(entry, address)?;
+        if !self.interp.entries.of(entry).pitch_feed {
+            return None;
+        }
+        let centre = arc_axis(address).is_some();
+        let bare = param.get("unit").is_null() && param.get("axis").is_null();
+        let change = centre && bare && length_along(Some(param)).is_none();
+        if !change && param.get("unit").as_str() != Some("feedPerRev") {
+            return None;
+        }
+        let code = name_of(entry);
+        let text = thread_words::own_lead_text(&code, true, change || !centre);
+        Some(("thread-lead", text))
+    }
+
     /// Why a feed that stands above a tap or a thread is the one it runs at, or `None`.
     fn feed_in_force(&self, place: tap_words::Place) -> Option<String> {
         let keeps = "so it is left as written, and so are the other moves that run at it";
@@ -5901,6 +6110,7 @@ impl<'a> Run<'a> {
     fn settle(&mut self) {
         self.settle_rotary();
         self.settle_ways();
+        self.settle_surface();
         self.settle_groups();
     }
 
@@ -6050,6 +6260,11 @@ impl<'a> Run<'a> {
                 format!("the plane is {}, not {}", there.plane, main.plane),
             );
         }
+        // A position the control runs a called cycle behind (Sinumerik `MCALL CYCLE81(...)`): without
+        // the call it is a plain move to the same position (5a-21).
+        let called = block.group.map(|group| self.groups[group].kind) == Some(GroupKind::Call);
+        let plain = called && there.cycle.is_none() && block.calls.is_empty();
+        let cycle = cycle && !(plain && block.cycle_changed == 0);
         if there.cycle != main.cycle && (cycle || words.contains(TOOL_AXIS)) {
             return because(
                 "other-way",
@@ -6532,7 +6747,8 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
     if let Some((line, message)) = &run.starts_again {
         rows.push((*line, 0, "warning", message.clone(), "program-again"));
     }
-    let unknown = run.unknown_seen.iter();
+    let seen = with_keywords(run);
+    let unknown = seen.iter();
     for (code, line, count) in unknown.filter(|seen| told.as_ref() != Some(&seen.0)) {
         // NC-5: a code nobody described, in a block with nothing to change, may still change
         // how the blocks after it are read.
@@ -6552,6 +6768,31 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
     for (number, _, severity, message, reason) in rows {
         findings.push((number, severity, message, reason));
     }
+}
+
+/// The codes of the run that gEdit does not know, in blocks with nothing to change: those of
+/// [`Run::unknown_seen`], and the keywords the lexer has no code for (Klartext `FUNCTION PARAXMODE`),
+/// where the run changes a block that can come behind them (5a-06).
+fn with_keywords(run: &Run) -> Vec<(String, i64, i64)> {
+    let mut seen = run.unknown_seen.clone();
+    let open = |block: &&Block| block.inside && block.refusal.is_none();
+    let changed = run.blocks.iter().filter(open);
+    let changed = changed.filter(|block| !block.edits.is_empty());
+    let last = changed.map(Block::number).max();
+    let (from, to) = run.selected;
+    for (word, line) in run.in_force.unknown_codes() {
+        let line = *line;
+        let behind = last.is_some_and(|last| last > line || !run.in_force.is_plain());
+        let told = run.unknown_lines.contains(&line);
+        if !(from..=to).contains(&line) || !behind || told {
+            continue;
+        }
+        match seen.iter_mut().find(|(code, _, _)| code == word) {
+            Some(known) => known.2 += 1,
+            None => seen.push((word.clone(), line, 1)),
+        }
+    }
+    seen
 }
 
 fn apply_edits(lines: &[String], run: &Run) -> Vec<String> {
@@ -6637,9 +6878,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     let in_force = {
         let program = run::whole_program(context, &scope, lines, following.as_deref());
         let mut in_force = InForce::read(&cp, &codes, &program.lines, program.first);
-        if scope.selection {
-            in_force.read_keywords(context, &cp, &codes, &program.lines);
-        }
+        in_force.read_keywords(context, &cp, &codes, &program.lines);
         in_force
     };
     let base_line = scope.first;

@@ -1371,6 +1371,8 @@ the feed in force at a tap that writes none, by the same rules as in [Scale feed
 rates](#scale-feed-rates), with a selection too. It is listed with the line of the tap (*1 feed a
 tap runs at*): multiplied on its own it would cut a different thread. The `F` that a thread writes as its lead
 (`G32 Z-10. F1.5`) and the feed in force at a thread that writes no `F` stay for the same reason.
+So do a lead under `I`, `J` or `K` (Sinumerik `G33 Z-10 K1.5`, `G331`) and the change of a lead (`K` of
+Fanuc `G34`, `E` of an Okuma thread), whichever addresses you choose.
 
 It never guesses what a number is worth. Each word's value is read the way **the
 machine** reads it ([Machines](machines.md)) and the result is written back in the word's
@@ -1455,6 +1457,9 @@ as the size is written and not 0:
   of the plane is scaled. On a lathe a `C` word counts too, since a setting of the control
   decides whether `C2.` is a chamfer or a move of the C axis. A shift keeps them and moves
   the block.
+- **The distances of a Klartext point pattern:** `D`, `DX` and `DY` of a `PATTERN DEF`, and the
+  diameter `D` of its circles. The pattern is left as written. Single points (`POS1`) have none
+  and are scaled.
 - **`RNDM=`:** a Sinumerik `RNDM=2` rounds every following corner until `RNDM=0`, so every
   block that moves in between is left.
 
@@ -1569,7 +1574,13 @@ per refused block, with the block as written and the reason in plain words.
 - **A cycle with positions it cannot move**: Klartext `CYCL CALL POS` (its tool-axis
   position acts as a second datum shift on top of `Q203`, so moving both would move the hole
   twice) and `CYCL CALL PAT` (the points stand outside the block), and the points of
-  `CYCLE800`. The definition is refused together with its call.
+  `CYCLE800`. The definition is refused together with its call. A selection that holds the
+  definition and a `PATTERN DEF` with a surface `Z`, but not the call, does the same: the
+  control adds the two surfaces, so the pattern moves and the cycle stays.
+- **A Klartext pattern with a word gEdit cannot read**, when it is a chosen word: a blank between
+  letter and number (`Y +33.5`) or a value in brackets (`Y+(Q1+3)`). The whole pattern stays as
+  written, so that its holes keep together. Write the number right behind the letter, and run it
+  again.
 - **A mode argument** other than empty or 0 (`_AMODE`, `_DMODE`, `_GMODE`, `_AXN`), and a
   block that writes a drilling cycle and an arc code together (`G2 G81 …`).
 - **An empty Sinumerik position on the tool axis** under a shift of `Z`, see above.
@@ -1589,7 +1600,9 @@ per refused block, with the block as written and the reason in plain words.
   ([Machines](machines.md#the-power-on-distance-mode)).
 - **A code the database does not know** under the move letter (a `G` code), in a block it
   would otherwise change: it may be a machine position or a frame. A code it does not know
-  in a block with nothing to change is listed once, as a note, with the number of blocks.
+  in a block with nothing to change is listed once, as a note, with the number of blocks. A
+  Klartext keyword it does not know (`FUNCTION PARAXMODE`) is listed too, when a block behind it
+  is changed.
   A code it does not know above a selection does not stop the run; the first changed block then
   carries the same warning as for [Translate, rotate and mirror](#selections).
 
