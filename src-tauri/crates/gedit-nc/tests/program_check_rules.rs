@@ -1143,6 +1143,30 @@ fn the_first_of_two_programs_without_its_last_block_gets_a_warning() {
             .any(|(_, message)| message.contains("a new program starts")),
         "{found:?}"
     );
+    // The same program pasted twice, the second time with its last block and without it.
+    let short = ["0 BEGIN PGM A MM", "1 L X+1 FMAX", "2 M30"];
+    let iso_short = ["%A G71 *", "N10 G00 X+0 *", "N20 M30 *"];
+    for (control, first, last, start) in [
+        (&klartext, &short, "3 END PGM A MM", "0 BEGIN PGM A MM"),
+        (&iso, &iso_short, "N99999999 %A G71 *", "%A G71 *"),
+        (&iso, &iso_short, "%A G71 *", "%A G71 *"),
+    ] {
+        let warned = |program: &[&str]| -> Vec<Finding> {
+            let found = control.found("programFrame", program).into_iter();
+            found
+                .filter(|(_, message)| message.contains("a new program starts"))
+                .collect()
+        };
+        let whole = [&first[..], &first[..], &[last]].concat();
+        for program in [&whole[..], &whole[..6]] {
+            let found = warned(program);
+            assert_eq!(found.len(), 1, "{program:?}: {found:?}");
+            assert_eq!(found[0].0, "4 warning");
+            let missing = format!("the last block of the program {start} (line 1) is missing");
+            assert!(found[0].1.contains(&missing), "{found:?}");
+        }
+        assert_eq!(warned(&[&first[..], &[last]].concat()), []);
+    }
 }
 
 // -- Brother (5d-20) ----------------------------------------------------------------

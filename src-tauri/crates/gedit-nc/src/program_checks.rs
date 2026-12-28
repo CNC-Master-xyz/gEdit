@@ -5320,10 +5320,9 @@ impl<'l> Document<'l> {
                 ),
             );
         } else if program.any_end && run.end_record && program.hard_end.is_none() && whole {
-            // `M30`, the subprograms, and then the next program. The last block of a DIN/ISO
-            // program without its number (`%PART G71 *`) reads like a start with the same name.
-            let other = program.name.as_deref().map(upper) != name.as_deref().map(upper);
-            if let Some(start) = program.start_text.clone().filter(|_| other) {
+            // `M30`, the subprograms, and then the next program, also the same one pasted again:
+            // a last block of a DIN/ISO program without its number does not come here (`line`).
+            if let Some(start) = program.start_text.clone() {
                 let line = program.line;
                 run.add(
                     PROGRAM_FRAME,

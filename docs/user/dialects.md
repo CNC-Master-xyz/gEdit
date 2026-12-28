@@ -1306,8 +1306,10 @@ no block number, no tool, no upper case while you type.
   says so. When the number stands more than once, Renumber refuses and names the line,
   also when one of the two stands in the same part as the `#ABORT`: no manual says which one the
   control takes. Only when the number has its colon in the same part and stands without one in the
-  others is it clear, because the target needs the colon. A run on a selection is refused when the
-  number would stand twice after it. Remove Block Numbers keeps the target.
+  others is it clear, because the target needs the colon. The same goes for one other part that has
+  the number once with its colon and once without. A run on a selection is refused when the number
+  would stand twice after it, also when neither the `#ABORT` nor its target is selected. Remove Block
+  Numbers keeps the target.
 - When only a part is selected, the jumps in the whole program are looked at.
 
 Example. Before and after Renumber:
