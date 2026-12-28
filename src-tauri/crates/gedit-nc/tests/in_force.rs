@@ -4605,23 +4605,26 @@ fn two_offsets_in_one_block_are_not_known() {
     }
 }
 
-/// The R point of a cycle that runs counts in the units it was written in (5a-43).
+/// The R point of a cycle that runs counts in the units and in the mode it was written in (5a-43).
 #[test]
-fn an_r_point_in_other_units_does_not_count() {
+fn an_r_point_in_other_units_or_under_g91_does_not_count() {
     let lines = |between: &'static str| {
         [
             "G17 G21 G90 G54 G0 X30. Y7. Z50.",
             "G98 G81 X30. Z-10. R-5. F100.",
             between,
-            "G80",
+            "G90 G80",
             "G1 Z-1. F10.",
             "G0 X2. Y1.",
             "M30",
         ]
     };
-    for entry in [MILL, MAZAK] {
-        not_silent(entry, &lines("G20 X1.5"), (5, 6));
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        for between in ["G20 X1.5", "G91 X10."] {
+            not_silent(entry, &lines(between), (5, 6));
+        }
         both_change(entry, &lines("X40."), (5, 6));
+        both_change(entry, &lines("G90 X40."), (5, 6));
     }
 }
 

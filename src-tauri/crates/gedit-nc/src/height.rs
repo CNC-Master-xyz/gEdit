@@ -209,13 +209,10 @@ pub fn lift_of(
     drill: &mut Drill,
     by: impl Fn() -> Option<Option<bool>>,
 ) -> (Lift, bool) {
-    // The R point above counts in the other units.
-    if drill.r.is_some()
-        && step
-            .entries
-            .iter()
-            .any(|(entry, _, _)| group_of(entry) == "units")
-    {
+    // The R point above counts in the other units. And no manual says whether a control reads the
+    // stored R as a distance once `G91` comes in while the cycle runs.
+    let other = |entry: &Json| group_of(entry) == "units" || code_of(entry) == "G91";
+    if step.entries.iter().any(|(entry, _, _)| other(entry)) {
         drill.r = None;
     }
     if let Some(cycle) = step.cycle.as_deref().filter(|cycle| !cycle.is_empty()) {
