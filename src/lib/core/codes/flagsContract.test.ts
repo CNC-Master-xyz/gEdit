@@ -265,6 +265,16 @@ describe('what the program checks read (M10, WP10.2)', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[7].sets.spindle', 'codes[7].sets.motion']);
   });
 
+  it('reads the words that may not stand in the block of a code (5h-26)', () => {
+    const { db, problems } = load([
+      { code: 'G37', label: 'Measure', refusedWords: ['h', 'T'] },
+      { code: 'G38', label: 'Odd', refusedWords: ['', 7] },
+      { code: 'G39', label: 'Text', refusedWords: 'H' },
+    ]);
+    expect(db.codes.map((e) => e.refusedWords ?? null)).toEqual([['H', 'T'], null, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].refusedWords[0]', 'codes[1].refusedWords[1]', 'codes[2].refusedWords']);
+  });
+
   it('reads conflicts, alone, requires and contour, and drops what it does not know', () => {
     const { db, problems } = load([
       { code: 'G43.4', label: 'TCP', group: 'lengthComp', modal: true, conflicts: ['cycle', 'frame:frame', '!tcp'] },

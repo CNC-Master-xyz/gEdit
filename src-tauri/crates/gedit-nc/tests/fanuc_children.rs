@@ -1099,6 +1099,69 @@ fn chopping_measuring_and_the_reference_check_are_judged_by_their_manual() {
     assert_eq!(rows(["G41 D1", "G27 X100."]), ["4 stateConflicts"]);
 }
 
+/// The messages Check Program gives for `line` of `program`, with the name of the check.
+fn told(dialect: &Dialect, program: &[&str], line: &str) -> Vec<String> {
+    let checked = dialect.run("program_checks", &[], program, None);
+    let rows = checked.payload.get("rows").items().iter();
+    let rows = rows.filter(|row| row.get("line").dump() == line);
+    let text = |row: &Json, key: &str| row.get(key).as_str().unwrap_or("").to_string();
+    rows.map(|row| format!("{} {}", text(row, "checkId"), text(row, "message")))
+        .collect()
+}
+
+/// 5h-26: the number of the offset beside the measuring code is the alarm PS0082 (B-64695EN p.650):
+/// `H` on the Fanuc mill (B-64694EN-2 p.121), `T` on the lathe (B-64604EN-1 p.244). Mazak has the
+/// alarm 924 for `H` (H740PB0031E p.508, H749PB0026E p.528). For Haas there is no page.
+#[test]
+fn the_offset_number_may_not_stand_beside_the_measuring_code() {
+    let refused = |dialect: &Dialect, block: &str| {
+        let program = ["G0 X10. Z5.", "M5", block, "M2"];
+        let told = told(dialect, &program, "3");
+        let mut told = told
+            .into_iter()
+            .filter(|row| row.starts_with("blockWords "));
+        let found = told.next();
+        assert_eq!(told.next(), None, "{block}");
+        found
+    };
+    let text = |code: &str, word: &str| {
+        Some(format!(
+            "blockWords {code}: {word} may not stand in the same block, the control gives an alarm; write it in a block before"
+        ))
+    };
+    for dialect in [FANUC, MAZAK].map(Dialect::new) {
+        for (block, word) in [
+            ("G37 Z-50. H1", "H1"),
+            ("G90 G37 H01 Z-50.", "H01"),
+            ("G43 H1 G37 Z-50.", "H1"),
+            ("G37 Z-50. H#1", "H#1"),
+        ] {
+            assert_eq!(refused(&dialect, block), text("G37", word), "{block}");
+        }
+        for block in ["G37 Z-50.", "G90 G37 Z-50. (H1)", "G43 H1", "H1"] {
+            assert_eq!(refused(&dialect, block), None, "{block}");
+        }
+    }
+    let lathe = Dialect::new("fanuc-lathe");
+    for (block, code) in [
+        ("G37 Z-50. T0101", "G37"),
+        ("T0101 G37 Z-50.", "G37"),
+        ("G37.1 X30. T0101", "G37.1"),
+        ("G37.2 Z-50. T0101", "G37.2"),
+    ] {
+        assert_eq!(refused(&lathe, block), text(code, "T0101"), "{block}");
+    }
+    // `G36` may be a thread there (parameter 3405 bit 3).
+    for block in ["G37 Z-50.", "T0101", "G36 X30. T0101", "G37 Z-50. H1"] {
+        assert_eq!(refused(&lathe, block), None, "{block}");
+    }
+    let haas = Dialect::new(HAAS);
+    assert_eq!(refused(&haas, "G37 Z-50. H1"), None);
+    // The finding rests on the mark of the entry.
+    let bare = Dialect::new(FANUC).entry("G37", "refusedWords", Json::Null);
+    assert_eq!(refused(&bare, "G37 Z-50. H1"), None);
+}
+
 /// B-64694EN p.145: the control does not refuse `G27` under an offset, it checks another place.
 #[test]
 fn the_reference_check_under_an_offset_is_not_called_refused() {

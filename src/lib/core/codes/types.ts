@@ -898,6 +898,12 @@ export interface CodeEntry {
   /** M10 (WP10.2). The block of this code has to write at least one of these addresses or keywords (Klartext `PLANE …` one of `MOVE`, `TURN`, `STAY`). */
   requires?: string[];
   /**
+   * Phase 5 (5h-26). Addresses, upper case, that may not stand in the block of this code: the
+   * control gives an alarm and wants them in a block before it (`H` of a Fanuc `G37`, `T` on a
+   * lathe). Read by the program checks only (the Rust crate's `code_entry.rs`).
+   */
+  refusedWords?: string[];
+  /**
    * Wave Y (T093). On a DEF-active cycle with parameters (a `cycle` entry with no `sets.cycle`,
    * Klartext cycle 20 CONTOUR DATA): the codes of the cycles that read its values when they are
    * called (`CYCL DEF 21` to `CYCL DEF 24`). Address arithmetic moves such a cycle and the

@@ -1388,6 +1388,9 @@
           "label": "Place of the sensor along Z"
         }
       ],
+      "refusedWords": [
+        "T"
+      ],
       "review": "pending",
       "shift": true,
       "wordsAreData": true
@@ -3876,6 +3879,9 @@
           "label": "Place of the sensor along X"
         }
       ],
+      "refusedWords": [
+        "T"
+      ],
       "review": "pending",
       "shift": true,
       "wordsAreData": true
@@ -3894,6 +3900,9 @@
           "address": "Z",
           "label": "Place of the sensor along Z"
         }
+      ],
+      "refusedWords": [
+        "T"
       ],
       "review": "pending",
       "shift": true,
