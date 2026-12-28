@@ -279,7 +279,7 @@ of how it moves. The words keep their own colours; the bar is the only addition.
 |---|---|---|
 | Red | **Rapid move** | `G0`; a Klartext line with `FMAX` |
 | Green | **Straight feed move** | `G1`, a Klartext `L` |
-| Blue | **Arc** | `G2`, `G3`, `CIP`, `CT`; Klartext `C`, `CR`, `CP`, `CTP`; the circular approach and departure (`APPR CT`, `DEP LCT`) |
+| Blue | **Arc** | `G2`, `G3`, `CIP`, `CT`; a Mazak spiral `G2.1`; the polar arcs of Heidenhain DIN/ISO (`G12 H+90`); Klartext `C`, `CR`, `CP`, `CTP`; the circular approach and departure (`APPR CT`, `DEP LCT`) |
 | Purple | **Thread or tapping** | `G32`, `G33`, the threading cycles (`G76`, and `G92` in G-code system A), `G84` tapping, a Klartext cycle 207 call, and the positions under a tapping cycle |
 | Amber | **Canned cycle** | `G81`–`G89` and the positions under them, the line that calls a Klartext cycle (`CYCL CALL`, `M99`, `M89`), a Sinumerik `CYCLE83(…)` call; the lines that only *define* a cycle move nothing and get no mark |
 
@@ -287,7 +287,7 @@ The shade follows the theme, light or dark, and is chosen so that the bar can be
 editor background in both.
 
 A thread is purple even where the control treats the pass as a cycle: a threading pass is a
-thread first.
+thread first. A code for one block only behind it, such as `G31` or `G28`, has its own colour.
 
 ### What gets no mark
 
@@ -302,9 +302,8 @@ A mark is a claim that the line moves in that way, so gEdit leaves it out when i
 - A path function that has no motion of its own, such as the Klartext corner rounding `RND` and
   chamfer `CHF`.
 
-Two readings are simpler than the control's: the lathe turning cycles (`G90` and `G94` in G-code
-system A, `G77` and `G79` in system B) show as straight moves, and a reference return such as
-`G28` shows the colour of the motion mode in force. A Sinumerik `MCALL` marks the line that calls
+The lathe turning cycles (`G90` and `G94` in G-code system A, `G77` and `G79` in system B) show as
+cycles, and a reference return such as `G28` as a rapid move, whatever mode is in force. A Sinumerik `MCALL` marks the line that calls
 it, but not the positions that follow.
 
 ### Switching it off

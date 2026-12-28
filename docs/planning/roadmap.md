@@ -303,7 +303,7 @@ Dialects `haas` and `mazak` ([D7.2](more-dialects.md#d72-haas-milling-and-mazak-
 - [ ] 5d-12 **`G91` is read as modal** (Haas): `G0 X0. Y0. Z50.` / `G91 X10.` / `X20.`; with setting 29 on it holds for one block. Needs a variant of the machine settings and a "for one block" distance mode in both modal readers.
 - [ ] 5d-13 **`L` on a straight move is not read** (Haas): `G91 G1 X10. L3` / `M30` counts one move.
 - [ ] 5d-15 **Spiral follow-up is refused only through the frame mark** (Mazak, optional): `X30. Y0. I-20. J0. P1` under `G2.1`; a pattern or cycle behind it with no `G0` or `G1` is left out too.
-- [ ] 5d-16 **Mazak spirals are coloured as a straight feed move:** `G2.1 X30. Y0. I-20. J0. P1`.
+- [x] 5d-16 **Mazak spirals are coloured as a straight feed move:** `G2.1 X30. Y0. I-20. J0. P1`. *Done 2026-12-28:* a spiral has the colour of an arc, and so have the Brother arcs `G102`, `G103`, `G202` and `G203`; the commands read them as before.
 
 #### Brother
 
@@ -321,7 +321,7 @@ Dialect `brother` ([D7.3](more-dialects.md#d73-brother-and-hurco-nc)).
 Dialect `mazak-t` ([D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26)), the Integrex IV with the Matrix control. Facts and pages: [the paper](syntax/mazak-integrex.md).
 
 - [ ] 5d-23 **Which spindle an `S` belongs to:** `S400 M3` / `S2000 M203` at 50 % scales both and does not say which is which. With a tap or a thread in the program every speed it could run at stays, also where the `M` code in the tapping block names the spindle (`G84 … M203`), and one thread in a two-turret file keeps every speed of the other part. A mark on `M3`, `M203` and `M303` would settle most of it; the time estimate has a first reading (`src/spindles.rs`).
-- [ ] 5d-24 **`G31` behind a thread** is coloured as a thread until the next motion code.
+- [x] 5d-24 **`G31` behind a thread** is coloured as a thread until the next motion code. *Done 2026-12-28:* a code for one block (`G31`, `G28`, `G53`) behind `G32` or `G92` has its own colour, on every dialect; the block behind it is a thread again.
 - [ ] 5d-25 **A program written wholly under `G53.5`** (one sample of the manual starts so): the commands refuse all of it. Moving it would need to know that no tool change and no second zero point stands inside.
 - [ ] 5d-26 **Commands inside one turret's part:** everything below a `G109` is refused. A reading per part needs the zero point of each.
 - [ ] 5d-27 **Positions of the hole patterns** `G234.1`, `G235`, `G236`, `G237.1`: named, not worked out.
@@ -344,7 +344,7 @@ Dialect `heidenhain-iso` ([D7.4](more-dialects.md#d74-heidenhain-diniso)), a fir
 - [ ] 5d-39 **Search by word:** `L4` does not find the call `L4,3`; `%NAME` and `P02 -10` cannot be searched as words.
 - [ ] 5d-40 **Detection:** a line `%MPF100 G71` in a Sinumerik piece opens it as DIN/ISO; a short Fanuc piece without `O…` gets no warning under this dialect.
 - [ ] 5d-41 **Decimals:** half of `S3000,5` is written `S1500,` (Klartext too).
-- [ ] 5d-42 **Polar moves** (`G10` to `G16`) get no motion colour.
+- [x] 5d-42 **Polar moves** (`G10` to `G16`) get no motion colour. *Done 2026-12-28:* a block that writes the angle or the radius of a polar move has the colour of that move, also without the `G` code in front.
 - [ ] 5d-43 **File associations:** `.i` (and `.h`) are not among the installer's file types.
 - [ ] 5d-44 **`M` codes on an older control:** four are allowed; an iTNC 530 (and probably a TNC 426/430) takes two: `N10 M3 M8 M91 *` is not reported.
 - [ ] 5d-45 **A cycle call after only probing or contour data** is not reported by Check Program.

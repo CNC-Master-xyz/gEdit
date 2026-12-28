@@ -695,7 +695,7 @@ Where a command cannot read a block safely it refuses or leaves it and says so.
 | Expand Drilling Cycles: every drilling and boring cycle | A cycle block without a position only stores its data on this control, which gEdit cannot write out. Nothing is changed |
 | Hole patterns (`G34.1`, `G35`, `G36`, `G37.1`) and the block behind them | gEdit does not work out the positions of the pattern. Extents counts X, Y and the depth of the holes as not resolved |
 | An arc with `P` other than 1 that is not a full circle written with `I`, `J`, `K` | How the turns are counted is not known: the arc is "not resolved" in Extents, Statistics and Time and the Backplot |
-| Spirals `G2.1`, `G3.1` and the blocks behind them until `G0`–`G3`, `G6.1` or `G33` | A selection behind a spiral would turn the wrong centre. Their colour in the editor is that of a straight feed move, not of an arc |
+| Spirals `G2.1`, `G3.1` and the blocks behind them until `G0`–`G3`, `G6.1` or `G33` | A selection behind a spiral would turn the wrong centre. |
 | `G5 P2` to `P0` (high-speed mode) | The control reads positions there as increments, even under `G90` |
 | Tilted planes, `G92.5` turns, the faces `G17.1`–`G17.5` | A coordinate frame is in force. After `G17.1`–`G17.5` gEdit refuses to the end of the program |
 | Tapping cycles | Scale Feed and Scale Spindle Speed leave the pitch and the speed |
@@ -1188,7 +1188,6 @@ Check these by hand.
 - **Colouring** cannot tell apart the distance `D10` of a free contour and the function `D10`,
   or `*` as the end of a block and as multiplication, and it leaves the `#` of `G53 #5`
   without a colour.
-- **Polar moves** (`G10` to `G16` with `R` and `H`) get no motion colour.
 - **Some words are split.** `FUNCTION COUNT INC` is read as `I`, `N` and `C`; `RESET`, `ANGLE`,
   `REPEAT` and `TARGET` are unknown text. The hover has no help on them, and in an `FK` block it
   calls the distance `D5` a square root.
