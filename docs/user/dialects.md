@@ -2099,6 +2099,9 @@ gEdit works out which lines are the ISO part, and commands that would get it wro
 - The lines above the first `G290`, when no `G291` stands above it and one of these lines shows a
   **mark** that only ISO mode writes (the list is below): the control then started in ISO mode.
   Without a mark these lines are Siemens code, and the commands run.
+- With the machine setting **Language at power-on: The control starts in ISO mode** (below): the lines
+  of every program from the first one to its first `G290`, without a mark. A program with no `G290` is
+  ISO as a whole.
 - A `G290` in the first block of a program marks nothing, and neither does one in a program that
   starts with `PROC`.
 - `G291` and `G290` count only outside comments and strings. In the ISO part a comment stands in
@@ -2152,18 +2155,27 @@ with `R` and a comment in round brackets are marks, so mostly moves, tool change
 left, and most of these mean the same in both languages. Two things do not: a number without a
 decimal point (in ISO mode the control can be set to read `X100` as 0.1 mm), and a tap written
 without `R` (`G84 Z-10. F625`), whose speed and feed the scale commands would change. If your
-control starts in ISO mode, look at the part above the first `G290` yourself before you run a
-command. With a `G291` in the first block gEdit knows that part.
+control starts in ISO mode, say so in the settings of its machine. With a `G291` in the first block
+gEdit knows that part without the setting.
+
+**A control that starts in ISO mode.** Give the program a [machine](machines.md) of the Sinumerik
+dialect with **Language at power-on** set to *The control starts in ISO mode*. On the control this is
+machine data 20150, the entry for G group 47 (`$MC_GCODE_RESET_VALUES[46]`): 1 is `G290`, 2 is `G291`.
+gEdit then takes every program, also the second one of a file and each tagged section, as ISO code
+from its first line to its first `G290`. A program that starts with `PROC` stays Siemens code. Where
+nothing switches back, the messages say *the machine starts in ISO mode and nothing switches this
+program to the Siemens language*, and all commands of the list below refuse; read such a program with
+a Fanuc dialect. Taken from the manuals, not tried on a machine.
 
 Two things depend on the control, and nobody has tried them on a machine:
 
-- **In which language the next program of a file starts.** gEdit takes the Siemens language. If your
-  control stays in ISO mode there, do not run commands on that program.
+- **In which language the next program of a file starts.** Without the setting gEdit takes the Siemens
+  language. If your control stays in ISO mode there, do not run commands on that program.
 - **A blank inside a number** (`X1 0`) in ISO mode. gEdit reads two words. Take such blanks out
   yourself before you trust a number there.
 
 **What refuses.** The message names the line of the `G291`, or of the `G290` the ISO part stands
-above.
+above, or says that the machine starts in ISO mode.
 
 - The commands that need positions, the Backplot and Scale spindle speeds refuse when the lines they
   get hold a piece of the ISO part or stand below it in the same program. A tap in the ISO part

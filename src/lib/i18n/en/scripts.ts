@@ -194,8 +194,10 @@ export default {
   // `…Above`: the part stands above the first `G290` of the program.
   isoSwitch: '{script} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language only',
   isoSwitchAbove: '{script} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit reads their positions in the Siemens language only',
+  isoSwitchStart: '{script} did not run: the machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect, and gEdit reads its positions in the Siemens language only',
   isoSwitchSpeeds: '{script} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit reads its speeds in the Siemens language only',
   isoSwitchSpeedsAbove: '{script} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit reads their speeds in the Siemens language only',
+  isoSwitchSpeedsStart: '{script} did not run: the machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect, and gEdit reads its speeds in the Siemens language only',
   // R1, core/profiles/contradiction.ts: a script whose result replaces text, on a program
   // that says it is another dialect's. Not in SCRIPT_STATUS_KEYS: the guard's own module
   // emits it, as `readOnly` does for the lock.

@@ -78,6 +78,19 @@
             }
           }
         ]
+      },
+      {
+        "id": "startLanguage",
+        "label": "Language at power-on",
+        "default": "siemens",
+        "choices": [
+          { "value": "siemens", "label": "The control starts in the Siemens language (MD20150[46] = 1, default)" },
+          {
+            "value": "iso",
+            "label": "The control starts in ISO mode: a program is Fanuc-style code up to its first G290 (MD20150[46] = 2)",
+            "overlay": { "modal": { "language": "iso" } }
+          }
+        ]
       }
     ]
   },

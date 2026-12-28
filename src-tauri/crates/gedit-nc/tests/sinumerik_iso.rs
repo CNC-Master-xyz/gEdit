@@ -546,3 +546,127 @@ fn a_siemens_program_with_a_g290_further_down_runs() {
         }
     }
 }
+
+// -- 5d-55: a machine whose control starts in ISO mode ----------------------------------
+
+/// `context` on the milling profile as the app sends it with the machine setting `startLanguage`.
+fn on_machine(mut context: Json, choice: &str) -> Json {
+    let path = format!(
+        "tests/fixtures/resolved/effective/sinumerik-mill/variant-startLanguage-{choice}.json"
+    );
+    if let Json::Obj(members) = &mut context {
+        members.insert("profile", load(&path).get("profile").clone());
+    }
+    context
+}
+
+const ALL_ISO: &str = "The machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect, and gEdit reads its positions in the Siemens language only.";
+
+#[test]
+fn a_program_is_iso_from_its_first_line_where_the_machine_starts_in_iso_mode() {
+    let shared = load("tests/fixtures/iso-switch.json");
+    assert!(shared.get("startsIso").items().len() >= 20);
+    for case in shared.get("startsIso").items() {
+        let lines = lines_of(&lines_in(case));
+        let (from, to) = match case.get("selection").items() {
+            [from, to] => (from.as_int().expect("a line"), to.as_int().expect("a line")),
+            _ => (1, lines.len() as i64),
+        };
+        let (from, to) = (from as usize, to as usize);
+        let whole = to - from + 1 == lines.len();
+        let context = if whole {
+            context("{}", "{}", &[], lines.len())
+        } else {
+            selection(&lines, from, to)
+        };
+        let got = run::program_refusal(&on_machine(context, "iso"), &lines[from - 1..to]);
+        let above = matches!(case.get("above"), Json::Bool(true));
+        let want = case.get("line").as_int().map(|line| match case.get("code").as_str() {
+            Some(code) if above => format!("The blocks above {code} in line {line} are written in the ISO dialect, and gEdit reads their positions in the Siemens language only."),
+            Some(code) => REFUSAL.replace("G291 in line 6", &format!("{code} in line {line}")),
+            None => ALL_ISO.to_string(),
+        });
+        assert_eq!(got, want, "{}", case.get("name").dump());
+    }
+}
+
+/// A program that starts with `PROC`, and one with its `G290` in the first block, are Siemens code on
+/// such a machine too: every command answers what it answers on the other one, byte for byte.
+#[test]
+fn a_siemens_program_runs_the_same_where_the_machine_starts_in_iso_mode() {
+    let body = [
+        "N10 G17 G54 G90 G71",
+        "N20 T=\"MILL10\" M6",
+        "N30 S5000 M3 F500",
+        "N40 G0 X10 Y10 Z5",
+        "N50 G1 Z-5",
+        "N60 X40 Y20",
+        "N70 G0 Z50",
+        "N80 M30",
+    ];
+    for head in ["PROC PART", "G290"] {
+        let program = lines_of(&[&[head][..], &body[..]].concat());
+        for (command, form) in FORMS {
+            let run = |choice: &str| {
+                let context = on_machine(context(form, "{}", &[], program.len()), choice);
+                commands::run(command, &context, &program).expect("a command")
+            };
+            let (iso, siemens) = (run("iso"), run("siemens"));
+            assert_eq!((iso.code, iso.stderr.as_str()), (0, ""), "{head} {command}");
+            assert_eq!(iso.stdout, siemens.stdout, "{head} {command}");
+        }
+    }
+}
+
+/// Without a `G290` the commands refuse with the reason, and Check Program says it once.
+#[test]
+fn a_program_without_a_g290_is_refused_and_names_no_code() {
+    let program = lines_of(&["N10 G54 S600 M3", "N20 G01 X10. F200", "N30 M30"]);
+    let run = |command: &str| {
+        let context = on_machine(context("{}", "{}", &[], program.len()), "iso");
+        commands::run(command, &context, &program).expect("a command")
+    };
+    assert_eq!(run("mirror").stderr, format!("{ALL_ISO}\n"));
+    let speeds = ALL_ISO.replace("positions", "speeds");
+    assert_eq!(run("scale_speed").stderr, format!("{speeds}\n"));
+    let report = json(&run("program_checks").stdout);
+    let rows = report.get("rows").items().iter();
+    let rows: Vec<_> = rows
+        .filter(|row| row.get("checkId").as_str() == Some("languageSwitch"))
+        .map(|row| {
+            (
+                row.get("line").as_int(),
+                row.get("message").as_str().unwrap_or_default().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(rows, [(Some(1), "The machine starts in ISO mode and nothing switches this program to the Siemens language: the control reads all of it in its ISO dialect; these checks read it as written for this profile".to_string())]);
+}
+
+/// The feed and the speed still in force where the next program of the file starts in ISO mode stay
+/// as written, and the text names the line, not a code that is not there.
+#[test]
+fn what_is_in_force_above_a_program_in_iso_mode_is_left() {
+    let program = lines_of(&[
+        "%_N_ONE_MPF",
+        "N10 G290",
+        "N20 G1 X10 F200 S600 M3",
+        "%_N_TWO_MPF",
+        "N10 G84 Z-10. F200",
+        "N20 M30",
+    ]);
+    for command in ["scale_speed", "scale_feed"] {
+        let mut context = on_machine(selection(&program, 2, 3), "iso");
+        if let Json::Obj(members) = &mut context {
+            members.insert("params", json(r#"{"percent": 50}"#));
+        }
+        let ran = commands::run(command, &context, &program[1..3]).expect("a command");
+        assert_eq!((ran.code, ran.stderr.as_str()), (0, ""), "{command}");
+        assert!(
+            ran.stdout
+                .contains("line 5, on a machine that starts in ISO mode"),
+            "{command}: {}",
+            ran.stdout
+        );
+    }
+}

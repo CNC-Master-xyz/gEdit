@@ -1078,6 +1078,7 @@ function checkModal(value: unknown, p: Problems, o: ProfileValidationOptions): v
 
   optEnum(modal.units, 'modal.units', p, ['mm', 'inch'] as const);
   optEnum(modal.diameter, 'modal.diameter', p, ['on', 'off'] as const);
+  optEnum(modal.language, 'modal.language', p, ['iso', 'native'] as const);
   const sources = optObj(modal.sources, 'modal.sources', p);
   if (sources) {
     for (const [key, source] of Object.entries(sources)) {
@@ -1338,6 +1339,7 @@ function checkOverlay(value: unknown, path: string, p: Problems): void {
   }
 
   const modal = optObj(overlay.modal, `${path}.modal`, p);
+  if (modal) optEnum(modal.language, `${path}.modal.language`, p, ['iso', 'native'] as const);
   const initial = modal === null ? null : optObj(modal.initial, `${path}.modal.initial`, p);
   if (initial) {
     for (const [group, code] of Object.entries(initial)) {

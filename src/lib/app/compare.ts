@@ -124,7 +124,7 @@ import { maskComments } from '$lib/core/nc/mask';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, ModalState } from '$lib/core/nc/types';
 import type { CodeDb } from '$lib/core/codes/types';
-import { isoSwitch } from '$lib/core/profiles/isoSwitch';
+import { isoKeyOf, isoParams, isoSwitch } from '$lib/core/profiles/isoSwitch';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import type { EffectiveMachine, EffectiveProfile } from '$lib/core/machines/types';
 import { channelNameOf, cutLines, scopeOf, setOfLines, type Cut } from '$lib/core/channels/scope';
@@ -540,7 +540,7 @@ export function buildReview(modified: ReviewInput, original: ReviewInput, o: Com
     const iso = (o.ignoreComments || o.ignoreBlockNumbers) && input.codes ? isoSwitch(input.lines, input.cp, input.codes) : null;
     if (iso !== null) {
       const line = input.fileLines?.[iso.line - 1] ?? iso.line;
-      notes.push({ reason: 'isoPart', text: t(iso.above ? 'compare.noteIsoPartAbove' : 'compare.noteIsoPart', { side: input.label, code: iso.code, line }) });
+      notes.push({ reason: 'isoPart', text: t(isoKeyOf('compare.noteIsoPart', iso), { side: input.label, ...isoParams({ code: iso.code, line }) }) });
     }
   }
   return { original: a.side, modified: m.side, notes };

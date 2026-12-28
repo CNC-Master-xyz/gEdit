@@ -223,7 +223,8 @@ a `G290` and the blocks above it show that the control started in ISO mode (a co
 brackets, `G04 X2.`, an arc with `R12.5` and other [marks](dialects.md#sinumerik-in-iso-mode)), the
 message says *the blocks above G290 in line 12 are written in the ISO dialect*, and a selection
 above or below that `G290` is refused too. Without a mark these blocks are Siemens code and the
-command runs. A `G291` with nothing but the program end behind it stops nothing. **Scale spindle
+command runs, unless the [machine](machines.md#sinumerik-diameter-programming-and-the-rest) says that
+the control starts in ISO mode. A `G291` with nothing but the program end behind it stops nothing. **Scale spindle
 speeds** refuses such a program in the same way, because it does not know the taps of the ISO part.
 The exact rules are under [Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode).
 

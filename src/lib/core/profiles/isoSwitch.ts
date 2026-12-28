@@ -22,6 +22,11 @@
 //    the lines are Siemens code: a Siemens program may write a `G290` anywhere, and nothing else
 //    in the text tells the two apart. A program that starts with `PROC` starts in the Siemens
 //    language (ISO milling p. 136), so nothing above is ISO.
+//  - 5d-55: the machine can say that the control starts in ISO mode (`modal.language`, the variant
+//    `startLanguage` of the Sinumerik profiles). Every program without a `PROC` is then in an ISO
+//    part from its first line to its first `G290`, without a mark, and as a whole when it has none.
+//    The setting on the control is machine data 20150, entry 46: G group 47, 1 = `G290`,
+//    2 = `G291` (NC programming, 840D sl (2020), p. 1304; the entries count from 0, ISO milling p. 174).
 //  - In an ISO part round brackets hold a comment, nested ones too (ISO turning p. 11). A code in
 //    round brackets switches nothing in either language: a switch stands alone in its block (p. 8).
 //  - A block skip in front of a switch: the control reads the block or not (ISO milling p. 11). A
@@ -29,7 +34,8 @@
 //    still count as ISO code. Only when the `G291` of the part has the same skip level does it end
 //    the part: the control then skips both or none.
 //  - A program ends the ISO part of the one above it: `%_N_…_MPF`, `PROC NAME`, a section tag. In
-//    which language the next one starts is machine data; it is taken for the Siemens language.
+//    which language the next one starts is machine data; without the setting above it is taken for
+//    the Siemens language.
 //  - A block with nothing but the program end or the return (`M30`, `M02`, `M17`, `RET`, `M99`
 //    without a `P`) means the same in both languages. A part that holds nothing else stops nothing:
 //    the macro of ISO milling p. 137 and the subprograms of p. 139 switch right before their end.
@@ -45,15 +51,18 @@ import type { CompiledProfile } from './types';
 /** What stands in a block and is no part of what it does. */
 const APART: readonly TokenKind[] = ['blockNumber', 'skip', 'comment', 'whitespace'];
 
-/** The word that switched, as written, and its 1-based line. */
+/**
+ * The word that switched, as written, and its 1-based line. `code` is null when the machine starts
+ * in ISO mode and the program has no `G290`: `line` is then the first line of the part.
+ */
 export interface IsoSwitch {
-  code: string;
+  code: string | null;
   line: number;
 }
 
 /** One part of a program in the ISO dialect. The lines are 1-based. */
 export interface IsoPart extends IsoSwitch {
-  /** The part stands above `code`, the first `G290` of its program; otherwise below `code`, a `G291`. */
+  /** The part starts with its program and stands above `code`, the first `G290`; otherwise below `code`, a `G291`. */
   above: boolean;
   /** The lines of the part: from the `G291` on, or from the first line of the program on. */
   first: number;
@@ -225,7 +234,9 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
   };
   const maySwitch = (line: string): boolean => numbers.some((number) => line.includes(number));
   // The first switch of a document is read in the Siemens language, so a document without one ends here.
-  if (iso.length === 0 || !lines.some((line) => maySwitch(line) && wordsOf(line, cp).some((token) => switchOf(token) !== null))) return { parts, programs, switched };
+  // With a machine that starts in ISO mode every program is read.
+  const startsIso = cp.profile.modal?.language === 'iso';
+  if (iso.length === 0 || (!startsIso && !lines.some((line) => maySwitch(line) && wordsOf(line, cp).some((token) => switchOf(token) !== null)))) return { parts, programs, switched };
 
   const starts = [cp.re.header, ...cp.re.programStart, SECTION_TAG].filter((re) => re !== undefined);
   let open: IsoPart | null = null;
@@ -233,6 +244,18 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
   let skippedAt: string | null = null;
   // Until its first switch, a program may be one the control reads in ISO mode from the start.
   let unknown = true;
+  const close = (last: number): void => {
+    // Nothing stands above a `G290` in the first line, or between two program headers.
+    if (open !== null && (!open.above || open.first <= last)) parts.push({ ...open, last });
+    open = null;
+  };
+  /** Opens the part that a program behind line `at` starts with, on a machine that starts in ISO mode. */
+  const startInIso = (at: number): void => {
+    open = { code: null, line: at + 1, above: true, first: at + 1, last: at, block: null };
+    skippedAt = null;
+    unknown = false;
+  };
+  if (startsIso && !starts.some((re) => lines[0].search(re) === 0)) startInIso(0);
   let firstBlock: number | null = null;
   const marks = marksOf(codes);
   let isoAbove = false;
@@ -240,12 +263,12 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
     const line = lines[i];
     const at = i + 1;
     if (starts.some((re) => line.search(re) === 0)) {
-      if (open !== null) parts.push({ ...open, last: i });
-      open = null;
+      close(i);
       programs.push(at);
       unknown = !PROC.test(line);
       firstBlock = null;
       isoAbove = false;
+      if (startsIso && unknown && at < lines.length) startInIso(at);
       continue;
     }
     if (maySwitch(line)) {
@@ -262,6 +285,7 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
             skippedAt = skip;
           } else if (skip !== skippedAt) skippedAt = null;
         } else if (to === 'native') {
+          if (open !== null && open.code === null) open = { ...open, code, line: at };
           if (open === null && unknown && isoAbove && firstBlock !== null) {
             // The first line behind the head of the program.
             const start = programs.length > 1 ? programs[programs.length - 1] + 1 : 1;
@@ -269,8 +293,7 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
             skippedAt = null;
           } else if (open === null && skip !== null) continue;
           if (skip === null || skip === skippedAt) {
-            if (open !== null) parts.push({ ...open, last: i });
-            open = null;
+            close(i);
           }
         } else {
           if (open !== null) open.block ??= at;
@@ -286,7 +309,7 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
     if (firstBlock === null && holds(line) === 'block') firstBlock = at;
     isoAbove ||= marked(line, marks);
   }
-  if (open !== null) parts.push({ ...open, last: lines.length });
+  close(lines.length);
   return { parts, programs, switched };
 }
 
@@ -326,8 +349,14 @@ export const SPEED_COMMANDS: readonly string[] = ['scale_speed'];
 /** Whether the script `id` is a built-in command that changes speeds. */
 export const needsSpeeds = (id: string): boolean => SPEED_COMMANDS.some((name) => id === `bundled:${name}.py`);
 
-/** The key of a refusal: the text names the code the part stands below (`G291`) or above (`G290`). */
-const keyOf = (key: string, part: IsoPart): string => (part.above ? `${key}Above` : key);
+/**
+ * The key of a text about an ISO part: it names the code the part stands below (`G291`) or above
+ * (`G290`), or says that the machine starts in ISO mode and nothing switches back (`…Start`).
+ */
+export const isoKeyOf = (key: string, part: IsoPart): string => (part.code === null ? `${key}Start` : part.above ? `${key}Above` : key);
+
+/** What the text of `isoKeyOf` names, for `t`. */
+export const isoParams = ({ code, line }: IsoSwitch): { code: string; line: number } | Record<string, never> => (code === null ? {} : { code, line });
 
 /**
  * Why the script `id`, shown as `script`, does not run over the lines `startLine` to `endLine`, or
@@ -339,7 +368,7 @@ export function isoSwitchRefusal(lines: () => readonly string[], scope: { startL
   // Asked before the lines are read: no other control has such a code.
   if (key === null || !switches(codes)) return null;
   const found = isoSwitch(lines(), cp, codes, scope.startLine, scope.endLine);
-  return found === null ? null : { key: keyOf(key, found), params: { script, code: found.code, line: found.line } };
+  return found === null ? null : { key: isoKeyOf(key, found), params: { script, ...isoParams(found) } };
 }
 
 /**
@@ -424,7 +453,7 @@ export function isoTextRefusal(
   };
   const reading = isoParts(lines, cp, codes);
   const found = partsOf(reading, startLine, endLine).find((part) => (needs === 'jumps' ? part.block !== null : inPart(part)));
-  if (found !== undefined) return { key: keyOf(TEXT_KEYS[needs], found), params: { action, code: found.code, line: found.line } };
+  if (found !== undefined) return { key: isoKeyOf(TEXT_KEYS[needs], found), params: { action, ...isoParams(found) } };
   const cut = needs === 'jumps' ? null : bracketCut(reading, lines, startLine, endLine, cp);
   return cut && { key: 'transforms.isoBracket', params: { action, line: cut.at, codeLine: cut.line } };
 }

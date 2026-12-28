@@ -930,12 +930,14 @@ fn report_before_iso(
         "warning",
         format!(
             "{} is the feed in force where a part in the ISO dialect starts below the selection \
-             ({} on line {}). gEdit reads feeds and taps in the Siemens language only, and a tap \
+             ({}). gEdit reads feeds and taps in the Siemens language only, and a tap \
              down there may run at this feed, so it is left as written. Check that part, and change \
              the feed by hand if no tap runs at it.",
             strip(&token.text),
-            iso.code,
-            iso.line
+            match &iso.code {
+                Some(code) => format!("{code} on line {}", iso.line),
+                None => iso.named(),
+            }
         ),
     );
 }

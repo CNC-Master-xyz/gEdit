@@ -344,12 +344,23 @@ pub struct Program<'l> {
 }
 
 /// The first part in the ISO dialect below a selection: the `G291` above it, or (`above`) the
-/// first `G290` of its program, below it.
+/// first `G290` of its program, below it. `code` is `None` in a program without a `G290` on a
+/// machine that starts in ISO mode; `line` is then the first line of the part.
 #[derive(Clone, Debug)]
 pub struct IsoBelow {
-    pub code: String,
+    pub code: Option<String>,
     pub line: i64,
     pub above: bool,
+}
+
+impl IsoBelow {
+    /// What says that the part is there, for a text: `G291 in line 6`.
+    pub fn named(&self) -> String {
+        match &self.code {
+            Some(code) => format!("{code} in line {}", self.line),
+            None => format!("line {}, on a machine that starts in ISO mode", self.line),
+        }
+    }
 }
 
 impl Program<'_> {
@@ -639,8 +650,9 @@ pub fn speeds_refusal(profile: &Json) -> Option<String> {
 /// One part of a program in the ISO dialect of a Siemens control. The lines are the document's.
 struct IsoPart {
     /// The word that says so, as written, and its line: the `G291` above the part, or (`above`)
-    /// the first `G290` of the program, below it.
-    code: String,
+    /// the first `G290` of the program, below it. `None`, with the first line of the part: the
+    /// machine starts in ISO mode and the program has no `G290`.
+    code: Option<String>,
     line: i64,
     above: bool,
     /// The first line with a block or a comment of the ISO dialect; `None` when the part holds
@@ -869,6 +881,8 @@ fn skip_level(text: &[char]) -> Option<char> {
 ///   the same skip level: the control skips both or none.
 /// - Round brackets hold a comment in an ISO part, and a code in them switches nothing anywhere.
 /// - The start of a program ends the part above it, and the next one is taken for Siemens code.
+/// - On a machine that starts in ISO mode (`modal.language` of the profile) every program without a
+///   `PROC` is ISO code from its first line to its first `G290`, or as a whole without one.
 fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
     let (mut parts, mut programs) = (Vec::new(), vec![1]);
     let entries = entries_of(context);
@@ -887,10 +901,13 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
         .map(|code| code.trim_start_matches(|c: char| !c.is_ascii_digit()))
         .collect();
     let may_switch = |line: &str| numbers.iter().any(|number| line.contains(number));
-    if iso.is_empty() || !lines.iter().any(|line| may_switch(line)) {
+    let profile = profile_of(context);
+    let language = |profile: &Json| profile.get("modal").get("language").as_str() == Some("iso");
+    let starts_iso = profile.is_some_and(language);
+    if iso.is_empty() || !(starts_iso || lines.iter().any(|line| may_switch(line))) {
         return (parts, programs);
     }
-    let Some(Ok(cp)) = profile_of(context).map(lex::compile_profile) else {
+    let Some(Ok(cp)) = profile.map(lex::compile_profile) else {
         return (parts, programs);
     };
     // The words of a block outside round brackets, each with the code it is, as written, and the
@@ -925,9 +942,10 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
     let switches =
         |(code, ..): &(String, String, _)| -> bool { iso.contains(code) || native.contains(code) };
     // The first switch of a document is read in the Siemens language, so one without it ends here.
-    if !lines
-        .iter()
-        .any(|line| may_switch(line) && words_of(line).iter().any(switches))
+    if !starts_iso
+        && !lines
+            .iter()
+            .any(|line| may_switch(line) && words_of(line).iter().any(switches))
     {
         return (parts, programs);
     }
@@ -941,11 +959,22 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
             // A tag line of a file with several programs (`<PROG_BEGIN_C1>`).
             || (trimmed.starts_with('<') && trimmed.find('>') == Some(trimmed.len() - 1))
     };
+    // The part that a program behind line `at` starts with, on a machine that starts in ISO mode.
+    let start_in_iso = |at: i64| IsoPart {
+        code: None,
+        line: at + 1,
+        above: true,
+        block: None,
+    };
     let mut open: Option<IsoPart> = None;
     // The skip level of the `G291` that `open` starts with; `None`: the control reads it always.
     let mut skipped_at: Option<char> = None;
     // Until its first switch, a program may be one the control reads in ISO mode from the start.
     let mut unknown = true;
+    if starts_iso && lines.first().is_some_and(|line| !starts_program(line)) {
+        open = Some(start_in_iso(0));
+        unknown = false;
+    }
     let mut first_block: Option<i64> = None;
     let marks = marks_of(context);
     let mut iso_above = false;
@@ -959,6 +988,11 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
             });
             first_block = None;
             iso_above = false;
+            if starts_iso && unknown {
+                open = Some(start_in_iso(at));
+                skipped_at = None;
+                unknown = false;
+            }
             continue;
         }
         if may_switch(line) {
@@ -972,7 +1006,7 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
                     if open.is_none() {
                         skipped_at = skip;
                         open = Some(IsoPart {
-                            code: text,
+                            code: Some(text),
                             line: at,
                             above: false,
                             block: None,
@@ -982,10 +1016,14 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
                     }
                     unknown = false;
                 } else if native.contains(&code) {
+                    if let Some(part) = open.as_mut().filter(|part| part.code.is_none()) {
+                        part.code = Some(text.clone());
+                        part.line = at;
+                    }
                     if open.is_none() && unknown && iso_above && first_block.is_some() {
                         skipped_at = None;
                         open = Some(IsoPart {
-                            code: text,
+                            code: Some(text),
                             line: at,
                             above: true,
                             block: first_block,
@@ -1050,10 +1088,16 @@ fn iso_switch(context: &Json, lines: &[String]) -> Option<IsoPart> {
 /// For Check Program: the first line of the input that stands in an ISO part above the first
 /// `G290` of its program, and what to say about it. The switch at a `G291` is a finding of its own.
 pub fn iso_above(context: &Json, lines: &[String]) -> Option<(i64, String)> {
-    let first = scope_of(context).first;
-    let part = iso_switch(context, lines).filter(|part| part.above && part.line > first)?;
-    let IsoPart { code, line, .. } = &part;
-    let text = format!("The control reads the blocks above {code} in line {line} in its ISO dialect; these checks read them as written for this profile");
+    let scope = scope_of(context);
+    let first = scope.first;
+    let part = iso_switch(context, lines)
+        .filter(|part| part.above && (part.code.is_none() || part.line > first))?;
+    let text = match &part.code {
+        Some(code) => format!("The control reads the blocks above {code} in line {} in its ISO dialect; these checks read them as written for this profile", part.line),
+        // The lines above a selection may not have been sent, and a `G290` can stand in them.
+        None if scope.fragment && scope.preceding.len() as i64 != first - 1 => return None,
+        None => "The machine starts in ISO mode and nothing switches this program to the Siemens language: the control reads all of it in its ISO dialect; these checks read it as written for this profile".to_string(),
+    };
     Some((part.block?.max(first), text))
 }
 
@@ -1077,6 +1121,9 @@ pub fn iso_refusal(context: &Json, lines: &[String], what: &str) -> Option<Strin
     let IsoPart {
         code, line, above, ..
     } = iso_switch(context, lines)?;
+    let Some(code) = code else {
+        return Some(format!("The machine starts in ISO mode and nothing switches this program to the Siemens language, so all of it is in the ISO dialect, and gEdit reads its {what} in the Siemens language only."));
+    };
     Some(if above {
         format!("The blocks above {code} in line {line} are written in the ISO dialect, and gEdit reads their {what} in the Siemens language only.")
     } else {

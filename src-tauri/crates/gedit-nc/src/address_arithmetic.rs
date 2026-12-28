@@ -5328,8 +5328,8 @@ impl<'a> Run<'a> {
             let iso = self.iso_below.as_ref()?;
             return self.tap_feeds.at_iso.contains(&place).then(|| {
                 format!(
-                    "the feed in force where a part in the ISO dialect starts below the selection ({} in line {}); gEdit does not read the taps of that part, {}",
-                    iso.code, iso.line, keeps
+                    "the feed in force where a part in the ISO dialect starts below the selection ({}); gEdit does not read the taps of that part, {}",
+                    iso.named(), keeps
                 )
             });
         };

@@ -16,6 +16,7 @@
       },
       "units": "mm",
       "variants": {
+        "startLanguage": "siemens",
         "toolChange": "m6"
       }
     },
@@ -29,6 +30,7 @@
       "numberInput": "profile",
       "units": "profile",
       "variants": {
+        "startLanguage": "profile",
         "toolChange": "machine"
       }
     }
@@ -672,6 +674,26 @@
           "default": "m6",
           "id": "toolChange",
           "label": "Tool change"
+        },
+        {
+          "choices": [
+            {
+              "label": "The control starts in the Siemens language (MD20150[46] = 1, default)",
+              "value": "siemens"
+            },
+            {
+              "label": "The control starts in ISO mode: a program is Fanuc-style code up to its first G290 (MD20150[46] = 2)",
+              "overlay": {
+                "modal": {
+                  "language": "iso"
+                }
+              },
+              "value": "iso"
+            }
+          ],
+          "default": "siemens",
+          "id": "startLanguage",
+          "label": "Language at power-on"
         }
       ]
     },

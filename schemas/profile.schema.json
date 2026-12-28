@@ -1164,6 +1164,15 @@
           "title": "Power-on codes",
           "description": "Modal group and the code in force at the start of a program, written as the code list writes it, for example { \"motion\": \"G0\", \"plane\": \"G17\" } (\"G0\", not \"G00\").",
           "$ref": "#/$defs/modalInitial"
+        },
+        "language": {
+          "title": "Language at the start",
+          "description": "The language the control reads a program in from its first line: \"iso\" its ISO dialect (Fanuc-style code), \"native\" its own. Left out: its own. Only for a control with codes that switch between the two (Sinumerik G290 and G291).",
+          "type": "string",
+          "enum": [
+            "iso",
+            "native"
+          ]
         }
       },
       "not": {
@@ -1994,6 +2003,15 @@
               "title": "Power-on codes",
               "description": "Modal group and the code in force when the control is switched on, written as the code list writes it (\"G99\", not \"G099\").",
               "$ref": "#/$defs/modalInitial"
+            },
+            "language": {
+              "title": "Language at the start",
+              "description": "The language the control reads a program in from its first line: \"iso\" its ISO dialect (Fanuc-style code), \"native\" its own. Left out: its own. Only for a control with codes that switch between the two (Sinumerik G290 and G291).",
+              "type": "string",
+              "enum": [
+                "iso",
+                "native"
+              ]
             }
           }
         },

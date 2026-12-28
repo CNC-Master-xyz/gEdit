@@ -1268,16 +1268,13 @@ fn clamp(scaled: &str, params: &Params) -> Result<(String, Option<String>, &'sta
 /// The speed in force where an ISO part starts below a selection: left as written, because a tap
 /// of that part is no code of the Siemens language and may run at it.
 fn report_before_iso(word: &SpeedWord, iso: &IsoBelow, line: i64, findings: &mut Findings) {
-    let part = if iso.above {
-        format!(
-            "the blocks above {} in line {} start, which are written in the ISO dialect",
-            iso.code, iso.line
-        )
-    } else {
-        format!(
-            "{} in line {} switches this program to the ISO dialect",
-            iso.code, iso.line
-        )
+    let named = iso.named();
+    let part = match (&iso.code, iso.above) {
+        (None, _) => format!("a program in the ISO dialect starts ({named})"),
+        (_, true) => {
+            format!("the blocks above {named} start, which are written in the ISO dialect")
+        }
+        (_, false) => format!("{named} switches this program to the ISO dialect"),
     };
     findings.add(
         line,

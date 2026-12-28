@@ -17,6 +17,7 @@
       "units": "mm",
       "variants": {
         "counterSpindleY": "turns",
+        "startLanguage": "siemens",
         "toolChange": "m6"
       }
     },
@@ -31,6 +32,7 @@
       "units": "profile",
       "variants": {
         "counterSpindleY": "profile",
+        "startLanguage": "profile",
         "toolChange": "machine"
       }
     }
@@ -672,6 +674,26 @@
           "default": "turns",
           "id": "counterSpindleY",
           "label": "Counter spindle"
+        },
+        {
+          "choices": [
+            {
+              "label": "The control starts in the Siemens language (MD20150[46] = 1, default)",
+              "value": "siemens"
+            },
+            {
+              "label": "The control starts in ISO mode: a program is Fanuc-style code up to its first G290 (MD20150[46] = 2)",
+              "overlay": {
+                "modal": {
+                  "language": "iso"
+                }
+              },
+              "value": "iso"
+            }
+          ],
+          "default": "siemens",
+          "id": "startLanguage",
+          "label": "Language at power-on"
         }
       ]
     },

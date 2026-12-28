@@ -338,6 +338,13 @@ export interface Profile {
     initial?: Record<string, string>;
     units?: 'mm' | 'inch';
     diameter?: 'on' | 'off';
+    /**
+     * 5d-55. The language the control reads a program in from its first line: `'iso'` its ISO
+     * dialect (as behind `G291`), `'native'` or left out its own. A variant sets it (Sinumerik
+     * `startLanguage`); `isoSwitch.ts` and the crate's `iso_parts` read it. No code in `initial`:
+     * a program that starts with `PROC` is in the Siemens language, so `G291` would be a false state.
+     */
+    language?: 'iso' | 'native';
     /** A key per modal group, plus `units` and `diameter`. */
     sources?: Record<string, ParamSource>;
   };

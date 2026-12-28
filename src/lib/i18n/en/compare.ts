@@ -91,6 +91,8 @@ export default {
   /** `noteIsoPart` for the part above the first `G290` of a program. */
   noteIsoPartAbove:
     'ISO part in {side} (above {code} in line {line}): gEdit cannot tell its comments and block numbers from code, so a difference there may not be shown. Turn off Comments and Block numbers to see them.',
+  noteIsoPartStart:
+    '{side} is in the ISO dialect from start to end (the machine starts in ISO mode and nothing switches back): gEdit cannot tell its comments and block numbers from code, so a difference there may not be shown. Turn off Comments and Block numbers to see them.',
 
   // Toolbar
   sideBySide: 'Side by side',

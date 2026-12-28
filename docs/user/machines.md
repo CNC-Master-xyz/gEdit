@@ -298,6 +298,7 @@ that machine.
 | **Tool change** | Fanuc lathe: *Turret* (the `T` word changes the tool; the default) or *Tool changer* (`T` selects, `M6` changes); see [the Fanuc lathe](#the-fanuc-lathe). Sinumerik turning (the `T` word changes the tool; the default) and milling (`M6` changes it; the default): whether `M6` changes the tool or a `T` alone does; see [Sinumerik](#sinumerik-diameter-programming-and-the-rest) |
 | **Lower turret: tool word** | Mazak series T: how many digits at the end of a `T` without `M6` are the offset. See [Mazak series T](#mazak-series-t-turning) |
 | **Counter spindle** | Lathes (Fanuc, Okuma, Sinumerik; on Mazak series T there is a third choice, *Not known*, which is the default there): *Y turns with Z* (the default, verify) or *Y stays*. What the Z mirror for the counter spindle does with `Y`, an incremental `Y` and `J`; see [the Z mirror](scripts.md#the-z-mirror-for-the-counter-spindle) |
+| **Language at power-on** | Sinumerik only: *The control starts in the Siemens language* (the default) or *The control starts in ISO mode*. See [Sinumerik](#sinumerik-diameter-programming-and-the-rest) |
 | **T on the M6 line** | Fanuc mill only: whether the `T` written on the `M6` line is the tool loaded (the default) or the next tool. See [the Fanuc mill](#the-fanuc-mill-the-t-word-and-m6) |
 | **Feed mode at power-on**, **Spindle-speed mode at power-on**, **Plane at power-on** and **Positioning at power-on** | What is in force before the program sets it, as far as the dialect offers them — Fanuc mill: feed mode, positioning, plane; Fanuc lathe: feed mode, spindle-speed mode, plane; Okuma: feed mode, positioning, spindle-speed mode; Sinumerik turning and milling: feed mode (the feed type), plane, positioning. "Dialect default" leaves it to the profile |
 | **Extra axes** | Sinumerik only: axis names of more than one letter that the machine builder set up, such as `AA`. See [Sinumerik: extra axes and machine builder codes](#sinumerik-extra-axes-and-machine-builder-codes) |
@@ -781,6 +782,16 @@ machine chosen. A program written for the control's ISO mode is Fanuc-style code
 Fanuc profile and a Fanuc machine: numbers **As written**, and for turning G-code system B,
 unless your control is set otherwise. How such a program opens is under
 [Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode).
+
+**Language at power-on.** A Siemens control can be set to start every program in ISO mode, where it
+reads Fanuc-style code until a `G290` (machine data 20150, `$MC_GCODE_RESET_VALUES[46]`: 1 is the
+Siemens language, 2 is ISO mode; look it up on your control). The default is the Siemens language. For
+a control that starts in ISO mode choose **The control starts in ISO mode**: gEdit then takes each
+program as ISO code from its first line to its first `G290`, and the commands that would read these
+lines wrongly refuse. A program that starts with `PROC` is Siemens code on both. What refuses, and
+what to do with a program that has no `G290`, is under
+[Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode). Without a machine, or with the default,
+nothing changes.
 
 **WFL Millturn.** Neither choice of *X is a diameter at power-on* fits these machines: the
 builder's tool changes `TLCH1` and `TLCH4` switch `X1` between diameter and radius by themselves,

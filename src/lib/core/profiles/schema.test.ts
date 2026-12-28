@@ -738,7 +738,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
   ['numbering.calls[]', members<CallRule>()(['trigger', 'address', 'maxDigits', 'repeatAddress', 'localAddress', 'interrupt', 'external'])],
   ['numberFormat', members<NumberFormatOptions>()(['decimals', 'trailingZeros', 'keepPoint', 'plusSign'])],
   // `units`, `diameter` and `sources` are the machine's: the schema refuses them (rule 1).
-  ['modal', members<Omit<Modal, 'units' | 'diameter' | 'sources'>>()(['initial'])],
+  ['modal', members<Omit<Modal, 'units' | 'diameter' | 'sources'>>()(['initial', 'language'])],
   ['onLoad', members<NonNullable<Profile['onLoad']>>()(['stripNul'])],
   ['toolList', members<NonNullable<Profile['toolList']>>()(['description', 'commentFilter', 'dropLeadingZeros', 'collapseOffsetDigits'])],
   ['compare', members<ProfileCompare>()([...COMPARE_OPTION_KEYS, 'keepComments', 'cycleNames', 'tolerance'])],
@@ -943,7 +943,7 @@ describe('schemas/profile.schema.json (P4.39a)', () => {
       expect(schemaProblems(file).length, member).toBeGreaterThan(0);
       expect(codeProblems(file).length, member).toBeGreaterThan(0);
     }
-    expect(membersAt('modal')).toEqual(['initial']);
+    expect(membersAt('modal')).toEqual(['initial', 'language']);
   });
 
   it('covers every member of Profile, ProfileEditing, ProfileColors and MachineParamsDecl (the member list, rule 5)', () => {
