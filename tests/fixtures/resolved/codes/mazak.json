@@ -1441,6 +1441,14 @@
       ],
       "description": "Defines a coordinate system tilted against the workpiece and makes it the one the program is written in. X, Y and Z give its origin; I, J and K the angles, or with P another way to give the plane. A word that is 0 may be left out. With P1, Q is the order of the turns, for example 123 for about X, then Y, then Z. Write it alone in its block, then G53.1 to turn the tool to the plane; G69 alone in its block ends it. Radius compensation and cycles have to be off. A tool length offset may stay on; the position display is then wrong until G53.1. From Matrix 2 on.",
       "frame": "open",
+      "frameParts": {
+        "number": "Q",
+        "values": [
+          "2",
+          "3"
+        ],
+        "word": "P"
+      },
       "group": "frame",
       "label": "Tilted working plane",
       "params": [
@@ -1495,7 +1503,7 @@
         "frame:polar",
         "frame:cylindrical"
       ],
-      "description": "Makes the coordinate system whose Z axis is the present direction of the tool the one the program is written in. X, Y and Z give its origin in absolute values (the present position when left out); R turns it about its Z axis. G69 ends it.",
+      "description": "Makes the coordinate system whose Z axis is the present direction of the tool the one the program is written in. X, Y and Z give its origin in absolute values (the present position when left out); R turns it about its Z axis. G69 ends it, and it has to be written before another G68.2 or G68.3.",
       "frame": "open",
       "group": "frame",
       "label": "Tilted working plane from the tool direction",

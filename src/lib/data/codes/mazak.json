@@ -1440,7 +1440,42 @@
         }
       ],
       "wordsAreData": true,
-      "alone": true
+      "alone": true,
+      "frameParts": {
+        "word": "P",
+        "values": [
+          "2",
+          "3"
+        ],
+        "number": "Q"
+      }
+    },
+    {
+      "code": "G68.3",
+      "group": "frame",
+      "axisWords": "data",
+      "frame": "open",
+      "conflicts": [
+        "radiusComp",
+        "lengthComp",
+        "cycle",
+        "surfaceSpeed",
+        "frame:frame",
+        "frame:mirror",
+        "frame:scaling",
+        "frame:polar",
+        "frame:cylindrical"
+      ],
+      "review": "pending",
+      "label": "Tilted working plane from the tool direction",
+      "description": "Makes the coordinate system whose Z axis is the present direction of the tool the one the program is written in. X, Y and Z give its origin in absolute values (the present position when left out); R turns it about its Z axis. G69 ends it, and it has to be written before another G68.2 or G68.3.",
+      "params": [
+        {
+          "address": "R",
+          "label": "Turn about the new Z axis",
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "G68.4",

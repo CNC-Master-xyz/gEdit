@@ -10,6 +10,8 @@ const MILL: &str = "fanuc-gcode";
 const LATHE: &str = "fanuc-lathe";
 const KLARTEXT: &str = "heidenhain-klartext";
 const SINUMERIK: &str = "sinumerik-mill";
+const MAZAK: &str = "mazak";
+const HAAS: &str = "haas";
 const OKUMA_MILL: &str = "okuma-osp-mill";
 const NONE: [&str; 0] = [];
 
@@ -1175,6 +1177,236 @@ fn a_jump_over_g41_or_g44_is_read_for_each() {
     let answer = report(OKUMA_MILL, &both, None).dump();
     assert!(
         answer.contains("radius compensation is on (G41, line 3)"),
+        "{answer}"
+    );
+}
+
+// -- a frame that is opened again (5c-73) -----------------------------------------
+
+const PLANE: &str = "G68.2 X0 Y0 Z0 I0 J30. K0";
+
+/// A Mazak takes `G68.2` and `G68.3` only behind `G69` (Mazatrol SmoothG EIA/ISO, H749PB0026E,
+/// p. 558 and p. 563, restriction 20: alarm 1806).
+#[test]
+fn a_mazak_refuses_a_tilted_plane_in_a_tilted_plane_p563() {
+    let program = |first: &'static str, second: &'static str, third: &'static str| {
+        ["O0001", first, "G0 X1.", second, "G0 X2.", third, "M30"]
+    };
+    let from_tool = "G68.3 X0 Y0 Z0";
+    for (first, third) in [
+        (PLANE, PLANE),
+        (from_tool, from_tool),
+        (PLANE, from_tool),
+        (from_tool, PLANE),
+        ("G68 X0 Y0 R30.", PLANE),
+    ] {
+        let twice = program(first, "G0 Y1.", third);
+        assert_eq!(
+            conflicts(MAZAK, &twice),
+            ["6 stateConflicts"],
+            "{first} {third}"
+        );
+        assert_eq!(conflicts(MAZAK, &program(first, "G69", third)), NONE);
+    }
+    let answer = report(MAZAK, &program(PLANE, "G0 Y1.", PLANE), None).dump();
+    assert!(
+        answer.contains("G68.2: the control refuses it while the frame of G68.2 (line 2) is open"),
+        "{answer}"
+    );
+    // The first plane stands above the selection.
+    let answer = found_in(
+        MAZAK,
+        &["stateConflicts"],
+        &program(PLANE, "G0 Y1.", PLANE),
+        Some((5, 7)),
+    );
+    assert_eq!(answer, ["6 stateConflicts"]);
+    // A plane on top of the one in force is `G68.4`, also twice (p. 553).
+    let more = "G68.4 X0 Y0 Z0 I0 J30. K0";
+    assert_eq!(conflicts(MAZAK, &program(PLANE, more, more)), NONE);
+    assert_eq!(
+        conflicts(MAZAK, &program("G0 Z1.", more, more)),
+        ["4 stateConflicts"]
+    );
+}
+
+/// `P2` and `P3` give one plane in several blocks (H749PB0026E, p. 546 and p. 548).
+#[test]
+fn the_blocks_of_one_plane_of_a_mazak_are_no_second_plane_p546_p548() {
+    let points = [
+        "G68.2 P2 Q1 X0 Y0 Z0",
+        "G68.2 P2 Q2 X1. Y0 Z0",
+        "G68.2 P2 Q3 X0 Y1. Z-1.",
+    ];
+    let vectors = ["G68.2 P3 Q1 X0 Y0 Z0 I1. J0 K0", "G68.2 P3 Q2 I0 J0 K1."];
+    let shifted = [&["G68.2 P2 X5. Y5. Z0 R10."], &points[..]].concat();
+    let program = |body: &[&[&'static str]]| [&["O0001"], &body.concat()[..], &["M30"]].concat();
+    for plane in [&points[..], &vectors[..], &shifted[..]] {
+        assert_eq!(conflicts(MAZAK, &program(&[plane])), NONE, "{plane:?}");
+        let twice = program(&[plane, &["G69"], plane]);
+        assert_eq!(conflicts(MAZAK, &twice), NONE, "{plane:?}");
+        // In a plane that is open, the first block is the one that is refused.
+        let inside = program(&[&[PLANE, "G0 X1."], plane]);
+        assert_eq!(conflicts(MAZAK, &inside), ["4 stateConflicts"], "{plane:?}");
+        let again = format!("{} stateConflicts", plane.len() + 3);
+        let twice = program(&[plane, &["G0 X1."], plane]);
+        assert_eq!(conflicts(MAZAK, &twice), [again], "{plane:?}");
+    }
+    let mixed = program(&[&points, &["G0 X1."], &vectors]);
+    assert_eq!(conflicts(MAZAK, &mixed), ["6 stateConflicts"]);
+    // The same angles twice are two planes.
+    let angles = program(&[&["G68.2 P1 Q123 X0 Y0 Z0 I30.", "G68.2 P1 Q123 X0 Y0 Z0 I30."]]);
+    assert_eq!(conflicts(MAZAK, &angles), ["3 stateConflicts"]);
+}
+
+/// A Fanuc takes `G68.2` in a tilted plane when parameter 11221 bit 0 is set (0i-F Plus,
+/// B-64694EN, p. 331; B-64700EN, p. 535), and `G68.4` runs only with that bit (p. 333). `G68.3` in
+/// `G68.3` is an example of the manual (p. 328 to 330). The program does not show the parameter, so
+/// nothing is said. The Haas list has these codes from the Fanuc one, and no Haas page on them is
+/// at hand.
+#[test]
+fn a_second_tilted_plane_on_a_fanuc_is_not_reported_p328_p331() {
+    let from_tool = "G68.3 X0 Y0 Z0";
+    let more = "G68.4 X0 Y0 Z0 I0 J30. K0";
+    for (dialect, turn, off) in [
+        (MILL, "G68 X0 Y0 R30.", "G69"),
+        (HAAS, "G68 X0 Y0 R30.", "G69"),
+        (LATHE, "G68.1 X0 Y0 R30.", "G69.1"),
+    ] {
+        let found = |first: &'static str, second: &'static str| {
+            conflicts(dialect, &["O0001", first, "G0 X1.", second, off, "M30"])
+        };
+        for (first, second) in [
+            (PLANE, PLANE),
+            (from_tool, from_tool),
+            (from_tool, PLANE),
+            (more, PLANE),
+        ] {
+            assert_eq!(found(first, second), NONE, "{dialect} {first} {second}");
+        }
+        // Three points (p. 312) or two vectors (p. 315) are one plane.
+        let points = [
+            "O0001",
+            "G68.2 P2 Q1 X0 Y0 Z0",
+            "G68.2 P2 Q2 X1. Y0 Z0",
+            "G68.2 P2 Q3 X0 Y1. Z-1.",
+            off,
+            "G68.2 P3 Q1 X0 Y0 Z0 I1. J0 K0",
+            "G68.2 P3 Q2 I0 J0 K1.",
+            off,
+            "M30",
+        ];
+        assert_eq!(conflicts(dialect, &points), NONE, "{dialect}");
+        // Refused with any parameter: a plane in a rotation, and `G68.3` in the plane of another
+        // code (p. 364).
+        for (first, second) in [
+            (turn, PLANE),
+            (turn, from_tool),
+            (PLANE, from_tool),
+            (more, from_tool),
+        ] {
+            assert_eq!(
+                found(first, second),
+                ["4 stateConflicts"],
+                "{dialect} {first} {second}"
+            );
+        }
+    }
+}
+
+/// `COPY` or `G11` behind `COPY` is an alarm; `COPY` and `G11` in `G11` are right (Okuma
+/// machining centre, MG33-018-R11, p. 62 and p. 64).
+#[test]
+fn copy_in_copy_of_an_okuma_mill_is_refused_p64() {
+    let copy = "COPY X10 Y10 P30 Q4";
+    let end = "COPYE X5 P10";
+    let program = |first: &'static str, second: &'static str| {
+        [
+            "O0150",
+            "G90 G17",
+            first,
+            "G1 X30 F100",
+            second,
+            "G1 X40",
+            end,
+            "M02",
+        ]
+    };
+    assert_eq!(
+        conflicts(OKUMA_MILL, &program(copy, copy)),
+        ["5 stateConflicts"]
+    );
+    let answer = report(OKUMA_MILL, &program(copy, copy), None).dump();
+    assert!(
+        answer.contains("COPY: the control refuses it while the frame of COPY (line 3) is open"),
+        "{answer}"
+    );
+    assert_eq!(
+        conflicts(OKUMA_MILL, &program(copy, "G11 X1 Y1")),
+        ["5 stateConflicts"]
+    );
+    assert_eq!(conflicts(OKUMA_MILL, &program("G11 X1 Y1", copy)), NONE);
+    assert_eq!(
+        conflicts(OKUMA_MILL, &program("G11 X1 Y1", "G11 X2 Y2")),
+        NONE
+    );
+    let after = [
+        "O0150", "G90 G17", copy, "G1 X30", end, copy, "G1 X30", end, "M02",
+    ];
+    assert_eq!(conflicts(OKUMA_MILL, &after), NONE);
+}
+
+/// What the end of a program leaves of its frames is a matter of the machine.
+#[test]
+fn a_frame_of_the_program_above_is_not_the_first_of_two() {
+    for (start, first) in [("O0002", PLANE), ("G0 X5.", PLANE), (PLANE, "G69")] {
+        let program = ["O0001", PLANE, "G0 X1.", "M30", start, first, "G69", "M30"];
+        assert_eq!(conflicts(MAZAK, &program), NONE, "{start} {first}");
+    }
+    let copy = "COPY X10 Y10 P30 Q4";
+    let program = [
+        "O0150", "G90", copy, "M02", "O0151", copy, "COPYE X5", "M02",
+    ];
+    assert_eq!(conflicts(OKUMA_MILL, &program), NONE);
+    // An end that a skip mark can switch off is none.
+    let program = ["O0001", PLANE, "/M30", PLANE, "G69", "M30"];
+    assert_eq!(conflicts(MAZAK, &program), ["4 stateConflicts"]);
+}
+
+/// The first of two frames is jumped over, or comes from another line.
+#[test]
+fn a_frame_opened_again_is_followed_along_the_ways() {
+    let program = |jump: &'static str| {
+        [
+            "O0001",
+            jump,
+            PLANE,
+            "G0 X1.",
+            "N10 G68.2 X1. Y0 Z0 I0 J60. K0",
+            "G69",
+            "M30",
+        ]
+    };
+    assert_eq!(conflicts(MAZAK, &program("G4 P1")), ["5 stateConflicts"]);
+    assert_eq!(
+        conflicts(MAZAK, &program("IF [#1 EQ 1] GOTO 10")),
+        ["5 stateConflicts"]
+    );
+    assert_eq!(conflicts(MAZAK, &program("GOTO 10")), NONE);
+    let another = [
+        "O0001",
+        "G68.3 X0 Y0 Z0",
+        "GOTO 10",
+        "G69",
+        PLANE,
+        "N10 G68.2 X1. Y0 Z0 I0 J60. K0",
+        "G69",
+        "M30",
+    ];
+    assert_eq!(conflicts(MAZAK, &another), ["6 stateConflicts"]);
+    let answer = report(MAZAK, &another, None).dump();
+    assert!(
+        answer.contains("the frame of G68.3 (line 2) is open"),
         "{answer}"
     );
 }

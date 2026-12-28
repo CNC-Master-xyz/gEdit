@@ -564,6 +564,9 @@ struct Block<'a> {
     written: Vec<Written<'a>>,
     /// The modal cycle in force before the block's first line was applied.
     cycle_before: Option<String>,
+    /// The frames open before the block's first line was applied, and the line of each; only where
+    /// a rule names a frame.
+    frames_before: Vec<(String, i64)>,
     /// A line of a data entry (Fanuc `G10 L52` … `G11`, without the end line): its words are
     /// parameter numbers and table values, so no check of a block applies.
     data: bool,
@@ -829,6 +832,15 @@ struct Run<'a> {
     /// at the same time (`G41` and `G44`).
     radius_comp: Vec<(usize, String, i64)>,
     length_comp: Option<(String, i64)>,
+    /// The frames the block in hand opens a second time: the code, and the line that opened it
+    /// before.
+    again: Vec<(String, i64)>,
+    /// The first block of the program, or the first one behind its end: a frame opened above it does
+    /// not count as the first of two. `None` until that block is read.
+    frames_from: Option<i64>,
+    /// The last frame given in several blocks (`frameParts`): the code, the value that says so and
+    /// the numbers of its blocks.
+    frame_parts: Option<(String, String, Vec<String>)>,
     mcall: Option<(String, i64)>,
     in_contour: bool,
     cancelled: Option<(i64, String)>,
@@ -1204,6 +1216,9 @@ impl<'a> Run<'a> {
             motion_code: None,
             radius_comp: Vec::new(),
             length_comp: None,
+            again: Vec::new(),
+            frames_from: None,
+            frame_parts: None,
             mcall: None,
             in_contour: false,
             cancelled: None,
@@ -1572,6 +1587,15 @@ impl<'a> Run<'a> {
 
     // -- state ----------------------------------------------------------------
 
+    /// The open frames and the line of each, where a rule of the dialect names a frame.
+    fn frames_in_force(&self) -> Vec<(String, i64)> {
+        if self.places.is_empty() {
+            return Vec::new();
+        }
+        let frames = self.interp.open_frames().into_iter();
+        frames.map(|f| (f.code, f.line)).collect()
+    }
+
     /// The state at the start of a program (a start marker resets it).
     fn reset_program(&mut self) {
         self.flush_never();
@@ -1591,6 +1615,7 @@ impl<'a> Run<'a> {
         self.motion_code = None;
         self.radius_comp.clear();
         self.length_comp = None;
+        self.frames_from = None;
         self.mcall = None;
         self.in_contour = false;
         self.cancelled = None;
@@ -1638,6 +1663,7 @@ impl<'a> Run<'a> {
         self.motion_code = None;
         self.radius_comp.clear();
         self.length_comp = None;
+        self.frames_from = None;
         self.mcall = None;
         self.in_contour = false;
         self.cancelled = None;
@@ -1983,6 +2009,7 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
             token_lines: Vec::new(),
             written: Vec::new(),
             cycle_before: run.cycle_in_force(),
+            frames_before: run.frames_in_force(),
             data: place == Place::Data,
             to_macro: false,
         });
@@ -3036,6 +3063,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         }
     }
     note_opened(run, block);
+    note_again(run, block);
     let cycle = run.interp.active_cycle_at();
     match cycle.map(|cycle| Cause::new(cycle.line, &cycle.code)) {
         Some(cause) if cause.line >= line && cause.line < last => {
@@ -4894,6 +4922,61 @@ fn note_opened(run: &mut Run, block: &Block) {
     }
 }
 
+/// The frames the block opens although the same code has opened one before. The modal state keeps
+/// a code once, so behind the block the first one is not there any more.
+fn note_again(run: &mut Run, block: &Block) {
+    run.again.clear();
+    let from = *run.frames_from.get_or_insert(block.line);
+    for w in &block.written {
+        let Some(entry) = w.entry else {
+            continue;
+        };
+        let code = code_of(Some(entry), &w.code);
+        let goes_on = continues_frame(run, block, entry, &code);
+        let frames = run.interp.open_frames();
+        if goes_on || !frames.iter().any(|f| f.code == code && f.line == w.line) {
+            continue;
+        }
+        // `G69 G68.2`: the first one ends in this block.
+        let group = entry.get("group");
+        let closes = |e: &Json| e.get("frame").as_str() == Some("close") && e.get("group") == group;
+        if block.entries().into_iter().any(closes) {
+            continue;
+        }
+        let mut before = block.frames_before.iter();
+        let before = before.find(|(open, line)| *open == code && *line >= from);
+        run.again.extend(before.cloned());
+    }
+}
+
+/// Whether the block goes on with the frame that the blocks above it began (`frameParts`). The
+/// same number a second time begins another one.
+fn continues_frame(run: &mut Run, block: &Block, entry: &Json, code: &str) -> bool {
+    let Some(parts) = run.interp.entries.of(entry).frame_parts else {
+        return false;
+    };
+    let number_of = |address: &str| {
+        let mut words = block.tokens.iter().filter(|t| t.kind == Kind::Word);
+        let word = words.find(|t| upper(address_of(t)) == address)?;
+        whole_number(word)
+    };
+    let said = number_of(parts.word);
+    let said = said.filter(|said| parts.values.iter().any(|v| v.as_str() == Some(said)));
+    let Some(said) = said else {
+        run.frame_parts = None;
+        return false;
+    };
+    let number = number_of(parts.number).unwrap_or_else(|| "0".to_string());
+    if let Some((open, value, numbers)) = &mut run.frame_parts {
+        if open == code && *value == said && !numbers.contains(&number) {
+            numbers.push(number);
+            return true;
+        }
+    }
+    run.frame_parts = Some((code.to_string(), said, vec![number]));
+    false
+}
+
 /// The work offset the block selects, for `offsetInUse`. A program that is called may select
 /// another.
 fn note_offset(run: &mut Run, block: &Block) {
@@ -5085,18 +5168,26 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<Condition> {
                 let plane = interp
                     .entry(own)
                     .is_some_and(|e| interp.entries.of(e).sets.has("plane"));
+                let of_group = |code: &str| {
+                    let entry = interp.entry(code);
+                    entry.is_some_and(|e| e.get("group").as_str() == Some(group))
+                };
+                let open = |cause: &Cause| {
+                    format!("the frame of {} (line {}) is open", cause.name, cause.line)
+                };
                 for frame in interp.open_frames().iter().rev() {
                     if frame.line == at && (plane || frame.code == own) {
                         continue;
                     }
-                    if interp.entry(&frame.code).is_some_and(|e| e.get("group").as_str() == Some(group)) {
-                        let open = |cause: &Cause| {
-                            format!("the frame of {} (line {}) is open", cause.name, cause.line)
-                        };
+                    if of_group(&frame.code) {
                         return opened(name, &frame.code, frame.line, open);
                     }
                 }
-                return NOT;
+                let mut again = run.again.iter();
+                return match again.find(|(code, _)| code == own && of_group(code)) {
+                    Some((code, line)) => opened(name, code, *line, open),
+                    None => NOT,
+                };
             }
             None
         }

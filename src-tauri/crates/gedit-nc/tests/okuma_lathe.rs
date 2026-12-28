@@ -72,16 +72,16 @@ fn run(
     program: &[&str],
     selection: Option<(usize, usize)>,
 ) -> Answer {
-    run_marked(command, params, program, selection, &[])
+    run_marked(command, params, program, selection, &|_| ())
 }
 
-/// [`run`] with `ownSpindle: "starts"` on the cycles `turning` of the code data.
+/// [`run`] with what `mark` changes in the code data.
 fn run_marked(
     command: &str,
     params: &[(&str, Json)],
     program: &[&str],
     selection: Option<(usize, usize)>,
-    turning: &[&str],
+    mark: &dyn Fn(&mut Vec<Json>),
 ) -> Answer {
     let resolved =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
@@ -90,15 +90,8 @@ fn run_marked(
         load(&resolved.join(format!("effective/{}/preset-okuma-1mm.json", OKUMA_LATHE)));
     let codes = effective.get("codes").as_str().expect("codes");
     let codes = load(&resolved.join(format!("codes/{}.json", codes)));
-    let marked = |entry: &Json| match entry.as_obj() {
-        Some(fields) if turning.contains(&entry.get("code").as_str().unwrap_or("")) => {
-            let mut fields = fields.clone();
-            fields.insert("ownSpindle", Json::from("starts"));
-            Json::Obj(fields)
-        }
-        _ => entry.clone(),
-    };
-    let codes: Vec<Json> = codes.get("codes").items().iter().map(marked).collect();
+    let mut codes = codes.get("codes").items().to_vec();
+    mark(&mut codes);
     let texts = |lines: &[&str]| Json::Arr(lines.iter().map(|line| Json::from(*line)).collect());
     let (from, to) = selection.unwrap_or((1, program.len()));
     let mut scope = vec![
@@ -329,7 +322,16 @@ fn standing(program: &[&str]) -> Vec<i64> {
         "G178", "G179", "G181", "G182", "G183", "G184", "G185", "G186", "G187", "G188", "G189",
         "G190", "G298",
     ];
-    let answer = run_marked("program_checks", &[], program, None, &TURNING);
+    let mark = |codes: &mut Vec<Json>| {
+        for entry in codes {
+            let mut fields = entry.as_obj().expect("an entry").clone();
+            if TURNING.contains(&entry.get("code").as_str().unwrap_or("")) {
+                fields.insert("ownSpindle", Json::from("starts"));
+                *entry = Json::Obj(fields);
+            }
+        }
+    };
+    let answer = run_marked("program_checks", &[], program, None, &mark);
     let rows = answer.payload.get("rows").items();
     rows.iter()
         .filter(|row| row.get("checkId").as_str() == Some("spindleOff"))
@@ -393,4 +395,82 @@ fn behind_a_driven_tap_it_is_not_known_whether_the_tool_turns_p233_p236_p247() {
         assert_eq!(cut(&["M5"]), Vec::<i64>::new(), "{cycle}");
         assert_eq!(cut(&["M12"]), [8], "{cycle}");
     }
+}
+
+/// The frames of the lathe, with the rule for `COPY` and `G127` where `ruled`: the code data gets them
+/// later.
+fn frames_twice(program: &[&str], ruled: bool) -> Vec<i64> {
+    let mark = |codes: &mut Vec<Json>| {
+        for (code, group, frame) in [
+            ("COPY", "copy", "open"),
+            ("COPYE", "copy", "close"),
+            ("G127", "slope", "open"),
+            ("G126", "slope", "close"),
+            ("G11", "turned", "open"),
+            ("G10", "turned", "close"),
+        ] {
+            codes.retain(|entry| entry.get("code").as_str() != Some(code));
+            let mut fields = vec![
+                ("code", Json::from(code)),
+                ("group", Json::from(group)),
+                ("frame", Json::from(frame)),
+                ("axisWords", Json::from("data")),
+            ];
+            if ruled && ["COPY", "G127"].contains(&code) {
+                let rule = Json::from(format!("frame:{group}"));
+                fields.push(("conflicts", Json::Arr(vec![rule])));
+            }
+            codes.push(object(&fields));
+        }
+    };
+    let answer = run_marked("program_checks", &[], program, None, &mark);
+    let rows = answer.payload.get("rows").items();
+    rows.iter()
+        .filter(|row| row.get("checkId").as_str() == Some("stateConflicts"))
+        .filter_map(|row| row.get("line").as_int())
+        .collect()
+}
+
+/// `COPY` in `COPY` (LG32-164-R30, p. 313 to 314) and `G127` in `G127` (LG32-163-R10, p. 210 to
+/// 211) are an alarm; `G11` in `G11` is right (LG32-164-R30, p. 311) and has no rule.
+#[test]
+fn a_frame_in_its_own_frame_p313_and_p210() {
+    for (open, close) in [
+        ("COPY X40 Z-10 Q3", "COPYE X-5"),
+        ("G127 X40 Z0 B30", "G126"),
+    ] {
+        let twice = [
+            "G50 S2000",
+            open,
+            "G1 X30 F0.2",
+            open,
+            "G1 X20",
+            close,
+            "M02",
+        ];
+        assert_eq!(frames_twice(&twice, true), [4], "{open}");
+        assert_eq!(frames_twice(&twice, false), Vec::<i64>::new(), "{open}");
+        let apart = [
+            "G50 S2000",
+            open,
+            "G1 X30 F0.2",
+            close,
+            open,
+            "G1 X20",
+            close,
+            "M02",
+        ];
+        assert_eq!(frames_twice(&apart, true), Vec::<i64>::new(), "{open}");
+    }
+    let turned = "G11 X40 Z0 C30";
+    let program = [
+        "G50 S2000",
+        turned,
+        "G1 X30 F0.2",
+        turned,
+        "G1 X20",
+        "G10",
+        "M02",
+    ];
+    assert_eq!(frames_twice(&program, true), Vec::<i64>::new());
 }

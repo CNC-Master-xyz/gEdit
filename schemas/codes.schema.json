@@ -285,6 +285,43 @@
           "description": "With \"frame\": \"open\" and \"axisWords\": \"data\": the frame is open for the axes the block writes, and the closing code of the group ends it only for the axes it names (Fanuc G51.1 and G50.1).",
           "type": "boolean"
         },
+        "frameParts": {
+          "title": "One frame in several blocks",
+          "description": "With \"frame\": \"open\": several blocks of this code give one frame together, so Check Program does not take the second of them for a second frame (Mazak G68.2 with P2: Q1, Q2 and Q3 are the three points of one plane).",
+          "type": "object",
+          "required": [
+            "word",
+            "values",
+            "number"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "word": {
+              "title": "Word",
+              "description": "The address that says that the frame takes several blocks, for example \"P\".",
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "values": {
+              "title": "Values",
+              "description": "The whole numbers behind that word that say so, written as text, for example [\"2\", \"3\"].",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "title": "Value",
+                "description": "A whole number written as text.",
+                "type": "string",
+                "pattern": "^\\d+$"
+              }
+            },
+            "number": {
+              "title": "Number of the block",
+              "description": "The address that numbers the blocks, for example \"Q\". A block without it is number 0.",
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
         "frameZeroWords": {
           "title": "Words whose zero closes",
           "description": "The angle words that read as no tilt when all of them are zero, for example [\"A\", \"B\", \"C\"].",
@@ -334,7 +371,7 @@
         },
         "conflicts": {
           "title": "Refused while",
-          "description": "The states in which the control refuses this code: tcp, radiusComp, lengthComp, cycle, surfaceSpeed, feedNotPerMinute, frame:<group> or code:<code>; a ! in front means \"refused unless\", for example [\"!frame:frame\"].",
+          "description": "The states in which the control refuses this code: tcp, radiusComp, lengthComp, cycle, surfaceSpeed, feedNotPerMinute, frame:<group> or code:<code>. A frame of the group of the code itself counts when it was open before the block. A ! in front means \"refused unless\", for example [\"!frame:frame\"].",
           "type": "array",
           "items": {
             "title": "State",
@@ -651,6 +688,23 @@
               },
               "axisWords": {
                 "const": "data"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "frameParts"
+            ]
+          },
+          "then": {
+            "required": [
+              "frame"
+            ],
+            "properties": {
+              "frame": {
+                "const": "open"
               }
             }
           }

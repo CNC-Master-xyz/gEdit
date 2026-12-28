@@ -648,7 +648,7 @@ list it stands under its own name, **Mazak EIA/ISO milling**, after *Fanuc (ISO)
   called program and is left as written.
 
 **Codes.** gEdit knows 225 codes (7 not verified yet) and 26 addresses for this dialect. The
-Mazak file adds 67 entries, replaces 59 Fanuc ones and removes 15 that the Mazak manuals do not
+Mazak file adds 67 entries, replaces 60 Fanuc ones and removes 15 that the Mazak manuals do not
 list, and a control of this kind answers a code outside its list with an alarm: `G4.1`, `G5.1`,
 `G5.4`, `G8`, `G25`, `G26`, `G28.2`, `G30.2`, `G41.3`, `G41.6`, `G42.6`, `G53.2`, `G53.6`,
 `G69.1` and `G92.1`. There are 43 templates ([Writing with templates](templates.md#what-ships)).

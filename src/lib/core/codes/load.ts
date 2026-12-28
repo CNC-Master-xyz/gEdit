@@ -21,7 +21,7 @@
 import { normalizeCode } from './lookup';
 import { readDwell, readExpand, readExpandRole } from './expand';
 import { loadTemplates } from '$lib/core/templates/load';
-import type { CodeDb, CodeEntry, CodeParam, CodeSets, WordConflict } from './types';
+import type { CodeDb, CodeEntry, CodeParam, CodeSets, FrameParts, WordConflict } from './types';
 
 /**
  * M6 (§7.2, AD-19). What a `sets` member may say, one list per member.
@@ -189,6 +189,17 @@ function readWordConflicts(raw: unknown, path: string, report: (p: CodeDbProblem
     if (faults === 0) out.push(row);
   });
   return out.length > 0 ? out : undefined;
+}
+
+/** Phase 5 (5c-73). `CodeEntry.frameParts`. */
+function readFrameParts(raw: unknown): FrameParts | undefined {
+  if (!isRecord(raw)) return undefined;
+  const word = str(raw.word);
+  const number = str(raw.number);
+  const values: unknown[] = Array.isArray(raw.values) ? raw.values : [];
+  if (word === undefined || number === undefined || values.length === 0) return undefined;
+  if (!values.every((v) => typeof v === 'string' && /^\d+$/.test(v))) return undefined;
+  return { word: word.toUpperCase(), values: [...values] as string[], number: number.toUpperCase() };
 }
 
 /** M10 (WP10.2). A list of addresses or keywords, upper case. */
@@ -688,6 +699,13 @@ function readEntry(
     } else {
       entry.frameByAxis = true;
     }
+  }
+  // 5c-73: the blocks that open one frame together (Mazak `G68.2 P2`).
+  if (raw.frameParts !== undefined) {
+    const parts = readFrameParts(raw.frameParts);
+    if (!parts) report({ path: `${path}.frameParts`, message: 'needs word, values (whole numbers written as text) and number' });
+    else if (entry.frame !== 'open') report({ path: `${path}.frameParts`, message: `frameParts of ${entry.code} needs frame "open"` });
+    else entry.frameParts = parts;
   }
   // P10: the close a code makes when it is written without values (`CYCLE800()`, `TRANS`).
   const bare = oneOf(raw.frameWithoutValues, ['close'] as const, `${path}.frameWithoutValues`, report);

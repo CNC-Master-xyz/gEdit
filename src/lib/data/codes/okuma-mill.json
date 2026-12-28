@@ -5192,6 +5192,7 @@
       "group": "copy",
       "axisWords": "data",
       "frame": "open",
+      "conflicts": ["frame:copy"],
       "review": "pending",
       "label": "Repeat the blocks up to COPYE, start",
       "description": "Repeats the blocks down to COPYE, Q times. The axis words and P say where the first copy starts and how it is turned; the words of COPYE move and turn every further copy. The first block after COPY must not be an arc. gEdit cannot place the positions between the two.",

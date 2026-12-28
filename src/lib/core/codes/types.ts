@@ -601,6 +601,16 @@ export interface WordConflict {
   offsetInUse?: { word: string; codes?: string[] };
 }
 
+/** Phase 5 (5c-73). `CodeEntry.frameParts`: `G68.2 P2 Q1`, `Q2`, `Q3` give one tilted plane. */
+export interface FrameParts {
+  /** The address, upper case, that says that the frame takes several blocks. */
+  word: string;
+  /** The whole numbers behind it that say so, as text. */
+  values: string[];
+  /** The address, upper case, that numbers the blocks; a block without it is number 0. */
+  number: string;
+}
+
 export interface CodeEntry {
   /** Canonical form, without zero padding: `G1`, `M8`, `G54.1`, `CYCL DEF 200`, `L`. */
   code: string;
@@ -869,10 +879,17 @@ export interface CodeEntry {
    * this code, each one of `tcp`, `radiusComp`, `lengthComp`, `cycle` (a modal cycle or call),
    * `surfaceSpeed`, `feedNotPerMinute`, `frame:<group>` (an open frame of that group), or
    * `code:<code>` (that one code in force, manual-check fix D6-3: `G43.4` refuses `G68`); a
-   * leading `!` turns one round ("refused unless"): Fanuc `G53.1` is `['!frame:frame']`. Read
-   * by `program_checks.py` (`stateConflicts`).
+   * leading `!` turns one round ("refused unless"): Fanuc `G53.1` is `['!frame:frame']`. The
+   * frames are the ones behind the block; a frame of the code's own group counts also when the
+   * code opens it again (Okuma `COPY` in `COPY`). Read by Check Program (`stateConflicts`).
    */
   conflicts?: string[];
+  /**
+   * Phase 5 (5c-73). Only with `frame: 'open'`: several blocks of this code give one frame, so the
+   * second of them does not open the frame again (Mazak `G68.2` with `P2` or `P3`). Read by Check
+   * Program (`conflicts` with the code's own group).
+   */
+  frameParts?: FrameParts;
   /**
    * Phase 5 (5d-20). The states in which the control refuses single words of this code and not
    * the code itself (Brother: a corner `,C` under scaling, `G10` with `L2` under a mirror). Read

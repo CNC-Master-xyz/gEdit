@@ -175,6 +175,8 @@ pub struct CodeEntry<'c> {
     pub acts_at_definition: bool,
     /// `wordConflicts` as written; [`CodeEntry::word_conflicts`] reads its rows.
     pub word_conflicts: &'c [Json],
+    /// `frameParts`: several blocks of the code open one frame together.
+    pub frame_parts: Option<FrameParts<'c>>,
     /// `builderDatum`: the positions of the block count from a point the machine builder sets,
     /// and not from the machine datum (Heidenhain `M92`).
     pub builder_datum: bool,
@@ -193,6 +195,27 @@ pub struct CodeEntry<'c> {
     /// it counts. A parameter with `unit: "count"` and no such mark counts something gEdit
     /// does not know.
     pub arc_count: Option<(&'c str, ArcCountKind)>,
+}
+
+/// The blocks that open one frame together (`frameParts`): Mazak `G68.2 P2` with `Q1`, `Q2` and
+/// `Q3`.
+#[derive(Clone, Copy, Debug)]
+pub struct FrameParts<'c> {
+    /// The address that says so, with one of the whole numbers `values` behind it.
+    pub word: &'c str,
+    pub values: &'c [Json],
+    /// The address that numbers the blocks; a block without it is number 0.
+    pub number: &'c str,
+}
+
+impl<'c> FrameParts<'c> {
+    fn read(json: &'c Json) -> Option<FrameParts<'c>> {
+        Some(FrameParts {
+            word: json.get("word").as_str()?,
+            values: json.get("values").items(),
+            number: json.get("number").as_str()?,
+        })
+    }
 }
 
 /// One row of `wordConflicts`: words of a code the control refuses in a state, where it takes
@@ -288,6 +311,7 @@ impl<'c> CodeEntry<'c> {
             own_spindle: None,
             acts_at_definition: false,
             word_conflicts: &[],
+            frame_parts: None,
             builder_datum: false,
             tapping_elsewhere: false,
             threads_truthy: false,
@@ -342,6 +366,7 @@ impl<'c> CodeEntry<'c> {
                 "ownSpindle" => read.own_spindle = one_of(value, &["starts", "orients"]),
                 "actsAtDefinition" => read.acts_at_definition = value.is_true(),
                 "wordConflicts" => read.word_conflicts = value.items(),
+                "frameParts" => read.frame_parts = FrameParts::read(value),
                 "builderDatum" => read.builder_datum = value.is_true(),
                 "tappingElsewhere" => read.tapping_elsewhere = value.is_true(),
                 "expand" => read.expand = expand_of(json),

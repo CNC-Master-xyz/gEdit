@@ -144,6 +144,9 @@ const CASES: Case[] = [
   { name: 'a frame by axis that does not open one', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'close', axisWords: 'data', frameByAxis: true }) },
   { name: 'a frame by axis whose axis words are positions', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'open', axisWords: undefined, frameByAxis: true }) },
   { name: 'an unread frame that does not open one', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'close', frameUnread: true }) },
+  { name: 'frame parts of a code that opens no frame', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'close', frameParts: { word: 'P', values: ['2'], number: 'Q' } }) },
+  { name: 'frame parts without the number of the block', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'open', frameParts: { word: 'P', values: ['2'] } }) },
+  { name: 'frame parts with a value that is a number', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'open', frameParts: { word: 'P', values: [2], number: 'Q' } }) },
   { name: 'a start frame that opens one', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'open', group: 'x', frameFromStart: true }) },
   { name: 'other frames ended by a code without one', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: undefined, frameEndsGroups: ['x'] }) },
   { name: 'other frames as text', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'close', group: 'y', frameEndsGroups: 'x' }) },
@@ -501,7 +504,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
     const ENTRY = [
       'code', 'blocks', 'aliases', 'group', 'modal', 'pitchFeed', 'pitchFeedAmbiguous', 'tappingElsewhere', 'label', 'description',
       'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'argumentsBehind', 'axisWords', 'mayStopShort', 'ownSpindle', 'actsAtDefinition', 'builderDatum', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'frameEndsGroups', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
-      'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'wordConflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed', 'namesMainSpindle',
+      'frameZeroWords', 'frameEmptyCloses', 'frameParts', 'conflicts', 'wordConflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed', 'namesMainSpindle',
       'shift', 'shiftZeroIsNone', 'frameIdentity', 'flow', 'blank', 'positionsRotary', 'expand', 'dwell', 'orient', 'machineType', 'replace',
       'usedBy',
     ];

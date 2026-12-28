@@ -1178,6 +1178,21 @@ describe('P4a fix B1: the members the geometry fixes read (plan §7 #311-#318)',
     ]);
   });
 
+  it('5c-73: carries the blocks that open one frame together, and drops a mark with a fault', () => {
+    const parts = { word: 'P', values: ['2', '3'], number: 'Q' };
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G68.2', label: 'Plane', group: 'frame', frame: 'open', frameParts: { ...parts, word: 'p' } },
+        { code: 'G68.3', label: 'Plane', group: 'frame', frame: 'open', frameParts: { ...parts, values: [2] } },
+        { code: 'G69', label: 'Off', group: 'frame', frame: 'close', frameParts: parts },
+      ],
+    });
+    expect(db.codes.map((e) => e.frameParts)).toEqual([parts, undefined, undefined]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].frameParts', 'codes[2].frameParts']);
+  });
+
   it('D6-5, D6-6: carries frameZero, frameCloses and turnsRotary, and drops them without their partner', () => {
     const { db, problems } = load({
       dialect: 'x',
