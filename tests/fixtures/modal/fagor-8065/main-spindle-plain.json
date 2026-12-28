@@ -1,0 +1,11 @@
+{
+  "about": "5d-51: the plain S is the speed of the spindle S, so with S1= beside it the speed in force is not known while no #MASTER names the main spindle.",
+  "input": "main-spindle-plain.nc",
+  "states": [
+    {"line": 4, "after": {"speed": {"valueText": "850", "line": 4}}},
+    {"line": 5, "after": {"speed": null}},
+    {"line": 6, "after": {"speed": null}},
+    {"line": 8, "after": {"speed": {"valueText": "950", "line": 8}}},
+    {"line": 9, "about": "S1 is not the main spindle.", "after": {"speed": {"valueText": "950", "line": 8}}}
+  ]
+}

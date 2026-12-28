@@ -83,6 +83,8 @@ export function goldenView(state: ModalState): GoldenView {
     // Only on a line of a data entry (Fanuc `G10 L52` … `G11`).
     ...(state.dataEntry !== undefined ? { dataEntry: state.dataEntry } : {}),
     // Only on a database with a code that makes the spindle word a position (Okuma `G297`).
+    // Only where a code switched the units of the positions alone (Sinumerik `G70`).
+    ...(state.feedUnits !== undefined ? { feedUnits: marked(state.feedUnits.value, state.feedUnits) } : {}),
     ...(state.spindleAngle !== undefined ? { spindleAngle: state.spindleAngle && { ...state.spindleAngle } } : {}),
   };
 }
@@ -115,7 +117,7 @@ export function claimDiffers(view: GoldenView, after: Record<string, unknown>): 
           if (!same(got[member], value)) out.push(`${key}.${member}: ${JSON.stringify(got[member])} ≠ ${JSON.stringify(value)}`);
         }
       }
-    } else if (!same(view[key], want)) {
+    } else if (!same(view[key] ?? null, want)) {
       out.push(`${key}: ${JSON.stringify(view[key])} ≠ ${JSON.stringify(want)}`);
     }
   }
@@ -144,6 +146,8 @@ export function walkTs(profile: Profile, codesRaw: unknown, lines: readonly stri
     interp.update(result.tokens, i + 1, maskComments(line, cp, inComment));
     out.push(goldenView(interp.state()));
   });
+  // The file keeps what a line changes, so a member of some states is in every one.
+  if (out.some((view) => 'feedUnits' in view)) for (const view of out) view.feedUnits ??= null;
   return out;
 }
 

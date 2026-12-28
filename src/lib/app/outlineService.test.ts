@@ -7,9 +7,11 @@
 
 import { get, writable } from 'svelte/store';
 import { describe, expect, it } from 'vitest';
+import { viewOf } from '../../../tests/unit/helpers/inspectView';
 import { cpOf, profileOf } from '../../../tests/unit/helpers/profiles';
 import { COMPILED, FANUC, KLARTEXT, META, big, harness, type Harness } from '../../../tests/unit/helpers/outlineHarness';
 import { CHAIN_MS, computeJumpLines, groupByChannel, nextTurn, reuseRows, SYNC_ROWS_MAX } from './outlineService';
+import { macroLinesOf, type MacroLines } from '$lib/core/codes/macroCalls';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { OutlineIndex } from '$lib/core/profiles/outline';
 import type { ChannelParams, ChannelSet } from '$lib/core/channels/types';
@@ -979,6 +981,27 @@ describe('a profile reload', () => {
 
     views.set(FANUC, cpOf(FANUC));
     bump();
+    expect(h.pending()).toBe(0);
+    expect(get(h.outline.items(id))).toBe(before);
+  });
+
+  it('5b-12: hands the macro calls of the code database on, and rebuilds only when they are others', () => {
+    const revision = writable(0);
+    const cp = cpOf(FANUC);
+    let macros: MacroLines | null = null;
+    const h = harness({ effective: () => ({ cp, key: 'k', macros }), profileRevision: revision });
+    const id = h.add(['T1 M6', 'G65 P9010 T5 M6', 'M30'].join('\n'));
+    h.flush();
+    expect(h.outline.toolLines(id)).toEqual([1, 2]);
+
+    macros = macroLinesOf(viewOf(FANUC).db);
+    revision.set(1);
+    h.flush();
+    expect(h.outline.toolLines(id)).toEqual([1]);
+
+    const before = get(h.outline.items(id));
+    macros = macroLinesOf({ ...viewOf(FANUC).db });
+    revision.set(2);
     expect(h.pending()).toBe(0);
     expect(get(h.outline.items(id))).toBe(before);
   });

@@ -1,0 +1,18 @@
+{
+  "about": "5d-35, 5b-24: the code a colon ties to G79 (G79:G01 X+3) belongs to that block; a rotation G73 and a DEP block end the radius compensation, whatever group they are in.",
+  "input": "call-position.i",
+  "states": [
+    {"line": 4, "after": {"groups": {"motion": "G0"}}},
+    {"line": 6, "about": "The call moves at feed in this block.", "after": {"groups": {"motion": "G1"}, "feed": {"valueText": "500", "line": 6}}},
+    {"line": 7, "about": "The rapid move of N20 goes on.", "after": {"groups": {"motion": "G0"}, "feed": null}},
+    {"line": 8, "after": {"groups": {"motion": "G2"}, "feed": {"valueText": "300", "line": 8}}},
+    {"line": 9, "after": {"groups": {"motion": "G1"}, "feed": {"valueText": "500", "line": 9}}},
+    {"line": 10, "after": {"groups": {"motion": "G2"}, "feed": {"valueText": "300", "line": 8}}},
+    {"line": 11, "after": {"groups": {"motion": "G1", "compensation": "G41"}}},
+    {"line": 12, "about": "The rotation ends the compensation.", "after": {"groups": {"compensation": null}}},
+    {"line": 13, "after": {"groups": {"compensation": "G42"}}},
+    {"line": 15, "about": "A compensation switched off stays switched off.", "after": {"groups": {"compensation": "G40"}}},
+    {"line": 16, "after": {"groups": {"compensation": "G41"}}},
+    {"line": 17, "about": "The control ends the compensation with the DEP block.", "after": {"groups": {"compensation": null}}}
+  ]
+}

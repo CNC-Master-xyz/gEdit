@@ -139,19 +139,44 @@ describe('a Heidenhain feed in an inch program', () => {
   const head = 'BEGIN PGM A INCH\nTOOL CALL 1 Z S3000 F400\n';
   const feed = result('10', 'in/min', 'feed-per-min');
 
-  it('is refused for what it is: no machine and no setting would change that', () => {
+  it('is read in tenths of an inch per minute, with a machine and without', () => {
     for (const [control, text, word] of [
       ['heidenhain-klartext', `${head}L X+1 F100`, 'F100'],
-      ['heidenhain-klartext', `${head}CYCL DEF 200 Q200=.1 Q206=150`, 'Q206=150'],
       ['heidenhain-klartext/', `${head}L X+1 F100`, 'F100'],
+      ['heidenhain-klartext', 'BEGIN PGM A INCH\nTOOL CALL 1 Z S3000 F100', 'F100'],
       ['heidenhain-iso', 'N10 G70 G90\nN20 G01 X1 F100', 'F100'],
     ]) {
-      expect(reads(control, text, word)).toEqual([`${word}: inchFeed`]);
-      expect(replaced(control, text, word, feed)).toBe('inchFeed');
-      expect(replaced(control, text, word, result('10'))).toBe('inchFeed');
+      expect(reads(control, text, word)).toEqual(['F100 = 10 inch/min']);
+      expect(replaced(control, text, word, result('12', 'in/min', 'feed-per-min'))).toBe(text.split('\n').at(-1)!.replace('F100', 'F120'));
+      expect(replaced(control, text, word, result('12'))).toBe(text.split('\n').at(-1)!.replace('F100', 'F120'));
     }
-    expect(inserted('heidenhain-klartext', `${head}L X+1|`, feed, { asWord: true })).toBe('inchFeed');
-    expect(inserted('heidenhain-klartext', `${head}L X+1 F|`, feed)).toBe('inchFeed');
+  });
+
+  it('is written in tenths, with a point for a part of one, and nothing is rounded', () => {
+    const replace = (value: string, word = 'F100') => replaced('heidenhain-klartext', `${head}L X+1 ${word}`, word, result(value, 'in/min', 'feed-per-min', 4));
+    expect(replace('10.25')).toBe('L X+1 F102.5');
+    expect(replace('0.05')).toBe('L X+1 F0.5');
+    expect(replace('10.25', 'F100.0')).toBe('L X+1 F102.5');
+    expect(inserted('heidenhain-klartext', `${head}L X+1|`, feed, { asWord: true })).toBe('L X+1 F100');
+    // A bare number behind the address would say 10 tenths: it goes in as a word.
+    expect(inserted('heidenhain-klartext', `${head}L X+1 F|`, feed)).toBe('needsAddress');
+    // What goes in comes back.
+    expect(reads('heidenhain-klartext', `${head}L X+1 F102.5`, 'F102.5')).toEqual(['F102.5 = 10.25 inch/min']);
+  });
+
+  it('is refused where the manuals do not say tenths: the feed of a cycle, and of a rotary axis alone', () => {
+    for (const [line, word] of [
+      ['CYCL DEF 200 Q200=.1 Q206=150', 'Q206=150'],
+      ['L A+90 F100', 'F100'],
+      ['L IC+90 B+10 F100', 'F100'],
+      ['L X+1 M777 F100', 'F100'],
+    ]) {
+      expect(reads('heidenhain-klartext', head + line, word)).toEqual([`${word}: inchFeed`]);
+      expect(replaced('heidenhain-klartext', head + line, word, feed)).toBe('inchFeed');
+      expect(replaced('heidenhain-klartext', head + line, word, result('10'))).toBe('inchFeed');
+    }
+    // With a linear axis beside it the feed is that of the path.
+    expect(reads('heidenhain-klartext', `${head}L X+1 A+90 F100`, 'F100')).toEqual(['F100 = 10 inch/min']);
   });
 
   it('is still calculated: a sum has the unit its numbers have', () => {
@@ -160,6 +185,7 @@ describe('a Heidenhain feed in an inch program', () => {
 
   it('leaves the feed per revolution, the positions and the mm program alone', () => {
     expect(reads('heidenhain-klartext', `${head}L X+1 FU0.01`)).toEqual(['X+1 = 1 inch', 'FU0.01 = 0.01 inch/rev']);
+    expect(reads('heidenhain-klartext', `${head}L X+1 FZ0.002`, 'FZ0.002')).toEqual(['FZ0.002 = 0.002 inch/tooth']);
     expect(reads('heidenhain-klartext', 'BEGIN PGM A MM\nL X+1 F100', 'F100')).toEqual(['F100 = 100 mm/min']);
     // A word that does depend on the machine still says so.
     expect(reads('okuma-osp', 'G1 X50', 'X50')).toEqual(['X50: needsMachine']);

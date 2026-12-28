@@ -1,0 +1,10 @@
+{
+  "about": "5b-16: an S beside M19 is the angle the spindle turns to, on either side of it. It is not the speed in force.",
+  "input": "spindle-angle.nc",
+  "states": [
+    {"line": 4, "after": {"speed": {"valueText": "1500", "line": 4}}},
+    {"line": 5, "after": {"speed": {"valueText": "1500", "line": 4}}},
+    {"line": 7, "after": {"speed": {"valueText": "1500", "line": 4}}},
+    {"line": 8, "after": {"speed": {"valueText": "800", "line": 8}}}
+  ]
+}

@@ -21,7 +21,7 @@ import { blockRange, inspectBlock, MAX_BLOCK_LINES, type InspectedWord, type Ins
 import { codeAddressesOf, isBuilderCode } from '$lib/core/codes/hoverText';
 import { isAssignmentWord, lookupCode } from '$lib/core/codes/lookup';
 import type { CodeDb, CodeEntry, CodeParam } from '$lib/core/codes/types';
-import { blockEntries, inForceEntries, isFeedWord, paramOf, readWord, unitOfClass, unitsAfter, type WordReading } from '$lib/core/codes/wordValue';
+import { blockEntries, feedInchStepOf, inForceEntries, isFeedWord, paramOf, readWord, unitOfClass, unitsAfter, type WordReading } from '$lib/core/codes/wordValue';
 import { canonicalDecimal, resolveValue } from '$lib/core/machines/numbers';
 import type { ResolvedClass } from '$lib/core/machines/types';
 import { closesBlock } from '$lib/core/nc/blockEnd';
@@ -32,7 +32,7 @@ import type { LineState, ModalState, NcToken } from '$lib/core/nc/types';
 import { factorOwner } from './feedWords';
 import { isPlainArithmetic } from './line';
 import type { CalcIssue, ProgramValue, SelectionReading, SkippedWord } from './types';
-import { NO_QUANTITY, wordKindOf, type WordKind } from './wordKinds';
+import { readAsKind, wordKindOf, type WordKind } from './wordKinds';
 
 /** The lines of a document. */
 export type ProgramText = Omit<InspectInput, 'line'>;
@@ -199,7 +199,8 @@ function stepValue(written: '1' | '1.', cls: ResolvedClass, view: InspectView, u
 
 /**
  * A feed per minute in an inch program on a control whose profile says nothing about how it reads
- * numbers: some count tenths of an inch there and some inches, so the word has no value.
+ * numbers: some count tenths of an inch there and some inches, so the word has no value. Of the feed
+ * word itself the profile may say it (`feedInchStepOf`); of the feed of a cycle (`Q206`) no manual does.
  */
 export function inchFeedUnknown(cls: ResolvedClass, view: InspectView, units: 'mm' | 'inch'): boolean {
   // Fagor reads a number as it is written, in millimetres or inches (8065 programming manual, Ref. 1309, p. 32), G70
@@ -386,23 +387,6 @@ export function isTimeCount(token: NcToken, block: ProgramBlock, after: ModalSta
   return (declared.block.length > 0 ? declared.block : declared.inForce).some((param) => param.unit === 'count' && (param.expandRole === 'dwell' || TIME_LABEL.test(param.label)));
 }
 
-/**
- * The word as its kind says, where that is not the class of its address: the `Z` of `ROT Z45` is an
- * angle, the `X` of `SCALE X2` a factor, `FZ=` a feed per tooth.
- */
-function readAsKind(token: NcToken, reading: WordReading, kind: WordKind | null, view: InspectView, units: 'mm' | 'inch'): WordReading {
-  if (NO_QUANTITY.has(kind) && reading.cls !== null && reading.cls !== 'count') {
-    return { ...reading, cls: null, value: null, unit: null, readings: [], diameter: null };
-  }
-  // No control has a step for it, so it stays without a class and gets its unit alone.
-  if (kind === 'feed-per-tooth' && reading.cls === null) return { ...reading, unit: unitOfClass('feedPerTooth', units) };
-  // The angle of an axis letter that is a size in its cycle (Fagor `G82 … B3`), and the other way round.
-  const other = kind === 'angle' && reading.cls === 'length' ? 'angle' : kind === 'length' && reading.cls === 'angle' ? 'length' : null;
-  if (other === null || !token.value) return reading;
-  const { value, readings } = resolveValue(token.value, other, view.machine, view.profile.machineParams, units);
-  return { ...reading, cls: other, value, unit: unitOfClass(other, units), readings, diameter: null };
-}
-
 const UNIT_CODES = new WeakMap<CodeDb, Record<'mm' | 'inch', number>>();
 
 /**
@@ -490,7 +474,7 @@ export function readProgramWord(word: InspectedWord, block: ProgramBlock, after:
   const read: WordReading = cls === reading.cls ? reading : { ...reading, cls, value: null, unit: null, readings: [] };
   // No machine and no setting would tell this one; a feed without a class may be a feed per minute as well.
   const feed = marked || (cls === null && isFeedWord(view.profile, upper(token.address)));
-  if (inchFeedUnknown(feed ? 'feedPerMin' : cls, view, units)) return note('inchFeed', written);
+  if (inchFeedUnknown(feed ? 'feedPerMin' : cls, view, units) && (feed || feedInchStepOf(cls, view.machine, units) === null)) return note('inchFeed', written);
   if (read.readings.length > 0) return note('needsMachine', written);
   const hasClass = cls !== null && cls !== 'count' && !marked;
   if (hasClass && read.value === null) return note('needsMachine', written);

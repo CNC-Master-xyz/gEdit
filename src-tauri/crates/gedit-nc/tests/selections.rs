@@ -131,11 +131,13 @@ fn same_as_whole(
     assert_eq!(lines, &all[from - 1..to], "{what}: the text");
     let changed = lines != &program[from - 1..to];
     let inside = |line: i64| line >= from as i64 && line <= to as i64;
-    // The three things only one of the two runs says: what is in force above the selection, a sum
-    // over all the lines of the run, and a cycle of a program that is not here, named at one call.
+    // What only one of the two runs says: what is in force above the selection, a sum over all the
+    // lines of the run, and a cycle or a value of a program that is not here, named at one call.
     let of_the_run = |message: &str| {
         message.starts_with("This run saw only the selection")
             || message.contains("without a decimal point: rounded whole")
+            || handed_over(message)
+            || message.starts_with("The speeds this run scaled ")
             || message.contains("calls a cycle that this program does not define")
     };
     // A thread at a speed of another line: said when that line was changed.
@@ -168,6 +170,13 @@ fn same_as_whole(
         unseen(listed) && changed,
         "{what}: the cycle of another program"
     );
+}
+
+/// The finding on a value that a program of another file can run at.
+fn handed_over(message: &str) -> bool {
+    message.contains("check it by hand.") && message.contains("of its own runs at the new")
+        || message.contains("a tap at the next position there runs at the new")
+        || message.contains("gEdit does not know what the cycle ")
 }
 
 struct Case {
@@ -1579,12 +1588,16 @@ fn the_speed_of_each_spindle_that_may_tap_is_left() {
             &[],
             several,
         ),
-        // The M code of the machine builder starts the spindle that taps with the S beside it.
+        // The M code of the machine builder starts another spindle, the driven tool on one lathe and
+        // the second spindle on another (5b-04): the text does not say which one taps.
         speed(
             "fanuc-lathe/defaults",
             &["G97 S500 M3", "G97 S1000 M203", "G84 Z-10. F1.25", "G80"],
-            &[(1, "G97 S250 M3")],
-            &[(2, "tapping block on line 3 (G84)")],
+            &[],
+            &[
+                (1, "gEdit does not know M203. It may start another spindle"),
+                (2, "gEdit does not know M203. It may start another spindle"),
+            ],
         ),
         // The P of a dwell or of a call selects no spindle.
         speed(
@@ -4085,4 +4098,1292 @@ fn a_thread_that_goes_on_is_asked_along_the_ways() {
             says: &[],
         },
     ]);
+}
+
+/// A thread whose block writes no `F` (5b-03): the feed in force can be its lead, so it stays, on
+/// every control whose threads take their lead from `F`.
+#[test]
+fn the_feed_in_force_at_a_thread_without_f_is_left() {
+    let leaves = |entry, command, program, says| Tap {
+        entry,
+        command,
+        program,
+        changed: &[],
+        says,
+    };
+    // 0i-F Plus turning, B-64694EN-1, p. 34: only the first G32 of the example writes the lead.
+    const G32: &[&str] = &["G99 G1 X0. Z5. F1.5", "G32 Z-10.", "G0 X10."];
+    const MAY_BE: &str = "It may be the lead of the thread, so it is left as written";
+    const LISTED: &[(i64, &str)] = &[(1, MAY_BE), (1, "threading block on line 2")];
+    hold(&[
+        leaves("fanuc-lathe/defaults", FEED, G32, LISTED),
+        leaves(
+            "fanuc-lathe/defaults",
+            ARITHMETIC,
+            G32,
+            &[(1, "the threading block in line 2 (G32) runs")],
+        ),
+        leaves(
+            "fanuc-lathe/defaults",
+            FEED,
+            &["G99 G1 X30. Z5. F1.5", "G92 X29. Z-20.", "X28.5", "G0 X40."],
+            LISTED,
+        ),
+        // The first block of the cycle cuts nothing, the second one does.
+        leaves(
+            "fanuc-lathe/defaults",
+            FEED,
+            &[
+                "G99 G1 X30. Z5. F1.5",
+                "G76 P020060 Q100 R0.1",
+                "G76 X28. Z-20. P900 Q300",
+            ],
+            &[(1, "threading block on line 3 (G76)")],
+        ),
+        // M140X1 thread cutting function, p. 1 and 3.
+        leaves(
+            "brother/defaults",
+            FEED,
+            &["G1 Z5. F150", "G33 Z-10.", "G0 Z5."],
+            LISTED,
+        ),
+        leaves(
+            "mazak/defaults",
+            FEED,
+            &["G1 Z5. F150", "G33 Z-10.", "G0 Z5."],
+            LISTED,
+        ),
+        // OSP-P300 programming, LG33-019-R22, p. 162-164: `E` is the change of the lead.
+        leaves(
+            "okuma-osp/defaults",
+            FEED,
+            &["G95 G1 X0 Z5 F1.5", "G32 X30 Z-10 E.1", "G0 X50"],
+            LISTED,
+        ),
+        // 840D sl NC programming, SW 4.94, p. 227-229: the `F` of G34 is the change of the lead.
+        leaves(
+            "sinumerik/defaults",
+            FEED,
+            &["G95 G1 X0 Z5 F1.5", "G34 Z-10 K2", "G1 X3"],
+            &[(1, "The F of G34 is the change of the thread's lead")],
+        ),
+        // A thread that is still on at a program of another file.
+        leaves(
+            "fanuc-lathe/defaults",
+            FEED,
+            &["G92 X29. Z-20. F1.5", "X28.", "M98 P7", "G0 X40."],
+            &[],
+        ),
+    ]);
+}
+
+/// The feeds a thread cannot take are scaled as before: one that another feed replaces, one behind the
+/// thread, and one at a thread that names its lead in another word.
+#[test]
+fn the_feed_at_a_thread_with_a_lead_of_its_own_is_scaled() {
+    let scales = |entry, program, changed| Tap {
+        entry,
+        command: FEED,
+        program,
+        changed,
+        says: &[],
+    };
+    hold(&[
+        scales(
+            "fanuc-lathe/defaults",
+            &[
+                "G99 G1 X30. Z5. F.4",
+                "G92 X29. Z-20. F1.5",
+                "X28.5",
+                "G0 X40.",
+                "G1 Z3. F.2",
+                "G76 P020060 Q100 R0.1",
+                "G76 X28. Z-20. P900 Q300 F2.",
+            ],
+            &[(1, "G99 G1 X30. Z5. F.2"), (5, "G1 Z3. F.1")],
+        ),
+        // `G92 S2000` limits the speed and cuts nothing.
+        scales(
+            "fanuc-lathe/defaults",
+            &["G1 X0. F.4", "G92 S2000", "G96 S200 M3", "G1 X3."],
+            &[(1, "G1 X0. F.2")],
+        ),
+        scales(
+            "sinumerik/defaults",
+            &["G95 G1 X0 Z5 F0.4", "G33 Z-10 K2", "G1 X3"],
+            &[(1, "G95 G1 X0 Z5 F0.2")],
+        ),
+        // The lead of a Mazak under `E`.
+        scales(
+            "mazak/defaults",
+            &["G1 Z5. F150", "G33 Z-10. E1.5", "G0 Z5."],
+            &[(1, "G1 Z5. F75")],
+        ),
+        // A threading cycle ends with the cycles.
+        scales(
+            "brother/defaults",
+            &["G392 X1. Z-10. R1. F1.5", "G80", "F200", "X4.", "G1 X5."],
+            &[(3, "F100")],
+        ),
+        scales(
+            "okuma-osp/defaults",
+            &["G185 X30 Z-10 C0 F1.5", "G180", "F0.4", "X4", "G1 X5"],
+            &[(3, "F0.2")],
+        ),
+    ]);
+}
+
+/// The findings on a program of another file, for the lines the run changes.
+fn handed(tap: &Tap) -> Vec<(i64, String)> {
+    let dialect = dialect(tap.entry);
+    let program = lines_of(tap.program);
+    let answer = run(tap.command, &dialect, &halving(tap.command), &program, None);
+    let (_, _, found) = answer.unwrap_or_else(|e| panic!("{}: {e}", tap.program.join(" | ")));
+    let found = found.into_iter();
+    found.filter(|(_, said)| handed_over(said)).collect()
+}
+
+/// A program that is not in the file can tap at the value in force at its call: one finding names
+/// the first call, the value and how many more calls there are (5b-01).
+#[test]
+fn a_changed_value_at_a_call_of_another_program_is_said_once() {
+    let taps = [
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "S500 M3", "M98 P100", "G1 X1.", "M98 P100", "S800", "M98 P200", "M30"],
+            changed: &[(2, "S250 M3"), (6, "S400")],
+            says: &[
+                (3, "M98 P100 calls a program or a part that is not in this file. S500 (line 2) was scaled"),
+                (3, "The same holds for 2 more calls."),
+            ],
+        },
+        // The call stands in a subprogram of the file, the speed in the program that calls that.
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "S500 M3", "M98 P2", "M30", "O2", "M98 P99", "M99"],
+            changed: &[(2, "S250 M3")],
+            says: &[(6, "S500 (line 2) was scaled and is in force there")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "S500 M3", "M198 P100", "M30"],
+            changed: &[(2, "S250 M3")],
+            says: &[(3, "S500 (line 2) was scaled")],
+        },
+        // A Klartext call in a DIN/ISO program.
+        Tap {
+            entry: "heidenhain-iso/defaults",
+            command: SPEED,
+            program: &["%P G71 *", "N10 T4 G17 S1000 M3 *", "N20 CALL PGM TNC:\\WORK\\A.H *", "N99999999 %P G71 *"],
+            changed: &[(2, "N10 T4 G17 S500 M3 *")],
+            says: &[(3, "S1000 (line 2) was scaled")],
+        },
+        Tap {
+            entry: "heidenhain-iso/defaults",
+            command: SPEED,
+            program: &["%P G71 *", "N10 SEL PGM \"A.H\" *", "N20 T4 G17 S1000 M3 *", "N30 CALL SELECTED PGM *", "N99999999 %P G71 *"],
+            changed: &[(3, "N20 T4 G17 S500 M3 *")],
+            says: &[(4, "S1000 (line 3) was scaled")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &["0 BEGIN PGM P MM", "1 SEL PGM \"A.H\"", "2 TOOL CALL 5 Z S1000", "3 CALL SELECTED PGM", "4 END PGM P MM"],
+            changed: &[(3, "2 TOOL CALL 5 Z S500")],
+            says: &[(4, "S1000 (line 3) was scaled")],
+        },
+        // The call runs at every move behind it, so the speed below it counts.
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "G66 P9010", "S700 M3", "X1.", "G67", "M30"],
+            changed: &[(3, "S350 M3")],
+            says: &[(2, "G66 P9010 calls a program or a part that is not in this file")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &["S500 M3", "MCALL TAPSUB", "X1", "MCALL", "M30"],
+            changed: &[(1, "S250 M3")],
+            says: &[(2, "S500 (line 1) was scaled")],
+        },
+        // The signal can come after the speed that stands below.
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "M96 P9010", "S500 M3", "M97", "M30"],
+            changed: &[(3, "S250 M3")],
+            says: &[(2, "names a program that a signal can start at any time")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: FEED,
+            program: &["O1", "G94 G1 X0. F500.", "M98 P100", "M30"],
+            changed: &[(2, "G94 G1 X0. F250.")],
+            says: &[(3, "F500. (line 2) was scaled")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: ARITHMETIC,
+            program: &["O1", "G94 G1 X0. F500.", "M98 P100", "M30"],
+            changed: &[(2, "G94 G1 X0. F250.")],
+            says: &[(3, "F500. (line 2) was changed")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &["S500 M3", "TAPSUB(3)", "M30"],
+            changed: &[(1, "S250 M3")],
+            says: &[(2, "S500 (line 1) was scaled")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "0 BEGIN PGM A MM",
+                "1 TOOL CALL 5 Z S1000 F200",
+                "2 CALL PGM TNC:\\B.H",
+                "3 M30",
+                "4 END PGM A MM",
+            ],
+            changed: &[(2, "1 TOOL CALL 5 Z S500 F200")],
+            says: &[(3, "S1000 (line 2) was scaled")],
+        },
+    ];
+    hold(&taps);
+    for tap in &taps {
+        let found = handed(tap);
+        assert_eq!(found.len(), 1, "{}: {found:?}", tap.program.join(" | "));
+    }
+}
+
+#[test]
+fn a_call_with_no_changed_value_in_force_says_nothing() {
+    let quiet = |entry, command, program, changed| Tap {
+        entry,
+        command,
+        program,
+        changed,
+        says: &[],
+    };
+    let mill = "fanuc-gcode/defaults";
+    let taps = [
+        // The program is in the file, and so are its taps.
+        quiet(
+            mill,
+            SPEED,
+            &["O1", "S500 M3", "M98 P2", "M30", "O2", "G1 X1.", "M99"],
+            &[(2, "S250 M3")],
+        ),
+        quiet(
+            mill,
+            SPEED,
+            &[
+                "O1", "S500 M3", "G66 P2", "X1.", "G67", "M30", "O2", "G1 X1.", "M99",
+            ],
+            &[(2, "S250 M3")],
+        ),
+        quiet(
+            mill,
+            SPEED,
+            &["O1", "M98 P5", "S500 M3", "M30"],
+            &[(3, "S250 M3")],
+        ),
+        // The speed before is replaced by one that stays.
+        quiet(
+            mill,
+            SPEED,
+            &["O1", "S500 M3", "G1 X1.", "S#1", "M98 P5", "M30"],
+            &[(2, "S250 M3")],
+        ),
+        // A contour is chosen, no program is called.
+        quiet(
+            "heidenhain-iso/defaults",
+            SPEED,
+            &[
+                "%P G71 *",
+                "N10 T4 G17 S1000 M3 *",
+                "N20 %:CNT PART.H *",
+                "N99999999 %P G71 *",
+            ],
+            &[(2, "N10 T4 G17 S500 M3 *")],
+        ),
+        // A jump stays in its program, also to a block that is not there.
+        quiet(
+            mill,
+            SPEED,
+            &["O1", "S500 M3", "N10 G1 X1.", "GOTO#1", "M30"],
+            &[(2, "S250 M3")],
+        ),
+        quiet(
+            mill,
+            SPEED,
+            &["O1", "S500 M3", "IF[#1EQ1]GOTO900", "M30"],
+            &[(2, "S250 M3")],
+        ),
+        quiet(
+            "sinumerik-mill/defaults",
+            SPEED,
+            &["S500 M3", "GOTOF LAST", "M30"],
+            &[(1, "S250 M3")],
+        ),
+        // A cycle of the control is no program.
+        quiet(
+            "sinumerik-mill/defaults",
+            SPEED,
+            &["S500 M3", "CYCLE83(10,0,2,-20)", "M30"],
+            &[(1, "S250 M3")],
+        ),
+    ];
+    hold(&taps);
+    for tap in &taps {
+        let found = handed(tap);
+        assert!(found.is_empty(), "{}: {found:?}", tap.program.join(" | "));
+    }
+}
+
+/// `G84`, `S900`, `M99` without `G80`: the positions of the program that called this one tap at
+/// `S900` (5b-02).
+#[test]
+fn a_tap_still_on_at_the_return_keeps_its_speed_or_is_said() {
+    let mill = "fanuc-gcode/defaults";
+    let taps = [
+        Tap {
+            entry: mill,
+            command: SPEED,
+            program: &["O2", "S500 M3", "G84 X0. Y0. Z-5. R2. F500.", "S900", "M99"],
+            changed: &[],
+            says: &[
+                (2, "tapping block on line 3 (G84)"),
+                (4, "S900 is in force where the program ends or comes back (line 5), with G84 of line 3 still active"),
+            ],
+        },
+        // The tap may be off there: the speed is scaled, and the return is named.
+        Tap {
+            entry: mill,
+            command: SPEED,
+            program: &["O2", "S500 M3", "G84 X0. Y0. Z-5. R2. F500.", "/G80", "S900", "M99"],
+            changed: &[(5, "S450")],
+            says: &[(6, "with the tapping code of line 3 still on. S900 (line 5) was scaled")],
+        },
+        Tap {
+            entry: "fanuc-lathe/defaults",
+            command: FEED,
+            program: &["O2", "G99", "G32 Z-5. F2.", "F3.", "M99"],
+            changed: &[],
+            says: &[(4, "F3. is a thread pitch (G32)")],
+        },
+    ];
+    hold(&taps);
+    // Ended before the return, and a main program that comes back to nobody.
+    for end in ["G80", "G0 X1."] {
+        let dialect = dialect(mill);
+        let program = [
+            "O2",
+            "S500 M3",
+            "G84 X0. Y0. Z-5. R2. F500.",
+            end,
+            "S900",
+            "M99",
+        ];
+        let program: Vec<String> = program.map(str::to_string).to_vec();
+        let answer = run(SPEED, &dialect, &half(), &program, None);
+        let (lines, _, found) = answer.expect("a run");
+        assert_eq!(lines[4], "S450", "{end}: {found:?}");
+        assert!(
+            !found.iter().any(|(_, said)| handed_over(said)),
+            "{end}: {found:?}"
+        );
+    }
+}
+
+/// The `F` a thread writes itself is its lead: Address Arithmetic on `F` leaves it on every dialect,
+/// as it leaves the feed of a tap (5b-25).
+#[test]
+fn address_arithmetic_leaves_the_lead_a_thread_writes() {
+    hold(&[
+        Tap {
+            entry: "fanuc-lathe/defaults",
+            command: ARITHMETIC,
+            program: &["G32 Z-10. F1.5", "G0 X50.", "G1 X48. F2.", "M30"],
+            changed: &[(3, "G1 X48. F1.")],
+            says: &[(1, "the lead of the thread (G32)")],
+        },
+        // The lead stands under `K`: the `F` is a feed.
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: ARITHMETIC,
+            program: &["G33 Z-10 K2 F100", "M30"],
+            changed: &[(1, "G33 Z-10 K2 F50")],
+            says: &[],
+        },
+    ]);
+}
+
+/// On a lathe with a Fanuc control the machine builder starts the other spindles with `M` codes of
+/// his own, and all of them share the word `S`: every speed that can be the tap's stays (5b-04,
+/// 5b-05).
+#[test]
+fn a_speed_beside_an_unknown_m_code_can_be_another_spindles() {
+    let lathe = "fanuc-lathe/defaults";
+    const WHY: &str = "gEdit does not know M13. It may start another spindle";
+    let taps = [
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S300 M3",
+                "S500 M3",
+                "S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[(1, "G99 G97 S150 M3")],
+            says: &[(2, WHY), (3, WHY)],
+        },
+        // The speed stands in the block before the code.
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S500 M3",
+                "S1000",
+                "M13",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[],
+            says: &[(1, WHY), (2, WHY)],
+        },
+        // An `S` with the same code takes the place of the one above it, whatever the code starts.
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S500 M3",
+                "S800 M13",
+                "S5000 M13",
+                "S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[(2, "S400 M13"), (3, "S2500 M13")],
+            says: &[(1, WHY), (4, WHY)],
+        },
+        // Each spindle keeps its last speed.
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S500 M3",
+                "S800 M203",
+                "S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[],
+            says: &[
+                (1, "gEdit does not know"),
+                (2, "gEdit does not know"),
+                (3, "gEdit does not know"),
+            ],
+        },
+        Tap {
+            entry: "mazak/defaults",
+            command: SPEED,
+            program: &[
+                "S500 M3",
+                "S1000 M203",
+                "G84 Z-10. R2. F1250.",
+                "G80",
+                "M30",
+            ],
+            changed: &[],
+            says: &[
+                (1, "gEdit does not know M203"),
+                (2, "gEdit does not know M203"),
+            ],
+        },
+        // `M41` stands with the start of the main spindle, and so does its speed.
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S500 M3 M41",
+                "S1000 M3",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[(1, "G99 G97 S250 M3 M41")],
+            says: &[(2, "tapping block on line 3 (G84)")],
+        },
+        // The one spindle a program starts is the one that taps.
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S500 M13",
+                "S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[(1, "G99 G97 S250 M13")],
+            says: &[(2, "tapping block on line 3 (G84)")],
+        },
+    ];
+    hold(&taps);
+}
+
+/// In a DIN/ISO program the `S` of `SEL TABLE "A.D"` was read as a speed that replaces the one above,
+/// and the speed of the tap was scaled (5b-70).
+#[test]
+fn a_letter_of_a_text_is_no_speed_that_ends_the_one_of_a_tap() {
+    const LEFT: &str = "the speed in force when the tapping block on line 4 (G206) runs";
+    let texts = [
+        r#"SEL TABLE "A.D""#,
+        r#"SEL PGM "A.H""#,
+        "SEL TABLE PART S500",
+        "SEL TABLE S.D",
+        "Q1 = S500",
+    ];
+    let dialect = dialect("heidenhain-iso/defaults");
+    for text in texts {
+        let block = format!("N20 {text} *");
+        let program = lines_of(&[
+            "%P G71 *",
+            "N10 T4 G17 S1000 M3 *",
+            &block,
+            "N30 G206 Q200=2 Q201=-20 *",
+            "N40 G79 *",
+            "N99999999 %P G71 *",
+        ]);
+        let params = object(vec![("percent", Json::Int(50))]);
+        let (after, _, found) = run(SPEED, &dialect, &params, &program, None).expect("a run");
+        assert_eq!(after, program, "{text}: {found:?}");
+        let said = found
+            .iter()
+            .any(|(line, message)| *line == 2 && message.contains(LEFT));
+        assert!(said, "{text}: {found:?}");
+    }
+    // A speed gEdit reads as one still replaces the speed above it.
+    let program = lines_of(&[
+        "%P G71 *",
+        "N10 T4 G17 S1000 M3 *",
+        "N20 S500 *",
+        "N30 G206 Q200=2 Q201=-20 *",
+        "N40 G79 *",
+        "N99999999 %P G71 *",
+    ]);
+    let params = object(vec![("percent", Json::Int(50))]);
+    let (after, _, _) = run(SPEED, &dialect, &params, &program, None).expect("a run");
+    assert_eq!(after[1], "N10 T4 G17 S500 M3 *");
+    assert_eq!(after[2], "N20 S500 *");
+}
+
+/// Which spindle an `S` goes to does not depend on the block of the `M` code: the speed in force when
+/// a spindle starts counts, and one written while it turns (5b-04, 5b-05).
+#[test]
+fn the_start_of_a_spindle_in_a_block_of_its_own_counts() {
+    const M203: &str = "gEdit does not know M203. It may start another spindle";
+    const LATHE: &str = "fanuc-lathe/defaults";
+    const TAP: &str = "G84 Z-10. F1.25";
+    let left = |entry, program, first, second| Tap {
+        entry,
+        command: SPEED,
+        program,
+        changed: &[],
+        says: match (first, second) {
+            (1, 3) => &[(1, M203), (3, M203)],
+            (1, 4) => &[(1, M203), (4, M203)],
+            (2, 3) => &[(2, M203), (3, M203)],
+            _ => unreachable!(),
+        },
+    };
+    hold(&[
+        left(
+            LATHE,
+            &["G97 S500", "M3", "S1000 M203", TAP, "G80", "M30"],
+            1,
+            3,
+        ),
+        left(
+            "mazak/defaults",
+            &["S500", "M3", "S1000 M203", TAP, "G80", "M30"],
+            1,
+            3,
+        ),
+        left(
+            LATHE,
+            &["M3", "G97 S500", "S1000 M203", TAP, "G80", "M30"],
+            2,
+            3,
+        ),
+        left(
+            LATHE,
+            &["G97 S500 M3", "M203", "S1000", TAP, "G80", "M30"],
+            1,
+            3,
+        ),
+        left(
+            LATHE,
+            &["G97 S500", "M3", "S1000", "G0 X100.", "M203", TAP, "G80"],
+            1,
+            3,
+        ),
+        left(
+            LATHE,
+            &["G97 S500", "M3", "G0 X100.", "S1000", "M203", TAP, "G80"],
+            1,
+            4,
+        ),
+        // The start stands in a subprogram.
+        left(
+            LATHE,
+            &[
+                "G97 S500 M3",
+                "G0 X100.",
+                "S1000",
+                "M98 P7",
+                TAP,
+                "G80",
+                "M30",
+                "O7",
+                "M203",
+                "M99",
+            ],
+            1,
+            3,
+        ),
+    ]);
+}
+
+/// The speed of a spindle that surely stands still at the tap is not the speed of the tap.
+#[test]
+fn the_speed_of_a_spindle_that_has_stopped_is_scaled() {
+    const LATHE: &str = "fanuc-lathe/defaults";
+    const M13: &str = "gEdit does not know M13. It may start another spindle";
+    let turn = |program, changed, says| Tap {
+        entry: LATHE,
+        command: SPEED,
+        program,
+        changed,
+        says,
+    };
+    hold(&[
+        turn(
+            &[
+                "G97 S900 M3",
+                "G1 X1. F.2",
+                "M5",
+                "G97 S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[(1, "G97 S450 M3")],
+            &[(4, M13)],
+        ),
+        turn(
+            &[
+                "G96 S200 M3",
+                "G1 X1. F.2",
+                "M5",
+                "G97 S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[(1, "G96 S100 M3")],
+            &[(4, M13)],
+        ),
+        // Started again, stopped on one way only, or not stopped at all: it may turn there.
+        turn(
+            &[
+                "G97 S900 M3",
+                "M5",
+                "G97 S1000 M13",
+                "M3",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[],
+            &[(1, M13), (3, M13)],
+        ),
+        turn(
+            &[
+                "G97 S900 M3",
+                "/M5",
+                "G97 S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[],
+            &[(1, M13), (3, M13)],
+        ),
+        turn(
+            &[
+                "G97 S900 M3",
+                "IF[#1EQ1]GOTO5",
+                "M5",
+                "N5 G97 S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[],
+            &[(1, M13), (4, M13)],
+        ),
+        turn(
+            &["G97 S900 M3", "G97 S1000 M13", "G84 Z-10. F1.25", "G80"],
+            &[],
+            &[(1, M13), (2, M13)],
+        ),
+        // The code beside the S is named, not the first one of the program.
+        turn(
+            &[
+                "G97 S900 M41",
+                "G1 X1. F.2",
+                "G97 S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+            ],
+            &[],
+            &[(1, "gEdit does not know M41."), (3, M13)],
+        ),
+    ]);
+}
+
+/// The command halves the values and says nothing of a program in another file.
+fn hands_nothing_over(entry: &'static str, taps: &[(&'static [&'static str], Changed)]) {
+    for (program, changed) in taps {
+        let tap = Tap {
+            entry,
+            command: SPEED,
+            program,
+            changed,
+            says: &[],
+        };
+        let found = handed(&tap);
+        assert!(found.is_empty(), "{}: {found:?}", program.join(" | "));
+        hold(&[tap]);
+    }
+}
+
+type Changed = &'static [(usize, &'static str)];
+
+/// A run that leaves many values lists the first ones only. What it says about a value it has changed
+/// is in the list all the same (5b-01, 5b-02, 5b-05).
+#[test]
+fn a_full_list_keeps_what_is_said_of_a_changed_value() {
+    let listed = |entry: &str, command: &str, left: &[&str], below: &[&str], texts: &[&str]| {
+        let mut program: Vec<&str> = Vec::new();
+        for _ in 0..600 / left.len() {
+            program.extend(left);
+        }
+        program.extend(below);
+        let program = lines_of(&program);
+        let (_, message, found) =
+            run(command, &dialect(entry), &halving(command), &program, None).expect("a run");
+        assert!(message.contains("not listed"), "{message}");
+        for text in texts {
+            let said = found.iter().filter(|(_, said)| said.contains(text)).count();
+            assert_eq!(said, 1, "{command}, {text}: {message}");
+        }
+        let lines: Vec<i64> = found.iter().map(|(line, _)| *line).collect();
+        assert!(lines.is_sorted(), "{command}: {lines:?}");
+    };
+    const MILL: &str = "fanuc-gcode/defaults";
+    listed(
+        MILL,
+        SPEED,
+        &["S500 M3", "G84 X1. Z-9. F625.", "G80"],
+        &["S999 M3", "G1 X1. F100.", "M98 P77"],
+        &["M98 P77 calls a program or a part that is not in this file. S999 (line 601) was scaled"],
+    );
+    listed(
+        MILL,
+        FEED,
+        &["G84 X1. Z-9. F625."],
+        &["G80", "G1 X1. F100.", "M98 P77"],
+        &["M98 P77 calls a program or a part that is not in this file. F100. (line 602) was scaled"],
+    );
+    listed(
+        MILL,
+        ARITHMETIC,
+        &["G84 X1. Z-9. F625."],
+        &["G80", "G1 X1. F100.", "M98 P77"],
+        &["M98 P77 calls a program or a part that is not in this file. F100. (line 602) was changed"],
+    );
+    // The tap may still be on at `M99`.
+    listed(
+        MILL,
+        SPEED,
+        &["S500 M3", "G84 X1. Z-9. F625.", "G80"],
+        &["G84 X1. Z-9. F625. S400", "/G80", "S999", "M99"],
+        &["The program can come back here to one of another file"],
+    );
+    listed(
+        "fanuc-lathe/defaults",
+        SPEED,
+        &["S500 M3", "G84 Z-9. F1.25", "G80 M5"],
+        &[
+            "M1",
+            "S900 M3",
+            "G1 X1. F.2",
+            "M5",
+            "S800 M13",
+            "G1 X2. F.2",
+            "S700 M13",
+            "M30",
+        ],
+        &["belong to more than one spindle"],
+    );
+    // The speed of a thread is scaled, and its block says so.
+    listed(
+        "fanuc-lathe/defaults",
+        SPEED,
+        &["S500 M3", "G84 Z-9. F1.25", "G80 M5"],
+        &["S700 M3", "G32 Z-9. F1.5", "M30"],
+        &["which was scaled on line 601"],
+    );
+}
+
+/// `G67` ends the call at every move and `M97` the interrupt program: a value written below them is
+/// not in force in that program (5b-01).
+#[test]
+fn a_value_below_the_end_of_a_later_call_is_not_handed_over() {
+    const MILL: &str = "fanuc-gcode/defaults";
+    let half: &[(usize, &str)] = &[(5, "S250 M3")];
+    hands_nothing_over(
+        MILL,
+        &[
+            (
+                &["O1", "G66 P9010", "X1.", "G67", "S500 M3", "G1 X2.", "M30"],
+                half,
+            ),
+            (
+                &["O1", "M96 P9010", "X1.", "M97", "S500 M3", "G1 X2.", "M30"],
+                half,
+            ),
+            (
+                &[
+                    "G66 P9010",
+                    "G66 P9011",
+                    "X1.",
+                    "G67",
+                    "G67",
+                    "S500 M3",
+                    "G1 X2.",
+                ],
+                &[(6, "S250 M3")],
+            ),
+        ],
+    );
+    let said = |program, changed, says| Tap {
+        entry: MILL,
+        command: SPEED,
+        program,
+        changed,
+        says,
+    };
+    hold(&[
+        // The call is still on: the value is named.
+        said(
+            &[
+                "O1",
+                "G66 P9010",
+                "X1.",
+                "X3.",
+                "S500 M3",
+                "G1 X2.",
+                "G67",
+                "M30",
+            ],
+            half,
+            &[(2, "S500 (line 5) was scaled")],
+        ),
+        said(
+            &[
+                "O1",
+                "M96 P9010",
+                "X1.",
+                "X3.",
+                "S500 M3",
+                "G1 X2.",
+                "M97",
+                "M30",
+            ],
+            half,
+            &[(2, "a speed that can be in force then was scaled")],
+        ),
+        // One of two calls has ended, and the end may not run.
+        said(
+            &[
+                "G66 P9010",
+                "G66 P9011",
+                "X1.",
+                "G67",
+                "S500 M3",
+                "G1 X2.",
+                "G67",
+            ],
+            half,
+            &[(1, "S500 (line 5) was scaled")],
+        ),
+        said(
+            &["O1", "G66 P9010", "X1.", "/G67", "S500 M3", "G1 X2.", "M30"],
+            half,
+            &[(2, "S500 (line 5) was scaled")],
+        ),
+    ]);
+}
+
+/// More than one blank stands between the words of a Klartext call, and Sinumerik `G34` writes the
+/// lead with `K` and its change with `F` (840D sl NC programming, SW 4.94, p. 227-229).
+#[test]
+fn blanks_in_a_call_and_the_change_of_a_lead() {
+    hold(&[
+        Tap {
+            entry: "heidenhain-iso/defaults",
+            command: SPEED,
+            program: &[
+                "%P G71 *",
+                "N10 T4 G17 S1000 M3 *",
+                "N20 CALL  PGM  B.H *",
+                "N99999999 %P G71 *",
+            ],
+            changed: &[(2, "N10 T4 G17 S500 M3 *")],
+            says: &[(3, "S1000 (line 2) was scaled")],
+        },
+        Tap {
+            entry: "sinumerik/defaults",
+            command: ARITHMETIC,
+            program: &["G95 G1 X0 Z5 F1.5", "G34 Z-10 K2 F0.1"],
+            changed: &[(1, "G95 G1 X0 Z5 F0.75")],
+            says: &[(2, "F0.1: the change of the lead of the thread (G34)")],
+        },
+    ]);
+}
+
+/// A program part repeat runs the lines above it again, down to its own block: they are in this file,
+/// and the call of another program behind it is the one that is named. The jump to the program start
+/// calls nothing (840D sl/828D Arbeitsvorbereitung, 2013, p. 96-97).
+#[test]
+fn a_part_that_is_repeated_from_below_is_in_this_file() {
+    const TOOL: &[(usize, &str)] = &[(1, "TOOL CALL 1 Z S1600")];
+    hands_nothing_over(
+        "heidenhain-klartext/defaults",
+        &[
+            (
+                &[
+                    "TOOL CALL 1 Z S3200",
+                    "LBL 1",
+                    "L X+1 F100",
+                    "CALL LBL 1 REP2",
+                    "M30",
+                ],
+                TOOL,
+            ),
+            (
+                &[
+                    "TOOL CALL 1 Z S3200",
+                    "LBL \"ROW\"",
+                    "L X+1 F100",
+                    "CALL LBL \"ROW\"",
+                    "M30",
+                ],
+                TOOL,
+            ),
+        ],
+    );
+    hands_nothing_over(
+        "heidenhain-iso/defaults",
+        &[(
+            &[
+                "%P G71 *",
+                "N10 T4 G17 S1000 M3 *",
+                "N20 G98 L1 *",
+                "N30 G01 X+1 F100 *",
+                "N40 L1,2 *",
+                "N99999999 %P G71 *",
+            ],
+            &[(2, "N10 T4 G17 S500 M3 *")],
+        )],
+    );
+    hands_nothing_over(
+        "haas/defaults",
+        &[(
+            &["S500 M3", "N100 G1 X1. F100.", "M97 P100", "M30"],
+            &[(1, "S250 M3")],
+        )],
+    );
+    hands_nothing_over(
+        "sinumerik-mill/defaults",
+        &[(&["S500 M3", "G1 X1", "GOTOS"], &[(1, "S250 M3")])],
+    );
+    let tap = |command, changed| Tap {
+        entry: "heidenhain-klartext/defaults",
+        command,
+        program: &[
+            "TOOL CALL 1 Z S3200",
+            "L Z+5 F200",
+            "LBL 1",
+            "L X+1",
+            "CALL LBL 1 REP2",
+            "CALL PGM B",
+            "M30",
+        ],
+        changed,
+        says: &[(
+            6,
+            "CALL PGM B calls a program or a part that is not in this file",
+        )],
+    };
+    let programs = [
+        tap(SPEED, TOOL),
+        tap(FEED, &[(2, "L Z+5 F100")]),
+        tap(ARITHMETIC, &[(2, "L Z+5 F100")]),
+    ];
+    for tap in &programs {
+        assert_eq!(handed(tap).len(), 1, "{:?}", handed(tap));
+    }
+    hold(&programs);
+}
+
+/// On a Sinumerik a name alone in a block calls the program of that name. The statements of the
+/// control are no programs, and a cycle of the control that gEdit does not know is named as one
+/// (840D sl NC programming, SW 4.94, p. 1241-1275).
+#[test]
+fn a_name_alone_calls_a_program_but_a_statement_of_the_control_does_not() {
+    const MILL: &str = "sinumerik-mill/defaults";
+    const CALLS: &str = "calls a program or a part that is not in this file. S500 (line 1)";
+    let half: &[(usize, &str)] = &[(1, "S250 M3")];
+    let said = |program, says| Tap {
+        entry: MILL,
+        command: SPEED,
+        program,
+        changed: half,
+        says,
+    };
+    hold(&[
+        said(&["S500 M3", "TAPSUB", "G1 X1", "M30"], &[(2, CALLS)]),
+        said(
+            &["S500 M3", "N20 tapsub ; now", "G1 X1", "M30"],
+            &[(2, CALLS)],
+        ),
+        said(&["S500 M3", "/TAPSUB", "G1 X1", "M30"], &[(2, CALLS)]),
+        // The statement above the call is not the one that is named.
+        said(
+            &[
+                "S500 M3",
+                "GROUP_BEGIN(0,\"X\",0,0)",
+                "WALIMON",
+                "TAPSUB(3)",
+                "M30",
+            ],
+            &[(4, "TAPSUB calls a program or a part")],
+        ),
+        said(
+            &["S500 M3", "CYCLE899(1,2)", "TAPSUB", "M30"],
+            &[
+                (
+                    2,
+                    "gEdit does not know what the cycle CYCLE899 does. S500 (line 1)",
+                ),
+                (3, CALLS),
+            ],
+        ),
+        said(
+            &["S500 M3", "MCALL POCKET1(1,2)", "X1", "MCALL", "M30"],
+            &[(2, "gEdit does not know what the cycle")],
+        ),
+    ]);
+    hands_nothing_over(
+        MILL,
+        &[
+            (
+                &["S500 M3", "GROUP_BEGIN(0,\"X\",0,0)", "G1 X1", "M30"],
+                half,
+            ),
+            (
+                &[
+                    "S500 M3",
+                    "WORKPIECE(,\"\",,\"BOX\",112,0,-10,-80,0,0,100,100)",
+                    "G1 X1",
+                    "M30",
+                ],
+                half,
+            ),
+            (&["S500 M3", "SETAL(65000)", "G1 X1", "M30"], half),
+            (
+                &["S500 M3", "WRITE(ERR,\"LOG\",\"T\")", "G1 X1", "M30"],
+                half,
+            ),
+            (&["S500 M3", "MMC(\"X\",\"A\")", "G1 X1", "M30"], half),
+            (&["S500 M3", "COUPDEF(S2,S1,1,1)", "G1 X1", "M30"], half),
+            (&["S500 M3", "COUPON(S2,S1)", "G1 X1", "M30"], half),
+            (&["S500 M3", "TRAILON(V,Y)", "G1 X1", "M30"], half),
+            (&["S500 M3", "LEADON(X,Y)", "G1 X1", "M30"], half),
+            (&["S500 M3", "SPCON(1)", "G1 X1", "M30"], half),
+            (&["S500 M3", "GETD(X)", "G1 X1", "M30"], half),
+            (&["S500 M3", "WALIMON", "G1 X1", "M30"], half),
+            (&["S500 M3", "BRISK", "G1 X1", "M30"], half),
+            (&["S500 M3", "STOPRE", "G1 X1", "M30"], half),
+        ],
+    );
+}
+
+/// Sinumerik `G70` switches the positions to inch, and `F` stays in the basic system of the control
+/// (840D sl/828D Grundlagen, 2013, p. 166-167); `G700` switches both. A machine where `F120` counts
+/// tenths of an inch a minute in an inch program, and millimetres a minute in a metric one, shows
+/// the difference (5b-15).
+#[test]
+fn a_feed_below_g70_is_read_in_the_basic_system() {
+    let mut dialect = dialect("sinumerik-mill/defaults");
+    let real = load(&fixtures().join("resolved/effective/okuma-osp-mill/preset-okuma-real.json"));
+    let input = real.get("machine").get("params").get("numberInput");
+    assert_eq!(input.get("mode").as_str(), Some("increment"));
+    let mut params = dialect.machine.get("params").as_obj().unwrap().clone();
+    params.insert("numberInput", input.clone());
+    let mut machine = dialect.machine.as_obj().unwrap().clone();
+    machine.insert("params", Json::Obj(params));
+    let source = object(vec![("numberInput", Json::from("machine"))]);
+    machine.insert("source", source);
+    dialect.machine = Json::Obj(machine);
+    let line = |command: &str, params: Vec<(&str, Json)>, code: &str| {
+        let program = lines_of(&[code, "G94 G1 X1. F120", "M30"]);
+        let (text, _, found) =
+            run(command, &dialect, &object(params), &program, None).expect("a run");
+        assert!(!text[1].is_empty(), "{found:?}");
+        text[1].clone()
+    };
+    let limit = || vec![("percent", Json::Int(100)), ("maxFeed", Json::Int(100))];
+    assert_eq!(line(FEED, limit(), "G71"), "G94 G1 X1. F100");
+    assert_eq!(line(FEED, limit(), "G70"), "G94 G1 X1. F100");
+    assert_eq!(line(FEED, limit(), "G700"), "G94 G1 X1. F120");
+    let add = || {
+        vec![
+            ("operation", Json::from("add")),
+            ("operand", Json::Int(10)),
+            ("addresses", Json::Arr(vec![Json::from("F")])),
+        ]
+    };
+    assert_eq!(line(ARITHMETIC, add(), "G71"), "G94 G1 X1. F130");
+    assert_eq!(line(ARITHMETIC, add(), "G70"), "G94 G1 X1. F130");
+    assert_eq!(line(ARITHMETIC, add(), "G700"), "G94 G1 X1. F220");
+}
+
+/// A profile of the user that extends a shipped one has an id of its own and the members of its
+/// parent: the rules above hold there too (5b-04).
+#[test]
+fn an_own_profile_keeps_the_rules_of_the_one_it_extends() {
+    let own = |entry: &str| {
+        let mut dialect = dialect(entry);
+        let mut profile = dialect.profile.as_obj().expect("a profile").clone();
+        let parent = profile.get("id").cloned().unwrap_or(Json::Null);
+        profile.insert("id", Json::from("my-machine"));
+        profile.insert("extends", parent);
+        dialect.profile = Json::Obj(profile);
+        dialect
+    };
+    let left = |entry: &str, command: &str, program: &[&str]| {
+        let lines = lines_of(program);
+        let answer = run(command, &own(entry), &halving(command), &lines, None);
+        let (text, _, found) = answer.expect("a run");
+        let changed = (1..).zip(text.iter().zip(&lines));
+        let changed = changed.filter(|(_, (new, old))| new != old);
+        let changed: Vec<i64> = changed.map(|(line, _)| line).collect();
+        (
+            changed,
+            found.iter().map(|(line, _)| *line).collect::<Vec<_>>(),
+        )
+    };
+    let two = [
+        "G97 S500 M3",
+        "G97 S1000 M203",
+        "G84 Z-10. R2. F1.25",
+        "G80",
+    ];
+    for entry in ["fanuc-lathe/defaults", "mazak/defaults"] {
+        assert_eq!(left(entry, SPEED, &two), (vec![], vec![1, 2]), "{entry}");
+    }
+    // Series T has the mark of its parent, the Fanuc lathe, and reads its own codes.
+    let known = [
+        "G97 S900 M3",
+        "G97 S500 M3",
+        "G97 S1000 M203",
+        "G84 Z-10. F1.25",
+        "G80",
+    ];
+    for dialect in [dialect("mazak-t/defaults"), own("mazak-t/defaults")] {
+        let (_, _, found) = run(SPEED, &dialect, &half(), &lines_of(&known), None).expect("a run");
+        let said: Vec<&(i64, String)> = found.iter().collect();
+        assert!(said.iter().any(|(line, _)| *line == 3), "{said:?}");
+        assert!(
+            said.iter()
+                .all(|(_, text)| !text.contains("gEdit does not know M")),
+            "{said:?}"
+        );
+    }
+    // On a mill one spindle takes the `S`.
+    assert_eq!(left("fanuc-gcode/defaults", SPEED, &two).0, [1]);
+    // The feed of a tap that writes none stays, whatever the id says about the manual.
+    let modal = ["G98 G97 S500 M3", "G1 Z5. F625.", "G84 Z-10.", "G80"];
+    assert_eq!(
+        left("fanuc-lathe/defaults", FEED, &modal),
+        (vec![], vec![2])
+    );
+}
+
+/// Speeds of more than one spindle are scaled together, and one finding says which they are (5d-23).
+#[test]
+fn a_run_says_when_it_scales_the_speeds_of_more_than_one_spindle() {
+    let several = |entry: &str, program: &[&str]| -> Vec<(i64, String)> {
+        let answer = run(SPEED, &dialect(entry), &half(), &lines_of(program), None);
+        let (_, _, found) = answer.expect("a run");
+        let found = found.into_iter();
+        found
+            .filter(|(_, said)| said.contains("more than one spindle"))
+            .collect()
+    };
+    let found = several(
+        "mazak-t/defaults",
+        &["S400 M3", "S2000 M203", "S600 M3", "M30"],
+    );
+    let said =
+        "The speeds this run scaled belong to more than one spindle: S400 in line 1 (the main \
+                spindle) and S2000 in line 2 (the milling spindle). They share the word S, so this \
+                command scales them together. To scale one spindle only, select its lines and run \
+                the command again.";
+    assert_eq!(found, [(2, said.to_string())]);
+    // The spindle starts in a block of its own.
+    for program in [
+        &["S500", "M3", "S1000 M203", "M30"][..],
+        &["S500 M3", "G0 X100.", "S1000", "M203", "M30"],
+    ] {
+        for entry in ["mazak-t/defaults", "fanuc-lathe/defaults", "mazak/defaults"] {
+            let found = several(entry, program);
+            assert_eq!(found.len(), 1, "{entry} {program:?}: {found:?}");
+        }
+    }
+    let found = several("fanuc-lathe/defaults", &["S400 M3", "S2000 M13", "M30"]);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0]
+            .1
+            .contains("M13 may start another spindle, gEdit does not know this code"),
+        "{found:?}"
+    );
+    for (entry, program) in [
+        ("fanuc-lathe/defaults", ["S400 M3", "S2000 M3", "M30"]),
+        ("fanuc-gcode/defaults", ["S400 M3", "S2000 M13", "M30"]),
+    ] {
+        assert_eq!(several(entry, &program), [], "{entry}");
+    }
 }

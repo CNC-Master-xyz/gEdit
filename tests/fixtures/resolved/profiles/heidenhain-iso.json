@@ -23,6 +23,7 @@
       "W"
     ],
     "feed": "F",
+    "feedInchStep": "0.1",
     "feedUnitWords": {
       "FU": "per-rev",
       "FZ": "per-tooth"
