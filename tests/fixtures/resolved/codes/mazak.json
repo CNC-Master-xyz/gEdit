@@ -1249,6 +1249,7 @@
       "review": "pending"
     },
     {
+      "alone": true,
       "code": "G54.4",
       "description": "Corrects for a part that is clamped slightly out of place or turned: P1 to P7 selects the stored error, P0 ends it. The errors are entered on their page of the control or written by the program into the variables #5801 to #5878. Write it in a block of its own; nothing moves in it, so follow it with an absolute position. It is an option of the control.",
       "group": "setupError",

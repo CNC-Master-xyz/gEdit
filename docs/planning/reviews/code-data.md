@@ -206,7 +206,7 @@ File `fanuc.json`.
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
 | [ ] | `G4.1` | Stop reading ahead | B-64694EN p.615-616 | The `P` values and the `I` word, which needs parameter 11279 bit 5. |
-| [ ] | `G8` | Look-ahead contour control, older form | B-64694EN p.597-598 | That it holds one block ahead and is switched off with the same code; it must stand in a block of its own. |
+| [ ] | `G8` | Look-ahead contour control, older form | B-64694EN p.597-598 | That it holds one block ahead and is switched off with the same code; it must stand in a block of its own. **Changed 2026-12-28 (5h-04):** Check Program reports any other word beside it than its own `P` and `R`. |
 | [ ] | `G11` | End of data entry | B-64694EN p.572-576 | Which `G10` forms open data entry on your control. |
 | [ ] | `G22` | Protected area on | B-64694EN p.909-911 | The corner words as machine coordinates, and that the block stands alone. |
 | [ ] | `G23` | Protected area off | B-64694EN p.910-911 | That it switches the protected area off. |
@@ -216,7 +216,7 @@ File `fanuc.json`.
 | [ ] | `G30.2` | Return to the 2nd, 3rd or 4th reference point, no in-position check | B-64694EN p.141-143, p.63 | As `G28.2`, for the second, third and fourth reference point. |
 | [ ] | `G31` | Move until a signal comes | B-64694EN p.113-118 | That gEdit reads it as one feed move to the programmed position; `P90` allows one axis only. |
 | [ ] | `G53.2` | Machine coordinates at feed | B-64694EN p.149-151; B-64484EN p.201-202, p.835-836 | That it takes `G0`/`G1` in machine coordinates for one block, and not under tool centre point control. |
-| [ ] | `G54.4` | Workpiece set-up error compensation | B-64484EN p.374, p.380-383 | The `P` values, that it makes no move, and that it stands in a block of its own. |
+| [ ] | `G54.4` | Workpiece set-up error compensation | B-64484EN p.374, p.380-383 | The `P` values, that it makes no move, and that it stands in a block of its own. **Changed 2026-12-28 (5h-04):** Check Program reports any other word beside it than its own `P` (B-64484EN p.380, B-64694EN p.1626: alarm PS0437; Mazak H740PB6043G p.512: alarm 1815). |
 | [ ] | `M96` | Interrupt macro on | B-64694EN p.513-516 | Whether your builder uses other M numbers (parameters 6033, 6034). |
 | [ ] | `M97` | Interrupt macro off | B-64694EN p.513-516 | As `M96`. |
 

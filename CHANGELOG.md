@@ -152,6 +152,8 @@ These were in the help and Edit Cycle:
 
 - **Okuma machining centre, the macros of the machine builder** (`G301` to `G399`) have code help. The editor did not know them, so Address Arithmetic changed the positions behind a `G301`, although the called program reads them after every move until `G300`. It now leaves them and says why.
 
+- **Check Program, Fanuc `G8` and `G54.4`** (also on Haas, and `G54.4` on Mazak): the control wants them in a block of their own. The help said so, but Check Program was silent about a move or an `M8` beside them. It now reports it.
+
 Wrong reports of the built-in commands, fixed:
 
 - **A tool number given as a variable** (`T#5`, `T=R5`, `T=V5`, `TOOL CALL Q5`) is now a tool change to a tool gEdit cannot name, with its own row in the tool list, Extents, Statistics and Time and the program map. Before, the positions, times and speeds after it were booked to the tool before.

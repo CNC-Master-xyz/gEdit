@@ -951,6 +951,31 @@ fn a_code_that_stands_alone_keeps_its_own_words() {
     assert!(alone(&mazak, &format!("{} M8", plane)));
 }
 
+/// `G8` and `G54.4` stand in a block of their own (B-64694EN p.598 and p.1626, B-64484EN p.380;
+/// Mazak H740PB6043G p.512). Check Program said nothing about a move beside them, because the
+/// data did not carry the mark. Their own `P` and `R` are no strangers.
+#[test]
+fn look_ahead_and_set_up_error_stand_in_a_block_of_their_own() {
+    let alone = |dialect: &Dialect, block: &str| {
+        let program = ["G90 G21 G17", "G0 X10. Y10. Z5.", block, "M2"];
+        dialect
+            .checked(&program)
+            .contains(&"3 aloneInBlock".to_string())
+    };
+    for dialect in [FANUC, HAAS, "fanuc-lathe"] {
+        let dialect = Dialect::new(dialect);
+        for block in ["G8 P1", "N30 G08 P1 R5 (FINISH)", "G8 P0", "G54.4 P1", "G54.4 P0"] {
+            assert!(!alone(&dialect, block), "{}: {}", dialect.id, block);
+        }
+        for block in ["G8 P1 G1 X20. F100.", "G8 P1 X20.", "G54.4 P1 G0 X20.", "G54.4 P1 M8"] {
+            assert!(alone(&dialect, block), "{}: {}", dialect.id, block);
+        }
+    }
+    let mazak = Dialect::new(MAZAK);
+    assert!(!alone(&mazak, "G54.4 P1"));
+    assert!(alone(&mazak, "G54.4 P1 G0 X20."));
+}
+
 // ---------------------------------------------------------------------------
 // A spline is no straight move
 // ---------------------------------------------------------------------------

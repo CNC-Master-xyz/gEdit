@@ -691,13 +691,16 @@ describe('control help review: the codes the mill and the lathes share', () => {
     for (const dialect of FANUC_DIALECTS) expect(entry(dialect, 'G53.2')?.conflicts, dialect).toEqual(['tcp']);
   });
 
-  it('wants G11 in a block of its own, and does not flag the own words of G8 and G54.4 (R12, R13)', () => {
-    expect(entry(MILL, 'G11')?.alone).toBe(true);
-    // `alone` reads every other word of the block as a stranger, the code's own P and R too, so
-    // `G8 P1` and `G54.4 P1` would be reported. Their descriptions say it instead.
-    for (const code of ['G8', 'G54.4']) {
-      expect(entry(MILL, code)?.alone, code).toBeUndefined();
-      expect(entry(MILL, code)?.description, code).toMatch(/in a block of its own/);
+  it('wants G11, G8 and G54.4 in a block of their own (R12, R13, 5h-04)', () => {
+    // B-64694EN p.598 (G8) and p.1626 (G54.4, alarm PS0437), B-64484EN p.380. Check Program leaves
+    // the words a code names itself out, so the P and the R of `G8 P1 R5` are no strangers.
+    for (const dialect of FANUC_DIALECTS) {
+      for (const code of ['G11', 'G8', 'G54.4']) {
+        expect(entry(dialect, code)?.alone, `${dialect} ${code}`).toBe(true);
+        expect(entry(dialect, code)?.description, code).toMatch(/in a block of its own/);
+      }
+      expect(entry(dialect, 'G8')?.params?.map((p) => p.address), dialect).toEqual(['P', 'R']);
+      expect(entry(dialect, 'G54.4')?.params?.map((p) => p.address), dialect).toEqual(['P']);
     }
   });
 });
