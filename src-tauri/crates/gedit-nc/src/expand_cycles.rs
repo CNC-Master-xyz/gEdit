@@ -185,6 +185,13 @@ const DETAILED: [&str; 14] = [
     "selection-inside",
 ];
 
+/// The profiles whose manual says what a block skip `/` does to a block that writes only a
+/// position ([`Writer::hole_can_be_skipped`]): everything from the mark on is ignored, by the
+/// state of the switch when the control reads the block. Fanuc 16/18-MB B-63534EN-02, p. 201 and
+/// 202; Brother S500X1/S700X1 programming, p. 19; Sinumerik 840D sl NC programming, 2019, p. 52
+/// and 53, and for `MCALL` job planning, 2013, p. 190 and 191. No page of Haas says it.
+const SKIP_PROFILES: [&str; 3] = ["fanuc-gcode", "brother", "sinumerik-mill"];
+
 /// The place of a reason in the order of [`cycles::REASONS`], then the run's own.
 fn reason_place(reason: &str) -> Option<usize> {
     if let Some(place) = cycles::reason_place(reason) {
@@ -376,6 +383,9 @@ struct Writer<'a> {
     /// The lines the kept cycle was read from: the earliest line with one of its values or its
     /// code, and the line of the feed in force.
     kept_from: (i64, Option<i64>),
+    /// The line that started the cycle in force, while the tool stands where a hole of it was
+    /// written out and nothing but a stop or a coolant code came since.
+    over_hole: Option<i64>,
     numbering_step: Json,
     renumbers: bool,
     before_motion: Option<String>,
@@ -468,6 +478,7 @@ impl<'a> Writer<'a> {
             kept_data: Vec::new(),
             cycle_kept: None,
             kept_from: (0, None),
+            over_hole: None,
             numbering_step: numbering.get("step").clone(),
             renumbers,
             before_motion: None,
@@ -544,7 +555,7 @@ impl<'a> Writer<'a> {
                 match read {
                     None => self.refuse_at(li, "no-schema", ""),
                     Some(read) => {
-                        if skips(&step) {
+                        if skips(&step) && !self.hole_can_be_skipped(&step, &read, &holes) {
                             // The moves written for the cycle would not carry the `/`.
                             self.refuse_at(li, "block-skip", "");
                             self.follow(&step);
@@ -565,6 +576,10 @@ impl<'a> Writer<'a> {
                     // A skipped definition, `MCALL`, cycle data, return mode or cancel changes
                     // the cycle the written moves were worked out from.
                     self.refuse_at(li, "block-skip", "");
+                }
+                let stands = |code: &str| ["M0", "M1", "M7", "M8", "M9"].contains(&code);
+                if !step.moves.is_empty() || !step.entries.iter().all(|(_, code, _)| stands(code)) {
+                    self.over_hole = None;
                 }
                 self.keep(li, &step);
             }
@@ -639,6 +654,7 @@ impl<'a> Writer<'a> {
     /// written moves carry theirs.
     fn leave(&mut self, step: &Step<'a>) {
         if geom::forget_after_call(step, &mut self.tracker) {
+            self.over_hole = None;
             self.forget_modes();
         }
         if self.tracker.interp.block_flags().tool_change {
@@ -678,6 +694,79 @@ impl<'a> Writer<'a> {
             retract: convert(pecks.retract.as_ref(), Some(units), &block),
             clearance: convert(pecks.clearance.as_ref(), Some(units), &block),
         }
+    }
+
+    /// A block with a skip mark `/` that writes only the position of one more hole can be written
+    /// out: with the switch on or off, and with the switch turned at any line between them, the
+    /// tool ends at the return level under the same modes.
+    ///
+    /// The lines get the mark, the last one, the move up to the return level, does not: turned on
+    /// in the hole, the switch would take the way out away, and the next hole would be reached
+    /// sideways through the part. With the hole skipped that line moves nothing, because the tool
+    /// stands there already. So all of this has to hold:
+    /// * a hole of the same cycle was written out before, and the tool stands over it, at the
+    ///   return level, with the rapid code and the cycle's feed in force;
+    /// * the block writes X or Y as positions and nothing else;
+    /// * levels are written as positions: under `G91` the last line would move up once more;
+    /// * the hole is one feed move down, a dwell at most, and a rapid up. A peck cycle goes down
+    ///   at rapid between its pecks: with the switch turned on and off again in the hole, that
+    ///   rapid went into a hole that is not drilled. `G85` and `G89` come up at the feed, and
+    ///   `G86` has to start the spindle again.
+    fn hole_can_be_skipped(&self, step: &Step<'a>, read: &CycleRead, holes: &[Hole]) -> bool {
+        let id = self.tracker.profile.get("id");
+        if !id.as_str().is_some_and(|id| SKIP_PROFILES.contains(&id)) || skip_mark(step).is_none() {
+            return false;
+        }
+        let started = self
+            .tracker
+            .interp
+            .active_cycle_at()
+            .map(|cycle| cycle.line);
+        if started.is_none() || self.over_hole != started || self.cycle_kept.is_some() {
+            return false;
+        }
+        let axis = |name: &str| ["X", "Y"].contains(&name);
+        let words = step.tokens.iter().all(|token| match token.kind {
+            Kind::Whitespace | Kind::BlockNumber | Kind::Skip | Kind::Comment => true,
+            Kind::Word => axis(&token.address.as_deref().unwrap_or("").to_uppercase()),
+            _ => false,
+        });
+        let positions = !step.reads.is_empty()
+            && step.reads.iter().all(|read| {
+                axis(&read.axis) && read.value.is_some() && read.incremental != Some(true)
+            });
+        if !words
+            || !positions
+            || step.unsure.contains("Z")
+            || read.distance.as_deref() != Some("absolute")
+        {
+            return false;
+        }
+        let rapid =
+            cycles::straight_code(&self.tracker, "rapid").map(|entry| py_str(entry.get("code")));
+        let feed = read.feed.as_deref().and_then(lex::decimal_of_text);
+        if rapid.is_none() || self.out_motion != rapid || feed.is_none() || self.out_feed != feed {
+            return false;
+        }
+        let [hole] = holes else {
+            return false;
+        };
+        let back = hole.levels.get("return");
+        if back != Some(&hole.start) || back != hole.end.get("Z") {
+            return false;
+        }
+        let mut moves = hole.moves.iter().peekable();
+        // To the hole, and down to the level the feed starts at.
+        moves.next_if(|m| m.kind == "rapid" && !m.to.contains_key("Z"));
+        moves.next_if(|m| m.kind == "rapid" && m.to.len() == 1 && m.to.contains_key("Z"));
+        let down = moves.next().is_some_and(|m| {
+            m.kind == "feed" && m.to.len() == 1 && m.to.get("Z") == hole.levels.get("depth")
+        });
+        while moves.next_if(|m| m.kind == "dwell").is_some() {}
+        let up = moves
+            .next()
+            .is_some_and(|m| m.kind == "rapid" && m.to.len() == 1 && m.to.get("Z") == back);
+        down && up && moves.next().is_none()
     }
 
     /// A line that, skipped, changes a cycle the run writes out.
@@ -1112,7 +1201,7 @@ impl<'a> Writer<'a> {
             .own
             .iter()
             .map(|at| &step.tokens[*at])
-            .filter(|t| t.kind != Kind::Comment)
+            .filter(|t| !matches!(t.kind, Kind::Comment | Kind::Skip))
             .map(|t| lex::py_strip(&t.text).to_string())
             .collect();
         if read.keep_block {
@@ -1187,6 +1276,15 @@ impl<'a> Writer<'a> {
         self.out_motion_known = self.out_motion_known || state.motion.is_some();
         self.out_motion = state.motion;
         self.out_feed = state.feed;
+        // See `hole_can_be_skipped`: every line but the last has the mark of the block.
+        let mark = skip_mark(step).unwrap_or_default();
+        let marked = |at: usize, text: String, count: usize| {
+            if at + 1 < count {
+                format!("{}{}", mark, text)
+            } else {
+                text
+            }
+        };
         // The first written block: the block number, the block's own words and the first move.
         if !read.keep_block {
             let head: Vec<String> = bn
@@ -1207,12 +1305,14 @@ impl<'a> Writer<'a> {
                 lines_of_holes[0]
                     .extend(comments.iter().map(|c| lex::py_strip(&c.text).to_string()));
             }
-            for words in &lines_of_holes {
-                written.push(join_words(words, &sep));
+            let count = lines_of_holes.len();
+            for (at, words) in lines_of_holes.iter().enumerate() {
+                written.push(marked(at, join_words(words, &sep), count));
             }
         } else {
-            for words in &lines_of_holes {
-                written.push(join_words(words, &sep));
+            let count = lines_of_holes.len();
+            for (at, words) in lines_of_holes.iter().enumerate() {
+                written.push(marked(at, join_words(words, &sep), count));
             }
         }
         let line = &mut self.lines[li];
@@ -1220,6 +1320,10 @@ impl<'a> Writer<'a> {
         line.expanded = true;
         if !lines_of_holes.is_empty() {
             self.cycle_kept = None;
+        }
+        if !holes.is_empty() {
+            let active = self.tracker.interp.active_cycle_at();
+            self.over_hole = active.map(|cycle| cycle.line);
         }
         self.cycles += 1;
         self.holes += holes.len() as i64;
@@ -1940,6 +2044,17 @@ fn form(token: &Token, address: &str, decimals: Option<usize>) -> Token {
 /// The block carries a block skip (`/`).
 fn skips(step: &Step) -> bool {
     step.tokens.iter().any(|t| t.kind == Kind::Skip)
+}
+
+/// The skip mark at the head of the block, as written (`/`, `/2`, `/1/3`, with the blanks around
+/// it); `None` without one, or where another one stands behind it.
+fn skip_mark(step: &Step) -> Option<String> {
+    let head = |token: &&Token| matches!(token.kind, Kind::Skip | Kind::Whitespace);
+    let count = step.tokens.iter().take_while(head).count();
+    let (head, rest) = step.tokens.split_at(count);
+    let marked = head.iter().any(|token| token.kind == Kind::Skip)
+        && rest.iter().all(|token| token.kind != Kind::Skip);
+    marked.then(|| head.iter().map(|token| token.text.as_str()).collect())
 }
 
 /// How the block separates its words: a blank, or nothing in a packed program.

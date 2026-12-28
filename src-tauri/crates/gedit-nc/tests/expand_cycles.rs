@@ -645,3 +645,320 @@ fn g86_under_m4_is_refused_because_the_control_starts_the_spindle_clockwise() {
     );
     assert_eq!(answer("M3").findings(), [""; 0]);
 }
+
+// ---------------------------------------------------------------------------
+// A hole on a block-skip line (5c-15)
+// ---------------------------------------------------------------------------
+
+/// Runs `program` as a control does that skips every marked line `on` answers true for (asked
+/// with the number of the marked line): every move as (rapid, from, to), and how it ends.
+fn walk_skipping(program: &[&str], on: impl Fn(usize) -> bool) -> (Vec<Move>, Stand) {
+    let mut stand = Stand::default();
+    let mut moves = Vec::new();
+    let mut marked = 0;
+    for line in program {
+        let text = line.trim_start_matches('/');
+        if text != *line {
+            marked += 1;
+            if on(marked - 1) {
+                continue;
+            }
+        }
+        let before = stand.at;
+        if text.split(' ').any(|word| word == "G4") {
+            continue;
+        }
+        for word in text.split(' ') {
+            let number = || word[1..].parse::<f64>().expect("a number");
+            match &word[..1] {
+                "G" if number() < 2.0 => stand.rapid = number() == 0.0,
+                "X" => stand.at[0] = number(),
+                "Y" => stand.at[1] = number(),
+                "Z" => stand.at[2] = number(),
+                "F" => stand.feed = number(),
+                _ => {}
+            }
+        }
+        if stand.at != before {
+            moves.push((stand.rapid, before, stand.at));
+        }
+    }
+    (moves, stand)
+}
+
+type Move = (bool, [f64; 3], [f64; 3]);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Stand {
+    at: [f64; 3],
+    rapid: bool,
+    feed: f64,
+}
+
+/// Every state of the skip switch at every marked line of `program`: no rapid goes below
+/// `r_plane` but on the way out, nothing moves sideways below `back`, every hole starts and the
+/// program ends at the level `back` with the rapid code and the same feed.
+#[track_caller]
+fn safe_in_every_switch_state(program: &[&str], r_plane: f64, back: f64) {
+    let marked = program.iter().filter(|line| line.starts_with('/')).count();
+    assert!((2..12).contains(&marked), "{} marked lines", marked);
+    let (_, off) = walk_skipping(program, |_| false);
+    for states in 0..1usize << marked {
+        let (moves, end) = walk_skipping(program, |line| states >> line & 1 == 1);
+        for (rapid, from, to) in moves {
+            let sideways = from[..2] != to[..2];
+            assert!(!sideways || from[2].min(to[2]) >= back, "{:b}", states);
+            assert!(
+                !rapid || to[2] >= r_plane,
+                "{:b}: {:?} to {:?}",
+                states,
+                from,
+                to
+            );
+        }
+        assert_eq!((end.at[2], end.rapid), (back, true), "{:b}", states);
+        assert_eq!(end.feed, off.feed, "{:b}", states);
+    }
+}
+
+#[test]
+fn a_hole_on_a_skipped_line_keeps_the_mark_but_for_the_way_out() {
+    let answer = expand(
+        FANUC,
+        &[
+            HEAD,
+            "G0 X0. Y0. Z20. S1000 M3",
+            "G98 G81 X10. Y10. Z-5. R2. F150.",
+            "/N50 X20. (HOLE 2)",
+            "/2 X30. Y20.",
+            "X40.  Y20.",
+            "G80",
+        ],
+        None,
+    );
+    let wanted = [
+        HEAD,
+        "G0 X0. Y0. Z20. S1000 M3",
+        "G98 X10. Y10.",
+        "Z2.",
+        "G1 Z-5. F150.",
+        "G0 Z20.",
+        "/N50 X20. (HOLE 2)",
+        "/Z2.",
+        "/G1 Z-5.",
+        "G0 Z20.",
+        "/2 X30. Y20.",
+        "/2 Z2.",
+        "/2 G1 Z-5.",
+        "G0 Z20.",
+        "X40. Y20.",
+        "Z2.",
+        "G1 Z-5.",
+        "G0 Z20.",
+        "G80",
+    ];
+    answer.wrote(&wanted);
+}
+
+#[test]
+fn the_hole_below_a_skipped_one_writes_its_whole_position() {
+    // With the switch on the tool still stands at X10, so the X20 must not be left out.
+    let answer = expand(
+        FANUC,
+        &[
+            HEAD,
+            "G0 X0. Y0. Z20. S1000 M3",
+            "G99 G81 X10. Y10. Z-5. R2. F150.",
+            "/X20.",
+            "M8",
+            "X20. Y30.",
+            "G80",
+        ],
+        None,
+    );
+    let wanted = [
+        HEAD,
+        "G0 X0. Y0. Z20. S1000 M3",
+        "G99 X10. Y10.",
+        "Z2.",
+        "G1 Z-5. F150.",
+        "G0 Z2.",
+        "/X20.",
+        "/G1 Z-5.",
+        "G0 Z2.",
+        "M8",
+        "X20. Y30.",
+        "G1 Z-5.",
+        "G0 Z2.",
+        "G80",
+    ];
+    answer.wrote(&wanted);
+}
+
+#[test]
+fn a_skipped_hole_is_safe_in_every_state_of_the_switch() {
+    // G98: down from the initial level; G99: the holes after the first start at the R point.
+    for (mode, back, dwell) in [("G98", 20.0, ""), ("G99", 2.0, ""), ("G99", 2.0, " P500")] {
+        let code = if dwell.is_empty() { "G81" } else { "G82" };
+        let first = format!("{} {} X10. Y10. Z-5. R2.{} F150.", mode, code, dwell);
+        let answer = expand(
+            FANUC,
+            &[
+                HEAD,
+                "G0 X0. Y0. Z20. S1000 M3",
+                &first,
+                "/X20. Y10.",
+                "/X30. Y10.",
+                "G80",
+            ],
+            None,
+        );
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        let written: Vec<&str> = answer.text().split('\n').collect();
+        safe_in_every_switch_state(&written, 2.0, back);
+        let unmarked = written[3..].iter().filter(|line| !line.starts_with('/'));
+        assert!(unmarked.count() >= 3);
+    }
+}
+
+#[test]
+fn a_skipped_position_under_mcall_is_written_out_the_same_way() {
+    let program = [
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X0 Y0 Z20",
+        "MCALL CYCLE81(20,0,2,-5)",
+        "X10 Y10",
+        "/3 X20 Y10",
+        "MCALL",
+        "M30",
+    ];
+    let answer = expand(SINUMERIK, &program, None);
+    answer.wrote(&[
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X0 Y0 Z20",
+        "X10 Y10",
+        "Z2",
+        "G1 Z-5",
+        "G0 Z20",
+        "/3 X20 Y10",
+        "/3 Z2",
+        "/3 G1 Z-5",
+        "G0 Z20",
+        "MCALL",
+        "M30",
+    ]);
+}
+
+#[test]
+fn brother_skips_a_hole_as_fanuc_does() {
+    let program = [
+        "G17 G90 G94 G99 G40 G80",
+        "S1000 M3",
+        "G0 X0. Y0. Z10.",
+        "G81 X5. Y5. Z-10. R2. F100.",
+        "/X15.",
+        "G80",
+    ];
+    expand(BROTHER, &program, None).wrote(&[
+        "G17 G90 G94 G99 G40 G80",
+        "S1000 M3",
+        "G0 X0. Y0. Z10.",
+        "X5. Y5.",
+        "Z2.",
+        "G1 Z-10. F100.",
+        "G0 Z2.",
+        "/X15.",
+        "/G1 Z-10.",
+        "G0 Z2.",
+        "G80",
+    ]);
+}
+
+#[test]
+fn a_skipped_line_that_could_leave_the_tool_elsewhere_is_refused() {
+    let first = "G98 G81 X10. Y10. Z-5. R2. F150.";
+    let refused = |dialect: &str, lines: &[&str], wanted: &str| {
+        let mut program = vec![HEAD, "G0 X0. Y0. Z20. S1000 M3"];
+        if dialect != FANUC {
+            program[0] = "G17 G90 G94 G98 G40 G80";
+        }
+        program.extend(lines);
+        program.push("G80");
+        expand(dialect, &program, None).refused(&[wanted]);
+    };
+    for (lines, wanted) in [
+        // The line starts the cycle.
+        (vec!["/G98 G81 X10. Y10. Z-5. R2. F150."], "3 block-skip"),
+        // It sets more than a position: data, a mode, a repeat count, a machine function.
+        (vec![first, "/X20. Z-8."], "4 block-skip"),
+        (vec![first, "/X20. R3."], "4 block-skip"),
+        (vec![first, "/X20. F200."], "4 block-skip"),
+        (vec![first, "/X20. M8"], "4 block-skip"),
+        (vec![first, "/X20. S500"], "4 block-skip"),
+        (vec![first, "/X20. K2"], "4 block-skip"),
+        (vec![first, "/G99 X20."], "4 block-skip"),
+        (vec![first, "/G81 X20."], "4 block-skip"),
+        // It ends the cycle.
+        (vec![first, "/G80"], "4 block-skip"),
+        // The mark is not at the head.
+        (vec![first, "N50 /X20."], "4 block-skip"),
+        // The first hole after the stored data, and the first that returns to another level.
+        (
+            vec!["G98 G81 Z-5. R2. F150. K0", "/X20. Y10."],
+            "4 block-skip",
+        ),
+        (vec![first, "G99", "/X20."], "5 block-skip"),
+        (
+            vec!["G99 G81 X10. Y10. Z-5. R2. F150.", "G98", "/X20."],
+            "5 block-skip",
+        ),
+        // Under `G91` the way out is a distance and would be made once more.
+        (vec![first, "G91", "/X20."], "5 block-skip"),
+        (vec![first, "/G91 X20."], "4 block-skip"),
+        // A rapid down between two pecks, a feed out, a spindle that has to start again.
+        (
+            vec!["G98 G83 X10. Y10. Z-15. R2. Q5. F150.", "/X20."],
+            "4 block-skip",
+        ),
+        (
+            vec!["G98 G73 X10. Y10. Z-15. R2. Q5. F150.", "/X20."],
+            "4 block-skip",
+        ),
+        (
+            vec!["G98 G85 X10. Y10. Z-5. R2. F150.", "/X20."],
+            "4 block-skip",
+        ),
+        (
+            vec!["G99 G85 X10. Y10. Z-5. R2. F150.", "/X20.", "X30."],
+            "4 block-skip",
+        ),
+        (
+            vec!["G98 G86 X10. Y10. Z-5. R2. F150.", "/X20."],
+            "4 block-skip",
+        ),
+        // The next hole takes its X from the skipped line.
+        (vec![first, "/X20.", "Y30."], "5 start-unknown"),
+    ] {
+        refused(FANUC, &lines, wanted);
+    }
+    // No page of Haas says what a skipped line leaves.
+    refused(HAAS, &[first, "/X20."], "4 block-skip");
+}
+
+#[test]
+fn a_skipped_position_under_mcall_that_moves_at_the_feed_is_refused() {
+    // The position runs at `G1`, which would have to be written back on the skipped line.
+    let program = [
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X0 Y0 Z20",
+        "MCALL CYCLE81(20,0,2,-5)",
+        "G1 X10 Y10",
+        "/X20 Y10",
+        "MCALL",
+        "M30",
+    ];
+    expand(SINUMERIK, &program, None).refused(&["6 block-skip"]);
+}

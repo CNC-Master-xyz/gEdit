@@ -1009,10 +1009,11 @@ Left empty, the values are read in the units of the program.
 - **Blocks under `MCALL` that run the cycle without a position.** A block that writes only a
   feed or a spindle speed while `G0` or `G1` is in force, or only `G0`/`G1`, runs the cycle
   again on the control; written out, the hole would be missing.
-- **A block skip (`/`)** on a cycle block, on a line that holds cycle data (a definition, a
-  Fanuc drilling-data line), on a cancel or return mode while a cycle is in force, or on a block
-  that gets the motion code or the feed back from the cycle. Written out, the plain moves would
-  not be skipped the same way.
+- **A block skip (`/`)** on the block that starts the cycle, on a line that holds cycle data (a
+  definition, a Fanuc drilling-data line), on a cancel or return mode while a cycle is in force,
+  or on a block that gets the motion code or the feed back from the cycle. Written out, the plain
+  moves would not be skipped the same way. One case is written out, see
+  *A hole that can be skipped* below.
 - **`K0` with a position** (Fanuc): the manual does not say whether the control still goes to
   the position. `K0` without a position is not refused: the control stores the values and
   drills nothing, so the block stays as written, block number and all, and an information row
@@ -1060,6 +1061,29 @@ manuals do not agree, and for inch they give no value: such a `CYCLE83` is refus
 write the distance into `_DIS1`. The newer arguments of `CYCLE82` (`_VARI`, `S_ZA`, `S_FA`, `S_ZD`, `S_FD`) are
 accepted only when they are 0 or left out; any other value is refused until gEdit knows
 what they do.
+
+**A hole that can be skipped.** On Fanuc and Brother, and under `MCALL` on Sinumerik mill, a line
+with a block skip that writes only the `X` and `Y` of one more hole is written out. Its lines
+get the same `/` (or `/2`), except the last one, the move up to the return level:
+
+```
+X20.            X20.
+                G1 Z-5.
+                G0 Z20.
+/X40.           /X40.
+                /Z2.
+                /G1 Z-5.
+                G0 Z20.
+```
+
+The last line stays without the mark so that the tool always comes out of the hole, also when
+somebody turns the switch on while the hole is drilled. With the hole skipped it moves nothing,
+because the tool stands at that level already. gEdit does this only where that holds: a hole of
+the same cycle was written out before, with no other move since; the return level is the same;
+`G90` is in force; and the hole is one feed move down and a rapid up (`G81`, `G82`, `CYCLE81`,
+`CYCLE82`, or a peck cycle that needs one peck only). A peck cycle with more pecks, `G85`, `G86`,
+`G89`, their `CYCLE` forms, `G91`, and Haas (its manual does not say what a skipped line leaves)
+stay refused. A line below that takes its `X` or `Y` from the skipped line is refused too.
 
 **The way out of `CYCLE86`.** The control brings the tool back to the centre of the hole
 as part of its move up to the return plane. gEdit writes the move to the centre at the
