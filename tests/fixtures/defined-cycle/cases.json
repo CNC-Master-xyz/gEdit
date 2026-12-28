@@ -1,0 +1,387 @@
+{
+  "about": "The cycle a call runs, also behind the definition of a cycle the code data does not describe, for both twins of the interpreter: src/lib/core/nc/modal.ts and src-tauri/crates/gedit-nc/src/modal.rs (applyUndescribed, apply_undescribed). A row is [the defined cycle after the line, the cycle that runs in its block, line]; an empty text is none. A cycle without data has the name it is written with. Written by hand.",
+  "cases": [
+    {
+      "name": "CYCL DEF 272 OCM ROUGHING replaces it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M99"],
+        ["CYCL DEF 272", "", "CYCL DEF 272 OCM ROUGHING"],
+        ["CYCL DEF 272", "CYCL DEF 272", "L X+50 R0 FMAX M99"],
+        ["CYCL DEF 272", "CYCL DEF 272", "CYCL CALL"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 880 HOBBING replaces it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M99"],
+        ["CYCL DEF 880", "", "CYCL DEF 880 HOBBING"],
+        ["CYCL DEF 880", "CYCL DEF 880", "L X+50 R0 FMAX M99"],
+        ["CYCL DEF 880", "CYCL DEF 880", "CYCL CALL"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 1.0 PECKING replaces it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M99"],
+        ["CYCL DEF 1", "", "CYCL DEF 1.0 PECKING"],
+        ["CYCL DEF 1", "CYCL DEF 1", "L X+50 R0 FMAX M99"],
+        ["CYCL DEF 1", "CYCL DEF 1", "CYCL CALL"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 380 OWN replaces it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M99"],
+        ["CYCL DEF 380", "", "CYCL DEF 380 OWN"],
+        ["CYCL DEF 380", "CYCL DEF 380", "L X+50 R0 FMAX M99"],
+        ["CYCL DEF 380", "CYCL DEF 380", "CYCL CALL"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 1010 DRESSING replaces it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M99"],
+        ["CYCL DEF 1010", "", "CYCL DEF 1010 DRESSING"],
+        ["CYCL DEF 1010", "CYCL DEF 1010", "L X+50 R0 FMAX M99"],
+        ["CYCL DEF 1010", "CYCL DEF 1010", "CYCL CALL"]
+      ]
+    },
+    {
+      "name": "CYCL DEF Q5 replaces it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M99"],
+        ["CYCL DEF", "", "CYCL DEF Q5"],
+        ["CYCL DEF", "CYCL DEF", "L X+50 R0 FMAX M99"],
+        ["CYCL DEF", "CYCL DEF", "CYCL CALL"]
+      ]
+    },
+    {
+      "name": "the lines of one definition",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 272", "", "CYCL DEF 272 OCM ~"],
+        ["CYCL DEF 272", "", "  Q201=-7"],
+        ["CYCL DEF 272", "CYCL DEF 272", "CYCL CALL"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 270 CONTOUR leaves it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "CYCL DEF 270 CONTOUR"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+50 R0 FMAX M99"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 271 OCM DATA leaves it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "CYCL DEF 271 OCM DATA"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+50 R0 FMAX M99"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 285 GEAR leaves it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "CYCL DEF 285 GEAR"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+50 R0 FMAX M99"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 400 PROBE leaves it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "CYCL DEF 400 PROBE"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+50 R0 FMAX M99"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 499 PROBE leaves it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "CYCL DEF 499 PROBE"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+50 R0 FMAX M99"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 1410 EDGE leaves it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "CYCL DEF 1410 EDGE"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+50 R0 FMAX M99"]
+      ]
+    },
+    {
+      "name": "the numbers that work where they are defined leave it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "CYCL DEF 239"],
+        ["CYCL DEF 200", "", "CYCL DEF 600"],
+        ["CYCL DEF 200", "", "CYCL DEF 601"],
+        ["CYCL DEF 200", "", "CYCL DEF 800"],
+        ["CYCL DEF 200", "", "CYCL DEF 801"],
+        ["CYCL DEF 200", "", "CYCL DEF 1000"],
+        ["CYCL DEF 200", "", "CYCL DEF 1001"],
+        ["CYCL DEF 200", "", "CYCL DEF 1002"],
+        ["CYCL DEF 200", "", "CYCL DEF 1030"],
+        ["CYCL DEF 200", "", "CYCL DEF 1032"],
+        ["CYCL DEF 200", "", "CYCL DEF 1033"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+50 R0 FMAX M99"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 13.0 ORIENTATION leaves it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "CYCL DEF 13.0 ORIENTATION"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+50 R0 FMAX M99"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 7.0 DATUM leaves it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "CYCL DEF 7.0 DATUM"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+50 R0 FMAX M99"]
+      ]
+    },
+    {
+      "name": "CYCL DEF 9.0 DWELL leaves it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "CYCL DEF 9.0 DWELL"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+50 R0 FMAX M99"]
+      ]
+    },
+    {
+      "name": "a program is the cycle",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 12", "", "CYCL DEF 12.0 PGM CALL"],
+        ["CYCL DEF 12", "CYCL DEF 12", "CYCL CALL"],
+        ["SEL CYCLE", "", "SEL CYCLE \"TNC:\\X.H\""],
+        ["SEL CYCLE", "SEL CYCLE", "CYCL CALL"]
+      ]
+    },
+    {
+      "name": "SEL CYCLE in a comment is none",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "L X+5 ; SEL CYCLE"],
+        ["CYCL DEF 200", "CYCL DEF 200", "CYCL CALL"]
+      ]
+    },
+    {
+      "name": "a G code in Klartext is none",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "G7 L X+5"],
+        ["CYCL DEF 200", "CYCL DEF 200", "CYCL CALL"]
+      ]
+    },
+    {
+      "name": "the next known one is run again",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 272", "", "CYCL DEF 272 OCM"],
+        ["CYCL DEF 201", "", "CYCL DEF 201 REAMING"],
+        ["CYCL DEF 201", "CYCL DEF 201", "CYCL CALL"]
+      ]
+    },
+    {
+      "name": "the modal call ends with the old cycle",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M89"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+20 R0 FMAX"],
+        ["CYCL DEF 272", "", "CYCL DEF 272 OCM"],
+        ["CYCL DEF 272", "", "L X+30 R0 FMAX"]
+      ]
+    },
+    {
+      "name": "the modal call stays behind a cycle nobody knows",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M89"],
+        ["CYCL DEF 380", "", "CYCL DEF 380 OWN"],
+        ["CYCL DEF 380", "CYCL DEF 380", "L X+30 R0 FMAX"],
+        ["CYCL DEF 272", "", "CYCL DEF 272 OCM"],
+        ["CYCL DEF 272", "", "L X+40 R0 FMAX"]
+      ]
+    },
+    {
+      "name": "the modal call stays behind 892",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M89"],
+        ["CYCL DEF 892", "", "CYCL DEF 892 CHECK UNBALANCE"],
+        ["CYCL DEF 892", "CYCL DEF 892", "L X+30 R0 FMAX"]
+      ]
+    },
+    {
+      "name": "the modal call stays behind SEL CYCLE",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M89"],
+        ["SEL CYCLE", "", "SEL CYCLE \"TNC:\\X.H\""],
+        ["SEL CYCLE", "SEL CYCLE", "L X+30 R0 FMAX"]
+      ]
+    },
+    {
+      "name": "the modal call stays behind a probing cycle",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M89"],
+        ["CYCL DEF 200", "", "CYCL DEF 400 PROBE"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+30 R0 FMAX"]
+      ]
+    },
+    {
+      "name": "the modal call of an unknown cycle",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 272", "", "CYCL DEF 272 OCM"],
+        ["CYCL DEF 272", "CYCL DEF 272", "L X+10 R0 FMAX M89"],
+        ["CYCL DEF 272", "CYCL DEF 272", "L X+20 R0 FMAX"]
+      ]
+    },
+    {
+      "name": "G880 replaces it",
+      "profile": "heidenhain-iso",
+      "lines": [
+        ["G200", "", "G200 Q200=2 Q201=-20"],
+        ["G200", "G200", "G00 X+10 M99"],
+        ["G880", "", "G880 Q1=2"],
+        ["G880", "G880", "G00 X+50 M99"],
+        ["G880", "G880", "G79"]
+      ]
+    },
+    {
+      "name": "G239 leaves it",
+      "profile": "heidenhain-iso",
+      "lines": [
+        ["G200", "", "G200 Q200=2 Q201=-20"],
+        ["G200", "", "G239 Q570=0"],
+        ["G200", "G200", "G00 X+50 M99"]
+      ]
+    },
+    {
+      "name": "G300 replaces it",
+      "profile": "heidenhain-iso",
+      "lines": [
+        ["G200", "", "G200 Q200=2 Q201=-20"],
+        ["G200", "G200", "G00 X+10 M99"],
+        ["G300", "", "G300 Q1=2"],
+        ["G300", "G300", "G00 X+50 M99"],
+        ["G300", "G300", "G79"]
+      ]
+    },
+    {
+      "name": "SEL CYCLE \"X.H\" replaces it",
+      "profile": "heidenhain-iso",
+      "lines": [
+        ["G200", "", "G200 Q200=2 Q201=-20"],
+        ["G200", "G200", "G00 X+10 M99"],
+        ["SEL CYCLE", "", "SEL CYCLE \"X.H\""],
+        ["SEL CYCLE", "SEL CYCLE", "G00 X+50 M99"],
+        ["SEL CYCLE", "SEL CYCLE", "G79"]
+      ]
+    },
+    {
+      "name": "G270 leaves it",
+      "profile": "heidenhain-iso",
+      "lines": [
+        ["G200", "", "G200 Q200=2 Q201=-20"],
+        ["G200", "", "G270 Q1=2"],
+        ["G200", "G200", "G00 X+50 M99"]
+      ]
+    },
+    {
+      "name": "G400 leaves it",
+      "profile": "heidenhain-iso",
+      "lines": [
+        ["G200", "", "G200 Q200=2 Q201=-20"],
+        ["G200", "", "G400 Q1=2"],
+        ["G200", "G200", "G00 X+50 M99"]
+      ]
+    },
+    {
+      "name": "G432 leaves it",
+      "profile": "heidenhain-iso",
+      "lines": [
+        ["G200", "", "G200 Q200=2 Q201=-20"],
+        ["G200", "", "G432 Q1=2"],
+        ["G200", "G200", "G00 X+50 M99"]
+      ]
+    },
+    {
+      "name": "G1400 leaves it",
+      "profile": "heidenhain-iso",
+      "lines": [
+        ["G200", "", "G200 Q200=2 Q201=-20"],
+        ["G200", "", "G1400 Q1=2"],
+        ["G200", "G200", "G00 X+50 M99"]
+      ]
+    },
+    {
+      "name": "G36 leaves it",
+      "profile": "heidenhain-iso",
+      "lines": [
+        ["G200", "", "G200 Q200=2 Q201=-20"],
+        ["G200", "", "G36 P01 +90"],
+        ["G200", "G200", "G00 X+50 M99"]
+      ]
+    },
+    {
+      "name": "a program is the cycle",
+      "profile": "heidenhain-iso",
+      "lines": [
+        ["G200", "", "G200 Q200=2 Q201=-20"],
+        ["G39", "", "G39 P01 \"X.H\""],
+        ["G39", "G39", "G79"]
+      ]
+    },
+    {
+      "name": "a block that defines and calls",
+      "profile": "heidenhain-iso",
+      "lines": [
+        ["G200", "", "G200 Q200=2 Q201=-20"],
+        ["G300", "G300", "G300 Q1=2 M99"]
+      ]
+    }
+  ]
+}

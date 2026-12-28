@@ -107,6 +107,10 @@ dialects it is for is only offered on those.
 the values you used last time — running the same thing again is what the key is for. To
 change a parameter, start it from **F9** or from its button, which opens the form.
 
+If a script of yours has taken the place of the one you ran last, for example after **Copy to My
+Scripts**, **Cmd/Ctrl+F9** runs yours, with the same values. If more than one script has taken its
+place, or the script you ran last is gone, nothing runs and gEdit says so.
+
 What then happens, in order:
 
 1. **Parameters.** If it declares any, a form opens, pre-filled with the values you used last
@@ -989,7 +993,12 @@ Left empty, the values are read in the units of the program.
 - **Tapping and thread cycles**, an oriented bore `G76`, a back bore `G87`, a manual-return
   `G88`, and any cycle gEdit has no description of. Klartext `203` (its full retract runs at
   its own feed) and `CYCLE83` with `VARI=0` are two of these on purpose: their moves are
-  not plain ones.
+  not plain ones. On a Heidenhain a call runs the cycle defined last, so an `M99` behind
+  `CYCL DEF 272` is refused also when a cycle `200` is defined further up. The cycles 239,
+  270, 271, 285, 800 and 801, the grinding cycles 1000 to 1002, 1030, 1032 and 1033, and the touch
+  probe cycles (400 to 499, 600, 601, 1400 to 1499) work where they are defined; a call behind
+  them runs the cycle defined before. After `SEL CYCLE`, 892 and a cycle number of the machine
+  builder gEdit takes `M89` to go on, so every position there is refused.
 - **A word the cycle does not know.** A Fanuc cycle block is refused when it carries an
   address word that is not a code, an `M`, `S`, `T` or `F` word, a block number or a
   parameter of that very cycle. Writing it out would put the stray word on a rapid move.
@@ -2035,12 +2044,30 @@ where the lines above leave the tool. In `G0 X30. Y10. Z50.` / `G1 Z-5. F100.` /
 second line, the tool would plunge beside the turned contour. Rotate and mirror refuse that
 (`selection-start`). When the point comes from a rapid move of the same tool, the row names that line: start
 the selection there. Otherwise write X and Y in a move of its own in front of the plunge (`G0 X30. Y10.`), and start the selection
-at that move. Written into the plunge itself, they would make it a ramp from the unturned point. A feed move up is
+at that move. Written into the plunge itself, they would make it a ramp from the unturned point. `POS[Z]=-5` on a
+Sinumerik counts as a feed move. A feed move up is
 allowed, and so is a plunge at a point the run leaves where it is (on the mirror line, in the centre of the
 rotation). A rapid move along Z (`G43 H2 Z50.`, `L Z+100 R0 FMAX`, `G91 G28 Z0.`) is no plunge when the
 first move in X or Y is at rapid too, so you can select one tool from its change to the next. When that move
-is at feed (`G0 Z-5.` / `G1 X50. F100.`), the tool would go down at the point above the selection and cut
-from there: that is refused, unless the rapid move goes up.
+is at feed (`G0 Z-5.` / `G1 X50. F100.`, or `L X+50 Y+5 F100 M99`), the tool would go down at the point above
+the selection and cut from there: that is refused, unless the rapid move goes up or the tool is back at its
+first height before the cut.
+
+Whether a move goes up has to show on every way to the block (a jump, a loop, a `/` line). Behind a tool
+change, a retract such as `G30 P2` or `M140 MB MAX`, a new zero point and a Sinumerik or Klartext cycle the
+height is not known, and the move counts as one down. Behind a Fanuc drilling cycle the tool stands at the
+`R` point (`G99`) or at the height in front of the cycle (`G98`). A feed move down is allowed where the same
+tool has already been as low at the same point and the next move in X or Y is at rapid.
+
+A height written above counts only while tool, table and zero point stay the same. gEdit goes by it behind
+moves in X, Y and Z, feed, speed, coolant, `G90`/`G91`, `G40` to `G42`, `G80`, a drilling cycle of the Fanuc
+kind, a return in X, Y or Z (`G28 Z0.`), a dwell, a stop (`M0`, `M1`), jumps, comments and calculations with
+the variables of the program (`#1=5`, `R1=SIN(R2)`, `Q1=5`). The `D1`, `G43 H1` or `G54` that is in force
+may be written again, when the block names no second one; behind `G53`, `G28` or `G30`, `G43 H1` is a new
+one. Behind anything else, such as an axis A, B, C, U, V or W, a `T`, another `D`, `H` or zero point, `G49`,
+`G20`, `G10`, `#5223=`, `M60` or a code gEdit does not know, the height is not known until a block writes Z
+again, and where the tool had been before no longer counts.
+A `G28` or `G30` that names no axis is no way up.
 
 **Behind a new zero point** (`G54` to `G59`, `G54.1 P2`, `G154 P3`, `G52`, Okuma `G15 H2`, Sinumerik `G505`,
 Klartext `CYCL DEF 247`) the last X and Y still count from the old one. Rotate needs both words of a move,
