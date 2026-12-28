@@ -2858,11 +2858,25 @@ impl<'t, 'a> Block<'t, 'a> {
         }
         if restores && !directed {
             // Fix batch 1 (Q2): a cycle that stops the spindle and starts it again without a
-            // direction of its own is written out under the clockwise spindle code only.
+            // direction of its own is written out under the clockwise spindle code only. The
+            // control starts it clockwise again, whatever way it turned before: Okuma OSP-P200M
+            // MG33-018-R11, p. 143, Brother S500X1/S700X1 canned cycles, p. 17, and by the
+            // standard setting Fanuc (parameter 5112 of B-63530EN, p. 354).
             let code = self.spindle_code();
             let digits = digits_of(code.as_deref());
             if let Some(code) = &code {
-                if digits.is_empty() || digits_value(&digits) != Decimal::from_int(3) {
+                let number = (!digits.is_empty()).then(|| digits_value(&digits));
+                if number == Some(Decimal::from_int(4)) {
+                    self.refuse(
+                        "variant-unknown",
+                        format!(
+                            "{} starts the spindle clockwise again; the program runs it \
+                             counter-clockwise with {}",
+                            code_text(entry),
+                            code
+                        ),
+                    );
+                } else if number != Some(Decimal::from_int(3)) {
                     self.refuse("variant-unknown", format!("{} in force", code));
                 }
             }

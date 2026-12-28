@@ -1019,10 +1019,12 @@ Left empty, the values are read in the units of the program.
   says so. The first move written after it carries `G0` and the feed, which ends the cycle on
   the control as `G80` does.
   A **repeat count above 9999** is refused as well.
-- **`G86` under any spindle code but `M3`.** The manual does not say which way the spindle
-  restarts after the stop, so `G86` is written out only while the clockwise spindle code
-  (`M3`) is in force. Under `M4`, or any other running-spindle code, it is refused
-  (*variant-unknown*, "M4 in force"), and so it is when no spindle direction is known at the
+- **`G86` under any spindle code but `M3`.** After the stop the control starts the spindle
+  clockwise again, whatever way it turned before, so `G86` is written out only while the
+  clockwise spindle code (`M3`) is in force. Under `M4` it is refused (*variant-unknown*, "G86
+  starts the spindle clockwise again; the program runs it counter-clockwise with M4"): check
+  whether the program is meant that way. It is also refused under any other running-spindle
+  code, and so it is when no spindle direction is known at the
   cycle (*value missing*, "the spindle direction in force").
 - **`G43`, `G44` or `G49` in a cycle block.** A tool length offset in the block of the cycle
   is refused, because it changes the levels the cycle uses.

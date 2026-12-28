@@ -614,3 +614,34 @@ fn cycle83_in_one_peck_asks_for_no_advance() {
     ];
     assert_eq!(expand(SINUMERIK, &program, None).findings(), [""; 0]);
 }
+
+// ---------------------------------------------------------------------------
+// `G86` with the spindle counter-clockwise (5c-16)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn g86_under_m4_is_refused_because_the_control_starts_the_spindle_clockwise() {
+    let program = |spindle: &str| {
+        [
+            HEAD.to_string(),
+            format!("G0 X0. Y0. Z10. S1000 {}", spindle),
+            "G86 X5. Y5. Z-5. R2. F100.".to_string(),
+            "G80".to_string(),
+        ]
+    };
+    let answer = |spindle: &str| {
+        let program = program(spindle);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        expand(FANUC, &program, None)
+    };
+    let refused = answer("M4");
+    refused.refused(&["3 variant-unknown"]);
+    assert!(
+        refused.why().contains(
+            "(G86 starts the spindle clockwise again; the program runs it counter-clockwise with M4)"
+        ),
+        "{}",
+        refused.why()
+    );
+    assert_eq!(answer("M3").findings(), [""; 0]);
+}
