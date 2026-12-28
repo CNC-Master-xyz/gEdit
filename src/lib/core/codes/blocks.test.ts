@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { FIXTURES_DIR } from '../../../../tests/unit/helpers/fixtures';
-import { cycleBlockOf, declaresBlocks, definesWhereItRuns, paramOfBlock, paramsOfBlock } from './blocks';
+import { cycleBlockOf, declaresBlocks, isDefinition, paramOfBlock, paramsOfBlock } from './blocks';
 import { lookupCode } from './lookup';
 import { resolveCodeDbs } from './resolve';
 import type { CodeEntry } from './types';
@@ -85,15 +85,14 @@ describe('cycleBlockOf on entries written by hand', () => {
   });
 });
 
-describe('definesWhereItRuns', () => {
-  it('is a cycle that nothing calls and that writes Q parameters', () => {
+describe('isDefinition', () => {
+  it('is a cycle called later or run where it stands, written as Q parameters', () => {
     const probe: CodeEntry = { code: 'TCH PROBE 410', group: 'cycle', actsAtDefinition: true, label: 'probe', params: [{ address: 'Q321', label: 'x' }, { address: 'QS600', label: 'name' }] };
-    expect(definesWhereItRuns(probe)).toBe(true);
-    // Called later, words of its own, no words, or no cycle at all.
-    expect(definesWhereItRuns({ ...probe, actsAtDefinition: undefined, sets: { cycle: 'define' } })).toBe(false);
-    expect(definesWhereItRuns({ ...probe, params: [...(probe.params ?? []), { address: 'T', label: 'tolerance' }] })).toBe(false);
-    expect(definesWhereItRuns({ ...probe, params: undefined })).toBe(false);
-    expect(definesWhereItRuns({ ...probe, group: 'offset' })).toBe(false);
-    expect(definesWhereItRuns(null)).toBe(false);
+    expect(isDefinition(probe)).toBe(true);
+    expect(isDefinition({ ...probe, params: undefined, sets: { cycle: 'define' } })).toBe(true);
+    // Words of its own, no words, or a cycle that runs in its block and stays in force.
+    expect(isDefinition({ ...probe, params: [...(probe.params ?? []), { address: 'T', label: 'tolerance' }] })).toBe(false);
+    expect(isDefinition({ ...probe, params: undefined })).toBe(false);
+    expect(isDefinition({ ...probe, sets: { cycle: 'start' } })).toBe(false);
   });
 });

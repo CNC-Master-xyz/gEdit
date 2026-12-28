@@ -1185,9 +1185,11 @@ A cycle definition may stand in one block that ends in `*`, on lines joined by `
 first line followed by one `Q` line each. gEdit reads all three as one block for the hover,
 the inspector and the tool list. **Edit Cycle** changes values that are written; it does not
 add or remove a parameter and does not insert a new cycle in this dialect yet, because the
-manuals do not say how a file writes such a definition. It has no form for the point patterns
-(`G220`, `G221`, `G224`), `G247` and `G55`, the old probing cycle, and a comment
-line between two value lines hides the values below it.
+manuals do not say how a file writes such a definition. The point patterns (`G220`, `G221`,
+`G224`), the contour data (`G120`, `G270`, `G271`), the gear data `G285`, `G247`, `G800` and the probing
+cycles have a form too. Where a comment, heading or blank line stands between two value lines, or a
+`~` is missing, gEdit reads the cycle only up to there, so Edit Cycle refuses and names the line.
+`G55`, the old probing cycle, has words of its own and no form.
 
 There are seven **templates**, for drilling, reaming, tapping and bore milling (`G200`, `G201`, `G203`,
 `G205` to `G208`). Each writes the definition as one block on one line, as the manual of the TNC 426

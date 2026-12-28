@@ -2473,7 +2473,7 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
         "string",
       ],
       [
-        "^(\\s*)([/])(\\s*)(\\d+(?=\\s|$))(\\s*)((?!(?:POLARKIN|FUNCTION|PATHCTRL|FSELECT|DECLARE|CONTOUR|TABDATA|PATTERN|REFPNT|RESET|PLANE|TRANS|BEGIN|COORD|TABLE|FAUTO|FPOL|CYCL|APPR|AXIS|TOOL|CALL|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|FLT|FCT|SPL|TCH|SQL|BLK|DEP|END|SEL|CHF|CTP|LBL|MAX|REP|RND|FL|FC|RL|RR|DR|CC|CP|CR|CT|FN|LN|LP|MB|MM|F|C|L)(?![A-Za-z_])|[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|I[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|(?:Q[LRS]?\\d+)|(?:VCONST|VC|HSC-MODE):)[A-Za-z]{2,})",
+        "^(\\s*)([/])(\\s*)(\\d+(?=\\s|$))(\\s*)((?!(?:POLARKIN|FUNCTION|PATHCTRL|FSELECT|DECLARE|CONTOUR|TABDATA|PATTERN|REFPNT|RESET|PLANE|TRANS|BEGIN|COORD|TABLE|FAUTO|FPOL|CYCL|APPR|AXIS|TOOL|CALL|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|FLT|FCT|SPL|TCH|SQL|BLK|DEP|END|SEL|CHF|CTP|LBL|MAX|REP|RND|FL|FC|RL|RR|DR|CC|CP|CR|CT|FN|LN|LP|MB|MM|F|C|L)(?![A-Za-z_])|[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|I[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|(?:Q[LRS]?\\d+)|(?:VCONST|VC|HSC-MODE):|[A-Za-z]+\\d*\\s*\\(\\s*(?:I)?[XYZABCUVW](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+)))[A-Za-z]{2,})",
         [
           "",
           "skip",
@@ -2487,7 +2487,7 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)(\\d+(?=\\s|$))(\\s*)([/])(\\s*)((?!(?:POLARKIN|FUNCTION|PATHCTRL|FSELECT|DECLARE|CONTOUR|TABDATA|PATTERN|REFPNT|RESET|PLANE|TRANS|BEGIN|COORD|TABLE|FAUTO|FPOL|CYCL|APPR|AXIS|TOOL|CALL|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|FLT|FCT|SPL|TCH|SQL|BLK|DEP|END|SEL|CHF|CTP|LBL|MAX|REP|RND|FL|FC|RL|RR|DR|CC|CP|CR|CT|FN|LN|LP|MB|MM|F|C|L)(?![A-Za-z_])|[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|I[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|(?:Q[LRS]?\\d+)|(?:VCONST|VC|HSC-MODE):)[A-Za-z]{2,})",
+        "^(\\s*)(\\d+(?=\\s|$))(\\s*)([/])(\\s*)((?!(?:POLARKIN|FUNCTION|PATHCTRL|FSELECT|DECLARE|CONTOUR|TABDATA|PATTERN|REFPNT|RESET|PLANE|TRANS|BEGIN|COORD|TABLE|FAUTO|FPOL|CYCL|APPR|AXIS|TOOL|CALL|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|FLT|FCT|SPL|TCH|SQL|BLK|DEP|END|SEL|CHF|CTP|LBL|MAX|REP|RND|FL|FC|RL|RR|DR|CC|CP|CR|CT|FN|LN|LP|MB|MM|F|C|L)(?![A-Za-z_])|[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|I[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|(?:Q[LRS]?\\d+)|(?:VCONST|VC|HSC-MODE):|[A-Za-z]+\\d*\\s*\\(\\s*(?:I)?[XYZABCUVW](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+)))[A-Za-z]{2,})",
         [
           "",
           "blockNumber",
@@ -2501,7 +2501,7 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)([/])(\\s*)((?!(?:POLARKIN|FUNCTION|PATHCTRL|FSELECT|DECLARE|CONTOUR|TABDATA|PATTERN|REFPNT|RESET|PLANE|TRANS|BEGIN|COORD|TABLE|FAUTO|FPOL|CYCL|APPR|AXIS|TOOL|CALL|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|FLT|FCT|SPL|TCH|SQL|BLK|DEP|END|SEL|CHF|CTP|LBL|MAX|REP|RND|FL|FC|RL|RR|DR|CC|CP|CR|CT|FN|LN|LP|MB|MM|F|C|L)(?![A-Za-z_])|[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|I[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|(?:Q[LRS]?\\d+)|(?:VCONST|VC|HSC-MODE):)[A-Za-z]{2,})",
+        "^(\\s*)([/])(\\s*)((?!(?:POLARKIN|FUNCTION|PATHCTRL|FSELECT|DECLARE|CONTOUR|TABDATA|PATTERN|REFPNT|RESET|PLANE|TRANS|BEGIN|COORD|TABLE|FAUTO|FPOL|CYCL|APPR|AXIS|TOOL|CALL|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|FLT|FCT|SPL|TCH|SQL|BLK|DEP|END|SEL|CHF|CTP|LBL|MAX|REP|RND|FL|FC|RL|RR|DR|CC|CP|CR|CT|FN|LN|LP|MB|MM|F|C|L)(?![A-Za-z_])|[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|I[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|(?:Q[LRS]?\\d+)|(?:VCONST|VC|HSC-MODE):|[A-Za-z]+\\d*\\s*\\(\\s*(?:I)?[XYZABCUVW](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+)))[A-Za-z]{2,})",
         [
           "",
           "skip",
@@ -2513,7 +2513,7 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)(\\d+(?=\\s|$))(\\s*)((?!(?:POLARKIN|FUNCTION|PATHCTRL|FSELECT|DECLARE|CONTOUR|TABDATA|PATTERN|REFPNT|RESET|PLANE|TRANS|BEGIN|COORD|TABLE|FAUTO|FPOL|CYCL|APPR|AXIS|TOOL|CALL|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|FLT|FCT|SPL|TCH|SQL|BLK|DEP|END|SEL|CHF|CTP|LBL|MAX|REP|RND|FL|FC|RL|RR|DR|CC|CP|CR|CT|FN|LN|LP|MB|MM|F|C|L)(?![A-Za-z_])|[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|I[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|(?:Q[LRS]?\\d+)|(?:VCONST|VC|HSC-MODE):)[A-Za-z]{2,})",
+        "^(\\s*)(\\d+(?=\\s|$))(\\s*)((?!(?:POLARKIN|FUNCTION|PATHCTRL|FSELECT|DECLARE|CONTOUR|TABDATA|PATTERN|REFPNT|RESET|PLANE|TRANS|BEGIN|COORD|TABLE|FAUTO|FPOL|CYCL|APPR|AXIS|TOOL|CALL|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|FLT|FCT|SPL|TCH|SQL|BLK|DEP|END|SEL|CHF|CTP|LBL|MAX|REP|RND|FL|FC|RL|RR|DR|CC|CP|CR|CT|FN|LN|LP|MB|MM|F|C|L)(?![A-Za-z_])|[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|I[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|(?:Q[LRS]?\\d+)|(?:VCONST|VC|HSC-MODE):|[A-Za-z]+\\d*\\s*\\(\\s*(?:I)?[XYZABCUVW](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+)))[A-Za-z]{2,})",
         [
           "",
           "blockNumber",
@@ -2525,7 +2525,7 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)((?!(?:POLARKIN|FUNCTION|PATHCTRL|FSELECT|DECLARE|CONTOUR|TABDATA|PATTERN|REFPNT|RESET|PLANE|TRANS|BEGIN|COORD|TABLE|FAUTO|FPOL|CYCL|APPR|AXIS|TOOL|CALL|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|FLT|FCT|SPL|TCH|SQL|BLK|DEP|END|SEL|CHF|CTP|LBL|MAX|REP|RND|FL|FC|RL|RR|DR|CC|CP|CR|CT|FN|LN|LP|MB|MM|F|C|L)(?![A-Za-z_])|[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|I[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|(?:Q[LRS]?\\d+)|(?:VCONST|VC|HSC-MODE):)[A-Za-z]{2,})",
+        "^(\\s*)((?!(?:POLARKIN|FUNCTION|PATHCTRL|FSELECT|DECLARE|CONTOUR|TABDATA|PATTERN|REFPNT|RESET|PLANE|TRANS|BEGIN|COORD|TABLE|FAUTO|FPOL|CYCL|APPR|AXIS|TOOL|CALL|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|FLT|FCT|SPL|TCH|SQL|BLK|DEP|END|SEL|CHF|CTP|LBL|MAX|REP|RND|FL|FC|RL|RR|DR|CC|CP|CR|CT|FN|LN|LP|MB|MM|F|C|L)(?![A-Za-z_])|[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|I[A-Za-z](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))|(?:Q[LRS]?\\d+)|(?:VCONST|VC|HSC-MODE):|[A-Za-z]+\\d*\\s*\\(\\s*(?:I)?[XYZABCUVW](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+)))[A-Za-z]{2,})",
         [
           "",
           {
@@ -2681,6 +2681,18 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
       [
         "[#](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))(?=\\s|$|"|;)",
         "number",
+      ],
+      [
+        "(CYCL\\s+DEF)(\\s+)(14\\.1)(\\s+)([A-Za-z]+(?:\\s+[A-Za-z]+)?)(\\s*)(\\d+)(?=\\s*(?:[/;~]|$))",
+        [
+          "keyword",
+          "",
+          "number",
+          "",
+          "",
+          "",
+          "number",
+        ],
       ],
       [
         "(?:REFPNT\\s+CENTER-CENTER|FUNCTION\\s+RESET\\s+TCPM|REFPNT\\s+TIP-CENTER|PATHCTRL\\s+VECTOR|PLANE\\s+PROJECTED|REFPNT\\s+TIP-TIP|CYCL\\s+CALL\\s+PAT|CYCL\\s+CALL\\s+POS|FUNCTION\\s+TCPM|PATHCTRL\\s+AXIS|PLANE\\s+RELATIV|PLANE\\s+SPATIAL|PLANE\\s+POINTS|PLANE\\s+VECTOR|PATTERN\\s+DEF|PLANE\\s+AXIAL|PLANE\\s+EULER|PLANE\\s+RESET|TRANS\\s+DATUM|APPR\\s+PLCT|AXIS\\s+SPAT|BEGIN\\s+PGM|COORD\\s+ROT|CYCL\\s+CALL|TABLE\\s+ROT|TCH\\s+PROBE|TOOL\\s+CALL|APPR\\s+LCT|APPR\\s+PCT|APPR\\s+PLN|APPR\\s+PLT|AXIS\\s+POS|BLK\\s+FORM|CALL\\s+LBL|CALL\\s+PGM|CYCL\\s+DEF|DEP\\s+PLCT|TOOL\\s+DEF|APPR\\s+CT|APPR\\s+LN|APPR\\s+LT|DEP\\s+LCT|END\\s+PGM|SEL\\s+PGM|DEP\\s+CT|DEP\\s+LN|DEP\\s+LT|F\\s+CONT|F\\s+TCP|FAUTO|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|CHF|CTP|LBL|MAX|REP|RND|CC|CP|CR|CT|FN|LN|LP|MB|MM|R0|RL|RR|VC)(?![A-Za-z])(?![.,]\\d)",
@@ -2884,6 +2896,18 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
       [
         "[#](?:[+-]?(?:\\d+[.,]?\\d*|[.,]\\d+)|[+-]?(?:Q[LRS]?\\d+))(?=\\s|$|"|;)",
         "",
+      ],
+      [
+        "(CYCL\\s+DEF)(\\s+)(14\\.1)(\\s+)([A-Za-z]+(?:\\s+[A-Za-z]+)?)(\\s*)(\\d+)(?=\\s*(?:[/;~]|$))",
+        [
+          "keyword",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+        ],
       ],
       [
         "(?:REFPNT\\s+CENTER-CENTER|FUNCTION\\s+RESET\\s+TCPM|REFPNT\\s+TIP-CENTER|PATHCTRL\\s+VECTOR|PLANE\\s+PROJECTED|REFPNT\\s+TIP-TIP|CYCL\\s+CALL\\s+PAT|CYCL\\s+CALL\\s+POS|FUNCTION\\s+TCPM|PATHCTRL\\s+AXIS|PLANE\\s+RELATIV|PLANE\\s+SPATIAL|PLANE\\s+POINTS|PLANE\\s+VECTOR|PATTERN\\s+DEF|PLANE\\s+AXIAL|PLANE\\s+EULER|PLANE\\s+RESET|TRANS\\s+DATUM|APPR\\s+PLCT|AXIS\\s+SPAT|BEGIN\\s+PGM|COORD\\s+ROT|CYCL\\s+CALL|TABLE\\s+ROT|TCH\\s+PROBE|TOOL\\s+CALL|APPR\\s+LCT|APPR\\s+PCT|APPR\\s+PLN|APPR\\s+PLT|AXIS\\s+POS|BLK\\s+FORM|CALL\\s+LBL|CALL\\s+PGM|CYCL\\s+DEF|DEP\\s+PLCT|TOOL\\s+DEF|APPR\\s+CT|APPR\\s+LN|APPR\\s+LT|DEP\\s+LCT|END\\s+PGM|SEL\\s+PGM|DEP\\s+CT|DEP\\s+LN|DEP\\s+LT|F\\s+CONT|F\\s+TCP|FAUTO|FMAX|INCH|MOVE|SEQ\\+|SEQ-|STAY|STOP|TURN|CHF|CTP|LBL|MAX|REP|RND|CC|CP|CR|CT|FN|LN|LP|MB|MM)(?![A-Za-z])(?![.,]\\d)",
@@ -3772,7 +3796,7 @@ exports[`generateGrammar > sinumerik: is stable 1`] = `
         "variable",
       ],
       [
-        "(?:R\\d+)(?![\\w\\.])",
+        "(?:R\\d+)(?![\\d_\\.])",
         "variable",
       ],
       [
@@ -3816,11 +3840,11 @@ exports[`generateGrammar > sinumerik: is stable 1`] = `
         "number",
       ],
       [
-        "[A-Za-z_][A-Za-z0-9_]{0,63}\\[[^\\]]{1,63}\\](?=\\s*=(?!=))",
+        "(?=[A-Za-z_][A-Za-z0-9_]{0,63}\\[[^\\]]{1,63}\\](?=\\s*=(?!=)))(?:(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d[A-Z0-9]*_[A-Z0-9_]*|[A-Z_]\\d*))\\[[^\\]]{1,63}\\]",
         "keyword",
       ],
       [
-        "(?=[A-Za-z_][A-Za-z0-9_]{0,63}\\s*=(?!=))(?:[A-Z_][A-Z0-9_]*(?=\\s*=(?!=)))",
+        "(?=[A-Za-z_][A-Za-z0-9_]{0,63}\\s*=(?!=))(?:(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d[A-Z0-9]*_[A-Z0-9_]*|[A-Z_]\\d*)(?=\\s*=(?!=)))",
         "keyword",
       ],
       [
@@ -4094,7 +4118,7 @@ exports[`generateGrammar > sinumerik-mill: is stable 1`] = `
         "variable",
       ],
       [
-        "(?:R\\d+)(?![\\w\\.])",
+        "(?:R\\d+)(?![\\d_\\.])",
         "variable",
       ],
       [
@@ -4138,11 +4162,11 @@ exports[`generateGrammar > sinumerik-mill: is stable 1`] = `
         "number",
       ],
       [
-        "[A-Za-z_][A-Za-z0-9_]{0,63}\\[[^\\]]{1,63}\\](?=\\s*=(?!=))",
+        "(?=[A-Za-z_][A-Za-z0-9_]{0,63}\\[[^\\]]{1,63}\\](?=\\s*=(?!=)))(?:(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d[A-Z0-9]*_[A-Z0-9_]*|[A-Z_]\\d*))\\[[^\\]]{1,63}\\]",
         "keyword",
       ],
       [
-        "(?=[A-Za-z_][A-Za-z0-9_]{0,63}\\s*=(?!=))(?:[A-Z_][A-Z0-9_]*(?=\\s*=(?!=)))",
+        "(?=[A-Za-z_][A-Za-z0-9_]{0,63}\\s*=(?!=))(?:(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d[A-Z0-9]*_[A-Z0-9_]*|[A-Z_]\\d*)(?=\\s*=(?!=)))",
         "keyword",
       ],
       [

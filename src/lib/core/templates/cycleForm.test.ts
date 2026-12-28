@@ -807,7 +807,7 @@ describe('a new word whose address is written with = (5c-04)', () => {
       const preset = profileOf(profile).machineParams?.numberInput?.presets[0]?.id;
       const view = viewOf(profile, preset ? { numberInput: preset } : null);
       for (const entry of cycleEntries(view.db, view.profile.machineType)) {
-        // Klartext writes `Qnnn=` lines and Sinumerik a call by position: neither composes a word.
+        // A definition is written as `Qnnn=` lines and Sinumerik as a call by position: neither composes a word.
         if (isDefinition(entry) || entry.blocks === 2 || entry.code.startsWith('CYCLE')) continue;
         for (const param of entry.params ?? []) {
           if (param.address.length < 2) continue;
@@ -849,5 +849,237 @@ describe('a D or H that is a length, not an offset number (5c-29)', () => {
   it('still wants a whole number where D is the number of an offset', () => {
     const mill = viewOf('okuma-osp-mill', { numberInput: 'okuma-1mm' });
     expect(edit(mill, 'PMIL X0 Y0 Z-5. I50. J30. Q2. R2. D1 F200.', { D: '1.5' })).toHaveProperty('D');
+  });
+});
+
+// 5d-38: cycles whose values are Q parameters but that are not `define` cycles (patterns, contour
+// data, the datum from the preset table) had no form, and a comment line between two value lines
+// left the form with the values above it only.
+describe('5d-38: a cycle whose values are Q parameters, defined or not', () => {
+  const iso = viewOf('heidenhain-iso');
+  const klartext = viewOf('heidenhain-klartext');
+
+  function formOf(view: InspectView, lines: string[], line: number): { form: CycleForm; doc: Doc } {
+    const doc = docOf(view, lines, line);
+    const at = cycleFormAt(doc.input, view, doc.after);
+    if (!at?.ok) throw new Error(`line ${line}: no form (${JSON.stringify(at)})`);
+    return { form: at.form, doc };
+  }
+
+  function write(view: InspectView, lines: string[], line: number, values: Record<string, string>): string[] | Record<string, string> {
+    const { form, doc } = formOf(view, lines, line);
+    const edit = applyCycleForm(form, { ...form.values, ...values }, doc.input, view, doc.after);
+    return edit.ok ? [...lines.slice(0, edit.first - 1), ...edit.lines, ...lines.slice(edit.last)] : keyed(edit.errors);
+  }
+
+  const PATTERN = [
+    '%PATTERN G71 *',
+    'N10 G30 G17 X+0 Y+0 Z-40 *',
+    'N20 T1 G17 S2000 *',
+    'N30 G200 DRILLING',
+    'Q200=2 ;CLEARANCE',
+    'Q201=-12 ;DEPTH',
+    'Q206=150 ;PLUNGE FEED',
+    'Q202=4 ;INFEED',
+    'Q210=0 ;DWELL',
+    'Q203=+0 ;SURFACE',
+    'Q204=50 ;SECOND CLEARANCE',
+    'N40 G220 POLAR PATTERN',
+    'Q216=+50 ;CENTRE 1ST AXIS',
+    'Q217=+50 ;CENTRE 2ND AXIS',
+    'Q244=60 ;PITCH DIAMETER',
+    'Q245=+0 ;START ANGLE',
+    'Q246=+360 ;END ANGLE',
+    'Q247=+0 ;STEP',
+    'Q241=8 ;NUMBER',
+    'Q200=2 ;CLEARANCE',
+    'Q203=+0 ;SURFACE',
+    'Q204=50 ;SECOND CLEARANCE',
+    'Q301=1 ;MOVE',
+    'N50 G00 Z+100 M30 *',
+    'N99999999 %PATTERN G71 *',
+  ];
+
+  it('opens a pattern in the middle of a program and changes one value where it stands', () => {
+    // From the block's first line and from a value line.
+    for (const line of [12, 19]) {
+      const { form } = formOf(iso, PATTERN, line);
+      expect(form.entry.code, `line ${line}`).toBe('G220');
+      expect(form.block).toEqual({ first: 12, last: 23 });
+      expect(form.values).toMatchObject({ Q216: '+50', Q241: '8', Q200: '2', Q301: '1', Q365: '' });
+      expect(form.kept).toEqual([]);
+    }
+    const expected = [...PATTERN];
+    expected[18] = 'Q241=6 ;NUMBER';
+    expect(write(iso, PATTERN, 12, { Q241: '6' })).toEqual(expected);
+    // Nothing is added in a dialect that does not say how a definition goes on, as for G200.
+    expect(write(iso, PATTERN, 12, { Q365: '1' })).toEqual({ Q365: 'cycleForm.refused.definitionForm' });
+    // The bounds and the whole numbers of the cycle's own parameters hold.
+    expect(write(iso, PATTERN, 12, { Q241: '0' })).toEqual({ Q241: 'inspector.why.min' });
+    expect(write(iso, PATTERN, 12, { Q241: '2.5' })).toEqual({ Q241: 'inspector.why.wholeNumber' });
+  });
+
+  it('keeps the * of a block written on one line', () => {
+    const lines = ['%P G71 *', 'N10 G221 LINEAR PATTERN Q225=+15 Q226=+15 Q237=10 Q238=8 Q242=6 Q243=4 Q224=0 Q200=2 Q203=+0 Q204=50 Q301=1 *', 'N20 M30 *'];
+    expect(formOf(iso, lines, 2).form.entry.code).toBe('G221');
+    expect(write(iso, lines, 2, { Q243: '5' })).toEqual([lines[0], lines[1].replace('Q243=4', 'Q243=5'), lines[2]]);
+  });
+
+  it.each([
+    ['G120', 'N10 G120 CONTOUR DATA Q1=-20 Q2=1 Q3=+0,2 Q4=+0,1 Q5=+0 Q6=2 Q7=+50 Q8=0,1 Q9=+1 *', 'Q1', '-20', '-25'],
+    ['G270', 'N10 G270 CONTOUR TRAIN DATA Q390=1 Q391=1 Q392=5 Q393=90 Q394=2 *', 'Q392', '5', '6'],
+    ['G247', 'N10 G247 SET DATUM Q339=4 *', 'Q339', '4', '12'],
+  ])('%s opens a form, which changes one value', (code, block, address, was, now) => {
+    const lines = ['%P G71 *', block, 'N20 M30 *'];
+    const { form } = formOf(iso, lines, 2);
+    expect(form.entry.code).toBe(code);
+    expect(form.values[address]).toBe(was);
+    expect(write(iso, lines, 2, { [address]: now })).toEqual([lines[0], block.replace(`${address}=${was}`, `${address}=${now}`), lines[2]]);
+  });
+
+  it('shows a text of G224 as written and keeps it', () => {
+    const lines = ['%P G71 *', 'N10 G224 DATA MATRIX', 'Q225=+10', 'Q226=+10', 'QS501="PART 7"', 'Q458=1', 'Q459=1', 'Q224=0', 'Q200=2', 'Q203=+0', 'Q204=50', 'N20 M30 *'];
+    const { form } = formOf(iso, lines, 2);
+    expect(form.values.QS501).toBe('"PART 7"');
+    expect(form.fields.find((f) => f.id === 'QS501')).toMatchObject({ type: 'text', readOnly: true });
+    expect(form.kept).toEqual([]);
+    const expected = [...lines];
+    expected[5] = 'Q458=2';
+    expect(write(iso, lines, 2, { Q458: '2' })).toEqual(expected);
+  });
+
+  it.each([
+    ['CYCL DEF 20', 'Q1=-20', 'Q1', '-20'],
+    ['CYCL DEF 220', 'Q216=+50', 'Q216', '+50'],
+    ['CYCL DEF 221', 'Q225=+15', 'Q225', '+15'],
+    ['CYCL DEF 224', 'Q225=+15', 'Q225', '+15'],
+    ['CYCL DEF 247', 'Q339=+4', 'Q339', '+4'],
+  ])('Klartext %s opens a form too, after a defined cycle', (code, q, address, was) => {
+    const lines = ['0 BEGIN PGM P MM', '1 CYCL DEF 200 DRILLING ~', '   Q200=2 ~', '   Q201=-15', `2 ${code} NAME ~`, `   ${q} ;FIRST`, '3 L Z+100 R0 FMAX', '4 END PGM P MM'];
+    const { form } = formOf(klartext, lines, 6);
+    expect(form.entry.code).toBe(code);
+    expect(form.values[address]).toBe(was);
+    expect(form.block).toEqual({ first: 5, last: 6 });
+  });
+
+  it('Klartext: adds, clears and inserts a pattern as it does a defined cycle', () => {
+    const lines = ['0 BEGIN PGM P MM', '1 CYCL DEF 220 POLAR PATTERN ~', '   Q216=+50 ;CENTRE ~', '   Q301=1 ;MOVE', '2 END PGM P MM'];
+    expect(write(klartext, lines, 2, { Q365: '1' })).toEqual([lines[0], lines[1], lines[2], '   Q301=1 ;MOVE ~', expect.stringMatching(/^ {3}Q365=1 ;HOW THE TOOL MOVES/), lines[4]]);
+    const offered = cycleEntries(klartext.db).map((e) => e.code);
+    expect(offered).toEqual(expect.arrayContaining(['CYCL DEF 200', 'CYCL DEF 20', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 247']));
+    // The form writes numbers: a cycle that needs a text cannot be written new, defined or not.
+    expect(offered).not.toContain('CYCL DEF 224');
+    expect(offered).not.toContain('CYCL DEF 225');
+    // One that is written already keeps its form, with the text read-only.
+    const engraving = ['0 BEGIN PGM P MM', '1 CYCL DEF 225 ENGRAVING ~', '   QS500="A1" ;TEXT ~', '   Q513=10 ;HEIGHT', '2 END PGM P MM'];
+    expect(formOf(klartext, engraving, 2).form.values).toMatchObject({ QS500: '"A1"', Q513: '10' });
+    expect(write(klartext, engraving, 2, { Q513: '12' })).toEqual([engraving[0], engraving[1], engraving[2], '   Q513=12 ;HEIGHT', engraving[4]]);
+  });
+
+  it('offers as cycles only entries that are cycles', () => {
+    // The D (FN) functions and the old P words are no Q parameters.
+    const offered = cycleEntries(iso.db);
+    expect(offered.every((e) => e.group === 'cycle' || e.code === 'G247')).toBe(true);
+    expect(offered.map((e) => e.code)).toEqual(expect.arrayContaining(['G120', 'G220', 'G221', 'G247', 'G270']));
+  });
+
+  it.each([
+    ['DIN/ISO', iso, ['%P G71 *', 'N10 G220 PATTERN', 'Q216=Q10 ;CENTRE', 'Q241=8', 'N20 M30 *'], 'G220', 'Q216', 'Q10'],
+    ['DIN/ISO, one line', iso, ['%P G71 *', 'N10 G200 DRILLING Q200=2 Q206=Q6 Q202=8 *', 'N20 M30 *'], 'G200', 'Q206', 'Q6'],
+    ['Klartext', klartext, ['0 BEGIN PGM P MM', '1 CYCL DEF 200 DRILLING ~', '   Q206=+Q6 ;FEED ~', '   Q202=5', '2 END PGM P MM'], 'CYCL DEF 200', 'Q206', '+Q6'],
+  ])('%s: a value given by a Q parameter is shown as written and kept', (_name, view, lines, code, address, written) => {
+    const { form } = formOf(view, lines, 2);
+    expect(form.entry.code).toBe(code);
+    expect(form.values[address]).toBe(written);
+    expect(form.fields.find((f) => f.id === address)).toMatchObject({ type: 'text', readOnly: true });
+    expect(form.kept).toEqual([]);
+    expect(write(view, lines, 2, { [address]: '5' })).toEqual({ [address]: 'cycleForm.refused.variable' });
+    expect(write(view, lines, 2, {})).toEqual(lines);
+  });
+
+  describe('a comment or blank line between the value lines', () => {
+    const ISO = ['%P G71 *', 'N10 G200 DRILLING', 'Q200=2', '; depth below', 'Q201=-12', 'Q206=150', 'N20 M30 *'];
+    const KLARTEXT = ['0 BEGIN PGM P MM', '1 CYCL DEF 200 DRILLING ~', '   Q200=2 ~', '; depth below', '   Q201=-12 ~', '   Q206=150', '2 END PGM P MM'];
+
+    it.each([
+      ['DIN/ISO', iso, ISO, 'G200'],
+      ['DIN/ISO with a blank line', iso, ISO.map((l, i) => (i === 3 ? '' : l)), 'G200'],
+      ['Klartext', klartext, KLARTEXT, 'CYCL DEF 200'],
+    ])('%s: refuses with the line, from above it, on it and below it, and offers no new cycle', (_name, view, lines, code) => {
+      for (const line of [2, 3, 4, 5, 6]) {
+        const doc = docOf(view, lines, line);
+        expect(cycleFormAt(doc.input, view, doc.after), `line ${line}`).toEqual({ ok: false, reason: { key: 'cycleForm.refused.cut', params: { line: 4, code } } });
+      }
+      expect(hasKey('cycleForm.refused.cut')).toBe(true);
+    });
+
+    it('takes a comment behind the last value for no cut', () => {
+      const lines = ['%P G71 *', 'N10 G200 DRILLING', 'Q200=2', 'Q201=-12', '; next tool', 'N20 T2 G17 *'];
+      expect(formOf(iso, lines, 3).form.values.Q201).toBe('-12');
+      const doc = docOf(iso, lines, 5);
+      expect(cycleFormAt(doc.input, iso, doc.after)).toBeNull();
+    });
+
+    it('takes an assignment of the program behind a comment for no value of the cycle', () => {
+      const lines = ['%P G71 *', 'N10 G200 DRILLING', 'Q200=2', 'Q201=-12', '; own values', 'Q1=500', 'N20 M30 *'];
+      expect(formOf(iso, lines, 3).form.values.Q201).toBe('-12');
+    });
+
+    it('a comment line that carries the ~ belongs to the block: the form has all values and leaves it', () => {
+      const lines = ['0 BEGIN PGM P MM', '1 CYCL DEF 220 PATTERN ~', '   Q216=+50 ~', '; centre above ~', '   Q241=8', '2 END PGM P MM'];
+      expect(formOf(klartext, lines, 5).form.values).toMatchObject({ Q216: '+50', Q241: '8' });
+      expect(write(klartext, lines, 2, { Q241: '6' })).toEqual([lines[0], lines[1], lines[2], lines[3], '   Q241=6', lines[5]]);
+    });
+  });
+
+  describe('a ~ that is missing between the value lines', () => {
+    const GOOD = ['0 BEGIN PGM P MM', '1 CYCL DEF 200 DRILLING ~', '   Q200=2 ~', '   Q201=-15 ~', '   Q206=150', '2 END PGM P MM'];
+    const PATTERN_DEF = ['0 BEGIN PGM P MM', '1 CYCL DEF 220 PATTERN ~', '   Q216=+50 ~', '   Q217=+50', '   Q241=8', '2 END PGM P MM'];
+    const at = (lines: string[], line: number): ReturnType<typeof cycleFormAt> => {
+      const doc = docOf(klartext, lines, line);
+      return cycleFormAt(doc.input, klartext, doc.after);
+    };
+    const refusedAt = (key: string, line: number, code: string): object => ({ ok: false, reason: { key, params: { line, code } } });
+
+    it.each([
+      ['on a value line', GOOD.map((l, i) => (i === 2 ? '   Q200=2' : l)), 3, 'CYCL DEF 200', [2, 3, 4, 5]],
+      ['on the head line', GOOD.map((l, i) => (i === 1 ? '1 CYCL DEF 200 DRILLING' : l)), 2, 'CYCL DEF 200', [2, 3, 4, 5]],
+      ['of a pattern', PATTERN_DEF, 4, 'CYCL DEF 220', [2, 3, 4, 5]],
+    ])('%s: refuses and names the line', (_name, lines, without, code, cursors) => {
+      for (const line of cursors) expect(at(lines, line), `line ${line}`).toEqual(refusedAt('cycleForm.refused.cutMark', without, code));
+      expect(hasKey('cycleForm.refused.cutMark')).toBe(true);
+    });
+
+    it('refuses a value line with an address the cycle does not have, directly behind the end in a numbered program', () => {
+      const lines = GOOD.map((l, i) => (i === 3 ? '   Q201=-15' : i === 4 ? '   Q9999=1' : l));
+      expect(at(lines, 3)).toEqual(refusedAt('cycleForm.refused.cutMark', 4, 'CYCL DEF 200'));
+    });
+
+    it('refuses a heading between the value lines, with the number it is written with or without one', () => {
+      for (const heading of ['3 * - HEAD', '* - HEAD']) {
+        const lines = [...GOOD.slice(0, 3), heading, ...GOOD.slice(3)];
+        for (const line of [2, 3, 4, 5, 6]) expect(at(lines, line), `${heading}, line ${line}`).toEqual(refusedAt('cycleForm.refused.cut', 4, 'CYCL DEF 200'));
+      }
+    });
+
+    it.each(['2 FN 0: Q1 = +5', '2 Q1 = 5', '2 Q201 = -3', '2 L Z+100 R0 FMAX', '2 CYCL CALL'])('opens a block that simply ends before %s', (next) => {
+      const lines = [...GOOD.slice(0, 5), next, '3 END PGM P MM'];
+      expect(formOf(klartext, lines, 3).form.values).toMatchObject({ Q200: '2', Q201: '-15', Q206: '150' });
+    });
+  });
+
+  it('opens the turning coordinates of G800, which act where they are defined, and changes one value', () => {
+    const lines = ['%P G71 *', 'N10 G800 ADAPT TURNING SYSTEM', 'Q497=+0', 'Q498=+0', 'Q530=+0', 'N20 M30 *'];
+    const { form } = formOf(iso, lines, 3);
+    expect(form.entry.code).toBe('G800');
+    expect(form.values).toMatchObject({ Q497: '+0', Q498: '+0', Q530: '+0' });
+    expect(write(iso, lines, 2, { Q498: '1' })).toEqual([lines[0], lines[1], lines[2], 'Q498=+1', lines[4], lines[5]]);
+  });
+
+  it('opens no older cycle from a call behind a cycle gEdit has no data for', () => {
+    const lines = ['0 BEGIN PGM P MM', '1 CYCL DEF 200 DRILLING ~', '   Q200=2 ~', '   Q201=-15', '2 CYCL DEF 998 OWN CYCLE ~', '   Q200=2', '3 CYCL CALL', '4 END PGM P MM'];
+    const doc = docOf(klartext, lines, 7);
+    const at = cycleFormAt(doc.input, klartext, doc.after);
+    expect(at?.ok ?? false).toBe(false);
   });
 });

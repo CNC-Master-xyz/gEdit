@@ -32,15 +32,18 @@ function paramsOf(entry: CodeEntry | null | undefined): CodeParam[] {
   return Array.isArray(params) ? params.filter((p) => p && typeof p.address === 'string' && p.address !== '') : [];
 }
 
+/** A Q parameter, the way a definition writes its values: `Q200`, `QS501`. */
+const Q_PARAMETER = /^Q[LRS]?\d+$/i;
+
 /**
- * A cycle that runs where it is defined and writes its values as Q parameters (Heidenhain
- * `TCH PROBE 410`, `CYCL DEF 20`, DIN/ISO `G410`): the form and the hover's table read it like a
- * definition, and nothing calls it. Not the ones with words of their own (`CYCL DEF 32`: `T`).
+ * A cycle written as its Q parameters, one value each: `define`, or all parameters Q ones (5d-38). The
+ * second kind runs where it stands and nothing calls it (Heidenhain `TCH PROBE 410`, `CYCL DEF 20`,
+ * DIN/ISO `G410`). Not the ones with words of their own (`CYCL DEF 32`: `T`).
  */
-export function definesWhereItRuns(entry: CodeEntry | null | undefined): boolean {
-  if (entry?.group !== 'cycle' || entry.actsAtDefinition !== true || entry.sets?.cycle !== undefined) return false;
+export function isDefinition(entry: CodeEntry): boolean {
+  if (entry.sets?.cycle === 'define') return true;
   const params = paramsOf(entry);
-  return params.length > 0 && params.every((p) => /^Q[LRS]?\d+$/i.test(p.address));
+  return entry.sets?.cycle !== 'start' && params.length > 0 && params.every((param) => Q_PARAMETER.test(param.address));
 }
 
 /** The entry is a two-block cycle that says which parameter belongs to which block. */

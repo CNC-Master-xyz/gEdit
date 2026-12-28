@@ -387,6 +387,54 @@ describe('the klartext grammar', () => {
     expect(at(line)).toEqual(expected);
   });
 
+  // 5d-71: the brackets of a `PATTERN DEF` (TNC 640 cycles 892905-18, p. 75-79 and 128). Every line
+  // has the colours it has with blanks around its brackets, and every coordinate is an axis.
+  it.each([
+    '4 PATTERN DEF POS1 (X+25 Y+33,5 Z+0) POS2 (X+15 IY+6,5 Z+0)',
+    '4 PATTERN DEF ROW1 (X+25 Y+33,5 D+8 NUM5 ROT+0 Z +0)',
+    '4 PATTERN DEF PAT1 (X+25 Y+33,5 DX+8 DY+10 NUMX5 NUMY4 ROT+0 ROTX+0 ROTY+0 Z+0)',
+    '4 PATTERN DEF FRAME1 (X+25 Y+33,5 DX+8 DY+10 NUMX5 NUMY4 ROT+0 ROTX+0 ROTY+0 Z+0)',
+    '4 PATTERN DEF CIRC1 (X+25 Y+33 D80 START+45 NUM8 Z +0)',
+    '4 PATTERN DEF PITCHCIRC1 (X+25 Y+33 D80 START+45 STEP30 NUM8 Z+0)',
+    '4 PATTERN DEF POS1( X+10 Y+10 Z+0 )',
+    'POS1( X+10 Y+10 Z+0 )',
+    '  POS2( X+Q5 IY+10 Z+0 )',
+    '5 ROW1(X+10 Y+10 Z+Q6)',
+  ])('paints the brackets of a pattern apart from the words: %s', (line) => {
+    const spaced = line.replace(/\(\s*/g, ' ( ').replace(/\s*\)/g, ' )');
+    const painted = at(line);
+    expect(painted).toEqual(at(spaced));
+    expect(painted.filter((entry) => entry.startsWith('axis:')).length).toBe(line.match(/\bI?[XYZ](?=\s?[+-])/g)?.length);
+    expect(painted.filter((entry) => /^operator:[()]$/.test(entry)).length).toBe(line.match(/[()]/g)?.length);
+  });
+
+  // TNC 640 cycles 892905-18, p. 270 and 485: the subprograms of cycle 14.
+  it.each([
+    ['CONTOUR LABEL11/12', ['11', '12']],
+    ['CONTOUR LABEL1/2/3/4', ['1', '2', '3', '4']],
+    ['CONTOUR LABEL11 /12 /13', ['11', '12', '13']],
+    ['KONTURLABEL2', ['2']],
+    ['KONTURLABEL1/2/3', ['1', '2', '3']],
+  ])('paints the numbers of cycle 14.1 like the number of a label: %s', (list, numbers) => {
+    const want = ['blockNumber:12', 'keyword:CYCL DEF', 'number:14.1', ...numbers.flatMap((n, i) => (i === 0 ? [`number:${n}`] : ['operator:/', `number:${n}`]))];
+    expect(at(`12 CYCL DEF 14.1 ${list}`)).toEqual(want);
+    expect(at(`12 CYCL DEF 14.1 ${list} ; POCKET`)).toEqual([...want, 'comment:; POCKET']);
+    // The slash in front of the block is still the block skip.
+    expect(at(`/12 CYCL DEF 14.1 ${list}`)).toEqual(['skip:/', ...want]);
+    expect(at('LBL 11')).toEqual(['keyword:LBL', 'number:11']);
+  });
+
+  it('paints brackets that are no pattern as before', () => {
+    expect(at('Q1 = ( Q2 + 3 )')).toEqual(['variable:Q1', 'operator:=', 'operator:(', 'variable:Q2', 'operator:+', 'number:3', 'operator:)']);
+    expect(at('FN 0: Q1 = +Q2')).toEqual(['keyword:FN', 'number:0', 'operator::', 'variable:Q1', 'operator:=', 'variable:+Q2']);
+    expect(at('TOOL CALL "A(1)"')).toEqual(['keyword:TOOL CALL', 'string:"A(1)"']);
+    expect(at('L X+1 ; (X+1)')).toEqual(['keyword:L', 'axis:X+1', 'comment:; (X+1)']);
+    expect(at('CALL LBL 1 REP 3')).toEqual(['keyword:CALL LBL', 'number:1', 'keyword:REP', 'number:3']);
+    // Still a block gEdit does not know (5d-31).
+    expect(at('ABC S500 ( X+1 )')).toEqual(['operator:(', 'operator:)']);
+    expect(at('ABC( S500 )')).toEqual(['operator:(', 'operator:)']);
+  });
+
   it('reads the decimal comma of a Q-parameter assignment and a cycle continuation', () => {
     expect(at('   Q206=636,62 ;PLUNGE FEED')).toEqual(['variable:Q206', 'operator:=', 'number:636,62', 'comment:;PLUNGE FEED']);
     // `X+25,` (5-Axis-1.H): a comma with nothing after it is still the number's separator.

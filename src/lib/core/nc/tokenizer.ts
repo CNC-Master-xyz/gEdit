@@ -1201,9 +1201,11 @@ function chunkEndAt(line: string, p: number, limit: number, spec: LexSpec): numb
  *
  * A number holds digits, a sign and a decimal point, and no letter (Okuma OSP-P200, LG33-013-R4
  * p. 314; Sinumerik 840D sl, SW 4.92 p. 48), so an address behind it begins the next word. The same
- * holds behind a closing bracket and behind a variable whose name cannot go on: `V1Z5` is no name
- * of the Okuma lathe, by `syntax.names` and by `syntax.assignment`, but `R1Y50` could be one on a
- * Sinumerik. What could be one name is never cut: `X=DIA1Z5` keeps its text and has no value.
+ * holds behind a closing bracket, round ones where the dialect has calls (`X=2*SIN(30)F300`), and
+ * behind a variable (`X=V1Z5`, `X=R1F300`): on a Sinumerik that is `R` with a number (840D sl, SW
+ * 4.94 p. 392), and a name begins with two letters or underscores (SW 4.92 p. 406); on an Okuma no
+ * name of the program begins with the letter of a variable (OSP-P300 lathe p. 427, OSP-P200M p. 208).
+ * What could be one name is never cut: `X=DIA1Z5` keeps its text and has no value.
  *
  * Letters that are no address (`startsPackedWord`) are an operator of the formula: `X=10DIV3` and
  * `X=[V1]MOD3` stay in one piece, or `X` would have the value 10.
@@ -1218,19 +1220,24 @@ function packedValueEndAt(line: string, r: number, limit: number, spec: LexSpec)
     let end = numberEndAt(line, i, limit, spec);
     let closed = true;
     let bracket = end === i ? i : -1;
-    if (end === i && line.charCodeAt(i) !== BRACKET_OPEN) {
+    const round = (at: number): boolean => spec.calls && line.charCodeAt(at) === PAREN_OPEN;
+    if (end === i && line.charCodeAt(i) !== BRACKET_OPEN && !round(i)) {
       const name = identifierEndAt(line, i, limit);
-      if (name === i) return -1;
-      const variable = matchEndAt(spec.variables, line, i);
-      end = Math.min(variable, name);
-      if (variable <= i || variable > name || nameEndAt(line, i, limit, spec) >= name || isAssignmentName(line.slice(i, name), spec)) {
-        end = name;
+      if (name === i) {
+        // `$AA_IM`: a name of the control that begins with a sign.
+        end = matchEndAt(spec.systemVariables, line, i);
+        if (end <= i) return -1;
         closed = false;
+      } else {
+        const variable = matchEndAt(spec.variables, line, i);
+        closed = variable > i && variable <= name;
+        end = closed ? variable : name;
       }
       bracket = end;
     }
-    if (bracket >= 0 && bracket < limit && line.charCodeAt(bracket) === BRACKET_OPEN) {
-      end = expressionEndAt(line, bracket, limit, spec);
+    // The arguments of a function and a bracket of the formula: `SIN(30)`, `(R1+5)`.
+    if (bracket >= 0 && bracket < limit && (line.charCodeAt(bracket) === BRACKET_OPEN || round(bracket))) {
+      end = round(bracket) ? argumentsEndAt(line, bracket, limit, spec) : expressionEndAt(line, bracket, limit, spec);
       closed = true;
       // Blanks in a bracket end the value (`chunkEndAt`), and then nothing here is packed.
       for (let k = bracket; k < end; k++) if (isSpace(line.charCodeAt(k))) return -1;
@@ -1251,11 +1258,6 @@ function startsPackedWord(line: string, at: number, limit: number): boolean {
   while (i < limit && isDigit(line.charCodeAt(i))) i++;
   i = skipSpace(line, i, limit);
   return i < limit && line.charCodeAt(i) === EQUALS && line.charCodeAt(i + 1) !== EQUALS;
-}
-
-/** Could all of `text` stand in front of an `=` as one name (`syntax.assignment`)? */
-function isAssignmentName(text: string, spec: LexSpec): boolean {
-  return matchEndAt(spec.assignment, `${text}=`, 0) === text.length;
 }
 
 /** Where `pattern` ends when it matches at `at`, else -1. */

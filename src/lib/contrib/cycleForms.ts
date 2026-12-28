@@ -49,11 +49,10 @@ import {
   CYCLE_FORM_REFUSALS,
   CYCLE_FORM_WHOLE,
   TEMPLATE_TEST_IDS,
-  isDefinition,
   writesDefinitions,
   type CycleForm,
 } from '$lib/core/templates';
-import { cancelOf } from '$lib/core/templates/cycleForm';
+import { cancelOf, isDefinition } from '$lib/core/templates/cycleForm';
 import { applyLines as applyLinesToModel } from '$lib/monaco/applyLines';
 import { editor as appEditor } from '$lib/monaco/editorService';
 import { docs as appDocs } from '$lib/stores/documents';
@@ -214,6 +213,7 @@ export function createCycleEditor(deps: CycleEditDeps): { editCycle(): Promise<C
       const cancel = cancelOf(form.entry, view.db);
       if (cancel !== null) notes.push(t('cycleForm.cancelAdded', { cancel }));
       if (DRILLS_AT_ONCE.test(form.entry.code) && form.entry.modal !== true) notes.push(t('cycleForm.runsAtOnce'));
+      if (form.entry.sets?.cycle === 'call') notes.push(t('cycleForm.patternRunsAtOnce'));
     }
     const fields = textFields(form.fields).map((field) => {
       const reading = Object.prototype.hasOwnProperty.call(readings, field.id) ? readings[field.id] : undefined;

@@ -153,9 +153,10 @@ const ASSIGNMENT_GUARD = '(?=[A-Za-z_][A-Za-z0-9_]{0,63}\\s*=(?!=))';
  * An identifier with the bracket index of an indexed assignment (`LIMS[2]=1800`,
  * `S[SPI]=300`, `FA[X]=200`), up to the `=` and not including it: the tokenizer's
  * `syntax.assignmentIndex` shape, one `word` whose address is the identifier. The text of the
- * index is bounded and holds no closing bracket, so a long line stays linear.
+ * index is bounded and holds no closing bracket, so a long line stays linear. It is the guard
+ * in front of the profile's own pattern, like `ASSIGNMENT_GUARD`.
  */
-const INDEXED_ASSIGNMENT = `[A-Za-z_][A-Za-z0-9_]{0,63}\\[[^\\]]{1,63}\\]${ASSIGNED}`;
+const INDEXED_ASSIGNMENT = `(?=[A-Za-z_][A-Za-z0-9_]{0,63}\\[[^\\]]{1,63}\\]${ASSIGNED})`;
 
 /** The operators of more than one character, which have to be tried before the single ones. */
 const LONG_OPERATORS: readonly string[] = ['==', '<>', '<=', '>=', '<<'];
@@ -443,12 +444,13 @@ function build(p: Profile, db: CodeDb): { rules: GrammarRule[]; states: Record<s
 
   // Rules 6 and 7: system variables and R parameters, including the indirect `R[R2]`
   // (§3.6). Both are the `variable` role: which of them a program may write to is the
-  // linter's business. A name that merely begins like one (`R1_SUB`) is a name.
+  // linter's business. A name that merely begins like one (`R1_SUB`) is a name; a letter
+  // behind the number begins the next word (`X=R1F300`, 5d-67).
   const system = p.syntax?.systemVariables;
   if (typeof system === 'string' && system !== '') rules.push([`(?:${system})`, 'variable']);
   const variables = variablePattern(p);
   const sigil = variableSigil(p);
-  if (variables !== null) rules.push([`${variables}(?![\\w${point}])`, 'variable']);
+  if (variables !== null) rules.push([`${variables}(?![\\d_${point}])`, 'variable']);
   if (sigil !== null) rules.push([`${escapeLiteral(sigil)}${gap}(?=\\[)`, 'variable']);
 
   // Rules 8 to 10: the code letters and the subprogram call by number. A code carries no
@@ -477,7 +479,11 @@ function build(p: Profile, db: CodeDb): { rules: GrammarRule[]; states: Record<s
     // in the tokenizer, and a keyword here for the same reason as any other assignment word
     // the dialect has no plain address for — `S[2]=500` drives spindle 2 and must not look
     // like the speed of the block, `LIMS[2]=1800` is a clamp of spindle 2.
-    if (p.syntax?.assignmentIndex === true) rules.push([INDEXED_ASSIGNMENT, 'keyword']);
+    // The name is the profile's: in `X10FA[Z]=100` the `X10` is a word of its own (5d-66).
+    if (p.syntax?.assignmentIndex === true) {
+      const name = assignment.endsWith(ASSIGNED) ? assignment.slice(0, -ASSIGNED.length) : '[A-Za-z_][A-Za-z0-9_]{0,63}';
+      rules.push([`${INDEXED_ASSIGNMENT}(?:${name})\\[[^\\]]{1,63}\\]`, 'keyword']);
+    }
     // The built-in pattern already ends in that check; a derived one may not.
     rules.push([`${ASSIGNMENT_GUARD}(?:${assignment})${assignment.endsWith(ASSIGNED) ? '' : ASSIGNED}`, 'keyword']);
   }

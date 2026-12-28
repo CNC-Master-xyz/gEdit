@@ -14,6 +14,7 @@ use crate::lex::{self, Kind, NumericLiteral, Token};
 use crate::machine;
 use crate::modal;
 use crate::path::{self, PathTracker, Step, FLOWS};
+use crate::unread;
 
 /// What a block does to the height of the tool.
 #[derive(Clone, Debug, PartialEq)]
@@ -486,6 +487,9 @@ pub fn rig_of(step: &Step, tracker: &PathTracker, followed: bool, kept: Option<&
     if first.text == "*" && step.entries.is_empty() {
         return Rig::Same;
     }
+    if hides_a_word(step, tracker) {
+        return Rig::Unknown;
+    }
     // Under `G66` and `MCALL L100` every move runs a program.
     let modal = || {
         let mut groups = tracker.interp.groups().iter();
@@ -536,6 +540,19 @@ pub fn rig_of(step: &Step, tracker: &PathTracker, followed: bool, kept: Option<&
         return Rig::Unknown;
     }
     rig
+}
+
+/// A word of the block that gEdit does not read (`F=DIA1Z5.`, `F=DIA1T2`), or a height of which no
+/// manual says that the control reads it: it stands behind a variable the block sets
+/// (`#1=5 G1 Z-5.`).
+fn hides_a_word(step: &Step, tracker: &PathTracker) -> bool {
+    let names = tracker.names.as_deref();
+    let runs_on = |token: &Token| !unread::swallowed(token, names).is_empty();
+    let is_z = |at: &usize| {
+        let mut reads = step.reads.iter();
+        reads.any(|read| read.token == *at && read.axis == "Z") || is_positioning(&step.tokens[*at])
+    };
+    step.tokens.iter().any(runs_on) || unread::behind_assignment(&step.tokens).iter().any(is_z)
 }
 
 fn is_silent(token: &Token) -> bool {
