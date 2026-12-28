@@ -1,6 +1,6 @@
 # Owner review pages
 
-The things in [TODO.md](../../../TODO.md) under "Waiting on the owner or a control expert, after the tag" no longer hold the v1.2.0 tag (the owner's decision of 2026-12-06; see [the finish plan](../v1.2-finish.md#c-kept-marked-after-the-tag-no-longer-holds-the-tag)): until they are answered, gEdit shows them marked. These pages turn them into checklists, so you can work through them at your own pace, in the repository, and tick the boxes (`[ ]` becomes `[x]`) as you go. Commit the ticks as you like; nothing depends on the order.
+The things in [the roadmap](../roadmap.md#waiting-on-a-fact-not-open-work) under "Waiting on a fact" (until 2026-12-28 in `TODO.md`, under "Waiting on the owner or a control expert, after the tag") no longer hold the v1.2.0 tag (the owner's decision of 2026-12-06; see [the finish plan](../archive/v1.2-finish.md#c-kept-marked-after-the-tag-no-longer-holds-the-tag)): until they are answered, gEdit shows them marked. These pages turn them into checklists, so you can work through them at your own pace, in the repository, and tick the boxes (`[ ]` becomes `[x]`) as you go. Commit the ticks as you like; nothing depends on the order.
 
 How to use a page:
 
@@ -19,4 +19,4 @@ How to use a page:
 | [owner-public-goldens.md](owner-public-goldens.md) | The goldens of your published programs (profile and program map), marked `ownerReviewed: false` | 23 |
 | [p4a-flags.md](p4a-flags.md) | The arc direction and compensation side flags (`G2`/`G3`, `G41`/`G42`, `RL`/`RR`, `DR+`/`DR-`) per dialect | 19 |
 
-The release build's own test is part B of [the finish plan](../v1.2-finish.md#b-the-owners-test-of-v120-holds-the-tag); the rows of [machine-facts.md](machine-facts.md) and of [manual-checks.md](manual-checks.md) do not hold the tag. The multi-channel presets (D64 in [TODO.md](../../../TODO.md)) and the private programs in `tests/real/` are not on these pages; they are answered by checking presets and by adding programs, not by ticking.
+The release build's own test is part B of [the finish plan](../archive/v1.2-finish.md#b-the-owners-test-of-v120-holds-the-tag); the rows of [machine-facts.md](machine-facts.md) and of [manual-checks.md](manual-checks.md) do not hold the tag. The multi-channel presets (D64 in [the roadmap](../roadmap.md#machine-facts-per-control)) and the private programs in `tests/real/` are not on these pages; they are answered by checking presets and by adding programs, not by ticking.

@@ -1,221 +1,520 @@
 # Roadmap
 
-A phased plan for a small team of part-time contributors. The phases are ordered by value for people who edit CAM output. Within a phase, items are listed roughly in build order. Dates are deliberately left out. A phase is done when its exit criteria are met, not when every item is finished.
+What gEdit has, what is open and what comes next, on one page. Since 2026-12-28 this page is also the list of open items: it replaces `TODO.md` and the finish plan of v1.2.0. Nothing is open work unless it is on this page.
 
-Legend: size **S / M / L**, delivery **Core / Script / Monaco / Profile** (see [README](README.md#conventions-used-in-these-documents)). Status in Phase 2: **shipped** (on `main`), **implemented** (built and tested, about to land on `main`), **planned** (a later Phase 2 milestone), **moved** (to Phase 3), **deferred** (moved to Phase 4 or the backlog), **cut** (no plan to build it). The milestones M6–M13 are those of [phase-2-implementation.md](phase-2-implementation.md#6-milestones).
+- The history of Phases 0 to 4, row by row, with the releases: [the roadmap as it stood on 2026-12-28](archive/roadmap-2026-12.md).
+- The lists this page was made from, with their finished items: [the TODO list of 2026-12-28](archive/todo-2026-12.md) and [the finish plan of v1.2.0](archive/v1.2-finish.md).
+- How gEdit is built and why: [architecture.md](architecture.md). The other plans: [the planning index](README.md).
 
-The open items and the decisions still to be made are collected in [TODO.md](../../TODO.md). How gEdit is built and why, with an index of the decisions and contracts the rows below cite, is in [architecture.md](architecture.md).
+Legend: size **S** a day or two, **M** one to two weeks, **L** several weeks, for a part-time contributor ([conventions](README.md#conventions-used-in-these-documents)). The sizes on this page are first guesses.
 
-## Status (2026-12-06)
+## Status (2026-12-28)
 
-- **Phases 0 to 4 are built.** **v1.2.0 is the first public release** and contains everything up to 2026-12-06 (the owner's decision of that day): Phase 4 (P4a to P4h) with the Wave X and Wave Y batches, the eleven built-in commands written in Rust with no shipped Python (the Python files were the test oracle until 2026-12-11), the demo scripts and **Add Demo Scripts**, the Backplot, the Insert panel and the eight-tab ribbon (see [After v1.2.0](#after-v120), whose heading is kept because the work was planned as coming after the release). v1.0.0 and v1.1.0 were tagged and never published. The owner's test of the release build holds the tag ([v1.2-finish.md](v1.2-finish.md), part B).
-- **After v1.2.0:** the parts D1 to D6 of the finish plan (NC correctness, speed, code leftovers, tests and CI, items that wait on a fact, script ideas); splitting the user guide into more pages. The open items are in [TODO.md](../../TODO.md).
-- **Proposed (2026-12-25, the owner):** five views of the program: path compare, the path coloured by a value, operation cards, a time strip and a setup sheet with a picture. Not designed and not scheduled; see [Views of the program](#views-of-the-program-proposed).
-- **Proposed (2026-12-26, the owner):** a calculator for machinists that reads from the program and writes back to it, as a page in a tab and a small panel. Designed in [calculator.md](calculator.md); step 1 is built and on `dev` since 2026-12-27 (pull request #19), not released; see [Calculator](#calculator-proposed).
-- **Not planned** ([list below](#not-planned)): simulation, removal of material, DNC, program management, conversational formats, and native menus on Windows and Linux.
+- **Released:** v1.2.0 (2026-12-08), the first public 1.x release. It holds Phases 0 to 4, the eleven built-in commands written in Rust, the Backplot and the Insert panel. It is on `main`.
+- **On `dev`, not released:** the control help round, seven more dialects (thirteen in all), the settings dialog in its new form, step 1 of the calculator and the fault fixes in the built-in commands of 2026-12-25 to 2026-12-28. The [CHANGELOG](../../CHANGELOG.md) lists them under *Unreleased*.
+- **Now: [Phase 5, Clean table](#phase-5-clean-table).** Every open item and every backlog item is done or closed in one phase, on `dev` (the owner, 2026-12-28).
+- **Next: [Phase 6, UI improvement and optimisation](#phase-6-ui-improvement-and-optimisation-next).** It starts from an empty list when Phase 5 has met its exit.
+- **Proposed, not scheduled:** [the views of the program and steps 2 and 3 of the calculator](#proposed-features-not-scheduled).
+- **Not planned** ([list below](#not-planned)): simulation, removal of material, DNC, program management, conversational formats and native menus on Windows and Linux.
 
-The history of each phase follows and is not rewritten; where a row says "planned" or "on `main` next", read the phase's own status line and this section.
+## What is built
 
-## Phase 0: Foundation (done)
-
-- Tauri 2 + SvelteKit app with a locally bundled Monaco (no CDN)
-- Fanuc and Heidenhain Klartext highlighting (Monarch grammars), basic cycle completions
-- Program map with tool calls and comments, click to jump
-- Code blocks from JSON, inserted from the ribbon
-- Python script runner: text on stdin, stdout and JSON shown in the output panel (replaced by the v2 script contract and removed at the end of Phase 1)
-- Open / Save / Save As with unsaved-changes tracking and a close guard (including macOS Quit)
-- Dialect detection on open (extension, then content), dialect selector, status bar with cursor info
-- Platform-aware shortcut labels
-
-The cleanup it left was done in Phase 1 (see [phase-1-implementation.md](phase-1-implementation.md)):
-
-| Item | Size | Link |
-|---|---|---|
-| Rewrite completion texts in English and move them toward the code database | S | [code-assistant](code-assistant.md#dictionary-driven-completion) |
-| Move document state out of `+page.svelte` into a document store (prepares tabs) | M | [editor-core](editor-core.md#multiple-documents-in-tabs) |
-| Test setup: fixture folder with sample CAM programs; unit tests for detection and program map | S | [dialect-profiles](dialect-profiles.md#migration-steps) |
-| CI builds for macOS, Windows and Linux; contributor guide; third-party license notices | S | [editor-core](editor-core.md#about-and-licenses) |
-| Keep UI strings in one place for later translation (rule for all new code) | S | [settings-ui](settings-ui.md#internationalization) |
-
-## Phase 1: MVP editor for CAM output (shipped)
-
-Exit criteria: a user can open several posted programs, navigate them by tool and block number, clean up and renumber them, scale feeds and speeds, list the tools, compare with the previous version, and save without changing encoding or line endings. Python is only needed for the script features.
-
-Status: shipped. Every row below exists, except what §10 of [phase-1-implementation.md](phase-1-implementation.md) records as deferred. The exit scenarios pass on macOS; the last part of the exit condition, the owner's confirmation of the CI bundles on Windows and Linux, is still open.
-
-| Area | Item | Size | Delivery |
+| Phase | What it gave | Plan of record | State |
 |---|---|---|---|
-| Editor | [Multiple documents in tabs](editor-core.md#multiple-documents-in-tabs) | M | Core |
-| Editor | [New untitled document](editor-core.md#new-untitled-document), [close, close all, save all](editor-core.md#close-close-all-save-all) | S | Core |
-| Editor | [Open files](editor-core.md#open-files) (multi-select, drag and drop, focus if already open) | S | Core |
-| Editor | [Recent files](editor-core.md#recent-files) | S | Core |
-| Editor | [Encoding and line endings](editor-core.md#encoding-and-line-endings) | M | Core |
-| Editor | [External change detection](editor-core.md#external-change-detection) | M | Core |
-| Editor | [Go to line or block number](editor-core.md#go-to-line-or-block-number) | S | Core |
-| Editor | [Next and previous tool change](editor-core.md#next-and-previous-tool-change) | S | Core |
-| Editor | [Program map](editor-core.md#program-map) from profile rules, plus quick outline, folding and sticky scroll | S | Core + Monaco |
-| Editor | [Bookmarks](editor-core.md#bookmarks): toggle, next/previous | M | Core |
-| Editor | [Monaco features exposed](editor-core.md#what-monaco-gives-us) in ribbon and command palette | S | Monaco |
-| Editor | [About and licenses](editor-core.md#about-and-licenses) | S | Core |
-| Profiles | [Built-in profiles as JSON](dialect-profiles.md#built-in-and-user-profiles) for Fanuc and Heidenhain | M | Core + Profile |
-| Profiles | [Detection](dialect-profiles.md#detection) and [outline runner](dialect-profiles.md#outline-program-map) replace hardcoded logic | S | Core |
-| Profiles | [Generated grammar and role colors](dialect-profiles.md#tokenizer-and-colors) | M | Core |
-| NC | [Transform framework](nc-transformations.md#transform-framework) and [number formatting](nc-transformations.md#number-formatting) | M | Core |
-| NC | [NC tokenizer](nc-transformations.md#nc-tokenizer-and-modal-interpreter) (TypeScript) | M | Core |
-| NC | [Renumber blocks](nc-transformations.md#renumber-blocks) (basic options), [remove block numbers](nc-transformations.md#remove-block-numbers) | M | Core |
-| NC | [Insert spaces](nc-transformations.md#insert-spaces-between-words), [remove spaces](nc-transformations.md#remove-spaces), [remove empty lines](nc-transformations.md#remove-empty-lines), [remove comments](nc-transformations.md#remove-comments), [convert case](nc-transformations.md#convert-case) | M | Core |
-| Assistant | [Hover explanations](code-assistant.md#hover-explanations-for-codes) for codes and addresses | M | Core |
-| Assistant | [Dictionary-driven completion](code-assistant.md#dictionary-driven-completion) | S | Core |
-| Compare | [Compare with an open document, a file or the saved version](file-compare.md#compare-with-an-open-document-a-file-or-the-saved-version) using [Monaco's diff editor](file-compare.md#what-monacos-diff-editor-provides) | S | Monaco + Core |
-| Scripting | [Metadata header](scripting.md#script-metadata-header), [parameters](scripting.md#parameters), [context](scripting.md#script-context), [output modes](scripting.md#output-modes) | M | Core |
-| Scripting | [Safe apply](scripting.md#applying-results-safely), [timeout and cancel](scripting.md#runtime-timeout-and-cancel), [security rules](scripting.md#security), [script folders and menu](scripting.md#script-folders-and-menu) | S | Core |
-| Scripting | Bundled: [scale feed rates](nc-transformations.md#scale-feed-rates), [scale spindle speeds](nc-transformations.md#scale-spindle-speeds), [tool list](nc-transformations.md#tool-list) | M | Script |
-| Settings | [Storage layout](settings-ui.md#storage-layout), [basic settings dialog](settings-ui.md#settings-dialog) | S | Core |
-| Settings | [Light/dark/system theme](settings-ui.md#themes-and-colors), [default shortcuts](settings-ui.md#keyboard-shortcuts), [window state](settings-ui.md#session-and-state) | S | Core |
+| 0 Foundation | The Tauri and SvelteKit app with a bundled Monaco, Fanuc and Klartext highlighting, the program map, open and save | [Phase 1 plan](phase-1-implementation.md) | released |
+| 1 MVP editor for CAM output | Tabs, encoding and line endings kept, profiles as data, renumber and clean-up, hover help, compare, the script contract | [Phase 1 plan](phase-1-implementation.md) | released |
+| 2 Real CAM output, safely | Lathes, Okuma and Sinumerik, machine configurations, backup and recovery, program checks, extents, address arithmetic, NC-aware compare and search, multi-channel programs, profiles and code files of the user's own | [Phase 2 plan](phase-2-implementation.md) | released |
+| 3 Understand and write | The modal interpreter in the app, the code inspector, hover in context, motion colours, parametric templates | [Phase 3 plan](phase-3-implementation.md) | released |
+| 4 Comfort and geometry | Translate, rotate and mirror, drilling-cycle expansion and time, typing help, split and channel views, Find in Folder, keys and packages of the user's own, the profile form | [Phase 4 plan](phase-4-implementation.md) | released |
+| After Phase 4 | The eleven commands built in, in Rust, with no shipped Python; demo scripts; the [Backplot](backplot.md); the Insert panel | [architecture.md](architecture.md), [deepening.md](deepening.md) | released in v1.2.0 |
+| Since v1.2.0 | [More dialects](more-dialects.md): Okuma machining centre, Haas, Mazak milling and series T, Brother, Heidenhain DIN/ISO, Fagor, and Sinumerik programs in ISO mode; [the control help round](control-help-coverage.md); [the settings dialog](settings-ui.md); [the calculator](calculator.md), step 1 | the notes linked in this row | on `dev` |
 
-## Phase 2: Real CAM output, safely (done)
+## Phase 5: Clean table
 
-Status: **M13 on `main`; Phase 2 done** (2026-10-09). The exit criteria of §2.2 of [phase-2-implementation.md](phase-2-implementation.md#22-phase-2-exit-criteria-testable) are checked by the cumulative runtime suite, with programs and golden results in `tests/fixtures/exit2/`. What was not built is listed under [What Phase 2 did not do](#what-phase-2-did-not-do). Release 1.0 (v1.0.0) was prepared on 2026-10-10: the tag is on `65d801a` and the release workflow built the draft, but v1.0.0 was **not published** (the owner, 2026-10-12): its draft was deleted that day and the tag stays as history. The first 1.x release is v1.1.0, after P4a (see [Releases](#phase-2-real-cam-output-safely-done)).
+**Goal.** Every open item and every backlog item is done or closed, so that Phase 6 starts from an empty list. One phase, no releases in between.
 
-Exit criteria: users can open the real output of their posts in all six dialects of that phase (thirteen since the Okuma machining centre of [step D7.1](more-dialects.md#d71-okuma-osp-machining-centre), Haas and Mazak of [step D7.2](more-dialects.md#d72-haas-milling-and-mazak-eiaiso), Brother of [step D7.3](more-dialects.md#d73-brother-and-hurco-nc) and Heidenhain DIN/ISO, in a first version, of [step D7.4](more-dialects.md#d74-heidenhain-diniso) were added, and Mazak turning (G-code series T) and Fagor milling, both in a first version, of [step D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26)) and trust what the editor reads, check a program before it goes to the machine, shift an address value without corrupting cycle depths, compare re-posted programs without numbering noise, check that the wait codes of a multi-channel program match, and describe their own machines, dialects and codes. Fanuc lathe output and Okuma OSP and Sinumerik turning are supported; Sinumerik milling is added in M9. The testable version is §2.2 of [phase-2-implementation.md](phase-2-implementation.md#22-phase-2-exit-criteria-testable), which also records the scope decision for every row below (§2.1) and what was deferred or cut (§11).
+Decided by the owner on 2026-12-28: all open positions and all backlog items are done in one phase; the work is merged on `dev`, not on `main`; the reason is a clean table before the work on the user interface and on speed begins.
 
-**Re-cut on 2026-09-30 (accepted 2026-10-01; [D69](phase-2-implementation.md#101-decided-by-the-owner-2026-09-22)).** Reading the owner's real programs right had no milestone of its own, although every later feature (checks, extents, address arithmetic, compare) reads values; it now comes first, as M9. Address arithmetic needs only the Python interpreter that shipped in M6, and a Z shift is a daily task that can scrap parts on Klartext and Sinumerik cycle depths, so it moved to M10 beside the checks and extents. The code inspector, hover with modal context, the TypeScript modal interpreter and the templates help understanding and writing but do not make CAM output safer, so they moved to Phase 3. Nothing has been released yet, and Phase 2's exit was four large milestones away, so the plan now releases after each milestone (table below) and real use can steer the next one.
+### Rules
 
-Status, milestone by milestone:
+- **Where the work goes.** Each piece is built on a branch from `dev` and merged into `dev`. Nothing of Phase 5 goes to `main`, and no release is cut inside the phase.
+- **An item leaves this page in one of three ways.** *Done:* the box is ticked in the commit that does the work. *Closed:* the owner decides against it, and it moves to [Not planned](#not-planned) with the reason. *Parked:* it moves to [Waiting on a fact](#waiting-on-a-fact-not-open-work), and only when the missing thing is a fact nobody here has (a machine, a real program, a manual page) and gEdit is on the safe side until then: it refuses, or leaves the text as written and says so, or shows the value as *verify*.
+- **A fault that changes a program wrongly without a word comes first** in its package. "Without a word" means no refusal, no row and no note.
+- **Every fix has a test that fails without it.** The built-in commands are in `src-tauri/crates/gedit-nc/src/`. A change of code data or of the modal state is a change of its own, with every reader of the changed member listed ([CODING_STANDARDS.md](../../CODING_STANDARDS.md)).
+- **No new feature** beyond the ones listed in [5i](#5i-backlog-features).
+- **What the work finds on the way.** A new fault that changes a program wrongly without a word is added to its package and fixed in the phase. Any other finding is added at the end of its package; at the exit the owner says for each: fix it now, close it or park it.
+- **An item has a number** (`5a-07`). A commit, a test and a pull request name the number of the item they close. A new item gets the next free number of its package; numbers are not used twice.
 
-| Milestone | What it delivers | Status |
-|---|---|---|
-| M6 | The Fanuc lathe profile (G-code systems A and B), profile inheritance for the built-in profiles, machine configurations, the Python modal interpreter, reference-aware renumbering, lathe-aware bundled scripts, and the macOS quit guard | shipped |
-| M7 | A backup before a save overwrites a file, crash recovery, session restore, per-file memory (cursor, bookmarks, a dialect or machine chosen by hand), read-only files and a lock per tab | shipped |
-| Windows pass | One spelling per path, long file names in the backup history, Windows device names refused, an interpreter lookup that never takes the Microsoft Store placeholders; the Rust tests run on Windows in CI | shipped |
-| M8 | Okuma OSP lathe and Sinumerik 840D turning: profiles, grammars and code databases, the Okuma unit systems as machine presets, the Sinumerik diameter default, and both dialects in the bundled scripts | shipped |
-| [M9](phase-2-implementation.md#m9-real-programs-read-right) | Real programs read right: a built-in Sinumerik milling profile, 5-axis and high-speed codes, the remaining tokenizer rules, per-machine `U`/`W` and tool-word choices, the values the editor reads wrong today, the detection leftovers and an automated check over the owner's local programs (exit X13) | shipped (on `main` since 2026-10-04; the Sinumerik milling profile is in v0.3.0) |
-| [M10](phase-2-implementation.md#m10-check-before-the-machine) | Check before the machine: block skip, selecting a tool segment, program checks, extents and address arithmetic (a shift that moves cycle depths with it, or refuses) | on `main` (2026-10-05); v0.4.0 is a draft |
-| [M11](phase-2-implementation.md#m11-compare-and-search) | Compare and search: review mode, merge in both directions, export, two files on disk; NC-aware search and replace; a regex help page | on `main` (2026-10-05); v0.5 follows |
-| [M12](phase-2-implementation.md#m12-multi-channel-programs) | Multi-channel programs: channels and wait codes in the machine configuration, the wait-code check, the map and tool list per channel, sync-point navigation, a one-way split into channel documents | on `main` (2026-10-08); v0.6 follows |
-| [M13](phase-2-implementation.md#m13-your-own-dialects-and-codes-and-the-phase-2-exit) | Your own dialects and codes, and the Phase 2 exit: user profiles and code files, the Profiles page, import and export of profiles and machines, typing options (upper case on every control) | on `main` (2026-10-09): user profiles and code files (two folders, a Profiles page, a test of a profile on the open program, reload on save, a profile of yours picked automatically only through rules it adds itself), machine import and export, and the typing options. **Phase 2 is done.** 1.0 follows the owner's bundle check |
+### Exit
 
-Releases (accepted 2026-10-01; [D70](phase-2-implementation.md#101-decided-by-the-owner-2026-09-22)). A tagged release follows each milestone that lands on `main`. A new CI release workflow builds the app for macOS, Windows and Linux on a version tag and attaches the bundles to a **draft** GitHub release; publishing it is the owner's call every time. Each release comes with a short owner checklist: open, edit, save byte-exact, the close guard, and one script with and without Python, on the three platforms. That checklist is also how the open Phase 1 exit check (the bundles on Windows and Linux) finally gets done; since 2026-10-12 that happens with v1.1.0.
+Phase 5 is done when all of this holds:
 
-**Superseded on 2026-10-17 (the owner): D70's release after each milestone no longer applies.** There are no incremental minor releases. The next public release is **v1.2.0** and it contains everything in [TODO.md](../../TODO.md): P4b, P4c, P4d, P4f, P4g, P4h, every backlog item and the owner's open reviews. Milestones still land on `main` one by one and the CHANGELOG's *Unreleased* entry grows until then; there are no dry-run builds per milestone, only one full local build and run at the end, then the tag. The release workflow, the draft and the owner's publishing stay as described above.
+1. No box is open in 5.0 to 5j: each is ticked, or the item has moved to Not planned or to Waiting on a fact, with its reason.
+2. Every question to the owner in [5.0](#50-prelude-the-owners-answers) has an answer.
+3. The gates pass on `dev`: the type check with 0 errors and 0 warnings, the unit tests, the crate's format, lint and tests, the build and the docs link check; CI on GitHub for `dev`; the macOS runtime suite on GitHub, the whole of it, once.
+4. The CHANGELOG has a line under *Unreleased* for every change a user can see, and the user guide says what the app does.
+5. Every item under Waiting on a fact names the fact it waits for.
 
-Decided by the owner on 2026-10-12: **v1.0.0 is never published**. It was built as a draft, the draft was deleted the same day, and the tag `v1.0.0` stays. The first 1.x release is **v1.1.0, after P4a**, with bug-fix round 1 and P4a; each later milestone that lands is the next minor version, a draft the owner publishes. (Superseded on 2026-10-17: the next release is v1.2.0, with everything in TODO.md.)
+### Packages and order
 
-| Release | Contents | Status |
-|---|---|---|
-| v0.2 | M6–M8 with the fixes made since; the release workflow comes first (size S) | published |
-| v0.3 | M9, with the Sinumerik milling profile | published |
-| v0.4 | M10 | published |
-| v0.5 | M11 | published |
-| v0.6 | M12, the owner answers of 2026-10-07 and 2026-10-08 | not cut on its own: folded into 1.0 (owner decision of 2026-10-09, one release at the end) |
-| 1.0 | M12, M12.5, M13, the Phase 2 exit, and Phase 3 (P3a, P3b); everything since v0.5.0 | tagged 2026-10-10 as v1.0.0 on `65d801a`; the release workflow built the draft with all its files; **never published** (the owner, 2026-10-12): the draft was deleted, the tag stays, and its changes ship in v1.1.0 |
-| 1.1 | v1.0.0 (not published) with bug-fix round 1 (`71f38d7`, on `main`), then the docs check (`bc33039`) and the Sinumerik `SLOT2`/`CYCLE72`/`ADIS=` data (`9319959`), and P4a (translate, rotate, mirror) | P4a is on `main` (`733f2e1`); tagged 2026-10-17 as v1.1.0 on `315249a`; the release workflow built the draft with all seven files; waiting for the owner's installer check on the three platforms, then publish. **v1.1.0 stays unpublished** like v1.0.0 (the owner, 2026-10-17); the owner checks only the newest draft |
-| 1.2 | **Everything in [TODO.md](../../TODO.md)** (the owner, 2026-10-17): P4e (split view, the channel view, Merge Channels Back, word marks, the aligned diff), P4b, P4c, P4d, P4f, P4g, P4h, the NC fix round, the Brand batch, every backlog item and the owner's open reviews | Wave X (P4b, P4c, P4d, backlog) built, reviewed and fixed (2026-10-22); **Wave Y (P4f, P4g, P4h and the Wave Y batches) built, reviewed and fixed on `v12/combine` (2026-10-28)**; next: the GitHub run, landing on `main`, one final local build and run (T046), the screenshots (T051), then the tag (the owner, T047); the owner checks only the newest draft; P4a's and P4e's manual checks are the checks of the phase plan §10 |
-
-Row by row:
-
-| Area | Item | Size | Delivery | Status |
-|---|---|---|---|---|
-| Profiles | [User profiles with `extends`](dialect-profiles.md#built-in-and-user-profiles), [profile editor](dialect-profiles.md#profile-editor) with pattern tester | M | Core | `extends` for the built-in profiles shipped (M6); user profiles with a lean editor (the JSON in a tab, a Profiles page, and a test of the profile on the open document) shipped (M13) |
-| Profiles | [Editing options](dialect-profiles.md#editing), [load and save formatting](dialect-profiles.md#load-and-save-formatting), per-profile colors | S | Core | editing options shipped (M13); load and save formatting deferred (backlog); per-profile colors deferred (Phase 4) |
-| Profiles | [Fanuc lathe child profile](syntax/syntax-fanuc.md#41-profiles-the-same-code-means-different-things); Sinumerik and Okuma OSP profiles, grammars and code databases ([Sinumerik](syntax/syntax-sinumerik.md), [Okuma](syntax/syntax-okuma.md)) | L | Core + Profile | Fanuc lathe shipped (M6); Okuma and Sinumerik turning shipped (M8); Sinumerik milling shipped (M9, WP9.1, R2) in v0.3.0; Okuma milling shipped as its own dialect with [step D7.1](more-dialects.md#d71-okuma-osp-machining-centre) (R9, under *Unreleased*) |
-| Profiles | Real programs read right: 5-axis and high-speed codes, the remaining tokenizer rules, per-machine `U`/`W` and tool words, number classes, detection leftovers, and an automated check over the owner's local programs | L | Core + Profile | shipped (M9, v0.3.0); new in the re-cut |
-| Machines | [Machine configurations](../user/machines.md): how a control reads numbers (or its unit system), the G-code system, diameter programming and the power-on modes, with one machine chosen per document | L | Core + Profile | shipped (M6; the Okuma and Sinumerik data in M8); used by the checks and extents (M10), compare (M11) and channels (M12); import and export shipped (M13); the inspector follows in Phase 3 |
-| NC | [Modal interpreter](nc-transformations.md#nc-tokenizer-and-modal-interpreter) (TypeScript + `gedit_nc.py`) | M | Core + Script | Python shipped (M6); the TypeScript half is in the Phase 3 table |
-| NC | [Reference-aware renumbering](nc-transformations.md#reference-aware-renumbering) (pulled forward from Phase 3) | L | Core | shipped (M6) for references inside the program; `M99 P`, `M98 P… Q…` and references across files stay in Phase 4 |
-| NC | [Renumber advanced options](nc-transformations.md#renumber-blocks), [block skip](nc-transformations.md#insert-and-remove-block-skip) | S | Core | advanced options deferred (Phase 4), except keeping the referenced numbers when block numbers are removed, shipped (M6); block skip implemented (M10, WP10.1) |
-| NC | [Insert](nc-transformations.md#insert-text-by-rule) / [remove text by rule](nc-transformations.md#remove-text-by-rule), [batch replace](nc-transformations.md#batch-replace-from-a-mapping-file), [address arithmetic](nc-transformations.md#arithmetic-on-address-values), [character cleanup](nc-transformations.md#character-cleanup) | M | Script | text by rule and batch replace deferred (backlog); address arithmetic implemented (M10, WP10.4, on the Python interpreter, with a parameter role for hole bottoms and a refusal for every cycle it cannot judge, R8); character cleanup cut, its reporting part is in the program checks (M10) |
-| NC | [Split by tool](nc-transformations.md#split-program-by-tool), [join programs](nc-transformations.md#join-programs) | M | Script | deferred (backlog or Phase 4) |
-| NC | [Extents](nc-transformations.md#extents), [program checks](nc-transformations.md#program-checks), [combined tool list](nc-transformations.md#combined-tool-list) | M | Script | extents and program checks implemented (M10, WP10.2 and WP10.3); combined tool list deferred (backlog or Phase 4) |
-| NC | [Multi-channel programs](phase-2-implementation.md#m12-multi-channel-programs) (from the backlog): the channels and wait-code patterns of a machine in its configuration, a check that the wait codes of the channels match, the map and tool list per channel, sync-point navigation, a split into channel documents | L | Core + Script | shipped (M12), with the wait codes as a plain list per machine and presets marked *verify*; the side-by-side channel view is Phase 4 |
-| Assistant | Hover with cycle parameters and modal context, the code inspector with value editing, parametric templates | M | Core | moved to Phase 3 (table below) |
-| Editor | [NC-aware whole-address match](editor-core.md#nc-aware-whole-address-match), [find-all results panel](editor-core.md#find-all-results-panel), [search in open documents](editor-core.md#search-in-all-open-documents), [replace into new document](editor-core.md#replace-into-a-new-document) | M | Core | implemented (M11), with a replace count and word conditions (`S>2000`) |
-| Editor | [Next and previous NC event](editor-core.md#next-and-previous-nc-event), [bookmarks v2](editor-core.md#bookmarks) (names, panel, persistence) | M | Core | bookmark persistence shipped (M7); names and panel deferred (Phase 4); NC event not built (the owner, 2026-10-12) |
-| Editor | [Block range](editor-core.md#select-or-delete-a-block-range), [tool segment](editor-core.md#select-or-extract-a-tool-segment), [insert/append file](editor-core.md#insert-file-and-append-file) | S | Core | selecting a tool segment implemented (M10, `Mod+F7`); the rest deferred (Phase 4) |
-| Editor | [Read-only files](editor-core.md#read-only-files), [backup and recovery](editor-core.md#backup-on-save-and-crash-recovery) | S | Core | shipped (M7) |
-| Editor | [OS file associations](editor-core.md#os-file-associations) | S | Core | deferred (Phase 4) |
-| Editor | macOS quit guard: Dock → Quit and logout stop at the unsaved-changes prompt (deferred from Phase 1) | S | Core | shipped (M6) |
-| Editor | [Forced uppercase](editor-core.md#forced-uppercase), [prevent joining blocks](editor-core.md#prevent-joining-blocks) | S | Core | shipped (M13): letters typed in code are made upper case on every control (comments, strings and free text as typed), Backspace and Delete do not join two blocks of text, and a session switch |
-| Editor | [Bundled user guide](editor-core.md#bundled-user-guide), [regex help](editor-core.md#regular-expression-help) | S | Core | in-app guide cut (the guide is `docs/user`); regex help is a page there, `docs/user/regex.md` (M11) |
-| Compare | [Ignore options](file-compare.md#ignore-options) via [review mode](file-compare.md#nc-aware-review-mode), [word-level marking](file-compare.md#word-level-marking) | M | Core | review mode implemented (M11), without a numeric tolerance (cut); word-level marking deferred (Phase 4) |
-| Compare | [Merge in both directions](file-compare.md#copy-differences-in-both-directions), [export differences](file-compare.md#export-differences), two files on disk | M | Core | implemented (M11) |
-| Scripting | [External commands](scripting.md#external-commands) | M | Core | cut: a script can start a program itself |
-| Settings | [Full settings dialog](settings-ui.md#settings-dialog), [role color editor](settings-ui.md#themes-and-colors), [session restore and per-file memory](settings-ui.md#session-and-state), [profile import/export](settings-ui.md#configuration-portability) | M | Core | session restore and per-file memory shipped (M7); the dialog grows by pages (Machines in M6, Profiles in M13), without a search box; import and export of profiles and machines shipped (M13); role color editor deferred (Phase 4) |
-
-### What Phase 2 did not do
-
-The exit criteria hold, and these things the original Phase 2 listed were moved or cut on purpose; §11 of [phase-2-implementation.md](phase-2-implementation.md#11-deferred-or-cut-items-phase-2--phase-3-or-backlog) gives the reasons.
-
-- **Moved to Phase 3:** the code inspector and editing values in it, hover with cycle parameters and modal context, the TypeScript modal interpreter, and parametric templates (exit criteria X7 and the templates half of X9).
-- **Deferred to Phase 4** (the rows of the Phase 4 table): advanced renumber options, `M99 P` and cross-file references in reference-aware renumbering, word-level marking in compare, bookmark names and panel, selecting or extracting a block range, insert and append file, OS file associations, per-profile colors and the role color editor, and the **side-by-side channel view**.
-- **Deferred to the backlog** (or to Phase 4, if asked for): insert and remove text by rule, batch replace from a mapping file, a combined tool list, split by tool and join programs, and load and save formatting.
-- **Cut:** external commands (a script can start a program itself), a numeric tolerance in compare, an in-app copy of the user guide, character cleanup with transliteration tables, and a global viewer mode.
-- **Not covered by a profile (then):** Okuma milling waited for a machining-centre programming manual (R9), and the user guide said its tool list was not reliable (manual check D3-3, 2026-10-25). Both are closed by [step D7.1](more-dialects.md#d71-okuma-osp-machining-centre). The channel presets are generic and marked *verify*; the owner checks them on a real machine.
-
-The release notes of 1.0 repeat this list.
-
-## Phase 3: Understand and write (done)
-
-Exit criteria: a user can put the cursor in any block and see what each word means and what is in force there (the code inspector), change a value from the inspector, read a cycle's parameters and the modal context in the hover, see at a glance how each line moves (motion colors), and insert parameterized templates in place of the old code blocks. The TypeScript modal interpreter gives the same answers as the Python one, line by line. These are exit criteria X7 (the inspector) and the templates half of X9 of the former Phase 2 plan, plus X14–X18 (hover, parity, motion colors, no regression within the budgets, cycle forms and the template manager); X9 keeps the user-profile and code-file half in Phase 2.
-
-Status: **done (2026-10-10); the plan of record is [phase-3-implementation.md](phase-3-implementation.md)**, with two milestones, both on `main`, reviewed and fixed: **P3a "Understand a block"** (on `main` 2026-10-09: P3.1, P3.2a/b, P3.3 and P3.7 with the user guide; two reviews, a skeptic pass and both fix batches; runtime suite 130 of 130 on the GitHub runner, run 37971477581) and **P3b "Write with templates"** (on `main` 2026-10-10: the prelude, P3.4 the engine, P3.6 the content of 49 templates for the six built-in sets, all still marked "review pending", P3.8 cycle forms, formulas and the engine of "from selection", P3.5 the Insert tab, completion and Edit Cycle, P3.5x the deletion of the Phase 1 blocks, P3.9 the template manager and New Template from Selection, with the user guide page [Writing with templates](../user/templates.md); the NC review (17 findings), the code review (17), the skeptic pass (31 confirmed, 2 partly, none rejected), their fix batches and a fuzz review of the fast block-number scan; the harness scenarios of H3b and the 8 ms slices measured again; runtime suite 133 of 133 on the GitHub runner, run 38013719677). The owner's review of the template content is still to come (G10); the one release, v1.0.0, was prepared on 2026-10-10 as a draft and was not published (the owner, 2026-10-12); its changes ship in v1.1.0, after P4a. The designs that the Phase 2 plan kept for Phase 3 moved there.
-
-| Area | Item | Size | Delivery | Plan | Status |
-|---|---|---|---|---|---|
-| NC | [Modal interpreter](nc-transformations.md#nc-tokenizer-and-modal-interpreter), TypeScript half, matching the Python one on the shared goldens, line by line | M | Core | [P3a](phase-3-implementation.md#p3a-understand-a-block): P3.1 | done: reviewed and fixed, on `main` |
-| Assistant | [Code inspector panel](code-assistant.md#code-inspector-panel), [edit values](code-assistant.md#edit-values-in-the-inspector) | M | Core | P3a: P3.2a (reading a word, the rows, editing a value), P3.2b (the panel) | done: reviewed and fixed, on `main` |
-| Assistant | [Hover with cycle parameters and modal context](code-assistant.md#hover-explanations-for-codes) | S | Core | P3a: P3.3 | done: reviewed and fixed, on `main` |
-| Profiles | Motion-mode line coloring from the modal interpreter ([tokenizer and colors](dialect-profiles.md#tokenizer-and-colors)): a colored mark beside each line that moves (rapid, straight, arc, thread, cycle), with a setting | M | Core | P3a: P3.7 | done (AD-34): reviewed and fixed, on `main` |
-| Assistant | [Parametric templates](code-assistant.md#parametric-templates), [placeholders](code-assistant.md#placeholders), [file-based templates](code-assistant.md#template-files-and-management): the engine | M | Core | [P3b](phase-3-implementation.md#p3b-write-with-templates): P3.4 | done (AD-37, AD-38): the engine, the file format, 8 ms index slices; reviewed and fixed, on `main` |
-| Assistant | [Templates in completion](code-assistant.md#templates-in-completion) and in the Insert tab, in place of the blocks JSON | M | Core | P3b: P3.5, then P3.5x deletes the blocks | done: the Insert tab by template group with Favorites, completion on an empty line, the palette, Edit Cycle; the blocks are deleted; reviewed and fixed, on `main` |
-| Assistant | Template content for the built-in dialects, marked "review pending" until the owner's review | M | Profile | P3b: P3.6 | done: 49 templates in the six built-in sets, mill and lathe sets apart, all still marked "review pending"; reviewed and fixed, on `main`; the owner's review (G10) follows |
-| Assistant | [Cycle forms](code-assistant.md#cycle-forms), [formula parameters](code-assistant.md#formula-parameters), [template manager UI and create from selection](code-assistant.md#template-files-and-management) | M | Core | P3b: P3.8 (cycle forms, formulas, the engine half of "from selection"), P3.9 (the manager) | done (X18): Edit Cycle, formula fields, the manager with save through the file's document, New Template from Selection; reviewed and fixed, on `main` |
-| Profiles | Form-generated profile editor with a live preview, beside the template manager UI ([phase-2-implementation.md §11 item 1](phase-2-implementation.md#11-deferred-or-cut-items-phase-2--phase-3-or-backlog); D40) | M | Core | not in P3b (the session plan has the template manager only; [Phase 3 plan §9](phase-3-implementation.md#9-owner-decisions-and-defaults) item 9) | deferred (Phase 4) — built in P4h (P4.40) |
-
-### Bug-fix round 1 (done, no release)
-
-Status: **done and on `main` (2026-10-10, `71f38d7`; CI and the runtime suite, 149 of 149 scenarios, green on `main`); the plan of record is [bugfix-round-1.md](archive/bugfix-round-1.md).** Between Phase 3 and the release the owner asked for the known bugs and risks to be fixed first. The round is not a phase and adds no feature row: it fixed the items of the "Bugs and risks" part of [TODO.md](../../TODO.md) (data safety, scripts and platform, performance, NC correctness, UI), filled the Fanuc, Sinumerik, Klartext and Okuma code databases from the control manuals (every new entry marked for the owner's review), re-cut the ribbon into seven tabs, and was checked by an NC review, a code review and a skeptic pass with their fix batches. It is on `main` under *Unreleased* in the [CHANGELOG](../../CHANGELOG.md); v1.0.0 was not published (the owner, 2026-10-12), and the round ships in v1.1.0, after P4a. What it left is in the backlog below and in [TODO.md](../../TODO.md).
-
-## Phase 4: Comfort and geometry
-
-Exit criteria: geometry transforms and cycle expansion work reliably on the fixture set, and the editor has the comfort features long-time users expect. This was Phase 3 before the re-cut of 2026-09-30.
-
-Status in short (2026-12-06): **all eight milestones, P4a to P4h, are built, reviewed and fixed** (P4a, P4e and the Wave X and Wave Y milestones on `main`) and ship in v1.2.0; the transforms and the expansion are built-in Rust commands since 2026-12-05/06. The long paragraph below is the status as it stood on 2026-10-29 and is kept as written.
-
-Status: **plan of record since 2026-10-12 ([phase-4-implementation.md](phase-4-implementation.md)); the owner's answers to its 25 questions are in. P4a (translate, rotate, mirror on a shared path tracker) is on `main` (`733f2e1`, 2026-10-17) and released as v1.1.0 (the draft is built; the owner's installer check is open). P4e (split view, the channel view, Merge Channels Back, word marks and the aligned diff) is on `main` (`1c131ba`, 2026-10-17; runtime suite 154 of 154) ([P4e](phase-4-implementation.md#p4e-side-by-side), the fixes in [§7 #451–#472](phase-4-implementation.md#7-where-phase-4-deviated-from-the-contracts)). The order from here (the owner, 2026-10-17): no incremental releases, v1.2.0 contains everything in TODO.md. P4e lands; then the triage of every TODO item (the owner approves it), in parallel the owner's checklist pages (the G10 reviews, machine facts, manual checks) and the Brand batch (gEdit's look follows peterbuilds.dev, a new app icon the owner approves first); the owner approved the triage on 2026-10-17 ([v1.2-triage.md](archive/v1.2-triage.md); the answers are in [phase-4-implementation.md §9](phase-4-implementation.md#9-owner-decisions-and-defaults)); a **pre-wave step** beside the Brand batch (the NC fix round with its own NC review and skeptic: the taper `R` of `G90`/`G92`/`G94`, the Klartext plane lengths, the follow-up of NC-3, the all-zero `PLANE SPATIAL … TURN`; the fuzz review of the transforms); then **Wave X** (P4b, P4c and P4d side by side, with backlog batches in untouched areas; P4b's prelude branches from the NC fix round and starts with extracting `_nc_run.py`, CODE-6), then **Wave Y** (P4f, P4g, P4h), then one final local build and run and the tag v1.2.0.** **Wave X status (2026-10-22): built, reviewed and fixed on `v12/wave`:** P4b (drilling cycles and time: Expand Drilling Cycles, Statistics and Time, Motion and limits), P4c (editor comfort: auto-space, the automatic block number, bookmark names and panel, block range, Insert File and Append File, printing) and P4d (the advanced renumber options, references across programs, Update References in Other Documents), the backlog batches, the combined review of the wave (NC, code, skeptic) with its fix batches and the owner's answers of 2026-10-19 to 10-22; late in Wave X: the regular-expression guard in a background reader (T171, T227), the two-pane rows of `p4-perf` (T035), the IS-A preset and the Point-less feeds option (T083, T084); then Wave Y (P4f, P4g, P4h and the left-overs in [TODO.md](archive/todo-2026-10.md#wave-y--later-left-over-from-wave-x)). **Wave Y status (2026-10-29): built, reviewed and fixed on `v12/combine` (round Y review fixes included):** P4f (Find in Folder, file associations and one running instance, a machine for a folder, channel files on disk, the job list and a check that follows jumps), P4g (your own keys, packages, Export and Import Configuration, the settings search, the language setting), P4h (the schemas, the profile form, role colours, `tabWidth` and `rulers` per profile, the Numbers table, extra axes and builder codes) and the Wave Y batches (BL-NC-data, BL-NC-scripts and the feed marker, BL-templates-data, BL-perf-python, BL-NC-geometry with its skeptic fixes, the Okuma plane codes, BL-docs), each with its reviews, skeptic and fix batches; the runtime suites `p4f`, `p4g` and `p4h` are written (190 scenarios) and run only on GitHub. Next: the GitHub run, landing on `main`, the final build (T046), the screenshots (T051) and the tag (the owner, T047). Cut by the owner on 2026-10-12: next and previous NC event, the channel sync timeline, moving the configuration folder (see [Not planned](#not-planned)). Closed: the `toolWord` variant.
-
-| Area | Item | Size | Delivery |
+| Package | What | Open items | Size |
 |---|---|---|---|
-| NC | [Translate](nc-transformations.md#translate-coordinates), [rotate](nc-transformations.md#rotate-coordinates), [mirror](nc-transformations.md#mirror-coordinates) (with a Z mirror for the counter spindle on a lathe) | L | Script |
-| NC | [Expand drilling cycles](nc-transformations.md#expand-drilling-cycles), [statistics and time estimate](nc-transformations.md#statistics-and-time-estimate) | M | Script |
-| Compare | [Aligned NC-aware diff with merge](file-compare.md#aligned-nc-aware-diff-with-merge) (decided in, owner 2026-10-12), [word-level marking](file-compare.md#word-level-marking) | L | Core — built in P4e (P4.24, P4.25) |
-| Editor | [Split view](editor-core.md#split-view) (built in P4e, P4.21), [printing](editor-core.md#printing), [find files in folders](editor-core.md#find-files-in-folders) | M | Core — Find in Folder built in P4f (P4.28) |
-| Editor | [Channel view](phase-2-implementation.md#11-deferred-or-cut-items-phase-2--phase-3-or-backlog): the channels of a program in parallel editable panes, lined up at their wait codes (deferred from Phase 2's multi-channel milestone) | L | Core — built in P4e (P4.22) |
-| Editor | [Auto-space while typing](editor-core.md#auto-space-while-typing), [automatic block number on Enter](editor-core.md#automatic-block-number-on-enter) | M | Core |
-| Editor | [Bookmark names and panel](editor-core.md#bookmarks), [block range](editor-core.md#select-or-delete-a-block-range), [insert/append file](editor-core.md#insert-file-and-append-file), [OS file associations](editor-core.md#os-file-associations) | M | Core — file associations and one instance built in P4f (P4.29) |
-| NC | [Renumber advanced options](nc-transformations.md#renumber-blocks); `M99 P`, `M98 P… Q…` and cross-file references in [reference-aware renumbering](nc-transformations.md#reference-aware-renumbering) | M | Core |
-| Scripting | [Script packages](scripting.md#plugins) enable/disable, per-script shortcuts | S | Core — built in P4g (P4.35) |
-| Settings | [Keyboard shortcut customization](settings-ui.md#keyboard-shortcuts), [full config export/import](settings-ui.md#configuration-portability), [UI translations](settings-ui.md#internationalization) | M | Core — built in P4g (P4.34, P4.36, P4.37) |
-| Settings | Per-profile colors and the [role color editor](settings-ui.md#themes-and-colors), a settings search box, JSON Schemas for profiles and machines | M | Core — built in P4g (search) and P4h (P4.39, P4.41) |
-| Profiles | Form-generated profile editor with a live preview (D40; moved from Phase 3 by the P3b prelude, 2026-10-09) | M | Core — built in P4h (P4.40) |
-| Profiles | Per-profile `tabWidth` and `rulers` (§11 item 21; the completion mode, the hover delay and modifier modes and a recently-used switcher are cut, the owner, 2026-10-12) | S | Core — built in P4h (P4.42) |
-| Machines | The later machine parameters (§11 item 26): folder-to-machine rules, machine limits (top spindle speed, travel) used by the program checks, per-block parameter units (`G76` `P`), editing per-class number input in the dialog (or when asked for) | M | Core + Profile — folder rules built in P4f (P4.30a), the Numbers table, extra axes and the block-aware `G76` `P` in P4h (P4.43) |
-| Editor | Multi-channel, the rest (§11 item 28): merging a split channel document back into its source (built in P4e, P4.23), channel-aware compare and search scope, writing the split channels to disk, a check that follows jumps, folder-aware sibling lookup, and sync presets per control | L | Core — built in P4f (P4.30b, P4.31, P4.32); sync presets per control: no new data (Q4f-6) |
+| [5.0](#50-prelude-the-owners-answers) | The owner's answers to the collected questions | 14 | S |
+| [5a](#5a-position-commands) | Translate, Rotate, Mirror and Address Arithmetic | 33 | L |
+| [5b](#5b-feeds-speeds-taps-and-the-tool-list) | The two scale commands, the taps, the tool list and what the modal state reads as a feed or a speed | 23 | L |
+| [5c](#5c-cycles-reports-checks-and-the-backplot) | Expand Drilling Cycles, Extents, Statistics and Time, Check Program, Renumber, the Fanuc data lines and the Backplot | 26 | L |
+| [5d](#5d-the-dialects-added-since-v120) | What is left in each dialect added since v1.2.0 | 56 | L |
+| [5e](#5e-speed) | Timings and the slow paths | 9 | M |
+| [5f](#5f-app-settings-and-code-leftovers) | The app window, the settings dialog and code leftovers | 18 | M |
+| [5g](#5g-tests-ci-and-checks-in-the-app-window) | Tests, CI, the runtime suite and the checks nobody has made in a real window | 11 | M |
+| [5h](#5h-control-help) | Code entries and templates: the known faults and the gaps per control | 10 | L |
+| [5i](#5i-backlog-features) | The eleven backlog features | 11 | L, several times |
+| [5j](#5j-docs-and-the-exit) | The user guide, the screenshots, the records and the exit gates | 5 | M |
+| | **Together** | **216** | |
 
-Reference-aware renumbering, once a Phase 3 row, was pulled forward and shipped in Phase 2 (M6). The Phase 2 rows marked "deferred (Phase 4)" are in this table; §11 of [phase-2-implementation.md](phase-2-implementation.md#11-deferred-or-cut-items-phase-2--phase-3-or-backlog) lists them with the reasons.
+The order: 5.0 first, because some answers decide what an item becomes. Then 5a, 5b and 5c, one after the other: they are the faults that can spoil a part, and they share the modal reader and the path tracker, so two of them at a time would change the same files. 5d follows them for the same reason. 5f, 5g and 5h touch other files and run beside them from the start. 5e comes after 5a to 5d, so that the code it measures is the code that stays. 5i is the largest part of the phase and comes after 5a to 5c: each feature gets a short design note first, and the owner reads it before it is built. 5j is last.
 
-## After v1.2.0
+### 5.0 Prelude: the owner's answers
 
-Status: **built on `dev` (2026-12-06) and part of v1.2.0** (the owner's decision of 2026-12-06: v1.2.0 contains everything up to that day). Planned as work for a release after v1.2.0, which is why the heading says so. What does come after v1.2.0 is in [Status](#status-2026-12-06) above.
+Questions collected from the items below and from the design notes. Each is asked once; the answer is written here, and the item it belongs to is then done, closed or parked.
 
-| Area | Item | Size | Delivery | Status |
-|---|---|---|---|---|
-| Editor | [Backplot](backplot.md): the toolpath of the active program as lines in a panel in a new right region, 2D for turning and 3D for milling, tool vectors, a caliper, a link with the editor, and a list of what is not drawn | L | Core | built on `dev` (2026-12-06), in v1.2.0 |
-| Scripting | The eleven bundled commands as built-in commands in Rust (the crate `gedit-nc`), without Python; no script files and no library shipped; demo scripts and **Add Demo Scripts** for the user's own Python scripts (the owner, 2026-12-06) | L | Core | built on `dev` (2026-12-06), in v1.2.0 |
+- [ ] 5.0-01 **The decisions of bug-fix round 1 you may veto**: the defaults are in [the record, section 2](archive/bugfix-round-1.md#2-owner-decisions-and-the-defaults-taken).
+- [ ] 5.0-02 **The Linux package name** (optional): the `.deb` is called `g-edit` (from the product name) and installs `/usr/bin/gedit-nc`. A change needs a decision on the product name, not on the code.
+- [ ] 5.0-03 Settings dialog: **The list of machines or profiles beside the form** was left out on purpose (the form keeps the whole width). Say so if you want it after all.
+- [ ] 5.0-04 Okuma OSP-P300S: **`TL=` on a machine with 200 or more offsets:** without a machine `TL=012112` is read as tool 21, not tool 12. The program does not show which is meant. Should the tool list say once that it assumed two-digit offsets?
+- [ ] 5.0-05 Heidenhain DIN/ISO: **D7 line:** which of the rest of D7 are wanted, and whether a first release with every position command refusing is worth shipping.
+- [ ] 5.0-06 Fagor: **Decided in the working session, for you to confirm:** the name "Fagor CNC 8065/8070, milling"; milling before turning; no file extension; Scale Spindle Speeds refuses. The 8060 is not named, because no manual proves it.
+- [ ] 5.0-07 Fagor: **A plain program cannot be told from Fanuc or Sinumerik.** Is a question wanted when a program has the cycle form with `Z` and `I` and no `R` (`G81 Z2 I-10`)?
+- [ ] 5.0-08 **WFL:** is a warning wanted for the diameter switch inside `TLCH1` and `TLCH4`, or is the paragraph in the guide enough?
+- [ ] 5.0-09 **Mazak, the second feed `E`** ([5d](#haas-and-mazak)): does Scale Feed Rates scale it with the feeds, or leave it as written with a note, as now?
+- [ ] 5.0-10 **Calculator, the source of the starter values:** may the materials table name the book its ten starter rows were calculated from ([calculator.md](calculator.md#open-points))?
+- [ ] 5.0-11 **More dialects, the three working decisions of the prelude**, taken as proposed on 2026-12-25 and never confirmed ([more-dialects.md](more-dialects.md#questions-for-the-owner)): a Fanuc-like control is chosen automatically only on a decisive marker; a control is a child profile or a preset as the plan proposes; a dialect ships without a real program, marked "not tried on real output".
+- [ ] 5.0-12 **`@lucide/svelte`:** may the dependency be downloaded, so that the icons move from `lucide-svelte` to it ([5f](#5f-app-settings-and-code-leftovers))?
+- [ ] 5.0-13 **The proposed features:** do [the views of the program and steps 2 and 3 of the calculator](#proposed-features-not-scheduled) stay outside Phase 5, as this page has them, or are they part of it?
+- [ ] 5.0-14 **The release after Phase 5:** is `dev` released when the phase has met its exit, or together with Phase 6? This page plans no release.
 
-**Scripting, 2026-12-06.** The Python scripts that used to ship with the app (`src-tauri/resources/scripts/`) were replaced by the built-in Rust commands of the crate `gedit-nc`, on the owner's decision that gEdit no longer ships Python scripts and leaves Python entirely to the user. The eleven commands keep their place, forms and results; the Python library `gedit_nc` is no longer provided, gEdit sets no `PYTHONPATH`, and a user script gets the program on stdin and the JSON context file named by `GEDIT_CONTEXT`. The contract of [scripting.md](scripting.md) is otherwise unchanged. The old Python files moved to `tests/python/oracle/` and were not shipped. They stayed as the test oracle that the Rust crate was held equal to. On 2026-12-11 the oracle was retired: its answers are recorded fixtures that the crate's tests replay, and the Python is deleted (AD-60 in [architecture.md](architecture.md), candidate 2 of [deepening.md](deepening.md)). Rows above that name a script file (`extents.py` and the like) describe how the feature was first built.
+### 5a Position commands
 
-## Views of the program (proposed)
+Translate, Rotate, Mirror and Address Arithmetic. All of these are in v1.2.0 unless an item says otherwise; "pull request #17" is the change of 2026-12-27 that made the commands read every way to a block (a jump, a loop, a call). A `[` and a `]` in a sample mark the selection, and a `/` separates blocks.
+
+The branch `fix/position-silent-three` is in work on 2026-12-28 and closes the first three items. It also brings findings of its own, written for the old `TODO.md`; they are added here when it is merged.
+
+Changed or left wrongly without a word; these come first:
+
+- [ ] 5a-01 **Next fix: Mirror and Rotate plunge at the unturned point when the first selected move writes only Z.** An ordinary selection: `G0 X30. Y10. Z50.` / `[G1 Z-5. F100.` / `X50.` / `Y40.` / `G0 Z50.]`. Rotate by 90 degrees leaves `G1 Z-5.` at X30 Y10 and writes `X-10. Y50.` behind it, so the tool plunges beside the turned contour and cuts across the part; Mirror the same (`X-50.`). Nothing says so. Older than pull request #17. Translate adds the missing word and is right. *In work on the branch `fix/position-silent-three` (2026-12-28).*
+- [ ] 5a-02 **Translate in Z adds a Z word behind a retract that gEdit does not follow.** Klartext `L Z-5 F100` / `L X+30` / `L M140 MB MAX` / `[L X+9 Y+9 R0 FMAX` / `L Z-3 F100]` becomes `L X+9 Y+9 Z-4 R0 FMAX`: a rapid at depth (`M140 MB` moves away along the tool axis, TNC 640 technical manual, NC software 34059x-09, p. 2819); `PLANE ... MB MAX` the same. Brother `G0 Z50.` / `T2 M6` / `[G0 X9. Y9.` / `G43 H2 Z50.]` becomes `G0 X9. Y9. Z51.` without a length offset; `G100 T2` and `G30 P2` the same. Sinumerik `G74 Z1=0` and `G75`: `G0 X9 Y9 Z51`. Older than pull request #17, which closed it only where the selection starts on a block that `/` or an `IF` can pass over, or where a jump comes in below its first move (`note_retract` in `translate.rs`); the plain form needs the same rule. *In work on the branch `fix/position-silent-three` (2026-12-28).*
+- [ ] 5a-03 **Rotate and Mirror over a change of the zero point:** `G54 G0 X5. Y5.` / `G55` / `G0 X20.`, turned by 90 degrees, becomes `G0 X-5. Y20.`: the 5 is the Y of `G54`, not of `G55`. Every mill dialect, a whole program and a selection, without a word. Older than pull request #17. A block behind such a change has to write both words, or the run refuses it. *In work on the branch `fix/position-silent-three` (2026-12-28).*
+- [ ] 5a-04 **Sinumerik, `/` and `/1` are two skip levels** (`/` is `/0`, the first one; 840D sl NC programming 2019, p. 53), but gEdit takes them as one switch, as other controls do: `/1 ROT RPL=30` / `/ ROT` / `[G0 X20 Y3]` is changed by all four position commands, although the frame can still be on. Older than pull request #17. The other way round `/0 ROT RPL=30` / `/ ROT` is refused, although it is one level.
+- [ ] 5a-05 **What the position commands still do not see on another way to a block** (a jump, a loop, a call; all found by runs, the lines above the block are judged): a `B` axis a Fanuc lathe profile does not have (`G0 B30.` at the end of a loop, Mirror is silent); a shift of the zero point (`G52 X5. Y5.` at the end of a loop, Mirror and Rotate do not warn); a Sinumerik lathe `MCALL CYCLE81(...)` at the end of a loop (Translate and Address Arithmetic change `X`; Mirror refuses).
+- [ ] 5a-06 **Address Arithmetic on a whole program with a Klartext keyword gEdit does not know** (`FUNCTION PARAXMODE X Y W`): no warning. On a selection all four commands give one, on every way that leads there. The warning names `FUNCTION` only.
+- [ ] 5a-07 **`G91 G28 B0.` after `G0 B30.`**: Translate still takes the table for turned, after `G0 B#1` it does not.
+- [ ] 5a-08 **A subprogram nothing in the file calls, above another one** (`O2` … `N10 M98 P3 L3` / `G91 G0 Z50.` / `M99` / `O3` / `G0 X3. Y7.` / `G0 X0. Y20.` / `[N20 G90 G0 Z5.]`): the second pass of `O3` comes from `G91`, but no way that begins at `O1` leads there, so Translate changes the block without a word. The warning for a program that nothing calls (`program-again`) is not given for it either, nor for one that ends in Sinumerik `RET` or Okuma `RTS`.
+- [ ] 5a-09 **Translate, a subprogram whose first selected move leaves out a shifted axis** (`G90 G0 X0. Y0. Z50.` / `M98 P2` / `M30` / `O2` / `G0 X0. Y0.` / `G0 Z50.` / `M99`, the two moves selected, a shift in Z): it is changed without a word, although the first move runs at the height of the caller, which does not move. It is refused only where the lines above `O2` end with other modes than the call has. As before; found 2026-12-27.
+- [ ] 5a-10 **A jump or a loop inside the selection that passes over its first moving block** (`IF[#1EQ1]GOTO9` / `G90 G0 X0. Y7.` / `N9 G91 G0 X5.`, all selected; a `WHILE` whose body does not run once): the block behind it starts at the unmoved point of the lines above, and Translate, Mirror and Rotate do not say so. As before; found 2026-12-27 by random programs. Refusing every loop that might not run once would refuse plain programs.
+- [ ] 5a-11 **A code inside a macro called by `G66`** (`G66 P9010`, and `O9010` in the same file holds `G91` or `G68`): the position commands do not see it at the blocks the macro runs behind.
+- [ ] 5a-12 **`IF[...]THEN G69`** is believed: the position commands take the frame for ended, as before, although the block may not run it.
+- [ ] 5a-13 **Rotate on a whole program, a move behind `IF[...]THEN`** (`IF[#1EQ1]THEN G0 X5. Y7.` / `G1 X5.`): the block is taken as one that always runs, so the block behind it is turned from Y7 only. In a selection it is judged as one that may not run. As before; found 2026-12-27 by random programs.
+- [ ] 5a-14 **A jump back from more than 50,000 lines below a selection** is not seen by Translate, Mirror and Rotate, because these lines are not sent and nothing says so. They could get every line (`WHOLE_PROGRAM_COMMANDS`).
+- [ ] 5a-15 **A `B` axis on a Fanuc lathe:** the profile has no `B`, so Translate moves the blocks below `G0 B30.` and only lists the word as left; Mirror refuses. A mill refuses both.
+- [ ] 5a-16 **Translate, a selection in the other unit:** in a `G21` program with `G20` above the selected lines the shift counts in inches there, where a run over the whole program converts it from millimetres. The message does not name the unit.
+- [ ] 5a-17 **What a program called from another file leaves on** (a frame, a mode, a turned axis): the position commands take it as unchanged behind the call.
+- [ ] 5a-18 **Address Arithmetic changes the lead of a thread** (Fanuc lathe, found 2026-12-26 by a run): `F` times 0.5 turns `G99 G32 Z-10. F1.5` into `F0.75` without a word; `G34`, `G92` and a tap under `G63` the same. Mazak series T leaves them and says so.
+
+Refused or warned without need, or with a reason that is not true:
+
+- [ ] 5a-19 **A selection of a part of a loop is refused with an untrue reason.** `G0 Z5.` / `WHILE[#1LT3]DO1` / `[G0 X20. Y5.` / `G1 Z-5. F100.` / `Y30.` / `G0 Z5.]` / `END1`: Translate in Z refuses (`selection-start`) because the next pass comes from `END1`, although it comes from the `Z5.` that moves with it. The same for Translate in X (`[G1 Y10.` / `X20.` / `Y0.` / `X0.]`) and Mirror (`position-unknown`). Before pull request #17 they were changed, and rightly. Selecting `WHILE` to `END1` works; the message should say that. It is most of the 1.3 % of random runs that were right before pull request #17 and are refused now.
+- [ ] 5a-20 **Mirror and Rotate, a block reached under `G90` and under `G91`** are refused, although the same words are right for both where the shift of the centre is zero.
+- [ ] 5a-21 **Address Arithmetic, a Sinumerik `MCALL` that `/` can skip** (`/N40 MCALL CYCLE81(...)` / `N50 X10 Y10`): the block behind it is left and listed, because the other way has no cycle there, where it was changed before. Both ways would take the same change. The program was made for a test.
+- [ ] 5a-22 **A block with both words that runs under `G90` and under `G91`**: `X0. Y0.` is a point on one way and no move on the other; the position commands judge the modes, not the values.
+- [ ] 5a-23 **Translate and Address Arithmetic refuse a subprogram below another one that ends with a turned axis** (`O2` … `G0 B30.` / `M99` / `O3` …, blocks of `O3` selected), although `O3` is called with `B` at 0. As before.
+- [ ] 5a-24 **Position commands, a frame closed under crossed skip marks:** `/G68 X0. Y0. R30.` / `/2 G91` / `/2 G90` / `/G69` refuses everything below, in all four position commands, although all is closed on every way; it was changed before pull request #17. Safe, but a refusal without need.
+- [ ] 5a-25 **Klartext, a label in front of the selection:** `L X+0 Y+0 Z+50` / `LBL 1` / `[L IX+20]` / `CALL LBL 1 REP 5`: Rotate refuses, and Mirror says that `LBL 1` leaves the position open, which is not so. Before pull request #17 both were changed, and the same loop on Fanuc is right.
+- [ ] 5a-26 **Fanuc lathe, `G10 P1 X0.1 Z0.05` is a tool wear offset** (`P0` alone shifts the coordinate system; 0i-F operator's manual for lathes, B-64604EN-1, p. 165), but Mirror warns below it that the coordinate system is shifted. The text it writes is right.
+- [ ] 5a-27 **A Sinumerik jump to a main block** (`GOTOB :20`) is not followed by the ways of the program; the position commands say that the target is not known and refuse a selection it could reach.
+- [ ] 5a-28 **A rotary position after a local call is unknown** (all Fanuc-family mills): `M98 H500` / `N500 G1 X10.` with a rotary axis; Rotate and Mirror refuse behind it until `A`, `B` or `C` is written.
+
+Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked against the code on 2026-12-28:
+
+- [ ] 5a-29 **Sinumerik `POS` and `POSA`** are not read by Translate and Address Arithmetic (WY-NC-7): the crate does not handle them, and the Sinumerik code data has no entry.
+- [ ] 5a-30 **Tool direction under `G43.5`, `G41.6` and `G42.6`:** `I`, `J` and `K` are read as a direction, so Rotate and Mirror refuse and Address Arithmetic leaves them. Left: a refusal reason of its own (it is `word-unknown` today), and turning the vector.
+- [ ] 5a-31 **The modal state under `MCALL`:** a block with only `S` or `F`, or only `G0` or `G1`, does not count as a block that runs the cycle (`positions()` in `modal.rs`).
+- [ ] 5a-32 **The information row for an extra axis** is written by Translate only, not by Rotate and Mirror (WY-NC-6).
+- [ ] 5a-33 **`CYCL CALL POS` on a shift along the tool axis** is refused, with its definition. The variant that moves the Z of the call and keeps `Q203` is not built.
+
+### 5b Feeds, speeds, taps and the tool list
+
+Scale Feed Rates, Scale Spindle Speeds, Address Arithmetic on `F` and `S`, the Tool List, and the feed and speed in force that the inspector, the calculator and the commands read.
+
+Scaled or listed wrongly without a word; these come first:
+
+- [ ] 5b-01 **A tap in a program of another file** (`M98 P100`, `CALL PGM`, `TAPSUB` that is not in the file): if it writes no speed or feed of its own, it runs at the caller's, which is scaled. Only a cycle that is defined in the other file and called here gets a warning. The guide says to check it. The same for interrupt programs (`M96 P…`).
+- [ ] 5b-02 **A modal tap that is still on when a subprogram comes back to a program of another file** (`G84 …`, `S400`, `M99` without `G80`, and the positions follow in the main program): `S400` is scaled without a word. A cycle that is only defined there (`CYCL DEF 207`, `G207`), `MCALL CYCLE84(…)` and a modal call (`MCALL TAPSUB`, `G66`, `MODIN`) are left. Leaving the `S` too costs about 5 % more values left without a tap in random programs. Found 2026-12-26 by a run.
+- [ ] 5b-03 **A thread that writes no `F`** (Fanuc lathe, `G99 G1 X0. Z5. F1.5` / `G32 Z-10.`): Scale Feed Rates at 50 % scales the `F` without saying that a thread is cut with it, so the thread gets a wrong pitch. The same class as the taps, not a tap, so not fixed with them. Found 2026-12-26 by a run.
+- [ ] 5b-04 **A second spindle with an `M` code of the machine builder** (Fanuc lathe and Mazak, `S500 M3` / `S1000 M203` / `G84`): the tap counts as running at the last `S`, `S1000`, and `S500` is scaled. gEdit does not know which spindle `M203` turns, and driven tools are started this way as a rule, so leaving both would keep the speed of the turning cut before it. With `P2` in the block both are left.
+- [ ] 5b-05 **Mazak, which spindle `M203` turns:** on a series T machine it is the milling spindle, on the Integrex e- and j-series the turning spindle ([the paper](syntax/mazak-integrex.md)). The program does not say which; this belongs to the entry on a second spindle above.
+- [ ] 5b-06 **`G66.1` on the Fanuc dialects and Mazak: the blocks behind it are arguments** (0i-F Plus operator's manual B-64694EN, p. 486; Mazak H740PB6043G, p. 284). In `G66.1 P9010` / `X20. S700 F800` / `G67` the tool list still shows S700 and F800, they count as in force, and Scale Spindle Speeds and Scale Feed Rates change them, without a word.
+- [ ] 5b-07 **Klartext: a program or pattern name behind `CYCL DEF 12.1 PGM` and `SEL PATTERN`** is read as words (`CYCL DEF 12.1 PGM PART S500`, `SEL PATTERN PART S500`): the tool list shows 500 as a speed, and Scale Spindle Speeds at 50 % writes `S250` into the name. The names behind `FUNCTION FILE` are right.
+- [ ] 5b-08 **Sinumerik: the angle beside `M19` written as an assignment, or beside a numbered `M19`, is still a speed.** `T1 D1` / `S1000 M3` / `G1 X1 F.1` / `M19 S=45` / `X2` / `M30`: the Tool List shows 45 to 1000, and Scale Spindle Speeds at 50 % writes `S=23` without a word. `S45 M1=19` does the same. The forms `M19 S45`, `S45 M19`, `M19 S1=45` and `S2=45 M19` are read as an angle. In v1.2.0 too.
+- [ ] 5b-09 **The two scale commands below a code gEdit does not know:** a selection below it is scaled without a word, where the whole program gets the note at the block of the code.
+- [ ] 5b-10 **Mazak series T, a turret number in a variable** (`G109 L#1` / `G109 L#2`, found 2026-12-26 by a run): gEdit does not see the parts, so Scale Spindle Speeds changes a speed in the second part that can drive the tap of the first. The manual shows only a plain number behind `L` (H740PB0031E, p. 459).
+- [ ] 5b-11 **Tool list: a call is not seen as "something moved"** (found 2026-12-27 by the second reading; the rule of the line above). In `T5 M6` / `S500 M3` / `L100 P3` / `S600 M3` / `T6 M6` / `G1 X1` on Sinumerik the program `L100` may cut with T5, and `S600` is then written for T6, but the list gives T5 500 to 600 and T6 no speed. The same with `REPEAT`, `REPEATB`, `ISOCALL`, `G1 AP= RP=` and `POS[Z]=` (Sinumerik); `L SUB.nc`, `LL`, `#CALL`, `#MCALL`, `#EXEC`, `#RPT` and `G1 Z=P1` (Fagor); `L1,0`, `G79`, `M99` and `%SUB` (DIN/ISO); `CYCL CALL`, `M99`, `LP` and `CP` (Klartext); `G85` and `G87` with `NLAP` (Okuma); `G70 P… Q…` (Fanuc lathe); a `G200` or `M200` of the machine builder. It needs a tool that writes no axis word in the main program, and the next speed in front of the next tool call. `runs_a_program` in `tool_list.rs` is the list to extend.
+- [ ] 5b-12 **The `T` of a macro call:** in `G65 P9010 T5` the `T` is the variable #20 of the macro, but the tool list and the program map take it for a tool: a call on the Fanuc lathe, the prepared tool of a later `M6` on the mills (Fanuc, Haas, Brother, Mazak; found by a run). Mazak series T reads it right.
+- [ ] 5b-13 **Tool List, a feed by a parameter** (`FQ5`, `F#5`, `F=R5`) is still left out of the range without a word, on every dialect.
+
+What the modal state reads wrongly. Found by the NC review of the calculator (2026-12-26) in code the calculator only reads; each was confirmed by a probe, and each is in v1.2.0:
+
+- [ ] 5b-14 **Heidenhain, the feed of an inch program is read ten times too large.** In `BEGIN PGM … INCH`, `F100` is shown as 100 inch/min; the control runs 10, because it counts `F` in tenths of an inch per minute there (TNC 640 Klartext 340590-05, p. 170; TNC 640 DIN/ISO, 2019, p. 124; iTNC 530 Klartext 606420-01, p. 162; TNC 620 734980-02, p. 152; TNC 426/430, p. 468). The code data and the syntax notes of Klartext say tenths; the number reading (`readingFor` in `src/lib/core/machines/numbers.ts`) and the unit of the word class (`src/lib/core/codes/wordValue.ts`) say inch/min. The note of the DIN/ISO dialect that the manuals disagree found no manual that does. Not checked: the Rust side (time estimate, program checks). The calculator refuses such a feed in both directions.
+- [ ] 5b-15 **Sinumerik, `G70`/`G71` are taken as the unit of `F`.** `G70 G94` with `F500` reads as 500 inch/min. The control reads `F` in its basic system; only `G700`/`G710` switch the feed (840D sl/828D Grundlagen, 2013, p. 166 and 167, and the syntax note of Sinumerik). The cause is the entry of `G70` in the Sinumerik code data.
+- [ ] 5b-16 **The modal state takes an `F` or `S` that is no feed or speed.** Klartext `L X+5 F800 M103 F20`: the feed becomes 20, but the `F` behind `M103` is a percentage (TNC 640 Klartext 340590-05, p. 375). `M19 S90` on Fanuc and similar controls: speed 90, which is a spindle position. (The arguments of a macro call, Fanuc `G65 P9010 S5 F3.` and Mazak `G136 S5`, are left out since the tool list fixes.) The inspector, Use State at Cursor of the calculator and every command that reads the state are affected.
+- [ ] 5b-17 **Fagor 8065, an `F` that is no cutting feed becomes the feed in force.** Under `G95` the `F` in a hole position behind `G84` is a pitch, and the `F` of `G160` belongs to that cycle; both count as the feed in force, and Use State at Cursor fills them into a card as a feed per revolution. Reported by the third fix round of the calculator (2026-12-27) from its Fagor probe; not probed a second time. The calculator itself refuses a card feed in those blocks.
+- [ ] 5b-18 **Unit labels of words that are no length.** Sinumerik `ROT Z45` and `AROT X30` are labelled mm, `SCALE X2` as 2 mm, Fanuc `G16` with `Y45.` as mm, in the inspector and on the calculator's tape. The numbers are right.
+
+The rest:
+
+- [ ] 5b-19 **Scale Spindle Speed with a fixed number of decimals** can write `S956.0` (one decimal chosen): left unchanged.
+- [ ] 5b-20 **The note "This run saw only the selection, from line N, but the … lines above it were read"** is out of date: the lines below are read too. Many frozen answers hold its text, so it is a change of its own.
+- [ ] 5b-21 **Three places track the spindle position themselves** (Scale Spindle Speed twice, Tool list, through `word_marks::set_spindle_word`) beside the modal interpreter. One reading would be enough.
+
+Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked against the code on 2026-12-28:
+
+- [ ] 5b-22 **Klartext `VC:`** (a cutting speed) does not reset the spindle speed in force: an `S` from before stays.
+- [ ] 5b-23 **A number word with a point that the control reads without one** (NC-3 of P4h): on a machine that counts increments the word is read as written. It should have no value, and a line in Check Program.
+
+### 5c Cycles, reports, checks and the Backplot
+
+Expand Drilling Cycles, Extents, Statistics and Time, Check Program, Check Wait Codes, Renumber, Edit Cycle, the Fanuc data lines and the Backplot.
+
+- [ ] 5c-01 **Sinumerik full circle with `TURN=`** (start = end): `G3 X10 Y0 I-10 J0 TURN=2`: Time counts 2 turns, the Backplot draws 3.
+- [ ] 5c-02 **A stored Fanuc cycle without a position** (`G81 Z-15. R1. F100. K0`) on a machine with parameter K0D = 1: the hole at the present position is not reported.
+- [ ] 5c-03 **Check Program on Klartext cycle 18 without `M3`:** the control switches the spindle on itself for this cycle (340 135-17, p. 259), and "no spindle start between them" is reported at its call. The cycle became known as a tap with the second reading.
+- [ ] 5c-04 **Edit Cycle on the Okuma machining centre:** an `FA` value added to a `G85` block was refused ("could not be written into the block"). A refusal, not a wrong value; not checked whether it is older than the decimal-point fix.
+- [ ] 5c-05 **Fanuc data lines (`G10 L52` … `G11`), what is left** (Renumber, Remove Block Numbers, the commands that change text and Compare are fixed): Go to Block and Block Range take a parameter number for a block number. The Program Map and the tool segments take a `T101` on a tool management line for a tool call, and the modal state behind the hover and the inspector keeps its `F`, `S` and `T` after the `G11` (both shown by a run on the lathe). Extents and Statistics count such lines as positions gEdit cannot read (shown by a run); Backplot uses the same reader (read in the code, not run). Translate, run on a selection that starts inside the data, would shift an `X`, `Y` or `Z` there (no Fanuc format has one). The rule to use is `src/lib/core/nc/dataEntry.ts`, in the crate `data_entry.rs`.
+- [ ] 5c-06 Fanuc data lines: **Haas, Mazak and Brother take the declaration from the Fanuc profile.** Whether these controls have the same data entry (`L52`, `L50`, `L75` to `L77`) was not looked up in their manuals.
+- [ ] 5c-07 Fanuc data lines: **A data entry without its `G11`** ends at a program marker in the crate (`data_entry.rs`) and also at a line the profile starts a program with in the app (`dataEntry.ts`). The same on Fanuc, where `O1234` is a marker (read in the code, no test compares the two).
+- [ ] 5c-08 Fanuc data lines: **Enter and templates look at most 5,000 lines up** for the opening `G10`; in a longer data entry a new line could still get a block number.
+- [ ] 5c-09 Fanuc data lines: **Compare shows a parameter number written with leading zeros as a difference** (`N01420` against `N1420`, and `R010` against `R10`), although the control reads them alike. It shows one difference too many and hides none.
+
+Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked against the code on 2026-12-28:
+
+- [ ] 5c-10 **Check Program reads the program from top to bottom** and does not follow jumps (WY-NC-5).
+- [ ] 5c-11 **Check Wait Codes, the flow forms it does not read:** `GOTOS`, `LGOTO`, `CALL BLOCK`, `M99` without `P` as a jump back, and Okuma `WHILE` and `DO`, which are never counted.
+- [ ] 5c-12 **Check Wait Codes, a wait on a block-skip line whose partner has none** is not reported (NC-6).
+- [ ] 5c-13 **Okuma lathe, the plane:** `M109` and a reset do not put `G18` back. Under `G17` or `G19` the Z mirror refuses only arcs; straight moves are mirrored as before.
+- [ ] 5c-14 **Expand Drilling Cycles, a kept `K0` block at the end of a selection** is refused as `selection-inside`.
+- [ ] 5c-15 **Expand Drilling Cycles refuses a cycle on a block-skip line** (`block-skip`).
+- [ ] 5c-16 **Expand Drilling Cycles writes out `G86` only under `M3`,** not under another spindle code.
+- [ ] 5c-17 **Expand Drilling Cycles refuses the Fanuc `,D`** of `G73` and `G83`.
+- [ ] 5c-18 **Expand Drilling Cycles refuses `CYCLE83` with `_DIS1` = 0.**
+- [ ] 5c-19 **Fanuc `M198`:** the code entry and the call rule are there; the pattern of the program map for subprogram calls has only `M98` and `G65` (WY-NC-8).
+- [ ] 5c-20 **Check Program, the rows on how the machine reads numbers** are built from the number presets only; the Point-less feeds choice of the machine is not in them.
+- [ ] 5c-21 **Renumber, what it does not know:** a caller without a name, `M198 P` as a file number (parameter 3404), `M96` given another meaning (parameter 6033), and a program that two open documents hold (nothing is listed then).
+
+The Backplot, from the open points of [its design note](backplot.md#open-points):
+
+- [ ] 5c-22 **Backplot, subprogram calls inside the file** are not followed, as Extents follows them.
+- [ ] 5c-23 **Backplot, 5-axis kinematics:** a machine setting, so that the assumption behind the tool vectors drawn from angles can go.
+- [ ] 5c-24 **Backplot, lathe cycles other than the single passes** (`G70`, `G76`, drilling on a lathe profile) are listed, not drawn.
+- [ ] 5c-25 **Backplot, a block that writes the position the tool already stands at** gives a segment of length zero.
+- [ ] 5c-26 **Backplot, turning very large programs:** a WebGL line layer, if the measurement of [5e](#5e-speed) shows that Canvas 2D is not smooth; otherwise this item is closed with the numbers.
+
+### 5d The dialects added since v1.2.0
+
+On `dev` since 2026-12-26 and 27. Nothing was tried on a machine, and for most of them no program written by a CAM system was available. The plan and what each step built: [more-dialects.md](more-dialects.md). An item here that changes a built-in command follows the rules of 5a to 5c.
+
+Before the phase closes, each of these dialects passes the full gate with the others (exit, point 3). The owner's reading of their code entries and templates is on the [review pages](reviews/README.md) and does not hold the phase.
+
+#### Okuma machining centre
+
+Dialect `okuma-osp-mill` ([D7.1](more-dialects.md#d71-okuma-osp-machining-centre)).
+
+- [ ] 5d-01 **`G301`–`G349` have no code entries** (builder macros): `G15 H1` / `G0 X0 Y0` / `G301` / `X10`, Address Arithmetic X +5 changes the `X10`, with only the unknown-code row.
+- [ ] 5d-02 **A program without `G15`** is read as work coordinates, although the control restores the last choice: `G0 X0 Y0 Z300` on a machine left in `H0`.
+- [ ] 5d-03 **Cycles under `G18` or `G19` are refused:** `G18` / `G81 X10 Z10 Y-10 R2 F100`.
+- [ ] 5d-04 **A `G71` with `X` or `Y` is refused:** `G71 X50` / `X5 Y5`.
+- [ ] 5d-05 **Statistics and Time does not time feed per revolution:** `S1000 M3` / `G95 G1 X10 F0.1`; the unit of the spindle speed is not set.
+- [ ] 5d-06 **`T1 M6 T2`** gets no report, although the control takes `T2` and ignores `T1`.
+- [ ] 5d-07 **Extents under an unknown system:** `G15 H=VC1` / `G0 X10`; the row says "coordinate frame of G15".
+
+#### Okuma OSP-P300S
+
+The tool words of a lathe with a tool changer, in `okuma-osp` ([the paper](syntax/okuma-p300s-additions.md#6-what-was-built)).
+
+- [ ] 5d-08 **Two words of the tool changer in one block** (`TL=050607 TDG=010012`): the first number counts, without a warning. No page shows such a block.
+- [ ] 5d-09 **`TD=010005M423` without a space:** the tool is read, the `M423` has no colour and no help.
+- [ ] 5d-10 **`TD=0`:** feeds behind it, before the next call, stay with the tool before, as after a plain `T0000`.
+- [ ] 5d-11 **Words without a help text:** `BT=`, `BA=`, `OF=`, `OS=`, `TDS=`, `TP=`.
+
+#### Haas and Mazak
+
+Dialects `haas` and `mazak` ([D7.2](more-dialects.md#d72-haas-milling-and-mazak-eiaiso)).
+
+- [ ] 5d-12 **`G91` is read as modal** (Haas): `G0 X0. Y0. Z50.` / `G91 X10.` / `X20.`; with setting 29 on it holds for one block. Needs a variant of the machine settings and a "for one block" distance mode in both modal readers.
+- [ ] 5d-13 **`L` on a straight move is not read** (Haas): `G91 G1 X10. L3` / `M30` counts one move.
+- [ ] 5d-14 **Second feed `E`** (Mazak): `G98 G77 X5. Y5. R-22. Z-20. Q40. F100. E500. J1`, feeds 50 %: `E` left as written, with a note. `E` left out or 0 means 0.5 mm per turn, so scaling it needs its own data mark and the owner's decision.
+- [ ] 5d-15 **Spiral follow-up is refused only through the frame mark** (Mazak, optional): `X30. Y0. I-20. J0. P1` under `G2.1`; a pattern or cycle behind it with no `G0` or `G1` is left out too.
+- [ ] 5d-16 **Mazak spirals are coloured as a straight feed move:** `G2.1 X30. Y0. I-20. J0. P1`.
+
+#### Brother
+
+Dialect `brother` ([D7.3](more-dialects.md#d73-brother-and-hurco-nc)).
+
+- [ ] 5d-17 **`M200`:** `G0 Z20.` / `M200` / a drilling cycle: Expand returns to Z20. No CNC-C00 page says where Z stands. A refusal mark is possible.
+- [ ] 5d-18 **A cone by the third centre letter:** `G2 X20. Y0. Z-6. I5. J0. K2.` is three turns; Extents and Time count a half turn.
+- [ ] 5d-19 **Extents:** `G81 … K0` / `G36 …` gives no depth and lists no later holes; `M98 P100 X99.` counts `X99.`, which the control ignores.
+- [ ] 5d-20 **Check Program:** `M142` / `M303 S500` / `G100 T2` / `G1 X40.` warns about a spindle start; alarms not reported for `G10 L2`/`L20`/`L98`/`L99`, corner `C` and `R`, spiral and cone under scaling, mirroring or rotation, and `G17`–`G19` under `G68`.
+- [ ] 5d-21 **Refused more than needed:** a negative `Q` in `G73`/`G83` (`G83 … Q-4.`); the reason given for `G120` is wrong.
+- [ ] 5d-22 **Not expressible today:** one or three `M` codes in a block as a machine setting; the meaning of `R` in `G100`; the control generation; hiding the parent's template `tilted-plane` (its id now carries the mirror).
+
+#### Mazak series T
+
+Dialect `mazak-t` ([D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26)), the Integrex IV with the Matrix control. Facts and pages: [the paper](syntax/mazak-integrex.md).
+
+- [ ] 5d-23 **Which spindle an `S` belongs to:** `S400 M3` / `S2000 M203` at 50 % scales both and does not say which is which. With a tap or a thread in the program every speed it could run at stays, also where the `M` code in the tapping block names the spindle (`G84 … M203`), and one thread in a two-turret file keeps every speed of the other part. A mark on `M3`, `M203` and `M303` would settle most of it; the time estimate has a first reading (`src/spindles.rs`).
+- [ ] 5d-24 **`G31` behind a thread** is coloured as a thread until the next motion code.
+- [ ] 5d-25 **A program written wholly under `G53.5`** (one sample of the manual starts so): the commands refuse all of it. Moving it would need to know that no tool change and no second zero point stands inside.
+- [ ] 5d-26 **Commands inside one turret's part:** everything below a `G109` is refused. A reading per part needs the zero point of each.
+- [ ] 5d-27 **Positions of the hole patterns** `G234.1`, `G235`, `G236`, `G237.1`: named, not worked out.
+- [ ] 5d-28 **Series M, found on the way:** the dwell of the shipped `mazak` under `G95` is timed as seconds, where the manual lets a parameter make it spindle turns; `G95` and the turning codes of the e-series are not read.
+
+#### Heidenhain DIN/ISO
+
+Dialect `heidenhain-iso` ([D7.4](more-dialects.md#d74-heidenhain-diniso)), a first version with positions not read. Some items hold for Klartext too and say so.
+
+- [ ] 5d-29 **Labels are not checked:** `L4,0` with no `G98 L4`, `G98 L4` set twice, a call of `L0`.
+- [ ] 5d-30 **Jumps by `D09` to `D12`** are not followed or checked: `D09 P01 +Q1 P02 +0 P03 9` with no `G98 L9`.
+- [ ] 5d-31 **Names without quotes** are kept as one text. In a kind of block gEdit does not know, a name between words that all read as words (`ABC S500`) is still taken for a speed.
+- [ ] 5d-32 **Klartext: a program without `END PGM`** is not reported when it has an `M30`.
+- [ ] 5d-33 **Words that are split:** `FUNCTION COUNT INC` (read as `I`, `N`, `C`), `RESET`, `ANGLE`, `REPEAT`, `TARGET`; the hover calls the distance `D5` of a free contour a square root.
+- [ ] 5d-34 **Turning mode:** `FUNCTION MODE TURN`, `FUNCTION MODE MILL` and `FUNCTION TURNDATA` are not read; a cutting speed (`VC:100`), `SMAX` and the speeds in cycles (`Q427`) are neither scaled nor listed.
+- [ ] 5d-35 **Inspector:** `G01` stays shown after `G79:G01 X+3`, the radius compensation after `G73`, and the feed of an inch program as inch/min (most manuals say tenths, the one of the TNC 426 does not; Klartext too).
+- [ ] 5d-36 **A tool call while `M128` is on** is not reported by Check Program.
+- [ ] 5d-37 **The `S500` of a block gEdit does not know** is still the speed in force for the inspector and the time estimate (DIN/ISO `OPEN FILE S500.H`), and in Klartext (`OPEN FILE S500`) for the tool list too.
+- [ ] 5d-38 **Edit Cycle** has no form for `G220`, `G221`, `G224`, `G120`, `G270`, `G247`, `G418`, `G800`; a comment line between two value lines hides the values below it (Klartext too).
+- [ ] 5d-39 **Search by word:** `L4` does not find the call `L4,3`; `%NAME` and `P02 -10` cannot be searched as words.
+- [ ] 5d-40 **Detection:** a line `%MPF100 G71` in a Sinumerik piece opens it as DIN/ISO; a short Fanuc piece without `O…` gets no warning under this dialect.
+- [ ] 5d-41 **Decimals:** half of `S3000,5` is written `S1500,` (Klartext too).
+- [ ] 5d-42 **Polar moves** (`G10` to `G16`) get no motion colour.
+- [ ] 5d-43 **File associations:** `.i` (and `.h`) are not among the installer's file types.
+- [ ] 5d-44 **`M` codes on an older control:** four are allowed; an iTNC 530 (and probably a TNC 426/430) takes two: `N10 M3 M8 M91 *` is not reported.
+- [ ] 5d-45 **A cycle call after only probing or contour data** is not reported by Check Program.
+- [ ] 5d-46 **Colouring** cannot tell `D10` of a free contour from the function, `*` as block end from multiplication; a long address in the middle of a letter run and the `#` in `G53 #5` are not coloured.
+
+#### Fagor
+
+Dialect `fagor-8065` ([D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26); [the syntax note](syntax/syntax-fagor.md)), milling, a first version with positions, feeds and speeds not read.
+
+- [ ] 5d-47 **Second step:** Scale Spindle Speeds (an `S` behind `G72`, with `M19`, in `G160`, behind `G180` or `#PCALL` is no speed), then a lathe profile of its own (`G66`, `G68`, `G69`, `G81` to `G89` and `G160` to `G163` mean other things there).
+- [ ] 5d-48 **`#ABORT` with its target above the main program:** Renumber refuses, because no manual says how the numbers of the two parts are told apart. To follow it, the two parts have to be numbered as one.
+- [ ] 5d-49 **Later:** the waits between channels in separate files (`#MEET`, `#WAIT`, `#SIGNAL`); positions, only with real programs.
+- [ ] 5d-50 **Stored texts** (`#DEF "NAME"="…"`), called programs and `#ROTATEMZ`: a tool change or an end in one is not seen by the Tool List and Check Program. A missing `%L` part is not reported.
+- [ ] 5d-51 **Inspector:** a scale stays shown after `#SCALE [1]`; `S1=1500` does not change the speed shown; `G1 X=P1` has no motion colour. The spindle check is silent after `M3.S1`.
+- [ ] 5d-52 **The refusal sentence** reads "… of Fagor CNC 8065/8070, milling programs yet", because it takes the name of the dialect as it is.
+
+#### Presets and Sinumerik in ISO mode
+
+[D7.6](more-dialects.md#d76-presets-and-small-profiles).
+
+- [ ] 5d-53 **Citizen, Renumber:** on a machine set up by hand with the patterns of the guide, Renumber numbers the group lines (`N10 $1`, `N70 $2`), and then no group is found. The guide says it. A fix needs a way for a machine to say that its section lines take no number. (No Citizen preset: decided 2026-12-26.)
+- [ ] 5d-54 **Mixed Sinumerik programs, what only shows the program:** the tool list, the program map, hover and completion read the ISO part as Siemens code. The guide says what is wrong ([dialects.md](../user/dialects.md#sinumerik-in-iso-mode)).
+- [ ] 5d-55 **A Sinumerik program that starts in ISO mode without a `G291`** and shows no mark of it above its first `G290` is read as Siemens code there: nothing in the text tells it from a Siemens program with a `G290`. A setting of the machine ("starts in ISO mode") would. The guide names the marks and says what is not recognised.
+- [ ] 5d-56 **Compare and an ISO part:** with comments or block numbers ignored, two different programs can look equal (`(A ; B) Y5.` and `(A ; B) Y7.`). Review mode says so in a note; it does not read the comments of the ISO part.
+
+### 5e Speed
+
+Measured after 5a to 5d, on a quiet machine. An item is done when the number is written down and is inside its budget, or the slow path is made faster.
+
+- [ ] 5e-01 **Time the built-in commands on 300,000 lines.** Nobody has measured them since the port.
+- [ ] 5e-02 **The other commands on a selection in a very long program:** more than 50,000 lines above or below the selection are not sent. The commands that need positions refuse or leave the blocks then, and say so. The two scale commands and Address Arithmetic get every line (`WHOLE_PROGRAM_COMMANDS` in `core/scripting/context.ts`); the others could too.
+- [ ] 5e-03 **Cost of extreme programs on a selection:** 3,000 loops in 300,000 lines took 16 s before the other ways were read and 38 s after (second reading, 2026-12-27), 5,000 jumps among 20 codes in 15,000 lines 1.1 s and 18 s. With the limit of the walk set lower the same two shapes take 5.8 s and 6.4 s, and 0.3 s and 2.5 s, on a quiet machine. A real program does not reach this: 200 operations in 103,000 lines take 5.5 s and 6.7 s for six runs. A second reading of the whole branch (seconds a run, before and now): 59,500 lines of plain operations 0.5 and 2.4; 3,000 calls of a subprogram with 1,000 lines 0.3 and 5; 300,000 plain lines the same as before.
+- [ ] 5e-04 **Statistics and Time is slow with very many tools that cannot be read:** each has a row of its own, and every block walks all rows. 300,000 lines with 15,000 `G180 T…` take 10 s, as before; 300,000 such calls took 940 s. `row()` in `time_estimate.rs`.
+- [ ] 5e-05 **The first build of the program map** at 300,000 lines: the time until the map is ready, measured in the app window against a target. The map stays blank until it is ready (the owner's choice).
+- [ ] 5e-06 **Compare, the first deep copy** of a large program: no copy in the background and no snapshot.
+- [ ] 5e-07 **The channel view at 20,000 waits** is inside its budget on the runner; the pause of about 270 ms was not measured again.
+- [ ] 5e-08 **Klartext, Enter near 5,000 lines:** the owner accepted it as it is on 2026-10-20. It is measured once more here, and closed when the number holds.
+- [ ] 5e-09 **Backplot, the speed of the path tracker** on very large programs ([backplot.md](backplot.md#open-points)).
+
+### 5f App, settings and code leftovers
+
+- [ ] 5f-01 **`null` in a profile and the file `schemas/profile.schema.json`:** gEdit takes `null` for every member a profile inherits; the schema allows it for `ignore`, `unsettled` and `next` of `toolCall` only, so another editor may underline it elsewhere.
+- [ ] 5f-02 **A pressed state for the ribbon's toggle buttons** (Insert Panel, Dark Mode, the Backplot options).
+- [ ] 5f-03 **Import preview, more than 50 refusals:** the row that stands for "and more" is shown as a refusal of "The whole file"; the message `configuration.preview.moreRefusals` exists and is not used.
+- [ ] 5f-04 Settings dialog: **Long pages that are left:** Appearance is 1.9 screens and the machine form's part "Motion and limits" 2.9 screens at 1440 × 900.
+- [ ] 5f-05 Guard leftovers: the regex guard does not cover the sibling reads of `check()`, `resolveLines`, the pattern tester and the touch path of the channel store (state unknown since 2026-10-28).
+
+Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked against the code on 2026-12-28:
+
+- [ ] 5f-06 **Start-up, calls one after the other** (CODE-4): the keys load in parallel now; the settings, the language, the window state, the user's configuration and the machines still load in a row.
+- [ ] 5f-07 **A key of the user's own is orphaned when a script is copied** to the user's folder (CODE-8).
+- [ ] 5f-08 **Import Configuration, two names in a zip that differ only in their Unicode form** (NFC and NFD) are not seen as one (SEC-3); only upper and lower case are folded.
+- [ ] 5f-09 **A regular expression the web engine gives up on** misses quietly: no note says so.
+- [ ] 5f-10 **Find in Folder skips every Windows reparse point,** so the files of OneDrive and of some mapped shares are not searched; the user guide says so.
+- [ ] 5f-11 **Linux has no file association** for NC files: the bundle names no MIME type.
+- [ ] 5f-12 **The Tailwind prefix** (T215): the style sheet imports Tailwind without one.
+- [ ] 5f-13 **`--nc-tool` and `--nc-comment` are written twice** (T216): in the style sheet and in `core/grammar/roles.ts`; a test holds them equal.
+- [ ] 5f-14 **A warning level for the status bar:** it knows an error and a plain message only.
+- [ ] 5f-15 **Insert File and a conditional `RET`:** an end inside `IF` … `ENDIF` counts as the end of the program above.
+- [ ] 5f-16 **Completion writes every required word of an entry,** also the words that belong to another block of the cycle.
+- [ ] 5f-17 **Machines, an extra axis can be named like a reserved Siemens word** (`AP`, `RP`, `TURN`, `POS`, `POSA`): the clash list does not have them (NC-6 of P4h).
+- [ ] 5f-18 **`@lucide/svelte`:** the icons still come from `lucide-svelte`. The move needs a dependency download, which waits for the owner's yes ([5.0](#50-prelude-the-owners-answers)).
+
+### 5g Tests, CI and checks in the app window
+
+Tests and CI:
+
+- [ ] 5g-01 A `cargo test` step for `harness.rs` in CI (its three scratch-path tests run only through `rustc --test`).
+- [ ] 5g-02 **Run the runtime scenario `m2-settings`** on GitHub (`gh workflow run harness.yml -f scenarios="m2-settings"`): it was changed for the new page order and the four group headings and has not run since. The last Harness run is of 2026-12-11.
+- [ ] 5g-03 **CI has not run on the Compare fix** (`cb98506`): a push to `dev` starts none. The run on `2958349`, which holds the settings steps and the first data line fix, passed; the slow Compare tests ran neither here nor there on the fix.
+- [ ] 5g-04 **The comments in `harness.yml`** still say that some scenarios never ran on a runner; they have (run 48685667519 on `dev`, 2026-12-11).
+- [ ] 5g-05 **The runtime scenarios of the Backplot panel** are not written ([backplot.md](backplot.md#open-points)).
+
+Checks nobody has made in a real window. The macOS rows are made on the owner's Mac during the phase. The Windows and Linux rows need such a desktop: a hosted runner answers what a shell can answer, and a row that needs a person at the window is parked at the exit if nobody had one.
+
+- [ ] 5g-06 Settings dialog: **Look at the dialog in the app window.** All three steps were checked in a browser pane at 1440 × 900 and 820 × 560, not in the app, which draws with another web engine (fonts, select boxes and the sticky head of the machine form may differ).
+- [ ] 5g-07 macOS: Dock then Quit and logout with an unsaved tab; Force Quit and restart (the backup history); a read-only file from a share; a Finder drop of files and folders.
+- [ ] 5g-08 The ribbon scrollbar on a Mac with overlay scrollbars: the group names stay fully visible when the ribbon scrolls.
+- [ ] 5g-09 Edit Cycle on a drilling cycle in a real window: the form's preview and the one undo step.
+- [ ] 5g-10 Windows facts: whether `COM0` and `LPT0` are devices (`echo hi>COM0.txt`), whether the Store `python` alias returns 9009 and gives "Python was not found", one tab and one window per double-click.
+- [ ] 5g-11 Double-click and open requests with gEdit open and closed on Windows and Linux; a mapped or `subst` drive as a machine folder; the Linux file association.
+
+### 5h Control help
+
+Code entries and templates. Everything written here comes from the manuals knowledge base, in our own words, names its manual page on the [review pages](reviews/README.md) and is marked *review pending*.
+
+- [ ] 5h-01 **Okuma feed per revolution without `G95`:** the shipped `face-drill` (`G74`), `threading` (`G71`) and `lap-rough-finish` write none of their own.
+- [ ] 5h-02 **Okuma `G178`/`G179`:** the words `LD` and `LK` are not in the entry, because the reader does not take `LD5` as the address `LD`.
+- [ ] 5h-03 **Okuma cycle entries of before:** their hover parameters still allow 0 for `D`, `F`, `H` and `L`.
+- [ ] 5h-04 **Fanuc `G8` and `G54.4`** cannot carry the "alone" flag yet: the check would report the code's own `P` word.
+- [ ] 5h-05 **Fanuc lathe `rough-finish`:** the depth of cut still accepts 0.
+- [ ] 5h-06 **Gaps per control:** [the control help coverage page](control-help-coverage.md).
+- [ ] 5h-07 **Okuma lathe: `DEF WORK`, `PS` and `LC`** are not among the keywords of the profile and not in the code data (T125).
+- [ ] 5h-08 **New Template from Selection, a kept mill `G73 Q… P…`** gets the note that these words "point at blocks outside the selection", which is wrong for a peck and a dwell.
+- [ ] 5h-09 **New Template from Selection reads the contour list of `CYCL DEF 14.1` only,** not the `CONTOUR DEF` forms.
+- [ ] 5h-10 **Templates, a block-number reference that is never rewritten** still counts as a reference. This is the recorded decision of the session that built it; the owner may leave it so.
+
+### 5i Backlog features
+
+The backlog of the old roadmap, all of it. Each feature gets a short design note first (what it does, what it refuses, what it costs), and the owner reads the note before the feature is built; a note can also end with "close it". Where a design section exists, it is linked. A feature that reads or changes NC values follows the rules of 5a to 5c. Since 2026-12-06 gEdit ships no Python, so each of these is a built-in command or a part of the app, not a script.
+
+- [ ] 5i-01 **Insert text by rule, remove text by rule, and batch replace from a mapping file** ([design](nc-transformations.md#rule-based-text-edits)). M.
+- [ ] 5i-02 **A Klartext comment toggle that puts the `;` behind the block number** (the owner, 2026-10-08). S.
+- [ ] 5i-03 **Load and save formatting per profile** ([design](dialect-profiles.md#load-and-save-formatting)). M.
+- [ ] 5i-04 **Commands over several documents:** a combined tool list over several channel files ([design](nc-transformations.md#combined-tool-list)), split a program by tool ([design](nc-transformations.md#split-program-by-tool)) and join programs ([design](nc-transformations.md#join-programs)). They need a command that takes more than one document, which no command does today. L.
+- [ ] 5i-05 **A multi-level outline from keywords in comments** (tool, operation, step) in the program map. M.
+- [ ] 5i-06 **A tool list and a setup sheet written through a template** (HTML), to print. The picture of the path on the sheet is [view 5](#views-of-the-program) and not part of this item. M.
+- [ ] 5i-07 **A chart of axis positions and feed over the program.** M.
+- [ ] 5i-08 **Live lint:** the findings of Check Program shown as editor markers while typing. L.
+- [ ] 5i-09 **A tool radius offset applied to the path.** Geometrically hard, and the CAM system already does it; the design note says first what is refused. L.
+- [ ] 5i-10 **Klartext ↔ ISO and ISO ↔ ISO conversion** for simple motion code. Posting again from the CAM system is the proper way; the design note says first what is converted and what is refused. L.
+- [ ] 5i-11 **Illustrations for templates and cycle parameters**, drawn by us. The design note says first which of the 257 templates get one. L.
+
+### 5j Docs and the exit
+
+- [ ] 5j-01 **Retake the screenshots** in `docs/` on the release build (Insert panel, Backplot tab, the Dark Mode switch).
+- [ ] 5j-02 **Split the user guide** into more pages; `docs/user/README.md` and `editing.md` have grown long.
+- [ ] 5j-03 **The status lines of the design notes** checked against the code, and the planning index brought up to date (it still calls some of the built dialects "not built yet").
+- [ ] 5j-04 **The changelog and the user guide** read against what Phase 5 changed (exit, point 4).
+- [ ] 5j-05 **The exit gates** on `dev` (exit, point 3), and this page with no open box (exit, point 1).
+
+### Found done when the lists were merged
+
+Open in the old lists, and found done when each old item was checked against the code on 2026-12-28. They are here as the record; the finished items of before are in the archived lists.
+
+- [x] CI time limits (T002): set the job limits of `harness.yml` and `ci.yml` from the first hosted timings plus 30 %. *Done: every job of `ci.yml`, `harness.yml` and `release.yml` has its limit.*
+- [x] **The demo scripts on Python 3.9**: they have not run there until CI does (every leg of the python job runs the demo-script tests, one of them on 3.9). *Done: the Python 3.9 leg of the CI job runs the demo-script tests.*
+- [x] Runtime scenarios skip the risky paths: the quit dialog's Save All is never clicked, no dropped symlink, no dropped folder (state unknown since 2026-10-28). *Done: `m1-quit-save-all`, `m1-save-changed` and the dropped link and folder of `m1-open`.*
+- [x] Harness gaps: window-geometry restore is untested, `expectExit` only queues, `h.disk` cannot remove or list (state unknown since 2026-10-28). *Done: `m2-window-state`, `h.disk.remove` and `h.disk.list`, and `expectExit` waits.*
+- [x] Timing-sensitive tests: the wall-clock tests over 100,000 lines and the typing budgets run as the `test:slow` project; the first runner check of their budgets has not been made (state unknown since 2026-10-28). *Done: CI runs `npm run test:slow`.*
+- [x] Klartext `RND` and `CHF` carry a motion mark (the code data; T163).
+- [x] The Klartext cycles that were missing (20, 220, 221, 233 and others) are in the code data (Wave Y).
+- [x] The Fanuc feed option that counts 0.001 is the *Point-less feeds* choice of the machine (T084).
+- [x] Sinumerik `G931`: Statistics and Time reads its `F` as seconds; a conversion in the checks was dropped by decision (T085).
+- [x] The budgets of `p4-perf` and `m12-perf` ran on a runner (run 48685667519 on `dev`, 2026-12-11: 114 of 114 and 23 of 23).
+- [x] The low findings of the second review of M8 (T177, T178).
+- [x] The macOS runtime suite and the changed CI jobs ran on GitHub after the Python oracle was retired ([deepening.md](deepening.md), "Left open").
+
+## Waiting on a fact (not open work)
+
+Nothing here is work for a session, and nothing here holds Phase 5. Each item waits for something nobody on the project has: a machine, a control, a real program or a manual page. Until it arrives, gEdit is on the safe side: it refuses, or leaves the text as written and says so, or shows the value as *verify* or *review pending*. When the fact arrives, the item becomes an open item of the phase that is running then.
+
+### The owner's review pages
+
+The pages in [`reviews/`](reviews/README.md) hold the sign-offs of someone who knows the control. They have no date (the owner, 2026-10-30 and 2026-12-06). Open boxes on 2026-12-28:
+
+- [templates](reviews/templates.md): 257
+- [code data](reviews/code-data.md): 369
+- [machine facts](reviews/machine-facts.md): 57
+- [manual checks](reviews/manual-checks.md): 103
+- [exit goldens](reviews/exit-goldens.md): 132
+- [the owner's public goldens](reviews/owner-public-goldens.md): 23
+- [the P4a flags](reviews/p4a-flags.md): 19
+
+### Machine facts per control
+
+Shipped as presets marked *verify*, on the [machine facts page](reviews/machine-facts.md):
+
+- multi-channel (D64): Fanuc `M900`-`M999`, Okuma `G13`/`G14`, Sinumerik `WAITM`/`WAITMC`;
+- Fanuc lathes: G-code system A or B, number input and the two point-less feed parameters, the power-up modal state;
+- Okuma: the 1 mm unit system on each machine, the number of tool offsets;
+- Sinumerik: tool management, a turret `T` or `M6`, a spindle encoder (`CYCLE840` ENC);
+- Heidenhain: the control generation and NC software number, the form of cycle 19;
+- the facts of the fix round marked "verify" (the Fanuc `T12` short word, the lathe turret, the Fanuc `G86` restart direction, parameter 3405 bit 1, Klartext NC software 07/08, the German dwell text, the Sinumerik `G74` rapid).
+- Backplot: the single passes of a lathe (`G90`, `G92`, `G94` and the system B codes) are drawn as four moves in the order of the Fanuc manual; neither the code files nor Statistics and Time state these moves. The Okuma passes `G31` to `G33` stay listed until the code file says which word is the taper ([backplot.md](backplot.md#open-points)).
+
+### Checks on a machine, or by someone who runs one
+
+- **The manual checks that run a program on a machine** or in its simulation (P4a, P4b, P4d, P4e) in [the plan's section 10](phase-4-implementation.md#10-manual-checks-for-the-owner).
+- Your machines in gEdit: set up each lathe and check one program with the machine and with "none" (F7, tool list, scale feed with a limit, renumber with `G71 P/Q`).
+- Okuma OSP-P300S: **Review of the 22 new and 3 changed entries** by someone who runs such a machine.
+
+### Programs and manuals that would help
+
+- **Your private programs** are in the main checkout's `tests/real/` with a gitignored `manifest.json`. Add a machine to each manifest entry so the transforms and checks can be run over them (counts only).
+- **More programs safe to publish** go to `tests/fixtures/nc/owner-public/<profileId>/`, after `node tests/gen/check-anonymized.mjs`.
+- Heidenhain DIN/ISO: **One real `.I` file** (your machine, post processor or a programming station).
+- Fagor: **One real program** (your machine, a post-processor or a programming station), and the file extension it has.
+- Fagor: **The cycle manual of the 8065**, milling and turning. The words of `G81` to `G88`, `G160` to `G165` and `#PROBE` are from 8070 manuals; `G210` to `G212` have none.
+- **A real Citizen file and a real Traub file**, as they leave the machine or the post. A few lines with invented numbers are enough.
+- **An Okuma lathe with three saddles:** a channel preset needs its manual; only the two-turret preset ships.
+- **Klartext, feeds given by a Q parameter** (R10): when a real program shows such a feed.
+
+### Facts no manual page settles
+
+Each was looked for in the manuals knowledge base and not found, or the pages contradict each other. A look at the control, or at a program that ran on it, answers it.
+
+- **`G91` with `G53`, `G153` or `SUPA` on Sinumerik** (`G91 G53 X10.`): Rotate and Mirror leave the block as before. No manual statement was found on what the control does with a distance there.
+- **Fanuc `M19 S90` between the speed and the tap** (`S500 M3` / `M19 S90` / `G84 …`): `S90` counts as the tap's speed and is left, `S500` is scaled. No manual page was found that says what the `S` beside `M19` means on a Fanuc control. Sinumerik is right.
+- **What a tap takes when it writes no `F`, not settled by a manual page we have:** Haas and Mazak `G74`, `G84`, `G84.2`, `G84.3`, Brother `G74`, `G84`, Okuma mill `G272` to `G284`, Okuma lathe `G77`, `G78`, `G178`, `G179`, `G184`, `G298`, Fanuc `G63`, `G84.2`, `G84.3`. The feed in force is left as written and the finding says that gEdit does not know. `page_settles` in `tap_words.rs` is the list to extend.
+- **(verify) Okuma lathe, a `T` beside `G75` or `G76`** (`G01 X40 G75 L2 T0101`) is read as a tool change. The manual shows the two codes as a chamfer and a rounding in a `G01` block and names no `T` there (OSP-P300 LG33-019-R22, p. 56-60), so this is our reading.
+- **(verify) `S2=` beside `M19` on a Sinumerik 840D sl:** its manual takes the angle of `M19` from the settings (NC Programming 2020, p. 118-119), so an `S2=900` there could be a speed. The Tool List names each such word it leaves out, and Scale Spindle Speeds each it leaves as written. The same holds for a plain `S` in front of or behind `M19`.
+- Fanuc data lines (`G10 L52` … `G11`): **`L30` in the list of values** comes from the manual of a punch press control only; no manual of a milling or turning control that was read has it. With it in the list a `G10 L30` leaves the lines behind it alone, which is the safe side.
+- Okuma machining centre: **A length offset in machine coordinates:** `G15 H0` / `G56 H1 Z100`; the travel check compares the `Z` as written. The manual does not say how the offset acts there.
+- Okuma OSP-P300S: **`TD=` alone in its block:** counted as a call, after three examples of the operation manual; another page of it says the control stops with an alarm.
+- Okuma OSP-P300S: **`MTM=0 TD=03`:** not counted as a call. Is it a misprint for `TG=` in the manual?
+- Okuma OSP-P300S: **`G21 HP=6`:** is it allowed? The code file stops at 5.
+- **Partial and `R` arcs with a count** (Mazak `P`, Haas `L`): "not resolved"; how the runs go is not readable in the manual text.
+- Mazak series T: **The M code list of the machine is missing.** The manual points to the machine's operating manual. gEdit has the 37 codes that the manual's samples use; the clamp codes of `C` disagree between two pages (code + 1 or + 2), so the unclamp codes of spindle 1 are not in.
+- Mazak series T: **(verify) A one-line `G71`** (`G71 P210 Q220 I0.2 K0.2 D0.5 F0.3`, manual p. 31): no page says what `I`, `K` and `D` do, so Mirror refuses the block.
+- Mazak series T: **(verify) `G123` and `G122.1`:** one page says that `G123` brings back the `X` reading before `G122` (p. 48), another that it ends `G122.1` (p. 50). gEdit keeps refusing until `G123.1`.
+- Mazak series T: **(verify) Start values:** the feed mode at power-on is parameter `F93`; gEdit assumes `G99`.
+- Mazak series T: **(verify) Second spindle:** how `Z`, `C` and `Y` run behind `M902`, and how `Y` runs for the Z mirror (*Counter spindle: not known* until the machine says so).
+- Mazak series T: **(verify) A turned `B`** without `G68.5`: where `X` and `Z` go is not stated; the commands refuse.
+- Mazak series T: **(verify) `F` of `G84.2`, `G88.2` under `G98`**, and what a tap takes that writes no `F`: left as written.
+- Mazak series T: **(verify) `Q` without a point in `G83`, `G87`:** one sample has `Q5000`.
+- Mazak series T: **(verify) `G43.4`, `G43.5`:** in the list, not described. No setting for the table coordinates is named, and `G93` together with them is reported as on a Fanuc.
+- Heidenhain DIN/ISO: **Not settled by any manual; one look at a control or its programming station answers them:** the place of `/` (before or behind the number); whether capital and small letters differ in the names of files, tables and labels; whether `S1500,` or `S450.` is read; whether `L1` without a count is a call; whether `% NAME G71` may have the blank; whether `SQ10` without a blank is the square; whether `%:PGM:` takes a name without quotes.
+- Heidenhain DIN/ISO: **Templates:** none, until the file form of a cycle definition is known; Edit Cycle then also adds and removes parameters.
+- Heidenhain DIN/ISO: **How is a `G200` definition saved** in a file: one line, lines with `~`, or plain lines?
+- Fagor: **Not settled by any manual; a look at a control answers them:** whether small letters are read and whether names differ by case; the order of execution inside one block; nested brackets in a comment and a comment behind a `#` statement; how conversational cycles are stored; whether a repeat target without a colon is taken (the 8065 manual says no, the 8070 examples show it); the longest name.
+- **DMG MORI:** the file names `1000.MPF` and `2000.MPF` come from training books. Are they what posts write?
+- **On a Sinumerik with ISO mode:** in which language does the second program of a file start (gEdit takes the Siemens language), and does the control read `X1 0` as one number?
+- **Klartext `CYCL CALL PAT`:** the feed of the call is not read, because no manual page states it.
+- **A Fanuc mill program read as Okuma** is refused only when it uses `#` variables or a lathe cycle with `P` and `Q`: the guard needs evidence that tells the two controls apart ([the user guide](../user/dialects.md)).
+
+## Proposed features (not scheduled)
+
+New features the owner has proposed. They are not part of Phase 5 unless the owner says so ([5.0](#50-prelude-the-owners-answers)); the owner sets their place.
+
+### Views of the program
 
 Status: **on the roadmap since 2026-12-25 (the owner); not designed, not scheduled, not started.** Five features that show a program as a picture. They build on what exists: the segments of the [Backplot](backplot.md), the compare, and the lengths and times of [Statistics and Time](nc-transformations.md#statistics-and-time-estimate). No design note is written yet; each row gets one before it is built. The sizes are first guesses.
 
@@ -236,54 +535,37 @@ Open points, for the design notes:
 - **The limits of the Backplot apply to all five:** one channel at a time, subprogram calls are not followed, and what is not drawn is listed and not guessed.
 - **A tool moving along the path** is not part of this. Animation stays in [Not planned](#not-planned).
 
-Two backlog items overlap and stay in the backlog until these are designed: the operation cards give the outline by tool without keywords in comments, and the setup sheet is the template-based tool list and setup sheet output with a picture.
+Two features of [5i](#5i-backlog-features) overlap with these: the outline from keywords in comments (the operation cards give an outline by tool without keywords), and the tool list and setup sheet written through a template (the setup sheet with a picture is that sheet plus the picture). Phase 5 builds the two without the pictures.
 
-## Calculator (proposed)
+### Calculator, steps 2 and 3
 
-Status: **on the roadmap since 2026-12-26 (the owner); designed in [calculator.md](calculator.md). Step 1 (1a to 1d) is built and on `dev` since 2026-12-27 (pull request #19), not released; steps 2 and 3 are not started.** A calculator that knows the program: it reads the state at the cursor and reads a number the way the machine does, and it writes a result back as an NC word. A full page in a tab of its own, a small panel beside the editor, and **Send Selection to Calculator** in the right-click menu. The sizes are first guesses.
+Designed in [calculator.md](calculator.md). Step 1 (1a to 1d: the engine and the tape, the page and the panel, values from the program and results back as NC words, 17 cards, power and torque with a materials table) is on `dev` since 2026-12-27 (pull request #19).
 
-| Step | Item | Size | Delivery | Builds on |
-|---|---|---|---|---|
-| 1a | The engine and the tape, the panel, and the page as a new kind of tab | L | Core | The [formula parameters](code-assistant.md#formula-parameters) of the templates. A tab that is no document is new |
-| 1b | Send Selection, Insert, Replace, Calculate Selection, Use State at Cursor | M | Core | The state at the cursor, the [number reading](../user/machines.md#the-three-ways-a-control-reads-a-number) of the machine |
-| 1c | Cards as data files and the first cards (speed, feed, tapping, triangle, taper, units), with the limit flag | M | Core | The template forms, the machine's [limits](../user/machines.md#motion-and-limits) |
-| 1d | Power and torque: a Materials page in the settings with a starter list marked *verify*, and spindle power, torque and efficiency as optional machine settings | M | Core | The settings pages, the machine's limits |
-| 2 | The check of a block and a table per tool, the geometry cards, arcs and two blocks from the selection, the caliper link, a factor handed to the scale commands | L | Core | The [tool list](nc-transformations.md#tool-list), the path tracker, the [Backplot](backplot.md) |
-| 3 | An editor for a user's own cards, and the first standard tables (ISO fits, thread series) | M | Core | The card format of step 1c |
+| Step | Item | Size | Builds on |
+|---|---|---|---|
+| 2 | The check of a block and a table per tool, the geometry cards, arcs and two blocks from the selection, the caliper link, a factor handed to the scale commands | L | The [tool list](nc-transformations.md#tool-list), the path tracker, the [Backplot](backplot.md) |
+| 3 | An editor for a user's own cards, and the first standard tables (ISO fits, thread series) | M | The card format of step 1c |
 
-The owner's decisions of 2026-12-26, what step 1 built differently and the open points are in the design note. The starter list names its source; the owner has not yet confirmed that it may be named.
+Open for step 3: the names of a user's own card files and their folder, and whether a package can carry cards.
 
-## Backlog (unscheduled)
+### More controls
 
-Good candidates for contributed scripts. See [nc-transformations backlog](nc-transformations.md#backlog).
+The manuals knowledge base holds enough for more controls and presets; which ones, and what each would need, is on [the control help coverage page](control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for). None is proposed.
 
-- Chart of axis positions and feed over the program
-- Apply a tool radius offset to the path
-- Klartext ↔ ISO and ISO ↔ ISO conversion for simple motion code
-- Template-based (HTML) tool list and setup sheet output
-- Multi-level outline from keywords in comments (tool → operation → step)
-- Illustrations for templates and cycle parameters
-- Findings from check scripts shown as editor markers while typing (live lint)
-- A Klartext comment toggle that puts the `;` after the block number (the owner, 2026-10-08)
-- The backlog stays out of v1.2.0 (the owner, 2026-10-17); R9 and R10 below wait on a fact only the owner can supply and stay here: nothing arrived by Wave Y, so T089, T100, R9 and R10 are one backlog milestone, *Okuma machining-centre profile* (the owner, 2026-10-27).
-- R9, an Okuma machining-centre profile: **done** (2026-12-25), as [step D7.1 of the plan for more dialects](more-dialects.md#d71-okuma-osp-machining-centre), written from the OSP-P200M programming manual. What the commands still refuse or miss there is listed in [the user guide](../user/dialects.md#what-the-commands-do-not-do-on-this-dialect). OSP-P300 machining centres stay open ([source review §5](archive/source-review-2026-09.md#5-roadmap-proposals)).
-- R10, Klartext's Q-parameter feeds: when a real program shows such a feed (moved here from the open questions on 2026-10-08). The function feeds that R10 also named (`M128 F`, `M140 F`, `PLANE F`, cycle 19's `F`) were done in [bug-fix round 1](archive/bugfix-round-1.md): they are no path feeds for Scale Feed, the tool list or the state
-- Insert and remove text by rule, and batch replace from a mapping file (deferred from Phase 2; good first contributed scripts)
-- A combined tool list over several channel files, and split by tool and join programs (deferred from Phase 2; they need scripts that take several documents, the `documents: all-open | pick` of P1 D16)
-- Load and save formatting per profile (deferred from Phase 2)
+## Phase 6: UI improvement and optimisation (next)
 
-Splitting multi-channel lathe programs by channel and checking their wait codes moved into Phase 2 and shipped there (M12). The Phase 2 rows marked "deferred (backlog)" joined this list when Phase 2 closed.
+Not planned in detail. The owner named it on 2026-12-28 as what follows the clean table: improvement of the user interface, and optimisation. Its plan is written when Phase 5 has met its exit, and its items are added here then. Phase 5 does the measurements of [5e](#5e-speed) and the leftovers of the window and the settings dialog in [5f](#5f-app-settings-and-code-leftovers), so that Phase 6 starts with numbers and without old faults.
 
 ## Not planned
 
 Out of scope for gEdit for now. We may revisit them later, but no design work is planned.
 
 - **Native application menus on Windows and Linux:** the ribbon and the command palette carry every command, and macOS keeps its menu (the owner, 2026-12-06; it was a backlog item since 2026-10-08).
-- **Toolpath display and simulation:** animation, material-removal simulation, comparison against a design model, machine kinematics and collision checks, machine and tool geometry libraries, simulation setup data (stock, fixtures, tool dimensions), toolpath export to drawing formats. The backplot itself, the tool path as lines, was moved to planned work by the owner on 2026-12-06 and is built (see [After v1.2.0](#after-v120)); what stays out is everything listed here, and with it the removal of material, stock and fixtures, tools drawn to size, the moves to and from the tool change and anything in the machine coordinate system.
+- **Toolpath display and simulation:** animation, material-removal simulation, comparison against a design model, machine kinematics and collision checks, machine and tool geometry libraries, simulation setup data (stock, fixtures, tool dimensions), toolpath export to drawing formats. The backplot itself, the tool path as lines, was moved to planned work by the owner on 2026-12-06 and is built (see [the old roadmap](archive/roadmap-2026-12.md#after-v120)); what stays out is everything listed here, and with it the removal of material, stock and fixtures, tools drawn to size, the moves to and from the tool change and anything in the machine coordinate system.
 - **Machine communication (DNC):** sending and receiving programs over serial lines, network or FTP transfer, and transfer monitors.
 - **Program management:** program databases with machine assignment, revision servers, check-in/check-out, and ERP/PDM integration.
 - **Conversational and proprietary formats:** conversational shop-floor formats and viewers for them, and machine-builder-specific cycles. gEdit ships no wait-code (sync) set of any machine builder either. The channel and wait-code patterns of your own machines, on the other hand, are a supported machine setting that you write yourself (built in M12; the presets are generic and marked *verify*), and your own M codes go in a code file of your own (M13).
-- **Legacy conveniences:** line-printer output, punched-tape length display, serial print statements for data collection, launching the OS calculator (a calculator of gEdit's own is proposed, see [Calculator](#calculator-proposed)), auto-exit when idle, lock files for concurrent access, a settings password, warning sounds, and virtual space past the line end.
+- **Legacy conveniences:** line-printer output, punched-tape length display, serial print statements for data collection, launching the OS calculator (gEdit has a calculator of its own since 2026-12-27, see [calculator.md](calculator.md)), auto-exit when idle, lock files for concurrent access, a settings password, warning sounds, and virtual space past the line end.
 - **Cut from Phase 4 (the owner, 2026-10-12):** next and previous NC event, the channel sync timeline, and moving the configuration folder (export and import of the whole configuration are built).
 - **Cut from Phase 2:** external commands (a script can start a program itself), a numeric tolerance in compare, an in-app copy of the user guide, character cleanup with transliteration tables, and a global viewer mode (cut by the owner, 2026-10-08).
 - **Closed in the v1.2.0 triage (the owner approved the triage on 2026-10-17; the row numbers are in [the triage](archive/v1.2-triage.md)).** Each with its reason:
@@ -304,3 +586,11 @@ Out of scope for gEdit for now. We may revisit them later, but no design work is
   - M13 NC-14(b), an imported `defaults[profileId]` not checked against the machine's profile chain (T231): no defect, `compatible()` ignores it.
   - M13 H13a-6 (T232): left optional on purpose; no content recorded.
   - M13 `syncRowsOf` caching by the set object alone (T233): harmless while a machine change always yields a new set.
+- **Dropped on 2026-12-26** (the owner: what is not there now is dropped; [more-dialects.md](more-dialects.md)):
+  - Hurco: the `hurco-isnc` code file is written (branch `d7/hurco-isnc`, kept) and cannot be registered without six core changes; BNC, the standard format, is not covered ([D7.3](more-dialects.md#d73-brother-and-hurco-nc)).
+  - Philips MillPlus IT (D7.5).
+  - An Okuma OSP-P300 machining-centre profile, a newer Haas control generation and the Haas lathes: no manual.
+  - A preset for Citizen, and Traub as a preset on the Fanuc lathe: the user guide gives the channel patterns ([D7.6](more-dialects.md#d76-presets-and-small-profiles)).
+- **Closed when the lists were merged into this page (2026-12-28):**
+  - "Manuals that have arrived: Citizen, Traub and WFL" (the control help round): answered by step D7.6, which built the WFL channel preset and decided against the other two.
+  - "The Backplot draws lines only": a statement, not an item; arcs as arcs, a stock block and a simulation are in the list above.

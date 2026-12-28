@@ -12,7 +12,7 @@ Left open:
 
 - The macOS runtime harness has not run since the change (candidate 1, decision 7). Its scenario scripts that import `gedit_nc` now get a small library that asks the crate's binary (`tests/runtime/python/gedit_nc.py`). Run the Harness workflow on GitHub once.
 - The changed CI jobs (the `python` job runs the demo-script tests only, the `rust` job has no comparison step) have not run on GitHub yet.
-- The 300,000-line timings of the built-in commands (candidate 1, decision 7, and [TODO.md](../../TODO.md)) are not measured.
+- The 300,000-line timings of the built-in commands (candidate 1, decision 7, and [the roadmap, 5e](roadmap.md#5e-speed)) are not measured.
 
 Build order: 6, 1, 4, 3, then 2 together with 5. Candidates 1 and 3 need the comparison with the oracle. Candidate 2 removes the oracle.
 

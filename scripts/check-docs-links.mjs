@@ -43,6 +43,8 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const FROZEN = new Set([
   // The old TODO.md, moved unchanged from the repository root; its links are written from there.
   "docs/planning/archive/todo-2026-10.md",
+  // The last TODO.md, moved unchanged when its open items went to the roadmap (2026-12-28).
+  "docs/planning/archive/todo-2026-12.md",
 ]);
 
 /** @param {string} relPath forward slashes */

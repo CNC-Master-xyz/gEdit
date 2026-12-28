@@ -2,7 +2,7 @@
 
 The toolpath of the active program drawn as lines, in a panel in a new region to the right of the editor.
 
-> **Status.** Built on `dev` on 2026-12-06, not released. The user guide ([Backplot](../user/backplot.md)) describes what it does; where this note and the guide differ, the guide is right. It was in [Not planned](roadmap.md#not-planned) until the owner moved it to planned work on 2026-12-06 (see [After v1.2.0](roadmap.md#after-v120)).
+> **Status.** Built on `dev` on 2026-12-06, not released. The user guide ([Backplot](../user/backplot.md)) describes what it does; where this note and the guide differ, the guide is right. It was in [Not planned](roadmap.md#not-planned) until the owner moved it to planned work on 2026-12-06 (see [After v1.2.0](archive/roadmap-2026-12.md#after-v120)).
 
 ## The owner's specification
 
