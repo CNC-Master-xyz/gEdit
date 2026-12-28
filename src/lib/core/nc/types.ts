@@ -119,6 +119,11 @@ export interface LineState {
    * `#COMMENT BEGIN` … `#COMMENT END`). Absent where it does not.
    */
   comment?: true;
+  /**
+   * 5h-41 (`syntax.bracketNames`): the line before ended with the continuation marker between the
+   * brackets of a pattern (Klartext `POS1 (X+25 ~`), so a `)` ends a word here. Absent where not.
+   */
+  inBrackets?: true;
 }
 
 /** What `tokenizeLine` returns: the tokens of the line, and the state for the next one. */

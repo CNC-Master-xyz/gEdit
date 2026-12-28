@@ -698,6 +698,12 @@ export interface Profile {
      */
     colonWords?: string[];
     /**
+     * 5h-41. Names whose number is followed by words in round brackets, without the number:
+     * Klartext `POS` and `ROW` (`PATTERN DEF POS1 (X+25 Y+33,5 Z+0)`). Where words are separated
+     * by blanks the bracket ends a word there. A block that begins with such a name is not read.
+     */
+    bracketNames?: string[];
+    /**
      * M12.5 (§7.16 #179). A program name written behind a call keyword: Okuma `CALL OABCD`,
      * `MODIN O1234` (the outline rule already accepts `O[A-Z0-9]{1,4}`). `after` are the
      * keywords, `pattern` the name; the match is one `programMarker` token, as a Fanuc

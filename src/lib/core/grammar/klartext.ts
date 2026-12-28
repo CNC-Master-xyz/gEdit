@@ -129,7 +129,7 @@ export function klartextGrammar(p: Profile, db: CodeDb): MonarchGrammar['tokeniz
   // the rules of the block number, which would leave nothing to know the start of the block by.
   const colons = (p.syntax?.colonWords ?? []).map(escapeLiteral);
   // 5d-71: a point or a figure of a `PATTERN DEF` written over lines (`POS1( X+10 Y+10 Z+0 )`; TNC 640
-  // cycles 892905-18, p. 128). Colours only: the tokenizer does not read the block yet.
+  // cycles 892905-18, p. 128). Colours only: the tokenizer does not read such a block without a `~` above it.
   const axes = namesPattern(letterAddresses(p).axes);
   const inBrackets = axes === null ? null : `[A-Za-z]+\\d*\\s*\\(\\s*${inc}${axes}${value}`;
   const unknownStart = unknownStartPattern(p, value, [variables, colons.length === 0 ? null : `(?:${colons.join('|')}):`, inBrackets]);
