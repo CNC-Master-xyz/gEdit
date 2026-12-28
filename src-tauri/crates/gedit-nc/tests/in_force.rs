@@ -2622,6 +2622,71 @@ fn a_frame_among_the_arguments_of_a_macro_stays_in_force() {
     );
 }
 
+/// Macro calls nest, and each `G67` ends the last one (B-64694EN, p. 483-484 and 487): behind one
+/// `G67` the outer macro still runs, and the words behind an outer `G66.1` are its arguments.
+#[test]
+fn one_end_of_two_macro_calls_leaves_the_outer_one_in_force() {
+    let names = ["translate", "mirror", "rotate"];
+    for entry in [MILL, HAAS, MAZAK] {
+        for call in ["G66.1", "G66"] {
+            let (outer, inner) = (format!("{call} P1"), format!("{call} P2"));
+            let head = "G17 G21 G90 G0 X10. Y0. F100.";
+            let nested = [
+                head,
+                &outer,
+                &inner,
+                "G67",
+                "X20. F30.",
+                "G67",
+                "X40.",
+                "M30",
+            ];
+            for name in names {
+                for selection in [None, Some((5, 5))] {
+                    let answer = run(entry, name, &nested, selection);
+                    let what = format!("{entry} {name} {call} {selection:?}: {:?}", answer.changed);
+                    assert!(
+                        !answer.changed.iter().any(|t| t.starts_with("5: ")),
+                        "{what}"
+                    );
+                    assert!(answer.findings.iter().any(|(at, ..)| *at == 5), "{what}");
+                }
+            }
+            // A jump over the inner end, and a loop: the walk counts the same calls.
+            let skipped = [head, &outer, &inner, "/G67", "G67", "G0 X20.", "M30"];
+            for name in names {
+                let answer = run(entry, name, &skipped, Some((6, 6)));
+                assert!(
+                    answer.changed.is_empty(),
+                    "{entry} {name}: {:?}",
+                    answer.changed
+                );
+            }
+            // Behind the second end the program is a plain one again.
+            let answer = run(entry, "translate", &nested, Some((7, 7)));
+            assert_eq!(
+                answer.changed,
+                ["7: X41."],
+                "{entry} {call}: {:?}",
+                answer.findings
+            );
+        }
+        // Seventeen calls and sixteen ends: one is on, deeper than anybody counts.
+        let mut deep = vec!["G17 G21 G90 G0 X10. Y0. F100."];
+        deep.extend(["G66.1 P1"; 17]);
+        deep.extend(["G67"; 16]);
+        deep.extend(["G0 X20.", "M30"]);
+        for name in names {
+            let answer = run(entry, name, &deep, Some((35, 35)));
+            assert!(
+                answer.changed.is_empty(),
+                "{entry} {name}: {:?}",
+                answer.changed
+            );
+        }
+    }
+}
+
 /// A macro call that is still on when its block runs again: the walk must come to an end.
 #[test]
 fn a_macro_call_switched_on_with_every_pass_comes_back() {

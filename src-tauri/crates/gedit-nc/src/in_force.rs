@@ -1500,11 +1500,15 @@ impl<'a, 'l> Reader<'a, 'l> {
                         state.called.remove(last);
                     }
                 }
-                // `G66 P9010`, and `G67`.
+                // `G66 P9010` and `G66.1 P9010`, and `G67`: the calls nest, and each `G67` ends
+                // the last one (0i-F Plus, B-64694EN, p. 483-484 and 487). As deep as the control
+                // goes nobody knows which one it ends: from there on the call stays.
                 None if read.modal && entry.get("group").as_str() == Some("macro") => {
-                    state.called.clear();
-                    if read.words_are_data {
+                    if state.called.len() >= self.deepest {
+                    } else if read.words_are_data {
                         state.called.push(code());
+                    } else {
+                        state.called.pop();
                     }
                 }
                 None => {}
