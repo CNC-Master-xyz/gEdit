@@ -1463,7 +1463,7 @@
     },
     "sinumerik": {
       "syntax": {
-        "assignment": "(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d*)(?=\\s*=(?!=))",
+        "assignment": "(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d[A-Z0-9]*_[A-Z0-9_]*|[A-Z_]\\d*)(?=\\s*=(?!=))",
         "assignmentIndex": true,
         "blockNumber": {
           "altPrefixes": [],
@@ -1630,7 +1630,7 @@
     },
     "sinumerik-mill": {
       "syntax": {
-        "assignment": "(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d*)(?=\\s*=(?!=))",
+        "assignment": "(?:[A-Z_]{2}[A-Z0-9_]*|[A-Z_]\\d[A-Z0-9]*_[A-Z0-9_]*|[A-Z_]\\d*)(?=\\s*=(?!=))",
         "assignmentIndex": true,
         "blockNumber": {
           "altPrefixes": [],

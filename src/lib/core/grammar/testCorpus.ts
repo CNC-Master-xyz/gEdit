@@ -236,6 +236,7 @@ export const DIALECTS: Dialect[] = (
         'G1X10.5Y20CHF=2F300',
         'G1X10FA[Z]=100',
         'AB12=5',
+        'X1_POS=5',
         'X1=100Y2=3',
         // 5d-67: a word behind a variable, a closed bracket or a function.
         'G1X=R1F300',

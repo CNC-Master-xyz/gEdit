@@ -3699,6 +3699,10 @@ mod tests {
         assert_eq!(texts("sinumerik", "X=R1Y=R2"), ["X=R1", "Y=R2"]);
         assert_eq!(texts("sinumerik", "X=R1Y50"), ["X=R1", "Y50"]);
         assert_eq!(texts("sinumerik", "X=LAENGEY50"), ["X=LAENGEY50"]);
+        // No packed words have an underscore.
+        for line in ["X1_POS=5", "X10Y20_A=5", "X1_POS[2]=5"] {
+            assert_eq!(texts("sinumerik", line), [line]);
+        }
         assert_eq!(texts("okuma-osp", "X=V1Y=V2"), ["X=V1", "Y=V2"]);
         for (dialect, line) in [
             ("okuma-osp", "X=DIA1Z=5F300"),

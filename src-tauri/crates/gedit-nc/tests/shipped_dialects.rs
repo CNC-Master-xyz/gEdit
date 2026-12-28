@@ -2220,6 +2220,11 @@ fn a_block_of_packed_words_that_ends_in_an_equals_word_is_read() {
         let answer = run("translate", SINUMERIK, &up, &["G90", line], None);
         assert_eq!(answer.text(), format!("G90\n{line}"));
     }
+    // No packed words have an underscore: `X1_POS` is no X1.
+    for line in ["X1_POS=5", "N10 X1_POS=5", "X10Y20_A=5"] {
+        let answer = add(SINUMERIK, &["X", "Y"], &["G90", "G0 X10 Y10", line], None);
+        answer.wrote(&["G90", "G0 X15 Y15", line]);
+    }
 }
 
 /// A `/` behind the variable of a block is a block skip mark where no operand of a division stands

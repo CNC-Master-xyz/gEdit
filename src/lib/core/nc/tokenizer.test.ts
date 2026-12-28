@@ -233,7 +233,7 @@ describe('packed words in front of an `=` word on Sinumerik (5d-66)', () => {
     expect(texts(line)).toEqual(want);
   });
 
-  it.each(['AB12=5', 'R1=5', 'X1=100', 'MA1=3', 'XNOW10Y=5', '_A1B=2', 'LIMS[2]=1800', 'S2[1]=5'])('%s stays one name', (line) => {
+  it.each(['AB12=5', 'R1=5', 'X1=100', 'MA1=3', 'XNOW10Y=5', '_A1B=2', 'LIMS[2]=1800', 'S2[1]=5', 'X1_POS=5', 'X10Y20_A=5', 'X1_POS[2]=5'])('%s stays one name', (line) => {
     const tokens = texts(line);
     expect(tokens[0]).toBe(line.startsWith('R') ? 'R1' : line);
   });
