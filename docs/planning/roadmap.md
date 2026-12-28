@@ -443,6 +443,10 @@ Code entries and templates. Everything written here comes from the manuals knowl
 - [x] 5h-08 **New Template from Selection, a kept mill `G73 Q… P…`** gets the note that these words "point at blocks outside the selection", which is wrong for a peck and a dwell. *Done 2026-12-28:* where the code of the block reads `Q` or `P` as a length or a time (a mill `G73`), they are ordinary numbers with no note; a mill `G70` to `G72`, which the code data does not have, keeps the note.
 - [x] 5h-09 **New Template from Selection reads the contour list of `CYCL DEF 14.1` only,** not the `CONTOUR DEF` forms. *Done 2026-12-28:* a label number named by `CONTOUR DEF` (with or without blanks, over `~` lines) stays as written with a note, a list that names a label outside the selection says so, and a list that cannot be read keeps every label.
 - [ ] 5h-10 **Templates, a block-number reference that is never rewritten** still counts as a reference. This is the recorded decision of the session that built it; the owner may leave it so.
+- [ ] 5h-11 **New Template from Selection offers the names of the partial contours of `CONTOUR DEF`** (`P1`, `I2`) as numbers to tick; a ticked one changes the index, not a value. Found with 5h-09.
+- [ ] 5h-12 **New Template from Selection, `BLK FORM ROTATION … LBL n`:** the label stays as written, but there is no note when it is outside the selection, and `LBL QS…` there does not keep the other labels. Found with 5h-09.
+- [ ] 5h-13 **New Template from Selection, `CALL LBL QS1`** is noted, but the numbered labels of the selection still become fields, although the string may name one of them. Found with 5h-09.
+- [ ] 5h-14 **User guide, templates:** the page says a block number behind a block-delete slash (`/N40`) stays as written; it is written `/{{N}}` when nothing points at it. Found with 5h-09.
 
 ### 5i Backlog features
 
