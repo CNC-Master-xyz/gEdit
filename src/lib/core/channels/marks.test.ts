@@ -7,6 +7,7 @@ import { fanucWait, singleFile as single } from '../../../../tests/unit/helpers/
 import { cpOf, profileOf } from '../../../../tests/unit/helpers/profiles';
 import fanucCodes from '$lib/data/codes/fanuc.json';
 import okumaCodes from '$lib/data/codes/okuma.json';
+import latheCodes from '../../../../tests/fixtures/resolved/codes/fanuc-lathe.json';
 import { decodePartnerText, findMarks, macroCallCodes, resolveDocument } from './marks';
 import { STOPS_AND_ENDS_RULE, type ChannelParams, type SyncRule } from './types';
 
@@ -258,7 +259,10 @@ describe('a wait code after a macro call (T172)', () => {
     findMarks(lines, cp, p, { channelOf: () => '1', calls: c }).marks;
 
   it('reads the macro-call codes from the database flag, not from a list of its own', () => {
-    expect(calls).toEqual(['G65']);
+    // 5h-06: the figure copy G72.1 and G72.2 calls a subprogram; the control ignores every word of the block
+    // that is not its own (B-64694EN p. 282), so an M in it is no wait. The lathe has neither.
+    expect(calls).toEqual(['G65', 'G72.1', 'G72.2']);
+    expect(macroCallCodes(latheCodes)).toEqual(['G65']);
     // Okuma's G65 is a corner control, not a call: no flag, no call code. Merge seam (v12/wave): P4b flags
     // Okuma's CALL and MODIN (programs run with the words of their block), so those two are listed; being
     // keywords, not a letter and a number, they hide no wait word (the test below with `G65 M901`).

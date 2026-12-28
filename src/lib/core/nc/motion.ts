@@ -193,11 +193,12 @@ function keywordEntry(spec: Spec, tokens: readonly NcToken[], i: number): CodeEn
  * Whether a code's own parameters name the centre of a curve: two or more centre letters that are
  * positions the commands do not read (`position: 'other'`), as in the Mazak spiral `G2.1` and the
  * Brother arcs `G102` and `G202`. The code data give these no `path: 'arc'`: the commands would
- * then read them as the arcs of `G2`, which they are not.
+ * then read them as the arcs of `G2`, which they are not. A centre letter with a `unit` of its own
+ * is an angle, a step or an infeed (`G2.3`, the grinding cycle `G75`), not a centre.
  */
 export function namesCentre(entry: CodeEntry, centre: readonly string[]): boolean {
   if (entry.group !== 'motion' || entry.sets?.motion !== 'feed' || entry.sets.path !== undefined || entry.pitchFeed === true) return false;
-  return (entry.params ?? []).filter((p) => p.position === 'other' && centre.includes(p.address.toUpperCase())).length >= 2;
+  return (entry.params ?? []).filter((p) => p.position === 'other' && p.unit === undefined && centre.includes(p.address.toUpperCase())).length >= 2;
 }
 
 /** The kind a motion code gives, or null when it says nothing (`CC`, a code without `sets.motion`). */
