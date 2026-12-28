@@ -107,6 +107,10 @@ dialects it is for is only offered on those.
 the values you used last time — running the same thing again is what the key is for. To
 change a parameter, start it from **F9** or from its button, which opens the form.
 
+If a script of yours has taken the place of the one you ran last, for example after **Copy to My
+Scripts**, **Cmd/Ctrl+F9** runs yours, with the same values. If more than one script has taken its
+place, or the script you ran last is gone, nothing runs and gEdit says so.
+
 What then happens, in order:
 
 1. **Parameters.** If it declares any, a form opens, pre-filled with the values you used last

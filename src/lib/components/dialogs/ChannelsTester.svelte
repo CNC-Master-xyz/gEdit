@@ -235,7 +235,7 @@
   }
   .help {
     margin: 0;
-    color: var(--text-dim);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .warn {
@@ -287,7 +287,7 @@
     text-align: left;
   }
   .dim {
-    color: var(--text-dim);
+    color: var(--text-muted);
   }
   .problems {
     margin: 0;
