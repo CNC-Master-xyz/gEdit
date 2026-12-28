@@ -10,7 +10,7 @@ understand.
 - A lathe program is drawn in 2D (Z across, X up), a milling program in 3D. Click a line to go to its block.
 - Only what gEdit can place with certainty is drawn. The rest is listed under **Not drawn**, with the line and the reason.
 - It draws lines of the programmed path. It is not a simulation: no material removal, no stock, fixtures or tools, no machine model.
-- A program of more than 20,000 lines is not redrawn as you type: press **Update**.
+- A program of more than 20,000 lines, or one whose calls run that many, is not redrawn as you type: press **Update**.
 
 | On this page | |
 |---|---|
@@ -73,6 +73,11 @@ view you are in leaves out for that reason. Switching the view may show them.
   were not there. This is so for Klartext `RND` and `CHF`, Fanuc `,R` and `,C`, Sinumerik `RND=`,
   `RNDM=`, `CHF=` and `CHR=`, Okuma `G75` and `G76` on a lathe, and the letters a lathe writes for
   them. Each such block is listed under *Not drawn*; for `RNDM=` it is the block that switches it on.
+- **Subprograms** in the same file are drawn where they are called, each time, as
+  [Extents](scripts.md#extents) follows them (Fanuc, Haas, Mazak and Brother `M98 P2000`). A click
+  on such a line goes to the block in the subprogram, and a block of a subprogram that is called
+  twice marks both places in the plot. In a file with channels, a channel calls the programs of its
+  own part of the file.
 - **Rapids** are dashed. The **Rapids** button hides them.
 - **Arcs and helices** are drawn as true arcs.
 - **Drilling cycles** of a milling program are drawn as the moves they make: the approach, the
@@ -215,7 +220,7 @@ in the plot or on a row goes to the line in the comparison.
 | Reason | What it means |
 |---|---|
 | A variable or an expression | The value is not a number in the program text (`#101`, `R5`, `X[#1+2]`). |
-| A subprogram call | Calls are **not followed**. The positions after a call are not known until the program states them again. |
+| A subprogram call that is not followed | The program is not in the file, stands in it twice, calls a program itself, can jump over its first `M99` (`IF[#1EQ0]GOTO9`), or ends with `M30` or `M2`; or the call has a repeat count (`M98 P2000 L3`), goes to a block number, or hands values to a macro (`G65`). Klartext `CALL LBL`, Sinumerik and Okuma calls are not followed either. The positions after such a call are not known until the program states them again. After 300,000 lines run in calls, further calls are listed too. |
 | A frame, or a tilted or rotated plane | Moves inside `G68`, `PLANE SPATIAL`, `ROT` and the like are not drawn. |
 | Machine coordinates | `G53`, `G28`, Klartext `M91` and `M92`. The position after the move is not known either. |
 | The passes of a roughing cycle | The control computes them. The contour blocks are drawn. |
@@ -225,7 +230,7 @@ in the plot or on a row goes to the line in the comparison.
 | A move with one axis not known | An axis is known at only one end of the move, for example the first Z move after `G28`, or `G43 Z25.` at the start of a program. |
 | A move whose kind is not known | The program does not say whether it is a rapid or a feed move. |
 | Data without its end code | A Fanuc `G10 L52` (or another data block) has no `G11`. Everything below it, up to the next `G11` or the next program, reads as data and is not drawn. Check whether the `G11` is missing. |
-| A rounding or a chamfer at a corner | The size stands in the program, but the plot shows a sharp corner. On a Fanuc lathe a `C` in a `G1` along one axis counts as a chamfer until the program moves a C axis. |
+| A rounding or a chamfer at a corner | The size stands in the program, but the plot shows a sharp corner. On a Fanuc lathe a `C` in a `G1` along one axis counts as a chamfer until the program moves a C axis, and never under `G12.1`, where it is an axis. A `,R` or `,C` in a block without a feed move is not listed: the control ignores it there. |
 | A cycle gEdit cannot write out | Not a drilling cycle of a milling program, or one that Expand Drilling Cycles refuses too. |
 
 ---
@@ -233,7 +238,7 @@ in the plot or on a row goes to the line in the comparison.
 ## When the plot updates
 
 The plot follows the editor shortly after you stop typing, for a program of up to **20,000
-lines**. A longer program is not recomputed as you type: the panel shows that it is **out of date**,
+lines** (the lines of a subprogram count each time it is called). A longer program is not recomputed as you type: the panel shows that it is **out of date**,
 and **Refresh** computes it again. The old plot stays until then.
 
 For a program of 300,000 lines a run takes about 10 to 20 seconds. The slow part is reading the path,
@@ -247,5 +252,5 @@ the same reader that Extents uses. Only one run goes at a time.
 - Drawing the tools to size, or automatic tool shapes.
 - The moves to and from the tool change, and anything in the machine coordinate system. gEdit does not
   know where the machine is.
-- Following subprogram calls.
+- Following a repeat count, a jump or a loop, or a subprogram that calls another one.
 - Animation.

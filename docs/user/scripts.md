@@ -971,8 +971,10 @@ The `R` and `Z` of a stored cycle stay where they were written, also when the pr
 under `G90` or `G91`. A back boring cycle (`G87` on Fanuc and Mazak, `G77` on Haas and Mazak)
 counts its `R` point, which lies below the part.
 
-A subprogram call is not followed: the called blocks are read where they stand in the
-file. A selection is read with the lines above it, as in the program checks.
+A call of a program in the same file by its number (`M98 P2000`) is followed, with the words
+behind the program name (`O2000 G91`). Not followed, and listed: a call with a repeat count, a
+program that is not in the file or calls another one, one that can jump over its first `M99`, and
+one that ends with `M30`. The called blocks are read again where they stand in the file. A selection is read with the lines above it, as in the program checks.
 
 ### Expand Drilling Cycles
 
@@ -1082,7 +1084,8 @@ Left empty, the values are read in the units of the program.
 - **A block that more than one way leads to** (the target of a `GOTO`, a loop, a call by block
   number, the block below one that `/` can skip). Where the level, the distance mode, the units,
   the plane, the return mode or the cycle data differ between the ways, the cycle is refused
-  (`start-unknown` for a level) until the program writes it again. It is also refused when a jump
+  (`start-unknown` for a level) until the program writes it again. So it is when it takes its feed
+  from above and the ways bring different feeds (`F100.`, then `/F150.`). It is also refused when a jump
   passes the block that would get back the motion code or the feed after the cycle.
 - **An `R` point moved in the other distance mode** (`G90`/`G91`) while the depth is a distance
   from it (`param-unknown`). A stored cycle otherwise keeps its `R` and `Z` where they were
@@ -1092,15 +1095,28 @@ Left empty, the values are read in the units of the program.
 - **Blocks under `MCALL` that run the cycle without a position.** A block that writes only a
   feed or a spindle speed while `G0` or `G1` is in force, or only `G0`/`G1`, runs the cycle
   again on the control; written out, the hole would be missing.
+- **A cycle below one that is not ended on every way** (`start-unknown`): the `G80`, the motion
+  code or the `MCALL` that ends the cycle above the selection has a `/`, or a jump passes it. Where
+  it does not run, that cycle is still on. Write the `G80` or `MCALL` again on a line that always
+  runs. An operation with the same `/` on every line, from the cycle to its `/G80` or `/MCALL`, is
+  fine: it is skipped as a whole. Do not turn the switch while it runs.
 - **A block skip (`/`)** on the block that starts the cycle, on a line that holds cycle data (a
   definition, a Fanuc drilling-data line), on a cancel or return mode while a cycle is in force,
   or on a block that gets the motion code or the feed back from the cycle. Written out, the plain
   moves would not be skipped the same way. One case is written out, see
   *A hole that can be skipped* below.
+- **A `/` in the middle of a block** (`X10. /Y20.`) that runs a cycle. Only what stands behind the
+  slash is skipped, and the written lines would be skipped whole. Write the part with the `/` on a
+  line of its own; take a `/` out that has nothing behind it. Above a cycle such a part counts like a line that can be skipped
+  (`start-unknown`): the cycle is refused when it needs the position, the feed or the mode written
+  there, until the program writes it again.
 - **A position under a new `MCALL` while the one before is still on** (Sinumerik): when no hole
   was written out under the first `MCALL CYCLE…`, or when it stands above the selection, it stays
   in the program, and the control would drill it at the position as well. Cancel it with `MCALL`
   first.
+- **A cycle called directly while an `MCALL` is on** (Sinumerik, `MCALL CYCLE81(…)`, then
+  `CYCLE82(…)`): the control runs the cycle of the `MCALL` after every block that moves, so it would
+  run it after each move written for the other cycle. Cancel it with `MCALL` first.
 - **`K0` with a position** (Fanuc): the manual does not say whether the control still goes to
   the position. `K0` without a position is not refused: the control stores the values and
   drills nothing, so the block stays as written, block number and all, and an information row
@@ -1121,6 +1137,13 @@ Left empty, the values are read in the units of the program.
   control gets from there down to the initial level. Statistics and Time does not time such a
   cycle and the Backplot does not draw it; both list it. The height behind it is not known until
   the program writes a `Z`.
+- **`CYCLE85`, `CYCLE86` and `CYCLE89` with the retraction plane between the surface and the safety
+  distance** (`CYCLE85(1,0,2,…)`). The cycle comes out to the safety distance first, and the manuals
+  do not say what the control does when the retraction plane lies below it. Statistics and Time and
+  the Backplot list such a cycle.
+- **A hole behind a `G` code the code database does not have** (`G181` alone on a line under
+  `G81`): the code may end the cycle or start another one. Write the cycle or `G80` again behind it,
+  or add the code to your dialect.
 - **`G43`, `G44` or `G49` in a cycle block.** A tool length offset in the block of the cycle
   is refused, because it changes the levels the cycle uses.
 - **Levels and depths that cannot be right.** A set-up clearance or a return distance below

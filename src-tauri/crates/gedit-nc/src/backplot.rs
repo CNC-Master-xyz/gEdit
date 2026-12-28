@@ -16,17 +16,22 @@
 //! coordinates (`G53`, `G28`, `M91`: out of scope), a cycle that is not a drilling cycle of a
 //! milling program or a single pass, one that [`cycles::holes_of`] refuses, a single pass
 //! whose end, start or taper is not known, a corner rounding or a chamfer ([`corner`]; the
-//! moves are drawn to the corner), and a subprogram call (calls are not
-//! followed in this version: the positions after one are not known until a block writes
-//! them).
+//! moves are drawn to the corner), and a call the walker does not follow (the positions after
+//! one are not known until a block writes them).
+//!
+//! A call the walker follows ([`PathWalker::call`], as in Extents) is drawn where the caller
+//! stands, each time it runs, with the lines of the called program. The walk comes to that
+//! program once more where it stands in the document, with the modes the lines above it leave;
+//! the machine does not run it so, and nothing of it is drawn ([`Followed`]).
 //!
 //! Drawn "as programmed" and flagged: a move made while a rotary axis that turns the linear
 //! axes stands turned and neither tool centre point control nor a frame resolves it, and a
 //! block of the contour of a multi-pass turning cycle (which the control runs inside the
 //! cycle, not where it stands).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
+use std::ops::Range;
 use std::rc::Rc;
 
 use crate::code_entry::CodeEntries;
@@ -61,6 +66,10 @@ pub const FLAG_ROTARY: u8 = 2;
 /// `seg.flags`: a block of the contour of a multi-pass cycle (Fanuc `G71`-`G73` ns..nf, the
 /// Okuma LAP contour): drawn where it stands, though the control runs it inside the cycle.
 pub const FLAG_CONTOUR: u8 = 4;
+
+/// The most lines the walk runs in calls. A line in a call costs as much as one written out, and
+/// a short program can ask for any number of them.
+const MOST_FOLLOWED: usize = 300_000;
 
 /// `pt.vecSource`.
 pub const VEC_NONE: u8 = 0;
@@ -220,6 +229,8 @@ struct Out {
     vector_from_angles: bool,
     tool_axis_unknown: bool,
     pass_runout: bool,
+    /// The lines run in calls ([`MOST_FOLLOWED`]).
+    followed_lines: usize,
 }
 
 impl Out {
@@ -240,6 +251,40 @@ struct Marks {
     seg: usize,
     arcs: usize,
     pt: usize,
+    rows: usize,
+}
+
+/// What the calls the walk followed gave.
+#[derive(Default)]
+struct Followed {
+    /// The lines of the programs they ran.
+    lines: HashSet<i64>,
+    /// Where in the result their segments, points and rows are.
+    seg: Vec<Range<usize>>,
+    pt: Vec<Range<usize>>,
+    rows: Vec<Range<usize>>,
+    /// Their rows, once per line and reason however often a program is called.
+    listed: HashSet<(i64, &'static str)>,
+}
+
+/// Which of the entries from `start` on stay, given the line of each: those a call gave, and
+/// those of a line that no call ran.
+fn kept(lines: &[i64], start: usize, ran: &HashSet<i64>, calls: &[Range<usize>]) -> Vec<bool> {
+    let mut keep: Vec<bool> = lines[start..].iter().map(|l| !ran.contains(l)).collect();
+    for call in calls {
+        keep[call.start - start..call.end - start].fill(true);
+    }
+    keep
+}
+
+/// Drops the entries of `list` from `start` on that do not stay; each has `width` values.
+fn drop_rest<T>(list: &mut Vec<T>, start: usize, width: usize, keep: &[bool]) {
+    let mut at = 0;
+    list.retain(|_| {
+        let index = at / width;
+        at += 1;
+        index < start || keep[index - start]
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -270,6 +315,7 @@ struct Walk<'a, 'o> {
     tool: i64,
     /// The program has moved a C axis.
     c_axis: bool,
+    corner_codes: Vec<&'static str>,
     contour_ahead: Option<(Decimal, Decimal)>,
     contour_end: Option<Decimal>,
     in_lap: bool,
@@ -282,6 +328,13 @@ struct Walk<'a, 'o> {
     /// The reasons already listed for the line in hand.
     listed: Vec<&'static str>,
     line_now: i64,
+    /// The lines of the walk with their numbers, for the programs a call runs; read at the
+    /// first call.
+    lines: &'o run::Group<'o>,
+    read: bool,
+    /// The line of the call the walk is in, and whether that call is in a contour.
+    caller: Option<(i64, bool)>,
+    followed: Followed,
 }
 
 impl<'a, 'o> Walk<'a, 'o> {
@@ -290,7 +343,7 @@ impl<'a, 'o> Walk<'a, 'o> {
         cp: &'a CompiledProfile,
         entries: Rc<CodeEntries<'a>>,
         out: &'o mut Out,
-        channel: i64,
+        lines: &'o run::Group<'o>,
     ) -> Walk<'a, 'o> {
         // The tracker's flow says which axes a jump, a loop, a call of a label or a block
         // that can be skipped leaves uncertain (`Step::unsure`).
@@ -313,10 +366,14 @@ impl<'a, 'o> Walk<'a, 'o> {
             .filter(|e| e.as_obj().is_some() && !e.get("contour").is_null())
             .filter_map(|e| e.get("group").as_str().map(str::to_string))
             .collect();
+        let corner_codes = corner::CODES
+            .into_iter()
+            .filter(|code| walker.tracker.interp.entry(code).is_some())
+            .collect();
         Walk {
             cp,
             out,
-            channel,
+            channel: lines.index.map_or(-1, |index| index as i64),
             state: None,
             lathe,
             rapid_word,
@@ -329,6 +386,7 @@ impl<'a, 'o> Walk<'a, 'o> {
             last_line: 0,
             tool: -1,
             c_axis: false,
+            corner_codes,
             contour_ahead: None,
             contour_end: None,
             in_lap: false,
@@ -338,6 +396,10 @@ impl<'a, 'o> Walk<'a, 'o> {
             pending_pt: Vec::new(),
             listed: Vec::new(),
             line_now: 0,
+            lines,
+            read: false,
+            caller: None,
+            followed: Followed::default(),
             walker,
         }
     }
@@ -352,6 +414,11 @@ impl<'a, 'o> Walk<'a, 'o> {
             return;
         }
         self.listed.push(reason);
+        let detail = match self.caller {
+            Some(_) if !self.followed.listed.insert((line, reason)) => return,
+            Some((caller, _)) => format!("{} (in the call on line {})", detail, caller),
+            None => detail,
+        };
         self.out.not_drawn.push((line, reason, detail));
     }
 
@@ -412,6 +479,7 @@ impl<'a, 'o> Walk<'a, 'o> {
     }
 
     fn block_line(&mut self, text: &str, number: i64) {
+        let taper_unknown = self.walker.tracker.pass_unknown.clone();
         let walked = self.walker.line(text, number, self.state.take(), true);
         self.state = Some(walked.state);
         let (step, holes, refusals) = (walked.step, walked.holes, walked.refusals);
@@ -442,7 +510,7 @@ impl<'a, 'o> Walk<'a, 'o> {
         }
         // The contour of a multi-pass cycle.
         let mut flags = 0u8;
-        if self.contour_line(text) {
+        if self.contour_line(text) || matches!(self.caller, Some((_, true))) {
             flags |= FLAG_CONTOUR;
         }
         for (entry, _, _) in &step.entries {
@@ -485,14 +553,26 @@ impl<'a, 'o> Walk<'a, 'o> {
         );
         self.corner(&step, number);
 
-        // A call is not followed: where the called program leaves the tool is not known.
-        if let Call::Lost(call) = self.walker.call(&step, number, false) {
+        let call = self.call(&step, number);
+        if matches!(call, Call::Follow(_)) && step.reads.is_empty() {
+            // The holes a cycle in force makes in the called program are drawn there: the
+            // refusal of the block that calls it says nothing.
+            while matches!(self.out.not_drawn.last(), Some((line, "cycle", _)) if *line == number) {
+                self.out.not_drawn.pop();
+            }
+        }
+        if let Call::Lost(call) = &call {
+            let why = if self.out.followed_lines < MOST_FOLLOWED {
+                "the called program is not followed"
+            } else {
+                "the calls above it run more lines than the Backplot follows"
+            };
             self.not_drawn(
                 number,
                 "called-program",
                 format!(
-                    "{}: the called program is not followed; the positions after it are not known until a block writes them",
-                    call
+                    "{}: {}; the positions after it are not known until a block writes them",
+                    call, why
                 ),
             );
             self.held = [None, None, None];
@@ -517,8 +597,10 @@ impl<'a, 'o> Walk<'a, 'o> {
         if !holes.is_empty() || (0..3).any(|i| end[i].is_some() && end[i] != start[i]) {
             self.last_line = number;
         }
+        // (`X` of a dwell, `G4 X1.`, is no position.)
+        let moves = matches!(step.kind, "move" | "frame");
         for read in &step.reads {
-            if read.incremental == Some(false) && read.value.is_some() {
+            if moves && read.incremental == Some(false) && read.value.is_some() {
                 if let Some(i) = index_of(&read.axis) {
                     self.lost[i] = false;
                 }
@@ -532,6 +614,83 @@ impl<'a, 'o> Walk<'a, 'o> {
         if self.walker.tracker.called != self.called {
             self.called = self.walker.tracker.called.clone();
         }
+        if let Call::Follow(body) = call {
+            let before = self.stands();
+            // The called program is read, so the taper it leaves for the passes is known.
+            self.walker.tracker.pass_unknown = taper_unknown;
+            self.follow(&body, number, flags & FLAG_CONTOUR != 0);
+            // Where a call that can be skipped (`/M98 P2000`) leaves the tool, it may not stand.
+            if step.tokens.iter().any(|token| token.kind == Kind::Skip) {
+                let after = self.stands();
+                for i in 0..3 {
+                    self.lost[i] |= before[i] != after[i];
+                }
+            }
+        }
+    }
+
+    /// Where the tool stands (column values).
+    fn stands(&self) -> [Option<Decimal>; 3] {
+        let mut at = xyz(&self.walker.tracker.pos);
+        for (value, held) in at.iter_mut().zip(&self.held) {
+            *value = value.take().or_else(|| held.clone());
+        }
+        at
+    }
+
+    /// The call of the block. The programs of the walk are read at the first block that may run
+    /// one of them; a program that a followed call runs calls none itself ([`PathWalker::call`]).
+    fn call(&mut self, step: &Step<'a>, number: i64) -> Call {
+        let entries = &self.walker.tracker.entries;
+        let mut follow = self.caller.is_none()
+            && self.out.followed_lines < MOST_FOLLOWED
+            && step.entries.iter().any(|(e, _, _)| entries.of(e).calls());
+        if follow && !self.read {
+            self.read = true;
+            // The lines of other channels stay out, and the numbers those of the document.
+            if let (Some(&first), Some(&last)) =
+                (self.lines.numbers.first(), self.lines.numbers.last())
+            {
+                let mut program = vec![String::new(); (last - first + 1) as usize];
+                for (&number, &text) in self.lines.numbers.iter().zip(&self.lines.lines) {
+                    program[(number - first) as usize] =
+                        text.strip_suffix('\r').unwrap_or(text).to_string();
+                }
+                self.walker.read_programs(&program, first);
+            }
+        }
+        follow &= self.read;
+        self.walker.call(step, number, follow)
+    }
+
+    /// Walks the lines of a called program from where the caller stands. What belongs to the
+    /// text of the caller (its line state, the contour it is in) is put aside.
+    fn follow(&mut self, body: &[(i64, String)], number: i64, contour: bool) {
+        let starts = (
+            self.out.seg_line.len(),
+            self.out.pt_line.len(),
+            self.out.not_drawn.len(),
+        );
+        self.out.followed_lines += body.len();
+        self.followed
+            .lines
+            .extend(body.iter().map(|(line, _)| *line));
+        let state = self.state.take();
+        let ahead = self.contour_ahead.take();
+        let end = self.contour_end.take();
+        let in_lap = std::mem::replace(&mut self.in_lap, false);
+        self.caller = Some((number, contour));
+        for (line, text) in body {
+            self.line(text, *line);
+        }
+        self.caller = None;
+        self.in_lap = in_lap;
+        self.contour_end = end;
+        self.contour_ahead = ahead;
+        self.state = state;
+        self.followed.seg.push(starts.0..self.out.seg_line.len());
+        self.followed.pt.push(starts.1..self.out.pt_line.len());
+        self.followed.rows.push(starts.2..self.out.not_drawn.len());
     }
 
     /// Whether the block runs a cycle. The interpreter makes a threading move (`G32`, `G33`)
@@ -858,6 +1017,8 @@ impl<'a, 'o> Walk<'a, 'o> {
                     "an arc gEdit cannot compute (a word of the block counts its turns or \
                      repeats it)"
                         .to_string()
+                } else if let Some(detail) = self.taper_unknown(&unknown.detail) {
+                    detail
                 } else if unknown.detail.is_empty() {
                     unknown.kind.to_string()
                 } else {
@@ -962,21 +1123,34 @@ impl<'a, 'o> Walk<'a, 'o> {
         self.draw_move(step, number, start, end, flags, unwritten, motion, unclear);
     }
 
+    /// A pass without `R` where the taper of the passes above is not known: what to write.
+    fn taper_unknown(&self, detail: &str) -> Option<String> {
+        let place = detail.strip_prefix("the taper start of ")?;
+        let taper = self.walker.tracker.pass_taper("R")?;
+        (taper.why == Some("unknown")).then(|| {
+            format!(
+                "{}: the taper R of the pass is not known after {}; write R in the block (R0. for no taper)",
+                place.split(" (line").next().unwrap_or(place),
+                taper.word
+            )
+        })
+    }
+
     /// Lists a rounding or a chamfer the block writes: its moves are drawn to the corner.
     fn corner(&mut self, step: &Step<'a>, number: i64) {
         let entries: Vec<&'a Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
         let motion = self.walker.tracker.pass_motion(&entries);
-        let feeds = motion.is_some_and(|m| {
-            let sets = self.walker.tracker.entries.of(m).sets;
-            sets.text("motion") == Some("feed") && sets.get("path").is_null()
-        });
+        let sets = motion.map(|m| self.walker.tracker.entries.of(m).sets);
         let block = corner::Block {
             step,
             motion,
-            straight_feed: feeds,
+            feed: sets.is_some_and(|sets| sets.text("motion") == Some("feed")),
+            straight: sets.is_some_and(|sets| sets.get("path").is_null()),
             lathe: self.lathe,
             runs_cycle: self.runs_cycle(step),
             c_axis: self.c_axis,
+            in_frame: self.walker.tracker.interp.frame().is_some(),
+            codes: &self.corner_codes,
         };
         match corner::left_out(&block) {
             Some(detail) => self.not_drawn(number, "corner", detail),
@@ -1551,7 +1725,36 @@ impl<'a, 'o> Walk<'a, 'o> {
             }
         }
         let pending_pt = std::mem::take(&mut self.pending_pt);
+        let followed = std::mem::take(&mut self.followed);
+        let row_lines: Vec<i64> = self.out.not_drawn.iter().map(|row| row.0).collect();
+        let keep = (!followed.lines.is_empty()).then(|| {
+            let ran = &followed.lines;
+            // What the tracker says once it said in the walk that goes out: a line the calls
+            // neither draw nor list keeps its row.
+            let shown: HashSet<i64> = [
+                (&self.out.seg_line, &followed.seg),
+                (&self.out.pt_line, &followed.pt),
+                (&row_lines, &followed.rows),
+            ]
+            .into_iter()
+            .flat_map(|(lines, calls)| calls.iter().flat_map(move |call| &lines[call.clone()]))
+            .copied()
+            .collect();
+            let shown: HashSet<i64> = ran.intersection(&shown).copied().collect();
+            (
+                kept(&self.out.seg_line, marks.seg, ran, &followed.seg),
+                kept(&self.out.pt_line, marks.pt, ran, &followed.pt),
+                kept(&row_lines, marks.rows, &shown, &followed.rows),
+            )
+        });
+        if let Some((_, _, rows)) = &keep {
+            drop_rest(&mut self.out.not_drawn, marks.rows, 1, rows);
+        }
+        let mut listed = followed.listed;
         for (index, line, open) in pending_pt {
+            if keep.as_ref().is_some_and(|k| !k.1[index - marks.pt]) {
+                continue;
+            }
             let later = self
                 .walker
                 .rotary
@@ -1563,6 +1766,9 @@ impl<'a, 'o> Walk<'a, 'o> {
                 self.out.pt_vec[index * 3 + k] = f64::NAN;
             }
             self.out.pt_source[index] = VEC_NONE;
+            if followed.lines.contains(&line) && !listed.insert((line, "vector")) {
+                continue;
+            }
             self.out.not_drawn.push((
                 line,
                 "vector",
@@ -1571,6 +1777,9 @@ impl<'a, 'o> Walk<'a, 'o> {
                     later.join(" and ")
                 ),
             ));
+        }
+        if let Some((segments, points, _)) = &keep {
+            self.drop_second_walk(&marks, segments, points);
         }
         if self.walker.tracker.units_switched {
             self.out.units_switched = true;
@@ -1601,6 +1810,45 @@ impl<'a, 'o> Walk<'a, 'o> {
                 arc.centre = (arc.centre.0 * factor, arc.centre.1 * factor);
             }
         }
+    }
+}
+
+impl Walk<'_, '_> {
+    /// Takes the segments, arcs and points out that do not stay.
+    fn drop_second_walk(&mut self, marks: &Marks, segments: &[bool], points: &[bool]) {
+        let out = &mut *self.out;
+        // The new place of each segment, for the arcs.
+        let mut next = marks.seg;
+        let places: Vec<Option<usize>> = segments
+            .iter()
+            .map(|&stays| {
+                let place = stays.then_some(next);
+                next += usize::from(stays);
+                place
+            })
+            .collect();
+        let mut arc = 0;
+        out.arcs.retain_mut(|found| {
+            arc += 1;
+            if arc <= marks.arcs {
+                return true;
+            }
+            let place = places[found.seg - marks.seg];
+            found.seg = place.unwrap_or(found.seg);
+            place.is_some()
+        });
+        drop_rest(&mut out.seg_line, marks.seg, 1, segments);
+        drop_rest(&mut out.seg_from_line, marks.seg, 1, segments);
+        drop_rest(&mut out.seg_kind, marks.seg, 1, segments);
+        drop_rest(&mut out.seg_flags, marks.seg, 1, segments);
+        drop_rest(&mut out.seg_tool, marks.seg, 1, segments);
+        drop_rest(&mut out.seg_channel, marks.seg, 1, segments);
+        drop_rest(&mut out.seg_from, marks.seg, 3, segments);
+        drop_rest(&mut out.seg_to, marks.seg, 3, segments);
+        drop_rest(&mut out.pt_line, marks.pt, 1, points);
+        drop_rest(&mut out.pt_at, marks.pt, 3, points);
+        drop_rest(&mut out.pt_vec, marks.pt, 3, points);
+        drop_rest(&mut out.pt_source, marks.pt, 1, points);
     }
 }
 
@@ -1823,9 +2071,9 @@ pub fn compute(context: &Json, lines: &[String]) -> Result<String, String> {
             seg: out.seg_line.len(),
             arcs: out.arcs.len(),
             pt: out.pt_line.len(),
+            rows: out.not_drawn.len(),
         };
-        let channel = group.index.map_or(-1, |index| index as i64);
-        let mut walker = Walk::new(context, &cp, Rc::clone(&entries), &mut out, channel);
+        let mut walker = Walk::new(context, &cp, Rc::clone(&entries), &mut out, group);
         for (&number, &text) in group.numbers.iter().zip(&group.lines) {
             let text = text.strip_suffix('\r').unwrap_or(text);
             walker.line(text, number);
