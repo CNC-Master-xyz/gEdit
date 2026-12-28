@@ -2306,7 +2306,7 @@ exports[`generateGrammar > okuma-osp: is stable 1`] = `
         "spindle",
       ],
       [
-        "(?:MGS|MTM|MTS|TDG|TSG|DA|HP|MG|MT|OG|SA|SB|TC|TD|TG|TL|TS|A|B|D|E|H|J|L|O|P|Q|R|U|W)\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)",
+        "(?:MGS|MTM|MTS|TDG|TSG|DA|HP|LD|LK|MG|MT|OG|SA|SB|TC|TD|TG|TL|TS|A|B|D|E|H|J|L|O|P|Q|R|U|W)\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)",
         "number",
       ],
       [

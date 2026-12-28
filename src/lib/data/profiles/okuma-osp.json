@@ -66,6 +66,7 @@
     "systemVariables": "V[A-Z][A-Z0-9]{3}|VTL[A-Z]",
     "assignment": "[A-Z][A-Z0-9]{0,3}(?=\\s*=(?!=))",
     "extendedAddresses": "[ADFIKLRSTUWXZ][AB]|BC|BR|QA|CL|C[PQR]|S[XYZ]|T[CDGLPS]|T[DS]G|TDS|MT[MS]?|MGS?|O[FGS]|B[AT]|HP|ATP|AHP",
+    "longAddresses": ["LD", "LK"],
     "header": "^\\$[^%]*%",
     "continuationStart": "^[ \\t]*\\$(?![^\\r\\n]*%)",
     "names": "[A-Z]{2}[A-Z0-9]*",

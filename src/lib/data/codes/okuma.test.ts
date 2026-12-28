@@ -31,6 +31,7 @@ import { validateProfile } from '$lib/core/profiles/validate';
 import { numberClassOf } from '$lib/core/machines/numbers';
 import { t } from '$lib/i18n';
 import { loadCodeDb, type CodeDbProblem } from '$lib/core/codes/load';
+import { hoverAt } from '$lib/core/codes/hoverText';
 import { lookupCode, normalizeCode } from '$lib/core/codes/lookup';
 import { resolveCodeDbFiles } from '$lib/core/codes/resolve';
 import type { CodeDb, CodeEntry, CodeParam } from '$lib/core/codes/types';
@@ -435,7 +436,7 @@ const DRIVEN_TOOL_FEED: Record<string, Unit> = { ...DRIVEN_TOOL, F: 'feed' };
  */
 const DRIVEN_TOOL_FEED_PER_MIN: Record<string, Unit> = { ...DRIVEN_TOOL, F: 'feedPerMin' };
 /** G178/G179: F follows the feed mode; D is the start angle, J the threads within the lead. */
-const SYNCHRONIZED_TAPPING: Record<string, Unit> = { F: 'feed', D: 'angle', J: 'count', Q: 'count', L: 'length' };
+const SYNCHRONIZED_TAPPING: Record<string, Unit> = { F: 'feed', D: 'angle', J: 'count', Q: 'count', L: 'length', LD: 'length', LK: 'length' };
 
 const PARAM_UNITS: Record<string, Record<string, Unit>> = {
   G2: { L: 'length' },
@@ -825,16 +826,27 @@ describe('control help round: the entries added from the manuals', () => {
     }
   });
 
-  it('describes the words of G178 and G179, and leaves LD and LK out', () => {
-    // OSP-P300 programming manual, synchronized tapping. The manual writes the deep-hole words LD
-    // and LK without an equals sign, and the reader takes `LD5` for no known word (only `LD=5` is
-    // LD), so a form would write them in a way the manual does not show.
+  it('describes the words of G178 and G179, with LD and LK of the deep holes (5h-02)', () => {
+    // LG33-019-R22 p. 237-238: L, LD and LK stand behind the other words, without an equals sign.
+    // LD left out: L is the depth of one cut. L left out: the tap comes back only at the end.
     for (const code of ['G178', 'G179']) {
-      expect(entry(code).params?.map((p) => p.address), code).toEqual(['X', 'Z', 'C', 'R', 'I', 'K', 'F', 'D', 'J', 'Q', 'L']);
+      expect(entry(code).params?.map((p) => p.address), code).toEqual(['X', 'Z', 'C', 'R', 'I', 'K', 'F', 'D', 'J', 'Q', 'L', 'LD', 'LK']);
       expect(entry(code).params?.find((p) => p.address === 'D')?.label, code).toMatch(/one-point clutch/);
+      for (const address of ['LD', 'LK']) {
+        const param = entry(code).params?.find((p) => p.address === address);
+        // A length, 0 allowed, and no position along an axis: nothing moves to it.
+        expect(param, `${code} ${address}`).toMatchObject({ min: 0, unit: 'length' });
+        expect(param?.lengthAlong, `${code} ${address}`).toBeUndefined();
+      }
     }
-    const words = tokenizeLine('G178 X50 L10 LD5 LK1', ctx('okuma-osp').cp).tokens.filter((token) => token.kind === 'word');
-    expect(words.map((token) => token.text)).toEqual(['G178', 'X50', 'L10']);
+    for (const address of ['LD', 'LK']) expect(db.addresses[address].review, address).toBe('pending');
+    const c = ctx('okuma-osp');
+    const words = (line: string) => tokenizeLine(line, c.cp).tokens.filter((token) => token.kind === 'word').map((token) => token.text);
+    expect(words('G178 X50 L10 LD5 LK1')).toEqual(['G178', 'X50', 'L10', 'LD5', 'LK1']);
+    const line = 'G178 X50 Z-20 F1200 L10 LD5 LK1';
+    expect(hoverAt(line, line.indexOf('LD5'), c.cp, c.db, t)?.markdown).toMatch(/Depth of one cut/i);
+    // The machining centre has no such word: `LD5` stays unknown there.
+    expect(tokenizeLine('G84 LD5', ctx('okuma-osp-mill').cp).tokens.some((token) => token.address === 'LD')).toBe(false);
   });
 
   it('reads G298 as the left-hand twin of G184, with a feed per minute', () => {
@@ -995,7 +1007,7 @@ describe('5h-03: a cycle word takes 0 only where 0 means something', () => {
     expect(words((p) => p.min === 0)).toEqual([
       'G31 L', 'G32 L', 'G33 L', 'G34 E', 'G35 E', 'G71 U', 'G71 L', 'G72 W', 'G72 L', 'G73 E', 'G74 E',
       'G85 U', 'G85 W', 'G86 U', 'G86 W', 'G87 U', 'G87 W', 'G88 U', 'G88 W',
-      'G178 L', 'G179 L', 'G181 E', 'G182 E', 'G183 E', 'G184 E', 'G189 E', 'G298 E',
+      'G178 L', 'G178 LD', 'G178 LK', 'G179 L', 'G179 LD', 'G179 LK', 'G181 E', 'G182 E', 'G183 E', 'G184 E', 'G189 E', 'G298 E',
     ]);
   });
 
@@ -1033,6 +1045,9 @@ describe('5h-03: a cycle word takes 0 only where 0 means something', () => {
     for (const code of ['G85', 'G86', 'G87', 'G88']) {
       for (const address of ['U', 'W']) expect(label(code, address), code).toMatch(/0 or left out: none/);
     }
-    for (const code of ['G178', 'G179']) expect(label(code, 'L'), code).toMatch(/0 or left out: in one go/);
+    for (const code of ['G178', 'G179']) {
+      expect(label(code, 'L'), code).toMatch(/0 or left out: only at the end/);
+      expect(label(code, 'LD'), code).toMatch(/0 or left out: L is the cut; without L too, in one go/);
+    }
   });
 });

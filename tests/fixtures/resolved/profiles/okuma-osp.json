@@ -519,6 +519,10 @@
       "DRAW",
       "CLEAR"
     ],
+    "longAddresses": [
+      "LD",
+      "LK"
+    ],
     "maxLineLength": 158,
     "maxMCodes": 8,
     "names": "[A-Z]{2}[A-Z0-9]*",

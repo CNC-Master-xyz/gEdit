@@ -464,6 +464,11 @@ describe('the okuma grammar reads the profile\'s extended addresses and four-dig
     ]);
   });
 
+  it('paints LD and LK as the values they are, not as a name (5h-02)', () => {
+    expect(at('G178 L10 LD5 LK1')).toEqual(['gcode:G178', 'number:L10', 'number:LD5', 'number:LK1']);
+    expect(at('G178 L10LD5')).toEqual(['gcode:G178', 'number:L10', 'number:LD5']);
+  });
+
   it('leaves every other name in front of `=` a local variable', () => {
     expect(at('N30 DIA1=50 ZL1=-20 QR=5')).toEqual([
       'blockNumber:N30', 'variable:DIA1', 'operator:=', 'number:50', 'variable:ZL1', 'operator:=', 'operator:-',

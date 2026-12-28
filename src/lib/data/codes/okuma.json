@@ -90,6 +90,16 @@
       "label": "C-axis speed in a driven-tool thread",
       "description": "Speed of the C axis in the driven-tool thread cycles G185 to G188. It is always written with an equals sign."
     },
+    "LD": {
+      "label": "Depth of one cut in deep tapping",
+      "description": "How deep the driven tap cuts before it backs off by LK, in the synchronized tapping cycles G178 and G179. 0 or left out: the cycle takes L as the depth of one cut. A length, written like L (LD5); a variable or an expression needs an equals sign.",
+      "review": "pending"
+    },
+    "LK": {
+      "label": "Back-off in deep tapping",
+      "description": "How far the driven tap backs off after each cut of LD, in the synchronized tapping cycles G178 and G179. A length, written like L (LK1); a variable or an expression needs an equals sign.",
+      "review": "pending"
+    },
     "DA": {
       "label": "Pull-back after each peck",
       "description": "How far a grooving or drilling cycle retracts after each peck. It is always written with an equals sign; without it the control uses its own setting."
@@ -1197,7 +1207,19 @@
         },
         {
           "address": "L",
-          "label": "Deep hole: depth after which the tap comes back to the cutting start (0 or left out: in one go)",
+          "label": "Deep hole: depth after which the tap comes back to the cutting start (0 or left out: only at the end)",
+          "min": 0,
+          "unit": "length"
+        },
+        {
+          "address": "LD",
+          "label": "Deep hole: depth of one cut (0 or left out: L is the cut; without L too, in one go)",
+          "min": 0,
+          "unit": "length"
+        },
+        {
+          "address": "LK",
+          "label": "Deep hole: how far the tap backs off after each cut of LD",
           "min": 0,
           "unit": "length"
         }
@@ -1264,7 +1286,19 @@
         },
         {
           "address": "L",
-          "label": "Deep hole: depth after which the tap comes back to the cutting start (0 or left out: in one go)",
+          "label": "Deep hole: depth after which the tap comes back to the cutting start (0 or left out: only at the end)",
+          "min": 0,
+          "unit": "length"
+        },
+        {
+          "address": "LD",
+          "label": "Deep hole: depth of one cut (0 or left out: L is the cut; without L too, in one go)",
+          "min": 0,
+          "unit": "length"
+        },
+        {
+          "address": "LK",
+          "label": "Deep hole: how far the tap backs off after each cut of LD",
           "min": 0,
           "unit": "length"
         }

@@ -11,7 +11,8 @@
     "D7.1 (docs/planning/more-dialects.md): okuma-osp-mill, a child of okuma-osp, is pinned as built: common variables VC1 on, system variables without VC, the numbered block skip, the & continuation line, the hole pattern and area words as keywords, and no LAP words.",
     "D7.7 (docs/planning/more-dialects.md): fagor-8065, a language of its own, is pinned as built with its first version.",
     "OSP-P300S tool changer words (docs/planning/syntax/okuma-p300s-additions.md): okuma-osp gains the addresses of a lathe with a tool changer in extendedAddresses and the keyword TLID: named pin change. The machining centre has its own members and does not change.",
-    "Tool List faults (TODO.md, the first public review and DIN/ISO lists): freeText of heidenhain-klartext and heidenhain-iso gains the names behind FUNCTION FILE COPY, MOVE and DELETE (TNC 640 Klartext programming manual, NC-SW 340590-05, page 419): named pin change."
+    "Tool List faults (TODO.md, the first public review and DIN/ISO lists): freeText of heidenhain-klartext and heidenhain-iso gains the names behind FUNCTION FILE COPY, MOVE and DELETE (TNC 640 Klartext programming manual, NC-SW 340590-05, page 419): named pin change.",
+    "Phase 5, 5h-02: okuma-osp gains longAddresses (LD, LK), the deep-hole words of G178 and G179 (OSP-P300 programming manual LG33-019-R22, p. 237-238); the machining centre keeps an empty list: named pin change."
   ],
   "milestone": "M9",
   "pinned": {
@@ -1266,6 +1267,10 @@
         "decimalPointSignificant": false,
         "decimalSeparator": ".",
         "extendedAddresses": "[ADFIKLRSTUWXZ][AB]|BC|BR|QA|CL|C[PQR]|S[XYZ]|T[CDGLPS]|T[DS]G|TDS|MT[MS]?|MGS?|O[FGS]|B[AT]|HP|ATP|AHP",
+        "longAddresses": [
+          "LD",
+          "LK"
+        ],
         "header": "^\\$[^%]*%",
         "keywords": [
           "GOTO",
@@ -1338,6 +1343,7 @@
         "systemVariables": "V[ABD-Z][A-Z0-9]{2,3}",
         "assignment": "[A-Z][A-Z0-9]{0,3}(?=\\s*=(?!=))",
         "extendedAddresses": "FA|FB|RS|AG|PN|[DH][ABC]",
+        "longAddresses": [],
         "header": "^\\$[^%]*%",
         "continuationStart": "^[ \\t]*(?:&|\\$(?![^\\r\\n]*%))",
         "names": "[A-Z]{2}[A-Z0-9]*",

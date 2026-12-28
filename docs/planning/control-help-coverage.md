@@ -231,7 +231,7 @@ Manuals read: OSP-P300 programming manual (LG33-019-R22, 2020), OSP-P200 lathe p
 | LAP on the face `G82`; LAP copy and thread `G86`, `G88` | yes | no |
 | Driven-tool drilling `G181`, deep hole `G183` | yes | yes (`G183` new) |
 | Driven-tool tapping `G184`, left-hand `G298` | yes (`G298` new) | `G184` (new) |
-| Driven-tool synchronized tapping `G178`, `G179` | yes (words new) | yes (new) |
+| Driven-tool synchronized tapping `G178`, `G179` | yes (words new, the deep-hole words `LD` and `LK` too) | yes (new) |
 | Driven-tool boring and reaming `G182`, `G189`; threads `G185`–`G188` | yes | no |
 | Keyways `G190`, `G191`; fine and back boring `G296`, `G297` | `G190`, `G191` without words | no |
 | Subprograms `CALL`, `RTS`; modal call `MODIN`, `MODOUT` | yes | call and frame (new) |

@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-417 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 533 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+419 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 533 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -17,7 +17,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 25 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
 | Heidenhain Klartext | `heidenhain.json` | 75 |
-| Okuma | `okuma.json` | 60 |
+| Okuma | `okuma.json` | 62 |
 | Sinumerik (turning and milling) | `sinumerik.json` | 192 |
 | Okuma machining centre | `okuma-mill.json` | 533 |
 | Haas milling | `haas.json` | 148 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2398** |
+| **Total** | | **2400** |
 
 The 257 templates have their own page: [templates.md](templates.md).
 
@@ -274,8 +274,8 @@ File `okuma.json`.
 
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
-| [ ] | `G178` | Driven-tool synchronized tapping, forward | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** words `X Z C R I K F D J Q L` added and the description says how `F` is worked out. `D` as an angle is our reading; `LD` and `LK` are not in the entry. **Changed 2026-12-28 (5h-03):** `L` may be 0 or left out: the tap goes to depth in one go (p.238). |
-| [ ] | `G179` | Driven-tool synchronized tapping, reverse | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** as `G178`. **Changed 2026-12-28 (5h-03):** as `G178`. |
+| [ ] | `G178` | Driven-tool synchronized tapping, forward | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** words `X Z C R I K F D J Q L` added and the description says how `F` is worked out. `D` as an angle is our reading. **Changed 2026-12-28 (5h-03):** `L` may be 0 or left out (p.238). **Changed 2026-12-28 (5h-02):** the words `LD` (one cut) and `LK` (back-off) are in the entry, written without an equals sign (p.237-238). |
+| [ ] | `G179` | Driven-tool synchronized tapping, reverse | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** as `G178`. **Changed 2026-12-28 (5h-03):** as `G178`. **Changed 2026-12-28 (5h-02):** as `G178`. |
 | [ ] | `G183` | Driven-tool deep-hole drilling | LG33-019-R22 p.221-222, p.248-249 | **Changed in the control help round:** `L` is now the depth after which the drill comes right out, as a diameter value. Check it on the machine, also for a hole in the face. **Changed 2026-12-28 (5h-03):** `D` (alarm 2421), `L` (2420) and `F` (2419) must be above 0 (LG37-005-R4 p.293-294); `E` may be 0. |
 | [ ] | `G190` | Driven-tool keyway cutting on the face or the side | LG33-019-R22 p.215-216, p.230-232 | **Changed in the control help round:** the label now says on the face or the side. It has no words yet. |
 | [ ] | `G298` | Driven-tool tapping, left-hand | LG33-019-R22 p.209-210, p.245-247 | Its words and flags as `G184`; only with `G94`; whether a setting makes it synchronized. |
@@ -329,6 +329,15 @@ Files `fanuc-lathe.json` and `fanuc-lathe-b.json`. The hover text and Edit Cycle
 | [ ] | `G71` to `G76` | Roughing, pecking, grooving and threading cycles | B-64694EN p.1607, p.1609; B-63604EN-01 p.751; B-63834GE-01 p.771; B-64610EN p.288-290 | Must be above 0: the depth `U` of `G71` and `W` of `G72`, the passes `R` of `G73` (at least 1), the pecks `Q` of `G74` and `P` of `G75`, the thread height `P` and first cut `Q` of `G76` (alarm 062, PS0062), and every feed (PS0011). May be 0: the step between the grooves when there is only one groove, and the smallest cut `Q` of `G76`. |
 | [ ] | `G90`, `G92`, `G94` (system A); `G77`, `G78`, `G79` | Single passes | B-64694EN p.1607; B-63604EN-01 p.77-78 | The feed or lead must be above 0. |
 | [ ] | `G83` to `G85`, `G87` to `G89`, `G83.5`, `G83.6`, `G87.5`, `G87.6` | Drilling, tapping and boring | B-64694EN p.1607; B-64694EN-1 p.96-100; B-64610EN p.281-282 | The feed must be above 0. `K0` only stores the cycle, or drills once where bit 4 of parameter 5105 is 1. A peck `Q` left out: one go. **Open question:** no page says what `Q0` does, so it is still taken. |
+
+### Okuma: added on 2026-12-28 (2)
+
+File `okuma.json`: the words of the deep synchronized tapping (roadmap 5h-02), the commands that draw the blank for the graphic (5h-07) and the words beside a tool call (5d-11). A row with "(word)" is an address, not a code.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `LD` (word) | Depth of one cut in deep tapping | LG33-019-R22 p.237-238, p.19 | With `G178` or `G179`: 0 or left out takes `L` as the depth of one cut. That it is written `LD5`, without an equals sign. |
+| [ ] | `LK` (word) | Back-off in deep tapping | LG33-019-R22 p.237-238, p.19 | How far the tap backs off after each cut of `LD`. |
 
 ### Sinumerik: added in the control help round (16)
 
@@ -549,7 +558,7 @@ File `heidenhain.json`, 75 entries (4 in [the section above](#older-klartext-tap
 
 ## Okuma
 
-File `okuma.json`, 45 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round)).
+File `okuma.json`, 62 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 2 [added on 2026-12-28](#okuma-added-on-2026-12-28-2)).
 
 ### Okuma: G codes (15)
 

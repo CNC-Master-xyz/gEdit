@@ -1939,6 +1939,8 @@ label, a variable, a message. gEdit reads these as what they are, not as unknown
   `NOEX VTLL[1]=50 VTLD[1]=8`.
 - `NOEX` at the start of a block is a command, not a sequence name (`OEX`), and two such
   blocks do not raise *the label is defined twice*. `DRAW` and `CLEAR` are commands.
+- On the lathe, `LD5` and `LK1` in a `G178` or `G179` block are the depth of one cut and the
+  back-off of the tap. A local variable with such a name needs its equals sign (`LD=5`).
 
 **Fanuc.** Words of free text outside parentheses, such as a message a post writes in the
 program (`M797 SPINDLE ONE DONE`), are read as **one** unknown piece after the code, not as
