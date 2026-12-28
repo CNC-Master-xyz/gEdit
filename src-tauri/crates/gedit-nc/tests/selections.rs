@@ -5687,3 +5687,151 @@ fn a_statement_of_a_synchronized_action_calls_no_program() {
         }
     }
 }
+
+/// A cycle gEdit does not know, or a program run as a cycle, may tap: the `S` and the `F` in force
+/// at its call are changed, and a finding says so, once a run (5b-73).
+#[test]
+fn a_changed_value_at_the_call_of_an_unknown_cycle_is_said() {
+    const CALL: &str = "3 L X+1 Y+1 R0 FMAX M99";
+    let klartext = |command, program| Tap {
+        entry: "heidenhain-klartext/defaults",
+        command,
+        program,
+        changed: &[],
+        says: &[],
+    };
+    let told = |tap: Tap, line: i64, cycle: &str, value: &str| {
+        let what = tap.program.join(" | ");
+        let found = handed(&tap);
+        assert_eq!(found.len(), 1, "{what}: {found:?}");
+        assert_eq!(found[0].0, line, "{what}: {found:?}");
+        let cycle = format!("gEdit does not know what the cycle {cycle} does. {value} (line ");
+        assert!(found[0].1.contains(&cycle), "{what}: {found:?}");
+    };
+    for (command, value) in [(SPEED, "S1000"), (FEED, "F300"), (ARITHMETIC, "F300")] {
+        for (program, line, cycle) in [
+            (
+                &[
+                    "1 TOOL CALL 1 Z S1000 F300",
+                    "2 CYCL DEF 380 OWN Q200=2",
+                    CALL,
+                ][..],
+                3,
+                "CYCL DEF 380",
+            ),
+            (
+                &[
+                    "1 TOOL CALL 1 Z S1000 F300",
+                    "2 CYCL DEF 380 OWN ~",
+                    "Q200=2 ;SET-UP CLEARANCE",
+                    CALL,
+                    "4 L X+5 M99",
+                ],
+                4,
+                "CYCL DEF 380",
+            ),
+            (
+                &[
+                    "1 TOOL CALL 1 Z S1000 F300",
+                    "2 SEL CYCLE \"OWN.H\"",
+                    "3 CYCL CALL M3",
+                ],
+                3,
+                "SEL CYCLE",
+            ),
+            (
+                &[
+                    "1 TOOL CALL 1 Z S1000 F300",
+                    "2 CYCL DEF 12.0 PGM CALL",
+                    "3 CYCL DEF 12.1 PGM OWN.H",
+                    "4 L X+1 Y+1 R0 FMAX M89",
+                    "5 L X+5",
+                ],
+                4,
+                "CYCL DEF 12",
+            ),
+            // The definition stands in a part that is called.
+            (
+                &[
+                    "1 TOOL CALL 1 Z S1000 F300",
+                    "2 CALL LBL 1",
+                    CALL,
+                    "4 M30",
+                    "5 LBL 1",
+                    "6 CYCL DEF 380 OWN Q200=2",
+                    "7 LBL 0",
+                ],
+                3,
+                "CYCL DEF 380",
+            ),
+        ] {
+            told(klartext(command, program), line, cycle, value);
+        }
+        for program in [
+            // It is never called, or another cycle is defined before the call.
+            &[
+                "1 TOOL CALL 1 Z S1000 F300",
+                "2 CYCL DEF 380 OWN Q200=2",
+                "3 L X+1 Y+1 R0 F200",
+            ][..],
+            &[
+                "1 TOOL CALL 1 Z S1000 F300",
+                "2 CYCL DEF 380 OWN Q200=2",
+                "2 CYCL DEF 200 DRILLING Q200=2",
+                CALL,
+            ],
+            // The manual says what these do: a slot, a pocket, a probe that runs by itself.
+            &[
+                "1 TOOL CALL 1 Z S1000 F300",
+                "2 CYCL DEF 275 TROCHOIDAL SLOT Q200=2",
+                CALL,
+            ],
+            &[
+                "1 TOOL CALL 1 Z S1000 F300",
+                "2 CYCL DEF 4.0 POCKET MILLING",
+                CALL,
+            ],
+            &[
+                "1 TOOL CALL 1 Z S1000 F300",
+                "2 CYCL DEF 200 DRILLING Q200=2",
+                "2 CYCL DEF 499 PROBE Q200=2",
+                CALL,
+            ],
+            // The values stand below the last call.
+            &[
+                "1 CYCL DEF 380 OWN Q200=2",
+                "2 L X+1",
+                "3 TOOL CALL 1 Z S1000 F300",
+            ],
+        ] {
+            let tap = klartext(command, program);
+            let found = handed(&tap);
+            assert_eq!(found, [], "{command}: {program:?}");
+        }
+    }
+    let iso = |program| Tap {
+        entry: "heidenhain-iso/defaults",
+        command: SPEED,
+        program,
+        changed: &[],
+        says: &[],
+    };
+    told(
+        iso(&["N10 T1 G17 S1000 *", "N20 G380 Q200=2 *", "N30 G79 *"]),
+        3,
+        "G380",
+        "S1000",
+    );
+    told(
+        iso(&[
+            "N10 T1 G17 S1000 *",
+            "N20 G39 P01 OWN *",
+            "N30 G00 X+1 M99 *",
+        ]),
+        3,
+        "G39",
+        "S1000",
+    );
+    let drill = iso(&["N10 T1 G17 S1000 *", "N20 G200 Q200=2 *", "N30 G79 *"]);
+    assert_eq!(handed(&drill), []);
+}

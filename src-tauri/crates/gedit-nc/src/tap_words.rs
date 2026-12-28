@@ -442,6 +442,7 @@ pub fn find<'a>(
         && program.iso.is_none()
         && builder.is_none()
         && !may_leave(all, &calls, cp)
+        && !may_call_unread(all, codes)
     {
         return out;
     }
@@ -486,6 +487,10 @@ pub fn find<'a>(
     let (mut statements, mut cycles) = (HashSet::new(), HashSet::new());
     // The line of every block.
     let mut lines: Vec<usize> = Vec::new();
+    // The blocks that define the cycle of the calls below: the name of one gEdit does not know, and
+    // whether the block may not run. And the blocks that call the cycle defined last.
+    let mut definitions: BTreeMap<usize, (Option<String>, bool)> = BTreeMap::new();
+    let mut called_here: Vec<usize> = Vec::new();
     // The code of the definition under a keyword (`CYCL DEF 207`) that is the last one written.
     let mut defined: Option<(String, usize)> = None;
 
@@ -514,6 +519,9 @@ pub fn find<'a>(
                 optional = from.map(|from| (line.index, from));
             }
             let conditional = optional.is_some();
+            if let Some(unread) = tracker.defines_unread() {
+                definitions.insert(node, (unread.map(str::to_string), conditional));
+            }
             let repeats = line
                 .written
                 .iter()
@@ -610,9 +618,11 @@ pub fn find<'a>(
                     calls_cycle = true;
                     match cycle {
                         Some("call-modal") => {
+                            called_here.push(node);
                             at_positions.insert(node, (true, conditional));
                         }
                         Some("call") => {
+                            called_here.push(node);
                             at_positions.insert(node, (false, conditional));
                         }
                         _ => {}
@@ -870,6 +880,7 @@ pub fn find<'a>(
     for node in &holes {
         if held[*node] & AT_POSITIONS != 0 && at_positions.get(node).is_none_or(|(on, _)| *on) {
             runs[Slot::Defined as usize].push(*node);
+            called_here.push(*node);
         }
     }
     for node in &calling {
@@ -1222,6 +1233,26 @@ pub fn find<'a>(
         exit.cycle = cycles.contains(&exit.node);
         if exit.leaves == Leaves::Call && later.contains(&exit.node) {
             exit.leaves = Leaves::CallAfterMoves;
+        }
+    }
+    if definitions.values().any(|(unread, _)| unread.is_some()) {
+        let on = ways.forward(0, &|node, before| match definitions.get(&node) {
+            Some((Some(_), _)) => before | 1,
+            Some((None, false)) => before & !1,
+            _ => before,
+        });
+        called_here.sort_unstable();
+        called_here.dedup();
+        for node in called_here.into_iter().filter(|node| on[*node] & 1 != 0) {
+            let unread = |(_, (name, _)): (&usize, &(Option<String>, bool))| name.clone();
+            let above = definitions.range(..node).rev().find_map(unread);
+            let name = above.or_else(|| definitions.iter().find_map(unread));
+            exits.push(Exit {
+                node,
+                leaves: Leaves::Call,
+                text: name.unwrap_or_default(),
+                cycle: true,
+            });
         }
     }
     exits.sort_by_key(|exit| exit.node);
@@ -1914,6 +1945,19 @@ fn may_leave(lines: &[&str], calls: &[&Regex], cp: &CompiledProfile) -> bool {
             || calls_klartext()
             || all.any(|call| call.is_match(&text))
     })
+}
+
+/// Whether a program may define a cycle that gEdit does not know (`CYCL DEF 380`, `SEL CYCLE`, a `G`
+/// code of the machine builder): only a control that defines a cycle and calls it later has one.
+fn may_call_unread(lines: &[&str], codes: &CodeEntries) -> bool {
+    let mut entries = codes.json().iter();
+    entries.any(|entry| codes.of(entry).sets.text("cycle") == Some("define"))
+        && lines.iter().any(|line| {
+            let line = line.to_uppercase();
+            ["CYCL", "G79", "M99", "M89"]
+                .iter()
+                .any(|call| line.contains(call))
+        })
 }
 
 /// Whether the block writes an `S` that can be a speed.

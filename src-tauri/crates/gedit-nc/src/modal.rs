@@ -4386,6 +4386,21 @@ impl<'a> FeedModeTracker<'a> {
         self.interp.owner_of(index)
     }
 
+    /// Whether the line just applied defines the cycle that the next call runs, and its name where
+    /// gEdit cannot tell what the cycle does: one of the machine builder, one nobody here knows
+    /// ([`Definition::Unread`]), or a program (`SEL CYCLE`, and cycle 12 and `G39`: TNC 640 cycles
+    /// p. 367-368). `Some(None)` is every other definition.
+    pub fn defines_unread(&self) -> Option<Option<&str>> {
+        let name = || self.interp.defined_cycle().map(|cycle| cycle.code.as_str());
+        Some(match self.interp.block_definition()? {
+            Definition::Program | Definition::Unread => name(),
+            Definition::Known(cycle) if ["CYCL DEF 12", "G39"].contains(&cycle.code.as_str()) => {
+                name()
+            }
+            Definition::Known(_) | Definition::Machining => None,
+        })
+    }
+
     /// Tells the tracker which spindle the machine is normally set up with as the master, for
     /// [`FeedModeTracker::angle_words`]: it reads no profile itself.
     pub fn with_master_of(mut self, cp: &CompiledProfile) -> FeedModeTracker<'a> {

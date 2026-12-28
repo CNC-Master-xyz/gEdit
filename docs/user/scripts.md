@@ -574,6 +574,11 @@ its own, because a signal can start it at any time. A Sinumerik cycle that gEdit
 (`CYCLE899(…)`) is named as such, because it may tap. Scale Feed Rates and Address Arithmetic on `F`
 say the same for the feed.
 
+**A Klartext cycle that gEdit cannot read** (`CYCL DEF 380` of the machine builder, `SEL CYCLE`, a
+program as a cycle with `CYCL DEF 12`, an unknown `G` of a DIN/ISO program) may be a tap as well. The
+speed or the feed is changed, and one warning on the line of the first call names the cycle and the
+value that is in force there. Check it by hand.
+
 **Which spindle taps.** A tap runs at the speed of the master spindle. Where the program names
 it (`SETMS(2)` on a Sinumerik), the speed of that spindle is left and the others are scaled as
 usual. The `SETMS` is followed along the same ways: when it stands in an `IF`, the tap can run with
