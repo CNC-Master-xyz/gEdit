@@ -108,13 +108,17 @@ pub fn left_address(token: &Token) -> Option<&str> {
         .text
         .trim_start_matches(|c: char| c.is_ascii_alphabetic());
     let letters = &token.text[..token.text.len() - value.len()];
-    let has_value = value.starts_with(|c: char| c.is_ascii_digit() || "+-.,".contains(c));
+    let has_value = value.starts_with(|c: char| c.is_ascii_digit() || "+-.,".contains(c))
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "+-.,".contains(c));
     (token.kind == Kind::Unknown && !letters.is_empty() && has_value).then_some(letters)
 }
 
 /// The letters gEdit does not know at the start of a block whose words are not read for them
 /// (`syntax.blockStartWords`, 5d-31): the `DEF1` of `DEF1 X+10`, where the `X+10` is no position.
-/// Asked of a profile that has the member only ([`leaves_words`]).
+/// Asked of a profile that has the member only ([`leaves_words`]). Where a word behind the letters
+/// was read, the block is none of these: `POS1 (X+25 Y+33 Z+0)`, the second line of `PATTERN DEF ~`.
 pub fn unread_head(tokens: &[Token]) -> Option<&Token> {
     let mut body = tokens.iter().filter(|token| {
         !matches!(
@@ -126,8 +130,14 @@ pub fn unread_head(tokens: &[Token]) -> Option<&Token> {
         matches!(head.kind, Kind::Word | Kind::Unknown)
             && head.text.chars().take_while(|c| c.is_alphabetic()).count() >= 2
     })?;
-    body.any(|token| left_address(token).is_some())
-        .then_some(head)
+    let mut left = false;
+    for token in body {
+        if token.kind == Kind::Word && token.address.is_some() && token.value_text.is_some() {
+            return None;
+        }
+        left = left || left_address(token).is_some();
+    }
+    left.then_some(head)
 }
 
 /// Why a command leaves a word of a block that holds text gEdit does not read.

@@ -1388,6 +1388,29 @@ fn a_position_behind_an_unknown_klartext_word_is_refused_and_named() {
     assert!(!said.contains("\"90\""), "{said}");
 }
 
+/// The points of a pattern in the lines behind `PATTERN DEF ~` start no block of their own.
+#[test]
+fn a_point_of_a_klartext_pattern_is_no_unknown_block() {
+    for point in ["  POS1 (X+25 Y+33 Z+0)", "  POS1 (Z+0)"] {
+        let program = [
+            "0 BEGIN PGM T MM",
+            "1 PATTERN DEF ~",
+            point,
+            "2 END PGM T MM",
+        ];
+        let answer = run(
+            "translate",
+            KLARTEXT,
+            &[("dx", Json::Int(1))],
+            &program,
+            None,
+        );
+        let said = answer.payload.get("findings").dump();
+        assert!(said.contains("cycle-position"), "{point}: {said}");
+        assert!(!said.contains("unknown-code"), "{point}: {said}");
+    }
+}
+
 /// A called program part may run the defined cycle, also when another cycle is defined between
 /// the call and the part in the text. `S300` is in force at the definition only, where nothing is
 /// cut, so it is an ordinary speed.
