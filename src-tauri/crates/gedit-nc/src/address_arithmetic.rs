@@ -4791,8 +4791,12 @@ impl<'a> Run<'a> {
 
     // -- one value ----------------------------------------------------------------
 
-    fn units(&self) -> &str {
-        let value = self.interp.units().value.as_str();
+    /// The units of a value of this class: those in force, or those `F` is read in where a code
+    /// switched the positions alone (Sinumerik `G70`, `G71`).
+    fn units(&self, class: Option<&str>) -> &str {
+        let feed = class.is_some_and(|class| class.starts_with("feed"));
+        let own = self.interp.feed_units().filter(|_| feed);
+        let value = own.unwrap_or(self.interp.units()).value.as_str();
         if value == "mm" || value == "inch" {
             value
         } else {
@@ -5268,7 +5272,7 @@ impl<'a> Run<'a> {
                 Decimal::from_int(1)
             };
         }
-        let units = self.units().to_string();
+        let units = self.units(class.as_deref()).to_string();
         self.change(
             block,
             &literal,
@@ -5418,7 +5422,7 @@ impl<'a> Run<'a> {
                 ))
             }
         };
-        let units = self.units().to_string();
+        let units = self.units(class).to_string();
         self.change(
             block,
             literal,

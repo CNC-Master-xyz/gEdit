@@ -289,8 +289,11 @@ struct Reading<'p> {
     by_unit: HashMap<String, String>,
     effective: Json,
     chosen: bool,
-    /// mm or inch at power-on; `sets.units` in the program moves it.
+    /// mm or inch, for a feed word: [`Reading::basic_units`], until `sets.units` in the program
+    /// moves it.
     units: String,
+    /// mm or inch at power-on.
+    basic_units: String,
     cache: HashMap<(String, bool, String, String), Resolved>,
     /// The code whose `sets.feedUnit` is in force, and that unit.
     feed_code: Option<String>,
@@ -313,6 +316,7 @@ impl<'p> Reading<'p> {
             entries: Rc::clone(codes),
             chosen: !effective.get("id").is_null(),
             effective,
+            basic_units: units.clone(),
             units,
             cache: HashMap::new(),
             feed_code: None,
@@ -330,13 +334,18 @@ impl<'p> Reading<'p> {
         }
     }
 
-    /// Applies this block's `sets.units` (Fanuc `G20` / `G21`), AD-19 rule 1.
+    /// Applies this block's `sets.units` (Fanuc `G20` / `G21`), AD-19 rule 1. Sinumerik `G70` and
+    /// `G71` switch the positions alone and a feed is read in the basic system
+    /// ([`crate::modal::ModalInterpreter::feed_units`]).
     fn sets_units(&mut self, entries: &[&Json]) {
         for entry in entries {
-            if let Some(units) = self.entries.of(entry).sets.text("units") {
-                if units == "mm" || units == "inch" {
-                    self.units = units.to_string();
-                }
+            let sets = &self.entries.of(entry).sets;
+            if let Some(units @ ("mm" | "inch")) = sets.text("units") {
+                self.units = if sets.text("unitsFor") == Some("positions") {
+                    self.basic_units.clone()
+                } else {
+                    units.to_string()
+                };
             }
         }
     }

@@ -4673,6 +4673,46 @@ fn a_letter_of_a_text_is_no_speed_that_ends_the_one_of_a_tap() {
     assert_eq!(after[2], "N20 S500 *");
 }
 
+/// Sinumerik `G70` switches the positions to inch, and `F` stays in the basic system of the control
+/// (840D sl/828D Grundlagen, 2013, p. 166-167); `G700` switches both. A machine where `F120` counts
+/// tenths of an inch a minute in an inch program, and millimetres a minute in a metric one, shows
+/// the difference (5b-15).
+#[test]
+fn a_feed_below_g70_is_read_in_the_basic_system() {
+    let mut dialect = dialect("sinumerik-mill/defaults");
+    let real = load(&fixtures().join("resolved/effective/okuma-osp-mill/preset-okuma-real.json"));
+    let input = real.get("machine").get("params").get("numberInput");
+    assert_eq!(input.get("mode").as_str(), Some("increment"));
+    let mut params = dialect.machine.get("params").as_obj().unwrap().clone();
+    params.insert("numberInput", input.clone());
+    let mut machine = dialect.machine.as_obj().unwrap().clone();
+    machine.insert("params", Json::Obj(params));
+    let source = object(vec![("numberInput", Json::from("machine"))]);
+    machine.insert("source", source);
+    dialect.machine = Json::Obj(machine);
+    let line = |command: &str, params: Vec<(&str, Json)>, code: &str| {
+        let program = lines_of(&[code, "G94 G1 X1. F120", "M30"]);
+        let (text, _, found) =
+            run(command, &dialect, &object(params), &program, None).expect("a run");
+        assert!(!text[1].is_empty(), "{found:?}");
+        text[1].clone()
+    };
+    let limit = || vec![("percent", Json::Int(100)), ("maxFeed", Json::Int(100))];
+    assert_eq!(line(FEED, limit(), "G71"), "G94 G1 X1. F100");
+    assert_eq!(line(FEED, limit(), "G70"), "G94 G1 X1. F100");
+    assert_eq!(line(FEED, limit(), "G700"), "G94 G1 X1. F120");
+    let add = || {
+        vec![
+            ("operation", Json::from("add")),
+            ("operand", Json::Int(10)),
+            ("addresses", Json::Arr(vec![Json::from("F")])),
+        ]
+    };
+    assert_eq!(line(ARITHMETIC, add(), "G71"), "G94 G1 X1. F130");
+    assert_eq!(line(ARITHMETIC, add(), "G70"), "G94 G1 X1. F130");
+    assert_eq!(line(ARITHMETIC, add(), "G700"), "G94 G1 X1. F220");
+}
+
 /// A profile of the user that extends a shipped one has an id of its own and the members of its
 /// parent: the rules above hold there too (5b-04).
 #[test]
