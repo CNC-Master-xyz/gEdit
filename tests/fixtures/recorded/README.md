@@ -37,6 +37,29 @@ the same bytes.
 To make new random cases, change the seed of a file (its `"seed"`) or the generator, and run
 the generator.
 
+## Random programs for the position commands
+
+The recorded runs hold the answers of today; they do not say whether an answer is right. For
+Translate, Mirror, Rotate and Address Arithmetic,
+`src-tauri/crates/gedit-nc/tests/position_compare.rs` does: it writes short random programs in
+every dialect, runs a command on them, and compares the path before and after with a small
+simulator of its own. It reads and writes no file of this folder. Use it when you change one of
+these commands: run it on the old and on the new code with the same settings, and compare the
+two answers.
+
+```bash
+cd src-tauri/crates/gedit-nc
+COMPARE_OUT=/tmp/branch.tsv cargo test --locked --profile replay --test position_compare \
+    -- --ignored --nocapture
+python3 ../../../tests/gen/compare_positions.py /tmp/branch.tsv
+python3 ../../../tests/gen/compare_positions.py /tmp/base.tsv /tmp/branch.tsv
+```
+
+About 60,000 runs take a minute. For the old code, copy the test file into a worktree of it. The
+top of the file lists the settings: the shapes to write (`COMPARE_FAMILIES=skip,inc`), the
+dialects, the commands, the first seed, and `COMPARE_SHOW` to print one run, also of a program of
+your own.
+
 ## When a shipped code database changes
 
 A recorded context names its code database as a member of a resolved fixture
