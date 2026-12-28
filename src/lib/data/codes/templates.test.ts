@@ -78,18 +78,20 @@ const PROFILE_DBS: { profile: string; db: string }[] = [
   { profile: 'okuma-osp-mill', db: 'okuma-mill' },
   { profile: 'sinumerik', db: 'sinumerik' },
   { profile: 'sinumerik-mill', db: 'sinumerik-mill' },
+  { profile: 'fagor-8065', db: 'fagor-8065' },
+  { profile: 'heidenhain-iso', db: 'heidenhain-iso' },
 ];
 
 /**
- * D7.4: databases that ship no template, with the reason. Heidenhain DIN/ISO: the manuals show how a
- * cycle definition is typed in, not how the file writes it (one line, lines joined by `~`, or a line per
- * value), so a template could write a form the control does not take.
+ * 5h-06: databases with templates for cycles only, no Program start and end, with the reason. Their
+ * cycle templates write the form a page prints and say what is not confirmed: Fagor the words of the
+ * CNC 8070, Heidenhain DIN/ISO the one-line form of the TNC 426/430 (a newer control may write the
+ * definition over several lines, and no page shows that file).
  */
-const WITHOUT_TEMPLATES: Record<string, string> = {
-  'fagor-8065': 'the words of the cycles are known from a manual of the CNC 8070 only',
-  'heidenhain-iso': 'the file form of a cycle definition is not settled',
+const CYCLES_ONLY: Record<string, string> = {
+  'fagor-8065': 'no page shows a whole program of the 8065 as a CAM system writes it',
+  'heidenhain-iso': 'no page settles how a newer control writes the lines behind the program start',
 };
-const WITH_TEMPLATES = (db: string): boolean => !(db in WITHOUT_TEMPLATES);
 
 /** Profiles that read a database's own templates through a child database (`extends`): the goldens of these templates may render with them. */
 const THROUGH_CHILD: Record<string, string[]> = { sinumerik: ['sinumerik-mill'] };
@@ -206,14 +208,15 @@ describe('the built-in templates load', () => {
     expect(PROBLEMS).toEqual([]);
   });
 
-  it('only Heidenhain DIN/ISO and Fagor ship none, and no inherited one either', () => {
-    expect(Object.keys(FILES).filter((db) => (DBS[db].templates ?? []).length === 0)).toEqual(['fagor-8065', 'heidenhain-iso']);
-    expect(Object.keys(WITHOUT_TEMPLATES)).toEqual(['fagor-8065', 'heidenhain-iso']);
-    expect(FILES['fagor-8065'].templates).toBeUndefined();
-    expect(FILES['heidenhain-iso'].templates).toBeUndefined();
+  it('every database has templates; only Heidenhain DIN/ISO and Fagor have them for cycles alone', () => {
+    expect(Object.keys(FILES).filter((db) => (DBS[db].templates ?? []).length === 0)).toEqual([]);
+    const cyclesOnly = Object.keys(FILES).filter((db) => !(DBS[db].templates ?? []).some((t) => t.id === PROGRAM_START_TEMPLATE_ID || t.id === 'program-end'));
+    expect(cyclesOnly).toEqual(Object.keys(CYCLES_ONLY));
+    // Each of them says in its text what is not confirmed.
+    for (const db of cyclesOnly) for (const t of ownTemplates(db)) expect(t.description, `${db}/${t.id}`).toMatch(/not confirmed/);
   });
 
-  it.each(Object.keys(FILES).filter(WITH_TEMPLATES))('%s: every template of the file passes the loader as it is', (db) => {
+  it.each(Object.keys(FILES))('%s: every template of the file passes the loader as it is', (db) => {
     const problems: TemplateProblem[] = [];
     const loaded = loadTemplates(FILES[db].templates, (p) => problems.push(p));
     expect(problems).toEqual([]);
@@ -221,7 +224,7 @@ describe('the built-in templates load', () => {
     expect(loaded.length).toBeGreaterThan(0);
   });
 
-  it.each(PROFILE_DBS)('$profile reading $db sees program-start and program-end', ({ profile: id, db }) => {
+  it.each(PROFILE_DBS.filter(({ db }) => !(db in CYCLES_ONLY)))('$profile reading $db sees program-start and program-end', ({ profile: id, db }) => {
     const seen = templatesForMachine(DBS[db].templates, profile(id).profile.machineType).map((t) => t.id);
     expect(seen).toContain(PROGRAM_START_TEMPLATE_ID);
     expect(seen).toContain('program-end');
@@ -260,10 +263,11 @@ describe('the built-in templates load', () => {
     const mill = templatesForMachine(DBS['sinumerik-mill'].templates, 'mill').map((t) => t.id);
     const lathe = templatesForMachine(DBS.sinumerik.templates, 'lathe').map((t) => t.id);
     expect(mill).toEqual([
-      'program-start', 'tool-change', 'drill', 'drill-dwell', 'peck-drill', 'ream', 'bore', 'tapping', 'tapping-chuck', 'hole-row', 'hole-circle',
-      'rectangular-pocket', 'circular-pocket', 'face-milling', 'swivel-plane', 'offset-rotation', 'program-end',
+      'program-start', 'tool-change', 'drill', 'drill-dwell', 'peck-drill', 'ream', 'bore', 'bore-dwell', 'tapping', 'tapping-chuck', 'hole-row', 'hole-circle',
+      'hole-grid', 'rectangular-pocket', 'circular-pocket', 'face-milling', 'slot', 'circular-slots', 'long-hole', 'rectangular-spigot', 'circular-spigot',
+      'polygon-spigot', 'path-milling', 'thread-milling', 'swivel-plane', 'offset-rotation', 'program-end',
     ]);
-    expect(lathe).toEqual(['program-start', 'tool-start', 'stock-removal', 'grooving', 'part-off', 'threading', 'thread-cutting', 'tool-end', 'program-end']);
+    expect(lathe).toEqual(['program-start', 'tool-start', 'stock-removal', 'grooving', 'part-off', 'groove', 'shoulder', 'contour-turning', 'threading', 'thread-cutting', 'tool-end', 'program-end']);
   });
 
   it('T156: each Siemens profile reads its own code set, and the milling set replaces only the Program start', () => {
@@ -368,6 +372,9 @@ describe('the goldens', () => {
     'sinumerik-mill': 'tool-change',
   };
 
+  /** A program around a Fagor cycle: the name line, the tool with its offset, a local variable. */
+  const FAGOR_PROGRAM = ['%PART', 'N10 #TIME [1]', 'N20 T1 D1 M6', 'N30 G0 G90 X0 Y0 Z50 S1000 M3'];
+
   it.each(Object.keys(READ_AS_PARENT))('%s: the templates read as the parent are exactly those without a marker line', (db) => {
     const markers = profile(db).re.detectContent.filter((rule) => rule.weight === MARKER);
     expect(markers.length).toBeGreaterThan(0);
@@ -377,7 +384,7 @@ describe('the goldens', () => {
     expect(unmarked.sort()).toEqual([...READ_AS_PARENT[db].templates].sort());
   });
 
-  it.each(GOLDENS)('$db/$id: in a program made of its database\'s templates, it is detected as its profile', ({ db, id }) => {
+  it.each(GOLDENS.filter(({ db }) => !(db in CYCLES_ONLY)))('$db/$id: in a program made of its database\'s templates, it is detected as its profile', ({ db, id }) => {
     const g = golden(db, id);
     // A child set takes what it does not write from its parent (system B its program end from A,
     // the Sinumerik milling set everything but its program start); a Sinumerik milling template
@@ -395,6 +402,13 @@ describe('the goldens', () => {
     // made of the set, so a template of the list is read as the parent only where that change is too.
     const changeListed = READ_AS_PARENT[set]?.templates.includes(FIRST_TOOL[set]) === true;
     expect(program([start, tool, body, from('program-end')])).toBe(listed && changeListed ? READ_AS_PARENT[set].parent : g.profile);
+  });
+
+  it('5h-06: a cycle alone is recognised for Heidenhain DIN/ISO; the Fagor lines need a program around them', () => {
+    const id = (lines: string[]) => detectResult(PROFILES, null, lines.join('\n'), 'none').id;
+    for (const g of GOLDENS.filter((x) => x.db === 'heidenhain-iso')) expect(id([golden(g.db, g.id).expected]), g.id).toBe('heidenhain-iso');
+    // `G98 X… Y…` and `G81 Z… I…` hold nothing only a Fagor writes; the tool block with its offset does.
+    for (const g of GOLDENS.filter((x) => x.db === 'fagor-8065')) expect(id([...FAGOR_PROGRAM, golden(g.db, g.id).expected, 'N900 M30']), g.id).toBe('fagor-8065');
   });
 });
 
@@ -466,7 +480,7 @@ describe('P3b fix NC: the content', () => {
   it('NC-04: every Sinumerik drilling template programs F before MCALL, and nothing between MCALL and its end calls the cycle at once', () => {
     // CYCLE85 is left out: both its feeds are its own arguments, so its template needs no F.
     const drilling = (DBS.sinumerik.templates ?? []).filter((t) => /CYCLE8[1236-9]\(/.test(t.body));
-    expect(drilling.map((t) => t.id)).toEqual(['drill', 'drill-dwell', 'peck-drill', 'bore', 'hole-row', 'hole-circle']);
+    expect(drilling.map((t) => t.id)).toEqual(['drill', 'drill-dwell', 'peck-drill', 'bore', 'bore-dwell', 'hole-row', 'hole-circle', 'hole-grid']);
     for (const t of drilling) {
       const lines = rendered(t, 'sinumerik-mill').split('\n');
       const open = lines.findIndex((l) => /\bMCALL\s+CYCLE8/.test(l));
@@ -480,6 +494,132 @@ describe('P3b fix NC: the content', () => {
         expect(words.every((w) => /^G0*[01]$/.test(w)), `${t.id}: ${line}`).toBe(false);
       }
     }
+  });
+
+  // 5h-06: the argument lists of the 840D sl manual SW 4.94 (2020), chapter 3.26.
+  const SINUMERIK_NEW = [
+    'groove', 'shoulder', 'contour-turning', 'bore-dwell', 'hole-grid', 'slot', 'circular-slots', 'long-hole', 'rectangular-spigot',
+    'circular-spigot', 'polygon-spigot', 'path-milling', 'thread-milling',
+  ];
+  const onLathe = ['groove', 'shoulder', 'contour-turning'];
+  const sinumerik = (id: string, values: Record<string, string> = {}): string => {
+    const t = templateOf('sinumerik', id);
+    return rendered(t, onLathe.includes(id) ? 'sinumerik' : 'sinumerik-mill', { ...defaults(t), ...values });
+  };
+  /** The arguments of the last call of `cycle` in `text`, by the name the code entry gives their place. */
+  const argumentsOf = (text: string, cycle: string): Record<string, string> => {
+    const args = text.split('\n').map((l) => new RegExp(`${cycle}\\((.*)\\)$`).exec(l)?.[1]).filter((a) => a !== undefined).at(-1)?.split(',') ?? [];
+    const params = lookupCode(DBS.sinumerik, cycle)?.params ?? [];
+    expect(args.length, cycle).toBeLessThanOrEqual(params.length);
+    return Object.fromEntries(args.map((a, i) => [params[i].address, a]));
+  };
+
+  it('5h-06: every new Sinumerik cycle call has as many arguments as its form, or ends where an older control ends', () => {
+    // CYCLE952 stops after _AMODE (the last three belong to channels), CYCLE801 after the seven
+    // arguments the 2004 manual has too, CYCLE62 after the kind of name.
+    const SHORTER: Record<string, number> = { CYCLE952: 31, CYCLE801: 7, CYCLE62: 2, CYCLE81: 4 };
+    const calls: string[] = [];
+    for (const id of SINUMERIK_NEW) {
+      for (const m of sinumerik(id).matchAll(/\b([A-Z]+\d*)\((.*)\)$/gm)) {
+        const params = lookupCode(DBS.sinumerik, m[1])?.params ?? [];
+        expect(m[2].split(',').length, `${id}: ${m[1]}`).toBe(SHORTER[m[1]] ?? params.length);
+        calls.push(m[1]);
+      }
+    }
+    expect([...new Set(calls)].sort()).toEqual([
+      'CYCLE62', 'CYCLE70', 'CYCLE72', 'CYCLE76', 'CYCLE77', 'CYCLE79', 'CYCLE801', 'CYCLE81', 'CYCLE89', 'CYCLE930',
+      'CYCLE951', 'CYCLE952', 'LONGHOLE', 'SLOT1', 'SLOT2',
+    ]);
+  });
+
+  it('5h-06: each value of the form lands in the place its cycle reads it from', () => {
+    // A value nothing else in the call has, in every numeric field; the names on the right are
+    // the manual's names of the arguments.
+    const PLACES: Record<string, [string, Record<string, string>]> = {
+      groove: ['CYCLE930', { spd: '_SPD', spl: '_SPL', widg: '_WIDG', diag: '_DIAG', idep1: '_IDEP1', fal: '_FAL', sdis: '_SDIS', ff1: '_FF1' }],
+      shoulder: ['CYCLE951', { spd: '_SPD', spl: '_SPL', mid: '_MID', falx: '_FALX', falz: '_FALZ', sdis: '_SDIS', ff1: '_FF1' }],
+      'contour-turning': ['CYCLE952', { f: '_F', fr: '_FR', ux: '_UX', uz: '_UZ', xd: '_XD', zd: '_ZD', sc: '_SC' }],
+      'bore-dwell': ['CYCLE89', { rtp: 'RTP', rfp: 'RFP', sdis: 'SDIS', dp: 'DP', dtb: 'DTB' }],
+      'hole-grid': ['CYCLE801', { spca: '_SPCA', spco: '_SPCO', sta: '_STA', dis1: '_DIS1', dis2: '_DIS2', num1: '_NUM1', num2: '_NUM2' }],
+      slot: ['SLOT1', { rtp: 'RTP', rfp: 'RFP', sdis: 'SDIS', dp: '_DP', leng: 'LENG', wid: 'WID', cpa: '_CPA', cpo: '_CPO', sta1: 'STA1', ffd: 'FFD', ffp1: 'FFP1', mid: '_MID', fal: '_FAL', fald: '_FALD', sta2: '_STA2', dp1: '_DP1' }],
+      'circular-slots': ['SLOT2', { rtp: 'RTP', rfp: 'RFP', sdis: 'SDIS', dp: '_DP', num: 'NUM', afsl: 'AFSL', wid: 'WID', cpa: '_CPA', cpo: '_CPO', rad: 'RAD', sta1: 'STA1', inda: 'INDA', ffd: 'FFD', ffp1: 'FFP1', mid: '_MID', fal: '_FAL' }],
+      'long-hole': ['LONGHOLE', { rtp: 'RTP', rfp: '_RFP', sdis: 'SDIS', dp: '_DP', leng: 'LENG', cpa: '_CPA', cpo: '_CPO', sta1: 'STA1', ffd: 'FFD', ffp1: 'FFP1', mid: 'MID' }],
+      'rectangular-spigot': ['CYCLE76', { rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', leng: '_LENG', wid: '_WID', crad: '_CRAD', pa: '_PA', po: '_PO', sta: '_STA', mid: '_MID', fal: '_FAL', fald: '_FALD', ffp1: '_FFP1', ffd: '_FFD', ap1: '_AP1', ap2: '_AP2' }],
+      'circular-spigot': ['CYCLE77', { rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', cdiam: '_CDIAM', pa: '_PA', po: '_PO', mid: '_MID', fal: '_FAL', fald: '_FALD', ffp1: '_FFP1', ffd: '_FFD', ap1: '_AP1' }],
+      'polygon-spigot': ['CYCLE79', { rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', num: '_NUM', swl: '_SWL', pa: '_PA', po: '_PO', sta: '_STA', rc: '_RC', ap1: '_AP1', mida: '_MIDA', mid: '_MID', fal: '_FAL', fald: '_FALD', ffp1: '_FFP1' }],
+      'path-milling': ['CYCLE72', { rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', mid: '_MID', fal: '_FAL', fald: '_FALD', ffp1: '_FFP1', ffd: '_FFD', lp1: '_LP1', lp2: '_LP2' }],
+      'thread-milling': ['CYCLE70', { rtp: '_RTP', rfp: '_RFP', sdis: '_SDIS', dp: '_DP', diath: '_DIATH', h1: '_H1', fal: '_FAL', pit: '_PIT', nt: '_NT', mid: '_MID', ffr: '_FFR', pa: '_PA', po: '_PO' }],
+    };
+    expect(Object.keys(PLACES)).toEqual(SINUMERIK_NEW);
+    for (const [id, [cycle, places]] of Object.entries(PLACES)) {
+      const args = argumentsOf(sinumerik(id, Object.fromEntries(Object.keys(places).map((field, i) => [field, String(31 + i)]))), cycle);
+      Object.entries(places).forEach(([field, address], i) => expect(args[address], `${id} ${field}`).toBe(String(31 + i)));
+    }
+    // One depth of cut in three places, and the end of the shoulder written twice.
+    const depth = argumentsOf(sinumerik('contour-turning', { d: '1.7' }), 'CYCLE952');
+    expect([depth._D, depth._DX, depth._DZ]).toEqual(['1.7', '1.7', '1.7']);
+    const end = argumentsOf(sinumerik('shoulder', { epd: '41', epl: '-31' }), 'CYCLE951');
+    expect([end._EPD, end._EPL, end._ZPD, end._ZPL]).toEqual(['41', '-31', '41', '-31']);
+  });
+
+  it('5h-06: the digits the machine reads, choice by choice', () => {
+    const at = (id: string, values: Record<string, string>, cycle: string, address: string) => argumentsOf(sinumerik(id, values), cycle)[address];
+    // The groove: hundreds 5 towards minus Z, 1 towards plus Z; tens 1 rough, 2 finish, 3 both.
+    expect(at('groove', {}, 'CYCLE930', '_VARI')).toBe('530');
+    expect(at('groove', { side: '1', kind: '2' }, 'CYCLE930', '_VARI')).toBe('120');
+    expect(at('groove', {}, 'CYCLE930', '_AMODE')).toBe('10');
+    expect(['11', '12', '21', '22'].map((vari) => at('shoulder', { vari }, 'CYCLE951', '_VARI'))).toEqual(['11', '12', '21', '22']);
+    expect(at('contour-turning', {}, 'CYCLE952', '_VARI')).toBe('2301311');
+    expect(at('contour-turning', { relief: '1', kind: '2' }, 'CYCLE952', '_VARI')).toBe('1301321');
+    expect(['_BL', '_DMODE', '_AMODE'].map((a) => at('contour-turning', {}, 'CYCLE952', a))).toEqual(['1', '10', '1100001']);
+    // Without the thousands digit 1 of _DMODE the slots are read as on the older controls.
+    for (const [id, cycle] of [['slot', 'SLOT1'], ['circular-slots', 'SLOT2'], ['long-hole', 'LONGHOLE']]) {
+      expect([at(id, {}, cycle, '_DMODE'), at(id, {}, cycle, '_AMODE')], id).toEqual(['1000', '2']);
+    }
+    expect(at('circular-slots', {}, 'SLOT2', 'VARI')).toBe('1000');
+    expect(at('circular-slots', { layout: '2', between: '1', kind: '3' }, 'SLOT2', 'VARI')).toBe('2013');
+    // CYCLE72 takes the contour of the CYCLE62 in front, and lifts to the safety distance (hundreds 1).
+    expect([at('path-milling', {}, 'CYCLE72', '_DMODE'), at('path-milling', {}, 'CYCLE72', '_VARI')]).toEqual(['1000', '101']);
+    expect(at('path-milling', { kind: '102' }, 'CYCLE72', '_VARI')).toBe('102');
+    // Formulas.
+    expect(at('polygon-spigot', {}, 'CYCLE79', '_VARI')).toBe('1');
+    expect(at('polygon-spigot', { size: '1', kind: '3' }, 'CYCLE79', '_VARI')).toBe('13');
+    expect(at('thread-milling', {}, 'CYCLE70', '_VARI')).toBe('21');
+    expect(at('thread-milling', { hand: '1', way: '1', kind: '2' }, 'CYCLE70', '_VARI')).toBe('112');
+  });
+
+  it('5h-06: the texts of the new Sinumerik forms say what the cycle needs around it', () => {
+    const text = (id: string) => templateOf('sinumerik', id).description;
+    const help = (id: string, field: string) => templateOf('sinumerik', id).params?.find((p) => p.id === field)?.help;
+    // Under MCALL the pattern gives the place, so the call itself has to stand at 0, 0 (milling manual 2013, p. 299-300, 361).
+    for (const id of ['slot', 'long-hole']) expect(text(id), id).toMatch(/For several slots leave the reference point at 0 and 0, write MCALL before the cycle, a position pattern after it, and MCALL alone at the end\./);
+    // More arguments than an older cycle has: alarm 12340.
+    for (const id of ['slot', 'long-hole', 'circular-slots']) expect(text(id), id).toMatch(/Older 840D controls stop with an alarm or read this call in another way/);
+    expect(text('circular-slots')).toMatch(/Half the slot width must not be more than its diameter; when roughing, half the width less the allowance\./);
+    expect(text('rectangular-spigot')).toMatch(/this start point turns with the angle/);
+    expect(help('thread-milling', 'nt')).toMatch(/The tool length counts to the lowest tooth\./);
+    expect(templateOf('sinumerik', 'shoulder').params?.find((p) => p.id === 'mid')?.label).toBe('Largest depth of cut, per side; when facing, along Z');
+  });
+
+  it('5h-06: the new Sinumerik forms refuse what the control refuses', () => {
+    const refused = (id: string, field: string, value: string) => {
+      const t = templateOf('sinumerik', id);
+      return validateTemplateValues(t, { ...defaults(t), [field]: value })[field]?.key;
+    };
+    for (const id of SINUMERIK_NEW) {
+      const t = templateOf('sinumerik', id);
+      for (const p of t.params ?? []) {
+        // Alarm 61003, no feed in the cycle; 61610, no infeed; and a safety distance of 0.
+        if (/^(f|fr|fz|ff1|ffd|ffp1|ffr|mid|mida|d|dxy|dz|sdis|sc|wid|leng|widg|pit)$/.test(p.id)) expect(refused(id, p.id, '0'), `${id} ${p.id}`).toBe('templates.value.belowMin');
+        // A name of a file: letters, digits, _ and -.
+        if (['con', 'prg', 'island'].includes(p.id)) {
+          expect(refused(id, p.id, 'MY PART'), `${id} ${p.id}`).toBe('templates.value.charsetFileName');
+          expect(refused(id, p.id, 'A"B'), `${id} ${p.id}`).toBe('templates.value.charsetFileName');
+        }
+      }
+    }
+    expect(refused('polygon-spigot', 'num', '0')).toBe('templates.value.belowMin');
+    expect(refused('hole-grid', 'num1', '0')).toBe('templates.value.belowMin');
   });
 
   it('NC-06: a Klartext depth (Q201) and the centring diameter (Q344) cannot be positive, in the templates and in the code database', () => {
@@ -962,6 +1102,114 @@ describe('P3b fix NC: the content', () => {
       const measures = (t.params ?? []).some((p) => p.type === 'number' && p.decimals === 'min1');
       if (measures) expect(t.description ?? '', t.id).toContain('unit setting 1 mm');
     }
+  });
+
+  /** The lines of an Okuma template with these values, without block numbers. */
+  const okuma = (db: 'okuma' | 'okuma-mill', id: string, over: Record<string, string> = {}): string[] => {
+    const def = templateOf(db, id);
+    return rendered(def, db === 'okuma' ? 'okuma-osp' : 'okuma-osp-mill', { ...defaults(def), ...over }).split('\n').map((l) => l.replace(/^N\d+ /, ''));
+  };
+  const refused = (db: 'okuma' | 'okuma-mill', id: string, field: string, value: string): boolean => {
+    const def = templateOf(db, id);
+    return validateTemplateValues(def, { ...defaults(def), [field]: value })[field] !== undefined;
+  };
+
+  it('5h-06, Okuma lathe: a hole from the side is written with I, a hole in the face with K, never both', () => {
+    // LG33-019-R22 p. 211-214, alarm 2417: exactly one of the two.
+    const cycle = (id: string, over = {}) => okuma('okuma', id, over).find((l) => /^G(1[789]\d) /.test(l)) ?? '';
+    for (const id of ['live-side-drill', 'live-side-peck-drill', 'live-side-tap', 'live-side-sync-tap', 'live-side-ream', 'live-side-keyway']) {
+      expect(cycle(id), id).toMatch(/ I\d/);
+      expect(cycle(id), id).not.toMatch(/ K/);
+    }
+    for (const id of ['live-ream', 'live-face-keyway', 'live-thread']) {
+      expect(cycle(id), id).toMatch(/ K\d/);
+      expect(cycle(id), id).not.toMatch(/ I/);
+    }
+    expect(cycle('live-side-drill')).toBe('G181 X40 Z-25 C0 I3 F120');
+    expect(cycle('live-side-peck-drill', { l: '16', e: '0.5' })).toBe('G183 X10 Z-25 C0 I3 D8 L16 F120 E0.5');
+    expect(cycle('live-side-ream', { kind: 'G182' })).toBe('G182 X44 Z-25 C0 I3 F60');
+    expect(cycle('live-side-keyway', { u: '0.2', way: 'M212', depth: 'M214' })).toBe('G190 X50 Z-40 C0 I3 D1 U0.2 E40 F120 M212 M214');
+    expect(cycle('live-face-keyway', { w: '0.2' })).toBe('G190 X30 Z-5 C0 K3 D1 W0.2 E40 F120 M211 M213');
+    for (const id of ['live-side-drill', 'live-side-keyway']) expect(refused('okuma', id, 'i', '-1'), id).toBe(true);
+  });
+
+  it('5h-06, Okuma lathe: the feed of a tap from the side is the pitch times the speed, and the cycle turns the tool', () => {
+    for (const id of ['live-side-tap', 'live-side-sync-tap']) {
+      expect(okuma('okuma', id, { pitch: '1.75', sb: '320' }).filter((l) => /^G1[78]\d /.test(l))[0], id).toMatch(/ F560$/);
+      expect(okuma('okuma', id).join(' '), id).not.toMatch(/M13/);
+      expect(okuma('okuma', id), id).toContain('G94');
+    }
+  });
+
+  it('5h-06, Okuma lathe: every driven-tool template ends the cycle alone and moves X and Z behind it', () => {
+    // LG33-019-R22 p. 209, 211; the feed of G185 is a lead, so it is written under G95 (alarm 2424).
+    for (const def of ownTemplates('okuma').filter((row) => row.id.startsWith('live-'))) {
+      const at = okuma('okuma', def.id);
+      const end = at.indexOf('G180');
+      expect(end, def.id).toBeGreaterThan(0);
+      expect(at[end + 1], def.id).toMatch(/^G0 X\S+ Z\S+$/);
+      expect(at.slice(0, end), def.id).toContain(def.id === 'live-thread' ? 'G95' : 'G94');
+    }
+    expect(okuma('okuma', 'live-thread').filter((l) => / SA=/.test(l))).toEqual([
+      'G185 X39.2 Z-25 C0 K3 F2 SA=10', 'X38.4 Z-25 C0 K3 SA=10', 'X37.8 Z-25 C0 K3 SA=10', 'X37.4 Z-25 C0 K3 SA=10',
+    ]);
+    // LG33-019-R22 p. 217: a left-out C counts as C0, so every pass writes the C of the first one.
+    const turned = okuma('okuma', 'live-thread', { c: '45' }).filter((l) => / SA=/.test(l));
+    expect(turned).toHaveLength(4);
+    for (const pass of turned) expect(pass).toContain(' C45 K3 ');
+    for (const id of ['live-side-drill', 'live-side-peck-drill', 'live-side-ream']) expect(templateOf('okuma', id).description, id).toMatch(/each with its C: without one the control takes C0/);
+    expect(refused('okuma', 'live-thread', 'sa', '21')).toBe(true);
+    expect(refused('okuma', 'live-thread', 'sa', '20')).toBe(false);
+  });
+
+  it('5h-06, Okuma lathe: a thread pass by pass writes G97 before it, one block per pass and the way back', () => {
+    // LG33-019-R22 p. 161-172.
+    expect(okuma('okuma', 'thread-passes', { runout: 'M23', x5: '', x4: '18.3' })).toEqual([
+      'G97 S800 M3', 'G95', 'G0 X24 Z6 M23', 'G33 X19.4 Z-25 F1.5', 'X18.9', 'X18.5', 'X18.3', 'G0 X24 Z6',
+    ]);
+    expect(okuma('okuma', 'thread-passes', { kind: 'G31' })[3]).toBe('G31 X19.4 Z-25 F1.5');
+    expect(okuma('okuma', 'face-thread-passes')).toEqual([
+      'G97 S400 M3', 'G95', 'G0 X84 Z4 M22', 'G32 X40 Z-0.3 F2', 'Z-0.6', 'Z-0.9', 'Z-1.1', 'Z-1.2', 'G0 X84 Z4',
+    ]);
+  });
+
+  it('5h-06, Okuma lathe: synchronized tapping has the speed before it and no M3', () => {
+    expect(okuma('okuma', 'sync-tapping', { coolant: '' })).toEqual(['G97 S300', 'G95', 'G0 X0 Z10', 'G107 X0 Z-18 K5 F1.5 M136']);
+    // LG32-164-R30 p. 402 gives no limit for D.
+    expect(refused('okuma', 'sync-tapping', 'd', '400')).toBe(false);
+    expect(refused('okuma', 'sync-tapping', 's', '10000')).toBe(true);
+    expect(refused('okuma', 'sync-tapping', 's', '0')).toBe(true);
+  });
+
+  it('5h-06, Okuma lathe: LAP on the face runs from the outside to the centre, and the copy roughing is a choice', () => {
+    // LG32-162-R2 p. 44; LG33-019-R22 p. 369: the start point lies further out than the contour.
+    const face = okuma('okuma', 'lap-face');
+    expect(face.slice(0, 4)).toEqual(['NLAP1 G82', 'G0 X64 Z0', 'G1 X0', 'G80']);
+    expect(face[5]).toBe('G0 X68 Z8');
+    expect(okuma('okuma', 'lap-rough-finish')[6]).toBe('G85 NLAP1 D3 F0.3 U0.4 W0.2');
+    expect(okuma('okuma', 'lap-rough-finish', { kind: 'G86' })[6]).toBe('G86 NLAP1 D3 F0.3 U0.4 W0.2');
+  });
+
+  it('5h-06, Okuma machining centre: the new boring templates end with G80, and back boring returns to its start', () => {
+    expect(okuma('okuma-mill', 'boring', { code: 'G89' })[0]).toBe(okuma('okuma-mill', 'boring')[0].replace('G85', 'G89'));
+    expect(okuma('okuma-mill', 'boring-rapid-out', { p: '0.5' })).toEqual(['G86 X15. Y15. Z-20. R3. P0.5 F110. M54', 'G80']);
+    // 11-144: no shift at all is an alarm; M54 goes back to the start point.
+    expect(okuma('okuma-mill', 'back-boring')).toEqual(['G87 X15. Y15. Z-20. R-45. Q5. F60. M54', 'G80']);
+    expect(refused('okuma-mill', 'back-boring', 'q', '0')).toBe(true);
+    expect(templateOf('okuma-mill', 'back-boring').body).not.toMatch(/M52|M53/);
+    // 11-123: M54 is modal.
+    expect(templateOf('okuma-mill', 'back-boring').description).toMatch(/M54 stays on; write M53 again/);
+  });
+
+  it('5h-06, Okuma machining centre: pocket, rim, double grid and MODIN write their words as the control reads them', () => {
+    expect(okuma('okuma-mill', 'pocket', { kind: 'PMILR', q: '', k: '', fb: '' })).toEqual(['PMILR X15. Y10. Z-12. I80. J40. P65 R4. D1 F600.']);
+    // 11-178: Q is the stock at the sides, always written; there is no FB.
+    expect(okuma('okuma-mill', 'rim')).toEqual(['RMILO X15. Y10. Z-10. I90. J60. K0.2 P65 Q3. R4. D1 F500.']);
+    expect(refused('okuma-mill', 'rim', 'q', '')).toBe(true);
+    for (const id of ['pocket', 'rim']) expect(refused('okuma-mill', id, 'd', '0'), id).toBe(true);
+    expect(okuma('okuma-mill', 'double-grid')).toEqual(['DGRDX X50. Y40. I18. J14. K4 P3']);
+    expect(okuma('okuma-mill', 'double-grid', { kind: 'DGRDY', q: '-6', r: '7' })).toEqual(['DGRDY X50. Y40. I18. J14. K4 P3 Q-6. R7.']);
+    expect(okuma('okuma-mill', 'subprogram-after-moves', { q: '3' })).toEqual(['MODIN O2000 Q3', 'G0 X20. Y15.', 'G0 X80. Y15.', 'MODOUT']);
   });
 
   it('NC-12: no dwell is labelled in milliseconds without saying that holds on IS-B', () => {

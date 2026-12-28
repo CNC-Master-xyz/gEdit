@@ -184,6 +184,8 @@ describe('the shipped Okuma database', () => {
       ...range(160, 165, 'M'),
       // A lathe with a tool changer (okuma-p300s-additions.md).
       'M228', 'M321', 'M323', 'M421', 'M423', 'M652',
+      // 5h-06: how the keyway cycle G190 cuts.
+      ...range(211, 214, 'M'),
     ];
     const codes = new Set(ENTRIES.map((e) => e.code));
     expect(expected.filter((code) => !codes.has(code))).toEqual([]);
@@ -297,13 +299,15 @@ describe('what a code does to the modal state', () => {
   it('starts a cycle on every cycle entry and cancels the driven-tool cycles with G180', () => {
     expect(codesWith((e) => e.sets?.cycle === 'start')).toEqual([
       'G71', 'G72', 'G73', 'G74', 'G77', 'G78', 'G107', 'G108', 'G178', 'G179',
-      ...range(181, 191), 'G298',
+      ...range(181, 191), 'G296', 'G297', 'G298',
     ]);
     expect(codesWith((e) => e.sets?.cycle === 'cancel')).toEqual(['G180']);
     // The turning cycles run once from their block; the driven-tool cycles repeat at every
     // following position until G180 (§6.3 of the notes).
+    // The manual does not say whether G107 and G108 stay on (LG32-164-R30 p. 401-408). They count as
+    // staying on, so a position alone in the next block is refused and not changed.
     for (const code of ['G71', 'G72', 'G73', 'G74', 'G77', 'G78']) expect(entry(code).modal, code).toBeUndefined();
-    for (const code of ['G107', 'G108', 'G178', 'G179', 'G180', ...range(181, 191), 'G298']) {
+    for (const code of ['G107', 'G108', 'G178', 'G179', 'G180', ...range(181, 191), 'G296', 'G297', 'G298']) {
       expect(entry(code).modal, code).toBe(true);
       expect(entry(code).group, code).toBe('cycle');
     }
@@ -466,6 +470,9 @@ const PARAM_UNITS: Record<string, Record<string, Unit>> = {
   G76: { L: 'length' },
   G77: { F: 'feed' },
   G78: { F: 'feed' },
+  // 5h-06: like G77 and G78 the F follows the feed mode (LG32-164-R30 p. 401-408); D is a spindle angle.
+  G107: { F: 'feed', D: 'angle' },
+  G108: { F: 'feed', D: 'angle' },
   G84: { XA: 'length', ZA: 'length', DA: 'length', XB: 'length', ZB: 'length', DB: 'length', FA: 'feed', FB: 'feed' },
   G85: { D: 'length', U: 'length', W: 'length', F: 'feed' },
   G86: { D: 'length', U: 'length', W: 'length', F: 'feed' },
@@ -492,7 +499,20 @@ const PARAM_UNITS: Record<string, Record<string, Unit>> = {
   G187: { F: 'feedPerRev' },
   G188: { F: 'feedPerRev' },
   G189: DRIVEN_TOOL_FEED_PER_MIN,
+  // 5h-06: E is the feed while going deeper, no dwell (LG33-019-R22 p. 215-218, LG32-113-R5 p. 284).
+  G190: { D: 'length', U: 'length', W: 'length', F: 'feedPerMin', E: 'feedPerMin', Q: 'count' },
+  G191: { F: 'feedPerMin', Q: 'count' },
+  G296: DRIVEN_TOOL_FEED_PER_MIN,
+  G297: DRIVEN_TOOL_FEED_PER_MIN,
   G298: DRIVEN_TOOL_FEED,
+  // 5h-06: the codes that move or turn the coordinate system, and the repeated blocks.
+  G11: { C: 'angle', A: 'angle' },
+  G255: { C: 'angle', B: 'angle' },
+  G254: { C: 'angle', B: 'angle' },
+  G127: { B: 'angle' },
+  G303: { CP: 'angle', CQ: 'angle', CR: 'angle', H: 'count' },
+  COPY: { C: 'angle', A: 'angle', Q: 'count' },
+  COPYE: { C: 'angle', A: 'angle' },
   CALL: { Q: 'count' },
   MODIN: { Q: 'count' },
 };
@@ -549,6 +569,7 @@ describe('the parameter units', () => {
     ['F', ['G4'], 'dwell'],
     ['E', ['G74'], 'dwell'],
     ['E', ['G181'], 'dwell'],
+    ['E', ['G190'], 'feedPerMin'],
     // Counts, which no unit system touches.
     ['Q', ['CALL'], 'count'],
     ['Q', ['G181'], 'count'],
@@ -588,9 +609,9 @@ describe('what is confirmed and what is not', () => {
     // (Section 4), LAP (Section 8), the turret the constant cutting speed follows, and the
     // driven-tool tapping and threading cycles (Section 7 §8). The source review (2026-09)
     // read the 2020 lathe manual and two option manuals, which settle G17-G21, G112/G113,
-    // G140/G141, G190/G191, M17 and the schedule and serial-line statements. Left: the
-    // format of G36/G37, the modality of G107/G108, and G142/G143, which only the older
-    // code table names.
+    // G140/G141, G190/G191, M17 and the schedule and serial-line statements. 5h-06: the
+    // words of G107/G108 are settled. Left: the format of G36/G37, the modality of G107/G108,
+    // and G142/G143, which only the older code table names.
     expect(codesWith((e) => e.verify === true)).toEqual(['G36', 'G37', 'G107', 'G108', 'G142', 'G143']);
   });
 
@@ -679,10 +700,15 @@ describe('B1: the lathe codes added from the manuals', () => {
       // 5h-03: the cycles whose D, F, H, L and DA no longer take 0, or whose labels say what 0 does.
       // The lathe with a tool changer: G171, the M codes from M228 and TLID are new; G21, G24 and M6 say more.
       // 5h-07: the blank for the graphic; DRAW and END have a new text.
+      // 5h-06: the frame codes, the words of the driven-tool cycles, G296 and G297.
+      'COPY', 'COPYE',
       'DEF WORK', 'DEF WORKF', 'DRAW', 'END',
-      'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G34', 'G35', 'G41', 'G42', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76', 'G77', 'G78', 'G84', 'G85', 'G86', 'G87', 'G88', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G171', 'G178', 'G179', 'G181', 'G182', 'G183', 'G184', 'G189', 'G190', 'G224', 'G298', 'G313', 'G314', 'GOTO', 'IF',
-      'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', ...range(160, 165, 'M'),
-      'M228', 'M321', 'M323', 'M421', 'M423', 'M652',
+      'G2', 'G3', 'G10', 'G11', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', ...range(31, 35), 'G41', 'G42',
+      ...range(71, 78), 'G82', ...range(84, 88), 'G93', 'G102', 'G103', 'G105', 'G107', 'G108', 'G119', 'G126', 'G127',
+      'G132', 'G133', 'G136', 'G148', 'G149', 'G158', 'G159', 'G160', 'G171', 'G178', 'G179', ...range(180, 191),
+      'G224', 'G254', 'G255', 'G296', 'G297', 'G298', 'G302', 'G303', 'G313', 'G314',
+      'GOTO', 'IF', 'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', ...range(160, 165, 'M'),
+      ...range(211, 214, 'M'), 'M228', 'M321', 'M323', 'M421', 'M423', 'M652',
       'PAINT', 'PAINTI', 'PAINTP', 'PAINTS', 'PAINTT', 'TLID',
     ]);
     for (const e of ENTRIES.filter((row) => reviewOf(row) !== undefined)) expect(reviewOf(e), e.code).toBe('pending');
@@ -863,7 +889,7 @@ describe('control help round: the entries added from the manuals', () => {
   });
 
   it('says that G190 cuts on the face and on the side', () => {
-    expect(entry('G190').label).toMatch(/face or the side/);
+    expect(entry('G190').label).toMatch(/on the side or the face/);
   });
 });
 
@@ -888,6 +914,19 @@ describe('the words of a lathe with a tool changer (okuma-p300s-additions.md)', 
     expect(entry('G171')).toMatchObject({ call: true, wordsAreData: true });
     expect(entry('G171').params?.map((p) => [p.address, p.min, p.max])).toEqual([['ATP', 1, 12], ['AHP', 1, 5]]);
     expect(entry('G171').description).toMatch(/depends on the machine/);
+  });
+
+  it('leaves the positions alone after G171, because the Y mode can stay on (5h-06)', () => {
+    // LG32-163-R10 p. 123-124: after ATP= and after AHP=1 or 2 the Y mode is on and X is a radius until
+    // G136; after AHP=4 it is off. No mark tells the words apart, so the safe reading counts for all.
+    expect(entry('G171')).toMatchObject({ group: 'diametermode', frame: 'open' });
+    expect(entry('G171').modal).toBeUndefined();
+    expect(entry('G171').sets).toBeUndefined();
+    expect(entry('G136')).toMatchObject({ group: 'diametermode', frame: 'close' });
+    expect(entry('G171').description).toMatch(/ATP= switches the Y mode on and leaves it on, and so do AHP=1 and AHP=2: from there X is a radius until G136/);
+    expect(entry('G171').description).toMatch(/After AHP=4 the Y mode is off/);
+    expect(entry('G136').description).toMatch(/the Y mode that G171 leaves on/);
+    expect(db.addresses.X.description).toMatch(/in the Y mode .* it is a radius, until G136/);
   });
 
   it('knows the HP of G24, up to 6, and leaves G21 at 5', () => {
@@ -918,7 +957,12 @@ describe('control help round: the blocks of the built-in templates', () => {
     // Alarm list 1727: M110 while the spindle turns; 1726: a C move while the C axis is clamped.
     // A reset does not clear the clamp (OSP-P300 programming manual, M words of the C axis).
     const withC = TEMPLATES.filter((row) => /\bM110\b/.test(row.body));
-    expect(withC.map((row) => row.id)).toEqual(['live-drill', 'live-peck-drill', 'live-tap', 'live-sync-tap']);
+    expect(withC.map((row) => row.id)).toEqual([
+      'live-drill', 'live-peck-drill', 'live-tap', 'live-sync-tap',
+      // 5h-06
+      'live-side-drill', 'live-side-peck-drill', 'live-side-tap', 'live-side-sync-tap', 'live-ream', 'live-side-ream',
+      'live-side-keyway', 'live-face-keyway', 'live-thread',
+    ]);
     for (const { id, body, description } of withC) {
       const at = lines(body);
       const on = at.indexOf('M110'); // alone in its block
@@ -938,7 +982,9 @@ describe('control help round: the blocks of the built-in templates', () => {
     const cycles = {
       tapping: '{{hand}} ', grooving: 'G73 ', 'face-threading': 'G72 ',
       // 5h-01: the three that wrote none.
-      'face-drill': 'G74 ', threading: 'G71 ', 'lap-rough-finish': 'G85 ',
+      'face-drill': 'G74 ', threading: 'G71 ', 'lap-rough-finish': '{{kind}} ',
+      // 5h-06
+      'sync-tapping': '{{hand}} ', 'lap-face': 'G85 ', 'thread-passes': '{{kind}} ', 'face-thread-passes': 'G32 ', 'live-thread': 'G185 ',
     };
     for (const [id, cycle] of Object.entries(cycles)) {
       const at = lines(template(id).body);
@@ -953,12 +999,16 @@ describe('control help round: the blocks of the built-in templates', () => {
   it('writes the G95 of LAP between the contour and the roughing call', () => {
     // The mode cannot change inside G81 to G80; the call takes the mode in force
     // (OSP-P300 programming manual, notes on LAP).
-    const at = lines(template('lap-rough-finish').body);
-    const mode = at.indexOf('G95');
-    expect(mode).toBeGreaterThan(at.indexOf('G80'));
-    expect(at.findIndex((line) => line.startsWith('G85 '))).toBeGreaterThan(mode);
-    // The calls carry no S, T or M word.
-    for (const line of at.filter((row) => /^G8[57] /.test(row))) expect(line).not.toMatch(/ [STM]/);
+    for (const id of ['lap-rough-finish', 'lap-face']) {
+      const at = lines(template(id).body);
+      const mode = at.indexOf('G95');
+      expect(mode, id).toBeGreaterThan(at.indexOf('G80'));
+      const calls = at.filter((row) => /^(?:\{\{kind\}\}|G85|G87) /.test(row));
+      expect(calls, id).toHaveLength(2);
+      expect(at.indexOf(calls[0]), id).toBeGreaterThan(mode);
+      // The calls carry no S, T or M word.
+      for (const line of calls) expect(line, id).not.toMatch(/ [STM]/);
+    }
   });
 
   it('takes no 0 where the control needs more than 0', () => {
@@ -974,6 +1024,20 @@ describe('control help round: the blocks of the built-in templates', () => {
       'live-peck-drill': ['d', 'l', 'f'],
       'live-tap': ['pitch'],
       'live-sync-tap': ['pitch'],
+      // 5h-06; alarm 2423: SA= is above 0 and at most 20.
+      'sync-tapping': ['s', 'f'],
+      'lap-face': ['d', 'f'],
+      'live-side-drill': ['f'],
+      'live-side-peck-drill': ['d', 'l', 'f'],
+      'live-side-tap': ['pitch'],
+      'live-side-sync-tap': ['pitch'],
+      'live-ream': ['f'],
+      'live-side-ream': ['f'],
+      'live-side-keyway': ['d', 'u', 'e', 'f'],
+      'live-face-keyway': ['d', 'w', 'e', 'f'],
+      'live-thread': ['f', 'sa'],
+      'thread-passes': ['f'],
+      'face-thread-passes': ['f'],
     };
     for (const [id, ids] of Object.entries(fields)) {
       for (const field of ids) expect(template(id).params.find((p) => p.id === field)?.min, `${id} ${field}`).toBeGreaterThan(0);
@@ -993,8 +1057,10 @@ describe('control help round: the blocks of the built-in templates', () => {
   });
 
   it('starts the LAP contour with X and Z in one block', () => {
-    const at = lines(template('lap-rough-finish').body);
-    expect(at[at.findIndex((line) => /\bG81$/.test(line)) + 1]).toMatch(/^G0 X\{\{\w+\}\} Z\{\{\w+\}\}$/);
+    for (const id of ['lap-rough-finish', 'lap-face']) {
+      const at = lines(template(id).body);
+      expect(at[at.findIndex((line) => /\bG8[12]$/.test(line)) + 1], id).toMatch(/^G0 X\{\{\w+\}\} Z\{\{\w+\}\}$/);
+    }
   });
 
   it('says that a thread cycle without M73, M74 or M75 takes pattern 1', () => {
@@ -1012,7 +1078,10 @@ describe('5h-03: a cycle word takes 0 only where 0 means something', () => {
     expect(words((p) => p.min === 0)).toEqual([
       'G31 L', 'G32 L', 'G33 L', 'G34 E', 'G35 E', 'G71 U', 'G71 L', 'G72 W', 'G72 L', 'G73 E', 'G74 E',
       'G85 U', 'G85 W', 'G86 U', 'G86 W', 'G87 U', 'G87 W', 'G88 U', 'G88 W',
-      'G178 L', 'G178 LD', 'G178 LK', 'G179 L', 'G179 LD', 'G179 LK', 'G181 E', 'G182 E', 'G183 E', 'G184 E', 'G189 E', 'G298 E',
+      'G178 Q', 'G178 L', 'G178 LD', 'G178 LK', 'G179 Q', 'G179 L', 'G179 LD', 'G179 LK',
+      'G181 Q', 'G181 E', 'G182 Q', 'G182 E', 'G183 Q', 'G183 E', 'G184 Q', 'G184 E', 'G189 Q', 'G189 E',
+      // 5h-06: the approach and the allowance of a keyway; Q 0 is 1 (LG33-019-R22 p. 215-218, 247).
+      'G190 I', 'G190 K', 'G190 U', 'G190 W', 'G190 Q', 'G191 Q', 'G296 Q', 'G296 E', 'G297 Q', 'G297 E', 'G298 Q', 'G298 E',
     ]);
   });
 
@@ -1023,7 +1092,10 @@ describe('5h-03: a cycle word takes 0 only where 0 means something', () => {
       'G31 F', 'G32 F', 'G33 F', 'G34 F', 'G35 F', 'G71 D', 'G71 H', 'G71 F', 'G72 D', 'G72 H', 'G72 F',
       'G73 D', 'G73 L', 'G73 DA', 'G73 F', 'G74 D', 'G74 L', 'G74 DA', 'G74 F', 'G77 F', 'G78 F',
       'G84 DA', 'G84 FA', 'G84 DB', 'G84 FB', 'G85 D', 'G85 F', 'G86 D', 'G86 F', 'G88 D', 'G88 H',
-      'G178 F', 'G179 F', 'G181 F', 'G182 F', 'G183 D', 'G183 L', 'G183 F', 'G184 F', 'G189 F', 'G298 F',
+      'G107 F', 'G108 F', 'G178 F', 'G179 F', 'G181 F', 'G182 F', 'G183 D', 'G183 L', 'G183 F', 'G184 F',
+      // 5h-06: alarms 2419 (F), 2421 (D) and 2423 (SA=).
+      'G185 F', 'G185 SA', 'G186 F', 'G186 SA', 'G187 F', 'G187 SA', 'G188 F', 'G188 SA', 'G189 F',
+      'G190 D', 'G190 F', 'G190 E', 'G191 F', 'G296 F', 'G297 F', 'G298 F',
     ]);
   });
 
@@ -1179,5 +1251,151 @@ describe('5d-11: the words that go with a tool call (OSP-P300S)', () => {
     expect(db.addresses.BA.description).not.toMatch(/359/);
     expect(db.addresses.OF.description).toMatch(/The turret does not turn/);
     expect(db.addresses.TDS.description).toMatch(/It changes no tool and turns nothing/);
+  });
+});
+
+describe('5h-06: the codes and words added from the manuals', () => {
+  const labels = (code: string) => Object.fromEntries((entry(code).params ?? []).map((p) => [p.address, p.label]));
+
+  it('reads every code that moves or turns the coordinate system as a frame of its own group', () => {
+    // LG32-164-R30 p. 311-316 (G11, COPY), p. 418-424 (G303); LG32-163-R10 p. 208-213 (G127), p. 376-381
+    // (G149, G158 to G160); LG32-164-R8 p. 491-494 (G255). Before, the
+    // positions behind them went through the commands with one row for the unknown code.
+    const PAIRS: [string, string][] = [['G11', 'G10'], ['COPY', 'COPYE'], ['G127', 'G126'], ['G149', 'G148'], ['G158', 'G160'], ['G159', 'G160'], ['G255', 'G254']];
+    for (const [open, close] of PAIRS) {
+      // G148 and G160 end their mode in a block without a word only: no page shows one beside them.
+      const ends = entry(close).frameWithoutValues ?? entry(close).frame;
+      expect([entry(open).frame, ends], open).toEqual(['open', 'close']);
+      expect(entry(open).group, open).toBe(entry(close).group);
+      // Non-modal as entries: what stays on is the frame.
+      expect([entry(open).modal, entry(close).modal], open).toEqual([undefined, undefined]);
+    }
+    // No word in these blocks is a feed or the target of a move, also where the manual names the code only.
+    for (const e of ENTRIES.filter((row) => row.frame && !['G136', 'G137', 'G138', 'G180', 'G297'].includes(row.code))) {
+      expect(entry(e.code).wordsAreData, e.code).toBe(true);
+    }
+  });
+
+  it('ends the modes of the B axis with their own codes, and names a position beside such an end', () => {
+    // LG32-163-R10 p. 376-381, LG32-164-R8 p. 491-494: G254 names all axes, on the workpiece that turns.
+    for (const code of ['G149', 'G158', 'G159', 'G255']) {
+      expect(entry(code), code).toMatchObject({ frame: 'open', frameUnread: true });
+      expect(entry(code).description, code).toMatch(/leaves (?:the positions|them) alone up to G(?:148|160|254)\./);
+    }
+    for (const code of ['G148', 'G160']) {
+      expect(entry(code), code).toMatchObject({ frame: 'open', frameUnread: true, frameWithoutValues: 'close', wordsAreData: true });
+    }
+    // The positions behind G254 count in another system than those before it, so its block is refused by itself.
+    // So is a position beside G10 and G126. They always end their system: a frame left open there would make
+    // Check Program report the next G127, G11 or COPY as refused.
+    for (const code of ['G10', 'G126', 'G254']) expect(entry(code), code).toMatchObject({ frame: 'close', shift: true, wordsAreData: true });
+    // Two modes with two ends: G160 does not end the B-axis mode.
+    expect(entry('G149').group).not.toBe(entry('G158').group);
+  });
+
+  it('gives the mirrored X the manual only names no end, because nothing describes the words of G104', () => {
+    // LG33-019-R22 p. 521.
+    expect(entry('G105')).toMatchObject({ frame: 'open', frameUnread: true, wordsAreData: true });
+    expect(entry('G105').description).toMatch(/to the end of the program/);
+    expect(lookupCode(db, 'G104')).toBeNull();
+  });
+
+  it('says what a left-out word of COPY means, and refuses COPY where the control does', () => {
+    // LG32-164-R30 p. 313-314: a left-out A keeps the angle of the G11 before it; 0 for a left-out word counts for COPYE.
+    expect(labels('COPY').A).toMatch(/left out: the angle of a G11 before it/);
+    for (const address of ['X', 'Y', 'Z', 'C']) expect(labels('COPY')[address], address).not.toMatch(/left out/);
+    for (const address of ['X', 'Y', 'Z', 'C', 'A']) expect(labels('COPYE')[address], address).toMatch(/left out: 0/);
+    expect(entry('COPY').conflicts).toEqual(['cycle', 'radiusComp', 'frame:copy', 'frame:tilt']);
+    expect(entry('G11').conflicts).toEqual(entry('COPY').conflicts);
+  });
+
+  it('gives Q of every driven-tool cycle the same meaning and limits', () => {
+    // LG33-019-R22 p. 248 (0 or none is 1), alarm 2418 (up to 9999).
+    for (const code of ['G178', 'G179', ...range(181, 184), 'G189', 'G190', 'G191', 'G296', 'G297', 'G298']) {
+      const q = entry(code).params?.find((p) => p.address === 'Q');
+      expect(q, code).toMatchObject({ min: 0, max: 9999, unit: 'count' });
+      expect(q?.label, code).toMatch(/\(0 or left out: 1\)$/);
+    }
+  });
+
+  it('never takes G302 for the end of G303', () => {
+    // LG32-164-R30 p. 421-422: G302 takes off the last of up to three steps.
+    for (const code of ['G302', 'G303']) {
+      expect(entry(code), code).toMatchObject({ group: 'rotation', frame: 'open', frameUnread: true });
+      expect(entry(code).description, code).toMatch(/to the end of the program it leaves the positions alone/);
+    }
+    expect(codesWith((e) => e.group === 'rotation' && e.frame === 'close')).toEqual([]);
+  });
+
+  it('leaves the positions of G297 alone up to G180, and G180 stands alone', () => {
+    // LG33-019-R22 p. 243-245: the tool goes through the bore, so the cut starts where no word says.
+    expect(entry('G297')).toMatchObject({ frame: 'open', frameUnread: true });
+    expect(entry('G296').frame).toBeUndefined();
+    expect(entry('G180')).toMatchObject({ frame: 'close', alone: true });
+  });
+
+  it('leaves out the machine macros the manual only names, so that a command still names them', () => {
+    // LG33-019-R22 p. 523. A macro can leave a mode on, as G171 does, and no mark says that it might.
+    for (const code of [...range(172, 176), ...range(205, 214)]) expect(lookupCode(db, code), code).toBeNull();
+  });
+
+  it('describes G107 and G108 as rigid tapping from one block', () => {
+    for (const code of ['G107', 'G108']) {
+      expect(entry(code).params?.map((p) => p.address), code).toEqual(['X', 'Z', 'K', 'F', 'D']);
+      expect(entry(code).params?.filter((p) => p.required).map((p) => p.address), code).toEqual(['Z', 'F']);
+    }
+    expect(entry('G107').label).toMatch(/right-hand/);
+    expect(entry('G108').label).toMatch(/left-hand/);
+  });
+
+  it('gives the driven-tool threads their words, with SA= up to 20', () => {
+    // LG33-019-R22 p. 216-218, 224-228; alarm 2423.
+    for (const code of range(185, 188)) {
+      expect(entry(code).params?.map((p) => p.address), code).toEqual(['X', 'Z', 'C', 'I', 'K', 'F', 'SA']);
+      expect(entry(code).params?.find((p) => p.address === 'SA'), code).toMatchObject({ min: 0.0001, max: 20 });
+      expect(entry(code).description, code).toMatch(/G95 has to be on/);
+      // No page says whether I, along X, is a radius or a diameter value; K lies along Z.
+      expect(labels(code).I, code).toMatch(/does not say whether it counts as a radius or a diameter/);
+      expect(labels(code).K, code).not.toMatch(/diameter/);
+    }
+    // G187 and G188 stay at the end of the thread; G185 and G186 go back.
+    for (const code of ['G187', 'G188']) expect(entry(code).description, code).toMatch(/the tool stays at the end/);
+    for (const code of ['G185', 'G186']) expect(entry(code).description, code).toMatch(/goes back to the start point after every pass/);
+  });
+
+  it('says which end of a keyway X and Z are, and that E is a feed', () => {
+    const label = labels('G190');
+    expect(label.X).toMatch(/Side: bottom .* Face: its far end/);
+    expect(label.Z).toMatch(/Side: far end .* Face: its bottom/);
+    expect(label.E).toMatch(/feed/i);
+    expect(entry('G191').description).toMatch(/only in the Y mode \(G138\)/);
+    // LG32-163-R10 p. 207 and LG61-094-R2 p. 34 list R for G191 and do not explain it.
+    expect(labels('G191').R).toMatch(/without saying what it means/);
+    // LG32-113-R5 p. 284.
+    for (const address of ['D', 'U']) expect(label[address], address).toMatch(/in the Y mode a radius value/);
+  });
+
+  it('says that X of a side hole is a radius in the Y mode, and what R can be', () => {
+    for (const code of ['G178', 'G179', 'G181', 'G182', 'G183', 'G184', 'G189', 'G296', 'G298']) {
+      expect(labels(code).X, code).toMatch(/a radius in the Y mode/);
+      expect(labels(code).R, code).toMatch(/a machine setting can make it the position where cutting starts/);
+    }
+    // LG33-019-R22 p. 249, 283-284.
+    for (const address of ['D', 'L']) expect(labels('G183')[address], address).toMatch(/for a hole from the side a diameter value/);
+    expect(entry('G182').description).toMatch(/stops the driven tool and goes back at rapid/);
+    expect(entry('G189').description).toMatch(/goes back out at the feed/);
+  });
+
+  it('says how the shape of a LAP on the face runs', () => {
+    // LG32-162-R2 p. 44.
+    expect(entry('G82').description).toMatch(/from the outside to the centre: its first point stands at the finished Z/);
+    expect(entry('G86').description).toMatch(/largest diameter on an outside contour and its smallest in a bore/);
+  });
+
+  it('leaves out the codes no mark can describe, so a command still names them as unknown', () => {
+    // With an entry one of the commands would pass a block it reports today (tests/okuma_lathe.rs).
+    for (const code of ['G22', 'G28', 'G29', 'G62', 'G69', 'G70', 'G79', 'G304', 'G305', 'G310', 'G322', 'G460', 'G461', 'G475', 'G476', 'G467', 'G468', 'G469']) {
+      expect(lookupCode(db, code), code).toBeNull();
+    }
   });
 });

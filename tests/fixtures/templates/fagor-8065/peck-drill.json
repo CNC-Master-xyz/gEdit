@@ -1,0 +1,20 @@
+{
+  "$format": 1,
+  "codes": "fagor-8065",
+  "profile": "fagor-8065",
+  "template": "peck-drill",
+  "values": {
+    "b": "1"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G98 X10 Y10 F150\nN120 G83 Z2 I-5 J4 B1\nN130 G80"
+}

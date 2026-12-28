@@ -3331,7 +3331,7 @@
       "conflicts": [
         "cycle"
       ],
-      "description": "Keeps the tool tip on the programmed path while the tool tilts. The manual at hand lists it without a chapter that says how it is written or ended on this machine, so gEdit leaves the blocks behind it alone.",
+      "description": "Keeps the tool tip on the programmed path while the rotary axes turn. The rotary axes are written with their own letters; a tool direction by I, J and K is an alarm. An arc block may not hold a rotary axis. Parameter F161 bit 1 has to be 1 on a machine with the turning codes. Some G codes and a tool call are an alarm while it is on. The function is an option. The alarm list names G49, alone in its block, as its end; the list of the turning codes has no G49, so gEdit leaves the blocks behind it alone.",
       "frame": "open",
       "group": "tcpm",
       "label": "Tool tip point control, by rotary positions",
@@ -3343,7 +3343,7 @@
       "conflicts": [
         "cycle"
       ],
-      "description": "Keeps the tool tip on the programmed path while the tool tilts. The manual at hand lists it without a chapter that says how it is written or ended on this machine, so gEdit leaves the blocks behind it alone.",
+      "description": "Keeps the tool tip on the programmed path while the tool tilts. I, J and K give the direction of the tool; the letter of a rotary axis is an alarm. The positions count in the coordinates of the table, and arcs are not allowed. Parameter F161 bit 1 has to be 1 on a machine with the turning codes. Some G codes and a tool call are an alarm while it is on. The function is an option. The alarm list names G49, alone in its block, as its end; the list of the turning codes has no G49, so gEdit leaves the blocks behind it alone.",
       "frame": "open",
       "group": "tcpm",
       "label": "Tool tip point control, by tool direction",
