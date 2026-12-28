@@ -3977,7 +3977,7 @@ fn the_judge_names_a_path_that_is_not_the_wanted_one() {
     let of = |answer| judged("r90", D::Fanuc, across, (2, 4), answer);
     assert_eq!(
         of("G90 G54 G0 X-7. Y5. Z50.\nG55\nG1 X-9. Y20. F100."),
-        "right"
+        "right lead-in"
     );
 }
 
