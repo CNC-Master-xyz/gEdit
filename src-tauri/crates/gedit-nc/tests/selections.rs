@@ -5385,3 +5385,94 @@ fn a_run_says_when_it_scales_the_speeds_of_more_than_one_spindle() {
         assert_eq!(several(entry, &program), [], "{entry}");
     }
 }
+
+/// `GOTOS` behind an `IF` goes back to the start of the program like the one alone in its block, so a
+/// tap up there runs at the speed in force at the jump (5b-76).
+#[test]
+fn a_jump_to_the_program_start_behind_a_condition_is_followed() {
+    const CAN: &str = "can be the speed in force when the tapping block on line 1 (G63) runs";
+    for entry in ["sinumerik/defaults", "sinumerik-mill/defaults"] {
+        let turn = |program, changed, says| Tap {
+            entry,
+            command: SPEED,
+            program,
+            changed,
+            says,
+        };
+        const TAP: &str = "G63 Z-10 F100";
+        hold(&[
+            turn(
+                &[TAP, "S500 M3", "G1 X1", "IF R1==1 GOTOS", "S600", "M30"],
+                &[(5, "S300")],
+                &[(2, CAN)],
+            ),
+            turn(
+                &[TAP, "S500 M3", "G1 X1", "GOTOS", "S600", "M30"],
+                &[(5, "S300")],
+                &[(2, CAN)],
+            ),
+            // The `IF` of the jump opens no branch: the `ENDIF` is that of the one above.
+            turn(
+                &[
+                    TAP,
+                    "IF R2==1",
+                    "S500 M3",
+                    "IF R1==1 GOTOS",
+                    "S600",
+                    "ENDIF",
+                    "M30",
+                ],
+                &[(5, "S300")],
+                &[(3, CAN)],
+            ),
+            // Another jump behind the condition goes where it did.
+            turn(
+                &[
+                    TAP,
+                    "S500 M3",
+                    "IF R1==1 GOTOF END1",
+                    "S600",
+                    "END1:",
+                    "M30",
+                ],
+                &[(2, "S250 M3"), (4, "S300")],
+                &[],
+            ),
+        ]);
+    }
+}
+
+/// A statement of the control behind `DO` or `IF` calls no program (5b-76); a name the control does
+/// not keep for itself still may.
+#[test]
+fn a_statement_of_a_synchronized_action_calls_no_program() {
+    for entry in ["sinumerik/defaults", "sinumerik-mill/defaults"] {
+        for command in [SPEED, FEED, ARITHMETIC] {
+            let said = |block: &'static str| -> Vec<(i64, String)> {
+                let program = lines_of(&["S500 M3", "G1 X1 F500", block, "M30"]);
+                let answer = run(command, &dialect(entry), &halving(command), &program, None);
+                let (lines, _, found) = answer.unwrap();
+                assert_ne!(lines, program, "{entry} {command}: {block}");
+                found.into_iter().filter(|(line, _)| *line == 3).collect()
+            };
+            for block in [
+                "WHEN $AA_IW[X]>5 DO DELDTG",
+                "WHENEVER R1>2 DO RDISABLE",
+                "DO RDISABLE",
+                "WHEN R1==1 DO STOPREOF",
+                "ID=1 WHENEVER R1>2 DO STOPRE",
+                "IF R1==1 GOTOS",
+                "GOTOS",
+            ] {
+                assert_eq!(said(block), [], "{entry} {command}: {block}");
+            }
+            for block in ["DO MYCYC", "MYCYC"] {
+                let found = said(block);
+                assert!(
+                    found.iter().any(|(_, said)| handed_over(said)),
+                    "{entry} {command}: {block}: {found:?}"
+                );
+            }
+        }
+    }
+}

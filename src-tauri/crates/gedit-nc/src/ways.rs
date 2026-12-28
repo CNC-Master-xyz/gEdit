@@ -19,6 +19,7 @@ use std::rc::Rc;
 
 use crate::block::BlockLine;
 use crate::code_entry::CodeEntries;
+use crate::control_names::{control_name, is_action_word, ControlName};
 use crate::data_entry::DataEntry;
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, Token};
@@ -67,6 +68,12 @@ pub struct Way {
 pub struct Body {
     pub start: usize,
     pub ends: Rc<[usize]>,
+}
+
+/// Whether the name is a statement of the control or a word of a synchronized action.
+fn calls_nothing(name: &str, cp: &CompiledProfile) -> bool {
+    let name = lex::py_strip(name);
+    is_action_word(name, cp) || control_name(name, cp) == ControlName::Setting
 }
 
 /// Whether the written order leads to a block.
@@ -963,10 +970,16 @@ impl<'c> WaysReader<'c> {
             let found = |t: &&Token| t.kind == Kind::Keyword && address(t) == name;
             tokens.iter().position(found)
         };
-        if self.names && tokens.iter().any(|token| address(token) == "GOTOS") {
+        // `GOTOS`, alone or behind an `IF`: the next block stays a way, because a signal of the
+        // machine can switch the jump off (840D sl/828D Arbeitsvorbereitung, 2013, p. 96-97).
+        let mut jumped = self.names
+            && tokens.iter().any(|token| {
+                matches!(token.kind, Kind::Call | Kind::Unknown | Kind::Keyword)
+                    && upper(lex::py_strip(&token.text)) == "GOTOS"
+            });
+        if jumped {
             site.goes.push(Go::Start);
         }
-        let mut jumped = false;
         if jumps && keyword("FN").is_some() {
             // `FN 9: IF +Q1 EQU +Q3 GOTO LBL 5`
             let target = keyword("LBL").and_then(|at| label_of(tokens.get(at + 1)));
@@ -1186,7 +1199,9 @@ impl<'c> WaysReader<'c> {
         // A cycle or a function of the control.
         let known = line.written.iter().any(|(_, kind)| *kind == Kind::Call);
         for (at, token) in tokens.iter().enumerate() {
-            let mut certain = at == 0 || call;
+            // `DO MYCYC`: what stands behind the `DO` of a synchronized action begins there.
+            let begins = at == 0 || is_action_word(lex::py_strip(&tokens[at - 1].text), self.cp);
+            let mut certain = begins || call;
             let name = match token.kind {
                 // Okuma `CALL O100`, `MODIN OTAP`.
                 Kind::ProgramMarker if at > 0 => {
@@ -1202,6 +1217,8 @@ impl<'c> WaysReader<'c> {
                 Kind::Word if self.names && address(token) == "L" => upper(&token.text),
                 // `TAPSUB P3` runs a program three times (840D sl NC programming, SW 4.94,
                 // p. 527-528).
+                // `DO`, and a statement of the control behind it (`DO DELDTG`), call none.
+                Kind::Unknown if self.names && calls_nothing(&token.text, self.cp) => continue,
                 Kind::Unknown | Kind::String if self.names => program_name(&token.text),
                 _ => continue,
             };

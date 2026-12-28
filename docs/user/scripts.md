@@ -537,6 +537,7 @@ Both the value and the active cycle are followed along the ways the program can 
   call are left as well
 - the Klartext pattern cycles `CYCL DEF 220`, `221` and `224` (DIN/ISO `G220`, `G221`, `G224`): they
   run the cycle defined before them on their own, without `CYCL CALL` or `M99`
+- a jump to the program start (`GOTOS`), also behind an `IF`
 - loops, `REPEAT`, `REPEATB`, `CALL BLOCK`, `RET("LABEL")`, a skipped block, and an `M99` that
   starts the main program again
 
