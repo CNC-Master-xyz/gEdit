@@ -13,6 +13,9 @@
 //   With one statement behind `THEN` or `ELSE` the `ENDIF` may be missing; an `ELSE` or `ENDIF` right below belongs
 //   to that `IF`.
 //
+// A skip mark on a block of the structure (`/ELSE`) is followed as if the control skipped that block. Sinumerik does not
+// skip these blocks and reports the mark (840D sl NC programming 2020, p. 477, alarm 12630).
+//
 // Where the structures do not match (an `ENDIF` without its `IF`), every end found is unsure rather than left out.
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
@@ -42,6 +45,10 @@ interface Frame {
    * the control skips these blocks, and what stands inside runs on every way.
    */
   skip: string | null;
+  /** The skip mark of the block that opened it, or null. */
+  openSkip: string | null;
+  /** The skip mark of its `ELSE` or `$DEFAULT`, or null. */
+  elseSkip: string | null;
 }
 
 /** What one block does to the structures, before the blocks around it are asked. */
@@ -216,15 +223,19 @@ export function endReader(cp: CompiledProfile): EndReader {
   /** The ends of `frame` that count when its own blocks are skipped: those without the same skip mark. */
   const leftOver = (frame: Frame): ReachingEnd[] =>
     frame.skip === null ? [] : frame.branches.flatMap((end) => (end && end.skip !== frame.skip ? [{ ...end, sure: false }] : []));
-  const close = (): void => {
+  const close = (skipOfClose: string | null): void => {
     const frame = frames.pop();
     if (frame === undefined) return;
     const ends = frame.branches.filter((end) => end !== null);
     const last = frame.branches.at(-1);
     if (last && (RUNS_ONCE.has(frame.kind) || frame.otherwise) && ends.length === frame.branches.length) {
       // Every way through has an end. It is a sure one only when each of them is.
+      // An `ELSE` that can be skipped without its `IF` and `ENDIF` (`IF …`, `/ELSE`, `ENDIF`) hands its blocks to the
+      // branch above, and then they run only when the condition holds (5f-24).
+      const { openSkip, elseSkip } = frame;
+      const elseAlone = elseSkip !== null && (elseSkip !== openSkip || elseSkip !== skipOfClose);
       const skip = ends.every((end) => end.skip === last.skip) ? last.skip : null;
-      add({ line: last.line, sure: ends.every((end) => end.sure), by: ends.flatMap((end) => end.by), skip });
+      add({ line: last.line, sure: !elseAlone && ends.every((end) => end.sure), by: ends.flatMap((end) => end.by), skip });
     } else {
       leftOver(frame).forEach(add);
     }
@@ -249,7 +260,7 @@ export function endReader(cp: CompiledProfile): EndReader {
       let closes = false;
       if (step?.does === 'open') {
         // The lines from `$SWITCH` to its first `$CASE` are no branch.
-        frames.push({ kind: step.kind, branches: step.inElse ? [null, null] : step.kind === 'SWITCH' ? [] : [null], otherwise: step.inElse, skip });
+        frames.push({ kind: step.kind, branches: step.inElse ? [null, null] : step.kind === 'SWITCH' ? [] : [null], otherwise: step.inElse, skip, openSkip: skip, elseSkip: null });
       } else if (step !== null) {
         if (top === undefined || !(top.kind === step.kind || (step.kind === 'DON' && top.kind === 'DO'))) {
           matches = false;
@@ -259,6 +270,7 @@ export function endReader(cp: CompiledProfile): EndReader {
           if (step.does === 'branch') {
             top.branches.push(null);
             top.otherwise ||= step.otherwise;
+            if (step.otherwise) top.elseSkip ??= skip;
           }
         }
       }
@@ -270,7 +282,7 @@ export function endReader(cp: CompiledProfile): EndReader {
         if (frames.length > 0) inside.push(end);
         add(end);
       }
-      if (closes) close();
+      if (closes) close(skip);
       return step;
     },
     ends() {
