@@ -5028,6 +5028,33 @@ fn a_value_below_the_end_of_a_later_call_is_not_handed_over() {
     ]);
 }
 
+/// More than one blank stands between the words of a Klartext call, and Sinumerik `G34` writes the
+/// lead with `K` and its change with `F` (840D sl NC programming, SW 4.94, p. 227-229).
+#[test]
+fn blanks_in_a_call_and_the_change_of_a_lead() {
+    hold(&[
+        Tap {
+            entry: "heidenhain-iso/defaults",
+            command: SPEED,
+            program: &[
+                "%P G71 *",
+                "N10 T4 G17 S1000 M3 *",
+                "N20 CALL  PGM  B.H *",
+                "N99999999 %P G71 *",
+            ],
+            changed: &[(2, "N10 T4 G17 S500 M3 *")],
+            says: &[(3, "S1000 (line 2) was scaled")],
+        },
+        Tap {
+            entry: "sinumerik/defaults",
+            command: ARITHMETIC,
+            program: &["G95 G1 X0 Z5 F1.5", "G34 Z-10 K2 F0.1"],
+            changed: &[(1, "G95 G1 X0 Z5 F0.75")],
+            says: &[(2, "F0.1: the change of the lead of the thread (G34)")],
+        },
+    ]);
+}
+
 /// Sinumerik `G70` switches the positions to inch, and `F` stays in the basic system of the control
 /// (840D sl/828D Grundlagen, 2013, p. 166-167); `G700` switches both. A machine where `F120` counts
 /// tenths of an inch a minute in an inch program, and millimetres a minute in a metric one, shows

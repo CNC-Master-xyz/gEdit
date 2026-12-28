@@ -5310,7 +5310,10 @@ impl<'a> Run<'a> {
             } else {
                 "tap-feed"
             };
-            return Some((reason, thread_words::own_lead_text(&own.code, own.thread)));
+            return Some((
+                reason,
+                thread_words::own_lead_text(&own.code, own.thread, own.change),
+            ));
         }
         let own = |mark: &&tap_words::Mark| mark.how == How::Block;
         let mark = self.tap_feeds.marks.get(&place).filter(own);
@@ -5358,7 +5361,7 @@ impl<'a> Run<'a> {
         };
         if mark.thread && mark.how != How::Jump {
             return Some(if mark.how == How::Block {
-                thread_words::own_lead_text(code, true)
+                thread_words::own_lead_text(code, true, mark.source == Source::LeadChange)
             } else {
                 format!(
                     "the feed in force when the threading block in line {line} ({code}) {when}, which writes no lead of its own; it may be the lead of the thread, {keeps}"

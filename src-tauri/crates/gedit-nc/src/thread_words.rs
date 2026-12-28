@@ -152,9 +152,12 @@ pub fn several_spindles_text(spindles: &[(String, String, i64)]) -> String {
     )
 }
 
-/// The lead or the tapping feed a block writes itself, for a command that changes numbers.
-pub fn own_lead_text(code: &str, thread: bool) -> String {
-    if thread {
+/// The lead or the tapping feed a block writes itself, for a command that changes numbers. `change`:
+/// the word is the change of the lead (Sinumerik `G34 K2 F0.1`).
+pub fn own_lead_text(code: &str, thread: bool, change: bool) -> String {
+    if thread && change {
+        format!("the change of the lead of the thread ({code}), so it is left as written")
+    } else if thread {
         format!("the lead of the thread ({code}), so it is left as written")
     } else {
         format!(

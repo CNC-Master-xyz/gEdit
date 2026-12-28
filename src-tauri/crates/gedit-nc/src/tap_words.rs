@@ -185,6 +185,8 @@ pub struct OwnLead {
     pub code: String,
     /// The code cuts a thread and is no tap.
     pub thread: bool,
+    /// The word is the change of the lead ([`Source::LeadChange`]).
+    pub change: bool,
 }
 
 /// What the program does with its speeds or feeds.
@@ -1795,9 +1797,11 @@ fn may_leave(lines: &[&str], calls: &[&Regex], cp: &CompiledProfile) -> bool {
         // The outline of a DIN/ISO program lists no Klartext call, that of Klartext no selected one.
         let calls_klartext = || {
             let upper = line.to_uppercase();
-            let words: Vec<&str> = upper.split_whitespace().collect();
-            let call = |words: &[&str]| words == ["CALL", "PGM"] || words == ["CALL", "SELECTED"];
-            words.windows(2).any(call)
+            let mut calls = upper.match_indices("CALL ");
+            calls.any(|(at, call)| {
+                let called = upper[at + call.len()..].trim_start();
+                called.starts_with("PGM ") || called.starts_with("SELECTED ")
+            })
         };
         let text: Vec<char> = line.chars().collect();
         let masked = lex::mask_chars(&text, cp).to_uppercase();
@@ -1920,8 +1924,9 @@ impl Here<'_, '_, '_> {
         };
         let entry = self.tracker.entry(&code);
         // The `F` beside a lead in another word is a feed for the moves behind (Sinumerik `G33 K2`).
+        let lead = entry.and_then(|entry| thread_words::lead_source(entry, &feed_address(profile)));
         let takes = entry.is_none_or(|entry| match is_thread(&code) {
-            true => thread_words::lead_source(entry, &feed_address(profile)).is_some(),
+            true => lead.is_some(),
             false => feed_of(entry, codes, profile, false).is_some(),
         });
         if !takes {
@@ -1929,6 +1934,7 @@ impl Here<'_, '_, '_> {
         }
         let own = OwnLead {
             thread: is_thread(&code),
+            change: is_thread(&code) && lead == Some(Source::LeadChange),
             code: code.clone(),
         };
         let changes = self
@@ -1942,8 +1948,12 @@ impl Here<'_, '_, '_> {
                 let changes = line.tokens.iter().filter(is_change);
                 changes.map(|token| (line.index, token.start))
             });
-        let places = words.iter().map(|word| word.place).chain(changes);
-        out.extend(places.map(|place| (place, own.clone())));
+        let changed = OwnLead {
+            change: true,
+            ..own.clone()
+        };
+        out.extend(changes.map(|place| (place, changed.clone())));
+        out.extend(words.iter().map(|word| (word.place, own.clone())));
     }
 }
 
