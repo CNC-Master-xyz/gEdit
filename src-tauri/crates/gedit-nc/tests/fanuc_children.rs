@@ -1207,6 +1207,59 @@ fn the_step_of_an_axis_is_no_stranger_beside_a_code_that_takes_the_axis() {
     assert!(alone("G7.1 H20. M8"));
 }
 
+/// 5h-28: on a lathe with the default settings `H` is no step of the C axis, so it is a foreign
+/// word beside `G7.1`. The finding names the setting that would make it one, as the machine page
+/// does, and only then.
+#[test]
+fn a_foreign_word_that_a_setting_would_make_a_step_names_the_setting() {
+    let lathe = Dialect::new("fanuc-lathe");
+    let alone = |dialect: &Dialect, block: &str| {
+        let told = told(dialect, &["G0 X54. Z5.", block, "M2"], "2");
+        let told: Vec<String> = told
+            .into_iter()
+            .filter_map(|row| row.strip_prefix("aloneInBlock ").map(str::to_string))
+            .collect();
+        told.join("\n")
+    };
+    let foreign = |code: &str, words: &str| {
+        format!("{code}: has to stand in a block of its own; the block writes {words} besides it")
+    };
+    let setting = |word: &str, axis: &str| {
+        format!(
+            "; {word} is a step of the {axis} axis only with the machine setting \"U, W, V and H move incrementally\" on \"U, W, V and H are incremental X, Z, Y and C\""
+        )
+    };
+    for (block, code, words, step) in [
+        ("G7.1 H20.", "G7.1", "H20.", Some(("H20.", "C"))),
+        ("G7.1 H20. M8", "G7.1", "H20. M8", Some(("H20.", "C"))),
+        ("G7.1 V2.", "G7.1", "V2.", Some(("V2.", "Y"))),
+        ("G5.1 Q1 H0", "G5.1", "H0", Some(("H0", "C"))),
+        ("G80.5 H0", "G80.5", "H0", Some(("H0", "C"))),
+        // No setting makes these a word of the code.
+        ("G7.1 C20. M8", "G7.1", "M8", None),
+        ("G11 H20.", "G11", "H20.", None),
+        ("G53.1 H20.", "G53.1", "H20.", None),
+    ] {
+        let step = step.map_or(String::new(), |(word, axis)| setting(word, axis));
+        let wanted = foreign(code, words) + &step;
+        assert_eq!(alone(&lathe, block), wanted, "{block}");
+    }
+    // `U` and `W` are axis words of a lathe whatever the setting says.
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let variant = root.join("tests/fixtures/resolved/effective/fanuc-lathe");
+    let mut none = Dialect::new("fanuc-lathe");
+    let variant = load(&variant.join("variant-incrementalAddresses-none.json"));
+    none.profile = variant.get("profile").clone();
+    for dialect in [&lathe, &none] {
+        for block in ["G7.1 U2.", "G7.1 W2."] {
+            assert_eq!(alone(dialect, block), "", "{block}");
+        }
+    }
+    // On the mill `H` is the number of the length offset, and no setting changes that.
+    let mill = Dialect::new(FANUC);
+    assert_eq!(alone(&mill, "G7.1 H20."), foreign("G7.1", "H20."));
+}
+
 /// `G5` and `G5.1` stand in a block of their own too (B-64694EN p.597-598; B-64484EN p.121).
 /// Every form the manuals print passes: the level `R`, the speed `F` for the acceleration
 /// (B-63534EN-02 p.536-537), the axes of the smoothing modes with their rotary axes

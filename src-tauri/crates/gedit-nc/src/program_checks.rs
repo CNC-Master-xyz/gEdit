@@ -4135,6 +4135,9 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
     let f = facts(w);
     let letter = head_of(&w.code);
     let mut others: Vec<&str> = Vec::new();
+    // `G7.1 H20.` on a machine whose `H` is no step of the C axis: it would be one with another
+    // machine setting.
+    let mut steps: Vec<&Token> = Vec::new();
     // 5h-20: a written end of block (`G8 P1;`, a comment behind it or not) is no word of the block.
     let written_end = |t: &Token| t.kind == Kind::Comment || t.text == ";";
     let words = block
@@ -4169,6 +4172,12 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
         {
             continue;
         }
+        if t.kind == Kind::Word
+            && !modal::is_assignment(t)
+            && f.axis_words.as_deref() == Some("data")
+        {
+            steps.push(t);
+        }
         others.push(&t.text);
     }
     if !others.is_empty() {
@@ -4182,13 +4191,46 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
             w.line,
             "error",
             format!(
-                "{}: has to stand in a block of its own; the block writes {} {}",
+                "{}: has to stand in a block of its own; the block writes {} {}{}",
                 f.code,
                 shown(&others.join(" ")),
-                place
+                place,
+                step_setting(run, &steps)
             ),
         );
     }
+}
+
+/// The machine setting that would make a word of `words` the step of an axis
+/// (`addresses.incremental`), as the end of a finding, or nothing. The names are the ones the
+/// machine page shows: the label of the setting and of its choice.
+fn step_setting(run: &Run, words: &[&Token]) -> String {
+    let variants = run.profile.get("machineParams").get("variants").items();
+    for word in words {
+        let address = upper(address_of(word));
+        for variant in variants {
+            for choice in variant.get("choices").items() {
+                let steps = choice.get("overlay").get("addresses").get("incremental");
+                let mut steps = steps.as_obj().into_iter().flat_map(|steps| steps.iter());
+                let axis = steps.find(|(step, _)| upper(step) == address);
+                let (Some(axis), Some(setting), Some(choice)) = (
+                    axis.and_then(|(_, axis)| axis.as_str()),
+                    variant.get("label").as_str(),
+                    choice.get("label").as_str(),
+                ) else {
+                    continue;
+                };
+                return format!(
+                    "; {} is a step of the {} axis only with the machine setting \"{}\" on \"{}\"",
+                    shown(&word.text),
+                    axis,
+                    setting,
+                    choice
+                );
+            }
+        }
+    }
+    String::new()
 }
 
 /// `blockWords`, a word the control refuses in the block of the code (`refusedWords`): the alarm
