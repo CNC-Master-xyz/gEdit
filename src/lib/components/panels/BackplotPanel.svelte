@@ -28,12 +28,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { get } from 'svelte/store';
-  import ArrowUpRight from 'lucide-svelte/icons/arrow-up-right';
-  import CircleDot from 'lucide-svelte/icons/circle-dot';
-  import Maximize from 'lucide-svelte/icons/maximize';
-  import MoveUpRight from 'lucide-svelte/icons/move-up-right';
-  import RefreshCw from 'lucide-svelte/icons/refresh-cw';
-  import Ruler from 'lucide-svelte/icons/ruler';
+  import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+  import CircleDot from '@lucide/svelte/icons/circle-dot';
+  import Maximize from '@lucide/svelte/icons/maximize';
+  import MoveUpRight from '@lucide/svelte/icons/move-up-right';
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+  import Ruler from '@lucide/svelte/icons/ruler';
   import { backplot } from '$lib/app/backplot';
   import { compareController } from '$lib/app/compare';
   import { effectiveTheme } from '$lib/app/theme';

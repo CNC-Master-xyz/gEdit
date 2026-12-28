@@ -28,8 +28,7 @@
 // beside the fields and the resulting block under them). Every list reads the document's
 // **effective** view (AD-31).
 
-import PencilRuler from 'lucide-svelte/icons/pencil-ruler';
-import { asIcon } from '$lib/app/icons';
+import PencilRuler from '@lucide/svelte/icons/pencil-ruler';
 import { modal as appModal } from '$lib/app/modalService';
 import { modals as appModals } from '$lib/app/modals';
 import { lockRefusal } from '$lib/app/readOnlyLock';
@@ -300,7 +299,7 @@ export default {
       id: 'nc.editCycle',
       title: 'cycleForm.edit',
       category: 'cycleForm.category',
-      icon: asIcon(PencilRuler),
+      icon: PencilRuler,
       enabled: (c) => c.activeDocId !== null,
       // The form is about the block at the cursor, so that block is on show while it is filled in.
       run: () => {

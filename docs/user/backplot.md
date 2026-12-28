@@ -116,8 +116,10 @@ Apart from **Backplot** and **Update**, they work only while the panel is open a
 plot. **Tool Vectors** is not available for a program without tool vectors (a lathe program), and
 the four standard views only in 3D.
 
-A ribbon button does not show whether a switch is on; the buttons in the panel do, so you can use
-either. All of the commands are in the palette (`F1`) under *Backplot*. None has a key.
+A ribbon button that is a switch shows when it is on, with a frame and a filled background:
+**Backplot**, **Rapid Moves**, **Points**, **Tool Vectors**, **Caliper** and **2D / 3D** (on
+means 3D). The buttons in the panel show the same, so you can use either. All of the commands are
+in the palette (`F1`) under *Backplot*. None has a key.
 
 ---
 

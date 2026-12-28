@@ -7,9 +7,8 @@
 // `core/transforms/blockSkip.ts`. No default key (§7.13). Both commands stay enabled while
 // a document is open; `available()` says why a dialect without a skip mark cannot run them.
 
-import BanIcon from 'lucide-svelte/icons/ban';
-import ListChecks from 'lucide-svelte/icons/list-checks';
-import { asIcon } from '$lib/app/icons';
+import BanIcon from '@lucide/svelte/icons/ban';
+import ListChecks from '@lucide/svelte/icons/list-checks';
 import { transforms } from '$lib/app/transforms';
 import { blockSkipAdd, blockSkipRemove } from '$lib/core/transforms/blockSkip';
 import type { CommandContext, Contribution } from '$lib/app/types';
@@ -25,7 +24,7 @@ export default {
       id: 'nc.blockSkip.add',
       title: 'ncBlockSkip.add',
       category: 'ncBlockSkip.category',
-      icon: asIcon(BanIcon),
+      icon: BanIcon,
       enabled: hasDocument,
       run: () => transforms.run(blockSkipAdd),
     },
@@ -33,7 +32,7 @@ export default {
       id: 'nc.blockSkip.remove',
       title: 'ncBlockSkip.remove',
       category: 'ncBlockSkip.category',
-      icon: asIcon(ListChecks),
+      icon: ListChecks,
       enabled: hasDocument,
       run: () => transforms.run(blockSkipRemove),
     },

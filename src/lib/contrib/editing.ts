@@ -30,29 +30,30 @@
 // settings dialog and `settings.json` agree, and it is why the button persists while the
 // font zoom — a Monaco action with no setting behind it — does not.
 
-import ArrowDown from 'lucide-svelte/icons/arrow-down';
-import ArrowUp from 'lucide-svelte/icons/arrow-up';
-import CaseLower from 'lucide-svelte/icons/case-lower';
-import CaseUpper from 'lucide-svelte/icons/case-upper';
-import CopyPlus from 'lucide-svelte/icons/copy-plus';
-import CornerDownLeft from 'lucide-svelte/icons/corner-down-left';
-import FoldVertical from 'lucide-svelte/icons/fold-vertical';
-import ListTree from 'lucide-svelte/icons/list-tree';
-import MapIcon from 'lucide-svelte/icons/map';
-import MessageSquare from 'lucide-svelte/icons/message-square';
-import Pilcrow from 'lucide-svelte/icons/pilcrow';
-import Pin from 'lucide-svelte/icons/pin';
-import Redo2 from 'lucide-svelte/icons/redo-2';
-import Replace from 'lucide-svelte/icons/replace';
-import RotateCcw from 'lucide-svelte/icons/rotate-ccw';
-import Search from 'lucide-svelte/icons/search';
-import TextSelect from 'lucide-svelte/icons/text-select';
-import Trash2 from 'lucide-svelte/icons/trash-2';
-import Undo2 from 'lucide-svelte/icons/undo-2';
-import UnfoldVertical from 'lucide-svelte/icons/unfold-vertical';
-import ZoomIn from 'lucide-svelte/icons/zoom-in';
-import ZoomOut from 'lucide-svelte/icons/zoom-out';
-import { asIcon } from '$lib/app/icons';
+import ArrowDown from '@lucide/svelte/icons/arrow-down';
+import ArrowUp from '@lucide/svelte/icons/arrow-up';
+import CaseLower from '@lucide/svelte/icons/case-lower';
+import CaseUpper from '@lucide/svelte/icons/case-upper';
+import CopyPlus from '@lucide/svelte/icons/copy-plus';
+import CornerDownLeft from '@lucide/svelte/icons/corner-down-left';
+import FoldVertical from '@lucide/svelte/icons/fold-vertical';
+import ListTree from '@lucide/svelte/icons/list-tree';
+import MapIcon from '@lucide/svelte/icons/map';
+import MessageSquare from '@lucide/svelte/icons/message-square';
+import Pilcrow from '@lucide/svelte/icons/pilcrow';
+import Pin from '@lucide/svelte/icons/pin';
+import Redo2 from '@lucide/svelte/icons/redo-2';
+import Replace from '@lucide/svelte/icons/replace';
+import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+import Search from '@lucide/svelte/icons/search';
+import TextSelect from '@lucide/svelte/icons/text-select';
+import Trash2 from '@lucide/svelte/icons/trash-2';
+import Undo2 from '@lucide/svelte/icons/undo-2';
+import UnfoldVertical from '@lucide/svelte/icons/unfold-vertical';
+import ZoomIn from '@lucide/svelte/icons/zoom-in';
+import ZoomOut from '@lucide/svelte/icons/zoom-out';
+import { derived } from 'svelte/store';
+import { notifyContextChanged } from '$lib/app/registry/commands';
 import { status } from '$lib/app/status';
 import { editor } from '$lib/monaco/editorService';
 import { settings } from '$lib/stores/settings';
@@ -94,9 +95,9 @@ interface ActionSpec {
  * actions, which is why they carry `palette` and the rest do not.
  */
 const EDIT: ActionSpec[] = [
-  { id: 'edit.undo', title: 'editing.undo', icon: asIcon(Undo2), action: 'undo', palette: true },
-  { id: 'edit.redo', title: 'editing.redo', icon: asIcon(Redo2), action: 'redo', palette: true },
-  { id: 'edit.find', title: 'editing.find', icon: asIcon(Search), action: 'actions.find' },
+  { id: 'edit.undo', title: 'editing.undo', icon: Undo2, action: 'undo', palette: true },
+  { id: 'edit.redo', title: 'editing.redo', icon: Redo2, action: 'redo', palette: true },
+  { id: 'edit.find', title: 'editing.find', icon: Search, action: 'actions.find' },
   {
     // Monaco's own widget. It does **not** report how many blocks a replace-all changed:
     // the replace-all is not a standalone editor action and there is no public event for
@@ -106,85 +107,85 @@ const EDIT: ActionSpec[] = [
     // from ordinary typing.
     id: 'edit.replace',
     title: 'editing.replace',
-    icon: asIcon(Replace),
+    icon: Replace,
     action: 'editor.action.startFindReplaceAction',
   },
   {
     id: 'edit.toggleComment',
     title: 'editing.toggleComment',
-    icon: asIcon(MessageSquare),
+    icon: MessageSquare,
     action: 'editor.action.commentLine',
   },
   {
     id: 'edit.duplicateLine',
     title: 'editing.duplicateLine',
-    icon: asIcon(CopyPlus),
+    icon: CopyPlus,
     action: 'editor.action.copyLinesDownAction',
   },
   {
     id: 'edit.moveLineUp',
     title: 'editing.moveLineUp',
-    icon: asIcon(ArrowUp),
+    icon: ArrowUp,
     action: 'editor.action.moveLinesUpAction',
   },
   {
     id: 'edit.moveLineDown',
     title: 'editing.moveLineDown',
-    icon: asIcon(ArrowDown),
+    icon: ArrowDown,
     action: 'editor.action.moveLinesDownAction',
   },
   {
     id: 'edit.deleteLine',
     title: 'editing.deleteLine',
-    icon: asIcon(Trash2),
+    icon: Trash2,
     action: 'editor.action.deleteLines',
   },
   {
     id: 'edit.selectAll',
     title: 'editing.selectAll',
-    icon: asIcon(TextSelect),
+    icon: TextSelect,
     action: 'editor.action.selectAll',
     palette: true,
   },
   {
     id: 'edit.upperCase',
     title: 'editing.upperCase',
-    icon: asIcon(CaseUpper),
+    icon: CaseUpper,
     action: 'editor.action.transformToUppercase',
   },
   {
     id: 'edit.lowerCase',
     title: 'editing.lowerCase',
-    icon: asIcon(CaseLower),
+    icon: CaseLower,
     action: 'editor.action.transformToLowercase',
   },
 ];
 
 /** View → Code: folding and the symbol list M3's provider feeds. */
 const CODE: ActionSpec[] = [
-  { id: 'view.foldAll', title: 'editing.foldAll', icon: asIcon(FoldVertical), action: 'editor.foldAll' },
+  { id: 'view.foldAll', title: 'editing.foldAll', icon: FoldVertical, action: 'editor.foldAll' },
   {
     id: 'view.unfoldAll',
     title: 'editing.unfoldAll',
-    icon: asIcon(UnfoldVertical),
+    icon: UnfoldVertical,
     action: 'editor.unfoldAll',
   },
   {
     id: 'view.quickOutline',
     title: 'editing.quickOutline',
-    icon: asIcon(ListTree),
+    icon: ListTree,
     action: 'editor.action.quickOutline',
   },
 ];
 
 /** View → Zoom. Monaco's font zoom is session-only; it writes no setting. */
 const ZOOM: ActionSpec[] = [
-  { id: 'view.zoomIn', title: 'editing.zoomIn', icon: asIcon(ZoomIn), action: 'editor.action.fontZoomIn' },
-  { id: 'view.zoomOut', title: 'editing.zoomOut', icon: asIcon(ZoomOut), action: 'editor.action.fontZoomOut' },
+  { id: 'view.zoomIn', title: 'editing.zoomIn', icon: ZoomIn, action: 'editor.action.fontZoomIn' },
+  { id: 'view.zoomOut', title: 'editing.zoomOut', icon: ZoomOut, action: 'editor.action.fontZoomOut' },
   {
     id: 'view.zoomReset',
     title: 'editing.zoomReset',
-    icon: asIcon(RotateCcw),
+    icon: RotateCcw,
     action: 'editor.action.fontZoomReset',
   },
 ];
@@ -217,8 +218,9 @@ const TOGGLES: CommandDef[] = [
     id: 'view.toggleWhitespace',
     title: 'editing.toggleWhitespace',
     category: 'editing.categoryView',
-    icon: asIcon(Pilcrow),
+    icon: Pilcrow,
     // Three values, one button: anything but 'none' counts as on, and on means 'all'.
+    pressed: () => settings.get('editor.renderWhitespace') !== 'none',
     run: () => {
       const on = settings.get('editor.renderWhitespace') === 'none';
       return toggleSetting({ 'editor.renderWhitespace': on ? 'all' : 'none' }, t('editing.whitespace'), on);
@@ -228,7 +230,8 @@ const TOGGLES: CommandDef[] = [
     id: 'view.toggleWordWrap',
     title: 'editing.toggleWordWrap',
     category: 'editing.categoryView',
-    icon: asIcon(CornerDownLeft),
+    icon: CornerDownLeft,
+    pressed: () => settings.get('editor.wordWrap'),
     run: () => {
       const on = !settings.get('editor.wordWrap');
       return toggleSetting({ 'editor.wordWrap': on }, t('editing.wordWrap'), on);
@@ -238,7 +241,8 @@ const TOGGLES: CommandDef[] = [
     id: 'view.toggleMinimap',
     title: 'editing.toggleMinimap',
     category: 'editing.categoryView',
-    icon: asIcon(MapIcon),
+    icon: MapIcon,
+    pressed: () => settings.get('editor.minimap'),
     run: () => {
       const on = !settings.get('editor.minimap');
       return toggleSetting({ 'editor.minimap': on }, t('editing.minimap'), on);
@@ -248,7 +252,8 @@ const TOGGLES: CommandDef[] = [
     id: 'view.toggleStickyScroll',
     title: 'editing.toggleStickyScroll',
     category: 'editing.categoryView',
-    icon: asIcon(Pin),
+    icon: Pin,
+    pressed: () => settings.get('editor.stickyScroll'),
     run: () => {
       const on = !settings.get('editor.stickyScroll');
       return toggleSetting({ 'editor.stickyScroll': on }, t('editing.stickyScroll'), on);
@@ -282,4 +287,9 @@ export default {
     ...ribbonItems(TOGGLES, 'view', 'editing.groupDisplay', 50),
     ...ribbonItems(ZOOM, 'view', 'editing.groupZoom', 60),
   ],
+  // Also when the settings dialog changes one of the four: their ribbon buttons show them.
+  activate: () =>
+    derived(settings.values, (v) =>
+      [v['editor.renderWhitespace'], v['editor.wordWrap'], v['editor.minimap'], v['editor.stickyScroll']].join('|'),
+    ).subscribe(() => notifyContextChanged()),
 } satisfies Contribution;

@@ -4,10 +4,9 @@
 // No shortcuts: §7.11 lists every default binding in M1, and anything else would log a
 // key conflict that fails the runtime harness.
 
-import LayoutList from 'lucide-svelte/icons/layout-list';
-import PanelBottom from 'lucide-svelte/icons/panel-bottom';
-import Terminal from 'lucide-svelte/icons/terminal';
-import { asIcon } from '$lib/app/icons';
+import LayoutList from '@lucide/svelte/icons/layout-list';
+import PanelBottom from '@lucide/svelte/icons/panel-bottom';
+import Terminal from '@lucide/svelte/icons/terminal';
 import { panels } from '$lib/app/registry/panels';
 import { status } from '$lib/app/status';
 import { layout } from '$lib/stores/layout';
@@ -29,25 +28,27 @@ export default {
       id: 'view.toggleSidePanel',
       title: 'view.toggleSidePanel',
       category: 'view.category',
-      icon: asIcon(LayoutList),
+      icon: LayoutList,
       global: true,
       enabled: () => hasPanels('left'),
+      pressed: () => hasPanels('left') && get(layout.state).left.visible,
       run: () => layout.toggle('left'),
     },
     {
       id: 'view.toggleBottomPanel',
       title: 'view.toggleBottomPanel',
       category: 'view.category',
-      icon: asIcon(PanelBottom),
+      icon: PanelBottom,
       global: true,
       enabled: () => hasPanels('bottom'),
+      pressed: () => hasPanels('bottom') && get(layout.state).bottom.visible,
       run: () => layout.toggle('bottom'),
     },
     {
       id: 'view.showOutput',
       title: 'view.showOutput',
       category: 'view.category',
-      icon: asIcon(Terminal),
+      icon: Terminal,
       global: true,
       enabled: () => get(panels.panels).some((panel) => panel.id === OUTPUT_PANEL),
       run: () => {

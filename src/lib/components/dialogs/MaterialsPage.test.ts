@@ -168,7 +168,7 @@ describe('the markup', () => {
     expect(html.match(/data-testid="material-row"/g)).toHaveLength(10);
     expect(html).toContain('data-material="nickel-alloy"');
     expect(html.match(/data-verify="true"/g)).toHaveLength(10);
-    expect(html).toContain('Tabellenbuch Zerspantechnik');
+    expect(html).toContain('Typical values for a chip thickness of 0.2 mm');
     expect(html).toContain('data-action="confirm"');
     expect(html).toContain('data-action="add"');
   });
