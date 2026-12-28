@@ -345,7 +345,7 @@ Dialect `heidenhain-iso` ([D7.4](more-dialects.md#d74-heidenhain-diniso)), a fir
 - [x] 5d-40 **Detection:** a line `%MPF100 G71` in a Sinumerik piece opens it as DIN/ISO; a short Fanuc piece without `O…` gets no warning under this dialect. *Done 2026-12-28:* `%MPF100 G71` opens as Sinumerik unless the line ends in `*`, and a short Fanuc piece with a block no TNC writes is refused under DIN/ISO by the cleanups and the replacing scripts.
 - [ ] 5d-41 **Decimals:** half of `S3000,5` is written `S1500,` (Klartext too).
 - [x] 5d-42 **Polar moves** (`G10` to `G16`) get no motion colour. *Done 2026-12-28:* a block that writes the angle or the radius of a polar move has the colour of that move, also without the `G` code in front.
-- [ ] 5d-43 **File associations:** `.i` (and `.h`) are not among the installer's file types.
+- [x] 5d-43 **File associations:** `.i` (and `.h`) are not among the installer's file types. *Done 2026-12-28:* the installer registers `.i`, as a second choice on macOS; `.h` stays out, as the owner decided in Q4-21 (it is also a C header).
 - [ ] 5d-44 **`M` codes on an older control:** four are allowed; an iTNC 530 (and probably a TNC 426/430) takes two: `N10 M3 M8 M91 *` is not reported.
 - [ ] 5d-45 **A cycle call after only probing or contour data** is not reported by Check Program.
 - [ ] 5d-46 **Colouring** cannot tell `D10` of a free contour from the function, `*` as block end from multiplication; a long address in the middle of a letter run and the `#` in `G53 #5` are not coloured.
