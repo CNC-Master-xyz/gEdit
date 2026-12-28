@@ -326,3 +326,233 @@ fn a_parameter_number_is_no_target() {
         }
     }
 }
+
+/// The lines `from` to `to` of `program`, run by `command`: the text it answers and its findings.
+fn on_lines(
+    command: &str,
+    params: &[(&str, Json)],
+    program: &[&str],
+    (from, to): (usize, usize),
+) -> (Vec<String>, Json) {
+    let context = context(MILL, params, program, from);
+    let mut input = context.get("input").as_obj().expect("an input").clone();
+    input.insert("endLine", Json::Int(to as i64));
+    if (from, to) != (1, program.len()) {
+        let texts =
+            |lines: &[&str]| Json::Arr(lines.iter().map(|line| Json::from(*line)).collect());
+        input.insert("scope", Json::from("selection"));
+        input.insert("precedingLines", texts(&program[..from - 1]));
+        input.insert("followingLines", texts(&program[to..]));
+    }
+    let mut whole = context.as_obj().expect("a context").clone();
+    whole.insert("input", Json::Obj(input));
+    let lines: Vec<String> = program[from - 1..to]
+        .iter()
+        .map(|l| l.to_string())
+        .collect();
+    let outcome = commands::run(command, &Json::Obj(whole), &lines).expect("a command");
+    assert_eq!(outcome.code, 0, "{command}: {}", outcome.stderr);
+    let answer = Json::parse(&outcome.stdout).expect("a JSON answer");
+    let text = answer.get("text").as_str().unwrap_or("").to_string();
+    (text.split('\n').map(str::to_string).collect(), answer)
+}
+
+/// The rows of an answer about a data entry without its end code: (line, severity, message).
+fn open_rows(answer: &Json) -> Vec<(i64, String, String)> {
+    let text = |row: &Json, key: &str| row.get(key).as_str().unwrap_or("").to_string();
+    let rows = answer.get("findings").items().iter();
+    rows.filter(|row| text(row, "message").contains("has no G11"))
+        .map(|row| {
+            let line = row.get("line").as_int().expect("a line");
+            (line, text(row, "severity"), text(row, "message"))
+        })
+        .collect()
+}
+
+/// Two programs in one file, the first with a tool life group whose `G11` is missing.
+const OPEN: [&str; 17] = [
+    "%",
+    "O1",
+    "G10 L3 P1",
+    "T1 L50",
+    "G90 G54 G21 G94 G17",
+    "G0 X10. Y10. Z5.",
+    "G98 G81 X20. Z-5. R2. F100.",
+    "G80",
+    "M30",
+    "",
+    "O2",
+    "G90 G54 G21 G94 G17",
+    "G0 X10. Y10. Z5.",
+    "G98 G81 X20. Z-5. R2. F200.",
+    "G80",
+    "M30",
+    "%",
+];
+
+/// Without its `G11` nobody knows where the data ends: a command that would leave the lines
+/// below as they are, or change them, does neither and says why, at the `G10`.
+#[test]
+fn a_data_entry_without_its_end_code_refuses_the_change() {
+    let zero = |keys: &[&'static str]| -> Vec<(&'static str, Json)> {
+        keys.iter().map(|key| (*key, Json::from("0"))).collect()
+    };
+    let mut shift = zero(&["dy", "dz"]);
+    shift.push(("dx", Json::from("5")));
+    let mut turn = zero(&["cx", "cy"]);
+    turn.push(("angle", Json::from("90")));
+    let mut flip = zero(&["px", "py", "z0", "angle"]);
+    flip.push(("about", Json::from("auto")));
+    let drill = vec![
+        ("peckRetract", Json::from("0.25")),
+        ("peckClearance", Json::from("0.25")),
+        ("motionUnits", Json::from("mm")),
+    ];
+    let closed: Vec<&str> = OPEN
+        .iter()
+        .map(|line| if *line == "T1 L50" { "G11" } else { *line })
+        .collect();
+    for (command, params) in [
+        ("translate", shift),
+        ("rotate", turn),
+        ("mirror", flip),
+        ("expand_cycles", drill),
+    ] {
+        // The whole file, a part of the data and a scope that runs on into the next program.
+        for (from, to) in [(1, 17), (3, 3), (5, 9), (5, 17), (7, 7)] {
+            let (text, answer) = on_lines(command, &params, &OPEN, (from, to));
+            let what = format!("{command}, lines {from} to {to}: {}", answer.dump());
+            assert_eq!(text, OPEN[from - 1..to], "{what}");
+            let rows = answer.get("findings").items();
+            assert_eq!(rows.len(), 1, "{what}");
+            assert_eq!(
+                rows[0].get("reason").as_str(),
+                Some("data-entry-open"),
+                "{what}"
+            );
+            let open = "that starts with G10 L3 on line 3 has no G11, so gEdit cannot tell where the program goes on.";
+            assert_eq!(
+                open_rows(&answer),
+                [(
+                    3,
+                    "error".to_string(),
+                    format!("The data {open} Add the G11, or select only lines above line 3 or in the next program.")
+                )],
+                "{what}"
+            );
+            let message = answer.get("message").as_str().expect("a message");
+            assert!(
+                message.starts_with(&format!("Nothing was changed: the data {open}")),
+                "{what}"
+            );
+        }
+        // The program below is changed as ever, and so is one whose `G11` stands below the scope.
+        let (text, answer) = on_lines(command, &params, &OPEN, (11, 17));
+        assert_ne!(text, OPEN[10..], "{command}: {}", answer.dump());
+        assert_eq!(open_rows(&answer), []);
+        let (text, answer) = on_lines(command, &params, &closed, (5, 17));
+        assert_ne!(text, OPEN[4..], "{command}: {}", answer.dump());
+        assert_eq!(open_rows(&answer), []);
+        let mut late = OPEN;
+        late[8] = "G11";
+        let (text, answer) = on_lines(command, &params, &late, (5, 8));
+        assert_eq!(text, OPEN[4..8], "{command}: {}", answer.dump());
+        assert_eq!(open_rows(&answer), []);
+    }
+}
+
+/// The reports read on, without the lines that count as data, and say so at the `G10`.
+#[test]
+fn a_report_names_a_data_entry_without_its_end_code() {
+    let time = [
+        ("motionUnits", Json::from("mm")),
+        ("rapidX", Json::Int(30000)),
+        ("rapidY", Json::Int(30000)),
+        ("rapidZ", Json::Int(20000)),
+        ("rapidKind", Json::from("straight")),
+        ("toolChange", Json::Int(4)),
+    ];
+    let said = |left: &str| {
+        format!("The data that starts with G10 L3 on line 3 has no G11, so gEdit reads every line below it, up to the next program or the end of the file, as data: nothing there is {left}. Check whether the G11 is missing.")
+    };
+    for (command, params) in [("extents", &[][..]), ("time_estimate", &time[..])] {
+        for scope in [(1, 17), (5, 9)] {
+            let (_, answer) = on_lines(command, params, &OPEN, scope);
+            let want = [(3, "warning".to_string(), said("counted"))];
+            assert_eq!(open_rows(&answer), want, "{command} {scope:?}");
+            assert!(answer.dump().contains("\"data-entry-open\""), "{command}");
+        }
+        let (_, answer) = on_lines(command, params, &OPEN, (11, 17));
+        assert_eq!(open_rows(&answer), [], "{command}");
+    }
+    let lines: Vec<String> = OPEN.iter().map(|line| line.to_string()).collect();
+    let plot = backplot::compute(&context(MILL, &[], &OPEN, 1), &lines).expect("a backplot");
+    let plot = Json::parse(&plot).expect("a JSON answer");
+    let open: Vec<&Json> = plot
+        .get("notDrawn")
+        .items()
+        .iter()
+        .filter(|row| row.get("reason").as_str() == Some("data-entry-open"))
+        .collect();
+    assert_eq!(open.len(), 1, "{}", plot.dump());
+    assert_eq!(open[0].get("line").as_int(), Some(3));
+    assert_eq!(open[0].get("detail").as_str(), Some(said("drawn").as_str()));
+}
+
+/// Scale Feed, Scale Speed and Address Arithmetic look for the taps of the whole program. Behind a
+/// `G10` without its `G11` they see none, and a changed speed or feed would spoil the thread there.
+#[test]
+fn no_speed_and_no_feed_is_scaled_in_front_of_an_unread_tap() {
+    let program = [
+        "O1",
+        "G21 G90 G17 G54 G94",
+        "S500 M3 F500.",
+        "G0 X10. Y10. Z5.",
+        "G10 L50",
+        "N1 R1",
+        "G98 G84 X20. Z-5. R2.",
+        "G80",
+        "M30",
+        "O2",
+        "S500 M3 F500.",
+        "M30",
+    ];
+    let percent = [("percent", Json::from("200"))];
+    let twice = [
+        ("addresses", Json::Arr(vec![Json::from("F")])),
+        ("operation", Json::from("multiply")),
+        ("operand", Json::from("2")),
+    ];
+    for (command, params, value) in [
+        ("scale_speed", &percent[..], "speed"),
+        ("scale_feed", &percent[..], "feed"),
+        ("address_arithmetic", &twice[..], "feed"),
+    ] {
+        for (from, to) in [(1, 12), (1, 9), (3, 6), (7, 9)] {
+            let (text, answer) = on_lines(command, params, &program, (from, to));
+            let what = format!("{command}, lines {from} to {to}: {}", answer.dump());
+            assert_eq!(text, program[from - 1..to], "{what}");
+            let rows = open_rows(&answer);
+            assert_eq!(rows.len(), 1, "{what}");
+            assert_eq!((rows[0].0, rows[0].1.as_str()), (5, "error"), "{what}");
+            let message = answer.get("message").as_str().expect("a message");
+            assert!(
+                message.starts_with(
+                    "Nothing was changed: the data that starts with G10 L50 on line 5 has no G11"
+                ),
+                "{what}"
+            );
+        }
+        // Above the data in the same program: changed, with a warning.
+        let (text, answer) = on_lines(command, params, &program, (1, 4));
+        assert_ne!(text, program[..4], "{command}: {}", answer.dump());
+        let rows = open_rows(&answer);
+        assert_eq!(rows.len(), 1, "{command}: {}", answer.dump());
+        assert_eq!((rows[0].0, rows[0].1.as_str()), (5, "warning"));
+        assert!(rows[0].2.contains(&format!("a {value} changed here")));
+        // The program below is no concern of that data.
+        let (text, answer) = on_lines(command, params, &program, (10, 12));
+        assert_ne!(text, program[9..], "{command}: {}", answer.dump());
+        assert_eq!(open_rows(&answer), [], "{command}");
+    }
+}

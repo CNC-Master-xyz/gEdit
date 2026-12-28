@@ -2023,6 +2023,10 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Ok(setup) => setup,
         Err(outcome) => return outcome,
     };
+    if let Some(refused) = setup.unclosed_refusal("") {
+        return Outcome::ok(&refused);
+    }
+    let ahead = setup.unclosed_ahead("speed");
     let scope = &setup.scope;
     let below = run::following_lines(context);
     let program = run::whole_program(context, scope, lines, below.as_deref());
@@ -2033,7 +2037,10 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         &mut setup.params,
         scope.fragment,
     ) {
-        Ok((text, counts, findings)) => {
+        Ok((text, counts, mut findings)) => {
+            if let Some((line, text)) = ahead.filter(|_| counts.changed > 0) {
+                findings.add(line, "warning", text);
+            }
             let listed: Vec<Json> = findings
                 .in_line_order()
                 .iter()

@@ -2436,12 +2436,15 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Ok(setup) => setup,
         Err(outcome) => return outcome,
     };
+    if let Some(refused) = setup.unclosed_refusal("") {
+        return Outcome::ok(&refused);
+    }
     let (profile, codes, params, scope) =
         (setup.profile, &setup.codes, &setup.params, &setup.scope);
     let mut reading = Reading::new(context, profile, codes);
     let below = run::following_lines(context);
     let program = run::whole_program(context, scope, lines, below.as_deref());
-    let (text, counts, findings) = match walk(
+    let (text, counts, mut findings) = match walk(
         &program,
         &setup.cp,
         codes,
@@ -2453,6 +2456,9 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         // Where Python raises (a number format the profile got wrong), this run refuses.
         Err(error) => return Outcome::refused(&format!("{}: {}", SCRIPT, error)),
     };
+    if let Some((line, text)) = setup.unclosed_ahead("feed").filter(|_| counts.changed > 0) {
+        findings.add(line, "warning", text);
+    }
     let message = summary(&counts, &findings, params, &reading);
     let listed: Vec<Json> = findings
         .in_line_order()

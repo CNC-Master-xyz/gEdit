@@ -26,6 +26,7 @@ use std::rc::Rc;
 
 use crate::channels;
 use crate::code_entry::{self, CodeEntries};
+use crate::data_entry::{self, Unclosed};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom::{self, Op, Refusal, WordRole, Wrote};
 use crate::in_force::{self, InForce};
@@ -600,6 +601,32 @@ impl<P> Setup<'_, P> {
     /// lines the command walks (without a trailing empty one, where it drops that).
     pub fn channel_groups<'l>(&'l self, lines: &'l [String]) -> Option<Vec<Group<'l>>> {
         channel_groups(self.context, lines, self.scope.first, &self.scope.preceding)
+    }
+
+    /// The data entries without their end code in the input and right below it
+    /// ([`data_entry::unclosed`]).
+    pub fn unclosed_data(&self) -> data_entry::Open {
+        let scope = &self.scope;
+        let below = match scope.selection {
+            true => following_lines(self.context),
+            false => Some(Vec::new()),
+        };
+        let below = below.as_deref();
+        data_entry::unclosed(&self.cp, &scope.preceding, self.lines, below, scope.first)
+    }
+
+    /// The answer of a command that changes a program, where a line of a data entry without its
+    /// end code stands in the scope: nothing is changed ([`unclosed_envelope`]).
+    pub fn unclosed_refusal(&self, note: &str) -> Option<Json> {
+        let open = self.unclosed_data().inside;
+        (!open.is_empty()).then(|| unclosed_envelope(&self.text(), &open, note))
+    }
+
+    /// The warning of a command that changed a `value` (`speed`, `feed`) in front of a data entry
+    /// without its end code ([`data_entry::Open::ahead`]): its line and its text.
+    pub fn unclosed_ahead(&self, value: &str) -> Option<(i64, String)> {
+        let open = self.unclosed_data().ahead?;
+        Some((open.line, open.ahead(value)))
     }
 }
 
@@ -1320,6 +1347,29 @@ pub fn unprimed_envelope(
     );
     finding.insert("reason", Json::from("selection-unprimed"));
     script::envelope(text, Some(&message), Some(&[Json::Obj(finding)]))
+}
+
+/// The run on lines of a data entry without its end code (Fanuc `G10 L52`, no `G11`): nothing
+/// is changed, one row at each opening block (`data-entry-open`).
+fn unclosed_envelope(text: &str, open: &[Unclosed], note: &str) -> Json {
+    let clauses: Vec<String> = open.iter().map(Unclosed::clause).collect();
+    let message = format!(
+        "Nothing was changed: {}, so gEdit cannot tell where the program goes on. {}",
+        clauses.join(", and "),
+        note
+    );
+    let rows: Vec<Json> = open
+        .iter()
+        .map(|open| {
+            let mut finding = Obj::new();
+            finding.insert("line", Json::Int(open.line));
+            finding.insert("severity", Json::from("error"));
+            finding.insert("message", Json::Str(open.refusal()));
+            finding.insert("reason", Json::from(data_entry::UNCLOSED));
+            Json::Obj(finding)
+        })
+        .collect();
+    script::envelope(text, Some(message.trim_end()), Some(&rows))
 }
 
 // ===========================================================================
@@ -4759,6 +4809,9 @@ fn plane_run<P: PlaneParams>(
             PLANE_IN_FORCE,
             "changed",
         ));
+    }
+    if let Some(refused) = setup.unclosed_refusal(&plane_machine_note(context)) {
+        return Ok(refused);
     }
     let following = following_lines(context).filter(|_| scope.selection);
     let mut run = walked(setup, run_reasons, following.as_deref(), false)?;
