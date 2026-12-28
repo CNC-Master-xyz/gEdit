@@ -43,8 +43,9 @@ export function channelStatusView(o: {
     if (set.problems.some((p) => p.message.key === 'channels.problems.tooSlow')) {
       return { ...base, id: '', layout: '', open: '', label: t('channels.status.tooSlow'), tooltip: t('channels.problems.tooSlow'), broken: false, slow: true };
     }
-    // T171: a pattern of the machine's channel rules was stopped; the item names it instead of hiding.
-    const stopped = set.problems.find((p) => p.message.key === 'channels.problems.patternStopped');
+    // T171: a pattern of the machine's channel rules was stopped (or the engine gave up on it,
+    // 5f-09); the item names it instead of hiding.
+    const stopped = set.problems.find((p) => p.message.key === 'channels.problems.patternStopped' || p.message.key === 'channels.problems.patternGaveUp');
     if (stopped !== undefined) {
       return { ...base, id: '', layout: '', open: '', label: t('channels.status.patternStopped'), tooltip: t(stopped.message.key, stopped.message.params), broken: false, slow: true };
     }
