@@ -47,6 +47,44 @@ describe('the state at the cursor', () => {
     expect(reasons(c)).toEqual(['wrongMode']);
   });
 
+  it('does not take the pitch at a hole of a Fagor G84, nor the feed of a hole pattern (5b-17)', () => {
+    const fagor = (line: number, text: string) => at(line, { profile: 'fagor-8065', text });
+    const tap = 'G95 S500 M3 F0.2\nG84 Z2 I-12\nX10 F1.5\nG80';
+    expect(read(fagor(1, tap))).toMatchObject({ 'feed-per-rev': '0.2' });
+    expect(read(fagor(3, tap))['feed-per-rev']).toBeUndefined();
+    expect(reasons(fagor(3, tap))).toContain('wrongMode');
+    // Behind a drill the same word is its feed.
+    expect(read(fagor(3, tap.replace('G84', 'G81')))['feed-per-rev']).toBe('1.5');
+    const pattern = 'G95 S500 M3 F0.2\nG81 Z2 I-12\nG160 X50 I10 F2\nX80';
+    expect(read(fagor(4, pattern))['feed-per-rev']).toBe('0.2');
+  });
+
+  it('has no speed after a Klartext cutting speed, and the old feed after M103 (5b-22, 5b-41)', () => {
+    const klartext = (line: string) => at(2, { profile: 'heidenhain-klartext', text: `TOOL CALL 1 Z S3000 F400\n${line}` });
+    expect(read(klartext('FUNCTION TURNDATA SPIN VCONST:ON VC:120'))).toEqual({ 'feed-per-min': '400' });
+    expect(read(klartext('L X+5 M103 F20'))).toEqual({ speed: '3000', 'feed-per-min': '400' });
+  });
+
+  it('does not take the angle beside M19 for a speed (5b-16)', () => {
+    expect(read(at(2, { text: 'G21 G90 G94 G97 S800 M3\nM19 S90' }))).toEqual({ speed: '800' });
+  });
+
+  it('goes on refusing a feed where a Sinumerik G70 leaves F and the positions in different units', () => {
+    // As before 5b-15; the units the feed is read in are proven in `feedInch.test.ts`.
+    const sinumerik = (text: string) => at(2, { profile: 'sinumerik-mill', text });
+    expect(read(sinumerik('G90 G94 F500\nG71 X1'))).toEqual({ 'feed-per-min': '500' });
+    expect(read(sinumerik('G90 G94 F500\nG70 X1'))).toEqual({});
+    expect(read(sinumerik('G90 G94\nG70 X1 F500'))).toEqual({});
+    expect(read(sinumerik('G90 G94\nG700 X1 F20'))).toEqual({ 'feed-per-min': '20' });
+  });
+
+  it('has the feed of a Heidenhain inch program in inch per minute, not in tenths', () => {
+    const klartext = (line: string) => at(3, { profile: 'heidenhain-klartext', text: `BEGIN PGM A INCH\nTOOL CALL 1 Z S3000 F400\n${line}` });
+    expect(read(klartext('L X+1'))).toMatchObject({ speed: '3000', 'feed-per-min': '40' });
+    expect(read(klartext('L X+1 F100'))['feed-per-min']).toBe('10');
+    expect(reasons(klartext('L A+90 F100'))).toEqual(['inchFeed']);
+  });
+
   it('says a variable, and a feed that is stored on the machine', () => {
     expect(reasons(at(2, { text: 'G94 G97 S#101 M3\nG1 X1. F#102' }))).toEqual(['variable', 'variable']);
     const okuma = { profile: 'okuma-osp-mill', params: { numberInput: preset('okuma-osp-mill', 'okuma-1mm') } };

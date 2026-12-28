@@ -1,0 +1,26 @@
+{
+  "about": "5b-06, blocks between G66.1 and G67: their words are arguments, but a G code that is not of one block takes effect for the blocks behind it (B-64694EN, p. 487; groups p. 63-65). What cannot be told without the words counts as in force.",
+  "input": "g66-1-frames.nc",
+  "states": [
+    {"line": 2, "after": {"frame": null}},
+    {"line": 3, "after": {"frame": null}},
+    {"line": 4, "about": "The words are arguments, the G code is passed on: a rotation is on, and nobody knows which.", "after": {"frame": "G68"}},
+    {"line": 5, "after": {"frame": "G68"}},
+    {"line": 6, "after": {"frame": "G68"}},
+    {"line": 8, "about": "An end that needs no word ends it.", "after": {"frame": null}},
+    {"line": 9, "after": {"frame": null}},
+    {"line": 11, "after": {"frame": "G51"}},
+    {"line": 13, "after": {"frame": null}},
+    {"line": 14, "after": {"frame": "G51.1"}},
+    {"line": 16, "about": "Which axes it ends, the macro alone knows: the mirror image stays on.", "after": {"frame": "G51.1"}},
+    {"line": 18, "after": {"frame": null}},
+    {"line": 20, "after": {"frame": "G51.1"}},
+    {"line": 22, "about": "Which axes are mirrored is not known, so an end for one of them does not end it.", "after": {"frame": "G51.1"}},
+    {"line": 23, "after": {"frame": null}},
+    {"line": 25, "after": {"frame": "G68.2"}},
+    {"line": 26, "after": {"frame": "G68.2"}},
+    {"line": 27, "after": {"frame": null}},
+    {"line": 29, "about": "One of these codes with a zero may begin or end the mode: it counts as on.", "after": {"frame": "G107"}},
+    {"line": 30, "after": {"frame": "G107"}}
+  ]
+}

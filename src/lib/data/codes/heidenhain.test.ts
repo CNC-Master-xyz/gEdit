@@ -42,6 +42,19 @@ describe('B1 (a7s): the Klartext entries from the TNC 640 manuals', () => {
     }
   });
 
+  it('ends the radius compensation with DEP and with the definition of a rotation (5b-24)', () => {
+    // TNC 640 Klartext 892903-18 (2019), p. 148; cycle 10: TNC 640 cycles 892905-18 (2019), p. 235-236.
+    for (const code of ['DEP LT', 'DEP LN', 'DEP CT', 'DEP LCT', 'DEP PLCT', 'CYCL DEF 10']) expect(entry(code)?.sets?.radiusComp, code).toBe('off');
+    for (const code of ['APPR LT', 'APPR LN', 'APPR CT', 'APPR LCT']) expect(entry(code)?.sets?.radiusComp, code).toBeUndefined();
+  });
+
+  it('knows the F behind M103 as a percentage (5b-41; TNC 128 Klartext 819494-15, p. 158-159)', () => {
+    expect(entry('M103')?.ownWords).toEqual(['F']);
+    expect(entry('M103')?.params).toEqual([{ address: 'F', label: 'Percentage of the feed for downward moves', min: 0, max: 100, unit: 'count' }]);
+    // M136 and M137 go on beside it.
+    expect(entry('M103')?.group).toBeUndefined();
+  });
+
   it('defines the call-active cycles and leaves cycle 14 acting where it stands', () => {
     // §7.2: cycle 14 CONTOUR is DEF-active; 21–25 and 251–257 run when they are called.
     for (const code of CYCLES.filter((c) => c !== 'CYCL DEF 14')) expect(entry(code)?.sets?.cycle, code).toBe('define');

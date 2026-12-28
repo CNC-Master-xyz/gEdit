@@ -74,9 +74,14 @@ function text(value: unknown): string {
   return `${JSON.stringify(canonical(value), null, 2)}\n`;
 }
 
-/** A short, stable name for one machine block; the same string always gives the same file. */
+/**
+ * A short, stable name for one machine block; the same string always gives the same file. `feedInchStep`
+ * is a constant of the profile, whose folder the file is in, so it stays out of the name as it stays out
+ * of `effectiveKey`: the goldens of the crate hold these names.
+ */
 function keyOf(machine: unknown): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(canonical(machine)));
+  const named = JSON.stringify(canonical(machine), (key, value) => (key === 'feedInchStep' ? undefined : value));
+  const bytes = new TextEncoder().encode(named);
   return `k-${fnv1a32(bytes).toString(16).padStart(8, '0')}`;
 }
 

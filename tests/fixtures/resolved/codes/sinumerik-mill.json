@@ -1321,22 +1321,24 @@
     },
     {
       "code": "G70",
-      "description": "Reads the positions as inches. It is a unit switch on this control and not a finishing cycle.",
+      "description": "Reads the positions as inches; F stays in the units the machine is set up for. It is a unit switch on this control and not a finishing cycle.",
       "group": "units",
       "label": "Inch for the geometry",
       "modal": true,
       "sets": {
-        "units": "inch"
+        "units": "inch",
+        "unitsFor": "positions"
       }
     },
     {
       "code": "G71",
-      "description": "Reads the positions as millimetres. It is a unit switch on this control and not a roughing cycle.",
+      "description": "Reads the positions as millimetres; F stays in the units the machine is set up for. It is a unit switch on this control and not a roughing cycle.",
       "group": "units",
       "label": "Millimetres for the geometry",
       "modal": true,
       "sets": {
-        "units": "mm"
+        "units": "mm",
+        "unitsFor": "positions"
       }
     },
     {

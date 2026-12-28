@@ -1370,6 +1370,9 @@ pub struct Findings<T = Finding> {
     pub items: Vec<T>,
     pub dropped: usize,
     pub limit: usize,
+    /// For each of `items`, whether it stays in a full list ([`Findings::push_kept`]); the places
+    /// it does not reach have none of these.
+    kept: Vec<bool>,
 }
 
 impl<T> Findings<T> {
@@ -1378,6 +1381,7 @@ impl<T> Findings<T> {
             items: Vec::new(),
             dropped: 0,
             limit,
+            kept: Vec::new(),
         }
     }
 
@@ -1390,6 +1394,21 @@ impl<T> Findings<T> {
         self.items.push(item);
     }
 
+    /// Lists `item` also when the list is full: the last one that was only pushed makes room. For
+    /// what a run says of a value it has changed, which the ones it left must not hide.
+    pub fn push_kept(&mut self, item: T) {
+        self.kept.resize(self.items.len(), false);
+        if !self.items.is_empty() && self.items.len() >= self.limit {
+            let last = self.items.len() - 1;
+            let out = self.kept.iter().rposition(|kept| !kept).unwrap_or(last);
+            self.items.remove(out);
+            self.kept.remove(out);
+            self.dropped += 1;
+        }
+        self.items.push(item);
+        self.kept.push(true);
+    }
+
     /// The first `limit` of `items` (already in the order they are listed); the rest counted.
     pub fn cut(mut items: Vec<T>, limit: usize) -> Findings<T> {
         let dropped = items.len().saturating_sub(limit);
@@ -1398,6 +1417,7 @@ impl<T> Findings<T> {
             items,
             dropped,
             limit,
+            kept: Vec::new(),
         }
     }
 
@@ -1419,11 +1439,49 @@ impl Findings<Finding> {
         self.push(Finding::new(line, severity, message));
     }
 
+    /// [`Findings::push_kept`] of a new finding.
+    pub fn add_kept(&mut self, line: i64, severity: &str, message: impl Into<String>) {
+        self.push_kept(Finding::new(line, severity, message));
+    }
+
     /// The findings, by line; one line keeps its order.
     pub fn in_line_order(&self) -> Vec<Finding> {
         let mut out = self.items.clone();
         out.sort_by_key(|finding| finding.line);
         out
+    }
+}
+
+/// A feed behind a Sinumerik `G70` or `G71` in a run without a machine: the control reads it in its
+/// basic system, a setting of the machine (840D sl/828D Grundlagen, 2013, p. 166-167), so its units
+/// are assumed.
+#[derive(Clone, Debug)]
+pub struct AssumedFeed {
+    /// `G70` or `G71`, and its line.
+    pub code: String,
+    pub code_line: i64,
+    /// The feed as written, and the units it was read in.
+    pub feed: String,
+    pub units: String,
+    pub per_rev: bool,
+}
+
+impl AssumedFeed {
+    /// The finding: `effect` says what is different on a machine in the other units (`{other}`).
+    pub fn text(&self, effect: &str) -> String {
+        let other = if self.units == "inch" { "mm" } else { "inch" };
+        let per = if self.per_rev { "rev" } else { "min" };
+        format!(
+            "{} (line {}) sets the units of the positions only: the control reads F in the units the \
+             machine is set up in. No machine is chosen, so gEdit assumes {units}: {feed} is read as \
+             {units}/{per}. On a machine that is set up in {other}, {effect}. To settle it, choose \
+             the machine of this program.",
+            self.code,
+            self.code_line,
+            units = self.units,
+            feed = self.feed,
+            effect = effect.replace("{other}", other),
+        )
     }
 }
 
@@ -2960,9 +3018,12 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         let entries: Vec<&Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
         if let Some((group, entry)) = &self.inherited_comp {
-            if entries
-                .iter()
-                .any(|e| e.get("group").as_str() == Some(group.as_str()))
+            // A code of the group, or one that ends the compensation from outside it (Brother
+            // `G100`).
+            if self.tracker.interp.group_code(group).is_none()
+                || entries
+                    .iter()
+                    .any(|e| e.get("group").as_str() == Some(group.as_str()))
             {
                 self.inherited_comp = None;
             } else if !step.moves.is_empty() {

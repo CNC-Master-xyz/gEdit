@@ -109,6 +109,8 @@ function tableUnit(dialect: string, code: string, address: string, block?: numbe
   // or tilt is an angle.
   if (['G43.5', 'G51', 'G68', 'G68.2', 'G68.4'].includes(code) && ['I', 'J', 'K'].includes(address)) return 'count';
   if (code === 'G43.5' && address === 'Q') return 'angle';
+  // 5b-16: the angle the spindle turns to.
+  if (code === 'M19' && address === 'S') return 'angle';
   if (['G68', 'G68.2', 'G68.3', 'G68.4'].includes(code) && address === 'R') return 'angle';
   // B1 (the 30i manuals): the lathe's coordinate rotation, NURBS (order, knots and weights are
   // plain numbers no reading touches) and the tilt angle of the five-axis compensation G41.6/G42.6.
@@ -239,6 +241,8 @@ describe('the shipped Fanuc databases', () => {
       speedUnit: ['rpm', 'surface'],
       distance: ['absolute', 'incremental'],
       units: ['mm', 'inch'],
+      // 5b-15: Sinumerik `G70` and `G71` switch the positions alone.
+      unitsFor: [],
       plane: ['XY', 'ZX', 'YZ'],
       cycle: ['start', 'cancel'],
       speedLimit: [true],

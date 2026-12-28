@@ -425,6 +425,11 @@ export interface CodeSets {
   speedUnit?: 'rpm' | 'surface';
   distance?: 'absolute' | 'incremental';
   units?: 'mm' | 'inch';
+  /**
+   * Beside `units`: the code switches the units of the positions alone, and `F` stays in the units
+   * the machine is set up for (Sinumerik `G70`, `G71`; `G700` and `G710` switch both).
+   */
+  unitsFor?: 'positions';
   plane?: 'XY' | 'ZX' | 'YZ';
   /**
    * The entry starts or cancels a cycle. A `'start'` on a **non-modal** entry (the Fanuc
@@ -703,6 +708,14 @@ export interface CodeEntry {
    */
   wordsAreData?: boolean;
   /**
+   * Only on a modal code with `wordsAreData`: the words of the blocks behind the code are its
+   * arguments too, until a code of its group ends it (Fanuc `G66.1` … `G67`; the control reads
+   * every block in between as if `G65` stood in front of it). The commands of the Rust crate then
+   * read such a block as they read the block of the code itself, and `S`, `F`, `T` and the M codes
+   * in it change nothing in the modal state. Read by both modal interpreters and by the program map.
+   */
+  argumentsBehind?: boolean;
+  /**
    * P9 (roadmap R3, §7.2, §7.16). What the **axis** words of a block with this code are,
    * where they are not a move to a position in the program's own frame. The block's
    * feed and speed words keep their meaning (that is the difference to `wordsAreData`):
@@ -949,6 +962,12 @@ export interface CodeEntry {
    * without a feed word runs at the program's feed again. Only `true`.
    */
   blockFeed?: boolean;
+  /**
+   * The spindle named behind this code is the main spindle from here on (Fagor `#MASTER S2`): the
+   * modal interpreter reads the speed in force from the words of that spindle (`S2=1500`). Only
+   * `true`.
+   */
+  namesMainSpindle?: boolean;
   /**
    * M10 review (NC-7). The axis words of this code shift or set the program's coordinate
    * system (Fanuc `G52`, `G92`, the lathe `G50`, `G10`; Sinumerik `TRANS`, `ATRANS`; Okuma

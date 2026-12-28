@@ -44,6 +44,7 @@
 // (`BEGIN PGM TEST`), and `text` (M12.5, §7.16 #179: text the control keeps and shows but
 // does not execute — a Klartext cycle name, a program name — which no word is read from).
 
+import { readingByKind } from '$lib/core/calculator/wordKinds';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { parseNumber } from '$lib/core/nc/numbers';
 import { readingsOf, valueOf } from '$lib/core/machines/numbers';
@@ -52,8 +53,10 @@ import { cycleBlockOf, declaresBlocks, paramOfBlock, paramsOfBlock, type CycleBl
 import { inspectBlock, isDataWord, splitFeedKeyword, type InspectInput, type InspectView, type InspectedCycle } from './inspect';
 import {
   blockEntries,
+  entriesFor,
   ownedWords,
   spindleAngleParam,
+  feedInchStepOf,
   feedUnitSource,
   inForceEntries,
   incrementalAxisOf,
@@ -61,7 +64,7 @@ import {
   isFeedWord,
   paramOf,
   readWord,
-  unitsAfter,
+  unitsOfWord,
   valueWordEntry,
   type WordReading,
 } from './wordValue';
@@ -1042,8 +1045,12 @@ function valueParagraph(x: LineInputs, t: Translate): string | null {
     return [escapeMarkdown(head), ...items].join('\n');
   }
 
-  if (reading.value === null || reading.source !== 'machine') return null;
-  const units = unitsAfter(after, machine);
+  if (reading.value === null) return null;
+  const units = unitsOfWord(token, reading.cls, after, view);
+  // 5b-14: the control itself counts the feed of an inch program in steps, whatever the machine.
+  const step = feedInchStepOf(reading.cls, machine, units);
+  if (step !== null) return escapeMarkdown(say(t, 'value.feedInch', { word, value: reading.value, unit, step }));
+  if (reading.source !== 'machine') return null;
   const all = readingsOf(literal, reading.cls, view.profile.machineParams, units);
   if (all.length < 2 || all.every((r) => r.value === all[0].value)) return null;
   // A machine that scales a word with a point too (`scale`) counts every number in units;
@@ -1093,11 +1100,12 @@ function contextParagraphs(
   if (word.token.kind !== 'word') return []; // a block or a program number
 
   const blockTokens = tokensOf(input, cp, inspection.firstLine, inspection.lastLine);
-  const reading = readWord(word.token, blockTokens, after, view);
-  if (!reading) return [];
+  const asClass = readWord(word.token, blockTokens, after, view);
+  if (!asClass) return [];
+  const reading = readingByKind(word.token, asClass, blockTokens, after, view);
   const cycleEntry = word.kind === 'cycleParam' && inspection.cycle ? lookupCode(db, inspection.cycle.code) : null;
   const ownEntry = inspection.cycle && inspection.cycle.role !== 'calls' ? lookupCode(db, inspection.cycle.code) : null;
   const ownCycle = ownEntry ? { entry: ownEntry, block: inspection.cycle?.part?.index ?? null } : null;
-  const x: LineInputs = { token: word.token, reading, after, view, blockCodes: blockEntries(blockTokens, db), cycleEntry, ownCycle };
+  const x: LineInputs = { token: word.token, reading, after, view, blockCodes: entriesFor(word.token, blockTokens, blockEntries(blockTokens, db), db), cycleEntry, ownCycle };
   return [contextLine(x, t), valueParagraph(x, t)].filter((p): p is string => p !== null);
 }

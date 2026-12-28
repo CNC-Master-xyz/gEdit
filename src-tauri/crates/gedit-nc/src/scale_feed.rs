@@ -18,6 +18,7 @@ use crate::json::{py_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
 use crate::modal::{self, py_str, FeedModeTracker};
+use crate::outside::{self, Named};
 use crate::run::{
     self, choice_param, count_text, decimal_param, decimals_param, lower_first, or_list, thousands,
     Decimals, Finding, Findings, IsoBelow, Program,
@@ -289,8 +290,15 @@ struct Reading<'p> {
     by_unit: HashMap<String, String>,
     effective: Json,
     chosen: bool,
-    /// mm or inch at power-on; `sets.units` in the program moves it.
+    /// mm or inch, for a feed word: [`Reading::basic_units`], until `sets.units` in the program
+    /// moves it.
     units: String,
+    /// mm or inch at power-on.
+    basic_units: String,
+    /// The code in force that leaves a feed in [`Reading::basic_units`], and its line.
+    positions_only: Option<(String, i64)>,
+    /// The first feed compared with a limit in units that are assumed.
+    assumed_feed: Option<run::AssumedFeed>,
     cache: HashMap<(String, bool, String, String), Resolved>,
     /// The code whose `sets.feedUnit` is in force, and that unit.
     feed_code: Option<String>,
@@ -313,7 +321,10 @@ impl<'p> Reading<'p> {
             entries: Rc::clone(codes),
             chosen: !effective.get("id").is_null(),
             effective,
+            basic_units: units.clone(),
             units,
+            positions_only: None,
+            assumed_feed: None,
             cache: HashMap::new(),
             feed_code: None,
             feed_code_unit: None,
@@ -330,14 +341,38 @@ impl<'p> Reading<'p> {
         }
     }
 
-    /// Applies this block's `sets.units` (Fanuc `G20` / `G21`), AD-19 rule 1.
-    fn sets_units(&mut self, entries: &[&Json]) {
+    /// Applies this block's `sets.units` (Fanuc `G20` / `G21`), AD-19 rule 1. Sinumerik `G70` and
+    /// `G71` switch the positions alone and a feed is read in the basic system
+    /// ([`crate::modal::ModalInterpreter::feed_units`]).
+    fn sets_units(&mut self, entries: &[&Json], line: i64) {
         for entry in entries {
-            if let Some(units) = self.entries.of(entry).sets.text("units") {
-                if units == "mm" || units == "inch" {
-                    self.units = units.to_string();
-                }
+            let sets = &self.entries.of(entry).sets;
+            if let Some(units @ ("mm" | "inch")) = sets.text("units") {
+                let positions = sets.text("unitsFor") == Some("positions");
+                let code = entry.get("code").as_str().unwrap_or("");
+                self.positions_only = positions.then(|| (code.to_string(), line));
+                self.units = if positions {
+                    self.basic_units.clone()
+                } else {
+                    units.to_string()
+                };
             }
+        }
+    }
+
+    /// Remembers the first feed a limit is compared with in units that are assumed.
+    fn note_assumed(&mut self, feed: &str, number_class: Option<&str>) {
+        if self.chosen || self.assumed_feed.is_some() {
+            return;
+        }
+        if let Some((code, code_line)) = &self.positions_only {
+            self.assumed_feed = Some(run::AssumedFeed {
+                code: code.clone(),
+                code_line: *code_line,
+                feed: feed.to_string(),
+                units: self.units.clone(),
+                per_rev: number_class == Some("feedPerRev"),
+            });
         }
     }
 
@@ -850,12 +885,12 @@ fn report_tap_feed(
         findings.add(line, "warning", text);
         return;
     }
-    if thread_words::names(code) {
+    if mark.thread && mark.how != How::Jump {
         counts.thread_kept += 1;
         let text = if mark.how == How::Block {
             thread_words::lead_text(word, code)
         } else {
-            thread_words::feed_text(word, code, tap_line, mark.is())
+            thread_words::feed_text(word, code, tap_line, mark.is(), mark.source)
         };
         findings.add(line, "warning", text);
         return;
@@ -871,10 +906,13 @@ fn report_tap_feed(
     );
     let why = if mark.how == How::Jump {
         format!(
-            "{} is the feed in force at {} on line {}. gEdit cannot tell where that goes, and a tap \
+            "{} is the feed in force at {} on line {}. gEdit cannot tell where that goes, and a {} \
              of this program that writes no F of its own may run at this feed, so it is left as \
              written: scaled, it would cut a different thread.",
-            word, code, tap_line
+            word,
+            code,
+            tap_line,
+            if mark.thread { "thread" } else { "tap" }
         )
     } else {
         match mark.source {
@@ -883,7 +921,7 @@ fn report_tap_feed(
                  scaled, it would cut a different thread.",
                 runs, word
             ),
-            Source::Unsure => format!(
+            Source::Unsure | Source::LeadChange => format!(
                 "{}. gEdit does not know which feed {} takes then. It may be this one, so {} is \
                  left as written: scaled, it would cut a different thread.",
                 runs, code, word
@@ -1634,7 +1672,7 @@ fn scale_token(
                 return Ok(None);
             }
             counts.other_unit += 1;
-            findings.add(
+            findings.add_kept(
                 line,
                 "warning",
                 format!(
@@ -1649,7 +1687,10 @@ fn scale_token(
         } else {
             let (effective_text, readings) = reading.resolve(token, number_class.as_deref());
             match effective_text {
-                Some(text) => effective = Some(decimal(&text)?),
+                Some(text) => {
+                    effective = Some(decimal(&text)?);
+                    reading.note_assumed(word, number_class.as_deref());
+                }
                 None => {
                     let why = if readings.is_empty() {
                         "gEdit cannot say what this feed is worth here".to_string()
@@ -1675,7 +1716,7 @@ fn scale_token(
                         return Ok(None);
                     }
                     counts.unresolved += 1;
-                    findings.add(
+                    findings.add_kept(
                         line,
                         "warning",
                         format!(
@@ -1891,7 +1932,7 @@ fn scale_token(
         let notice = Decimal::parse("0.05").unwrap_or_else(Decimal::zero);
         if !exact.is_zero() && written.sub(&exact, CTX).abs() > notice.mul(&exact.abs(), CTX) {
             counts.rounded += 1;
-            findings.add(
+            findings.add_kept(
                 line,
                 "warning",
                 format!(
@@ -2039,6 +2080,8 @@ fn walk(
     // The feeds in force when a tap that writes none runs.
     let taps = tap_words::find(program, cp, codes, &mut Feeds::new(&cp.profile));
     let letters = code_letters(codes.json());
+    // The feeds this run changed.
+    let mut changed = outside::Changed::new();
 
     // T090: a block is read to its end before a word of it is decided.
     let mut reader = BlockReader::new(cp, None);
@@ -2056,7 +2099,7 @@ fn walk(
             flags.add(&tracker, line);
             reading.sets_feed_code(&line.entries);
             if params.has_limits {
-                reading.sets_units(&line.entries);
+                reading.sets_units(&line.entries, program.number(line.index));
             }
             motion = last_motion(codes, &line.entries, motion);
             // A cycle definition runs from its keyword to the end of its continuation lines.
@@ -2189,6 +2232,9 @@ fn walk(
                     _ => {}
                 }
                 if let Some(edit) = scale_token(token, &scene, reading, number, findings, counts)? {
+                    if selected {
+                        changed.insert(place, (token.text.to_string(), number));
+                    }
                     edits.push(edit);
                 }
             }
@@ -2215,12 +2261,18 @@ fn walk(
         }
     }
 
+    let named = Named {
+        word: "F",
+        what: "feed",
+        done: "scaled",
+    };
+    outside::report(&taps.outside, &changed, named, &mut findings);
     if counts.whole > 0 {
         let decimals = match params.decimals {
             Decimals::Count(count) => count,
             Decimals::Keep => 0,
         };
-        findings.add(
+        findings.add_kept(
             counts.whole_line,
             "info",
             format!(
@@ -2229,6 +2281,15 @@ fn walk(
                 count_text(counts.whole, "feed rate", None),
                 decimals
             ),
+        );
+    }
+    if let Some(assumed) = &reading.assumed_feed {
+        // The code can stand above the selection.
+        let effect = "the limits are compared with feeds in {other}";
+        findings.add_kept(
+            assumed.code_line.max(base_line),
+            "info",
+            assumed.text(effect),
         );
     }
 

@@ -122,6 +122,7 @@ describe('the profile file', () => {
         'addresses.arcCenterMode',
         'addresses.diameter', // X and U: MX 49
         'addresses.feed',
+        'addresses.sharedSpindleWord', // one S for all three spindles: MX 462, 478
         'addresses.spindle',
         'addresses.tool',
         'compare',

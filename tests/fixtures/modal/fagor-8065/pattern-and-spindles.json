@@ -1,0 +1,26 @@
+{
+  "about": "5b-17, 5d-51: the F of a hole pattern (G160 to G165) counts for its block; #SCALE [1], #SCALE [0], G72 S1 and G72 S0 end the scale; S1= is the speed in force while no other spindle has one, or when the program has named S1 the main spindle (#MASTER S1).",
+  "input": "pattern-and-spindles.nc",
+  "states": [
+    {"line": 3, "about": "No other speed is written, so this one is shown.", "after": {"speed": {"valueText": "1500", "line": 3}}},
+    {"line": 6, "after": {"feed": {"valueText": "2", "line": 6}, "feedUnit": "per-rev"}},
+    {"line": 7, "about": "The feed of N4 goes on.", "after": {"feed": {"valueText": "0.2", "line": 4}}},
+    {"line": 8, "after": {"frame": "#SCALE"}},
+    {"line": 9, "after": {"frame": null}},
+    {"line": 10, "about": "A parameter may be any factor.", "after": {"frame": "#SCALE"}},
+    {"line": 11, "after": {"frame": null}},
+    {"line": 12, "after": {"frame": "G72"}},
+    {"line": 13, "after": {"frame": null}},
+    {"line": 14, "after": {"frame": "G72"}},
+    {"line": 15, "after": {"frame": null}},
+    {"line": 16, "about": "Two spindles have a speed. Which is the main one is a setting of the machine.", "after": {"speed": null}},
+    {"line": 17, "after": {"speed": null}},
+    {"line": 18, "about": "The speed of the new main spindle is not known.", "after": {"speed": null}},
+    {"line": 19, "after": {"speed": {"valueText": "1700", "line": 19}}},
+    {"line": 20, "after": {"speed": {"valueText": "1700", "line": 19}}},
+    {"line": 21, "after": {"speed": null}},
+    {"line": 22, "after": {"speed": {"valueText": "950", "line": 22}}},
+    {"line": 23, "after": {"speed": null}},
+    {"line": 24, "after": {"speed": {"valueText": "30", "line": 24}}}
+  ]
+}

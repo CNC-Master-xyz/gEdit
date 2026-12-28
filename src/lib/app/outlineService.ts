@@ -53,6 +53,7 @@
 // unit test drives it with a fake editor and a fake clock.
 
 import { writable, type Readable, type Writable } from 'svelte/store';
+import { macroLinesOf, type MacroLines } from '$lib/core/codes/macroCalls';
 import { switches } from '$lib/core/profiles/isoSwitch';
 import { OutlineIndex, sameOutlineReading, type OutlineItem, type UnreadLines } from '$lib/core/profiles/outline';
 import { editor as appEditor } from '$lib/monaco/editorService';
@@ -113,8 +114,10 @@ export interface OutlineServiceDeps {
    * The key, not the profile id, is what an index is rebuilt on. A machine decides which
    * G-code system a lathe program is read in, and with it which lines are tool changes —
    * so switching the machine has to rebuild the map exactly as switching the profile does.
+   * `macros` are the macro calls of the document's code database (`macroLinesOf`): a `T` among
+   * their words calls no tool.
    */
-  effective(id: DocId): { cp: CompiledProfile; key: string } | null;
+  effective(id: DocId): { cp: CompiledProfile; key: string; macros?: MacroLines | null } | null;
   /** 5d-54: what finds the lines of the document the map leaves unread; undefined where the control has none. */
   unread?(id: DocId): (() => UnreadLines[]) | undefined;
   /** Bumps whenever a machine or a document's choice changed, so the keys are re-read. */
@@ -172,6 +175,7 @@ interface Entry {
   key: string;
   /** The compiled profile the index was built with (a reload replaces the object, not always the content). */
   cp: CompiledProfile;
+  macros: MacroLines | null;
   index: OutlineIndex;
   store: Writable<OutlineItem[]>;
   /**
@@ -969,16 +973,18 @@ export function createOutlineService(deps: OutlineServiceDeps): OutlineServiceIn
   function reindexIfChanged(id: DocId, entry: Entry): void {
     const view = deps.effective(id);
     if (view === null) return;
-    if (view.key === entry.key && view.cp === entry.cp) return;
+    const macros = view.macros ?? null;
+    if (view.key === entry.key && view.cp === entry.cp && macros === entry.macros) return;
     // A machine switch or a reload made another key or another object. Only a profile the
     // map reads differently needs a new index (T136): a machine that changes the power-on
     // state of the modal index, or a reload that made an equal profile, leaves the marks as
     // they are, and the first build of a 300,000-line program is not paid again.
-    const same = sameOutlineReading(view.cp, entry.cp);
+    const same = sameOutlineReading(view.cp, entry.cp) && macros?.key === entry.macros?.key;
     entry.key = view.key;
     entry.cp = view.cp;
+    entry.macros = macros;
     if (same) return;
-    entry.index = new OutlineIndex(view.cp, deps.unread?.(id));
+    entry.index = new OutlineIndex(view.cp, macros, deps.unread?.(id));
     rebuild(id, entry);
   }
 
@@ -1163,7 +1169,8 @@ export function createOutlineService(deps: OutlineServiceDeps): OutlineServiceIn
     const entry: Entry = {
       key: view?.key ?? '',
       cp: view?.cp ?? profileOf(id),
-      index: new OutlineIndex(view?.cp ?? profileOf(id), deps.unread?.(id)),
+      macros: view?.macros ?? null,
+      index: new OutlineIndex(view?.cp ?? profileOf(id), view?.macros ?? null, deps.unread?.(id)),
       store: writable<OutlineItem[]>([]),
       build: null,
       ready: Promise.resolve(),
@@ -1259,7 +1266,7 @@ export const outline: OutlineServiceInternals = createOutlineService({
     // `userConfig.load` detecting the document again (AD-29): nothing to index then.
     if (doc === undefined || appProfiles.get(doc.profileId) === undefined) return null;
     const view = appMachines.effective(id);
-    return { cp: view.cp, key: view.machine.key };
+    return { cp: view.cp, key: view.machine.key, macros: macroLinesOf(view.codes) };
   },
   unread: (id) => {
     const doc = appDocs.get(id);

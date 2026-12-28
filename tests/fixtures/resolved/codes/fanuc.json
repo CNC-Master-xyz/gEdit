@@ -1776,6 +1776,7 @@
       "wordsAreData": true
     },
     {
+      "argumentsBehind": true,
       "code": "G66.1",
       "description": "Runs the macro program P after every following block, not only after moves, until G67. The other words of this block are its arguments, not moves, feeds or speeds of this program.",
       "group": "macro",
@@ -3253,9 +3254,21 @@
     },
     {
       "code": "M19",
-      "description": "Turns the spindle to a fixed angle and holds it there, for instance before a boring tool is pulled out. The angle is machine specific.",
+      "description": "Turns the spindle to a fixed angle and holds it there, for instance before a boring tool is pulled out. The angle is machine specific. On machines that take the angle in the program, an S beside M19 is that angle and no spindle speed.",
       "group": "spindle",
-      "label": "Spindle orientation"
+      "label": "Spindle orientation",
+      "ownWords": [
+        "S"
+      ],
+      "ownWordsBefore": true,
+      "params": [
+        {
+          "address": "S",
+          "label": "Spindle angle in degrees, where the machine takes one",
+          "unit": "angle"
+        }
+      ],
+      "review": "pending"
     },
     {
       "code": "M29",

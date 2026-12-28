@@ -1,0 +1,12 @@
+{
+  "about": "5b-06, blocks between G66.1 and G67: their words are arguments, but a G code that is not of one block takes effect for the blocks behind it (B-64694EN, p. 487; groups p. 63-65). What cannot be told without the words counts as in force.",
+  "input": "g66-1-frames.nc",
+  "states": [
+    {"line": 2, "after": {"frame": null}},
+    {"line": 4, "after": {"frame": "G12.1"}},
+    {"line": 5, "after": {"frame": "G12.1"}},
+    {"line": 6, "after": {"frame": null}},
+    {"line": 8, "after": {"frame": "G68"}},
+    {"line": 10, "after": {"frame": null}}
+  ]
+}

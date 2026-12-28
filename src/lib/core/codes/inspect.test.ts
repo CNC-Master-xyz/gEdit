@@ -886,6 +886,8 @@ describe('the angle behind an oriented spindle', () => {
   it.each([
     ['fagor-8065', 'M19 S45', 'Spindle angle in degrees'],
     ['fagor-8065', 'S45 M19', 'Spindle angle in degrees'],
+    ['fanuc-gcode', 'M19 S45', 'Spindle angle in degrees, where the machine takes one'],
+    ['fanuc-lathe', 'S45 M19', 'Spindle angle in degrees, where the machine takes one'],
     ['sinumerik-mill', 'M19 S45', 'Spindle angle in degrees, on older controls'],
     ['sinumerik-mill', 'S45 M19', 'Spindle angle in degrees, on older controls'],
   ])('%s: %s', (profile, line, label) => {

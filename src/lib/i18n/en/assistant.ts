@@ -104,6 +104,8 @@ export default {
       asWritten: 'as written',
       noPoint: 'no decimal point, increments of {step} {unit}',
       scaled: 'every number counts in units of {step} {unit}',
+      /** Heidenhain: a feed per minute of an inch program, which the control counts in tenths of an inch. */
+      feedInch: '{word} — {value} {unit}: in an inch program this control counts the feed in units of {step} {unit}',
       /** No machine: the list of readings follows, one per line. */
       readings: '{word} — depends on the machine; choose a machine:',
       readingsUnset: "{word} — depends on how numbers are read, which machine '{name}' does not set:",

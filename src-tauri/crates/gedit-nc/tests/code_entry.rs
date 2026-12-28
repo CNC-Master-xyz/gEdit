@@ -401,6 +401,28 @@ fn the_truthy_variants_follow_pythons_truth() {
     assert!(read.threads_truthy && !read.pitch_feed);
 }
 
+/// `argumentsBehind` counts only on a modal code whose own words are data.
+#[test]
+fn arguments_behind_need_a_modal_data_code() {
+    let behind = |text: &str| CodeEntry::read(&json(text)).arguments_behind;
+    assert!(behind(
+        r#"{"modal": true, "wordsAreData": true, "argumentsBehind": true}"#
+    ));
+    assert!(behind(
+        r#"{"argumentsBehind": true, "modal": true, "wordsAreData": true}"#
+    ));
+    for not in [
+        r#"{"modal": true, "wordsAreData": true}"#,
+        r#"{"wordsAreData": true, "argumentsBehind": true}"#,
+        r#"{"modal": true, "argumentsBehind": true}"#,
+        r#"{"modal": true, "wordsAreData": true, "argumentsBehind": 1}"#,
+        r#"{"modal": true, "wordsAreData": true, "argumentsBehind": "yes"}"#,
+        r#"{"modal": true, "wordsAreData": true, "argumentsBehind": null}"#,
+    ] {
+        assert!(!behind(not), "{not}");
+    }
+}
+
 #[test]
 fn axis_words_are_data_machine_or_none() {
     let words = |text: &str| CodeEntry::read(&json(text)).axis_words.map(str::to_string);
@@ -704,12 +726,13 @@ fn translate_latches_a_modal_macro_call_and_asks_nothing_in_force() {
 // -- the rule: commands read the code data here ---------------------------------------
 
 /// The data marks of an entry. Read in `src/code_entry.rs` only.
-const MARKS: [&str; 23] = [
+const MARKS: [&str; 24] = [
     "sets",
     "call",
     "programNumber",
     "modal",
     "wordsAreData",
+    "argumentsBehind",
     "axisWords",
     "mayStopShort",
     "keepsCycle",
