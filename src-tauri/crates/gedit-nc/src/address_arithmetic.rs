@@ -6556,6 +6556,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     let feeds = &mut Feeds::new(&cp.profile);
     // The `K` of a `G34` is a word of the thread as well (Mazak series T).
     let threads = params.chosen.iter().any(|word| word == "K") && thread_words::kept_by(&codes);
+    let only_feeds = params.chosen.iter().all(|word| feeds.writes(word));
     let (tap_feeds, iso_below) = if threads || params.chosen.iter().any(|word| feeds.writes(word)) {
         // The whole program: a tap below a selection runs at a feed in it.
         let program = run::whole_program(context, &scope, lines, following.as_deref());
@@ -6640,6 +6641,12 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         done: "changed",
     };
     let handed = outside::texts(&run.tap_feeds.outside, &changed_feeds(&run), named);
+    if only_feeds {
+        // One row for a call: the one that names the feed says that the program is not here.
+        findings.items.retain(|(line, _, _, reason)| {
+            *reason != "call-note" || !handed.iter().any(|(at, _)| at == line)
+        });
+    }
     for (line, text) in handed {
         findings.push_kept((line, "warning", text, "outside-program"));
     }

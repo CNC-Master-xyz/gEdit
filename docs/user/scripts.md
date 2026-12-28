@@ -571,7 +571,8 @@ keeps the values it could not judge, and the finding says that.
 `CALL PGM`, `TAPSUB`) and a value that was scaled is in force there, one warning on the line of the
 first call says so: *M98 P100 calls a program or a part that is not in this file. S500 (line 2) was
 scaled and is in force there. In what it calls, a tap or a thread that writes no S of its own runs
-at the new speed: check it by hand.* It also counts the other calls of this kind. A program that
+at the new speed: check it by hand.* It names only
+values that can be in force at that call, and counts the other calls of this kind. A program that
 writes its own `S` and `F` is not affected. An interrupt program (`M96 P9010`) gets a warning of
 its own, because a signal can start it at any time. A Sinumerik cycle that gEdit does not know
 (`CYCLE899(…)`) is named as such, because it may tap. Scale Feed Rates and Address Arithmetic on `F`

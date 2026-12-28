@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::run::{quote, Findings};
 use crate::tap_words::{Place, Word};
-use crate::ways::{self, AfterMoves, Ways};
+use crate::ways::{self, AfterMoves, Kin, Ways};
 
 /// How a program of another file comes to run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +47,9 @@ pub struct Outside {
     pub exits: Vec<Exit>,
     /// The blocks that begin or end a call at every move, or end an interrupt program.
     pub standing: HashMap<usize, Standing>,
+    /// The spindles that share the word `S` with others and surely stand still at an exit, by its
+    /// block.
+    pub still: HashMap<usize, Vec<String>>,
 }
 
 /// What a block does to the calls that run later than in their own block.
@@ -75,7 +78,7 @@ pub struct Found {
     pub cycle: bool,
     pub line: i64,
     /// The changed values in force there, in the order of the program; empty where there are too
-    /// many ways to name one.
+    /// many ways to tell.
     pub values: Vec<Place>,
     /// How many more such blocks there are.
     pub more: usize,
@@ -90,8 +93,9 @@ fn drives(word: &Word) -> Drives {
 
 /// How many facts one pass over the ways carries.
 pub const FACTS: usize = 60;
-/// How many passes look for the values at one block.
-const PASSES: usize = 4;
+/// How many ways [`Outside::values_at`] reads for all exits of a run. Beyond it every exit counts
+/// that a changed value can come to by [`Ways::forward`].
+const STEPS: usize = 2_000_000;
 
 impl Outside {
     /// The place of every value.
@@ -133,13 +137,19 @@ impl Outside {
         let before = self.ways.forward(0, &through);
         let below = self.below(&nodes, changed);
         let hands = |exit: &Exit| through(exit.node, before[exit.node]) & !ways::REACHED != 0;
+        let mut steps = STEPS;
         let mut out: Vec<Found> = Vec::new();
         for exit in &self.exits {
+            // The pass over the ways does not tell the calls of a program apart: `None` for no value.
+            let handed = match hands(exit) {
+                true => self.values_at(exit, &kinds, changed, &mut steps),
+                false => None,
+            };
             // A value written below the block counts as well while the call is on.
-            let written = below.get(&exit.node).filter(|_| !hands(exit));
-            if written.is_none() && !hands(exit) {
+            let written = below.get(&exit.node).map(|place| vec![*place]);
+            let Some(values) = handed.or(written) else {
                 continue;
-            }
+            };
             let known = out.iter_mut().find(|found| {
                 let kind = |leaves: Leaves| match leaves {
                     Leaves::Call | Leaves::CallAfterMoves => 0,
@@ -156,10 +166,7 @@ impl Outside {
                     text: exit.text.clone(),
                     cycle: exit.cycle,
                     line: self.lines[exit.node],
-                    values: match written {
-                        Some(place) => vec![*place],
-                        None => self.values_at(exit, &nodes, changed),
-                    },
+                    values,
                     more: 0,
                 }),
             }
@@ -231,51 +238,150 @@ impl Outside {
         out
     }
 
-    /// The changed values that can be in force at the block, the nearest ones above it first.
-    fn values_at(&self, exit: &Exit, nodes: &[&usize], changed: &HashSet<Place>) -> Vec<Place> {
-        let is_changed = |word: &&Word| changed.contains(&word.place);
-        let above = nodes.partition_point(|node| **node <= exit.node);
-        let places = nodes[..above].iter().rev().chain(&nodes[above..]);
-        let places: Vec<Place> = places
-            .flat_map(|node| self.words[node].iter().rev())
-            .filter(is_changed)
-            .map(|word| word.place)
-            .collect();
-        for places in places.chunks(FACTS).take(PASSES) {
-            let of: HashMap<Place, u64> = places
-                .iter()
-                .enumerate()
-                .map(|(at, place)| (*place, 1u64 << at))
-                .collect();
-            let mut kinds: HashMap<Drives, u64> = HashMap::new();
-            for word in self.words.values().flatten() {
-                if let Some(bit) = of.get(&word.place) {
-                    *kinds.entry(drives(word)).or_default() |= bit;
-                }
-            }
-            let through = |node: usize, before: u64| {
-                let mut bits = before;
-                for word in self.words.get(&node).into_iter().flatten() {
-                    if !word.optional {
-                        bits &= !kinds.get(&drives(word)).copied().unwrap_or(0);
-                    }
-                    bits |= of.get(&word.place).copied().unwrap_or(0);
-                }
-                bits
+    /// The changed values that can be in force at the block, in the order of the program: goes back
+    /// from it, and out of a called program only to the block that called it. `None` where there is
+    /// none, an empty list where `steps` do not reach.
+    fn values_at(
+        &self,
+        exit: &Exit,
+        kinds: &[Drives],
+        changed: &HashSet<Place>,
+        steps: &mut usize,
+    ) -> Option<Vec<Place>> {
+        let still = self.still.get(&exit.node).map_or(&[][..], Vec::as_slice);
+        let mut found: Vec<Place> = Vec::new();
+        for kind in kinds {
+            // Of a spindle that stands still only the last `S` written counts: every later one
+            // takes its place.
+            let stands = |name: &Option<String>| name.as_ref().is_some_and(|n| still.contains(n));
+            let last = !kind.0.is_empty() && kind.0.iter().all(stands);
+            let mut walk = Back {
+                outside: self,
+                kind,
+                last,
+                changed,
+                frames: vec![Asked::default()],
+                of_body: HashMap::new(),
+                seen: HashSet::new(),
+                open: vec![(0, exit.node)],
+                found: &mut found,
             };
-            let before = self.ways.forward(0, &through);
-            let bits = through(exit.node, before[exit.node]);
-            let mut found: Vec<Place> = places
-                .iter()
-                .filter(|place| bits & of[*place] != 0)
-                .copied()
-                .collect();
-            if !found.is_empty() {
-                found.sort_unstable();
-                return found;
+            if !walk.go(steps) {
+                return Some(Vec::new());
             }
         }
-        Vec::new()
+        found.sort_unstable();
+        found.dedup();
+        (!found.is_empty()).then_some(found)
+    }
+}
+
+/// A called program on the way back, and the blocks that asked for what holds at its end.
+#[derive(Default)]
+struct Asked {
+    body: Option<usize>,
+    askers: Vec<(usize, usize)>,
+    /// A way leads through it that writes no value.
+    through: bool,
+}
+
+/// The way back from an exit for the values of one kind.
+struct Back<'b> {
+    outside: &'b Outside,
+    kind: &'b Drives,
+    last: bool,
+    changed: &'b HashSet<Place>,
+    /// The first one is the text with the exit, which can have been called from everywhere.
+    frames: Vec<Asked>,
+    of_body: HashMap<usize, usize>,
+    seen: HashSet<(usize, usize)>,
+    /// The blocks to read: what holds behind them is asked.
+    open: Vec<(usize, usize)>,
+    found: &'b mut Vec<Place>,
+}
+
+impl Back<'_> {
+    /// Reads every way to its end; `false` when `steps` run out.
+    fn go(&mut self, steps: &mut usize) -> bool {
+        while let Some((frame, node)) = self.open.pop() {
+            if *steps == 0 {
+                return false;
+            }
+            *steps -= 1;
+            if self.seen.insert((frame, node)) && !self.ends(node) {
+                let read = self.back(frame, node);
+                *steps = steps.saturating_sub(read);
+            }
+        }
+        true
+    }
+
+    /// Takes the values the block writes, and says whether they end the ones above it.
+    fn ends(&mut self, node: usize) -> bool {
+        let words = self.outside.words.get(&node).map_or(&[][..], Vec::as_slice);
+        for word in words.iter().rev() {
+            let own = drives(word) == *self.kind;
+            if own && self.changed.contains(&word.place) {
+                self.found.push(word.place);
+            }
+            if (own || self.last) && !word.optional {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Goes on to the blocks before this one; the answer is how many ways lead here.
+    fn back(&mut self, frame: usize, node: usize) -> usize {
+        let ways = &self.outside.ways;
+        let body = self.frames[frame].body;
+        let first = body.is_some_and(|body| ways.body(body).start == node);
+        if first && !std::mem::replace(&mut self.frames[frame].through, true) {
+            self.open.extend(self.frames[frame].askers.iter().copied());
+        }
+        let before: Vec<ways::Way> = match first {
+            true => ways.again(node).collect(),
+            false => ways.before(node).collect(),
+        };
+        let count = before.len();
+        for way in before {
+            match way.kin {
+                // The blocks that asked for the program go on by themselves.
+                Kin::Call if frame != 0 => {}
+                Kin::Call => self.open.push((frame, way.node)),
+                Kin::Step => {
+                    if ways.passes(way.node) {
+                        self.open.push((frame, way.node));
+                    }
+                    for body in ways.bodies(way.node) {
+                        self.ask(*body, (frame, way.node));
+                    }
+                }
+                Kin::Through(body) => self.ask(body, (frame, way.node)),
+            }
+        }
+        count
+    }
+
+    /// Goes back through a called program from its ends.
+    fn ask(&mut self, body: usize, asker: (usize, usize)) {
+        if let Some(asked) = self.of_body.get(&body) {
+            let asked = &mut self.frames[*asked];
+            asked.askers.push(asker);
+            if asked.through {
+                self.open.push(asker);
+            }
+            return;
+        }
+        let frame = self.frames.len();
+        self.of_body.insert(body, frame);
+        self.frames.push(Asked {
+            body: Some(body),
+            askers: vec![asker],
+            through: false,
+        });
+        let ends = self.outside.ways.body(body).ends.iter();
+        self.open.extend(ends.map(|end| (frame, *end)));
     }
 }
 

@@ -5689,6 +5689,129 @@ fn a_statement_of_a_synchronized_action_calls_no_program() {
     }
 }
 
+/// The finding at a call away names what is in force there (5b-78): not a value the program writes
+/// after the call, and not the `S` of a spindle that stands still.
+#[test]
+fn a_call_of_another_program_names_the_value_in_force() {
+    let case = |entry, program: &'static [&'static str]| {
+        let tap = Tap {
+            entry,
+            command: SPEED,
+            program,
+            changed: &[],
+            says: &[],
+        };
+        handed(&tap)
+    };
+    for entry in [
+        "brother/defaults",
+        "fanuc-gcode/defaults",
+        "fanuc-lathe/defaults",
+    ] {
+        // `O1` is called above and below the `S500`; it comes back to the block that called it.
+        let later = &[
+            "O9", "M98 P1", "M98 P77", "S500 M3", "M98 P1", "M30", "O1", "G1 X1.", "M99",
+        ];
+        assert_eq!(case(entry, later), [], "{entry}");
+        let before = &[
+            "O9", "S400 M3", "M98 P1", "M98 P77", "S500 M3", "M98 P1", "M30", "O1", "G1 X1.", "M99",
+        ];
+        let found = case(entry, before);
+        assert_eq!(found.len(), 1, "{entry}: {found:?}");
+        assert_eq!(found[0].0, 4, "{entry}");
+        let said = "S400 (line 2) was scaled and is in force there";
+        assert!(found[0].1.contains(said), "{entry}: {found:?}");
+        // The call away stands in the program that is called twice: both speeds.
+        let inside = &[
+            "O9", "S400 M3", "M98 P1", "S500 M3", "M98 P1", "M30", "O1", "M98 P77", "M99",
+        ];
+        let found = case(entry, inside);
+        assert_eq!(found.len(), 1, "{entry}: {found:?}");
+        let said = "S400 (line 2) and S500 (line 4) were scaled and can be in force there";
+        assert!(found[0].1.contains(said), "{entry}: {found:?}");
+    }
+    let klartext = &[
+        "0 BEGIN PGM A MM",
+        "1 CALL PGM B",
+        "2 TOOL CALL 1 Z S900",
+        "3 CALL PGM B",
+        "4 END PGM A MM",
+    ];
+    let found = case("heidenhain-klartext/defaults", klartext);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, 4, "{found:?}");
+    // `M5` has stopped the spindle of S900, and S1000 stays as written because of the tap.
+    let stopped = &[
+        "G97 S900 M3",
+        "M5",
+        "G97 S1000 M13",
+        "G84 Z-10. F1.",
+        "G80",
+        "M98 P77",
+        "M30",
+    ];
+    assert_eq!(case("fanuc-lathe/defaults", stopped), []);
+    // It stands still, but its `S` is the last one of the program; and it turns.
+    for program in [
+        &["G97 S900 M3", "M5", "M98 P77", "M30"][..],
+        &["G97 S900 M3", "G97 S1000 M13", "M98 P77", "M30"],
+    ] {
+        let found = case("fanuc-lathe/defaults", program);
+        assert_eq!(found.len(), 1, "{program:?}: {found:?}");
+        assert!(found[0].1.contains("S900 (line 1)"), "{found:?}");
+    }
+}
+
+/// Address Arithmetic says a call of a program once (5b-78), and calls no statement of the control a
+/// program.
+#[test]
+fn address_arithmetic_has_one_row_for_a_call() {
+    let on = |entry: &str, addresses: &[&str], block: &'static str| -> Vec<String> {
+        let program = lines_of(&["G1 X10. F500", block, "M30"]);
+        let addresses = addresses.iter().map(|word| Json::from(*word)).collect();
+        let params = object(vec![
+            ("operation", Json::from("multiply")),
+            ("operand", Json::Float(0.5)),
+            ("addresses", Json::Arr(addresses)),
+        ]);
+        let answer = run(ARITHMETIC, &dialect(entry), &params, &program, None);
+        let (lines, _, found) = answer.unwrap();
+        assert_ne!(lines, program, "{entry}: {block}");
+        let at = found.into_iter().filter(|(line, _)| *line == 2);
+        at.map(|(_, said)| said).collect()
+    };
+    const NOT: &str = "the program it calls is not changed";
+    for (entry, block) in [
+        ("sinumerik/defaults", "TAPSUB"),
+        ("sinumerik-mill/defaults", "L77"),
+        ("fanuc-gcode/defaults", "M98 P77"),
+    ] {
+        let found = on(entry, &["F"], block);
+        assert_eq!(found.len(), 1, "{entry}: {found:?}");
+        assert!(handed_over(&found[0]), "{entry}: {found:?}");
+        // The positions of that program are not changed either, and no row but this one says it.
+        let found = on(entry, &["X", "F"], block);
+        assert!(found.iter().any(|said| said.contains(NOT)), "{found:?}");
+        let found = on(entry, &["X"], block);
+        assert_eq!(found.len(), 1, "{entry}: {found:?}");
+        assert!(found[0].contains(NOT), "{entry}: {found:?}");
+    }
+    for block in [
+        "WRITE(R1,\"A\",\"B\")",
+        "FGROUP(X,Y)",
+        "WORKPIECE(,\"\",,\"BOX\",112,0,-20,-80,0,0,100,100)",
+        "GOTOS",
+        "IF R1==1 GOTOS",
+        "WALIMON",
+    ] {
+        for addresses in [&["F"][..], &["X"]] {
+            let found = on("sinumerik-mill/defaults", addresses, block);
+            let calls = |said: &String| said.contains(NOT) || handed_over(said);
+            assert!(!found.iter().any(calls), "{block}: {found:?}");
+        }
+    }
+}
+
 /// A cycle gEdit does not know, or a program run as a cycle, may tap: the `S` and the `F` in force
 /// at its call are changed, and a finding says so, once a run (5b-73).
 #[test]

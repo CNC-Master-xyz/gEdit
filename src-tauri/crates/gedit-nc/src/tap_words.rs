@@ -1187,7 +1187,10 @@ pub fn find<'a>(
         });
         mark.spindles = mark.spindles || (several && !known);
     }
-    if let Some(series_t) = series_t.filter(|series_t| !feeds && series_t.parts.len() > 1) {
+    if let Some(series_t) = series_t
+        .as_ref()
+        .filter(|series_t| !feeds && series_t.parts.len() > 1)
+    {
         let sure: HashSet<usize> = runs.iter().flatten().copied().collect();
         let blocks = runs.iter().chain(&doubtful).flatten().copied();
         let blocks = blocks.chain(alone.iter().map(|(node, _)| *node));
@@ -1270,6 +1273,13 @@ pub fn find<'a>(
         lines: lines.iter().map(|line| program.number(*line)).collect(),
         ways,
         words,
+        still: match shared.filter(|_| unsettled.is_some()) {
+            Some(shared) => exits
+                .iter()
+                .map(|exit| (exit.node, shared.still(exit.node)))
+                .collect(),
+            None => HashMap::new(),
+        },
         exits,
         standing,
     };
@@ -1634,6 +1644,18 @@ impl SeriesT {
         let any = ((STILL << 1) << MOST_SPINDLES) - 1;
         let bits = self.spinning.get(node).copied().unwrap_or(0) & any;
         bits == 0 || bits & (bit | STILL) != 0
+    }
+
+    /// The spindles the program starts that surely stand still at the block.
+    fn still(&self, node: usize) -> Vec<String> {
+        let bits = self.spinning.get(node).copied().unwrap_or(0);
+        let any = ((STILL << 1) << MOST_SPINDLES) - 1;
+        let names = self.names.iter().enumerate();
+        let turns = |place: usize| (STILL << 1) << place.min(MOST_SPINDLES - 1);
+        names
+            .filter(|(place, _)| bits & any != 0 && bits & turns(*place) == 0)
+            .map(|(_, name)| name.clone())
+            .collect()
     }
 
     /// The spindles each speed belongs to: the one its block starts, or those that turn there and
