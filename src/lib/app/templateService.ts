@@ -60,7 +60,7 @@ import { blockRange, type InspectInput } from '$lib/core/codes/inspect';
 import { initialValues } from '$lib/core/forms/values';
 import { numberClassOf, valueOf } from '$lib/core/machines/numbers';
 import { parseNumber } from '$lib/core/nc/numbers';
-import { dataEntryAfter, dataEntryOf, dataEntryStepOf } from '$lib/core/nc/dataEntry';
+import { dataEntryAfter, dataEntryOf, dataEntryStepOf, type KnownDataEntry } from '$lib/core/nc/dataEntry';
 import { blockNumberOf } from '$lib/core/nc/tokenizer';
 import { isoPartAt } from '$lib/core/profiles/isoSwitch';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
@@ -97,6 +97,7 @@ import { docs as appDocs } from '$lib/stores/documents';
 import { machines as appMachines } from '$lib/stores/machines';
 import { profiles as appProfiles } from '$lib/stores/profiles';
 import { uiState as appUiState } from '$lib/stores/uiState';
+import { modal } from '$lib/app/modalService';
 import { modals as appModals } from '$lib/app/modals';
 import { lockRefusal } from '$lib/app/readOnlyLock';
 import { status as appStatus } from '$lib/app/status';
@@ -137,6 +138,8 @@ export interface TemplateServiceDeps {
   /** `monaco/applyLines.ts`: replaces lines as one undo step. */
   applyLines(id: DocId, startLine: number, endLine: number, newLines: string[]): { changedLines: number; locked?: true };
   status: Pick<StatusService, 'show'>;
+  /** `modal.dataEntryKnown` (`DocumentLines`). */
+  dataEntryKnown?(id: DocId, line: number): KnownDataEntry | null;
   /** The clock, for `sys.date` and `sys.time`. */
   now(): Date;
   t: Translate;
@@ -268,6 +271,8 @@ export interface DocumentLines {
   editor: Pick<EditorService, 'getLineCount' | 'getLines'>;
   docs: Pick<DocumentStore, 'get'>;
   now(): Date;
+  /** `modal.dataEntryKnown`: spares the look upwards for the `G10` that opened a data entry. */
+  dataEntryKnown?(id: DocId, line: number): KnownDataEntry | null;
 }
 
 /**
@@ -306,7 +311,7 @@ export function templateEnv(io: DocumentLines, id: DocId, cp: CompiledProfile, l
     return step.inside;
   };
   if (rule !== null && prev !== null) {
-    if (from > 1) inData = dataEntryAfter((n) => io.editor.getLines(id, n, n)[0] ?? '', from - 1, cp);
+    if (from > 1) inData = dataEntryAfter((n) => io.editor.getLines(id, n, n)[0] ?? '', from - 1, cp, (n) => io.dataEntryKnown?.(id, n) ?? null);
     const data = above.map(isData);
     prev = inData ? null : nearest((i) => !data[i]);
   }
@@ -808,6 +813,7 @@ export const templates: TemplateService = createTemplateService({
   uiState: appUiState,
   applyLines: applyLinesToModel,
   status: appStatus,
+  dataEntryKnown: (id, line) => modal.dataEntryKnown(id, line),
   now: () => new Date(),
   t: translate,
 });

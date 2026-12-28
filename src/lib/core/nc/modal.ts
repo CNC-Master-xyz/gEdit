@@ -40,7 +40,7 @@ import { axisWordsOf, lookupCode, normalizeCode } from '$lib/core/codes/lookup';
 import type { CodeDb, CodeEntry, CodeSets } from '$lib/core/codes/types';
 import type { CompiledProfile, FeedUnit } from '$lib/core/profiles/types';
 import type { ParamSource } from '$lib/core/machines/types';
-import { dataEntryOf, dataEntryStep, type DataEntryRule } from './dataEntry';
+import { dataEntryOf, dataEntryStep, type DataEntryRule, type KnownDataEntry } from './dataEntry';
 import { maskComments } from './mask';
 import { tokenizeLine } from './tokenizer';
 import { namesNoTool, nextTool } from './nextTool';
@@ -1293,6 +1293,11 @@ export class ModalInterpreter {
     return snap;
   }
 
+  /** Rule 18: whether a data entry is open behind the line of a `snapshot()`. */
+  static dataOpen(s: unknown): boolean {
+    return (s as Snapshot).inner.dataOpen;
+  }
+
   /** Puts back a `snapshot()` of an interpreter built with the same profile and database. */
   restore(s: unknown): void {
     const snap = s as Snapshot | null;
@@ -1514,6 +1519,15 @@ export class ModalIndex {
     this.copier.restore(snap.interp);
     const lineState = snap.lineState === undefined ? undefined : Object.freeze({ ...snap.lineState });
     return Object.freeze({ line: k * this.every, interp: Object.freeze(this.copier.snapshot() as object), lineState });
+  }
+
+  /**
+   * The nearest valid snapshot at or before `line`, and whether a data entry is open behind it (rule 18): the
+   * rest of the way is `dataEntryAfter`'s. Nothing is copied: Enter asks this.
+   */
+  dataEntryKnown(line: number): KnownDataEntry {
+    const k = Math.max(0, Math.min(this.baseOf(Math.min(line, this.lineCount)), this.valid - 1));
+    return { line: k * this.every, open: ModalInterpreter.dataOpen(this.snapshots[k].interp) };
   }
 
   /** The interpreter `snapshotAtOrBefore` copies through; neither a build's nor a reader's. */

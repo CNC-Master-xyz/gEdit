@@ -31,6 +31,7 @@ import type { CodeDb, CodeEntry, CodeLookup } from '$lib/core/codes/types';
 import type { UserBindings } from '$lib/core/keys/userKeys';
 import type { CompareOptions } from '$lib/core/compare/types';
 import type { FieldSpec } from '$lib/core/forms/types';
+import type { KnownDataEntry } from '$lib/core/nc/dataEntry';
 import type { ModalSnapshot } from '$lib/core/nc/modal';
 import type { ModalState, NcToken } from '$lib/core/nc/types';
 import type { Settings } from '$lib/core/settings/schema';
@@ -1712,6 +1713,11 @@ export interface ModalService {
    * one): never wrong, only further away. Never blocks and never builds.
    */
   snapshotAt(id: DocId, line: number, expect: { version?: number; cp: CompiledProfile; db: CodeDb }): ModalSnapshot | null;
+  /**
+   * The nearest line at or before `line` for which the index knows whether a data entry (Fanuc `G10 L52` … `G11`)
+   * is open behind it, or null without an index: `dataEntryAfter` reads on from there. Cheap enough for a key press.
+   */
+  dataEntryKnown(id: DocId, line: number): KnownDataEntry | null;
   /** Bumps whenever any document's index gains or loses states (an edit, an idle chunk, a rebuild). */
   readonly changed: Readable<number>;
   /**
