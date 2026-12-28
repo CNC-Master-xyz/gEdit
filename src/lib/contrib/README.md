@@ -68,19 +68,17 @@ command id stays visible in this file.
     forbidden is a static `import … from '$lib/monaco/core'` (or from `monaco-editor`),
     which would put the editor in the initial bundle and evaluate it during prerender.
     `contrib/programMap.ts` and `contrib/assistant.ts` are the two examples.
-11. **Icons go through `asIcon`** (`$lib/app/icons`), and are imported from
-    `lucide-svelte/icons/<name>`, never from the `lucide-svelte` barrel:
+11. **Icons are imported from `@lucide/svelte/icons/<name>`,** never from the
+    `@lucide/svelte` barrel:
 
     ```ts
-    import Save from 'lucide-svelte/icons/save';
-    import { asIcon } from '$lib/app/icons';
+    import Save from '@lucide/svelte/icons/save';
     // …
-    { id: 'file.save', title: 'files.save', icon: asIcon(Save), run: … }
+    { id: 'file.save', title: 'files.save', icon: Save, run: … }
     ```
 
-    lucide-svelte 1.0.1 still ships Svelte 4 class typings, so a bare `icon: Save` is a
-    type error; `asIcon` holds that cast in one place (I1). The barrel costs seconds of
-    vite transform in every test file that reaches a contribution.
+    The barrel pulls in every icon and costs seconds of vite transform in every test file
+    that reaches a contribution.
 
 ## Test ids
 

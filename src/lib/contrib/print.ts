@@ -15,10 +15,9 @@
 // conditions as the dispatcher (modal open, editable target) instead of from whether the dispatcher ran, so it does
 // not matter which of the two listeners the window calls first.
 
-import FileCode from 'lucide-svelte/icons/file-code';
-import Printer from 'lucide-svelte/icons/printer';
+import FileCode from '@lucide/svelte/icons/file-code';
+import Printer from '@lucide/svelte/icons/printer';
 import { dialogs } from '$lib/app/dialogs';
-import { asIcon } from '$lib/app/icons';
 import { modals } from '$lib/app/modals';
 import { PRINT_FORM_KEY, optionsFromValues, print, printFields } from '$lib/app/print';
 import type { PrintOptions, PrintService } from '$lib/app/print';
@@ -123,7 +122,7 @@ export default {
       id: 'file.print',
       title: 'print.print',
       category: 'print.category',
-      icon: asIcon(Printer),
+      icon: Printer,
       keys: 'Mod+P',
       global: true,
       run: () => runPrint(deps),
@@ -132,7 +131,7 @@ export default {
       id: 'file.exportHtml',
       title: 'print.exportHtml',
       category: 'print.category',
-      icon: asIcon(FileCode),
+      icon: FileCode,
       global: true,
       run: () => runExportHtml(deps),
     },

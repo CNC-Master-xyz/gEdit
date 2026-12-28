@@ -2,9 +2,9 @@
 # m0..m12, rp (M12.5), m13 (M13, with the Phase 2 exit criteria), p3a (P3a, Phase 3), p3b (P3b), b1 (the bug-fix round B1), p4a (P4a, Phase 4), p4b (P4b, Phase 4), p4c (P4c, Phase 4), p4d (P4d, Phase 4), p4e (P4e, Phase 4), p4f (P4f, Phase 4), p4g (P4g, Phase 4) and p4h (P4h, Phase 4), 190 scenarios that drive the real app
 # with native key and mouse events.
 #
-# Why not on every pull request: the job takes about 40 minutes of a macOS runner before P4a and about 100 with
-# P4a's 300,000-line scenario (the build of the patched app alone is about two), it owns the runner's one screen for that time, and
-# macOS minutes are the scarce ones. It runs on every push to main (so a merge that breaks a
+# Why not on every pull request: the job takes about an hour of a macOS runner (58 minutes on 2026-12-11, of which
+# about four build the patched app without a cache), it owns the runner's one screen for that time, and
+# macOS runners are the scarce ones. It runs on every push to main (so a merge that breaks a
 # window, dialog or file behaviour shows up within the hour) and by hand from the Actions
 # tab (workflow_dispatch) when a pull request touches the window, dialogs, file handling or
 # keyboard handling and a maintainer wants the answer before merging. The manual run takes an optional `scenarios`
@@ -48,34 +48,14 @@ jobs:
   harness:
     name: Runtime harness (macOS 15)
     runs-on: macos-15
-    # 45 before P4a (the runs took 39 to 41 minutes), 75 in the first P4a version, 150 now. What the job holds: the
-    # suite as it was, 41 minutes with the build; p4-geometry, 2 minutes; and p4-perf, which runs five scripts on 300,000
-    # lines (translate, rotate 90 and mirror in X on the straight-line program, then rotate and mirror at 30 degrees
-    # on the arc-heavy one), each of which the app lets run for 900 s. Measured on the development Mac (background
-    # priority, user time): about 170, 245, 210, 560 and 625 s, 1,810 s together; a hosted runner is 1.2 to 1.5 times
-    # slower, so at most 45 minutes, plus about 1.5 minutes per run for opening the file, the expected result, the
-    # apply, the comparison and the undo (8 minutes): p4-perf is 45 to 55 minutes before the scripts are optimised
-    # and the whole job about 100 (it has not been measured on a runner yet). The most the job can hold is every
-    # one of the five killed at 900 s, 5 x 17 = 85 minutes for p4-perf and 128 for the job; 150 leaves the scenario
-    # able to report that instead of the job being cancelled under it. p4-perf is not retried (it declares
-    # `retry: false`; a second run of five scripts would double its time). Tighten this after the first hosted run
-    # and after the optimisation of the scripts.
+    # Measured on the whole suite, run 48685667519 on dev (2026-12-11, no cache): 190 passed, none on the retry;
+    # 58 minutes for the job, of which 4 the build of the patched app, 1 clippy and 52 the suite. Its longest
+    # scenarios: p4-perf 4.5 minutes, m12-perf 2.6, exit2-nopython 2.3. A run in which many scenarios fail is
+    # longer, because each is run a second time (73 minutes with 15 of 164 failing, 2026-10-26).
     #
-    # P4e adds three scenarios, p4-split, p4-channels and p4-compare (none has been run on a runner yet, and the
-    # numbers here are an estimate by counting, not a measurement). They are key and mouse scenarios on programs of
-    # a few hundred lines, with no larger program and no script; their cost is the settle waits (`idle`, at least
-    # 0.15 s each) after every command, key press and layout change, about 70, 150 and 60 of them, a few dozen
-    # native key presses, and the build of two to three editors per section. Against the nearest measured ones,
-    # the M12 channel and M11 compare scenarios (1.5 to 4 minutes each on a runner), that is 3 minutes for
-    # p4-split, 7 for p4-channels and 3 for p4-compare, 13 minutes together; their own timeouts are 7, 15 and 7
-    # minutes. So the job is about 115 minutes by the estimate above (141 if all five p4-perf scripts run into
-    # their 900 s). The limit stays 150: it holds both, and is exceeded only when p4-perf is killed on every script
-    # AND two of the P4e scenarios fail and are run a second time. Wave X (v1.2.0) added 8 scenarios (P4b, P4c, P4d)
-    # and the p4-perf sections D-F (about 10 minutes more, its timeout 9600 s). T002, from the hosted Wave X runs
-    # (2026-10-26): 62 minutes for the green run (164 scenarios, one retry), 73 minutes for a run with 15 scenarios
-    # failing and run a second time. Wave Y adds 26 scenarios (p4f 11, p4g 7, p4h 8; none has run on a runner yet),
-    # about 10 minutes at the same rate. 120 holds both with room; like before, it is exceeded only when p4-perf runs
-    # into its own timeouts.
+    # p4-perf is what the limit of 120 does not hold. It runs five scripts on 300,000 lines, each of which the app
+    # lets run for 900 s, and its own timeout is 9600 s: when the scripts run into their limit, the job is cancelled
+    # under the scenario. It is not retried (it declares `retry: false`; a second run would double its time).
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
@@ -114,6 +94,14 @@ jobs:
       - name: Harness Rust passes clippy
         run: |
           tests/runtime/clippy.sh 2>&1 | tee "$RUNNER_TEMP/logs/clippy.log"
+          exit "${PIPESTATUS[0]}"
+        shell: bash
+
+      # The tests of harness.rs itself, which no `cargo test` of ci.yml sees either: among them the guard that
+      # decides what a scenario may remove, so they run before the suite does.
+      - name: Harness Rust tests
+        run: |
+          tests/runtime/rust-tests.sh 2>&1 | tee "$RUNNER_TEMP/logs/rust-tests.log"
           exit "${PIPESTATUS[0]}"
         shell: bash
 

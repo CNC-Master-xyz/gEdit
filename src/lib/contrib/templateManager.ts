@@ -19,10 +19,9 @@
 // profile and database, so the block numbers, the candidates and the labels are what the document's
 // own machine reads.
 
-import FilePen from 'lucide-svelte/icons/file-pen';
-import LayoutTemplate from 'lucide-svelte/icons/layout-template';
+import FilePen from '@lucide/svelte/icons/file-pen';
+import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 import TemplateManager from '$lib/components/dialogs/TemplateManager.svelte';
-import { asIcon } from '$lib/app/icons';
 import { dialogs } from '$lib/app/dialogs';
 import { files } from '$lib/app/fileOps';
 import { lockRefusal } from '$lib/app/readOnlyLock';
@@ -257,7 +256,7 @@ export default {
       id: 'templates.manage',
       title: 'templateManager.manage',
       category: 'templateManager.category',
-      icon: asIcon(FilePen),
+      icon: FilePen,
       global: true,
       enabled: hasDocument,
       run: () => manage(),
@@ -266,7 +265,7 @@ export default {
       id: 'templates.fromSelection',
       title: 'templateManager.fromSelection',
       category: 'templateManager.category',
-      icon: asIcon(LayoutTemplate),
+      icon: LayoutTemplate,
       global: true,
       enabled: hasDocument,
       run: () => fromSelection(),

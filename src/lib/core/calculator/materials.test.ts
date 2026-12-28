@@ -49,14 +49,11 @@ describe('the starter list', () => {
     expect(STARTER_LIST.rows.every((row) => row.verify === true && row.note !== '')).toBe(true);
   });
 
-  it('names its source once, and says what the values are good for', () => {
-    expect(STARTER_LIST.source).toContain('Tabellenbuch Zerspantechnik');
-    expect(STARTER_LIST.source).toContain('Europa-Lehrmittel');
-    expect(STARTER_LIST.source).toContain('1st edition 2015');
-    expect(STARTER_LIST.source).toContain('chip thickness of 0.2 mm');
-    expect(STARTER_LIST.source).toContain('roughing');
-    expect(STARTER_LIST.source).toContain('tool wear');
-    expect(STARTER_LIST.source).toContain('Verify');
+  it('says what the values are good for, and names no source', () => {
+    expect(STARTER_LIST.source).toBe(
+      'Typical values for a chip thickness of 0.2 mm, for roughing, without tool wear. ' +
+        'Verify them before you rely on them.',
+    );
   });
 
   it('reads back without a problem, as a file of its own', () => {
