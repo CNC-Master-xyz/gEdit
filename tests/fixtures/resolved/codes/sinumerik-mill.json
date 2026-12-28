@@ -7427,7 +7427,7 @@
           "id": "mid",
           "label": "Largest depth of cut (radius or diameter: verify)",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         },
@@ -7464,7 +7464,7 @@
           "id": "ff1",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -7474,7 +7474,7 @@
           "id": "ff2",
           "label": "Feed into undercuts (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "type": "number"
         },
         {
@@ -7483,7 +7483,7 @@
           "id": "ff3",
           "label": "Finishing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "type": "number"
         },
         {

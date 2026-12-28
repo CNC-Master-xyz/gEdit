@@ -385,6 +385,11 @@ describe('the reviewed templates write safe blocks', () => {
     expect(body.indexOf('G97')).toBeLessThan(body.indexOf('CYCLE92('));
   });
 
+  it('5h-16: the stock removal takes no infeed and no feed of 0', () => {
+    // Alarm 61610: no infeed depth (BS.000503-DE p.667); 61003: no feed in the cycle (p.562).
+    expect(['mid', 'ff1', 'ff2', 'ff3'].map((id) => field('stock-removal', id)?.min)).toEqual([0.001, 0.0001, 0.0001, 0.0001]);
+  });
+
   it('5h-15: no template lets a cutting speed count as a spindle speed', () => {
     // G94 and G95 end the constant cutting speed of G96, and the S written last then counts in rpm:
     // S220 of the tool start becomes 220 rpm. Only the program start, which stands above every S,

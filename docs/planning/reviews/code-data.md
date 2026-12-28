@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-415 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 533 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+417 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 533 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -14,8 +14,8 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Dialect | File | Entries |
 |---|---|---|
 | Fanuc mill | `fanuc.json` | 50 |
-| Fanuc lathe (system A) | `fanuc-lathe.json` | 24 |
-| Fanuc lathe, system B | `fanuc-lathe-b.json` | 14 |
+| Fanuc lathe (system A) | `fanuc-lathe.json` | 25 |
+| Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
 | Heidenhain Klartext | `heidenhain.json` | 75 |
 | Okuma | `okuma.json` | 60 |
 | Sinumerik (turning and milling) | `sinumerik.json` | 192 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2396** |
+| **Total** | | **2398** |
 
 The 257 templates have their own page: [templates.md](templates.md).
 
@@ -319,6 +319,17 @@ File `okuma.json`. The hover text and Edit Cycle took 0 for words the control re
 | [ ] | `G184` | Driven-tool tapping | LG33-019-R22 p.222-223; LG37-005-R4 p.293 | As `G181`. |
 | [ ] | `G189` | Driven-tool reaming | LG33-019-R22 p.229; LG37-005-R4 p.293 | As `G181`. |
 
+### Fanuc lathe: limits of the cycle words, 2026-12-28 (2)
+
+Files `fanuc-lathe.json` and `fanuc-lathe-b.json`. The hover text and Edit Cycle took 0 for words the control refuses at 0 (roadmap 5h-16). These now start at 0.0001. The limit is compared with the value as the machine reads it, so `Q500` in steps of 0.001 mm is 0.5, and one step of an inch program (0.0001) passes. `G32` of system A and `G33` of system B are marked for review with this change; the other codes have rows of their own on this page, and the row here says what changed.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G32` (system A), `G33` (system B) | Threading pass | B-63604EN-01 p.77-78 | The lead `F` must be above 0; the table of the leads begins at 0.0001 mm. |
+| [ ] | `G71` to `G76` | Roughing, pecking, grooving and threading cycles | B-64694EN p.1607, p.1609; B-63604EN-01 p.751; B-63834GE-01 p.771; B-64610EN p.288-290 | Must be above 0: the depth `U` of `G71` and `W` of `G72`, the passes `R` of `G73` (at least 1), the pecks `Q` of `G74` and `P` of `G75`, the thread height `P` and first cut `Q` of `G76` (alarm 062, PS0062), and every feed (PS0011). May be 0: the step between the grooves when there is only one groove, and the smallest cut `Q` of `G76`. |
+| [ ] | `G90`, `G92`, `G94` (system A); `G77`, `G78`, `G79` | Single passes | B-64694EN p.1607; B-63604EN-01 p.77-78 | The feed or lead must be above 0. |
+| [ ] | `G83` to `G85`, `G87` to `G89`, `G83.5`, `G83.6`, `G87.5`, `G87.6` | Drilling, tapping and boring | B-64694EN p.1607; B-64694EN-1 p.96-100; B-64610EN p.281-282 | The feed must be above 0. `K0` only stores the cycle, or drills once where bit 4 of parameter 5105 is 1. A peck `Q` left out: one go. **Open question:** no page says what `Q0` does, so it is still taken. |
+
 ### Sinumerik: added in the control help round (16)
 
 File `sinumerik.json`.
@@ -421,7 +432,7 @@ File `fanuc.json`, 50 entries (1 in [the section above](#changed-with-the-fixes-
 
 ## Fanuc lathe (system A)
 
-File `fanuc-lathe.json`, 24 entries (15 below, 3 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 6 in [the control help section](#added-in-the-control-help-round)).
+File `fanuc-lathe.json`, 25 entries (1 in [the section of the cycle words](#fanuc-lathe-limits-of-the-cycle-words-2026-12-28-2), 15 below, 3 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 6 in [the control help section](#added-in-the-control-help-round)).
 
 ### Fanuc lathe (system A): Compensation (G40-G49 family) (2)
 
@@ -462,7 +473,7 @@ These three are in the data of the system A file as well as in the system B file
 
 ## Fanuc lathe, system B
 
-File `fanuc-lathe-b.json`, 14 entries (1 below, 3 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 10 in [the control help section](#added-in-the-control-help-round)).
+File `fanuc-lathe-b.json`, 15 entries (1 in [the section of the cycle words](#fanuc-lathe-limits-of-the-cycle-words-2026-12-28-2), 1 below, 3 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 10 in [the control help section](#added-in-the-control-help-round)).
 
 ### Fanuc lathe, system B: Motion, reference positions and coordinate system (1)
 
@@ -742,7 +753,7 @@ H740PB0031E; the PDF page of each entry stands in the test `src/lib/data/codes/m
 
 | Done | Entries | Count | Source | What to check |
 |---|---|---|---|---|
-| [ ] | G codes | 95 | `PAGES` in the test | Label, description, group and words. |
+| [ ] | G codes | 95 | `PAGES` in the test | Label, description, group and words. **Changed 2026-12-28 (5h-16):** the feeds of the turning, drilling and tapping cycles and the leads `F` and `E` must be above 0 (H740PB0031E p.112, p.116; H740HA0030E p.475-476). **Open question:** the depths, pecks and thread heights of `G71` to `G76` still take 0, because no page says what the control does with it. |
 | [ ] | M codes | 37 | `PAGES` in the test, mostly samples of the manual | Label and description against the M code list of your machine, which was not available. |
 | [ ] | Address texts | 18 | paper §2, §3 | The meaning of each letter. |
 | [ ] | Removed codes | 51 | the G list, pages 34 to 37 | That your control does not have them: 41 G codes, `M7`, `M19`, `M29`, `M198` and six macro functions. |

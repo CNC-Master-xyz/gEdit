@@ -450,6 +450,7 @@ Code entries and templates. Everything written here comes from the manuals knowl
 - [ ] 5h-13 **New Template from Selection, `CALL LBL QS1`** is noted, but the numbered labels of the selection still become fields, although the string may name one of them. Found with 5h-09.
 - [x] 5h-14 **User guide, templates:** the page says a block number behind a block-delete slash (`/N40`) stays as written; it is written `/{{N}}` when nothing points at it. Found with 5h-09. *Done 2026-12-28:* the page says so now.
 - [x] 5h-15 **Sinumerik templates `grooving` and `part-off`:** they wrote `G95`, which ends the constant cutting speed of the shipped tool start, so its `S220` counted as 220 rpm. *Done 2026-12-28:* `grooving` asks for the cutting speed and the speed limit and writes `G96 S… LIMS=… F…`, `part-off` writes `G97`, which keeps the speed the spindle has and also reads the feeds in mm per revolution; the other templates write no `G94` or `G95` behind a speed.
+- [x] 5h-16 **Limits of the lathe cycle words, Fanuc and Mazak:** the hover text and Edit Cycle took 0 for depths, pecks and feeds the control refuses; the templates were fixed with 5h-05. *Done 2026-12-28:* they must be above 0 wherever a page says so, and where 0 has a meaning it stays and the label says it; the infeed and the feeds of the Sinumerik `stock-removal` template too ([rows](reviews/code-data.md#fanuc-lathe-limits-of-the-cycle-words-2026-12-28-2)). For the depths of the Mazak cycles and `Q0` of the Fanuc lathe peck no page was found; they are as before.
 
 ### 5i Backlog features
 

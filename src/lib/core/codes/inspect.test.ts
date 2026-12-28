@@ -297,7 +297,7 @@ describe('a Fanuc lathe (G-code system A)', () => {
     const second = inspectBlock(doc(text, 8), view, null, state({ ...base, block: { cycle: 'G76', pitchFeed: true } }));
     expect(checkValue(row(second, 'P1200'), '1200', view)).toEqual({ key: 'inspector.why.needsMachine' });
     const f = row(second, 'F1.5');
-    expect(checkValue(f, '-1', view)).toEqual({ key: 'inspector.why.min', params: { min: '0' } });
+    expect(checkValue(f, '-1', view)).toEqual({ key: 'inspector.why.min', params: { min: '0.0001' } });
     expect(checkValue(f, 'x', view)).toEqual({ key: 'inspector.why.notANumber' });
     expect(checkValue(f, '1,75', view)).toBeNull();
   });

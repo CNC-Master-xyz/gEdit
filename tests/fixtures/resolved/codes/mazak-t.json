@@ -695,13 +695,13 @@
         {
           "address": "F",
           "label": "Thread lead per turn of the spindle",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feedPerRev"
         },
         {
           "address": "E",
           "label": "Exact thread lead, or threads per inch where parameter F91 bit 7 says so",
-          "min": 0
+          "min": 0.0001
         }
       ],
       "pitchFeed": true,
@@ -737,13 +737,13 @@
         {
           "address": "F",
           "label": "Lead at the start point",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feedPerRev"
         },
         {
           "address": "E",
           "label": "Exact thread lead, or threads per inch where parameter F91 bit 7 says so",
-          "min": 0
+          "min": 0.0001
         },
         {
           "address": "K",
@@ -1116,7 +1116,7 @@
           "address": "F",
           "block": 2,
           "label": "Roughing feed (a feed inside the contour blocks is not used)",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "unit": "feed"
         },
@@ -1197,7 +1197,7 @@
           "address": "F",
           "block": 2,
           "label": "Feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "unit": "feed"
         },
@@ -1294,7 +1294,7 @@
           "address": "F",
           "block": 2,
           "label": "Thread lead per turn of the spindle",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "unit": "feedPerRev"
         },
@@ -1302,7 +1302,7 @@
           "address": "E",
           "block": 2,
           "label": "Exact thread lead, or threads per inch where parameter F91 bit 7 says so",
-          "min": 0,
+          "min": 0.0001,
           "position": "none"
         },
         {
@@ -1372,7 +1372,7 @@
         },
         {
           "address": "Q",
-          "label": "Peck depth, a radius value; write it again in every block that pecks",
+          "label": "Peck depth, a radius value; write it again in every block that pecks; left out: the hole is drilled in one go",
           "min": 0,
           "position": "none",
           "unit": "increment"
@@ -1388,7 +1388,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "unit": "feed"
         },
@@ -1466,7 +1466,7 @@
         {
           "address": "F",
           "label": "Feed: pitch times speed under G98, the pitch under G99",
-          "min": 0,
+          "min": 0.0001,
           "position": "none"
         },
         {
@@ -1545,7 +1545,7 @@
         {
           "address": "F",
           "label": "Feed: pitch times speed under G98, the pitch under G99",
-          "min": 0,
+          "min": 0.0001,
           "position": "none"
         },
         {
@@ -1624,7 +1624,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "unit": "feed"
         },
@@ -1693,7 +1693,7 @@
         },
         {
           "address": "Q",
-          "label": "Peck depth, a radius value; write it again in every block that pecks",
+          "label": "Peck depth, a radius value; write it again in every block that pecks; left out: the hole is drilled in one go",
           "min": 0,
           "position": "none",
           "unit": "increment"
@@ -1709,7 +1709,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "unit": "feed"
         },
@@ -1787,7 +1787,7 @@
         {
           "address": "F",
           "label": "Feed: pitch times speed under G98, the pitch under G99",
-          "min": 0,
+          "min": 0.0001,
           "position": "none"
         },
         {
@@ -1866,7 +1866,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "unit": "feed"
         },
@@ -1935,7 +1935,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         }
       ],
@@ -1982,13 +1982,13 @@
         {
           "address": "F",
           "label": "Thread lead per turn of the spindle",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feedPerRev"
         },
         {
           "address": "E",
           "label": "Exact thread lead, or threads per inch where parameter F91 bit 7 says so",
-          "min": 0
+          "min": 0.0001
         }
       ],
       "pitchFeed": true,
@@ -2056,7 +2056,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         }
       ],
@@ -2641,7 +2641,7 @@
           "address": "F",
           "block": 2,
           "label": "Roughing feed (a feed inside the contour blocks is not used)",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "unit": "feed"
         },
@@ -2721,7 +2721,7 @@
           "address": "F",
           "block": 2,
           "label": "Roughing feed (a feed inside the contour blocks is not used)",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "unit": "feed"
         },
@@ -2802,7 +2802,7 @@
           "address": "F",
           "block": 2,
           "label": "Feed",
-          "min": 0,
+          "min": 0.0001,
           "position": "none",
           "unit": "feed"
         },
@@ -3766,7 +3766,7 @@
         {
           "address": "F",
           "label": "Feed: pitch times speed under G98, the pitch under G99",
-          "min": 0,
+          "min": 0.0001,
           "position": "none"
         },
         {

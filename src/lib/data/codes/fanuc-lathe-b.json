@@ -7,6 +7,7 @@
     {
       "code": "G33",
       "group": "motion",
+      "review": "pending",
       "modal": true,
       "pitchFeed": true,
       "sets": { "motion": "feed" },
@@ -25,7 +26,7 @@
           "address": "F",
           "label": "Thread lead per revolution",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feedPerRev"
         }
       ]
@@ -64,7 +65,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         }
       ]
@@ -96,7 +97,7 @@
           "address": "F",
           "label": "Thread lead per revolution",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feedPerRev"
         },
         {
@@ -134,7 +135,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         }
       ]
@@ -227,7 +228,7 @@
         {
           "address": "Q",
           "position": "none",
-          "label": "Peck depth in least increments, without a point (µm on a metric IS-B machine)",
+          "label": "Peck depth in least increments, without a point (µm on a metric IS-B machine); left out: the hole is drilled in one go",
           "min": 0,
           "unit": "increment"
         },
@@ -243,13 +244,13 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
           "address": "K",
           "position": "none",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "expandRole": "repeat",
           "min": 0,
           "unit": "count"
@@ -295,13 +296,13 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
           "address": "K",
           "position": "none",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "expandRole": "repeat",
           "min": 0,
           "unit": "count"
@@ -347,13 +348,13 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
           "address": "K",
           "position": "none",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "expandRole": "repeat",
           "min": 0,
           "unit": "count"
@@ -393,12 +394,12 @@
           "position": "none",
           "label": "Thread lead",
           "required": true,
-          "min": 0
+          "min": 0.0001
         },
         {
           "address": "K",
           "position": "none",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "expandRole": "repeat",
           "min": 0,
           "unit": "count"
@@ -437,13 +438,13 @@
           "position": "none",
           "label": "Boring feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
           "address": "K",
           "position": "none",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "expandRole": "repeat",
           "min": 0,
           "unit": "count"
@@ -473,7 +474,7 @@
         {
           "address": "Q",
           "position": "none",
-          "label": "Peck depth in least increments, without a point (µm on a metric IS-B machine)",
+          "label": "Peck depth in least increments, without a point (µm on a metric IS-B machine); left out: the hole is drilled in one go",
           "min": 0,
           "unit": "increment"
         },
@@ -489,13 +490,13 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
           "address": "K",
           "position": "none",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "expandRole": "repeat",
           "min": 0,
           "unit": "count"
@@ -541,13 +542,13 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
           "address": "K",
           "position": "none",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "expandRole": "repeat",
           "min": 0,
           "unit": "count"
@@ -593,13 +594,13 @@
           "position": "none",
           "label": "Drilling feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
           "address": "K",
           "position": "none",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "expandRole": "repeat",
           "min": 0,
           "unit": "count"
@@ -639,12 +640,12 @@
           "position": "none",
           "label": "Thread lead",
           "required": true,
-          "min": 0
+          "min": 0.0001
         },
         {
           "address": "K",
           "position": "none",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "expandRole": "repeat",
           "min": 0,
           "unit": "count"
@@ -683,13 +684,13 @@
           "position": "none",
           "label": "Boring feed",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "unit": "feed"
         },
         {
           "address": "K",
           "position": "none",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "expandRole": "repeat",
           "min": 0,
           "unit": "count"

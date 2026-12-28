@@ -6694,7 +6694,7 @@
           "help": "Whether this is a radius or a diameter depends on DIAMON and on the cycle setting of the machine. Check it before the first run.",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999.999,
           "default": "2",
           "decimals": "as-entered"
@@ -6731,7 +6731,7 @@
           "label": "Roughing feed (mm/rev)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "0.3",
           "decimals": "as-entered"
@@ -6740,7 +6740,7 @@
           "id": "ff2",
           "label": "Feed into undercuts (mm/rev)",
           "type": "number",
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "0.15",
           "decimals": "as-entered"
@@ -6749,7 +6749,7 @@
           "id": "ff3",
           "label": "Finishing feed (mm/rev)",
           "type": "number",
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "0.1",
           "decimals": "as-entered"
