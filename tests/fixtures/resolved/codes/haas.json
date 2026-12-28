@@ -1895,7 +1895,6 @@
       "code": "G68.3",
       "conflicts": [
         "radiusComp",
-        "lengthComp",
         "cycle",
         "surfaceSpeed",
         "code:G68",
@@ -1906,7 +1905,7 @@
         "frame:polar",
         "frame:cylindrical"
       ],
-      "description": "Makes the coordinate system whose Z axis is the present direction of the tool the one the program is written in. X, Y and Z give its origin in absolute values (the present position when left out); R turns it about its Z axis. G69 ends it.",
+      "description": "Makes the coordinate system whose Z axis is the present direction of the tool the one the program is written in. X, Y and Z give its origin in absolute values (the present position when left out); R turns it about its Z axis. A tool length offset may stay on. G69 ends it.",
       "frame": "open",
       "group": "frame",
       "label": "Tilted working plane from the tool direction",

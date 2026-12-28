@@ -5276,6 +5276,11 @@ fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<Condition> {
                 return NOT;
             }
             if let Some(group) = name.strip_prefix("frame:") {
+                // The first block of a set is the one that is refused.
+                let mut series = run.series.iter();
+                if series.any(|above| above.code == own && above.numbers.len() > 1) {
+                    return NOT;
+                }
                 // `G17 G68 X0 Y0 R30.` names the plane of the rotation it opens (Brother C p. 68).
                 let plane = interp
                     .entry(own)

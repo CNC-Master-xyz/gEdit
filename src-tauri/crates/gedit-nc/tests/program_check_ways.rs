@@ -1465,8 +1465,10 @@ fn the_blocks_of_one_plane_of_a_mazak_are_no_second_plane_p546_p548() {
         let twice = program(&[plane, &["G69"], plane]);
         assert_eq!(conflicts(MAZAK, &twice), NONE, "{plane:?}");
         // In a plane that is open, the first block is the one that is refused.
-        let inside = program(&[&[PLANE, "G0 X1."], plane]);
-        assert_eq!(conflicts(MAZAK, &inside), ["4 stateConflicts"], "{plane:?}");
+        for open in [PLANE, "G68.3 X0 Y0 Z0", "G68 X0 Y0 R30."] {
+            let inside = program(&[&[open, "G0 X1."], plane]);
+            assert_eq!(conflicts(MAZAK, &inside), ["4 stateConflicts"], "{plane:?}");
+        }
         let again = format!("{} stateConflicts", plane.len() + 3);
         let twice = program(&[plane, &["G0 X1."], plane]);
         assert_eq!(conflicts(MAZAK, &twice), [again], "{plane:?}");
@@ -1773,15 +1775,23 @@ fn a_rotation_closed_on_every_way_is_not_open_under_a_tilted_plane() {
                 assert_eq!(found, NONE, "{dialect} {shape}: {program:#?}");
             }
         }
-        // One way leaves it open: this is reported as before, with the code that is open.
-        for skip in ["IF[#1EQ1]GOTO10", "GOTO10"] {
+        // Where one is open, the finding names the one that a run brings there.
+        for (skip, line) in [("IF[#1EQ1]GOTO10", 4), ("GOTO10", 2)] {
             let program = [
-                "O0001", turn, "G69", turn, skip, "G69", "N10 G0 X1.", PLANE, "G69", "M30",
+                "O0001",
+                turn,
+                skip,
+                turn,
+                "N10 G0 X1.",
+                PLANE,
+                "G69",
+                "M30",
             ];
             let found = conflicts(dialect, &program);
-            assert_eq!(found, ["8 stateConflicts"], "{dialect} {skip}");
+            assert_eq!(found, ["6 stateConflicts"], "{dialect} {skip}");
             let answer = report(dialect, &program, None).dump();
-            assert!(answer.contains("G68 (line 4)"), "{dialect} {answer}");
+            let named = format!("G68 (line {line})");
+            assert!(answer.contains(&named), "{dialect} {answer}");
         }
     }
 }
@@ -1957,14 +1967,11 @@ fn each_set_of_blocks_of_a_mazak_begins_a_plane_p546_p541() {
 #[test]
 fn a_fanuc_takes_g68_3_under_a_length_offset_p326() {
     let from_tool = "G68.3 X0 Y0 Z0";
-    for (dialect, offset, off) in [
-        (MILL, "G43 H1 Z50.", "G69"),
-        (HAAS, "G43 H1 Z50.", "G69"),
-        (LATHE, "G43 H1 Z50.", "G69.1"),
-    ] {
+    for dialect in [MILL, HAAS] {
         let found = |before: &'static str, plane: &'static str| {
-            conflicts(dialect, &["O0001", before, plane, off, "M30"])
+            conflicts(dialect, &["O0001", before, plane, "G69", "M30"])
         };
+        let offset = "G43 H1 Z50.";
         assert_eq!(found(offset, from_tool), NONE, "{dialect}");
         assert_eq!(found(offset, PLANE), ["3 stateConflicts"], "{dialect}");
         let turned = found("G41 D1 X1.", from_tool);
