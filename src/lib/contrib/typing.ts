@@ -53,12 +53,16 @@
 import CaseUpper from '@lucide/svelte/icons/case-upper';
 import ListOrdered from '@lucide/svelte/icons/list-ordered';
 import Space from '@lucide/svelte/icons/space';
+import { modal } from '$lib/app/modalService';
 import { status } from '$lib/app/status';
 import { isBlankLine, wouldJoinBlocks } from '$lib/core/nc/typing';
 import type { JoinSelection, KeyInput, TypingSite } from '$lib/core/nc/typing';
 import { decideTyping } from '$lib/core/nc/autoSpace';
 import { blockBaseLine, decideAutoNumber, type AutoNumberRefusal } from '$lib/core/nc/autoNumber';
+import { sectionLineTest } from '$lib/core/channels/resolve';
+import type { SectionPatterns } from '$lib/core/channels/types';
 import { blockNumberLabel } from '$lib/core/nc/blockNumbering';
+import type { KnownDataEntry } from '$lib/core/nc/dataEntry';
 import { inBlockComment } from '$lib/core/nc/tokenizer';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { notifyContextChanged } from '$lib/app/registry/commands';
@@ -284,12 +288,19 @@ function closeSuggestions(instance: TypingEditor): void {
 export interface TypingDeps {
   activeDocId(): DocId | null;
   readOnly(id: DocId): boolean;
-  effective(id: DocId): { cp: CompiledProfile; editing: { forceUppercase?: boolean; preventLineJoin?: boolean } };
+  effective(id: DocId): {
+    cp: CompiledProfile;
+    editing: { forceUppercase?: boolean; preventLineJoin?: boolean };
+    /** 5d-53: the machine's section lines that take no block number. */
+    sections?: SectionPatterns;
+  };
   uppercaseOn(id: DocId): boolean;
   autoSpaceOn(id: DocId): boolean;
   autoNumberOn(id: DocId): boolean;
   /** False for a document that is not an NC program (`.json`, `.py`): no typing option acts there. */
   applies(id: DocId): boolean;
+  /** `modal.dataEntryKnown`: whether a data entry is open above `line`, from the modal index. */
+  dataEntryKnown?(id: DocId, line: number): KnownDataEntry | null;
   hint(text: string): void;
   /** The `Selection` class for the end state of `executeEdits`; `null` until Monaco has loaded. */
   makeSelection(line: number, column: number): unknown | null;
@@ -413,7 +424,7 @@ function handleEnter(
   const s = selections[0];
   const line = s.positionLineNumber;
   if (model.getLineLength(line) > MAX_TYPING_LINE) return false;
-  const cp = deps.effective(id).cp;
+  const { cp, sections } = deps.effective(id);
   // A line too long to read per key reads as empty: no number, no continuation. The length is the text's own:
   // asking the model for it first costs more than reading an ordinary line (two lookups in its tree), and the
   // walk below an Enter reads thousands of lines.
@@ -422,7 +433,11 @@ function handleEnter(
     return text.length > MAX_TYPING_LINE ? '' : text;
   };
   const lineCount = model.getLineCount();
-  const answer = decideAutoNumber({ line, column: s.positionColumn, lineCount, read, inPane: isPaneModel(model) }, cp);
+  const sectionLine = sectionLineTest(cp, sections);
+  // A channel pane has lines of its own; the index is the document's.
+  const inPane = isPaneModel(model);
+  const known = inPane ? undefined : (n: number) => deps.dataEntryKnown?.(id, n) ?? null;
+  const answer = decideAutoNumber({ line, column: s.positionColumn, lineCount, read, inPane, sectionLine, known }, cp);
   if (answer.kind === 'plain') return false;
   if (answer.kind === 'none') {
     deps.hint(refusalMessage(answer, cp));
@@ -470,12 +485,13 @@ function realDeps(docId: () => DocId | null = () => docs.getActiveId()): TypingD
     readOnly: (id) => docs.get(id)?.readOnly === true,
     effective: (id) => {
       const eff = machines.effective(id);
-      return { cp: eff.cp, editing: eff.profile.editing ?? {} };
+      return { cp: eff.cp, editing: eff.profile.editing ?? {}, sections: eff.machine?.unnumberedSections };
     },
     uppercaseOn,
     autoSpaceOn,
     autoNumberOn,
     applies: isNcDocument,
+    dataEntryKnown: (id, line) => modal.dataEntryKnown(id, line),
     // Both hints are warnings: the key did not do all it does elsewhere.
     hint: (text) => status.show(text, { warning: true }),
     makeSelection: (line, column) => (selectionCtor ? new selectionCtor(line, column, line, column) : null),

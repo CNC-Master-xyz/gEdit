@@ -45,6 +45,8 @@ export default {
    * a value, a unit, a parameter's meaning and a machine name in a placeholder are data.
    */
   context: {
+    /** A word of a data entry (Fanuc `G10 L52` … `G11`): the whole hover, no meaning of its letter is given. */
+    dataEntry: 'a value written to the control (data behind {code}), not a word of the program',
     /** The one context line of an address word: `X — target, diameter, absolute (G90)`. */
     line: '{address} — {parts}',
     target: 'target',

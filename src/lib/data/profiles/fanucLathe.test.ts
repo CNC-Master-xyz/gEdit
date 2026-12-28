@@ -607,8 +607,13 @@ describe('what the lathe profile inherits and what it states', () => {
     expect(compiled(MILL).profile.machineParams?.diameter).toBeUndefined();
     // v1.2.0 manual-check fix round (D3-4c): the mill's one variant, what a T on the M6 line is.
     expect(compiled(MILL).profile.machineParams?.variants?.map((v) => v.id)).toEqual(['toolOnChangeLine']);
-    // Klartext declares no machine parameters at all, so it has no machine item (§8.8).
-    expect(compiled(KLARTEXT).profile.machineParams).toBeUndefined();
+    // 5d-44: both Heidenhain dialects declare one, how many M functions a block takes.
+    for (const id of [KLARTEXT, 'heidenhain-iso']) {
+      expect(Object.keys(compiled(id).profile.machineParams ?? {}), id).toEqual(['variants']);
+      expect(compiled(id).profile.machineParams?.variants?.map((v) => v.id), id).toEqual(['mCodes']);
+    }
+    // Fagor declares no machine parameters at all, so it has no machine item (§8.8).
+    expect(compiled('fagor-8065').profile.machineParams).toBeUndefined();
     // M12 (P12, the owner's decision of 2026-10-07, §8.9): channel presets are offered,
     // never applied, and every one is `verify`; `channelPresets.test.ts` pins which profile
     // declares which. The mill and Klartext declare none.

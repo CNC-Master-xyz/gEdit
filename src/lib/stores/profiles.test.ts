@@ -92,7 +92,7 @@ describe('the profile list', () => {
       file: null,
       chain: ['heidenhain-klartext'],
       // Klartext declares no machine parameters, so it has no machine item at all (§8.8).
-      hasMachineParams: false,
+      hasMachineParams: true,
     });
   });
 

@@ -2243,6 +2243,7 @@ group ends with `M02` and `%`. A wait is `!`, the number of the other group and 
 | The channels | `1` and `2` |
 | Advanced: a section starts at the line matching | `^\s*\$(?<channel>[1-9])(?!\d)` |
 | Advanced: a section ends at the line matching | `^\s*\$0(?!\d)` |
+| Advanced: Section lines take no block number | ticked |
 | Advanced: these codes are found by a pattern | `!\s*[1-9]?\s*L\s*(?<mark>\d{1,3})(?!\d)` |
 | Paths named by | *Every path* |
 
@@ -2258,9 +2259,12 @@ four things:
   make the groups wait for each other too, and *All waits match* says nothing about them.
 - **Check Program reports the second group as text behind the program end**, because the first
   group ends with `M02` and `%`. Ignore that finding.
-- **Renumber gives the lines `$1` and `$2` a number** (`N70 $2`), also on a machine with these
-  settings, and then no group is found any more. Renumber the lines of one group at a time without
-  its `$` line, or do not renumber.
+- **Tick *Section lines take no block number*.** Without the tick, Renumber gives the lines `$1`
+  and `$2` a number (`N70 $2`), and then no group is found any more. With it, Renumber, the number
+  on Enter and templates write none on `$0`, `$1` and `$2`, and the numbering goes on behind them.
+  A number that is already there stays, because a jump may name it, and Results says so: take it
+  off by hand if nothing jumps to it. The number that Enter writes on a new, empty line stays too
+  if you then type `$2` behind it: delete it.
 
 ### Traub TX8i
 

@@ -9,6 +9,7 @@ use std::rc::Rc;
 use crate::block::{self, BlockFlags, BlockLine, BlockReader};
 use crate::channels;
 use crate::code_entry::CodeEntries;
+use crate::data_entry::DataEntry;
 use crate::decimal::Decimal;
 use crate::json::{Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -1033,6 +1034,26 @@ fn commented_lines(lines: &[&str], preceding: Option<&[&str]>, cp: &CompiledProf
     found
 }
 
+/// Which of `lines` stand in a data entry (Fanuc `G10 L75` … `G11`), one that opened above the
+/// selection included. Empty where the profile declares none.
+fn data_lines(lines: &[&str], preceding: Option<&[&str]>, cp: &CompiledProfile) -> Vec<bool> {
+    let Some(mut entry) = DataEntry::of(cp) else {
+        return Vec::new();
+    };
+    let above = preceding.unwrap_or(&[]);
+    let mut state: Option<LineState> = None;
+    let mut found = Vec::with_capacity(lines.len());
+    for (i, line) in above.iter().chain(lines).enumerate() {
+        let (tokens, next) = lex::tokenize_line(line, cp, state);
+        state = Some(next);
+        let inside = entry.step(&tokens).inside();
+        if i >= above.len() {
+            found.push(inside);
+        }
+    }
+    found
+}
+
 /// Walks the program once. Answers the rows in order of first use, the findings, how many
 /// tool changes carried no tool number at all, and how many tool words were seen anywhere.
 #[allow(clippy::too_many_arguments)]
@@ -1053,6 +1074,13 @@ fn build(
         lex::comment_step_of(&chars, cp) == Some(false)
     };
     let in_comment = |i: usize| commented.get(i).copied().unwrap_or(false);
+    // Of a data entry only the comment lines say something: a comment behind a value describes
+    // that value, and no tool near it.
+    let data = data_lines(lines, preceding, cp);
+    let says = |i: usize, mark: &Mark| {
+        !data.get(i).copied().unwrap_or(false)
+            || matches!(mark.kind.as_deref(), Some("comment") | Some("section"))
+    };
     let marks: Vec<Option<Mark>> = lines
         .iter()
         .enumerate()
@@ -1067,6 +1095,7 @@ fn build(
                 Some(true) => None,
                 Some(false) => classify(&lex::mask_chars(&chars, cp), cp, spec),
             }
+            .filter(|mark| says(i, mark))
         })
         .collect();
 
@@ -1114,6 +1143,7 @@ fn build(
     if let Some(preceding) = preceding.filter(|preceding| !preceding.is_empty()) {
         // The codes above a selection are read for the same two answers.
         let mut above = FeedModeTracker::with_entries(Rc::clone(codes));
+        above.watch_data_entry(cp);
         let mut above_state: Option<LineState> = None;
         for text in preceding {
             let commented = above_state.is_some_and(|state| state.comment);

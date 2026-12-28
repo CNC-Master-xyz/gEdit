@@ -67,6 +67,7 @@ export default {
   /** Notes on a word row, in the order `inspectBlock` gives them. */
   note: {
     notDescribed: 'Not described',
+    dataEntry: 'A value written to the control (data behind {code})',
     variable: 'A variable: its value is known only when the program runs',
     lead: 'Thread lead ({code})',
     dwell: 'A time in seconds, not a feed ({code})',
@@ -105,6 +106,7 @@ export default {
   /** Why a row cannot be edited, or why a typed value is refused. */
   why: {
     blockNumber: 'Block numbers are changed with Renumber.',
+    dataEntry: 'This is a value written to the control; change it in the editor.',
     programNumber: 'The program number is not a value to edit here.',
     code: 'A code is not a value; type over it in the editor.',
     call: 'A call is edited in the editor; its arguments are listed below.',

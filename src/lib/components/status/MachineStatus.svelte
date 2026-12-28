@@ -4,7 +4,7 @@
 
   Three things it has to get right:
 
-    - **It is hidden for a dialect that has no machine parameters** (Klartext). Showing
+    - **It is hidden for a dialect that has no machine parameters** (Fagor). Showing
       "Machine: none" there would suggest a setting that does not exist.
     - **"none" is marked assumed.** Without a machine every value below comes from what the
       dialect documents, not from the control on the shop floor (AD-31 "No machine, no

@@ -545,7 +545,7 @@ From the parent, these templates must be replaced or removed: tapping and tappin
 
 1. The 57 codes of the `remove` list, above all `G11`, `G15`/`G16`, `G30`, `G66`/`G67`, `G95`, `G96`/`G97` (§5.2).
 2. Words of `G35`, `G36`, `G37`, `G136`, `G141`, `G143` and `G153`; the end of `G107`; the function of `G93`.
-3. The `L` numbers of `G10`.
+3. The `L` numbers of `G10`. No manual in the knowledge base shows a data entry over several blocks (`G10 L50` or `G10 L52` … `G11`) on a Haas. The profile keeps the list it inherits from the Fanuc mill (`syntax.blockNumber.dataEntry`): where such lines stand, their `N` is left alone. This is not proven for a Haas (5c-06).
 4. Factory values of settings 162 and 77, and whether `J` belongs to setting 162 (§2.1). They decide the default number preset.
 5. `M99 P…` inside a subprogram, and `M98` with a packed count (§2).
 6. The angle word of `G68`: `R` or `P` (§4). `S` as a speed limit in `G92`.

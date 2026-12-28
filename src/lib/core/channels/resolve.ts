@@ -34,6 +34,7 @@ import {
   type ChannelSection,
   type ChannelSet,
   type FindSectionsResult,
+  type SectionPatterns,
 } from './types';
 
 type Range = { startLine: number; endLine: number };
@@ -332,6 +333,38 @@ export function findSections(
     }
   }
   return { sections, outside: complementRanges(covered, lines.length), problems, abandoned: false, boundaries };
+}
+
+const sectionLineTests = new WeakMap<CompiledProfile, WeakMap<SectionPatterns, (line: string) => boolean>>();
+
+/**
+ * 5d-53: whether a line starts or ends a channel section, for the commands that write block
+ * numbers (`EffectiveMachine.unnumberedSections`). The line is read as `findSections` reads it:
+ * masked, not past `CHANNEL_CAPS.lineLength`, the patterns compiled once. `null` without the
+ * machine setting, so nothing is read and nothing costs more.
+ */
+export function sectionLineTest(cp: CompiledProfile, sections: SectionPatterns | undefined): ((line: string) => boolean) | null {
+  if (sections === undefined) return null;
+  let perProfile = sectionLineTests.get(cp);
+  if (!perProfile) sectionLineTests.set(cp, (perProfile = new WeakMap()));
+  let test = perProfile.get(sections);
+  if (test) return test;
+  const patterns: { re: RegExp; pre: RegExp | null }[] = [];
+  for (const [source, path] of [
+    [sections.sectionStart, 'sectionStart'],
+    [sections.sectionEnd, 'sectionEnd'],
+  ] as const) {
+    if (source === undefined) continue;
+    const compiled = compileChannelPattern(source, cp.flags, path);
+    if ('re' in compiled) patterns.push({ re: compiled.re, pre: lookbehindPrefilter(compiled.re) });
+  }
+  test = (line) => {
+    if (line.length > CHANNEL_CAPS.lineLength) return false;
+    const masked = maskForMarks(line, cp);
+    return patterns.some(({ re, pre }) => (pre === null || pre.test(masked)) && re.test(masked));
+  };
+  perProfile.set(sections, test);
+  return test;
 }
 
 /** What the `marker` pattern says about a document (`readMarker`). */
