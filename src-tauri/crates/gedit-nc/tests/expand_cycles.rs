@@ -1937,10 +1937,25 @@ fn a_hole_behind_a_variable_is_refused() {
     ] {
         let program = program(line);
         let answer = expand(FANUC, &program, None);
-        assert!(answer.findings().contains(&"4 call-form".to_string()), "{}", answer.payload.dump());
-        assert_eq!(answer.text().split('\n').filter(|text| *text == line).count(), 1);
+        assert!(
+            answer.findings().contains(&"4 call-form".to_string()),
+            "{}",
+            answer.payload.dump()
+        );
+        assert_eq!(
+            answer
+                .text()
+                .split('\n')
+                .filter(|text| *text == line)
+                .count(),
+            1
+        );
         let why = format!("{word} stands behind a variable that this block sets");
-        assert!(answer.payload.dump().contains(&why), "{}", answer.payload.dump());
+        assert!(
+            answer.payload.dump().contains(&why),
+            "{}",
+            answer.payload.dump()
+        );
     }
     // The level the tool stands at in front of the cycle.
     let program = [

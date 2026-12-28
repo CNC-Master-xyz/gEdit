@@ -3627,7 +3627,10 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
     // word that runs into the value of another one is read (`X=DIA1Y5.`).
     let mut axes: Vec<&'static str> = Vec::new();
     let behind = unread::behind_assignment(&step.tokens);
-    let doubted = step.reads.iter().filter(|read| behind.contains(&read.token));
+    let doubted = step
+        .reads
+        .iter()
+        .filter(|read| behind.contains(&read.token));
     let mut unread: Vec<&str> = doubted.map(|read| read.axis.as_str()).collect();
     let swallowed = |t| unread::swallowed(t, tracker.names.as_deref());
     let swallowed: Vec<String> = step
@@ -3636,8 +3639,16 @@ fn moved_unread(step: &Step, tracker: &PathTracker) -> Vec<&'static str> {
         .flat_map(swallowed)
         .map(|word| word.axis().to_uppercase())
         .collect();
-    unread.extend(swallowed.iter().filter_map(|word| tracker.axes.axis_of(word)));
-    axes.extend(["X", "Y", "Z"].into_iter().filter(|axis| unread.contains(axis)));
+    unread.extend(
+        swallowed
+            .iter()
+            .filter_map(|word| tracker.axes.axis_of(word)),
+    );
+    axes.extend(
+        ["X", "Y", "Z"]
+            .into_iter()
+            .filter(|axis| unread.contains(axis)),
+    );
     if tracker.interp.code_entry("MCALL").is_some() {
         // Sinumerik: the polar words, an axis by the name the machine gives it (`G74 X1=0`), an
         // axis that moves on its own (`POS[X]=20`), swings (`OS[X]=1`) or ends a polynomial.
