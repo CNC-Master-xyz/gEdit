@@ -181,32 +181,64 @@ export function dataEntryEffectOf(line: string, cp: CompiledProfile, rule: DataE
   return opens ? 'open' : endsEntry(tokens, rule) ? 'end' : null;
 }
 
-/** How far up `dataEntryAfter` looks: far more lines than a parameter entry has, and still cheap enough for a key press. */
-export const DATA_ENTRY_LOOKBACK = 5000;
+/** Whether the mode is on behind 1-based `line`, as somebody knows it who has read the program (the modal index). */
+export interface KnownDataEntry {
+  line: number;
+  open: boolean;
+}
+
+/** The nearest line at or above `line` whose answer is known, or null. */
+export type KnownDataEntryReader = (line: number) => KnownDataEntry | null;
 
 /**
  * Whether the mode is on behind 1-based `line`: from there upwards, the nearest line that
- * opens or ends it answers, and a program start below an opening block ends it too. False when no such line is found within
- * `DATA_ENTRY_LOOKBACK` lines.
+ * opens or ends it answers, and a program start below an opening block ends it too.
+ *
+ * The look upwards has no limit, because the `N` a key press would write into a long data entry is
+ * a parameter number. In a program without data entries that is every line above (about 20 ms at
+ * line 153,000), too much for a key press, so whoever is asked per key gives `known`: the modal
+ * index has an answer every thousand lines, and only the lines below that one are read.
  */
-export function dataEntryAfter(read: LineReader, line: number, cp: CompiledProfile): boolean {
+export function dataEntryAfter(read: LineReader, line: number, cp: CompiledProfile, known?: KnownDataEntryReader): boolean {
   const rule = dataEntryOf(cp);
   if (rule === null) return false;
-  const last = Math.max(1, line - DATA_ENTRY_LOOKBACK + 1);
-  for (let n = line; n >= last; n--) {
+  const base = known?.(line) ?? null;
+  const top = base === null ? 0 : Math.max(0, Math.min(base.line, line));
+  /** Open since line `n`, unless a program starts below it. */
+  const lasts = (n: number): boolean => {
+    for (let m = n + 1; m <= line; m++) if (leavesEntryOf(read(m), cp)) return false;
+    return true;
+  };
+  for (let n = line; n > top; n--) {
     const text = read(n);
     if (!rule.candidate.test(text)) continue;
     const { tokens } = tokenizeLine(text, cp);
     if (endsEntry(tokens, rule)) return false;
-    if (!opensEntry(tokens, rule)) continue;
-    // Open since line `n`, unless a program starts below it. Asked only here, so that a key
-    // press in a program without data entries costs one cheap test for each line.
-    for (let m = n + 1; m <= line; m++) {
-      if (leavesEntryOf(read(m), cp)) return false;
-    }
-    return true;
+    if (opensEntry(tokens, rule)) return lasts(n);
   }
-  return false;
+  return base !== null && base.open && lasts(top);
+}
+
+/**
+ * For a reader that goes through a program from its first line: takes the lines one after the other and says of
+ * each whether it stands in a data entry, so its `N` is no block number and its words are no program words.
+ */
+export function dataEntryWalk(cp: CompiledProfile): (line: string) => boolean {
+  const rule = dataEntryOf(cp);
+  if (rule === null) return () => false;
+  let on = false;
+  return (line) => {
+    const step = dataEntryStepOf(on, line, cp, rule);
+    on = step.after;
+    return step.inside;
+  };
+}
+
+/** Whether 1-based `line` stands in a data entry, for a reader that stands in the middle of a program. */
+export function inDataEntry(read: LineReader, line: number, cp: CompiledProfile): boolean {
+  const rule = dataEntryOf(cp);
+  if (rule === null || line <= 1) return false;
+  return dataEntryStepOf(dataEntryAfter(read, line - 1, cp), read(line), cp, rule).inside;
 }
 
 /** The first and the last row of a data entry, and whether its end code was missing. */

@@ -21,8 +21,8 @@
 //
 // Cost: the cursor's line, at most `AUTONUMBER_LOOKAHEAD` lines up to the block's head and down to the
 // ceiling, and in consecutive mode the lines down to the program end or the limit. A profile with data entries
-// also looks up for the last `G10` or `G11`, at most `DATA_ENTRY_LOOKBACK` lines, and only when a number would be
-// written. No whole-text copy.
+// also looks up for the last `G10` or `G11`, only when a number would be written, from the line the caller already
+// knows about (`known`: the modal index has one every thousand lines). No whole-text copy.
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import {
@@ -36,7 +36,7 @@ import {
   type LineReader,
   type NumberEdit,
 } from './blockNumbering';
-import { dataEntryAfter, dataEntryOf, dataEntryStepOf } from './dataEntry';
+import { dataEntryAfter, dataEntryOf, dataEntryStepOf, type KnownDataEntryReader } from './dataEntry';
 import { blockHeadReader, inBlockComment } from './tokenizer';
 
 /** Where Enter was pressed, as much as the rules need (1-based lines and UTF-16 columns, as Monaco). */
@@ -53,6 +53,8 @@ export interface AutoNumberInput {
    * number (`channels/resolve.ts` `sectionLineTest`). Numbering goes on behind such a line.
    */
   sectionLine?: ((line: string) => boolean) | null;
+  /** What is known about the data entries above (the modal index); without it the look upwards reads every line. */
+  known?: KnownDataEntryReader;
 }
 
 /** Why a new line stays without a number although the profile asks for one (the status bar says it). */
@@ -98,7 +100,7 @@ export function decideAutoNumber(input: AutoNumberInput, cp: CompiledProfile): A
   const baseText = base === line ? text : read(base);
   const head = headOf(baseText, false);
   // 5d-53: a section line that takes no number does not end the numbering; it goes on from the block above it.
-  const above = head.number === null && input.sectionLine?.(baseText) === true ? numberAbove(read, base, cp, headOf) : null;
+  const above = head.number === null && input.sectionLine?.(baseText) === true ? numberAbove(read, base, cp, headOf, input.known) : null;
   if (head.number === null && above === null) return PLAIN;
   // A line that is nothing but its number (an Enter after an automatic number nobody wrote a block behind).
   if (head.number !== null && base === line && baseText.slice(head.end).trim() === '') return PLAIN;
@@ -107,7 +109,7 @@ export function decideAutoNumber(input: AutoNumberInput, cp: CompiledProfile): A
   // The block that closes the program and keeps its number (`numbering.keepEndNumber`): nothing follows it.
   if (cp.profile.numbering?.keepEndNumber === true && isProgramEndLine(baseText, cp)) return PLAIN;
   // The new line would stand in a data entry: the cursor's line opens one, or is inside and does not end it.
-  if (dataEntryAfter(read, line, cp)) return PLAIN;
+  if (dataEntryAfter(read, line, cp, input.known)) return PLAIN;
   // Or in a comment over several lines (D7.7): a number in it is text.
   if (inBlockComment(read, line + 1, cp)) return PLAIN;
 
@@ -163,13 +165,13 @@ export function blockBaseLine(read: LineReader, line: number, cp: CompiledProfil
 }
 
 /** The number of the nearest numbered block above `line` within `AUTONUMBER_LOOKAHEAD` lines, or null (5d-53). */
-function numberAbove(read: LineReader, line: number, cp: CompiledProfile, headOf: ReturnType<typeof blockHeadReader>): number | null {
+function numberAbove(read: LineReader, line: number, cp: CompiledProfile, headOf: ReturnType<typeof blockHeadReader>, known: KnownDataEntryReader | undefined): number | null {
   for (let n = line - 1; n >= Math.max(1, line - AUTONUMBER_LOOKAHEAD); n--) {
     const text = read(n);
     const head = headOf(text, false);
     if (head.number === null || startsAsContinuation(text, cp) || (n > 1 && endsWithContinuation(read(n - 1), cp))) continue;
     // The `N` of a data entry is data.
-    if (n > 1 && dataEntryAfter(read, n - 1, cp)) continue;
+    if (n > 1 && dataEntryAfter(read, n - 1, cp, known)) continue;
     const value = Number.parseInt(head.number, 10);
     return Number.isSafeInteger(value) ? value : null;
   }

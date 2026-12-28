@@ -26,6 +26,7 @@ import { asIcon } from '$lib/app/icons';
 import { dialogs } from '$lib/app/dialogs';
 import { files } from '$lib/app/fileOps';
 import { lockRefusal } from '$lib/app/readOnlyLock';
+import { modal } from '$lib/app/modalService';
 import { modals } from '$lib/app/modals';
 import { status } from '$lib/app/status';
 import { templateEnv, templates } from '$lib/app/templateService';
@@ -66,7 +67,7 @@ function detailOf(err: unknown): string {
  */
 export function documentEnv(id: string, now: Date = new Date()): TemplateEnv | null {
   if (docs.get(id) === undefined || !editor.hasModel(id)) return null;
-  return templateEnv({ editor, docs, now: () => now }, id, machines.effective(id).cp, editor.cursor()?.line ?? 1);
+  return templateEnv({ editor, docs, now: () => now, dataEntryKnown: (doc, line) => modal.dataEntryKnown(doc, line) }, id, machines.effective(id).cp, editor.cursor()?.line ?? 1);
 }
 
 /** The databases a manager can open: every built-in one and every code file of the user's. */

@@ -93,6 +93,23 @@ describe('free numbering (X26)', () => {
     expect(enter(['N10 G10 L2 P1 X0'], 1, FANUC)).toEqual(numbered('N20 ', 20));
   });
 
+  it('writes none into a data entry of any length, and numbers a long program without one (5c-08)', () => {
+    const LONG = 12_000;
+    const data = ['N10 G10 L52', ...Array.from({ length: LONG }, (_, i) => `N${i + 1} R1`)];
+    expect(enter(data, LONG + 1, FANUC)).toEqual({ kind: 'plain' });
+    const plain = ['N10 G90', ...Array.from({ length: LONG }, (_, i) => `N${i + 20} X1.`)];
+    expect(enter(plain, LONG + 1, FANUC)).toEqual(numbered(`N${LONG + 29} `, LONG + 29));
+    // With what the modal index knows only the lines below its line are read, and the answer is the same.
+    for (const [lines, open] of [[data, true], [plain, false]] as const) {
+      const at = LONG + 1;
+      const seen = new Set<number>();
+      const read: LineReader = (n) => (seen.add(n), lines[n - 1] ?? '');
+      const answer = decideAutoNumber({ line: at, column: lines[at - 1].length + 1, lineCount: lines.length, read, known: () => ({ line: 12_000, open }) }, FANUC);
+      expect(answer).toEqual(enter(lines, at, FANUC));
+      expect(Math.min(...seen)).toBeGreaterThanOrEqual(12_000);
+    }
+  });
+
   it('a parameter number below is no ceiling', () => {
     const lines = ['N100 G0 X0', 'G10 L52', 'N101 R1', 'G11', 'N200 G0 X0'];
     expect(enter(lines, 1, FANUC)).toEqual(numbered('N110 ', 110));

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { compileProfile } from '$lib/core/profiles/compile';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { cpOf } from '../../../../tests/unit/helpers/profiles';
-import { DATA_ENTRY_LOOKBACK, dataEntryAfter, dataEntryOf, dataEntryStep, dataEntryStepOf, type DataEntryRule } from './dataEntry';
+import { dataEntryAfter, dataEntryOf, dataEntryStep, dataEntryStepOf } from './dataEntry';
 import { tokenizeLine } from './tokenizer';
 
 const FANUC = cpOf('fanuc-gcode');
@@ -53,10 +53,11 @@ describe('the cases both twins share', () => {
     const text = lines.map((row) => row[1]);
     const cp = patched(id, programStart);
     const rule = dataEntryOf(cp);
-    expect(rule).not.toBeNull();
     let on = false;
     const places = text.map((line) => {
-      const step = dataEntryStep(on, line, tokenizeLine(line, cp).tokens, cp, rule as DataEntryRule);
+      // A profile without a data entry has every line outside.
+      if (rule === null) return 'out';
+      const step = dataEntryStep(on, line, tokenizeLine(line, cp).tokens, cp, rule);
       on = step.after;
       return !step.inside ? 'out' : step.after ? 'data' : 'end';
     });
@@ -73,7 +74,7 @@ describe('data entry blocks', () => {
   });
 
   it('open with every value the profile lists, however the numbers are written', () => {
-    for (const value of [3, 25, 30, 50, 52, 75, 76, 77]) expect(insideOf([`G10 L${value} P1`, 'N1 R1'])).toEqual([2]);
+    for (const value of [3, 25, 30, 50, 51, 52, 53, 75, 76, 77]) expect(insideOf([`G10 L${value} P1`, 'N1 R1'])).toEqual([2]);
     for (const line of ['G10L52', 'G010 L052', 'G10 L52.', '/G10 L52', 'N5 G10 L52 (PARAMETERS)']) expect(insideOf([line, 'N1 R1']), line).toEqual([2]);
   });
 
@@ -100,21 +101,39 @@ describe('data entry blocks', () => {
 
   it('exist only where the profile declares them', () => {
     expect(dataEntryOf(LATHE)).not.toBeNull();
-    for (const id of ['okuma-osp', 'sinumerik', 'sinumerik-mill', 'heidenhain-klartext']) {
+    for (const id of ['brother', 'okuma-osp', 'sinumerik', 'sinumerik-mill', 'heidenhain-klartext']) {
       expect(dataEntryOf(cpOf(id)), id).toBeNull();
       expect(dataEntryAfter(() => 'G10 L52', 1, cpOf(id)), id).toBe(false);
     }
   });
 
-  it('are looked for a bounded number of lines upwards', () => {
+  it('are found however far up they begin, and a known line above spares the way', () => {
+    const LAST = 20_000;
     let read = 0;
-    const far = (n: number): string => {
+    const lines = new Map<number, string>([[1, 'G10 L52']]);
+    const text = (n: number): string => {
       read++;
-      return n === 1 ? 'G10 L52' : 'X1.';
+      return lines.get(n) ?? `N${n} R1`;
     };
-    expect(dataEntryAfter(far, DATA_ENTRY_LOOKBACK, FANUC)).toBe(true);
+    expect(dataEntryAfter(text, LAST, FANUC)).toBe(true);
+    // Known as open behind line 19,000: nothing above that line is read.
     read = 0;
-    expect(dataEntryAfter(far, DATA_ENTRY_LOOKBACK + 1, FANUC)).toBe(false);
-    expect(read).toBe(DATA_ENTRY_LOOKBACK);
+    const asked: number[] = [];
+    const known = (line: number) => (asked.push(line), { line: 19_000, open: true });
+    expect(dataEntryAfter(text, LAST, FANUC, known)).toBe(true);
+    expect(asked).toEqual([LAST]);
+    expect(read).toBeLessThanOrEqual(2 * 1000);
+    // The lines below the known one still count: an end, a program start, another entry.
+    for (const [line, want] of [['G11', false], ['O2', false], ['G10 L50', true], ['G0 X1.', true]] as const) {
+      lines.set(19_500, line);
+      expect(dataEntryAfter(text, LAST, FANUC, known), line).toBe(want);
+      expect(dataEntryAfter(text, LAST, FANUC), line).toBe(want);
+    }
+    lines.set(19_500, 'G10 L50');
+    expect(dataEntryAfter(text, LAST, FANUC, () => ({ line: 19_000, open: false }))).toBe(true);
+    lines.delete(19_500);
+    expect(dataEntryAfter(text, LAST, FANUC, () => ({ line: 19_000, open: false }))).toBe(false);
+    // Nobody knows: the whole way.
+    expect(dataEntryAfter(text, LAST, FANUC, () => null)).toBe(true);
   });
 });

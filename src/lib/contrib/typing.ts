@@ -54,6 +54,7 @@ import CaseUpper from 'lucide-svelte/icons/case-upper';
 import ListOrdered from 'lucide-svelte/icons/list-ordered';
 import Space from 'lucide-svelte/icons/space';
 import { asIcon } from '$lib/app/icons';
+import { modal } from '$lib/app/modalService';
 import { status } from '$lib/app/status';
 import { isBlankLine, wouldJoinBlocks } from '$lib/core/nc/typing';
 import type { JoinSelection, KeyInput, TypingSite } from '$lib/core/nc/typing';
@@ -62,6 +63,7 @@ import { blockBaseLine, decideAutoNumber, type AutoNumberRefusal } from '$lib/co
 import { sectionLineTest } from '$lib/core/channels/resolve';
 import type { SectionPatterns } from '$lib/core/channels/types';
 import { blockNumberLabel } from '$lib/core/nc/blockNumbering';
+import type { KnownDataEntry } from '$lib/core/nc/dataEntry';
 import { inBlockComment } from '$lib/core/nc/tokenizer';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { editor } from '$lib/monaco/editorService';
@@ -294,6 +296,8 @@ export interface TypingDeps {
   autoNumberOn(id: DocId): boolean;
   /** False for a document that is not an NC program (`.json`, `.py`): no typing option acts there. */
   applies(id: DocId): boolean;
+  /** `modal.dataEntryKnown`: whether a data entry is open above `line`, from the modal index. */
+  dataEntryKnown?(id: DocId, line: number): KnownDataEntry | null;
   hint(text: string): void;
   /** The `Selection` class for the end state of `executeEdits`; `null` until Monaco has loaded. */
   makeSelection(line: number, column: number): unknown | null;
@@ -427,7 +431,10 @@ function handleEnter(
   };
   const lineCount = model.getLineCount();
   const sectionLine = sectionLineTest(cp, sections);
-  const answer = decideAutoNumber({ line, column: s.positionColumn, lineCount, read, inPane: isPaneModel(model), sectionLine }, cp);
+  // A channel pane has lines of its own; the index is the document's.
+  const inPane = isPaneModel(model);
+  const known = inPane ? undefined : (n: number) => deps.dataEntryKnown?.(id, n) ?? null;
+  const answer = decideAutoNumber({ line, column: s.positionColumn, lineCount, read, inPane, sectionLine, known }, cp);
   if (answer.kind === 'plain') return false;
   if (answer.kind === 'none') {
     deps.hint(refusalMessage(answer, cp));
@@ -481,6 +488,7 @@ function realDeps(docId: () => DocId | null = () => docs.getActiveId()): TypingD
     autoSpaceOn,
     autoNumberOn,
     applies: isNcDocument,
+    dataEntryKnown: (id, line) => modal.dataEntryKnown(id, line),
     hint: (text) => status.show(text),
     makeSelection: (line, column) => (selectionCtor ? new selectionCtor(line, column, line, column) : null),
     enterOption: () => enterOptionId,
