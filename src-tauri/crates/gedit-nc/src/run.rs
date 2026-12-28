@@ -1387,9 +1387,13 @@ pub fn say_open_ahead(open: &data_entry::Open, lines: &[String], payload: Json) 
     };
     let changed = payload.get("text").as_str() != Some(lines.join("\n").as_str());
     let mut rows = payload.get("findings").items().to_vec();
+    // A contour of a turning cycle is refused too when its numbers may stand again further down.
+    let contours = [Some("roughing-cycle"), Some("lathe-cycle")];
     let waits = |row: &Json| {
         let said = row.get("message").as_str();
-        said.is_some_and(|said| said.contains("lines below the selection were not available"))
+        contours.contains(&row.get("reason").as_str())
+            || said
+                .is_some_and(|said| said.contains("lines below the selection were not available"))
     };
     if !changed && !rows.iter().any(waits) {
         return payload;

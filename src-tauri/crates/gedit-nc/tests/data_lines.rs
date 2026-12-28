@@ -382,11 +382,11 @@ fn open_rows(answer: &Json) -> Vec<(i64, String, String)> {
 /// The warning at an opening block below the scope, whose data has no end.
 fn behind(opening: &str, line: i64, changed: bool) -> String {
     format!(
-        "The data that starts with {opening} on line {line} has no G11, so gEdit cannot see what the program does behind it. Add the G11 and run the command again{}.",
+        "The data that starts with {opening} on line {line} has no G11, so gEdit cannot see what the program does behind it. {}.",
         if changed {
-            ", or check the moves, taps and threads below it: they may go on from a position, a feed or a speed changed here"
+            "Undo the change, add the G11 and run the command again, or check the moves, taps and threads below it: they may go on from a position, a feed or a speed changed here"
         } else {
-            ""
+            "Add the G11 and run the command again"
         }
     )
 }
@@ -838,4 +838,38 @@ fn a_rotary_axis_behind_an_open_data_entry_is_not_known() {
             assert_eq!(open_rows(&answer), want, "{what}");
         }
     }
+}
+
+/// The numbers of a contour (`P100`) may stand again behind the open `G10`, so Mirror leaves the
+/// roughing cycle. The row at the `G10` says why: the whole contour is selected.
+#[test]
+fn a_roughing_cycle_above_an_open_data_entry_is_left_with_its_reason() {
+    let program = [
+        "O1",
+        "G21 G18 G99 G97 S500 M3",
+        "C0.",
+        "G0 X60. Z2.",
+        "G71 U2. R0.5",
+        "G71 P100 Q200 U0.4 W0.1 F0.2",
+        "N100 G0 X20.",
+        "G1 Z-20.",
+        "N200 X60.",
+        "G70 P100 Q200",
+        "G0 X100. Z50.",
+        "G10 L52",
+        "N1420 P1 R5",
+        "G4 P1",
+        "G0 X40. Z1.",
+        "M30",
+    ];
+    let (_, flip) = changing().swap_remove(2);
+    let (text, answer) = on_lines_of(LATHE, "mirror", &flip, &program, (4, 10));
+    assert_eq!(text, program[3..10], "{}", answer.dump());
+    let row = (12, "warning".to_string(), behind("G10 L52", 12, false));
+    assert_eq!(open_rows(&answer), [row], "{}", answer.dump());
+    let mut closed = program;
+    closed[13] = "G11";
+    let (text, answer) = on_lines_of(LATHE, "mirror", &flip, &closed, (4, 10));
+    assert_ne!(text, closed[3..10], "{}", answer.dump());
+    assert_eq!(open_rows(&answer), []);
 }

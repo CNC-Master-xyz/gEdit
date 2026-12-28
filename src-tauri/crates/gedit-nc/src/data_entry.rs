@@ -283,14 +283,18 @@ impl Unclosed {
     }
 
     /// The entry stands below the scope ([`Open::ahead`]), and lines of the scope were `changed`
-    /// or left because nobody knows what the program does further down.
+    /// or left because nobody knows what the program does further down. A second run on changed
+    /// lines would change them twice, so the first one has to be undone.
     pub fn ahead(&self, changed: bool) -> String {
-        let check = ", or check the moves, taps and threads below it: they may go on from a position, a feed or a speed changed here";
+        let (undo, check) = if changed {
+            ("Undo the change, add", ", or check the moves, taps and threads below it: they may go on from a position, a feed or a speed changed here")
+        } else {
+            ("Add", "")
+        };
         format!(
-            "T{}, so gEdit cannot see what the program does behind it. Add the {} and run the command again{}.",
+            "T{}, so gEdit cannot see what the program does behind it. {undo} the {} and run the command again{check}.",
             &self.clause()[1..],
             self.end,
-            if changed { check } else { "" }
         )
     }
 }
