@@ -3195,6 +3195,28 @@ impl<'a> PathTracker<'a> {
             .collect()
     }
 
+    /// These axes become not known: the block above moved them to a place its words do not say.
+    pub fn forget_axes(&mut self, axes: &[&str]) {
+        for axis in axes {
+            if self.pos.contains_key(axis) {
+                self.pos.insert(axis, None);
+                self.last = None;
+                self.last_polar = None;
+            }
+        }
+    }
+
+    /// These axes stand where they stood at `before`: the words of the block above are no move.
+    pub fn put_back(&mut self, axes: &[&str], before: &Positions) {
+        for axis in axes {
+            if self.pos.contains_key(axis) {
+                self.pos.insert(axis, position(before, axis).cloned());
+                self.last = None;
+                self.last_polar = None;
+            }
+        }
+    }
+
     /// Every axis and the last polar point become not known, and so do the values the single
     /// passes share (`why`: the block that made them so).
     pub fn forget_all(&mut self, why: &str) {
