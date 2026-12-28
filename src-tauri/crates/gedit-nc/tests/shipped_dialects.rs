@@ -1485,7 +1485,8 @@ fn a_cycle_call_behind_a_klartext_call_is_no_error() {
 }
 
 /// A program called above a cycle call may define a tap, and this run does not read it: a speed
-/// changed here gets a warning when no line of this program defines a cycle.
+/// changed here gets a warning when no line of this program defines a cycle. The call has one of its
+/// own, for the taps the other program runs itself (5b-01).
 #[test]
 fn a_speed_changed_before_a_cycle_of_a_called_klartext_program_gets_a_warning() {
     let answer = |body: &[&str]| {
@@ -1498,14 +1499,14 @@ fn a_speed_changed_before_a_cycle_of_a_called_klartext_program_gets_a_warning() 
     let call = "2 CALL PGM TAPDEF.H";
     for run_it in ["3 L X+1 R0 FMAX M99", "3 L X+1 R0 FMAX M89", "3 CYCL CALL"] {
         let findings = answer(&[call, run_it]);
-        assert_eq!(findings.len(), 1, "{run_it}: {findings:?}");
+        assert_eq!(findings, ["3 ", "4 "], "{run_it}");
     }
     let none = [] as [&str; 0];
     assert_eq!(
         answer(&["2 L X+1 R0 FMAX M99", "3 CALL PGM TAPDEF.H"]),
-        none
+        ["4 "]
     );
-    assert_eq!(answer(&[call, "3 L X+1 R0 FMAX"]), none);
+    assert_eq!(answer(&[call, "3 L X+1 R0 FMAX"]), ["3 "]);
     // The cycle stands in this program, and it is no tap.
     let drill = "5 CYCL DEF 200 DRILLING Q200=2";
     assert_eq!(
