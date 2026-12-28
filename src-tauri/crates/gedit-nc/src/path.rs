@@ -86,7 +86,7 @@ pub const MAX_REPEAT: i64 = 9999;
 /// Decimals a computed coordinate is carried with.
 pub const COMPUTED: i64 = 6;
 /// Why a position is not known: the `kind` of an [`Unknown`].
-pub const UNKNOWN_KINDS: [&str; 15] = [
+pub const UNKNOWN_KINDS: [&str; 16] = [
     "machine-dependent",
     "expression",
     "distance-unknown",
@@ -102,6 +102,7 @@ pub const UNKNOWN_KINDS: [&str; 15] = [
     "polar",
     "data",
     "repeat",
+    "positioning",
 ];
 /// What [`Step::flow`] reports.
 pub const FLOW_EVENTS: [&str; 3] = ["modal", "reentry", "target"];
@@ -2404,6 +2405,7 @@ impl<'a> PathTracker<'a> {
     /// Moves the path by one block; false when the block writes nothing that can.
     fn block(&mut self, step: &mut Step<'a>, tokens: &[Token], line: i64, record: bool) -> bool {
         let moved = self.block_moves(step, tokens, line, record);
+        let moved = self.position_alone(step, tokens) || moved;
         if step.kind != "data" {
             for read in &step.reads {
                 if !self.axes.angular.contains(&read.axis) {
@@ -2427,6 +2429,31 @@ impl<'a> PathTracker<'a> {
                     self.unread_turns.insert(read.axis.clone());
                 }
             }
+        }
+        moved
+    }
+
+    /// `POS[Z]=40` moves Z on its own, and `POSA` lets the program go on before the axis is there: it
+    /// is not known where the axis stands until the program writes it again (5d-73).
+    fn position_alone(&mut self, step: &mut Step<'a>, tokens: &[Token]) -> bool {
+        let mut moved = false;
+        for token in tokens {
+            let axis =
+                unread::positioned_axis(token).and_then(|axis| self.axes.axis_of(&upper(axis)));
+            let Some(axis) = axis.map(str::to_string) else {
+                continue;
+            };
+            if step.kind != "machine" {
+                let word = format!("{} (line {})", token.text, step.line);
+                self.miss(step, &[&axis], "positioning", &word, "", None);
+            }
+            self.pos.insert(&axis, None);
+            if self.levels.contains(&axis) {
+                let mut levels = (*self.levels).clone();
+                levels.remove(&axis);
+                self.levels = Rc::new(levels);
+            }
+            moved = true;
         }
         moved
     }
@@ -2467,7 +2494,7 @@ impl<'a> PathTracker<'a> {
             }
             // `X=DIA1Z5`: Z moves too, to a place gEdit cannot read (5d-67).
             for word in unread::swallowed(token, self.names.as_deref()) {
-                if let Some(axis) = self.axes.axis_of(&upper(word.address)) {
+                if let Some(axis) = self.axes.axis_of(&upper(word.axis())) {
                     moves.push((axis.to_string(), place));
                 }
             }

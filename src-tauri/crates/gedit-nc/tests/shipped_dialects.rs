@@ -2565,6 +2565,111 @@ fn a_formula_with_blanks_behind_an_address_is_one_value() {
     assert_eq!(moved.findings(), ["3 expression"]);
 }
 
+/// `POS[Z]=40` moves Z alone (5d-73). No command changes such a word, so the ones that would have to
+/// change it say so, and nobody takes Z for standing where it stood before.
+#[test]
+fn a_positioning_axis_is_named() {
+    let shift = |axis: &'static str| ("translate", vec![(axis, Json::Int(1))]);
+    let turn = ("rotate", vec![("angle", Json::Int(90))]);
+    for (axis, word) in [
+        ("Z", "POS[Z]=40"),
+        ("Z", "POSA[Z]=IC(5) FA[Z]=200"),
+        ("Z", "POSP[Z]=(40,2,1)"),
+        ("Z", "G0 X=R1POS[Z]=40"),
+        ("Z", "G0 X=10POS[Z]=40"),
+        ("Z", "G0 X=LAENGEPOS[Z]=40"),
+        ("X", "POS[X]=100FA[X]=200"),
+        ("X", "POS[X]=100"),
+    ] {
+        let program = ["G90 G17", "G0 X0 Y0 Z10", word, "G0 X5 Y5 Z5"];
+        let commands = match axis {
+            "Z" => vec![shift("dz")],
+            _ => vec![shift("dx"), turn.clone(), ("mirror", vec![])],
+        };
+        for (command, params) in commands {
+            let answer = run(command, SINUMERIK, &params, &program, None);
+            answer.refused(&["3 word-unknown"]);
+        }
+        let moved = add(SINUMERIK, &[axis], &program, None);
+        let (up, last) = match axis {
+            "Z" => ("G0 X0 Y0 Z15", "G0 X5 Y5 Z10"),
+            _ => ("G0 X5 Y0 Z10", "G0 X10 Y5 Z5"),
+        };
+        moved.wrote(&["G90 G17", up, word, last]);
+        assert_eq!(moved.findings(), ["3 word-unread"], "{word}");
+        let program = ["G90 G17", "G0 X0 Y0 Z10", word, "G91 X1 Y1 Z1"];
+        let range = run("extents", SINUMERIK, &[], &program, None)
+            .payload
+            .dump();
+        assert!(range.contains("incremental-start"), "{word}: {range}");
+    }
+    let program = ["G90 G17", "G0 X0 Y0 Z10", "POS[Z]=40", "G0 X5 Y5 Z5"];
+    let range = run("extents", SINUMERIK, &[], &program, None)
+        .payload
+        .dump();
+    assert!(range.contains("POS[Z]=40 (line 3)"), "{range}");
+    // Nothing to say where the axis is not asked for, or where the word is a value of the machine.
+    let program = ["G90 G17", "G0 X0 Y0 Z10", "POS[Z]=40", "G0 X5 Y5 Z5"];
+    let answer = run(
+        "translate",
+        SINUMERIK,
+        &[("dy", Json::Int(1))],
+        &program,
+        None,
+    );
+    answer.wrote(&["G90 G17", "G0 X0 Y1 Z10", "POS[Z]=40", "G0 X5 Y6 Z5"]);
+    assert_eq!(answer.findings(), Vec::<String>::new());
+    let answer = add(SINUMERIK, &["Y"], &program, None);
+    assert_eq!(answer.findings(), Vec::<String>::new());
+    // The feed of the axis is one of its own.
+    let half = [("percent", Json::Int(50))];
+    let feed = ["G94 F300", "POS[X]=100FA[X]=200"];
+    let answer = run("scale_feed", SINUMERIK, &half, &feed, None);
+    answer.wrote(&["G94 F150", feed[1]]);
+    let said = answer.payload.get("findings").dump();
+    assert!(
+        said.contains("FA[X]=200 is a feed under an address"),
+        "{said}"
+    );
+}
+
+/// Behind a `/` in a value stands no address (5d-73): `X=10/Z5` holds a Z that is not read.
+#[test]
+fn a_word_behind_a_slash_in_a_value_is_named() {
+    let z = [("dz", Json::Int(1))];
+    for (dialect, line) in [
+        (SINUMERIK, "G1X10Y=R1/Z5"),
+        (SINUMERIK, "G1 X=10/Z5"),
+        (OKUMA, "G1 X=V1/Z5"),
+        (OKUMA, "G1 X=10/Z5 F0.3"),
+        // The same behind a bracket in a formula gEdit cannot cut.
+        (SINUMERIK, "G1 X=10MODSIN(R1 + 5)Z5"),
+    ] {
+        let program = ["G90", "G0 X100. Z50.", line, "G1 X20. Z10."];
+        let answer = run("translate", dialect, &z, &program, None);
+        answer.refused(&["3 word-unknown"]);
+        let moved = add(dialect, &["Z"], &program, None);
+        moved.wrote(&["G90", "G0 X100. Z55.", line, "G1 X20. Z15."]);
+        assert_eq!(moved.findings(), ["3 word-unread"], "{line}");
+        let range = run("extents", dialect, &[], &program, None).payload.dump();
+        assert!(range.matches("\"unresolved\":1").count() >= 1, "{range}");
+    }
+    let half = [("percent", Json::Int(50))];
+    let answer = run(
+        "scale_feed",
+        SINUMERIK,
+        &half,
+        &["G94", "G1 X=R1/F300"],
+        None,
+    );
+    let said = answer.payload.get("findings").dump();
+    assert!(said.contains("F300 is left as written"), "{said}");
+    // A division stays one.
+    let program = ["G90", "G0 X10 Z50", "G1 X=R1/R2", "G1 X20 Z10"];
+    let answer = run("translate", SINUMERIK, &z, &program, None);
+    answer.wrote(&["G90", "G0 X10 Z51", "G1 X=R1/R2", "G1 X20 Z11"]);
+}
+
 /// The height above a selection says something only while every word of the blocks between is read: a
 /// word that runs on from a name (`F=DIA1T2`), and a word behind a variable the block sets, of which
 /// no manual says that the control reads it, can bring another tool or another height.
@@ -2625,6 +2730,9 @@ fn a_word_left_unread_leaves_no_height_to_rotate_and_mirror() {
         ("fanuc-gcode", "#1=5 /2 Z40."),
         ("fanuc-gcode", "#1=#2/Z40."),
         (SINUMERIK, "R1=5 /Z40"),
+        // 5d-73
+        (SINUMERIK, "G1 F=R1/Z70"),
+        ("okuma-osp-mill", "G1 F=VC1/Z70."),
         ("okuma-osp-mill", "VC1=5 /Z40."),
     ] {
         for (command, answer) in between(machine, block) {

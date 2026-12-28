@@ -311,6 +311,7 @@ describe('what the HTML shows', () => {
       'data',
       'data-entry-open',
       'repeat',
+      'positioning',
       'start-unknown',
       'machine-position',
       'motion-unknown',

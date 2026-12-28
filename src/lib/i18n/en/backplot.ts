@@ -134,6 +134,7 @@ export default {
     diameterUnknown: 'Diameter or radius is not known',
     incrementalStart: 'An incremental move from an unknown position',
     repeat: 'A straight move with a repeat count',
+    positioning: 'An axis that moves alone (POS)',
     unknownCode: 'A code this control does not know',
     data: 'A data block, not a move',
     dataEntryOpen: 'Data without its end code (G11)',

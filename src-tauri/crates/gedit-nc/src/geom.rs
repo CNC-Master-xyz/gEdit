@@ -2608,16 +2608,28 @@ fn q_role<'a>(block: &Block<'_, 'a>, i: usize) -> (Option<WordRole<'a>>, usize) 
 }
 
 /// The words that a value of the block runs into (`X=DIA1Z5`, 5d-67), each with the role it has as
-/// a word of its own.
+/// a word of its own, and the words of the positioning axes (`POS[Z]=40`, 5d-73): positions of their
+/// axis that no command changes.
 fn swallowed_roles<'a>(block: &Block<'_, 'a>) -> Vec<WordRole<'a>> {
     let names = block.tracker.names.as_deref();
     let mut out = Vec::new();
-    for token in block.tokens {
+    let axis_of = |name: &str| {
+        let axis = block.tracker.axes.axis_of(&name.to_uppercase());
+        axis.map(str::to_string)
+    };
+    for (place, token) in block.tokens.iter().enumerate() {
+        if let Some(axis) = unread::positioned_axis(token).and_then(axis_of) {
+            let (token, place) = (token.clone(), Some(place));
+            out.push(WordRole::of(token, place, "point", Some(&axis), None));
+        }
         for word in unread::swallowed(token, names) {
             let value = &word.text[word.address.len()..];
             let address = word.address.to_uppercase();
             let made = synthetic(word.text, token.start, token.end, &address, value, None);
-            let (role, axis, entry) = classify(block, &made, None);
+            let (role, axis, entry) = match word.index.and_then(|_| axis_of(word.axis())) {
+                Some(axis) => ("point", Some(axis), None),
+                None => classify(block, &made, None),
+            };
             out.push(WordRole {
                 token: made,
                 place: None,
@@ -5544,7 +5556,7 @@ pub fn refusals_in<'a>(
         for role in &swallowed_roles(block) {
             let unplaced = role.role == "unknown" && moving && TURNING.contains(&name);
             if unplaced || affects(role, op) {
-                add("word-unknown", &role.token.text);
+                add("word-unknown", lex::py_strip(&role.token.text));
             }
         }
     }

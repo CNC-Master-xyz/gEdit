@@ -465,6 +465,8 @@ export function reasonLabel(reason: string): string {
       return t('backplot.reason.incrementalStart');
     case 'repeat':
       return t('backplot.reason.repeat');
+    case 'positioning':
+      return t('backplot.reason.positioning');
     case 'unknown-code':
       return t('backplot.reason.unknownCode');
     case 'data':

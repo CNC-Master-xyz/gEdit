@@ -1589,7 +1589,7 @@ fn chunk_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> usize 
 
 /// Is `at` the start of a word: one address letter (`M8`), or a longer address with its `=`
 /// (`SB=800`)? Other letters are an operator of the formula (`X=10DIV3`).
-fn starts_packed_word(line: &[char], at: usize, limit: usize) -> bool {
+fn starts_packed_word(line: &[char], at: usize, limit: usize, spec: &LexSpec) -> bool {
     let run = |from: usize, of: fn(char) -> bool| {
         from + line[from..limit].iter().take_while(|c| of(**c)).count()
     };
@@ -1597,8 +1597,12 @@ fn starts_packed_word(line: &[char], at: usize, limit: usize) -> bool {
     if letters == at + 1 {
         return true;
     }
-    let equals = skip_space(line, run(letters, |c| c.is_ascii_digit()), limit);
-    equals < limit && line[equals] == '=' && line.get(equals + 1) != Some(&'=')
+    let number = run(letters, |c| c.is_ascii_digit());
+    // An address with an index is one too: `POS[Z]=40` (5d-73).
+    let index = (number < limit && line[number] == '[')
+        .then(|| group_end_at(line, number, limit, spec))
+        .flatten();
+    equals_follows(line, index.unwrap_or(number), limit)
 }
 
 /// Behind the bracket that opens at `p`; nothing when nothing closes it, or when none opens there.
@@ -1654,7 +1658,7 @@ fn packed_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) ->
             return None;
         }
         if closed && is_letter(line[end]) {
-            return starts_packed_word(line, end, limit).then_some(end);
+            return starts_packed_word(line, end, limit, spec).then_some(end);
         }
         if !matches!(line[end], '+' | '-' | '*' | '/') {
             return None;
@@ -3905,6 +3909,12 @@ mod tests {
             let line = format!("{value}Y5F300");
             assert_eq!(texts(dialect, &line), [value, "Y5", "F300"]);
         }
+        // An address with an index begins a word (5d-73).
+        assert_eq!(texts("sinumerik", "X=R1POS[Z]=40"), ["X=R1", "POS[Z]=40"]);
+        assert_eq!(
+            texts("sinumerik", "POS[X]=100FA[X]=200"),
+            ["POS[X]=100", "FA[X]=200"]
+        );
         // An operator of the formula starts no word.
         for (dialect, line) in [
             ("sinumerik", "X=10DIV3"),

@@ -192,6 +192,10 @@ describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
     ['X=2*R1S500', sinumerik, ['X=2*R1', 'S500']],
     ['X=10*SIN(30)F300', sinumerik, ['X=10*SIN(30)', 'F300']],
     ['X=$AA_IM[X]F300', sinumerikMill, ['X=$AA_IM[X]', 'F300']],
+    // 5d-73: an address with an index.
+    ['X=R1POS[Z]=40', sinumerik, ['X=R1', 'POS[Z]=40']],
+    ['X=10POS[Z]=IC(5)F300', sinumerik, ['X=10', 'POS[Z]=IC(5)', 'F300']],
+    ['POS[X]=100FA[X]=200', sinumerik, ['POS[X]=100', 'FA[X]=200']],
     ['X=V1Y=V2', okuma, ['X=V1', 'Y=V2']],
     ['X=VC1Y5', okumaMill, ['X=VC1', 'Y5']],
     ['X=VC1Y=5F300', okumaMill, ['X=VC1', 'Y=5', 'F300']],

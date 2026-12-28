@@ -1316,20 +1316,21 @@ function packedValueEndAt(line: string, r: number, limit: number, spec: LexSpec)
     }
     if (end >= limit) return -1;
     const code = line.charCodeAt(end);
-    if (closed && isLetter(code)) return startsPackedWord(line, end, limit) ? end : -1;
+    if (closed && isLetter(code)) return startsPackedWord(line, end, limit, spec) ? end : -1;
     if (code !== PLUS && code !== MINUS && code !== STAR && code !== SLASH) return -1;
     i = end + 1;
   }
 }
 
 /** Is `at` the start of a word: one address letter (`M8`), or a longer address with its `=` (`SB=800`)? */
-function startsPackedWord(line: string, at: number, limit: number): boolean {
+function startsPackedWord(line: string, at: number, limit: number, spec: LexSpec): boolean {
   let i = at;
   while (i < limit && (isLetter(line.charCodeAt(i)) || line.charCodeAt(i) === UNDERSCORE)) i++;
   if (i === at + 1) return true;
   while (i < limit && isDigit(line.charCodeAt(i))) i++;
-  i = skipSpace(line, i, limit);
-  return i < limit && line.charCodeAt(i) === EQUALS && line.charCodeAt(i + 1) !== EQUALS;
+  // An address with an index is one too: `POS[Z]=40` (5d-73).
+  const close = i < limit && line.charCodeAt(i) === BRACKET_OPEN ? groupEndAt(line, i, limit, spec) : -1;
+  return equalsFollows(line, close > 0 ? close : i, limit);
 }
 
 /** Where `pattern` ends when it matches at `at`, else -1. */
