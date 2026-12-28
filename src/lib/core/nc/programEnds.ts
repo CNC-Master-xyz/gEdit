@@ -207,7 +207,11 @@ export function endReader(cp: CompiledProfile): EndReader {
       return;
     }
     const last = top.branches.length - 1;
-    if (last >= 0 && (end.sure || top.branches[last]?.sure !== true)) top.branches[last] = end;
+    if (last < 0) return;
+    const under = top.branches[last];
+    if (!end.sure && under?.sure === true) return;
+    // Two unsure ends that count under different switch states: neither is skipped with the structure.
+    top.branches[last] = under && !end.sure && under.skip !== end.skip ? { ...end, skip: null } : end;
   };
   /** The ends of `frame` that count when its own blocks are skipped: those without the same skip mark. */
   const leftOver = (frame: Frame): ReachingEnd[] =>
