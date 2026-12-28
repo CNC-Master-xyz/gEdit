@@ -758,7 +758,8 @@ export interface CodeEntry {
   /**
    * What the control does with the spindle by itself (5c-03). `'starts'`, on a cycle: it switches
    * the spindle on while the cycle runs, so the call needs no `M3` before it, and is no spindle
-   * start for what follows. `'orients'`: it stops the spindle at an angle, on a cycle at its call
+   * start for what follows. On a cycle that runs where it is written (5c-72, Okuma `G181`) it turns
+   * the driven tool; behind it nothing is said of a standing tool until its stop code. `'orients'`: it stops the spindle at an angle, on a cycle at its call
    * (291). Read by Check Program
    * only (`program_checks.rs`): no "cut without a spindle" at such a call, and none after an
    * orientation until the next spindle code or tool call.

@@ -303,6 +303,78 @@ fn a_move_beside_a_drawing_word_keeps_the_numbers_of_the_drawing() {
 }
 
 // ---------------------------------------------------------------------------
+// The cycles that start the driven tool themselves (`ownSpindle`, roadmap 5c-72)
+// ---------------------------------------------------------------------------
+
+/// The lines Check Program names for a cut with a spindle that stands.
+fn standing(program: &[&str]) -> Vec<i64> {
+    let answer = run("program_checks", &[], program, None);
+    let rows = answer.payload.get("rows").items();
+    rows.iter()
+        .filter(|row| row.get("checkId").as_str() == Some("spindleOff"))
+        .filter_map(|row| row.get("line").as_int())
+        .collect()
+}
+
+/// The lines behind which the driven tool has to turn.
+const TOOL_START: [&str; 4] = ["G97 S500 M3", "G1 X60 Z5 F0.2", "M5", "G94 SB=400"];
+
+/// The control turns the driven tool itself in its drilling, tapping, thread and slot cycles, so
+/// `M5` without `M13` in front of one is right (OSP-P300 lathe, LG33-019-R22).
+#[test]
+fn a_cycle_of_the_driven_tool_needs_no_m13_p219_to_237_and_p247() {
+    for cycle in [
+        "G178", "G179", "G181", "G182", "G183", "G184", "G185", "G186", "G187", "G188", "G189",
+        "G190", "G298",
+    ] {
+        let hole = format!("{cycle} X40 Z-20 C0 K3 F500");
+        // Also at a second position, and once more behind `M12`.
+        let body = [&hole, "C90", "G180", "M12", &hole, "G180"];
+        let rows = standing(&[&TOOL_START[..], &body].concat());
+        assert_eq!(rows, Vec::<i64>::new(), "{cycle}");
+    }
+    // A cut in front of the cycle, and a cycle of the turning spindle, need a spindle as before.
+    let tap = "G184 X40 Z-20 C0 K3 F500";
+    let before = [&TOOL_START[..], &["G1 X30 F100", tap, "G180"]].concat();
+    assert_eq!(standing(&before), [5]);
+    let turning = [&TOOL_START[..], &["G77 X0 Z-20 K3 F1.5"]].concat();
+    assert_eq!(standing(&turning), [5]);
+}
+
+/// Behind `G180` the control is in the state of `M13`: a milling cut needs no new `M13`.
+#[test]
+fn behind_a_drilling_or_slot_cycle_the_driven_tool_turns_until_m12_p233() {
+    for cycle in ["G181", "G182", "G183", "G185", "G188", "G189", "G190"] {
+        let hole = format!("{cycle} X40 Z-20 C0 K3 F500");
+        let cut = |stop: &[&str]| {
+            let body = [&[hole.as_str(), "G180"], stop, &["G1 X30 F100"]].concat();
+            standing(&[&TOOL_START[..], &body].concat())
+        };
+        assert_eq!(cut(&[]), Vec::<i64>::new(), "{cycle}");
+        // `M5` stops the turning spindle, not the tool.
+        assert_eq!(cut(&["M5"]), Vec::<i64>::new(), "{cycle}");
+        assert_eq!(cut(&["M12"]), [8], "{cycle}");
+    }
+}
+
+/// The synchronized taps stop the tool at their end (p. 236), and p. 233 names the state of `M13`
+/// behind `G180` for them too. A parameter makes `G184` and `G298` synchronized (p. 247). So
+/// nothing is said of a cut there, until `M12` stops the tool for certain.
+#[test]
+fn behind_a_driven_tap_it_is_not_known_whether_the_tool_turns_p233_p236_p247() {
+    for cycle in ["G178", "G179", "G184", "G298"] {
+        let hole = format!("{cycle} X40 Z-20 C0 K3 F500");
+        let cut = |stop: &[&str]| {
+            let body = [&[hole.as_str(), "G180"], stop, &["G1 X30 F100"]].concat();
+            standing(&[&TOOL_START[..], &body].concat())
+        };
+        assert_eq!(cut(&[]), Vec::<i64>::new(), "{cycle}");
+        assert_eq!(cut(&["M5"]), Vec::<i64>::new(), "{cycle}");
+        assert_eq!(cut(&["M12"]), [8], "{cycle}");
+    }
+}
+
+// ---------------------------------------------------------------------------
 // The codes the lathe learned with roadmap 5h-06
 // ---------------------------------------------------------------------------
 
