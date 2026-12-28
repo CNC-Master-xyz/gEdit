@@ -151,6 +151,10 @@
           "weight": 5000
         },
         {
+          "pattern": "^\\s*%\\s?(?:MPF|SPF)\\s?\\d+(?![A-Z0-9_])[^*]*$",
+          "weight": 5000
+        },
+        {
           "pattern": "(?<![A-Z0-9_$])CYCLE\\d+(?![A-Z0-9_])",
           "weight": 4
         },

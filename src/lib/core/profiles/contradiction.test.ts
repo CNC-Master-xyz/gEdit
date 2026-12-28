@@ -425,6 +425,74 @@ describe('the evidence', () => {
       expect(guard(DIN_ISO, 'G56 H1 Z50.')).toMatchObject({ likely: 'okuma-osp-mill' });
     });
 
+    // 5d-40: a Fanuc piece without its `O` number shows itself by what a TNC cannot write.
+    it('finds a short Fanuc piece without its program number', () => {
+      const cases: [string, string][] = [
+        ['G54.1 P12', 'fanuc-gcode'],
+        ['N20 M98 P1000', 'fanuc-gcode'],
+        ['M98P21010', 'fanuc-gcode'],
+        ['G43 Z50. H1 M8', 'fanuc-gcode'],
+        ['N30 G0 G90 G43.4 H12 Z5.', 'fanuc-gcode'],
+        ['G91 G28 Z0.', 'fanuc-gcode'],
+        ['G28 U0 W0', 'fanuc-lathe'],
+      ];
+      for (const [line, likely] of cases) {
+        expect(guard(DIN_ISO, `G0 G90 X0\n${line}`), line).toMatchObject({ likely, line: 2, kind: 'marker' });
+      }
+      expect(guard(DIN_ISO, '(T1 D10 MILL)\nG0 G90 G54 X10. Y5.\nG43 Z50. H1\nG1 Z-2. F100')).toMatchObject({ likely: 'fanuc-gcode', line: 3 });
+      // Against this dialect alone: elsewhere the same words are no evidence.
+      for (const [line] of cases) {
+        for (const cp of [SINUMERIK, KLARTEXT, OKUMA]) expect(guard(cp, line)?.likely, `${line} as ${cp.profile.id}`).not.toBe('fanuc-gcode');
+      }
+    });
+
+    it('refuses no DIN/ISO block that looks like one of them', () => {
+      for (const line of [
+        'N10 G43 G07 X+10 F200 *',
+        'N20 G44 G07 Y+5 *',
+        'N30 G11 G41 R+20 H30 *',
+        'N40 G10 R+20 H45 G43 *',
+        'N50 G28 X *',
+        'N60 G28 X Y *',
+        'N70 G01 X+50 M98 *',
+        'N80 G53 P01 5 M98 *',
+        'N90 G54 X+10 Z+5 *',
+        'N100 D01 Q1 P01 +98 *',
+        'N110 G04 F1 * ; M98 P1000',
+        'N120 D16 P01 F-PRINT "G43 H1" *',
+        'N130 G01 X+28 U0 *',
+      ]) {
+        expect(guard(DIN_ISO, line), line).toBeNull();
+      }
+    });
+
+    it('refuses no line of any DIN/ISO sample of the tests', () => {
+      const json = <T>(rel: string): T => JSON.parse(readFileSync(join(FIXTURES_DIR, rel), 'utf8')) as T;
+      const lines = [
+        ...listFixtures('nc').filter((rel) => rel.startsWith('nc/heidenhain-iso/')).flatMap((rel) => textOf(rel).split('\n')),
+        ...json<{ forms: { block: string }[] }>('heidenhain-iso/name-forms.json').forms.map((form) => form.block),
+        ...json<{ lines: { line: string }[] }>('heidenhain-iso/reader-tokens.json').lines.map((row) => row.line),
+        ...json<{ line: string }[]>('tokens/heidenhain-iso.json').map((row) => row.line),
+        ...json<{ input: string[] }>('motion/heidenhain-iso/basics.json').input,
+        ...json<{ profile: string; lines: string[] }[]>('tool-list/cases.json').filter((c) => c.profile === 'heidenhain-iso').flatMap((c) => c.lines),
+      ].flatMap((line) => line.split(/\r?\n/));
+      expect(lines.length).toBeGreaterThan(300);
+      // One line at a time, so that no header of the program keeps a marker from being tried.
+      for (const line of lines) expect(guard(DIN_ISO, line), line).toBeNull();
+    });
+
+    // 5d-40: the tape start of the older Sinumerik controls is no DIN/ISO program name.
+    it('reads `%MPF100 G71` as the start of a Sinumerik tape, and with the star as DIN/ISO', () => {
+      for (const header of ['%MPF100 G71', '%MPF100', '% SPF 234', '%SPF5 G70 G90']) {
+        expect(guard(DIN_ISO, `${header}\nN10 G0 X0`), header).toMatchObject({ grammar: 'sinumerik', kind: 'header', line: 1 });
+        expect(guard(SINUMERIK, `${header}\nN10 G0 X0`), header).toBeNull();
+      }
+      for (const header of ['%MPF100 G71 *', '%MPF100A G71', '%MPF_1 G71 *']) {
+        expect(guard(DIN_ISO, `${header}\nN10 G30 G17 X+0 *`), header).toBeNull();
+        expect(guard(SINUMERIK, `${header}\nN10 G30 G17 X+0 *`), header).toMatchObject({ likely: 'heidenhain-iso', kind: 'header' });
+      }
+    });
+
     it('leaves a polar arc without its sign alone: it looks like the Okuma work coordinate system', () => {
       expect(guard(DIN_ISO, 'N10 I+0 J+0 *\nN20 G15 H30 *')).toBeNull();
       expect(guard(FANUC, 'G15 H30')).toMatchObject({ likely: 'okuma-osp' });

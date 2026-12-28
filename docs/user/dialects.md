@@ -99,7 +99,10 @@ profile:
    - a flow word such as `$IF` or `$GOTO`, a `#` statement with a name such as `#MSG` or `#CS ON`, a
      `%L NAME` header, a variable such as `V.P.DEPTH`, `G159=7` or `M3.S1` points at Fagor more than
      hundreds of ordinary lines point elsewhere. Nothing else does;
-   - a `%_N_NAME_MPF` header (also when it is written as a comment, `;%_N_NAME_MPF`) or a `;$PATH=` line decides for Sinumerik on its own; short of
+   - a `%_N_NAME_MPF` header (also when it is written as a comment, `;%_N_NAME_MPF`) or a `;$PATH=` line decides for Sinumerik on its own, and so does a
+     tape start such as `%MPF100` or `%SPF234` of the older Siemens controls. `%MPF100 G71` is
+     such a line too; with the star of its block, `%MPF100 G71 *`, it is the first line of a
+     Heidenhain DIN/ISO program named `MPF100`. Short of
      that, a cycle call such as `CYCLE83(…)`, `T="…"`, `LIMS=`, `DIAMON`, `MSG(…)`, and —
      counting even on a line that moves `Y`, so a milling program is not outscored by its own
      ordinary moves — `=AC(`/`=IC(`/`=DC(`/`=ACP(`/`=ACN(`, `CR=`,
@@ -310,8 +313,8 @@ choosing the right one; gEdit remembers it ([When gEdit is not sure](#when-gedit
 Remove Comments, Renumber, Remove Block Numbers, Insert Spaces, Remove Spaces, Convert Case,
 Insert and Remove Block Skip, and a script whose result replaces the program or opens as a
 new one (Address arithmetic among them), all check the text
-first: a header of another dialect (`BEGIN PGM`, `%NAME G71`, `%_N_…_MPF`, `;$PATH=`, `$NAME.MIN%`), or a
-line only that other control writes, refuses the run and names the line, the dialect it
+first: a header of another dialect (`BEGIN PGM`, `%NAME G71`, `%_N_…_MPF`, `%MPF100`, `;$PATH=`,
+`$NAME.MIN%`), or a line only that other control writes, refuses the run and names the line, the dialect it
 looks like, and the current one — with a **Change Dialect…** action, or use the status-bar
 dialect item, then run again. This happens even when you chose the dialect by hand: the
 check reads only the text. Remove Empty Lines, Select Tool Segment, reports (Program checks and
@@ -1095,8 +1098,11 @@ writes the sign (`G15 H+30`). Choose the dialect by hand in that case.
 
 **The same numbers mean other things than on Fanuc.** When a program whose text says it is
 DIN/ISO is open under another dialect, the cleanups and the scripts that replace text refuse
-it, name the line and offer **Change Dialect…**. Set the right dialect before you read the
-code help. The ones that would hurt a Fanuc reader most:
+it, name the line and offer **Change Dialect…**. A short piece of a Fanuc program without its
+`O…` line, open as DIN/ISO, is refused the same way when it has a block no TNC writes:
+`G54.1 P…`, `#100=…`, `M98 P1234`, `G43 H1`, or `G28` with a value (`G28 U0`, `G28 Z0.`). A
+piece without such a block is not told apart; set the right dialect before you change it, or
+read the code help. The codes that would hurt a Fanuc reader most:
 
 | Code | On Fanuc | On Heidenhain DIN/ISO |
 |---|---|---|

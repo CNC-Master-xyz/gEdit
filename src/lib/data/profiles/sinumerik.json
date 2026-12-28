@@ -19,6 +19,7 @@
     "content": [
       { "pattern": "^;?%_N_\\w+_(?:MPF|SPF)", "weight": 5000 },
       { "pattern": "^;\\$PATH=", "weight": 5000 },
+      { "pattern": "^\\s*%\\s?(?:MPF|SPF)\\s?\\d+(?![A-Z0-9_])[^*]*$", "weight": 5000 },
       { "pattern": "(?<![A-Z0-9_$])CYCLE\\d+(?![A-Z0-9_])", "weight": 4 },
       { "pattern": "=[ \\t]*(?:AC|IC|DC|ACP|ACN)[ \\t]*\\(", "weight": 4 },
       { "pattern": "(?<![A-Z0-9_$])CR[ \\t]*=", "weight": 4 },
