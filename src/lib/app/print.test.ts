@@ -349,8 +349,8 @@ describe('the colours of the page model are the editor grammar’s (Monarch simu
     },
     {
       dialects: ['okuma-osp'],
-      reason: 'an argument `A1=2` of a CALL block reads as a number to the grammar, as an assignment to the tokenizer',
-      applies: (line) => /\bCALL\b.*\bA1=\d/.test(line),
+      reason: 'an argument `A1=2` or `LK1=7` of a CALL block reads as a number to the grammar, as an assignment to the tokenizer',
+      applies: (line) => /\bCALL\b.*\b(?:A|LK)1=\d/.test(line),
     },
     {
       dialects: ['sinumerik', 'sinumerik-mill'],
