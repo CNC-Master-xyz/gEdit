@@ -419,6 +419,7 @@ Tests and CI:
 - [ ] 5g-03 **CI has not run on the Compare fix** (`cb98506`): a push to `dev` starts none. The run on `2958349`, which holds the settings steps and the first data line fix, passed; the slow Compare tests ran neither here nor there on the fix.
 - [ ] 5g-04 **The comments in `harness.yml`** still say that some scenarios never ran on a runner; they have (run 48685667519 on `dev`, 2026-12-11).
 - [ ] 5g-05 **The runtime scenarios of the Backplot panel** are not written ([backplot.md](backplot.md#open-points)).
+- [x] 5g-12 **The macOS runners hold up every pull request:** each takes two, also one that changes documentation only. *Done 2026-12-28:* a pull request that changes `docs/**` and root `.md` files only leaves out the Rust and debug bundle jobs (`scripts/ci-docs-only.mjs`); in any doubt, and on a push to `dev` or `main`, everything runs.
 
 Checks nobody has made in a real window. The macOS rows are made on the owner's Mac during the phase. The Windows and Linux rows need such a desktop: a hosted runner answers what a shell can answer, and a row that needs a person at the window is parked at the exit if nobody had one.
 
