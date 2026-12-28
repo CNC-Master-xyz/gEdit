@@ -608,7 +608,7 @@ describe('hoverText in context: Fanuc lathe, G-code system A (l01-turning-a.nc)'
     const g83 = read(doc, 50, 'G83');
     expect(g83).toContain('**Parameters of G83**');
     expect(g83).not.toContain('block 1');
-    expect(writtenOf(g83)).toEqual({ Z: '-15.', R: '2.', Q: '3000', P: null, F: '0.08', K: null });
+    expect(writtenOf(g83)).toEqual({ Z: '-15.', R: '2.', Q: '3000', P: null, F: '0.08', K: null, C: null, M: null, ',D': null });
   });
 
   it('names a cycle parameter by its meaning, and lists the readings of a micron word with no machine', () => {

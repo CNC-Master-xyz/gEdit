@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "fanuc-lathe-b",
+  "profile": "fanuc-lathe",
+  "template": "single-passes",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G90 G0 X62. Z2.\nN120 G77 X56. Z-30. F0.25\nN130 X52.\nN140 X48.\nN150 G0 X62. Z2."
+}

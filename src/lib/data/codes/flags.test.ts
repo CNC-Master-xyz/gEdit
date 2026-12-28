@@ -265,6 +265,8 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
       haas: ['G31', 'G37', 'G36'],
       mazak: ['G31', 'G37', 'G31.1', 'G31.2', 'G31.3'],
       'mazak-t': ['G31', 'G31.1', 'G31.2', 'G31.3'],
+      // 5h-06: the tool measuring codes of the lathe, G36 also as the thread it can be.
+      ...Object.fromEntries(['fanuc-lathe', 'fanuc-lathe-b'].map((db) => [db, ['G31', 'G37', 'G36', 'G37.1', 'G37.2']])),
       // D7.3, Brother: G31 skips on a signal, G131 and G132 are measuring moves and G121 to G129 are
       // the measuring cycles: each ends where the probe or the signal ends it.
       brother: ['G31', 'G131', 'G132', 'G121', 'G129', 'G122', 'G123', 'G124', 'G125', 'G126', 'G127', 'G128'],
@@ -419,8 +421,10 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // two axis words are the centre.
     // B1 fix NC (NC-05): the lathe states G68.2-G68.4 itself, only to say that G69.1 ends them;
     // their flags are the mill's.
-    expect(codesWith('fanuc-lathe', (e) => e.axisWords === 'data')).toEqual(['G4', 'G50', 'G50.3', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G71', 'G72', 'G73']);
-    expect(codesWith('fanuc-lathe', (e) => e.frame !== undefined)).toEqual(['G68', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69', 'G69.1']);
+    expect(codesWith('fanuc-lathe', (e) => e.axisWords === 'data')).toEqual(['G4', 'G7.1', 'G12.1', 'G50', 'G50.3', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G71', 'G72', 'G73']);
+    // 5h-06: G7.1 and G12.1 keep the mill's reading; only the lathe's G7.1 says that C0 ends it.
+    expect(codesWith('fanuc-lathe', (e) => e.frame !== undefined)).toEqual(['G7.1', 'G12.1', 'G68', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69', 'G69.1']);
+    expect(codesWith('fanuc-lathe', (e) => e.frameZeroWords !== undefined)).toEqual(['G7.1']);
     expect(codesWith('fanuc-lathe-b', (e) => e.axisWords === 'data')).toEqual(['G50', 'G92', 'G92.1']);
     // System A's G92 is the threading cycle: its X and Z are positions.
     expect(loadedEntry('fanuc-lathe', 'G92').axisWords).toBeUndefined();
@@ -550,7 +554,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(loadedEntry('mazak', 'G7').frameIdentity).toBe('1');
     // D7.7, series T: G5 P0 as there, G7 with all 0 and G7.1 with C0 end the mode they open.
     expect(codesWith('mazak-t', (e) => e.frameZeroWords !== undefined)).toEqual(['G5', 'G7', 'G7.1']);
-    for (const dialect of DIALECTS.filter((d) => !['heidenhain', 'okuma-mill', 'mazak', 'mazak-t'].includes(d))) {
+    for (const dialect of DIALECTS.filter((d) => !['heidenhain', 'okuma-mill', 'mazak', 'mazak-t', 'fanuc-lathe', 'fanuc-lathe-b'].includes(d))) {
       expect(codesWith(dialect, (e) => e.frameZeroWords !== undefined), dialect).toEqual([]);
     }
   });

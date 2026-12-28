@@ -1,6 +1,6 @@
 # Review: the built-in templates
 
-266 templates, in twelve sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
+290 templates, in twelve sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
 
 How to work through it:
 
@@ -16,8 +16,8 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Set | Templates |
 |---|---|
 | Fanuc mill | 29 |
-| Fanuc lathe (system A) | 15 |
-| Fanuc lathe, system B | 6 |
+| Fanuc lathe (system A) | 25 |
+| Fanuc lathe, system B | 14 |
 | Heidenhain Klartext | 29 |
 | Okuma | 16 |
 | Sinumerik (turning and milling) | 24 |
@@ -26,8 +26,8 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Haas milling | 35 |
 | Mazak EIA/ISO milling | 38 |
 | Brother milling | 29 |
-| Mazak EIA/ISO, series T | 13 |
-| **Total** | **266** |
+| Mazak EIA/ISO, series T | 19 |
+| **Total** | **290** |
 
 ## Fanuc mill
 
@@ -67,7 +67,7 @@ Set `fanuc.json`, 29 templates.
 
 ## Fanuc lathe (system A)
 
-Set `fanuc-lathe.json`, 15 templates.
+Set `fanuc-lathe.json`, 25 templates.
 
 | Done | Template | What it inserts | Source named in the plan | What to check |
 |---|---|---|---|---|
@@ -76,29 +76,47 @@ Set `fanuc-lathe.json`, 15 templates.
 | [ ] | `rough-finish`: Roughing and finishing (G71, G70) | Moves to the cycle start point, roughs along Z in two blocks, the contour between the two numbered blocks, and the finishing pass over the same... | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed in the control help round:** a finishing feed on the last contour block. **Changed 2026-12-28 (5h-05):** the depth of cut must be above 0 (B-64694EN p.1609, alarm PS0062) and so must both feeds (p.1607, PS0011). The retract may be 0 (B-64610EN p.288, parameter 5133). |
 | [ ] | `threading`: Threading (G76) | Multi-pass threading in two blocks: | the plan names it: the `G76` finish allowance `R` is written with a point | The two `G76` blocks, the packing of `P`, and `R` written with a point; whether your control reads it so. **Changed in the control help round:** new sample values (an M30x2 thread), no longer the manual example. **Changed 2026-12-28 (5h-05):** thread height, first cut and lead must be above 0 (B-63604EN-01 p.751, alarm 062; B-64694EN-1 p.84-86). The smallest cut and the finishing allowance may be 0 (B-64610EN p.290, parameters 5140, 5141). |
 | [ ] | `grooving`: Grooving (G75) | Plunges into the diameter in pecks and steps along Z for a wide groove. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed 2026-12-28 (5h-05):** the peck, the step along Z and the feed must be above 0 (B-63604EN-01 p.751, alarm 062: a step of 0 with an end point on that axis). The retract may be 0 (B-64610EN p.290, parameter 5139). |
-| [ ] | `face-drill`: Drilling on the face (G83) | Drills on centre along Z in pecks of Q and cancels the cycle with G80. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed in the control help round:** new sample values with clearance: start at Z6, R point at Z2, bottom at Z-32. **Changed 2026-12-28 (5h-05):** the feed must be above 0 (B-64694EN p.1607, alarm PS0011). |
+| [ ] | `face-drill`: Drilling on the face (G83) | Drills on centre along Z in pecks of Q and cancels the cycle with G80. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed in the control help round:** new sample values with clearance: start at Z6, R point at Z2, bottom at Z-32. **Changed 2026-12-28 (5h-05):** the feed must be above 0 (B-64694EN p.1607, alarm PS0011). **Changed 2026-12-28 (5h-06):** a choice of the pecking code, `G83.5` and `G83.6` beside `G83` (B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.95); left alone, the text is as before. |
 | [ ] | `tool-end`: Tool end | Back to the tool change position at rapid with the offset cancelled (station and 00), coolant off and an optional stop. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The retract and the cancel codes against your control; sample positions. |
 | [ ] | `program-end`: Program end | Spindle off, end of program and the closing tape mark. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The closing codes (spindle, coolant, `M30`/`M2`/`M02`, the closing mark) in the order your post writes them. |
 | [ ] | `face-rough-finish`: Face roughing and finishing (G72, G70) | Two `G72` blocks, the contour between the two numbered blocks (finishing feed on the last one), then `G70`. | B-64694EN-1 p.69-72, p.76-77, p.90-91; B-64484EN-1 p.70-71 | That the first contour block moves in Z only, the signs of `U` and `W`, and the finishing feed. **Changed 2026-12-28 (5h-05):** both feeds must be above 0 (B-64694EN p.1607, alarm PS0011). |
 | [ ] | `pattern-finish`: Pattern repeating and finishing (G73, G70) | Two `G73` blocks, the contour between the two numbered blocks (finishing feed on the last one), then `G70`. | B-64694EN-1 p.73-77; B-64484EN-1 p.72-75 | The relief `U` as a signed radius, and that there is room to back off from the start point. **Changed 2026-12-28 (5h-05):** both feeds must be above 0 (B-64694EN p.1607, alarm PS0011). |
 | [ ] | `threading-passes`: Threading pass by pass (G92) | `G92` with end, lead and first diameter, one block per further diameter, `G0`. | B-64694EN-1 p.31, p.34-36, p.40-43, p.50-52; B-64484EN-1 p.38-41 | That the following passes may write `X` only, and the sign of a taper `R`. |
 | [ ] | `face-grooving`: Face grooving or drilling (G74) | The `G74` retract block and the block with end position, peck, step and feed. | B-64694EN-1 p.80-81 | `P` and `Q` without a point, `P` as a radius; with `X` and `P` empty it pecks in Z only. **Changed 2026-12-28 (5h-05):** the step along X and the feed must be above 0, as in `grooving`. |
-| [ ] | `face-tapping`: Rigid tapping on the face (G84) | `G97 G99` with the speed, `M29`, `G84` to depth, `G80`. | B-64694EN-1 p.101, p.115-119; B-64484EN-1 p.110-115; B-64303EN-1 p.897-898 | The M code of rigid tapping, and that `G18` is in force. |
-| [ ] | `side-drill`: Drilling on the side (G87) | `G98`, `G87` along X with the driven tool, `G80`, `G99`. | B-64694EN-1 p.93-100; B-64484EN-1 p.92-95; B-64310EN-01 p.219 | The C axis and driven-tool M codes before it, the clamp code, and whether `Q` counts as a radius. **Changed 2026-12-28 (5h-05):** the feed must be above 0 (B-64694EN p.1607, alarm PS0011). |
+| [ ] | `face-tapping`: Rigid tapping on the face (G84) | `G97 G99` with the speed, `M29`, `G84` to depth, `G80`. | B-64694EN-1 p.101, p.115-119; B-64484EN-1 p.110-115; B-64303EN-1 p.897-898 | The M code of rigid tapping, and that `G18` is in force. **Changed 2026-12-28 (5h-06):** an optional peck depth `Q` in 0.001 mm (B-64694EN-1 p.116-117). |
+| [ ] | `side-drill`: Drilling on the side (G87) | `G98`, `G87` along X with the driven tool, `G80`, `G99`. | B-64694EN-1 p.93-100; B-64484EN-1 p.92-95; B-64310EN-01 p.219 | The C axis and driven-tool M codes before it, the clamp code, and whether `Q` counts as a radius. **Changed 2026-12-28 (5h-05):** the feed must be above 0 (B-64694EN p.1607, alarm PS0011). **Changed 2026-12-28 (5h-06):** a choice of the pecking code, `G87.5` and `G87.6` beside `G87` (B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.95); left alone, the text is as before. |
 | [ ] | `subprogram-call`: Subprogram call (M98) | `M98 P` with the program number. | B-64694EN p.274-277; B-64694EN-1 p.243 | The repeat count in front of the four digits, and no 8-digit program numbers. |
+| [ ] | `single-passes`: Turning pass by pass (G90) | `G0` to the start point, `G90` with the end, the feed and the first diameter, one block per further diameter, `G0`. | B-64694EN-1 p.37-40, p.46-52; B-64484EN-1 p.35-37 | That a block with only `X` runs the next pass, and the sign of a taper `R` (a radius value). **Open question:** whether a line with only a comment between the passes runs a pass again. |
+| [ ] | `face-passes`: Facing pass by pass (G94) | As `single-passes`, with `G94` and one block per further `Z`. | B-64694EN-1 p.37-40, p.46-52; B-64484EN-1 p.35-37 | As `single-passes`; the taper `R` lies along Z. |
+| [ ] | `thread-pass`: One threading pass (G32) | In to the depth, `G32` with the lead, out and back at rapid. | B-64694EN-1 p.31-36; B-64484EN-1 p.30-35 | That `Q` counts in 0.001° and is needed in every pass of a second start. |
+| [ ] | `side-tapping`: Rigid tapping on the side (G88) | `G97 G99 G18`, position with `C0`, `M29`, `G88` along X, `G80`. | B-64694EN-1 p.101-102, p.115-126; B-64484EN-1 p.110-111 | Whether `F` per revolution counts the turns of the driven tool on your machine, that `G18` is right for `G88`, the M code of rigid tapping, and the clamp code. |
+| [ ] | `face-boring`: Boring on the face (G85) | `G97` with the speed, `G85` to depth, `G80`. | B-64694EN-1 p.93-97, p.102-103 | That the way out is at twice the feed (at the same feed in the Series 15 format). |
+| [ ] | `side-boring`: Boring on the side (G89) | `G98`, `G89` along X with the driven tool, `G80`, `G99`. | B-64694EN-1 p.93-97, p.102-103 | As `face-boring`; the C axis and driven-tool codes before it, and the clamp code. |
+| [ ] | `polar`: Milling on the face with C (G12.1, G13.1) | `G98 G40`, approach with `C0`, down to depth, `G12.1`, a comment line for the contour, `G13.1`, out, `G99`. | B-64694EN p.81-88; B-64484EN p.91-98 | Whether X is a radius or a diameter between the codes (parameter 5450), and that nose radius compensation starts and ends inside. |
+| [ ] | `cylindrical`: Milling on the round side with C (G7.1) | `G98 G40`, approach with `C0`, the plane with `G1 G18 W0. H0.`, `G7.1 C` with the radius, a comment line for the contour, `G7.1 C0`, out, `G18 G99`. | B-64694EN p.89-93; B-64484EN p.112-114 | That `W0.` and `H0.` pick the plane without a move, and at which radius the written length is true. |
+| [ ] | `subprogram`: Subprogram frame (O, M99) | The frame of the Fanuc mill, for the lathe. | B-64694EN p.274-275 | As on the mill. |
+| [ ] | `macro-call`: Macro call with values (G65) | The macro call of the Fanuc mill, for the lathe. | B-64694EN p.475-480 | As on the mill. |
 
 ## Fanuc lathe, system B
 
-Set `fanuc-lathe-b.json`, 6 templates.
+Set `fanuc-lathe-b.json`, 14 templates.
 
 | Done | Template | What it inserts | Source named in the plan | What to check |
 |---|---|---|---|---|
 | [ ] | `program-start`: Program start | G-code system B: | the plan names it: the system B program start avoids `U`/`W` | That the safe-start line is accepted (units, `G40`, `G95`, `G91 G28 X0. Z0.`, `G90`) and that the machine takes no `U`/`W` there. |
 | [ ] | `tool-start`: Tool start | G-code system B: | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The tool-call order, offsets and spindle start against your control; every speed and position is a sample. |
 | [ ] | `threading-passes`: Threading pass by pass (G78) | As system A, with `G78` for `G92`. | B-64694EN-1 p.26-30, p.40-43 | That `G78` is the pass-by-pass threading code on your control. |
-| [ ] | `face-drill`: Drilling on the face (G83) | `G90`, then the cycle block under `G91 G98` with `G83`, `G80`, `G90`. | B-64694EN-1 p.97 | That `R` and `Z` under `G91` are distances from the start level, so the tool never goes at rapid into the part. **Changed 2026-12-28 (5h-05):** the feed must be above 0 (B-64694EN p.1607, alarm PS0011). |
-| [ ] | `face-tapping`: Rigid tapping on the face (G84) | `G95` for `G99`, `M29`, then `G84` under `G91 G98`, `G80`, `G90`. | B-64694EN-1 p.95, p.97, p.115-119; B-64303EN-1 p.897-898 | The cycle block under `G91`, and the M code of rigid tapping. |
-| [ ] | `side-drill`: Drilling on the side (G87) | `G94`, `G87` under `G91 G98` (`X` from the R point, as a diameter), `G80`, `G90 G95`. | B-64694EN-1 p.95, p.97-100 | The `X` distance as a diameter from the R point, and the C axis and driven-tool codes. **Changed 2026-12-28 (5h-05):** the feed must be above 0 (B-64694EN p.1607, alarm PS0011). |
+| [ ] | `face-drill`: Drilling on the face (G83) | `G90`, then the cycle block under `G91 G98` with `G83`, `G80`, `G90`. | B-64694EN-1 p.97 | That `R` and `Z` under `G91` are distances from the start level, so the tool never goes at rapid into the part. **Changed 2026-12-28 (5h-05):** the feed must be above 0 (B-64694EN p.1607, alarm PS0011). **Changed 2026-12-28 (5h-06):** a choice of the pecking code, `G83.5` and `G83.6` beside `G83` (B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.95); left alone, the text is as before. |
+| [ ] | `face-tapping`: Rigid tapping on the face (G84) | `G95` for `G99`, `M29`, then `G84` under `G91 G98`, `G80`, `G90`. | B-64694EN-1 p.95, p.97, p.115-119; B-64303EN-1 p.897-898 | The cycle block under `G91`, and the M code of rigid tapping. **Changed 2026-12-28 (5h-06):** an optional peck depth `Q` in 0.001 mm (B-64694EN-1 p.116-117). |
+| [ ] | `side-drill`: Drilling on the side (G87) | `G94`, `G87` under `G91 G98` (`X` from the R point, as a diameter), `G80`, `G90 G95`. | B-64694EN-1 p.95, p.97-100 | The `X` distance as a diameter from the R point, and the C axis and driven-tool codes. **Changed 2026-12-28 (5h-05):** the feed must be above 0 (B-64694EN p.1607, alarm PS0011). **Changed 2026-12-28 (5h-06):** a choice of the pecking code, `G87.5` and `G87.6` beside `G87` (B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.95); left alone, the text is as before. |
+| [ ] | `single-passes`: Turning pass by pass (G77) | As system A, with `G90` first and `G77` for `G90`. | the pages of system A; B-64694EN-1 p.26-30, p.97 | As system A. |
+| [ ] | `face-passes`: Facing pass by pass (G79) | As system A, with `G90` first and `G79` for `G94`. | the pages of system A; B-64694EN-1 p.26-30, p.97 | As system A. |
+| [ ] | `thread-pass`: One threading pass (G33) | As system A, with `G90` first and `G33` for `G32`. | the pages of system A; B-64694EN-1 p.26-30, p.97 | As system A. |
+| [ ] | `side-tapping`: Rigid tapping on the side (G88) | `G95`, `M29`, then `G88` under `G91 G98` (`X` from the R point, as a diameter), `G80`, `G90`. | the pages of system A; B-64694EN-1 p.26-30, p.97 | As system A. |
+| [ ] | `face-boring`: Boring on the face (G85) | `G85` under `G91 G98`, `G80`, `G90`. | the pages of system A; B-64694EN-1 p.26-30, p.97 | As system A. |
+| [ ] | `side-boring`: Boring on the side (G89) | `G94`, `G89` under `G91 G98`, `G80`, `G90 G95`. | the pages of system A; B-64694EN-1 p.26-30, p.97 | As system A. |
+| [ ] | `polar`: Milling on the face with C (G12.1, G13.1) | As system A, with `G90 G94` first and `G95` at the end. | the pages of system A; B-64694EN-1 p.26-30, p.97 | As system A. |
+| [ ] | `cylindrical`: Milling on the round side with C (G7.1) | As system A; the plane with `G91 G1 G18 Z0. C0.`, then `G90`. | the pages of system A; B-64694EN-1 p.26-30, p.97 | As system A. |
 
 ## Heidenhain Klartext
 
@@ -337,8 +355,8 @@ names no page per template. All are review pending.
 
 ## Mazak EIA/ISO, G-code series T (turning)
 
-Set `mazak-t.json`, 13 templates of its own, added with step D7.7; the other five of the dialect
-(program start and end, and the three roughing cycles with their finishing pass) are the Fanuc
+Set `mazak-t.json`, 19 templates of its own, added with step D7.7; the other seven of the dialect
+(program start and end, the three roughing cycles with their finishing pass, the subprogram frame and the macro call) are the Fanuc
 lathe's. Written from the Matrix EIA/ISO manual H740PB0031E ([the paper](../syntax/mazak-integrex.md))
 and not tried on a control. All are review pending.
 
@@ -357,6 +375,12 @@ and not tried on a control. All are review pending.
 | [ ] | `face-tapping`: Synchronous tapping on the face (G84.2) | Taps on centre along Z with the turning spindle and the feed tied to it: feed per revolution (G99), so F is the pitch. The M code in the cycle block gives the direction. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `side-drill`: Drilling on the side (G87) | Drills along X with the milling spindle of the upper turret, in feed per minute. Milling mode, milling spindle and hole angle first. For further holes at other angles write a block with C for each, before G80. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. **Changed 2026-12-28 (5h-16):** the feed must be above 0 (H740PB0031E p.112). |
 | [ ] | `side-tapping`: Synchronous tapping on the side (G88.2) | Taps along X with the milling spindle of the upper turret and the feed tied to it, in feed per revolution, so F is the pitch. Milling mode, milling spindle and hole angle first. For further holes at other angles write a block with C for each, before G80. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `single-passes`: Turning pass by pass (G90) | As the Fanuc lathe, with the taper as `I`. | H740PB0031E p.259-264 | The taper letter: p.259 shows `R`, p.260 and p.264 `I` and `K`. |
+| [ ] | `face-passes`: Facing pass by pass (G94) | As the Fanuc lathe, with the taper as `K`. | H740PB0031E p.259-264 | As `single-passes`. |
+| [ ] | `thread-pass`: One threading pass (G32) | As the Fanuc lathe, without a start angle. | H740PB0031E p.99-101 | The order of the blocks; the manual names no start angle. |
+| [ ] | `face-boring`: Boring on the face (G85) | `G97` with the speed, `G85` to depth, `G80`. | H740PB0031E p.295-300 | Where the tool ends (parameter F162 bit 3). |
+| [ ] | `side-boring`: Boring on the side (G89) | Milling mode and milling spindle, `G89` along X with the clamp code, `G80`, spindle off, back to turning. | H740PB0031E p.295-300 | As `face-boring`, and the M codes of your machine. |
+| [ ] | `polar`: Milling on the face with C (G12.1, G13.1) | Milling mode and milling spindle, approach, `G12.1`, a comment line for the contour, `G13.1`, out, back to turning. | H740PB0031E p.73-76 | Whether X is a radius or a diameter between the codes: the manual leaves it open. |
 
 ## Brother milling
 

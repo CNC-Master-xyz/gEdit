@@ -136,9 +136,9 @@ const READ_AS_PARENT: Record<string, { parent: string; templates: string[] }> = 
     // two turrets stands in the G code list of series M as well.
     parent: 'fanuc-lathe',
     templates: [
-      'face-drill', 'face-grooving', 'face-tapping', 'grooving', 'side-drill', 'side-tapping',
-      'subprogram-call', 'threading', 'threading-passes', 'tool-end', 'tool-start-lower',
-      'two-turrets',
+      'face-boring', 'face-drill', 'face-grooving', 'face-passes', 'face-tapping', 'grooving', 'polar', 'side-boring',
+      'side-drill', 'side-tapping', 'single-passes', 'subprogram-call', 'thread-pass', 'threading', 'threading-passes',
+      'tool-end', 'tool-start-lower', 'two-turrets',
     ],
   },
 };
@@ -247,7 +247,10 @@ describe('the built-in templates load', () => {
   });
 
   it('system B overrides only the templates where it differs (AD-17)', () => {
-    expect(ownTemplates('fanuc-lathe-b').map((t) => t.id)).toEqual(['program-start', 'tool-start', 'threading-passes', 'face-drill', 'face-tapping', 'side-drill']);
+    expect(ownTemplates('fanuc-lathe-b').map((t) => t.id)).toEqual([
+      'program-start', 'tool-start', 'single-passes', 'face-passes', 'threading-passes', 'thread-pass', 'face-drill', 'face-tapping', 'side-drill',
+      'side-tapping', 'face-boring', 'side-boring', 'polar', 'cylindrical',
+    ]);
     const a = templatesForMachine(DBS['fanuc-lathe'].templates, 'lathe').map((t) => t.id);
     const b = templatesForMachine(DBS['fanuc-lathe-b'].templates, 'lathe').map((t) => t.id);
     expect(b).toEqual(a);
@@ -525,7 +528,7 @@ describe('P3b fix NC: the content', () => {
       // Back in absolute positions afterwards.
       expect(mode, t.id).toBe('G90');
     }
-    expect(seen).toEqual(['face-drill', 'face-tapping', 'side-drill']);
+    expect(seen).toEqual(['face-drill', 'face-tapping', 'side-drill', 'side-tapping', 'face-boring', 'side-boring']);
   });
 
   it('control help R1, R2: the face cycles stop their rapid move in front of the face, at the same points in both systems', () => {
@@ -808,6 +811,116 @@ describe('P3b fix NC: the content', () => {
       const tapping = ownTemplates(db).filter((t) => t.body.includes('M29'));
       expect(tapping.length, db).toBeGreaterThan(0);
       for (const t of tapping) expect(t.description, `${db}/${t.id}`).toMatch(/After G80 the speed is cleared/);
+    }
+  });
+
+  it('5h-06: the single passes write one block per pass and nothing between them, in both systems', () => {
+    // In this mode a block without a position runs the pass once more (B-64694EN-1 p.52).
+    for (const [db, turn, face] of [['fanuc-lathe', 'G90', 'G94'], ['fanuc-lathe-b', 'G77', 'G79'], ['mazak-t', 'G90', 'G94']]) {
+      const id = db === 'mazak-t' ? 'mazak-t' : 'fanuc-lathe';
+      const g0 = db === 'fanuc-lathe-b' ? 'G90 G0' : 'G0';
+      const long = templateOf(db, 'single-passes');
+      expect(rendered(long, id).split('\n'), db).toEqual([`N110 ${g0} X62. Z2.`, `N120 ${turn} X56. Z-30. F0.25`, 'N130 X52.', 'N140 X48.', 'N150 G0 X62. Z2.']);
+      const cross = templateOf(db, 'face-passes');
+      expect(rendered(cross, id).split('\n'), db).toEqual([`N110 ${g0} X62. Z5.`, `N120 ${face} X-1.6 Z2. F0.2`, 'N130 Z1.', 'N140 Z0.', 'N150 G0 X62. Z5.']);
+      // A gap in the list leaves no empty block; the taper is a word of the first pass only.
+      const taper = rendered(long, id, { ...defaults(long), taper: '-1.5', x2: '', x3: '50', x8: '44' }).split('\n');
+      expect(taper.slice(1), db).toEqual([`N120 ${turn} X56. Z-30. ${db === 'mazak-t' ? 'I' : 'R'}-1.5 F0.25`, 'N130 X50.', 'N140 X44.', 'N150 G0 X62. Z2.']);
+      expect(rendered(cross, id, { ...defaults(cross), taper: '-1' }), db).toContain(`${db === 'mazak-t' ? 'K' : 'R'}-1. F0.2`);
+      for (const t of [long, cross]) {
+        expect(t.description, `${db}/${t.id}`).toMatch(/Write nothing between the passes/);
+        expect(validateTemplateValues(t, { ...defaults(t), f: '0' }).f?.key, `${db}/${t.id}`).toBe('templates.value.belowMin');
+      }
+    }
+  });
+
+  it('5h-06: side tapping has the turning plane, no G96 and nothing between M29 and the cycle', () => {
+    const a = templateOf('fanuc-lathe', 'side-tapping');
+    expect(rendered(a, 'fanuc-lathe', { ...defaults(a), clamp: '31', q: '3000' }).split('\n')).toEqual([
+      'N110 G97 G99 G18', 'N120 G0 X60. Z-15. C0. M8', 'N130 M29 S400', 'N140 G88 X30. R-5. Q3000 F1.5 M31', 'N150 G80',
+    ]);
+    const b = templateOf('fanuc-lathe-b', 'side-tapping');
+    expect(rendered(b, 'fanuc-lathe').split('\n')).toEqual([
+      'N110 G90 G97 G95 G18', 'N120 G0 X60. Z-15. C0. M8', 'N130 M29 S400', 'N140 G91 G98 G88 X-20. R-5. F1.5', 'N150 G80', 'N160 G90',
+    ]);
+    for (const t of [a, b]) for (const field of ['s', 'lead']) expect(validateTemplateValues(t, { ...defaults(t), [field]: '0' })[field]?.key, field).toBe('templates.value.belowMin');
+    // Face tapping takes the same optional peck.
+    const face = templateOf('fanuc-lathe', 'face-tapping');
+    expect(rendered(face, 'fanuc-lathe', { ...defaults(face), q: '5000' })).toContain('G84 Z-20. R-5. Q5000 F1.5');
+  });
+
+  it('5h-06: the side cycles end at the same points in both systems (R a radius, X a diameter)', () => {
+    for (const id of ['side-drill', 'side-tapping', 'side-boring']) {
+      const [a, b] = ['fanuc-lathe', 'fanuc-lathe-b'].map((db) => {
+        const lines = rendered(templateOf(db, id), 'fanuc-lathe').split('\n');
+        const cycle = lines.find((l) => /\bG8[789]\b/.test(l)) ?? '';
+        const r = word(lines.find((l) => /\bG0\b/.test(l)) ?? '', 'X') + 2 * word(cycle, 'R');
+        return { r, bottom: db === 'fanuc-lathe-b' ? r + word(cycle, 'X') : word(cycle, 'X') };
+      });
+      expect(a.r, id).toBeGreaterThan(a.bottom);
+      expect(b, id).toEqual(a);
+    }
+  });
+
+  it('5h-06: boring feeds back out with no peck, and goes back to the feed mode of the turning tools', () => {
+    const text = (db: string, id: string, extra: Record<string, string> = {}) => rendered(templateOf(db, id), db === 'mazak-t' ? db : 'fanuc-lathe', { ...defaults(templateOf(db, id)), ...extra }).split('\n');
+    expect(text('fanuc-lathe', 'face-boring', { p: '200' })).toEqual(['N110 G97 S800 M3', 'N120 G0 X0. Z6. M8', 'N130 G85 Z-20. R-4. P200 F0.15', 'N140 G80']);
+    expect(text('fanuc-lathe-b', 'face-boring')).toEqual(['N110 G90 G97 S800 M3', 'N120 G0 X0. Z6. M8', 'N130 G91 G98 G85 Z-22. R-4. F0.15', 'N140 G80', 'N150 G90']);
+    expect(text('fanuc-lathe', 'side-boring', { clamp: '31' })).toEqual(['N110 G98 G0 X54. Z-15. C0. M8', 'N120 G89 X30. R-1. F120. M31', 'N130 G80', 'N140 G99']);
+    expect(text('fanuc-lathe-b', 'side-boring')).toEqual(['N110 G90 G94 G0 X54. Z-15. C0. M8', 'N120 G91 G98 G89 X-22. R-1. F120.', 'N130 G80', 'N140 G90 G95']);
+    expect(text('mazak-t', 'side-boring')).toEqual(['N110 M200', 'N120 G97 G98 S800 M203', 'N130 G0 X54. Z-15. C0. M8', 'N140 G89 X30. R4. F120. M210', 'N150 G80', 'N160 M205', 'N170 M202', 'N180 G99']);
+    for (const db of ['fanuc-lathe', 'fanuc-lathe-b', 'mazak-t']) for (const id of ['face-boring', 'side-boring']) {
+      const t = templateOf(db, id);
+      expect(t.params?.some((p) => p.id === 'q'), `${db}/${id}`).toBe(false);
+      expect(t.description, `${db}/${id}`).toMatch(/twice the feed/);
+      expect(validateTemplateValues(t, { ...defaults(t), f: '0' }).f?.key, `${db}/${id}`).toBe('templates.value.belowMin');
+    }
+  });
+
+  it('5h-06: the pecking of the lathe drills can name its retract; left alone the cycle stays as it was', () => {
+    for (const db of ['fanuc-lathe', 'fanuc-lathe-b']) for (const [id, code] of [['face-drill', 'G83'], ['side-drill', 'G87']]) {
+      const t = templateOf(db, id);
+      const cycle = (value?: string) => /G8\d(?:\.\d)?/.exec(rendered(t, 'fanuc-lathe', value === undefined ? defaults(t) : { ...defaults(t), cycle: value }))?.[0];
+      expect([cycle(), cycle(`${code}.5`), cycle(`${code}.6`)], `${db}/${id}`).toEqual([code, `${code}.5`, `${code}.6`]);
+      for (const end of ['', '.5', '.6']) expect(lookupCode(DBS[db], code + end), code + end).not.toBeNull();
+      expect(t.params?.find((p) => p.id === 'cycle')?.help, `${db}/${id}`).toMatch(/with none the hole is drilled in one go/);
+    }
+  });
+
+  it('5h-06: milling with C switches the interpolation on and off in blocks of their own, without a radius compensation left on', () => {
+    const lines = (db: string, id: string) => rendered(templateOf(db, id), db === 'mazak-t' ? db : 'fanuc-lathe').split('\n').map((l) => l.replace(/^N\d+ /, ''));
+    expect(lines('fanuc-lathe', 'polar')).toEqual(['G98 G40 G0 X70. Z5. C0.', 'G1 Z-3. F200.', 'G12.1', '(CONTOUR IN X AND C)', 'G13.1', 'G0 Z5.', 'G99']);
+    expect(lines('fanuc-lathe-b', 'polar')).toEqual(['G90 G94 G40 G0 X70. Z5. C0.', 'G1 Z-3. F200.', 'G12.1', '(CONTOUR IN X AND C)', 'G13.1', 'G0 Z5.', 'G95']);
+    expect(lines('mazak-t', 'polar')).toEqual(['M200', 'G97 G98 S1200 M203', 'G40 G0 X70. Z5. C0.', 'G1 Z-3. F200.', 'G12.1', '(CONTOUR IN X AND C)', 'G13.1', 'G0 Z5.', 'M205', 'M202', 'G99']);
+    // System A has no G91: the plane is picked with W0. and H0. (B-64694EN-1 p.26).
+    expect(lines('fanuc-lathe', 'cylindrical')).toEqual(['G98 G40 G0 X54. Z-20. C0.', 'G1 G18 W0. H0. F200.', 'G7.1 C25.', '(FEED IN, CONTOUR IN Z AND C, FEED OUT)', 'G7.1 C0', 'G0 X54.', 'G18 G99']);
+    expect(lines('fanuc-lathe-b', 'cylindrical')).toEqual(['G90 G94 G40 G0 X54. Z-20. C0.', 'G91 G1 G18 Z0. C0. F200.', 'G90', 'G7.1 C25.', '(FEED IN, CONTOUR IN Z AND C, FEED OUT)', 'G7.1 C0', 'G0 X54.', 'G18 G95']);
+    for (const db of ['fanuc-lathe', 'fanuc-lathe-b']) {
+      const cylinder = templateOf(db, 'cylindrical');
+      expect(validateTemplateValues(cylinder, { ...defaults(cylinder), rad: '0' }).rad?.key, db).toBe('templates.value.belowMin');
+      expect(templateOf(db, 'polar').description, db).toMatch(/X is normally a radius/);
+    }
+  });
+
+  it('5h-06: one threading pass writes the start angle as a whole number of thousandths, up to one turn', () => {
+    const t = templateOf('fanuc-lathe', 'thread-pass');
+    expect(rendered(t, 'fanuc-lathe').split('\n')).toEqual(['N110 G97 S800 M3', 'N120 G0 X24. Z5.', 'N130 G0 X19.4', 'N140 G32 Z-25. F1.5', 'N150 G0 X24.', 'N160 G0 Z5.']);
+    expect(rendered(t, 'fanuc-lathe', { ...defaults(t), q: '180000' })).toContain('G32 Z-25. F1.5 Q180000');
+    expect(validateTemplateValues(t, { ...defaults(t), q: '360001' }).q?.key).toBe('templates.value.aboveMax');
+    expect(validateTemplateValues(t, { ...defaults(t), q: '180.5' }).q).toBeDefined();
+    const b = templateOf('fanuc-lathe-b', 'thread-pass');
+    expect(rendered(b, 'fanuc-lathe').split('\n').filter((_, i) => i === 0 || i === 3)).toEqual(['N110 G90 G97 S800 M3', 'N140 G33 Z-25. F1.5']);
+    // The Mazak manual knows no start angle for G32 (H740PB0031E p.99).
+    expect(templateOf('mazak-t', 'thread-pass').params?.some((p) => p.id === 'q')).toBe(false);
+  });
+
+  it('5h-06: the lathes take the macro call and the subprogram frame of the mill, word for word', () => {
+    for (const id of ['macro-call', 'subprogram']) {
+      const mill = templateOf('fanuc', id);
+      const lathe = templateOf('fanuc-lathe', id);
+      expect({ body: lathe.body, params: lathe.params }, id).toEqual({ body: mill.body, params: mill.params });
+      expect(lathe.machineType, id).toBe('lathe');
+      expect(lathe.description, id).not.toMatch(/G90|cutter compensation/);
     }
   });
 

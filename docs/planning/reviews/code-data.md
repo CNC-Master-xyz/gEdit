@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-517 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+533 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -14,7 +14,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Dialect | File | Entries |
 |---|---|---|
 | Fanuc mill | `fanuc.json` | 102 |
-| Fanuc lathe (system A) | `fanuc-lathe.json` | 25 |
+| Fanuc lathe (system A) | `fanuc-lathe.json` | 41 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
 | Heidenhain Klartext | `heidenhain.json` | 75 |
 | Okuma | `okuma.json` | 108 |
@@ -26,9 +26,9 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2578** |
+| **Total** | | **2594** |
 
-The 266 templates have their own page: [templates.md](templates.md).
+The 290 templates have their own page: [templates.md](templates.md).
 
 ## Added in the v1.2.0 NC fix round
 
@@ -560,7 +560,7 @@ File `fanuc.json`, 102 entries (1 in [the section above](#changed-with-the-fixes
 
 ## Fanuc lathe (system A)
 
-File `fanuc-lathe.json`, 25 entries (1 in [the section of the cycle words](#fanuc-lathe-limits-of-the-cycle-words-2026-12-28-2), 15 below, 3 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 6 in [the control help section](#added-in-the-control-help-round)).
+File `fanuc-lathe.json`, 41 entries (1 in [the section of the cycle words](#fanuc-lathe-limits-of-the-cycle-words-2026-12-28-2), 6 in [the section of 2026-12-28](#fanuc-lathe-added-on-2026-12-28-6-with-the-entries-that-changed), 25 below, 3 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 6 in [the control help section](#added-in-the-control-help-round)).
 
 ### Fanuc lathe (system A): Compensation (G40-G49 family) (2)
 
@@ -598,6 +598,16 @@ These three are in the data of the system A file as well as in the system B file
 | [ ] | `G77` | Turning pass (G-code system B) | Fanuc lathe system manual (B-63944GE-1/02) (section for this entry not recorded) | Read that system A does not use this number, that it is read as the system B turning pass here too (the taper `R` along X, X, Z and R in force), and that the hover text tells the reader to set a machine with that G-code system. |
 | [ ] | `G78` | Threading pass (G-code system B) | Fanuc lathe system manual (B-63944GE-1/02) (section for this entry not recorded) | As `G77`, for the threading pass (the `F` is the lead per revolution, the taper `R` along X). |
 | [ ] | `G79` | Facing pass (G-code system B) | Fanuc lathe system manual (B-63944GE-1/02) (section for this entry not recorded) | As `G77`, for the facing pass (the taper `R` along Z). |
+
+### Fanuc lathe (system A): marked entries that had no row (10)
+
+The counts before 2026-12-28 were ten short: these entries carried the mark and had no row.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G68.2`, `G68.3`, `G68.4` | Tilted working plane | Fanuc 30i/31i/32i Model A user's manual (B-63944GE/02), code tables 3.1(a) and 3.2(a), pp. 40-46 (section for these entries not recorded) | That your lathe has the option, and the words of each form. |
+| [ ] | `G53.6` | Tool square to the tilted plane, the tip stays | as `G68.2` | That your lathe has it. |
+| [ ] | `G83`, `G84`, `G85`, `G87`, `G88`, `G89` | Drilling, tapping and boring on the face and on the side | B-64694EN-1 p.93-104; B-64484EN-1 p.92-95 | `R` as a distance from the start level, always a radius value; the words added on 2026-12-28 are in [the section above](#fanuc-lathe-added-on-2026-12-28-6-with-the-entries-that-changed). |
 
 ## Fanuc lathe, system B
 
@@ -888,7 +898,7 @@ H740PB0031E; the PDF page of each entry stands in the test `src/lib/data/codes/m
 | [ ] | G codes | 95 | `PAGES` in the test | Label, description, group and words. **Changed 2026-12-28 (5h-16):** the feeds of the turning, drilling and tapping cycles and the leads `F` and `E` must be above 0 (H740PB0031E p.112, p.116; H740HA0030E p.475-476). **Open question:** the depths, pecks and thread heights of `G71` to `G76` still take 0, because no page says what the control does with it. |
 | [ ] | M codes | 37 | `PAGES` in the test, mostly samples of the manual | Label and description against the M code list of your machine, which was not available. |
 | [ ] | Address texts | 18 | paper §2, §3 | The meaning of each letter. |
-| [ ] | Removed codes | 51 | the G list, pages 34 to 37 | That your control does not have them: 41 G codes, `M7`, `M19`, `M29`, `M198` and six macro functions. |
+| [ ] | Removed codes | 70 | the G list, pages 34 to 37 | That your control does not have them: 60 G codes (19 of them learned by the Fanuc files on 2026-12-28), `M7`, `M19`, `M29`, `M198` and six macro functions. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-mazak-series-t) | That none refuses or moves a block your programs need. |
 
 ## Heidenhain DIN/ISO: added with D7.4

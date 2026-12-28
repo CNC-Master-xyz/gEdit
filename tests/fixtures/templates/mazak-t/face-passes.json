@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "mazak-t",
+  "profile": "mazak-t",
+  "template": "face-passes",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G0 X62. Z5.\nN120 G94 X-1.6 Z2. F0.2\nN130 Z1.\nN140 Z0.\nN150 G0 X62. Z5."
+}

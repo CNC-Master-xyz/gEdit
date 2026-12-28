@@ -114,6 +114,11 @@ function tableUnit(dialect: string, code: string, address: string, block?: numbe
   // force (a tap's F included); the lathe tapping cycles G84/G88 name it a lead and carry none.
   if (address === 'F' && (FEED_MARKED[dialect] ?? []).includes(code)) return 'feed';
   if (address === 'F' && dialect !== MILL && code === 'G76') return 'feedPerRev';
+  // 5h-06: the start angle Q of a single threading stroke is counted in 0.001° (B-64694EN-1 p.31-36),
+  // the peck of a tap in least increments, the back-off ,D of a 0i-F Plus is a length (p.93-104).
+  if (address === 'Q' && dialect !== MILL && (code === 'G32' || code === 'G36' || (dialect === B && code === 'G33'))) return 'count';
+  if (dialect !== MILL && address === 'Q' && (code === 'G84' || code === 'G88')) return 'increment';
+  if (dialect !== MILL && address === ',D' && ['G83', 'G83.5', 'G83.6', 'G84', 'G87', 'G87.5', 'G87.6', 'G88'].includes(code)) return 'length';
   // v1.2.0 (NCR-4): system A reads G78 as system B's threading pass, lead and all.
   if (address === 'F' && ((dialect === A && (code === 'G92' || code === 'G78')) || (dialect === B && code === 'G78'))) return 'feedPerRev';
   // Manual-check fix D5-9: the start-angle shift Q of the threading pass, in 0.001° without a

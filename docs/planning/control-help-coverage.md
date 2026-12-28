@@ -29,22 +29,22 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Haas milling | 285 | 148 | 34 (32) | 0 | 35 of its own |
 | Mazak EIA/ISO milling | 225 | 126 | 22 (21) | 0 | 38 of its own |
 | Brother CNC-C00 milling | 325 | 275 | 43 (42) | 0 | 29 of its own |
-| Fanuc lathe, system A | 175 | 6 | 19 (17) | 8 | 15 |
-| Fanuc lathe, system B | 177 | 4 | 19 (17) | 2 of its own | 6 of its own |
-| Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 13 of its own |
+| Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
+| Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
+| Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
 | Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (67) | 0 | 0 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 0 |
 | Okuma OSP lathe | 211 | 33 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 613 | 613 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **2176** | | **50** | **266** |
+| **Together** | | **2180** | | **50** | **290** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
 inherit the mill set's codes, so their code counts include them (Haas, Mazak and Brother too: "of them
 new" counts the entries of their own files, those that replace a Fanuc entry included); system B uses the system A
-templates except the six it writes differently.
+templates except the fourteen it writes differently.
 
 How the round was done: one author per code file wrote the content from the manuals, a second
 reader who had not written it read every new template and entry against the manual pages, and
@@ -116,11 +116,13 @@ a cycle, the text sends the reader to the figure; no cycle is written out.
 
 Source: the EIA/ISO programming manual of the Matrix control, H740PB0031E ([the
 paper](syntax/mazak-integrex.md)). The dialect is a child of the Fanuc lathe: 65 new entries, 67
-replaced, 51 removed, 13 templates of its own. Everything is review pending; nothing was tried on a
+replaced, 70 removed, 19 templates of its own. Everything is review pending; nothing was tried on a
 control or on a real program.
 
 Gaps: the M code list of the machine; codes that the G list names and no page describes (`G41.2`,
-`G42.2`, `G43.4`, `G43.5`, `G10.1`); no cycle is written out.
+`G42.2`, `G43.4`, `G43.5`, `G10.1`); no cycle is written out. The template for a
+contour on a cylinder (`G7.1`) is not offered: the manual sets `G18` in milling mode in its example
+(p.97) and gives an alarm for it in the chapter of the planes (p.73).
 
 ## Brother milling
 
@@ -146,23 +148,36 @@ parameters.
 | Roughing and finishing `G71`, `G72`, `G73`, `G70` | yes | yes (`G72`, `G73` new) |
 | Grooving `G75`, face grooving or drilling `G74` | yes | yes (`G74` new) |
 | Threading `G76`; pass by pass `G92` (system B: `G78`) | yes | yes (pass by pass new, both systems) |
-| Single passes `G90`/`G94` (B: `G77`/`G79`), `G32`, `G34` | yes | no |
+| Single passes `G90`/`G94` (B: `G77`/`G79`) | yes | yes (new, both systems) |
+| One threading pass `G32` (B: `G33`), with the start angle `Q` | yes | yes (new, both systems) |
+| Thread with a changing lead `G34` | yes | no: rare |
 | Drilling on the face `G83`, on the side `G87` | yes | yes (`G87` new, both systems) |
-| Pecking with a fixed retract `G83.5`, `G83.6`, `G87.5`, `G87.6` | yes (new) | no |
-| Rigid tapping on the face `G84`, on the side `G88` | yes | the face (new, both systems) |
-| Boring `G85`, `G89` | yes | no |
+| Pecking with a fixed retract `G83.5`, `G83.6`, `G87.5`, `G87.6` | yes (new) | a choice in the two drilling templates (new) |
+| Rigid tapping on the face `G84`, on the side `G88`, both with a peck depth `Q` | yes | yes (new, both systems) |
+| Boring `G85`, `G89` | yes | yes (new, both systems) |
 | Speed limit and modes `G50 S`, `G96`, `G97`, `G98`/`G99` (B: `G92 S`, `G94`/`G95`) | yes | in the tool start |
 | Spindle speed check `G25`/`G26`, polygon turning `G50.2`/`G51.2`, `G28.2`, `G30.2` | yes (new) | no |
-| Subprograms `M98`, `M99` | yes | the call (new) |
-| Polar and cylindrical interpolation | yes | no |
-| Circular threading `G35`/`G36`, tool measuring `G37`, spindle indexing `G96.1`–`G96.4` | no | no |
+| Subprograms `M98`, `M99`, macro call `G65` | yes | the call, the frame and the macro call (new) |
+| Polar interpolation `G12.1`, contour on a cylinder `G7.1` | yes | yes (new, both systems) |
+| Tool measuring `G36`, `G37` (`G37.1`, `G37.2`) | yes (new) | no: it needs the sensor and parameters of the builder |
+| Circular threading `G35`; `G36` as a thread by parameter 3405 | only the second meaning of `G36` | no: rare |
+| Spindle indexing `G96.1`–`G96.4` | no | no: machines with a servo spindle only |
 
 System B differs where a cycle code is renumbered or a position is read differently; the system
 B set has its own version of every template where that matters (program start, tool start,
-threading pass by pass, face drilling, face tapping, side drilling).
+single passes, threading, drilling, tapping, boring, polar and cylindrical interpolation).
 
-Gaps: side tapping (`G88`), polar interpolation (`G12.1`), the single passes `G90`/`G94`, the
-hole position and clamp words of the drilling entries, the start angle `Q` of `G32`.
+Left open on purpose: `G35` and `G96.1` to `G96.4` have no entry, so the commands go on refusing a
+block with one of them as an unknown code. Nothing in the code data says "an arc that is a thread" or
+"an angle of the spindle", and with an entry Extents would leave out the bulge of the arc, and
+Translate and Mirror would take the angle without a word. The milling codes `G2.1`, `G3.1`, `G45` to
+`G48`, `G160` and `G161` are in neither list of lathe codes (B-64694EN-1 p.27-30, B-64484EN p.68-71)
+and are removed here. `G27`, `G60` and `G81.1` are lathe codes but stay unknown to the lathe: with the
+entry of the mill, Mirror for the counter spindle would leave their positions without a note.
+
+Waiting for a manual: whether a line with only a comment between two single passes (`G90`, `G94`)
+runs the pass once more. No page says so (B-64694EN-1 p.51-52 names blocks without a position), so the
+templates tell the reader to write nothing there.
 
 ## Heidenhain Klartext
 

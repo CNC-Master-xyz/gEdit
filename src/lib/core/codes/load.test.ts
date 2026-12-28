@@ -947,7 +947,8 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
     // own G53.6 with D, and the drilling cycles G83-G89 with their roles (D5-8).
     // 5h-16 (2026-12-28): the leads of the single thread passes, G32 and system B's G33.
     expect(marked('fanuc-lathe')).toEqual([
-      'G32', 'G41', 'G42', 'G50.3', 'G50.2', 'G51.2', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69.1', 'G53.6', 'G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76',
+      // 5h-06 (2026-12-28): tool measuring, and the lathe's own texts of G7.1 and G12.1.
+      'G32', 'G36', 'G37', 'G37.1', 'G37.2', 'G7.1', 'G12.1', 'G41', 'G42', 'G50.3', 'G50.2', 'G51.2', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69.1', 'G53.6', 'G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76',
       'G77', 'G78', 'G79', 'G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89', 'G90', 'G92', 'G94',
     ]);
     expect(marked('fanuc-lathe-b')).toEqual(['G33', 'G77', 'G78', 'G79', 'G92.1', 'G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89']);

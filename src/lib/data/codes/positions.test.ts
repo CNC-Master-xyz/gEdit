@@ -131,16 +131,21 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     const repetitive = ['G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76'];
     const drilling = ['G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89'];
     const threads = ['G78', 'G92'];
+    // 5h-06: the start angle Q of a single stroke (G32, system B G33) and of the thread G36 can be;
+    // the hole angle C is a position of the C axis, the clamp code M, the way back ,D and the peck
+    // Q of a tap are none.
+    const strokes = ['G32', 'G36'];
     // The polygon ratio, and from the mill file the way of waiting of G4.1 and the spindle speed
     // check G26: times, percentages and ratios, no positions.
-    const plain = ['G4.1', 'G26', 'G51.2'];
-    expect(GOLDEN.databases['fanuc-lathe'].map((row) => row.code)).toEqual(['G51.2', ...repetitive, 'G78', ...drilling, 'G92']);
-    expect(GOLDEN.databases['fanuc-lathe-b'].map((row) => row.code)).toEqual(['G78', ...drilling]);
+    // 5h-06, from the mill file: the turns L and the step Q of a spiral, and the words of the curves.
+    const plain = ['G4.1', 'G26', 'G51.2', 'G2', 'G3', 'G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4'];
+    expect(GOLDEN.databases['fanuc-lathe'].map((row) => row.code)).toEqual([...strokes, 'G51.2', ...repetitive, 'G78', ...drilling, 'G92']);
+    expect(GOLDEN.databases['fanuc-lathe-b'].map((row) => row.code)).toEqual(['G33', 'G78', ...drilling]);
     for (const dialect of ['fanuc-lathe', 'fanuc-lathe-b']) {
       for (const row of GOLDEN.databases[dialect]) {
         for (const [address, role] of row.params) {
-          let wanted: Role = ['X', 'Z', 'U', 'W'].includes(address) ? null : 'none';
-          if (threads.includes(row.code)) wanted = address === 'Q' ? 'none' : null;
+          let wanted: Role = ['X', 'Z', 'U', 'W', 'C'].includes(address) ? null : 'none';
+          if ([...threads, ...strokes, 'G33'].includes(row.code)) wanted = address === 'Q' ? 'none' : null;
           if (drilling.includes(row.code) && address === 'R') wanted = dialect === 'fanuc-lathe' ? 'none' : 'other';
           expect(role, `${dialect} ${row.code} ${address}`).toBe(wanted);
         }
@@ -153,8 +158,8 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     }
     const inherited = (dialect: string) =>
       LOADED[dialect].codes.filter((e) => (e.params ?? []).some((p) => positionOf(p) !== null)).map((e) => e.code).sort();
-    expect(inherited('fanuc-lathe')).toEqual([...plain, ...repetitive, ...drilling, ...threads].sort());
-    expect(inherited('fanuc-lathe-b')).toEqual([...plain, ...repetitive, ...drilling, 'G78'].sort());
+    expect(inherited('fanuc-lathe')).toEqual([...plain, ...strokes, ...repetitive, ...drilling, ...threads].sort());
+    expect(inherited('fanuc-lathe-b')).toEqual([...plain, ...strokes, 'G33', ...repetitive, ...drilling, 'G78'].sort());
     expect(inherited('okuma')).toEqual(okumaThreads);
   });
 
