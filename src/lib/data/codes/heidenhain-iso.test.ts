@@ -59,7 +59,7 @@ const BY_HAND = [
   'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
   // 5h-31: probing (640z p.631-892) and the camera (640z p.817-824).
   'G400', 'G401', 'G402', 'G403', 'G404', 'G405', 'G408', 'G409', 'G410', 'G411', 'G412', 'G413', 'G414', 'G415', 'G416', 'G417', 'G418',
-  'G419', 'G1410', 'G1411', 'G1420',
+  'G419', 'G420', 'G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430', 'G431', 'G1410', 'G1411', 'G1420',
 ];
 
 /** Words an older generation does not have, so the hover must not call them required. */
@@ -513,5 +513,26 @@ describe('5h-31: the probing cycles', () => {
     expect([param('G408', 'Q301')?.max, param('G409', 'Q301')]).toEqual([1, undefined]);
     // p.707, 714: one axis only, so no second new value.
     for (const code of ['G417', 'G419']) expect([param(code, 'Q333') !== undefined, param(code, 'Q331'), param(code, 'Q381')], code).toEqual([true, undefined, undefined]);
+  });
+
+  it('measuring: set no datum, and say what is done to the tool in Q330 (640z p.730-783)', () => {
+    const MEASURE = PROBING.filter((e) => /^G4(2\d|3[01])$/.test(e.code));
+    expect(MEASURE.map((e) => e.code)).toEqual(['G420', 'G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430', 'G431']);
+    for (const e of MEASURE) {
+      expect(e.description, e.code).toContain('It sets no datum.');
+      expect([param(e.code, 'Q303'), param(e.code, 'Q305')], e.code).toEqual([undefined, undefined]);
+    }
+    // p.739, 781: the angle and the plane know no tool; p.775: the hole circle corrects none.
+    const withTool = MEASURE.filter((e) => param(e.code, 'Q330'));
+    expect(withTool.map((e) => e.code)).toEqual(['G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430']);
+    for (const e of withTool) {
+      expect(param(e.code, 'Q330'), e.code).toMatchObject({ min: 0, max: 32767.9, decimals: true });
+      expect(e.description, e.code).toMatch(e.code === 'G430' ? /corrects no tool/ : /corrected (by the deviation|in the table by the deviation)|is corrected/);
+    }
+    // p.745, 750, 773: only these three measure a turning tool too.
+    expect(MEASURE.filter((e) => param(e.code, 'Q498')).map((e) => e.code)).toEqual(['G421', 'G422', 'G427']);
+    // p.762, 766: the slot starts in plus, the ridge in minus.
+    expect(entry('G425').description).toContain('first point is always probed in the plus direction');
+    expect(entry('G426').description).toContain('first point is always probed in the minus direction');
   });
 });

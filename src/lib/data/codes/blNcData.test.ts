@@ -103,7 +103,7 @@ describe('T093: Klartext cycle 20 CONTOUR DATA', () => {
         'G37', 'G55', 'G62', 'G120', 'G239', 'G270',
         // 5h-31: the probing cycles and the camera (p. 615: all of them run where they are defined).
         'G400', 'G401', 'G402', 'G403', 'G404', 'G405', 'G408', 'G409', 'G410', 'G411', 'G412', 'G413', 'G414', 'G415', 'G416', 'G417', 'G418',
-        'G419',
+        'G419', 'G420', 'G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430', 'G431',
         'G800', 'G892', 'G1000', 'G1002', 'G1010', 'G1015', 'G1030', 'G1032', 'G1033',
         'G1410', 'G1411', 'G1420',
       ].map((code) => `heidenhain-iso ${code}`),
