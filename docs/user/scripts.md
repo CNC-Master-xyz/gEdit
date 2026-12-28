@@ -957,7 +957,10 @@ Left empty, the values are read in the units of the program.
 - **Tapping and thread cycles**, an oriented bore `G76`, a back bore `G87`, a manual-return
   `G88`, and any cycle gEdit has no description of. Klartext `203` (its full retract runs at
   its own feed) and `CYCLE83` with `VARI=0` are two of these on purpose: their moves are
-  not plain ones.
+  not plain ones. On a Heidenhain a call runs the cycle defined last, so an `M99` behind
+  `CYCL DEF 272` is refused also when a cycle `200` is defined further up. The cycles 270, 271
+  and 285 and the touch probe cycles (400 to 499, 1400 to 1499) work where they are defined; a
+  call behind them runs the cycle defined before.
 - **A word the cycle does not know.** A Fanuc cycle block is refused when it carries an
   address word that is not a code, an `M`, `S`, `T` or `F` word, a block number or a
   parameter of that very cycle. Writing it out would put the stray word on a rapid move.

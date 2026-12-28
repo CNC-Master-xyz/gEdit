@@ -382,6 +382,13 @@ describe('a Klartext cycle defined over several lines', () => {
     }
   });
 
+  it('shows no table at the call of a cycle without code data, and names it (5c-42)', () => {
+    const own = { code: 'CYCL DEF 272', line: 3, pitchFeed: false };
+    const r = inspectBlock(doc(text, 7), view, state({ definedCycle: own }), state({ definedCycle: own, block: { cycle: own.code } }));
+    expect(r.cycle).toBeNull();
+    expect(r.state.find((s) => s.key === 'definedCycle')?.value).toBe('CYCL DEF 272');
+  });
+
   it('reads the incremental prefix and the rapid marker', () => {
     const r = inspectBlock(doc('7 L IX+10 Y+5,5 R0 FMAX', 1), view, null, state({ distance: 'absolute', feedUnit: 'per-minute' }));
     expect(row(r, 'IX+10')).toMatchObject({ kind: 'address', value: { effective: '10' } });

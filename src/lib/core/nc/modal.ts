@@ -115,10 +115,38 @@ function namesMainSpindle(token: NcToken, speedAddress: string, mainSpindle: str
   return sameSpindle(address.slice(speed.length), mainSpindle);
 }
 
+/** The machining cycles that a call runs and the code data does not describe. */
+const MACHINING_CYCLES = new Set([
+  1, 3, 4, 5, 6, 15, 16, 27, 28, 29, 39, 210, 211, 212, 213, 214, 215, 230, 231, 234, 235, 238, 272, 273, 274, 275, 276, 286, 287, 292,
+]);
+
+/**
+ * `numbered_cycle` in `modal.rs`, which names the manual pages: what a cycle that the code data
+ * does not describe is to the next call, by its number. `null` for one that works where it is
+ * defined (270, 271, 285 and the touch probe cycles) and so leaves the cycle that a call runs.
+ */
+function numberedCycle(number: string | undefined): 'machining' | 'unread' | null {
+  const whole = (number ?? '').split('.')[0];
+  const n = /^[+-]?[0-9]+$/.test(whole) ? Number(whole) : NaN;
+  if (n === 270 || n === 271 || n === 285 || (n >= 400 && n <= 499) || (n >= 1400 && n <= 1499)) return null;
+  return MACHINING_CYCLES.has(n) || (n >= 810 && n <= 899) ? 'machining' : 'unread';
+}
+
+/** `SEL CYCLE` names a program that the next cycle call runs (TNC 640 cycles p. 66). */
+const SELECTS_CYCLE = /SEL\s+CYCLE/i;
+
 /** `_next_code_token`: the next token that is not whitespace. */
 function nextCodeToken(tokens: readonly NcToken[], start: number): NcToken | undefined {
   for (let i = start; i < tokens.length; i++) if (tokens[i].kind !== 'whitespace') return tokens[i];
   return undefined;
+}
+
+/** The number of the keyword code at `tokens[i]`, its own or the one in the next token (`CYCL DEF` + `207`). */
+function keywordNumber(tokens: readonly NcToken[], i: number): string | undefined {
+  const own = tokens[i].valueText;
+  if (own !== undefined) return own;
+  const next = nextCodeToken(tokens, i + 1);
+  return next !== undefined && next.address === undefined ? next.valueText : undefined;
 }
 
 /** `_zero_words_of`: the angle words of `frameZeroWords`, upper case. */
@@ -372,6 +400,10 @@ export class ModalInterpreter {
   private readonly hasEmptyCloses: boolean;
   /** Rule 11b: the database has a `'call-modal-next'` word at all (only then is a block searched for one). */
   private readonly hasModalNext: boolean;
+  /** The database has cycles that are defined and called (Heidenhain). */
+  private readonly hasDefinitions: boolean;
+  /** Such cycles are `G` codes (DIN/ISO). */
+  private readonly hasGDefinitions: boolean;
   /** Rule 17: the database has a `blockFeed` code at all (only then is a block searched for one). */
   private readonly hasBlockFeed: boolean;
   /** Rule 11b: the block being applied holds a `'call-modal-next'` word. */
@@ -445,6 +477,8 @@ export class ModalInterpreter {
     this.zeroPrefix = typeof prefix === 'string' && prefix.length === 1 ? prefix.toUpperCase() : '';
     this.hasEmptyCloses = codes.some((e) => emptyClosesOf(e) !== null);
     this.hasModalNext = codes.some((e) => e.sets?.cycle === 'call-modal-next');
+    this.hasDefinitions = codes.some((e) => e.sets?.cycle === 'define');
+    this.hasGDefinitions = codes.some((e) => e.sets?.cycle === 'define' && /^G\d/.test(e.code));
     this.hasBlockFeed = codes.some((e) => e.blockFeed === true);
     this.heads = new Set();
     for (const entry of codes) {
@@ -595,6 +629,7 @@ export class ModalInterpreter {
     // behind it in the same block (if any) becomes the new one.
     this.modalNext = this.hasModalNext && codes.some((code) => this.entryOf(code)?.sets?.cycle === 'call-modal-next');
     if (this.modalNext) s.mcall = null;
+    if (this.hasDefinitions) this.applyUndescribed(tokens, line, masked);
     for (const code of codes) this.applyCode(code, line);
     if (this.hasStartFrames && !s.positionWritten) s.positionWritten = this.writesPosition(tokens, codes);
     if (this.hasBlockFeed && s.feedBack === null && codes.some((code) => this.entryOf(code)?.blockFeed === true)) {
@@ -1022,6 +1057,46 @@ export class ModalInterpreter {
         return;
       }
     }
+  }
+
+  /**
+   * Rule 11: a definition of a cycle the database does not describe (`CYCL DEF 272`, `G880`,
+   * `SEL CYCLE`) replaces the one before it as well. A call runs it under the name it is written
+   * with, and nothing else is known of it. The number says which ones leave the cycle defined
+   * before (`numberedCycle`).
+   */
+  private applyUndescribed(tokens: readonly NcToken[], line: number, masked: string): void {
+    let found = SELECTS_CYCLE.test(masked) ? 'SEL CYCLE' : null;
+    let unread = false;
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      let number: string | undefined;
+      let name: string;
+      let entry: CodeEntry | null;
+      if (token.kind === 'keyword') {
+        name = token.address || token.text;
+        number = keywordNumber(tokens, i);
+        entry = this.entryOf(this.joinedCode(name, number) ?? name);
+        if (entry === null) continue;
+        if (number !== undefined) name = `${name} ${number.split('.')[0]}`;
+      } else if (this.hasGDefinitions && token.kind === 'word' && token.address?.toUpperCase() === 'G' && !isAssignment(token) && token.valueText) {
+        number = token.valueText;
+        name = token.address + number;
+        entry = this.entryOf(name);
+      } else {
+        continue;
+      }
+      const undescribed = entry === null || (entry.group === 'cycle' && entry.sets?.cycle === undefined && entry.actsAtDefinition !== true);
+      const definition = undescribed ? numberedCycle(number) : null;
+      if (definition === null) continue;
+      found = name;
+      unread = definition === 'unread';
+    }
+    if (found === null) return;
+    this.s.definedCycle = { code: found, line, pitchFeed: false };
+    // The next machining cycle ends `M89`. One nobody knows may be none, so the positions still
+    // count as calls.
+    if (!unread) this.s.modalCall = null;
   }
 
   /** Rule 11: a cycle defined once and run where it is called (§7.4 rules 1–4). */

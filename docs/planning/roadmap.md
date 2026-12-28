@@ -281,6 +281,7 @@ The Backplot, from the open points of [its design note](backplot.md#open-points)
 - [ ] 5c-62 **Check Program on a file with two Klartext programs:** when the first has an `M30` but no `END PGM`, nothing is reported for it.
 - [ ] 5c-63 **Klartext cycles 270, 271 and 285 have no code entry,** so a cycle call after only one of them is not reported (they work where they are defined). In DIN/ISO they are known.
 - [ ] 5c-64 **DIN/ISO, the travel of a machine:** `G01 X+900 M91` outside the travel set for the machine is not reported; Klartext reports it.
+- [x] 5c-42 **A cycle without code data did not replace the defined cycle** (Heidenhain): behind `CYCL DEF 200` with `Q201=-20` and `CYCL DEF 272` with `Q201=-7`, `L X+50 Y+50 R0 FMAX M99` was read as cycle 200. Expand Drilling Cycles wrote the point out down to `Z-20`, Statistics and Time counted it, both without a word. The same with 880 and `SEL CYCLE`; in DIN/ISO, where no cycle is written out, the reports named the old cycle behind `G880` or a G cycle without an entry. *Done 2026-12-28:* Both interpreters store such a definition under its written name (`CYCL DEF 272`, `G880`, `SEL CYCLE`), so every reader sees that a cycle without a description runs: Expand Drilling Cycles refuses, Statistics and Time, Extents and the Backplot list the call. The numbers that work where they are defined (270, 271, 285, 400 to 499, 1400 to 1499) leave the cycle; the rule stands in the interpreter (`numbered_cycle`) and Check Program asks it there.
 
 ### 5d The dialects added since v1.2.0
 
