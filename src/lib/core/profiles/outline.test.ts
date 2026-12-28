@@ -1078,6 +1078,11 @@ describe('the T of a macro call', () => {
     // The calls nest, each G67 ends the last one, and a new program starts without any.
     expect(rows(id, ['G66.1 P1', 'G66 P2', 'G67', 'T4 M6', 'G67', 'T5 M6'])).toEqual(['tool T5@6']);
     expect(rows(id, ['O1', 'G66.1 P1', 'M30', 'O2', 'T4 M6'])).toEqual(['tool T4@5']);
+    // One line ends a call and begins the next one; the blocks of G66 around it are of the program.
+    const next = ['T1 M6', 'G66.1 P1', 'X1', 'G67 G66.1 P2', 'X2 T8', 'G67', 'T2 M6', 'G1 X1', 'T3 M6'];
+    expect(rows(id, next)).toEqual(['tool T1@1', 'tool T2@7', 'tool T3@9']);
+    expect(rows(id, ['G66 P1', 'G66.1 P2', 'T4 M6', 'G67', 'T5 M6', 'G67'])).toEqual(['tool T5@5']);
+    expect(rows(id, ['G66.1 P1', 'G66.1 P2', 'G67 T4 M6', 'G67', 'T5 M6'])).toEqual(['tool T5@5']);
   });
 
   it('reads the same after an edit as from the start', () => {

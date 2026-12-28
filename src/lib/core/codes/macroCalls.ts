@@ -13,8 +13,8 @@ import type { CodeDb } from './types';
 export type MacroLine = 'call' | 'opens' | 'nests' | 'ends';
 
 export interface MacroLines {
-  /** What the line does, or null. `masked` is the line with its comments blanked. */
-  read(masked: string): MacroLine | null;
+  /** What the line does, one answer for each code in the order written (`G67 G66.1 P2`), or null. `masked` is the line with its comments blanked. */
+  read(masked: string): readonly MacroLine[] | null;
   /** The codes behind the answers: two databases with the same key read alike. */
   readonly key: string;
 }
@@ -29,7 +29,7 @@ function patternOf(codes: readonly string[]): RegExp | null {
     const [, letters, number, part] = match;
     return [`${letters}\\s*0*${number}${part === '' ? '(?![\\d.])' : `\\${part}(?!\\d)`}`];
   });
-  return parts.length === 0 ? null : new RegExp(`(?<![A-Z_])(?:${parts.join('|')})`, 'i');
+  return parts.length === 0 ? null : new RegExp(`(?<![A-Z_])(?:${parts.join('|')})`, 'gi');
 }
 
 const CACHE = new WeakMap<CodeDb, MacroLines | null>();
@@ -54,10 +54,12 @@ export function macroLinesOf(db: CodeDb): MacroLines | null {
     return re === null ? [] : [{ line, re }];
   });
   const any = patternOf(lists.flatMap(([, list]) => list));
-  const found: MacroLines | null =
-    any === null
-      ? null
-      : { read: (masked) => (any.test(masked) ? (patterns.find(({ re }) => re.test(masked))?.line ?? null) : null), key: JSON.stringify(lists) };
+  const read = (masked: string): readonly MacroLine[] | null => {
+    if (any === null || masked.search(any) < 0) return null;
+    const all = patterns.flatMap(({ line, re }) => [...masked.matchAll(re)].map((match) => ({ line, at: match.index })));
+    return all.sort((a, b) => a.at - b.at).map(({ line }) => line);
+  };
+  const found: MacroLines | null = any === null ? null : { read, key: JSON.stringify(lists) };
   CACHE.set(db, found);
   return found;
 }

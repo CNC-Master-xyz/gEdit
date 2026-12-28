@@ -111,8 +111,8 @@ interface LineMark {
   unload: boolean;
   /** Comment or heading text of this line, usable as a tool description. */
   description: string | null;
-  /** What the line does to the macro calls (`G65`, `G66.1`, `G67`); a `T` among their words is a variable. */
-  macro: MacroLine | null;
+  /** What the line does to the macro calls (`G65`, `G66.1`, `G67`), code by code; a `T` among their words is a variable. */
+  macro: readonly MacroLine[] | null;
 }
 
 /** The per-profile settings the two passes read, derived once. */
@@ -306,7 +306,7 @@ function classify(line: string, cp: CompiledProfile, spec: OutlineSpec, macros: 
 
   const masked = spec.needsMask ? maskComments(line, cp) : line;
   const macro = macros?.read(masked) ?? null;
-  const toMacro = macro !== null && macro !== 'ends';
+  const toMacro = macro !== null && macro.some((what) => what !== 'ends');
 
   let kind: OutlineKind | null = null;
   let text = '';
@@ -768,9 +768,13 @@ export class OutlineIndex {
 
       // Between `G66.1` and `G67` every word is an argument too, so no line there names a tool.
       if (mark.kind === 'program') calls.length = 0;
-      if (mark.macro === 'ends') calls.pop();
-      const argument = calls.includes('opens');
-      if (mark.macro === 'opens' || (mark.macro === 'nests' && calls.length > 0)) calls.push(mark.macro);
+      let argument = calls.includes('opens');
+      for (const what of mark.macro ?? []) {
+        if (what === 'ends') {
+          calls.pop();
+          argument = calls.includes('opens');
+        } else if (what !== 'call') calls.push(what);
+      }
       if (argument && mark.kind === null) continue;
 
       // The tool in the spindle before this line, for `isSpeedOnlyCall` — a Klartext
