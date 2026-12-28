@@ -437,7 +437,7 @@ Code entries and templates. Everything written here comes from the manuals knowl
 - [ ] 5h-02 **Okuma `G178`/`G179`:** the words `LD` and `LK` are not in the entry, because the reader does not take `LD5` as the address `LD`.
 - [x] 5h-03 **Okuma cycle entries of before:** their hover parameters still allow 0 for `D`, `F`, `H` and `L`. *Done 2026-12-28:* every depth, thread height, lead and feed the control refuses at 0 must be above 0, and where 0 has a meaning (allowance, chamfer, dwell, tapping in one go) it stays and the label says so ([rows](reviews/code-data.md#okuma-limits-of-the-cycle-words-2026-12-28-15)).
 - [ ] 5h-04 **Fanuc `G8` and `G54.4`** cannot carry the "alone" flag yet: the check would report the code's own `P` word.
-- [ ] 5h-05 **Fanuc lathe `rough-finish`:** the depth of cut still accepts 0.
+- [x] 5h-05 **Fanuc lathe `rough-finish`:** the depth of cut still accepts 0. *Done 2026-12-28:* the depth of cut must be above 0, and so must the feeds, pecks, thread height, first cut and lead of the other Fanuc lathe cycles; the retracts and the finishing allowance of the thread may be 0, as the control takes it.
 - [ ] 5h-06 **Gaps per control:** [the control help coverage page](control-help-coverage.md).
 - [ ] 5h-07 **Okuma lathe: `DEF WORK`, `PS` and `LC`** are not among the keywords of the profile and not in the code data (T125).
 - [x] 5h-08 **New Template from Selection, a kept mill `G73 Q… P…`** gets the note that these words "point at blocks outside the selection", which is wrong for a peck and a dwell. *Done 2026-12-28:* where the code of the block reads `Q` or `P` as a length or a time (a mill `G73`), they are ordinary numbers with no note; a mill `G70` to `G72`, which the code data does not have, keeps the note.

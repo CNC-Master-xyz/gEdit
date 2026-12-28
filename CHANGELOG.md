@@ -143,6 +143,7 @@ These problems were in templates that shipped with v1.2.0:
 - **Fanuc lathe, drilling on the face:** the sample values put the `R` point on the face itself.
 - **Okuma, driven-tool drilling:** the turning spindle was not stopped and the C axis not released before `M110`; the control refuses that.
 - **Okuma, face drilling, threading and LAP** (`G74`, `G71`, `G85`/`G87`): the feed is meant per revolution, but the templates did not say so to the control. Behind a `G94` of an earlier tool it would have read `F0.3` as 0.3 mm/min. They write `G95` now.
+- **Fanuc lathe, cycles with a depth or feed of 0:** the form took 0 for the depth of cut of `G71`, the pecks of `G74` and `G75`, the thread height, first cut and lead of `G76`, and the feeds of the turning and drilling cycles, which the control refuses. It now asks for a value above 0.
 - **Sinumerik thread turning (`CYCLE99`):** the sample cut towards the chuck with `M4`, which is a left-hand thread.
 
 These were in the help and Edit Cycle:

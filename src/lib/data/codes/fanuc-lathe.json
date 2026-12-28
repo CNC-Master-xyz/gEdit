@@ -1544,8 +1544,9 @@
           "id": "doc",
           "label": "Depth of cut per pass (radius)",
           "type": "number",
+          "help": "Written without a sign.",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999.999,
           "default": "1.5",
           "decimals": "min1"
@@ -1605,7 +1606,7 @@
           "label": "Roughing feed (mm/rev)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "0.25",
           "decimals": "min1"
@@ -1615,7 +1616,7 @@
           "label": "Finishing feed (mm/rev)",
           "type": "number",
           "help": "The finishing pass does not take the F of the roughing cycle. Left empty, it runs at whatever feed was active before. When you write more contour blocks, move this F to the first one that cuts.",
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "0.12",
           "prefix": "F",
@@ -1742,7 +1743,7 @@
           "label": "Roughing feed (mm/rev)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "0.25",
           "decimals": "min1"
@@ -1752,7 +1753,7 @@
           "label": "Finishing feed (mm/rev)",
           "type": "number",
           "help": "The finishing pass does not take the F of the roughing cycle. Left empty, it runs at whatever feed was active before. When you write more contour blocks, move this F to the first one that cuts.",
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "0.12",
           "prefix": "F",
@@ -1898,7 +1899,7 @@
           "label": "Roughing feed (mm/rev)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "0.2",
           "decimals": "min1"
@@ -1908,7 +1909,7 @@
           "label": "Finishing feed (mm/rev)",
           "type": "number",
           "help": "The finishing pass does not take the F of the roughing cycle. Left empty, it runs at whatever feed was active before. When you write more contour blocks, move this F to the first one that cuts.",
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "0.12",
           "prefix": "F",
@@ -2099,7 +2100,7 @@
           "type": "integer",
           "help": "Written without a point, as a radius: 1227 is 1.227 mm on a machine with 0.001 mm increments.",
           "required": true,
-          "min": 0,
+          "min": 1,
           "max": 99999999,
           "default": 1227
         },
@@ -2109,7 +2110,7 @@
           "type": "integer",
           "help": "Written without a point, as a radius.",
           "required": true,
-          "min": 0,
+          "min": 1,
           "max": 99999999,
           "default": 400
         },
@@ -2118,7 +2119,7 @@
           "label": "Thread lead (mm)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 999,
           "default": "2",
           "decimals": "min1"
@@ -2353,7 +2354,7 @@
           "type": "integer",
           "help": "Written without a point, as a radius: 2000 is 2 mm on a machine with 0.001 mm increments.",
           "required": true,
-          "min": 0,
+          "min": 1,
           "max": 99999999,
           "default": 2000
         },
@@ -2362,7 +2363,7 @@
           "label": "Step along Z (least increments)",
           "type": "integer",
           "help": "Written without a point; not wider than the insert.",
-          "min": 0,
+          "min": 1,
           "max": 99999999,
           "default": 2500,
           "prefix": "Q"
@@ -2372,7 +2373,7 @@
           "label": "Feed (mm/rev)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "0.05",
           "decimals": "min1"
@@ -2445,7 +2446,7 @@
           "label": "Step along X (least increments)",
           "type": "integer",
           "help": "Written without a point, as a radius: 2000 is 2 mm on a machine with 0.001 mm increments. Not wider than the insert.",
-          "min": 0,
+          "min": 1,
           "max": 99999999,
           "default": 2000,
           "prefix": "P"
@@ -2465,7 +2466,7 @@
           "label": "Feed (mm/rev)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99,
           "default": "0.06",
           "decimals": "min1"
@@ -2565,7 +2566,7 @@
           "label": "Feed (mm/rev)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "0.1",
           "decimals": "min1"
@@ -2747,7 +2748,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999,
           "default": "120",
           "decimals": "min1"

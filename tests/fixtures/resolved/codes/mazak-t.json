@@ -5677,10 +5677,11 @@
         {
           "decimals": "min1",
           "default": "1.5",
+          "help": "Written without a sign.",
           "id": "doc",
           "label": "Depth of cut per pass (radius)",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         },
@@ -5740,7 +5741,7 @@
           "id": "f",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -5751,7 +5752,7 @@
           "id": "ff",
           "label": "Finishing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "F",
           "type": "number"
         },
@@ -5878,7 +5879,7 @@
           "id": "f",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -5889,7 +5890,7 @@
           "id": "ff",
           "label": "Finishing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "F",
           "type": "number"
         },
@@ -6034,7 +6035,7 @@
           "id": "f",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -6045,7 +6046,7 @@
           "id": "ff",
           "label": "Finishing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "F",
           "type": "number"
         },

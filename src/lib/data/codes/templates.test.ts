@@ -603,6 +603,43 @@ describe('P3b fix NC: the content', () => {
     expect(validateTemplateValues(bore, { ...defaults(bore), q: '0.2' }).q).toBeUndefined();
   });
 
+  it('5h-05: the Fanuc lathe cycles take no depth, thread height, lead or feed of 0', () => {
+    // Alarms PS0011 (feed of 0) and PS0062 (depth of cut of G71, G72), and the older text of 062
+    // for the pecks of G74, G75 and the height and first cut of G76.
+    const fields: Record<string, string[]> = {
+      'rough-finish': ['doc', 'f', 'ff'],
+      'face-rough-finish': ['doc', 'f', 'ff'],
+      'pattern-finish': ['f', 'ff'],
+      threading: ['k', 'd1', 'lead'],
+      'threading-passes': ['lead'],
+      grooving: ['di', 'dk', 'f'],
+      'face-grooving': ['di', 'dk', 'f'],
+      'face-drill': ['f'],
+      'side-drill': ['f'],
+    };
+    for (const db of ['fanuc-lathe', 'fanuc-lathe-b']) {
+      for (const [id, ids] of Object.entries(fields)) {
+        const t = templateOf(db, id);
+        for (const field of ids) {
+          expect(validateTemplateValues(t, { ...defaults(t), [field]: '0' })[field]?.key, `${db}/${id} ${field}`).toBe('templates.value.belowMin');
+        }
+      }
+    }
+    // The G71 of series T is the template of the Fanuc lathe.
+    const mazak = templateOf('mazak-t', 'rough-finish');
+    expect(validateTemplateValues(mazak, { ...defaults(mazak), doc: '0' }).doc?.key).toBe('templates.value.belowMin');
+  });
+
+  it('5h-05: a small inch feed passes, and 0 stays allowed where the control takes it', () => {
+    const rough = templateOf('fanuc-lathe', 'rough-finish');
+    expect(validateTemplateValues(rough, { ...defaults(rough), doc: '0.002', e: '0', f: '0.0005', ff: '0.0002' })).toEqual({});
+    // The retract, the smallest cut and the finishing allowance may be 0 (parameters 5133, 5139 to 5141).
+    for (const [id, field] of [['face-rough-finish', 'e'], ['threading', 'dmin'], ['threading', 'd'], ['grooving', 'e'], ['face-grooving', 'e']]) {
+      const t = templateOf('fanuc-lathe', id);
+      expect(validateTemplateValues(t, { ...defaults(t), [field]: '0' }), `${id} ${field}`).toEqual({});
+    }
+  });
+
   it('control help R17: every rigid tapping template says that G80 clears the speed', () => {
     for (const db of ['fanuc', 'fanuc-lathe', 'fanuc-lathe-b']) {
       const tapping = ownTemplates(db).filter((t) => t.body.includes('M29'));

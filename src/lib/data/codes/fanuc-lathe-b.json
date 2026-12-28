@@ -1095,7 +1095,7 @@
           "label": "Feed (mm/rev)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.0001,
           "max": 99999,
           "default": "0.1",
           "decimals": "min1"
@@ -1279,7 +1279,7 @@
           "label": "Feed (mm/min)",
           "type": "number",
           "required": true,
-          "min": 0,
+          "min": 0.001,
           "max": 99999,
           "default": "120",
           "decimals": "min1"

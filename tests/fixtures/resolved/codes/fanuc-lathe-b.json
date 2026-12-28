@@ -5127,10 +5127,11 @@
         {
           "decimals": "min1",
           "default": "1.5",
+          "help": "Written without a sign.",
           "id": "doc",
           "label": "Depth of cut per pass (radius)",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         },
@@ -5190,7 +5191,7 @@
           "id": "f",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -5201,7 +5202,7 @@
           "id": "ff",
           "label": "Finishing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "F",
           "type": "number"
         },
@@ -5328,7 +5329,7 @@
           "id": "f",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -5339,7 +5340,7 @@
           "id": "ff",
           "label": "Finishing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "F",
           "type": "number"
         },
@@ -5484,7 +5485,7 @@
           "id": "f",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -5495,7 +5496,7 @@
           "id": "ff",
           "label": "Finishing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "F",
           "type": "number"
         },
@@ -5707,7 +5708,7 @@
           "id": "k",
           "label": "Thread height (least increments)",
           "max": 99999999,
-          "min": 0,
+          "min": 1,
           "required": true,
           "type": "integer"
         },
@@ -5717,7 +5718,7 @@
           "id": "d1",
           "label": "First depth of cut (least increments)",
           "max": 99999999,
-          "min": 0,
+          "min": 1,
           "required": true,
           "type": "integer"
         },
@@ -5727,7 +5728,7 @@
           "id": "lead",
           "label": "Thread lead (mm)",
           "max": 999,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -5968,7 +5969,7 @@
           "id": "di",
           "label": "Peck depth on X (least increments)",
           "max": 99999999,
-          "min": 0,
+          "min": 1,
           "required": true,
           "type": "integer"
         },
@@ -5978,7 +5979,7 @@
           "id": "dk",
           "label": "Step along Z (least increments)",
           "max": 99999999,
-          "min": 0,
+          "min": 1,
           "prefix": "Q",
           "type": "integer"
         },
@@ -5988,7 +5989,7 @@
           "id": "f",
           "label": "Feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -6061,7 +6062,7 @@
           "id": "di",
           "label": "Step along X (least increments)",
           "max": 99999999,
-          "min": 0,
+          "min": 1,
           "prefix": "P",
           "type": "integer"
         },
@@ -6081,7 +6082,7 @@
           "id": "f",
           "label": "Feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -6194,7 +6195,7 @@
           "id": "f",
           "label": "Feed (mm/rev)",
           "max": 99999,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -6390,7 +6391,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         },
