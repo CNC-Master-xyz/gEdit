@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-565 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 613 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+598 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 617 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 149 entries of the [Haas](#haas-milling-added-with-d72) file the 128 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 276 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -17,18 +17,18 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 41 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
 | Heidenhain Klartext | `heidenhain.json` | 89 |
-| Okuma | `okuma.json` | 108 (86 codes and 22 address words) |
+| Okuma | `okuma.json` | 141 (118 codes and 23 address words) |
 | Sinumerik (turning and milling) | `sinumerik.json` | 208 |
-| Okuma machining centre | `okuma-mill.json` | 613 |
+| Okuma machining centre | `okuma-mill.json` | 617 |
 | Haas milling | `haas.json` | 149 |
 | Mazak EIA/ISO milling | `mazak.json` | 128 |
 | Brother milling | `brother.json` | 276 |
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2630** |
+| **Total** | | **2667** |
 
-The 318 templates have their own page: [templates.md](templates.md).
+The 337 templates have their own page: [templates.md](templates.md).
 
 ## Added in the v1.2.0 NC fix round
 
@@ -274,11 +274,11 @@ File `okuma.json`.
 
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
-| [ ] | `G178` | Driven-tool synchronized tapping, forward | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** words `X Z C R I K F D J Q L` added and the description says how `F` is worked out. `D` as an angle is our reading. **Changed 2026-12-28 (5h-03):** `L` may be 0 or left out (p.238). **Changed 2026-12-28 (5h-02):** the words `LD` (one cut) and `LK` (back-off) are in the entry, written without an equals sign (p.237-238). `F` starts at 0.0001 now, as the smallest inch value (p.39). |
-| [ ] | `G179` | Driven-tool synchronized tapping, reverse | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** as `G178`. **Changed 2026-12-28 (5h-03):** as `G178`. **Changed 2026-12-28 (5h-02):** as `G178`. |
-| [ ] | `G183` | Driven-tool deep-hole drilling | LG33-019-R22 p.221-222, p.248-249 | **Changed in the control help round:** `L` is now the depth after which the drill comes right out, as a diameter value. Check it on the machine, also for a hole in the face. **Changed 2026-12-28 (5h-03):** `D` (alarm 2421), `L` (2420) and `F` (2419) must be above 0 (LG37-005-R4 p.293-294); `E` may be 0. `D` is not marked as required, although alarm 2421 comes without it: the blocks of the holes that follow have no `G183` and keep it (LG33-019-R22 p.282-285); **open question:** whether a second `G183` block may leave `D` out. `F` is not marked, see `G181`. |
-| [ ] | `G190` | Driven-tool keyway cutting on the face or the side | LG33-019-R22 p.215-216, p.230-232 | **Changed in the control help round:** the label now says on the face or the side. It has no words yet. |
-| [ ] | `G298` | Driven-tool tapping, left-hand | LG33-019-R22 p.209-210, p.245-247 | Its words and flags as `G184`; only with `G94`; whether a setting makes it synchronized. **Changed 2026-12-28 (5h-03):** `F` starts at 0.0001, the smallest inch value (p.39). |
+| [ ] | `G178` | Driven-tool synchronized tapping, forward | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** words `X Z C R I K F D J Q L` added and the description says how `F` is worked out. `D` as an angle is our reading. **Changed 2026-12-28 (5h-03):** `L` may be 0 or left out (p.238). **Changed 2026-12-28 (5h-02):** the words `LD` (one cut) and `LK` (back-off) are in the entry, written without an equals sign (p.237-238). `F` starts at 0.0001 now, as the smallest inch value (p.39). **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.235-236). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G179` | Driven-tool synchronized tapping, reverse | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** as `G178`. **Changed 2026-12-28 (5h-03):** as `G178`. **Changed 2026-12-28 (5h-02):** as `G178`. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.237). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G183` | Driven-tool deep-hole drilling | LG33-019-R22 p.221-222, p.248-249 | **Changed in the control help round:** `L` is now the depth after which the drill comes right out, as a diameter value. Check it on the machine, also for a hole in the face. **Changed 2026-12-28 (5h-03):** `D` (alarm 2421), `L` (2420) and `F` (2419) must be above 0 (LG37-005-R4 p.293-294); `E` may be 0. `D` is not marked as required, although alarm 2421 comes without it: the blocks of the holes that follow have no `G183` and keep it (LG33-019-R22 p.282-285); **open question:** whether a second `G183` block may leave `D` out. `F` is not marked, see `G181`. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.222). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G190` | Driven-tool keyway cutting on the face or the side | LG33-019-R22 p.215-216, p.230-232 | **Changed in the control help round:** the label now says on the face or the side. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.232). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G298` | Driven-tool tapping, left-hand | LG33-019-R22 p.209-210, p.245-247 | Its words and flags as `G184`; only with `G94`; whether a setting makes it synchronized. **Changed 2026-12-28 (5h-03):** `F` starts at 0.0001, the smallest inch value (p.39). **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.247). Check Program reads this mark on Okuma with item 5c-72. |
 | [ ] | `M20` | Tailstock barrier off | LG33-019-R22 p.77, p.525 | That your machine has the tailstock barrier. |
 | [ ] | `M21` | Tailstock barrier on | LG33-019-R22 p.77, p.525 | As `M20`. |
 | [ ] | `M57` | Wait for the spindle again | LG33-019-R22 p.78, p.526; LG32-164-R30 p.541-543 | That it waits for the spindle again after `M63`. |
@@ -314,10 +314,10 @@ File `okuma.json`. The hover text and Edit Cycle took 0 for words the control re
 | [ ] | `G84` | New depth and feed within LAP roughing | LG33-019-R22 p.304; LG37-005-R4 p.279-280 | `DA`, `DB`, `FA` and `FB` must be above 0 (p.304); alarm 2377 names `DA` and `DB` only. This entry was marked before and had no row here: read its change points `XA`, `ZA`, `XB`, `ZB` too. |
 | [ ] | `G87` | LAP finishing | LG33-019-R22 p.306, p.310; LG37-005-R4 p.280 | `U` and `W` may be 0 or left out: no allowance (alarm 2380 refuses only a negative one). |
 | [ ] | `G88` | LAP continuous threading | LG33-019-R22 p.306, p.311; LG37-005-R4 p.279-280 | `D` (alarm 2376) and `H` (2378) must be above 0 and are marked as required: the control gives the same alarms without them. `U` and `W` may be 0: no allowance. |
-| [ ] | `G181` | Driven-tool drilling | LG33-019-R22 p.219; LG37-005-R4 p.293 | `F` must be above 0 (alarm 2419). `E` may be 0. **Open question:** alarm 2419 names a missing `F` too, but no page says whether a feed in force from an earlier block counts, so `F` is not marked as required. |
-| [ ] | `G182` | Driven-tool boring | LG33-019-R22 p.220; LG37-005-R4 p.293 | As `G181`. |
-| [ ] | `G184` | Driven-tool tapping | LG33-019-R22 p.222-223; LG37-005-R4 p.293 | As `G181`. |
-| [ ] | `G189` | Driven-tool reaming | LG33-019-R22 p.229; LG37-005-R4 p.293 | As `G181`. |
+| [ ] | `G181` | Driven-tool drilling | LG33-019-R22 p.219; LG37-005-R4 p.293 | `F` must be above 0 (alarm 2419). `E` may be 0. **Open question:** alarm 2419 names a missing `F` too, but no page says whether a feed in force from an earlier block counts, so `F` is not marked as required. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.219). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G182` | Driven-tool boring | LG33-019-R22 p.220; LG37-005-R4 p.293 | As `G181`. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.220). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G184` | Driven-tool tapping | LG33-019-R22 p.222-223; LG37-005-R4 p.293 | As `G181`. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.223). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G189` | Driven-tool reaming | LG33-019-R22 p.229; LG37-005-R4 p.293 | As `G181`. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.229). Check Program reads this mark on Okuma with item 5c-72. |
 
 ### Fanuc lathe: limits of the cycle words, 2026-12-28 (2)
 
@@ -420,6 +420,31 @@ File `okuma.json`: the words of the deep synchronized tapping (roadmap 5h-02), t
 | [ ] | `OS` (word) | Edge of a grooving tool | LG32-163-R10 p.30, p.34, p.36-37, p.432; LG33-019-R22 p.200, p.203 | 1 is the offset as set, 2 adds the width of the insert. |
 | [ ] | `TDS` (word) | Posture for the offset of the tool in use | LG32-163-R10 p.28, p.45 | 0 to 20; 0 cancels the offset. |
 
+### Okuma: added or marked with the gaps of the control help (33)
+
+File `okuma.json` (roadmap 5h-06). The new codes were unknown before. Each was run through the commands before and after: the frame codes make them refuse the positions up to the end of the frame, where some of them changed the positions with one line about the unknown code. Left out, because an entry would make a command pass what it reports today, and no mark says what the code does: `G62` (it only checks which mirror system the program is written for), `G22`, `G28`, `G29`, `G69`, `G70` (taper turning: only the figures show where the taper sits), `G79` (gear hobbing: a macro that also switches the hobbing mode on and off, which no mark says; its pages do not say whether its feed is per minute or per revolution, LG32-164-R30 p.262-267), `G304`, `G305`, `G310`, `G322`, `G460`, `G461`, `G475`, `G476`, and `G467` to `G469` and `G275` to `G287`, which only the list of 2014 names, and the machine macros `G172` to `G176` and `G205` to `G214`, which the manual only names (LG33-019-R22 p.523): a macro can leave a mode on, as `G171` does.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G11`, `G10` | Local shift and rotation on, off | LG32-164-R30 p.311-316; LG33-019-R22 p.260, p.520 | The words are absolute from the work zero, whatever `G90` or `G91` says. |
+| [ ] | `COPY`, `COPYE` | Repeat the blocks between the two | LG32-164-R30 p.311-316; LG33-019-R22 p.260 | The words of `COPYE` move every further copy. A left-out `A` of `COPY` keeps the angle of a `G11` before it (p.313). New keywords of the dialect. |
+| [ ] | `G127`, `G126` | Slant machining on, off | LG32-163-R10 p.208-213; LG33-019-R22 p.522; LG37-005-R4 p.309-310 | `B` turns the coordinates and moves no axis. |
+| [ ] | `G303`, `G302` | 3D coordinate conversion on, one step back | LG32-164-R30 p.418-424; LG33-019-R22 p.524 | `G302` takes off the last of up to three steps, so gEdit leaves every position alone from the first of the two to the end of the program. |
+| [ ] | `G149`, `G148` | B-axis mode on, off | LG32-163-R10 p.376-377; LG32-164-R8 p.494 | `B` has to stand at 0 degrees before `G148`. The positions between the two are left alone. |
+| [ ] | `G158`, `G159`, `G160` | The tool offset turned with the B axis: on, on without the turret centre, off | LG32-163-R10 p.377-381; LG33-019-R22 p.521 | `G160` is the state after power-on. **Check the text of `G159`:** the page is short and the figure was not read. |
+| [ ] | `G255`, `G254` | Tool centre point control on, off | LG32-164-R8 p.489-494 | Both blocks name all axes under `G90`, on the workpiece that turns with the C axis; the block of `G254` is left alone and named. |
+| [ ] | `G105` | Mirrored X, named only | LG33-019-R22 p.521 | The positions behind it are left alone to the end of the program: nothing says what else may stand in the block of its end code `G104`, so that one has no entry. |
+| [ ] | `G107`, `G108` | Synchronized tapping with the turning spindle | LG32-164-R30 p.401-408 | **Open question:** does the code stay on for the next block? The manual does not say. It counts as staying on, as before, so a position alone behind it is left alone; `G77` and `G78` count for one block. The words are new and stay marked not verified with this question. |
+| [ ] | `G185`, `G186`, `G187`, `G188` | Driven-tool threads | LG33-019-R22 p.209, p.216-218, p.224-228; LG37-005-R4 p.293-296 | The words are new; `SA=` is at most 20. **Open question:** whether `I`, along X, is a radius or a diameter value; no page says it. **Changed 2026-12-28 (5h-06):** the control turns the tool itself (`ownSpindle`, p.224, p.225, p.226, p.228). Check Program reads this mark on Okuma with item 5c-72. |
+| [ ] | `G191` | Driven-tool keyway cut along Y | LG61-094-R2 p.34, p.42-43; LG32-163-R10 p.197, p.206-207 | The manuals list an `R` and do not explain it; the entry says so. |
+| [ ] | `G296`, `G297` | Driven-tool fine boring, back boring | LG33-019-R22 p.210, p.239-245, p.262; LG32-164-R30 p.707 | Which way the tip moves off the wall: a machine setting. |
+| [ ] | `G82` | LAP shape on the face | LG32-162-R2 p.44; LG33-019-R22 p.364-369 | From the outside to the centre, first point at the finished Z. |
+| [ ] | `G136`, `G180` | Diameter programming; end of the driven-tool cycle | LG32-163-R10 p.123-124; LG33-019-R22 p.209 | `G136` ends the Y mode of `G171`; `G180` stands alone in its block. |
+| [ ] | `M211`, `M212`, `M213`, `M214` | How the keyway cycle cuts | LG33-019-R22 p.232; LG33-013-R4 p.168 | Without them: one way, depth `D` each time. |
+| [ ] | `X` (word) | X axis, a diameter | LG61-094-R2 p.34-43 | A radius in the Y mode and under `G137`. |
+
+Changed entries that were on this page: `G171` (it can leave the Y mode on, so the positions behind it are left alone up to `G136`; LG32-163-R10 p.123-124), the words `X` and `R` of the driven-tool holes, `D` and `L` of `G183` on the side (LG33-019-R22 p.249, p.254-257, p.283-284), the way out of `G182` and `G189` (p.220, p.229), the words of `G190` (p.215-218, p.230-233; LG32-113-R5 p.284 for its `E`), the end point of `G86` (p.368), `G97` before `G31` to `G33` (p.168) `Q` of all driven-tool cycles (0 or none is 1, up to 9999: LG33-019-R22 p.248, LG37-005-R4 p.293) and `M136` with `G107`.
+
 ### Okuma: marked entries that had no row (31)
 
 File `okuma.json`: these entries carried the mark, and this page did not list them. They came with the lathe with a tool changer ([the paper](../syntax/okuma-p300s-additions.md)), with v1.2.0 and with the fixes after it. A row with "(word)" is an address, not a code.
@@ -431,7 +456,7 @@ File `okuma.json`: these entries carried the mark, and this page did not list th
 | [ ] | `G19` | Compensation plane YZ, for driven-tool milling on the side | LG33-019-R22 p.520; LG32-163-R10 p.222 | As `G17`. |
 | [ ] | `G24` | Move to the tool-change home position, axes one by one | LG33-019-R22 p.520; 6226-E (LE61-621-R1) p.43, p.54, p.58 | That it moves at rapid with no straight line, and `HP=` 1 to 6. |
 | [ ] | `G25` | Move to the joint position, axes one by one | LG33-019-R22 p.520 | As `G24`, without `HP=`. The page is a list; it does not say more than the name. |
-| [ ] | `G171` | Turret to the tool change or return position | 6226-E (LE61-621-R1) p.46, p.55; LG32-163-R10 p.432; LG33-019-R22 p.522 | A macro of the machine builder: what `ATP=` and `AHP=` do on your machine. |
+| [ ] | `G171` | Turret to the tool change or return position | 6226-E (LE61-621-R1) p.46, p.55; LG32-163-R10 p.432; LG33-019-R22 p.522 | A macro of the machine builder: what `ATP=` and `AHP=` do on your machine. **Changed 2026-12-28 (5h-06):** the Y mode it leaves on. |
 | [ ] | `G224` | End the macro after every move | LG32-164-R30 p.161; LG32-110-R5 p.118 | That it ends `G161` to `G170`, as `MODOUT` ends `MODIN`. |
 | [ ] | `G314` | Turret D | Not recorded; the G code list (LG33-019-R22 p.520-524) has `G313` for turret C and no `G314` | **Open question:** only a machine with four turrets has it. Read the label if you have one. |
 | [ ] | `M6` | Tool change | 6226-E (LE61-621-R1) p.43 | A lathe with a tool changer; a turret needs no `M6`. |
@@ -709,7 +734,7 @@ File `heidenhain.json`, 89 entries (14 [that had no row](#heidenhain-klartext-ma
 
 ## Okuma
 
-File `okuma.json`, 108 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 17 [added on 2026-12-28](#okuma-added-on-2026-12-28-17), 31 [that had no row](#okuma-marked-entries-that-had-no-row-31)).
+File `okuma.json`, 141 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 17 [added on 2026-12-28](#okuma-added-on-2026-12-28-17), 31 [that had no row](#okuma-marked-entries-that-had-no-row-31), 33 [with the gaps of the control help](#okuma-added-or-marked-with-the-gaps-of-the-control-help-33)).
 
 ### Okuma: G codes (15)
 
@@ -850,7 +875,7 @@ These entries carried the mark since v1.2.0 and had no row.
 
 ## Okuma machining centre: added with D7.1
 
-File `okuma-mill.json`: 613 entries, every one `"review": "pending"` (counted in the file on
+File `okuma-mill.json`: 617 entries, every one `"review": "pending"` (counted in the file on
 2026-12-28). One row per code would be longer than it is useful, so the rows below take a group
 each. **No entry names its manual page:** the code file holds none, and this page does not add
 them. The manual pages are in [the syntax note](../syntax/syntax-okuma-mc.md), by section, in the
@@ -860,12 +885,12 @@ row when the whole group is read; write the codes that are wrong beside it.
 
 | Done | Entries | Count | Source | What to check |
 |---|---|---|---|---|
-| [ ] | G codes | 177 | syntax note §6 | Label, description, group and words. Many special functions are named in the manual's tables only and have no words. **Changed 2026-12-28 (5d-01):** an `F`, an `S` or a `T` beside the user's macros `G101` to `G120` hands over a value (MG33-018-R11 p.195). |
+| [ ] | G codes | 181 | syntax note §6 | Label, description, group and words. Many special functions are named in the manual's tables only and have no words. **Changed 2026-12-28 (5d-01):** an `F`, an `S` or a `T` beside the user's macros `G101` to `G120` hands over a value (MG33-018-R11 p.195). **Added 2026-12-28 (5h-06):** `G445`, `G453`, `G467`, `G469` from the last rows of the table (MG33-018-R11 p.277). The rows are broken, so the numbers are matched by elimination and by the lists of the lathe (LG33-019-R22 p.524, LG33-019-R6 p.442); the words of `G445` come from LG32-164-R8 p.659, a lathe manual: **look at the printed page 266 once.** `G442`, `G443` (chatter control), `G450` (highest speed in turning) and the end codes `G444`, `G452`, `G468` are left out: with an entry nothing would name them, or the words beside them, any more. The texts of `G87`, `PMIL`, `PMILR`, `RMILO`, `RMILI`, `MODIN` and `MODOUT` say more (p.123, p.144, p.171-183, p.190). |
 | [ ] | Macros of the machine builder: `G301` to `G335` and `G338` to `G349` (47), `G350` to `G399` (50) | 97 | MG33-018-R11 p.195, p.277; MG33-018-R1 p.176 | Added 2026-12-28 (5d-01). The first group runs a program after every move until `G300`, the second runs one once. What each does, and its words, is in your machine's documentation. `G336` and `G337` keep their entries as circle cycles. |
 | [ ] | Macros set on the machine: `G501` to `G580` | 80 | MG33-018-R11 p.277 (one line of the G code table), p.195 | Added 2026-12-28 (5h-17). The table calls them macros that change between `MODIN` and `CALL` and says nothing more. gEdit takes them as running after every move, so no position behind one is changed. **Open question:** which kind your machine runs, where that is set, and which code ends one: gEdit knows none, so the positions stay left alone to the end of the program. |
 | [ ] | M codes | 207 | syntax note §7 | Label and description. `M138` to `M141`, `M238`, `M239`, `M326`, `M327`: the manual's table and chapter say opposite things. |
 | [ ] | Words: subprograms, jumps, hole patterns, area milling and others | 52 | syntax note §3.2, §6.5, §9 | Words in order, and what each one does. |
-| [ ] | Entries marked not verified | 10 (of the above) | syntax note §6 | `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`. |
+| [ ] | Entries marked not verified | 14 (of the above) | syntax note §6 | `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`, and the four of 5h-06 above. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-not-do-on-this-dialect) | That none refuses or moves a block your programs need. |
 
 ## Haas milling: added with D7.2

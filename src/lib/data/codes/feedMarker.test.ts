@@ -142,7 +142,8 @@ describe('the feed marker (T210)', () => {
       // its feeds in the text only: the manuals number its words in two ways.
       // 5h-06: with the feeds of the turning, dressing and grinding cycles.
       'heidenhain-iso': 207,
-      okuma: 12,
+      // 5h-06: the F of G107 and G108.
+      okuma: 14,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
       'okuma-mill': 27,
       // 5h-06: with the feed of CYCLE940.
@@ -161,7 +162,8 @@ describe('the feed marker (T210)', () => {
     expect(unit('fanuc', 'G81', 'F')).toBe('feed');
     expect(unit('fanuc', 'G81', 'R')).toBeUndefined();
     expect(unit('okuma', 'G101', 'F')).toBe('feedPerMin');
-    for (const code of ['G181', 'G182', 'G183', 'G189']) expect(unit('okuma', code, 'F'), code).toBe('feedPerMin');
+    for (const code of ['G181', 'G182', 'G183', 'G189', 'G190', 'G191', 'G296', 'G297']) expect(unit('okuma', code, 'F'), code).toBe('feedPerMin');
+    expect(unit('okuma', 'G190', 'E')).toBe('feedPerMin');
     expect(unit('okuma', 'G184', 'F')).toBe('feed');
     expect(unit('okuma', 'G84', 'FA')).toBe('feed');
   });

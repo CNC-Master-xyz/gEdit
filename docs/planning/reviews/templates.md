@@ -1,6 +1,6 @@
 # Review: the built-in templates
 
-318 templates, in fourteen sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
+337 templates, in fourteen sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
 
 How to work through it:
 
@@ -19,17 +19,17 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Fanuc lathe (system A) | 25 |
 | Fanuc lathe, system B | 14 |
 | Heidenhain Klartext | 29 |
-| Okuma | 16 |
+| Okuma | 29 |
 | Sinumerik (turning and milling) | 37 |
 | Sinumerik milling program start | 1 |
-| Okuma machining centre | 31 |
+| Okuma machining centre | 37 |
 | Haas milling | 35 |
 | Mazak EIA/ISO milling | 38 |
 | Brother milling | 29 |
 | Mazak EIA/ISO, series T | 19 |
 | Heidenhain DIN/ISO | 7 |
 | Fagor CNC 8065/8070 milling | 8 |
-| **Total** | **318** |
+| **Total** | **337** |
 
 ## Fanuc mill
 
@@ -158,7 +158,7 @@ Set `heidenhain.json`, 29 templates.
 
 ## Okuma
 
-Set `okuma.json`, 16 templates.
+Set `okuma.json`, 29 templates.
 
 **Changed 2026-12-28 (5h-03):** every field that started at 0.001 starts at 0.0001 now, the smallest value of an inch program (LG33-019-R22 p.39). The sample values are the same.
 
@@ -168,7 +168,7 @@ Set `okuma.json`, 16 templates.
 | [ ] | `tool-start`: Tool start | Moves to the index position, indexes the turret (nose radius offset, tool, offset), starts constant cutting speed and approaches with coolant. | the plan names it: the Okuma tool word is the six-digit form | The six-digit tool word and the order: index position, nose radius offset, tool, offset; the constant cutting speed lines. |
 | [ ] | `face-drill`: Face drilling (G74) | Drills along Z in pecks of D with G74 (X0 is a centre hole) and returns to the start position. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed in the control help round:** `D` and `F` must be above 0. **Changed 2026-12-28 (5h-01):** `G95` in a block of its own behind the `G97` block, so an earlier `G94` does not turn the feed into mm/min (LG33-019-R22 p.70-72). |
 | [ ] | `threading`: Threading (G71) | The whole thread from one block: | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed in the control help round:** `D`, `H` and `F` must be above 0; the empty pattern choice now says the control takes `M73`. **Changed 2026-12-28 (5h-01):** `G95` in a block of its own behind the `G97` block, as in `face-threading`. The cycle pages (LG33-019-R22 p.175-176) call `F` the lead and do not say what it is under `G94`; for the synchronized tapping of the spindle another manual reads it per minute there (LG32-164-R30 p.403). |
-| [ ] | `lap-rough-finish`: LAP roughing and finishing (G85, G87) | The finished contour between G81 and G80 (fill in the blocks between the two contour points), the roughing call G85 and the finishing call G87. | the plan names it: the contour is written before the call, and LAP is an option of the control | The contour between `G81` and `G80`, then the `G85`/`G87` calls; whether your machine has LAP at all. **Changed in the control help round:** the first contour block has `X` and `Z`; `D` and `F` must be above 0. **Changed 2026-12-28 (5h-01):** `G95` between `G80` and the `G85` call. The mode in force at the call counts for the whole of LAP and cannot be changed inside the contour (LG33-019-R22 p.365). |
+| [ ] | `lap-rough-finish`: LAP roughing and finishing (G85 or G86, G87) | The finished contour between G81 and G80 (fill in the blocks between the two contour points), the roughing call G85 and the finishing call G87. | the plan names it: the contour is written before the call, and LAP is an option of the control | The contour between `G81` and `G80`, then the `G85`/`G87` calls; whether your machine has LAP at all. **Changed in the control help round:** the first contour block has `X` and `Z`; `D` and `F` must be above 0. **Changed 2026-12-28 (5h-01):** `G95` between `G80` and the `G85` call. The mode in force at the call counts for the whole of LAP and cannot be changed inside the contour (LG33-019-R22 p.365). **Changed 2026-12-28 (5h-06):** a choice of `G85` or `G86`; the sample text is the same. With `G86` the last contour point has to be the largest diameter outside (LG33-019-R22 p.326-329, p.368). |
 | [ ] | `live-drill`: Driven-tool drilling (G181) | C-axis on (M110), driven tool on (SB= with M13), feed per minute, the drilling cycle at the first hole (add more C positions after it), cancel with... | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The cycle's parameter order, defaults and required words on your control; every sample value is a sample. **Changed in the control help round:** it starts with `M5`, `M110`, `M146`; `C` must be between -359.999 and 359.999; `F` above 0. |
 | [ ] | `tool-end`: Tool end | Back to the index position with coolant off and an optional stop. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The retract and the cancel codes against your control; sample positions. |
 | [ ] | `program-end`: Program end | Spindle off, end of program and, if wanted, the % that ends a program on tape. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The closing codes (spindle, coolant, `M30`/`M2`/`M02`, the closing mark) in the order your post writes them. |
@@ -180,6 +180,19 @@ Set `okuma.json`, 16 templates.
 | [ ] | `live-sync-tap`: Driven-tool synchronized tapping (G178, G179) | The same frame with `G178` or `G179`. | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | That the synchronized tapping option is there. |
 | [ ] | `subprogram-call`: Subprogram call (CALL) | `CALL O…`, once or `Q` times. | LG33-019-R22 p.15-17, p.451-453; LG32-164-R8 p.473-474; LG37-005-R4 p.249, p.342-343 | That the macro option is there; `O0123` and `O123` are different names. |
 | [ ] | `subprogram`: Subprogram frame (O, RTS) | The name line `O…`, a comment and `RTS`. | LG33-019-R22 p.15-17, p.451-453 | The same macro option. |
+| [ ] | `sync-tapping`: Synchronized tapping with the turning spindle (G107, G108) | `G97` speed, `G95`, start point, one `G107` or `G108` block. | LG32-164-R30 p.401-408 | That the option is there, and where the tap ends (`M136`). |
+| [ ] | `thread-passes`: Thread pass by pass (G33, G31) | `G97` speed, `G95`, start point with `M22` or `M23`, up to eight passes, back to the start point. | LG33-019-R22 p.161-172 | The distance in front of the thread, which depends on the speed and the machine. |
+| [ ] | `face-thread-passes`: Face thread pass by pass (G32) | The same along X, with passes in Z. | LG33-019-R22 p.161-172 | As above. |
+| [ ] | `lap-face`: LAP roughing and finishing on the face (G82, G85, G87) | The contour between `G82` and `G80`, from the outside to the centre, then `G85` and `G87`. | LG32-162-R2 p.44; LG33-019-R22 p.295-321, p.365-371 | Whether `D` along Z is the real depth. |
+| [ ] | `live-side-drill`: Driven-tool drilling from the side (G181) | `M5`, `M110`, `M146`, driven tool, `G181` with `I`, `G180`, retract, `M12`, `G95`, `M109`. | LG33-019-R22 p.209-222, p.247-249, p.280-286 | Whether `I` is a radius or a diameter value: the text of the manual does not say, and the figures were not read. |
+| [ ] | `live-side-peck-drill`: Driven-tool deep-hole drilling from the side (G183) | The same frame with `G183`. | LG33-019-R22 p.221-222, p.248-249, p.283-284 | `D` and `L` are diameter values here; `I` as above. |
+| [ ] | `live-side-tap`: Driven-tool tapping from the side (G184) | The same frame with `G184`. | LG33-019-R22 p.222-223, p.234, p.246 | Floating or synchronized, by a setting; `I` as above. |
+| [ ] | `live-side-sync-tap`: Driven-tool synchronized tapping from the side (G178, G179) | The same frame with `G178` or `G179`. | LG33-019-R22 p.233-238 | That the option is there; `I` as above. |
+| [ ] | `live-ream`: Driven-tool reaming or boring (G189, G182) | The frame of the face drilling with `G189` or `G182`. | LG33-019-R22 p.220, p.229; LG33-013-R4 p.166 | That `G182` leaves at rapid with the tool stopped. |
+| [ ] | `live-side-ream`: Driven-tool reaming or boring from the side (G189, G182) | The same from the side. | LG33-019-R22 p.220, p.229 | `I` as above. |
+| [ ] | `live-side-keyway`: Driven-tool keyway on the side (G190) | `M5`, `M110`, `M146`, driven tool, `G190` with `I`, `G180`, retract, `M12`, `G95`, `M109`. | LG33-019-R22 p.215-218, p.230-233, p.286-287; LG33-013-R4 p.167-169; LG32-113-R5 p.284 | Whether `D` and `I` are radius or diameter values. |
+| [ ] | `live-face-keyway`: Driven-tool keyway on the face (G190) | The same with `K`, along X. | LG33-019-R22 p.215-218, p.230-233 | The order of the cuts (`M211` to `M214`). |
+| [ ] | `live-thread`: Driven-tool thread along Z (G185) | `M5`, `M110`, `M146`, driven tool, `G95`, four passes with `G185`, each with its `C` and `K`, `G180`, retract, `M12`, `M109`. | LG33-019-R22 p.216-218, p.224-228, p.284-286; LG37-005-R4 p.293-296 | Which hand comes out: the page does not say which way the C axis turns. A pass without `C` would start at `C0` (p.217). |
 
 ## Sinumerik (turning and milling)
 
@@ -235,7 +248,7 @@ Set `sinumerik-mill.json`, 1 template. The milling profile's own program start r
 
 ## Okuma machining centre
 
-Set `okuma-mill.json`, 31 templates, added with step D7.1. They were written from the OSP-P200M
+Set `okuma-mill.json`, 37 templates, 31 of them added with step D7.1 and 6 with roadmap 5h-06. They were written from the OSP-P200M
 programming manual MG33-018-R11 (German, 2011; [the syntax note](../syntax/syntax-okuma-mc.md)
 explains the page numbers) and not tried on a control. All are review pending.
 
@@ -261,7 +274,7 @@ explains the page numbers) and not tried on a control. All are review pending.
 | [ ] | `tapping`: Tapping (G84) | Starts the spindle and taps a right-hand thread. | OSP-P200M manual 2011, PDF p. 11:141, 11:133 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `tapping-left`: Tapping, left-hand (G74) | Starts the spindle and taps a left-hand thread. | OSP-P200M manual 2011, PDF p. 11:135 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `fine-boring`: Fine boring (G76) | Bores to depth, turns the spindle to a fixed angle and moves the tool off the wall before it pulls out. | OSP-P200M manual 2011, PDF p. 11:136-137 | The order of the words and the codes against your control; every number is a sample. |
-| [ ] | `boring`: Boring, feed out (G85) | Feeds to the bottom and back out to the R level. | OSP-P200M manual 2011, PDF p. 11:142 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `boring`: Boring, feed out (G85, G89) | Feeds to the bottom and back out to the R level. | OSP-P200M manual 2011, PDF p. 11:142 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `return-level`: Return level for M53 (G71) | Stores the height a drilling cycle with M53 goes back to between the holes. | OSP-P200M manual 2011, PDF p. 11:123, 11:133 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `bolt-circle`: Bolt circle (BHC) | Evenly spaced holes on a circle. | OSP-P200M manual 2011, PDF p. 11:157 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `hole-grid`: Hole grid (GRDX) | Holes on a grid, row after row along X. | OSP-P200M manual 2011, PDF p. 11:152 | The order of the words and the codes against your control; every number is a sample. |
@@ -272,6 +285,12 @@ explains the page numbers) and not tried on a control. All are review pending.
 | [ ] | `subprogram-call`: Subprogram call (CALL) | Runs a subprogram, once or Q times, and goes on after this block. | OSP-P200M manual 2011, PDF p. 11:188 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `subprogram`: Subprogram frame (O, RTS) | The first and the last line of a subprogram: its name, and RTS, which goes back to the block after the CALL. | OSP-P200M manual 2011, PDF p. 11:184-187 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `conditional-jump`: Conditional jump (IF) | Jumps to a block when a variable has a certain value. | OSP-P200M manual 2011, PDF p. 11:201-203 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `boring-rapid-out`: Boring, spindle stop and rapid out (G86) | Feeds to the bottom, stops the spindle and goes out at rapid. | OSP-P200M manual 2011, PDF p. 11:143, 11:132 | The tool stays at the wall on the way out. |
+| [ ] | `back-boring`: Back boring (G87) | Goes through the bore with the tool shifted by Q and cuts upwards from R to Z; `M54` is fixed and stays on afterwards. | OSP-P200M manual 2011, PDF p. 11:144, 11:129-130, 11:136-137, 11:123 | The direction of the shift and the setting that makes `Q` count: try it in the air. |
+| [ ] | `double-grid`: Double hole grid (DGRDX, DGRDY) | Two grids of the same size, the second one shifted. | OSP-P200M manual 2011, PDF p. 11:153-155, 11:146-148 | `R` is a shift here, not the R level. |
+| [ ] | `pocket`: Rectangular pocket (PMIL, PMILR) | One block; the control works out the paths from the radius offset D. | OSP-P200M manual 2011, PDF p. 11:159-166, 11:171-177 | That the tool goes straight down, and where it stands afterwards. |
+| [ ] | `rim`: Mill around a rectangle (RMILO, RMILI) | One block, outside or inside, at the full depth in one go. | OSP-P200M manual 2011, PDF p. 11:159-166, 11:178-183 | `Q` is the stock at the sides; outside the tool stays at the wall at the end. |
+| [ ] | `subprogram-after-moves`: Subprogram at several places (MODIN, MODOUT) | `MODIN`, a move for every place, `MODOUT`. | OSP-P200M manual 2011, PDF p. 11:190-194, 11:131 | That the subprogram ends where it started. |
 
 ## Haas milling
 

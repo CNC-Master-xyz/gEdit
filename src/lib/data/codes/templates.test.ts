@@ -1104,6 +1104,114 @@ describe('P3b fix NC: the content', () => {
     }
   });
 
+  /** The lines of an Okuma template with these values, without block numbers. */
+  const okuma = (db: 'okuma' | 'okuma-mill', id: string, over: Record<string, string> = {}): string[] => {
+    const def = templateOf(db, id);
+    return rendered(def, db === 'okuma' ? 'okuma-osp' : 'okuma-osp-mill', { ...defaults(def), ...over }).split('\n').map((l) => l.replace(/^N\d+ /, ''));
+  };
+  const refused = (db: 'okuma' | 'okuma-mill', id: string, field: string, value: string): boolean => {
+    const def = templateOf(db, id);
+    return validateTemplateValues(def, { ...defaults(def), [field]: value })[field] !== undefined;
+  };
+
+  it('5h-06, Okuma lathe: a hole from the side is written with I, a hole in the face with K, never both', () => {
+    // LG33-019-R22 p. 211-214, alarm 2417: exactly one of the two.
+    const cycle = (id: string, over = {}) => okuma('okuma', id, over).find((l) => /^G(1[789]\d) /.test(l)) ?? '';
+    for (const id of ['live-side-drill', 'live-side-peck-drill', 'live-side-tap', 'live-side-sync-tap', 'live-side-ream', 'live-side-keyway']) {
+      expect(cycle(id), id).toMatch(/ I\d/);
+      expect(cycle(id), id).not.toMatch(/ K/);
+    }
+    for (const id of ['live-ream', 'live-face-keyway', 'live-thread']) {
+      expect(cycle(id), id).toMatch(/ K\d/);
+      expect(cycle(id), id).not.toMatch(/ I/);
+    }
+    expect(cycle('live-side-drill')).toBe('G181 X40 Z-25 C0 I3 F120');
+    expect(cycle('live-side-peck-drill', { l: '16', e: '0.5' })).toBe('G183 X10 Z-25 C0 I3 D8 L16 F120 E0.5');
+    expect(cycle('live-side-ream', { kind: 'G182' })).toBe('G182 X44 Z-25 C0 I3 F60');
+    expect(cycle('live-side-keyway', { u: '0.2', way: 'M212', depth: 'M214' })).toBe('G190 X50 Z-40 C0 I3 D1 U0.2 E40 F120 M212 M214');
+    expect(cycle('live-face-keyway', { w: '0.2' })).toBe('G190 X30 Z-5 C0 K3 D1 W0.2 E40 F120 M211 M213');
+    for (const id of ['live-side-drill', 'live-side-keyway']) expect(refused('okuma', id, 'i', '-1'), id).toBe(true);
+  });
+
+  it('5h-06, Okuma lathe: the feed of a tap from the side is the pitch times the speed, and the cycle turns the tool', () => {
+    for (const id of ['live-side-tap', 'live-side-sync-tap']) {
+      expect(okuma('okuma', id, { pitch: '1.75', sb: '320' }).filter((l) => /^G1[78]\d /.test(l))[0], id).toMatch(/ F560$/);
+      expect(okuma('okuma', id).join(' '), id).not.toMatch(/M13/);
+      expect(okuma('okuma', id), id).toContain('G94');
+    }
+  });
+
+  it('5h-06, Okuma lathe: every driven-tool template ends the cycle alone and moves X and Z behind it', () => {
+    // LG33-019-R22 p. 209, 211; the feed of G185 is a lead, so it is written under G95 (alarm 2424).
+    for (const def of ownTemplates('okuma').filter((row) => row.id.startsWith('live-'))) {
+      const at = okuma('okuma', def.id);
+      const end = at.indexOf('G180');
+      expect(end, def.id).toBeGreaterThan(0);
+      expect(at[end + 1], def.id).toMatch(/^G0 X\S+ Z\S+$/);
+      expect(at.slice(0, end), def.id).toContain(def.id === 'live-thread' ? 'G95' : 'G94');
+    }
+    expect(okuma('okuma', 'live-thread').filter((l) => / SA=/.test(l))).toEqual([
+      'G185 X39.2 Z-25 C0 K3 F2 SA=10', 'X38.4 Z-25 C0 K3 SA=10', 'X37.8 Z-25 C0 K3 SA=10', 'X37.4 Z-25 C0 K3 SA=10',
+    ]);
+    // LG33-019-R22 p. 217: a left-out C counts as C0, so every pass writes the C of the first one.
+    const turned = okuma('okuma', 'live-thread', { c: '45' }).filter((l) => / SA=/.test(l));
+    expect(turned).toHaveLength(4);
+    for (const pass of turned) expect(pass).toContain(' C45 K3 ');
+    for (const id of ['live-side-drill', 'live-side-peck-drill', 'live-side-ream']) expect(templateOf('okuma', id).description, id).toMatch(/each with its C: without one the control takes C0/);
+    expect(refused('okuma', 'live-thread', 'sa', '21')).toBe(true);
+    expect(refused('okuma', 'live-thread', 'sa', '20')).toBe(false);
+  });
+
+  it('5h-06, Okuma lathe: a thread pass by pass writes G97 before it, one block per pass and the way back', () => {
+    // LG33-019-R22 p. 161-172.
+    expect(okuma('okuma', 'thread-passes', { runout: 'M23', x5: '', x4: '18.3' })).toEqual([
+      'G97 S800 M3', 'G95', 'G0 X24 Z6 M23', 'G33 X19.4 Z-25 F1.5', 'X18.9', 'X18.5', 'X18.3', 'G0 X24 Z6',
+    ]);
+    expect(okuma('okuma', 'thread-passes', { kind: 'G31' })[3]).toBe('G31 X19.4 Z-25 F1.5');
+    expect(okuma('okuma', 'face-thread-passes')).toEqual([
+      'G97 S400 M3', 'G95', 'G0 X84 Z4 M22', 'G32 X40 Z-0.3 F2', 'Z-0.6', 'Z-0.9', 'Z-1.1', 'Z-1.2', 'G0 X84 Z4',
+    ]);
+  });
+
+  it('5h-06, Okuma lathe: synchronized tapping has the speed before it and no M3', () => {
+    expect(okuma('okuma', 'sync-tapping', { coolant: '' })).toEqual(['G97 S300', 'G95', 'G0 X0 Z10', 'G107 X0 Z-18 K5 F1.5 M136']);
+    // LG32-164-R30 p. 402 gives no limit for D.
+    expect(refused('okuma', 'sync-tapping', 'd', '400')).toBe(false);
+    expect(refused('okuma', 'sync-tapping', 's', '10000')).toBe(true);
+    expect(refused('okuma', 'sync-tapping', 's', '0')).toBe(true);
+  });
+
+  it('5h-06, Okuma lathe: LAP on the face runs from the outside to the centre, and the copy roughing is a choice', () => {
+    // LG32-162-R2 p. 44; LG33-019-R22 p. 369: the start point lies further out than the contour.
+    const face = okuma('okuma', 'lap-face');
+    expect(face.slice(0, 4)).toEqual(['NLAP1 G82', 'G0 X64 Z0', 'G1 X0', 'G80']);
+    expect(face[5]).toBe('G0 X68 Z8');
+    expect(okuma('okuma', 'lap-rough-finish')[6]).toBe('G85 NLAP1 D3 F0.3 U0.4 W0.2');
+    expect(okuma('okuma', 'lap-rough-finish', { kind: 'G86' })[6]).toBe('G86 NLAP1 D3 F0.3 U0.4 W0.2');
+  });
+
+  it('5h-06, Okuma machining centre: the new boring templates end with G80, and back boring returns to its start', () => {
+    expect(okuma('okuma-mill', 'boring', { code: 'G89' })[0]).toBe(okuma('okuma-mill', 'boring')[0].replace('G85', 'G89'));
+    expect(okuma('okuma-mill', 'boring-rapid-out', { p: '0.5' })).toEqual(['G86 X15. Y15. Z-20. R3. P0.5 F110. M54', 'G80']);
+    // 11-144: no shift at all is an alarm; M54 goes back to the start point.
+    expect(okuma('okuma-mill', 'back-boring')).toEqual(['G87 X15. Y15. Z-20. R-45. Q5. F60. M54', 'G80']);
+    expect(refused('okuma-mill', 'back-boring', 'q', '0')).toBe(true);
+    expect(templateOf('okuma-mill', 'back-boring').body).not.toMatch(/M52|M53/);
+    // 11-123: M54 is modal.
+    expect(templateOf('okuma-mill', 'back-boring').description).toMatch(/M54 stays on; write M53 again/);
+  });
+
+  it('5h-06, Okuma machining centre: pocket, rim, double grid and MODIN write their words as the control reads them', () => {
+    expect(okuma('okuma-mill', 'pocket', { kind: 'PMILR', q: '', k: '', fb: '' })).toEqual(['PMILR X15. Y10. Z-12. I80. J40. P65 R4. D1 F600.']);
+    // 11-178: Q is the stock at the sides, always written; there is no FB.
+    expect(okuma('okuma-mill', 'rim')).toEqual(['RMILO X15. Y10. Z-10. I90. J60. K0.2 P65 Q3. R4. D1 F500.']);
+    expect(refused('okuma-mill', 'rim', 'q', '')).toBe(true);
+    for (const id of ['pocket', 'rim']) expect(refused('okuma-mill', id, 'd', '0'), id).toBe(true);
+    expect(okuma('okuma-mill', 'double-grid')).toEqual(['DGRDX X50. Y40. I18. J14. K4 P3']);
+    expect(okuma('okuma-mill', 'double-grid', { kind: 'DGRDY', q: '-6', r: '7' })).toEqual(['DGRDY X50. Y40. I18. J14. K4 P3 Q-6. R7.']);
+    expect(okuma('okuma-mill', 'subprogram-after-moves', { q: '3' })).toEqual(['MODIN O2000 Q3', 'G0 X20. Y15.', 'G0 X80. Y15.', 'MODOUT']);
+  });
+
   it('NC-12: no dwell is labelled in milliseconds without saying that holds on IS-B', () => {
     for (const db of ['fanuc', 'fanuc-lathe']) {
       for (const { where, label } of allLabels(db)) {

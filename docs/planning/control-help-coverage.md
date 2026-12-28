@@ -5,7 +5,7 @@ functions have a **code entry** (the hover text, the inspector and Edit Cycle re
 have a **template** (a form that writes the lines). Written 2026-12-25, after the control help
 round that took the built-in templates from 50 to 111 and added 69 code entries. The Okuma
 machining-centre dialect ([step D7.1](more-dialects.md#d71-okuma-osp-machining-centre)) was added
-later, with a code database of 613 entries and 31 templates. The Haas and Mazak EIA/ISO milling
+later, with a code database of 617 entries and 37 templates today. The Haas and Mazak EIA/ISO milling
 dialects ([step D7.2](more-dialects.md#d72-haas-milling-and-mazak-eiaiso)) followed, and then
 Brother ([step D7.3](more-dialects.md#d73-brother-and-hurco-nc)). Heidenhain DIN/ISO
 ([step D7.4](more-dialects.md#d74-heidenhain-diniso)) was added after it, in a first version, and Fagor CNC 8065/8070
@@ -35,10 +35,10 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Heidenhain Klartext | 164 | 11 | 45 (37) | 10 | 29 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (106) | 0 | 7 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
-| Okuma OSP lathe | 211 | 33 | 32 (23) | 8 | 16 |
-| Okuma OSP machining centre | 613 | 613 | 39 (26) | 0 | 31 |
+| Okuma OSP lathe | 233 | 55 | 34 (29) | 8 | 29 |
+| Okuma OSP machining centre | 617 | 617 | 39 (26) | 0 | 37 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (40) | 11, and 1 program start for milling | 37, and 1 |
-| **Together** | | **2184** | | **50** | **318** |
+| **Together** | | **2210** | | **50** | **337** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -314,26 +314,46 @@ Manuals read: OSP-P300 programming manual (LG33-019-R22, 2020), OSP-P200 lathe p
 | Family | Code entry | Template |
 |---|---|---|
 | Thread cycles along Z `G71`, on the face `G72` | yes | yes (`G72` new) |
-| Fixed threading `G31`–`G35` | yes | no |
+| Fixed threading `G31`–`G35` | yes | `G33`/`G31` and `G32`, pass by pass (new); not `G34`/`G35`, whose lead changes in the cut |
 | Grooving `G73`, face drilling `G74` | yes | yes (`G73` new) |
-| Tapping with the turning spindle `G77`, `G78` | yes | yes (new) |
+| Tapping with the turning spindle `G77`, `G78`, synchronized `G107`, `G108` | yes (the words of `G107`, `G108` new) | yes (new) |
 | LAP along Z `G81`, `G85`, `G87` | yes | yes |
-| LAP on the face `G82`; LAP copy and thread `G86`, `G88` | yes | no |
-| Driven-tool drilling `G181`, deep hole `G183` | yes | yes (`G183` new) |
-| Driven-tool tapping `G184`, left-hand `G298` | yes (`G298` new) | `G184` (new) |
-| Driven-tool synchronized tapping `G178`, `G179` | yes (words new, the deep-hole words `LD` and `LK` too) | yes (new) |
-| Driven-tool boring and reaming `G182`, `G189`; threads `G185`–`G188` | yes | no |
-| Keyways `G190`, `G191`; fine and back boring `G296`, `G297` | `G190`, `G191` without words | no |
+| LAP on the face `G82`; LAP copy `G86` | yes | yes (new; `G86` as a choice of the LAP template) |
+| LAP thread `G88` | yes | no: special threads, the contour is another one each time |
+| Driven-tool drilling `G181`, deep hole `G183` | yes | yes, on the face and from the side (new) |
+| Driven-tool tapping `G184`, left-hand `G298` | yes (`G298` new) | `G184`, on the face and from the side (new) |
+| Driven-tool synchronized tapping `G178`, `G179` | yes (words new, the deep-hole words `LD` and `LK` too) | yes, on the face and from the side (new) |
+| Driven-tool boring and reaming `G182`, `G189` | yes | yes, on the face and from the side (new) |
+| Driven-tool threads `G185`–`G188` | yes (words new) | `G185` (new); the others are rare |
+| Keyways `G190`, with `M211`–`M214` | yes (words new) | yes, on the side and on the face (new) |
+| Keyway along Y `G191`; fine and back boring `G296`, `G297` | yes (new, or words new) | no: a Y axis, or shifts that only the settings of the machine show |
 | Subprograms `CALL`, `RTS`; modal call `MODIN`, `MODOUT` | yes | call and frame (new) |
 | Waits, overrides, barriers and cycle options (M codes) | most (17 new) | not applicable |
 | The blank for the graphic, `DEF WORK` to `END` | yes (new) | no |
 | A tool changer: `M6`, `M228`, `M321`, `M323`, `M421`, `M423`, `G171`, `TLID`, `MT=`, `TL=`, `TD=` and others | yes | no |
 | Words beside a tool call: `BA=`, `BT=`, `TP=`, `OF=`, `OS=`, `TDS=` | yes (new) | not applicable |
-| Frame shift and rotation `G10`, `G11`, mirror `G62` | no | no |
+| Local shift and rotation `G11`/`G10`, repeated blocks `COPY`/`COPYE`, slant `G127`/`G126`, 3D conversion `G303`/`G302` | yes (new) | no: options, and a wrong copy moves everything behind it |
+| B-axis mode `G149`/`G148`, tool offset turned with the B axis `G158`, `G159`/`G160`, tool centre point `G255`/`G254` | yes (new) | no: gEdit cannot place a position while the B axis turns the tool |
+| Mirrored X `G105` | by name (new) | no |
+| Machine macros `G172`–`G176`, `G205`–`G214` | no: named only, and a macro can leave a mode on | no |
 
-Gaps: LAP on the face as a template (the contour direction is only in the manual's figures), the
-keyway cycle `G190` with its words, the synchronized tapping of the turning spindle
-`G107`/`G108`, driven-tool holes on the side of the part, the frame codes `G10`, `G11`, `G62`.
+Gaps: the commands go on reporting these codes as unknown, because an entry would let them pass
+and no mark says what they do: `G62` (it mirrors nothing; it compares the program with a setting
+of the machine), the torque codes `G22`, `G28` and `G29`, single block ignored `G304`/`G305`, the
+constant surface speed of turret C `G310`, the W axis on turret C `G322`, the control of the cutting
+point `G460`/`G461` and the count of the time left `G475`/`G476`. The same holds for `G104`, the end of the
+mirrored X, so behind `G105` the positions are left alone to the end of the program, and for `G150`
+and `G151`, which switch the C axis, the Y mode and the B-axis mode together (LG32-163-R10 p.376). Taper turning `G69`, `G70` waits for a look at the figures
+(LG33-019-R22 p.288-293): only they show where the taper sits. Gear hobbing is
+described in two forms, and gEdit knows neither: `M556 O… RC= RJ= CF= HA= MN= F` with `M555` (LG32-164-R8
+p.288-292), and the cycle `G79`, a macro that switches the same mode on and off around one cut
+(LG32-164-R30 p.262-267). `G79` has no entry because one would let its positions and its feed pass
+without a line; those pages do not say whether the feed is per minute or per revolution. `G467`–`G469` and `G275`–`G287` are waiting for a
+manual: only the list of 2014 names them (LG33-019-R6 p.438, p.442). `G444`/`G445` and
+`G452`/`G453` stand in the list of 2020 (LG33-019-R22 p.524); `G445` has its words in LG32-164-R8
+p.659 and works only under `G255`, which is refused already. After `G171
+AHP=4` the positions are left alone although the Y mode is off: gEdit has no mark for a code whose
+word decides.
 
 ## Okuma OSP machining centre
 
@@ -347,24 +367,37 @@ control.
 |---|---|---|
 | Drilling `G81`, `G82`, peck `G73`, deep hole `G83` | yes | `G81`, `G73`, `G83` (two forms) |
 | Tapping `G84`, left-hand `G74` | yes | yes |
-| Boring `G85`, `G89`, fine boring `G76` | yes | `G85`, `G76` |
-| Boring `G86`, back boring `G87` | yes | no |
+| Boring `G85`, `G89`, fine boring `G76` | yes | yes (`G89` as a choice, new) |
+| Boring `G86`, back boring `G87` | yes | yes (new) |
 | Return level `G71`, `M52`–`M54` | yes | `G71` |
-| Synchronized, deep-hole and several-step cycles `G79`, `G88`, `G272`–`G284` | names only | no |
-| Hole patterns `LAA`, `GRDX`/`GRDY`, `DGRDX`/`DGRDY`, `SQRX`/`SQRY`, `BHC`, `ARC`, `OMIT`, `RSTRT` | yes | `LAA`, `GRDX`, `BHC` |
-| Area milling `FMILR`, `FMILF`, `PMIL`, `PMILR`, `RMILO`, `RMILI` | yes | face (`FMILR`/`FMILF`) |
+| Synchronized, deep-hole and several-step cycles `G79`, `G88`, `G272`–`G274`, `G281`–`G284` | names only: waiting for a manual | no |
+| Hole patterns `LAA`, `GRDX`/`GRDY`, `DGRDX`/`DGRDY`, `SQRX`/`SQRY`, `BHC`, `ARC`, `OMIT`, `RSTRT` | yes | `LAA`, `GRDX`, `BHC`, `DGRDX`/`DGRDY` (new) |
+| Area milling `FMILR`, `FMILF`, `PMIL`, `PMILR`, `RMILO`, `RMILI` | yes | yes (pocket and rim new) |
+| Chamfer and rounding `CHFC`, `CHFR` | names only: waiting for a manual | no |
 | Work coordinates `G15`, `G16`, `G92`, shift `G11`, scaling `G51`, mirror `G62`, copy `COPY` | yes | `G15`, `G16 H0`, `G11` |
 | Length, radius and 3D compensation `G53`–`G59`, `G40`–`G42`, `G43`/`G44` | yes | `G56`, `G53`, radius |
 | Moves, arcs, helix, dwell, fixed positions `G30` | yes | yes |
-| Subprograms `CALL`, `RTS`, `MODIN`, `MODOUT`, macro calls, jumps | yes | call, frame, `IF` |
+| Subprograms `CALL`, `RTS`, `MODIN`, `MODOUT`, macro calls, jumps | yes | call, frame, `IF`, `MODIN` (new) |
 | Macros of the machine builder `G300` to `G335`, `G338` to `G399` | yes, without the words: each builder defines them | no |
 | Macros `G501` to `G580`, run once or after every move as the machine is set | yes, without the words: the manual only names them | no |
-| Five-axis, high-speed control, turning on the mill | names only | no |
+| Five-axis, high-speed control, turning on the mill | names only: waiting for a manual; four more by elimination, not verified (new) | no |
 | M codes | 207 | not applicable |
 
-Gaps: templates for chamfer and rounding (`CHFC`, `CHFR`), the pocket and rim milling words, a
-two-step grid, and `MODIN`; words for the special functions (they are in a manual we do not have);
-ten codes of the manual's last table rows that cannot be read safely.
+Gaps, all waiting for a manual: the OSP-P300M programming manual or a manual of the special
+functions of a machining centre. Neither is there, and the manuals we have only name these codes in
+a table (MG33-018-R11 p.273-279):
+
+- `CHFC`, `CHFR`: which word carries the size, and in which block the pair stands;
+- `G79`, `G88`, `G272`–`G274`, `G281`–`G284`: the words. The lathe uses the same numbers for other
+  functions, so its words are no help;
+- the five-axis, high-speed and turning codes (`G45`–`G47`, `G68`/`G69`, `G130`–`G155`, `G159`,
+  `G164`–`G189`, `G192`–`G197`, `G256`, `G260`–`G267`, `G296`/`G297`, `G336`/`G337`,
+  `G414`–`G438`): the words, and what they do to the positions;
+- the last rows of the table (p.277) are broken. `G445`, `G453`, `G467` and `G469` have an
+  entry marked not verified, matched by elimination and by the clean lists of the lathe:
+  LG33-019-R22 p.524 (`G444`/`G445`, `G452`/`G453`) and LG33-019-R6 p.442 (3D coordinates: `G467` index,
+  `G468` off, `G469` on). Their end codes `G444`, `G452` and `G468`, and
+  `G442`, `G443` and `G450`, have none: the commands go on reporting them. One look at the printed page 266 settles all ten.
 
 ## Sinumerik (turning and milling)
 

@@ -824,3 +824,34 @@ fn the_bracket_gets_its_blocks_back() {
         .count();
     assert_eq!(changed, 24, "blocks with a changed X");
 }
+
+// ---------------------------------------------------------------------------
+// The codes of the last rows of the G code table (11-277, roadmap 5h-06)
+// ---------------------------------------------------------------------------
+
+/// The manual only names them, so the positions behind each are refused to the end of the program.
+/// Before, Address Arithmetic changed them with one line for the unknown code. A code no mark can
+/// describe stays unknown, the end codes too, because with an entry nothing would name it.
+#[test]
+fn positions_under_a_code_the_table_only_names_are_refused() {
+    for open in ["G445", "G453", "G467", "G469"] {
+        let program = ["G0 G90 X60 Y0 Z5", open, "G1 X50 Z-5 F200", "G0 X70 Z8"];
+        for answer in [
+            translate((5, 0, 0), &program, None),
+            rotate(&program, None),
+            mirror(&program, None),
+        ] {
+            answer.refused(&["2 frame", "3 frame", "4 frame"]);
+        }
+        let mut after = program;
+        after[0] = "G0 G90 X61 Y1 Z6";
+        add(1, &["X", "Y", "Z"], &program, None).wrote(&after);
+    }
+    // G68 is the end of the tilted plane of G69, not of this one.
+    let program = ["G0 G90 X60 Y0 Z5", "G469", "G68", "G1 X50 Z-5 F200"];
+    translate((5, 0, 0), &program, None).refused(&["2 frame", "4 frame"]);
+    for code in ["G442", "G443", "G444", "G450", "G452", "G468"] {
+        let program = ["G0 G90 X60 Y0 Z5", code, "G1 X50 Z-5 F200"];
+        translate((5, 0, 0), &program, None).refused(&["2 unknown-code"]);
+    }
+}

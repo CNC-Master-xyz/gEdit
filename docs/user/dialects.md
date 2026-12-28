@@ -446,7 +446,7 @@ columns as the turning one, with the differences in
 | Program start / end | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | the `%_N_NAME_MPF` or `%NAME_MPF` header or `PROC name` / `M30`, `M2`, and `M17` or `RET` for a subprogram |
 | Renumber defaults | start 10, step 10, no padding, at most 9999 and then it stops, restart at each `O` program, skip `$`, `%`, `O` and comment lines; a name such as `NLAP1` is never renumbered | start 10, step 10, no padding, at most 99999 and then it stops, restart at each `O` program, skip `$`, `&`, `%`, `O` and comment lines | start 10, step 10, no padding, at most 2147483647 (the control's limit) and then it stops (the control wants every number once), restart at each program start, skip `%`, `;`, `PROC`, `DEF` and `EXTERN` lines; a label is never renumbered |
 | Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTO N…` and `IF […] N…` | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
-| Code help entries | 211 codes (6 not verified yet) and 50 addresses | 613 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
+| Code help entries | 233 codes (6 not verified yet) and 50 addresses | 617 codes (14 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
 
 **Mazak series T** has the values of the Fanuc lathe column; what differs is in [its
 section](#the-mazak-series-t-turning-profile). **Heidenhain DIN/ISO** is not in these tables; its [own section](#heidenhain-diniso) says
@@ -1569,6 +1569,13 @@ help either leaves them out or marks them as not verified:
   `G15`/`G16` are explained;
 - the G-code macro calls `G172`–`G176` and `G205`–`G214`: the map lists them as calls, and the
   code help has no entry for them (`G161`–`G171` are explained);
+- codes that move or turn the coordinate system: the local system `G11`/`G10`, the repeated blocks
+  `COPY`/`COPYE`, the slant `G127`/`G126`, the 3D conversion `G303`/`G302`, the B-axis mode
+  `G149`/`G148`, the tool offset turned with the B axis `G158`, `G159`/`G160`, the tool centre point
+  control `G255`/`G254` and the mirrored X `G105`. The commands leave the positions up to the end of
+  each alone. After `G303` or `G302` and after `G105` that is the end of the program: `G302` takes off
+  one step of up to three, and the manual does not describe the end of `G105`. After `G171` it
+  is the next `G136`, because the code can leave the Y mode on, where `X` is a radius;
 - schedule programs (`.SDF`, `PSELECT`).
 
 M-codes the database does not describe are machine functions set up by the builder; they are
@@ -1810,13 +1817,14 @@ programs. It was **not tried on a machine**, and OSP-P300 and newer controls are
 
 `G80` ends a drilling cycle and stops the spindle, unless `G0` or `G1` ended the cycle first.
 
-**Code help.** 613 codes (354 G codes, 207 M codes and 52 words) and 31 templates, all marked
+**Code help.** 617 codes (358 G codes, 207 M codes and 52 words) and 37 templates, all marked
 *Review pending*. Many special functions (five-axis, high-speed, turning on the mill) are named
 in the manual's tables only; their entries give the name and no words. The macros of the machine
 builder (`G300` to `G399`) have entries that say how such a code runs; what it does stands in the
 documentation of your machine. So have the macros `G501` to `G580`; the manual says only that a
-setting of the machine runs them once or after every move. Ten are marked not
-verified: `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`.
+setting of the machine runs them once or after every move. Fourteen are marked not
+verified: `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`, and `G445`,
+`G453`, `G467`, `G469`, whose rows in the manual are hard to read.
 
 ### Presets: the unit system of the machine
 
