@@ -28,5 +28,7 @@ export default {
 
   // Status bar. The file name lives in the `files` namespace: it is `contrib/files.ts`
   // that registers that item (I2), and the shell only renders the message slot.
+  /** Read out for the sign in front of a warning. */
+  warning: 'Warning',
   startFailed: 'gEdit could not finish starting up: {error}',
 } as const satisfies Messages;

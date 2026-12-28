@@ -15,7 +15,8 @@
 //     follows, so the ribbon and the panel's buttons are one control each. They act on a plot that is
 //     on show, so they are disabled while the panel is hidden or has no plot (the toggle and Update
 //     are the way in); the vectors need a program that has tool vectors, the standard views need 3D.
-//     The ribbon shows no pressed state for a toggle (none of its buttons does); the panel's buttons do.
+//     The ribbon's toggles (the panel itself, rapid moves, points, vectors, caliper, 2D/3D) show a
+//     pressed state as the panel's buttons do; Fit and the standard views are one-off requests.
 //
 // Future additions to the Backplot go to this tab: add a command here and a ribbon entry.
 
@@ -40,7 +41,7 @@ import BackplotPanel from '$lib/components/panels/BackplotPanel.svelte';
 import { defaultViewMode, hasToolVectors, type BackplotData, type StandardView } from '$lib/core/backplot';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
 import { docs } from '$lib/stores/documents';
-import { layout } from '$lib/stores/layout';
+import { layout, panelOnShow } from '$lib/stores/layout';
 import type { CommandDef, Contribution, Disposable, LayoutState, PanelDef } from '$lib/app/types';
 
 /** The id the panel registers under; `layout.show` takes it. */
@@ -100,11 +101,26 @@ function command(id: string, title: string, icon: Component, enabled: () => bool
   return { id, title, category: 'backplot.category', icon: icon, enabled, run };
 }
 
+/** A command that switches something: `pressed` is what its ribbon button shows. */
+function toggle(id: string, title: string, icon: Component, enabled: () => boolean, run: () => void, pressed: () => boolean): CommandDef {
+  return { ...command(id, title, icon, enabled, run), pressed };
+}
+
+/** The panel's switch as it is, on or off, also while the panel is hidden. */
+const isOn = (key: 'rapids' | 'points' | 'caliper') => (): boolean => get(backplot.controls)[key];
+
+/** The tool vectors as the panel's button shows them: a plot without vectors shows none. */
+function vectorsOn(): boolean {
+  const data = plotOnShow();
+  return get(backplot.controls).vectors && (data === null || hasToolVectors(data));
+}
+
+
 const view = (id: string, title: string, icon: Component, which: StandardView): CommandDef =>
   command(id, title, icon, on3d, () => backplot.requestView(which));
 
-/** What decides which of the tab's buttons are enabled, so a change of it re-reads them. */
-function enablementKey(): string {
+/** What decides how the tab's buttons look (enabled, pressed), so a change of it re-reads them. */
+function buttonKey(): string {
   const data = plotOnShow();
   const state = get(backplot.state);
   return [
@@ -113,6 +129,7 @@ function enablementKey(): string {
     data !== null ? modeOnShow(data) : '',
     state.status === 'computing',
     state.docId ?? '',
+    ...Object.values(get(backplot.controls)),
   ].join('|');
 }
 
@@ -125,6 +142,7 @@ export default {
       category: 'view.category',
       icon: Spline,
       global: true,
+      pressed: () => panelOnShow(BACKPLOT_PANEL_ID),
       run: () => toggleBackplot(),
     },
     {
@@ -136,11 +154,11 @@ export default {
         c.activeDocId !== null && isNcDocumentPath(docs.get(c.activeDocId)?.path) && get(backplot.state).status !== 'computing',
       run: () => updatePlot(),
     },
-    command('backplot.rapids', 'backplot.command.rapids', MoveUpRight, onPlot, () => flip('rapids')),
-    command('backplot.points', 'backplot.command.points', CircleDot, onPlot, () => flip('points')),
-    command('backplot.vectors', 'backplot.command.vectors', ArrowUpRight, onVectors, () => flip('vectors')),
-    command('backplot.caliper', 'backplot.command.caliper', Ruler, onPlot, () => flip('caliper')),
-    command('backplot.toggleMode', 'backplot.command.mode', Cuboid, onPlot, () => backplot.toggleMode()),
+    toggle('backplot.rapids', 'backplot.command.rapids', MoveUpRight, onPlot, () => flip('rapids'), isOn('rapids')),
+    toggle('backplot.points', 'backplot.command.points', CircleDot, onPlot, () => flip('points'), isOn('points')),
+    toggle('backplot.vectors', 'backplot.command.vectors', ArrowUpRight, onVectors, () => flip('vectors'), vectorsOn),
+    toggle('backplot.caliper', 'backplot.command.caliper', Ruler, onPlot, () => flip('caliper'), isOn('caliper')),
+    toggle('backplot.toggleMode', 'backplot.command.mode', Cuboid, onPlot, () => backplot.toggleMode(), on3d),
     command('backplot.fit', 'backplot.command.fit', Maximize, onPlot, () => backplot.requestView('fit')),
     view('backplot.viewTop', 'backplot.command.top', PanelTop, 'top'),
     view('backplot.viewFront', 'backplot.command.front', RectangleHorizontal, 'front'),
@@ -174,10 +192,10 @@ export default {
   activate(): Disposable {
     const shown = derived([layout.state, panels.panels], ([state, list]) => shownRightPanel(state, list) === BACKPLOT_PANEL_ID);
     const stop = shown.subscribe((visible) => backplot.setVisible(visible));
-    // The buttons' enablement reads the plot and the layout, which the command context does not
-    // carry: tell the ribbon when what it depends on changed.
-    let key = enablementKey();
-    const watched = derived([layout.state, panels.panels, backplot.state, backplot.prefs], () => enablementKey());
+    // The buttons' enablement and pressed state read the plot, the panel's switches and the layout,
+    // which the command context does not carry: tell the ribbon when what they depend on changed.
+    let key = buttonKey();
+    const watched = derived([layout.state, panels.panels, backplot.state, backplot.prefs, backplot.controls], () => buttonKey());
     const stopKey = watched.subscribe((next) => {
       if (next === key) return;
       key = next;

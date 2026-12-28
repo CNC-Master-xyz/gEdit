@@ -33,7 +33,7 @@ const fake = vi.hoisted(() => ({
   bytes: {} as Record<string, Uint8Array>,
   /** `null`: the stat says nothing about the size; a number: the size; 'reject': the call fails. */
   size: undefined as undefined | number | null | 'reject' | 'unavailable',
-  messages: [] as { text: string; error: boolean }[],
+  messages: [] as { text: string; error: boolean; warning?: true }[],
   selected: [] as { first: number; last: number }[],
   /** Runs while the file is being read (the user types, the tab closes). */
   whileReading: undefined as undefined | (() => void),
@@ -72,7 +72,8 @@ vi.mock('$lib/platform/commands', () => ({
   },
 }));
 vi.mock('$lib/app/status', () => ({
-  status: { show: (text: string, o?: { error?: boolean }): number => fake.messages.push({ text, error: o?.error === true }), clear: (): void => {} },
+  status: { show: (text: string, o?: { error?: boolean; warning?: boolean }): number =>
+      fake.messages.push({ text, error: o?.error === true, ...(o?.warning === true ? { warning: true } : {}) }), clear: (): void => {} },
 }));
 vi.mock('$lib/stores/layout', () => ({
   layout: {
@@ -196,7 +197,7 @@ describe('the commands', () => {
   it('every message the feature uses exists', () => {
     for (const key of [
       'category', 'group', 'insert', 'append', 'done_one', 'done_other', 'atLine', 'atLines', 'renumbered_one', 'renumbered_other',
-      'nulDropped_one', 'nulDropped_other', 'afterProgramEnd', 'noDocument', 'notAvailable', 'notReadable', 'unknownSize', 'tooLarge',
+      'nulDropped_one', 'nulDropped_other', 'afterProgramEnd', 'afterPossibleEnd', 'possibleEnd', 'noDocument', 'notAvailable', 'notReadable', 'unknownSize', 'tooLarge',
       'binary', 'empty', 'secondProgramStart', 'tooManyBelow', 'overflow', 'changed',
       'tapeMarksLeftOut_one', 'tapeMarksLeftOut_other', 'afterTapeEnd', 'programFrameStart', 'programFrameEnd', 'onlyTapeMarks',
       'secondProgram', 'programEndInFile', 'continuesAbove', 'continuesBelow',
@@ -247,8 +248,7 @@ describe('insert in a real model', () => {
     await insert.run(context);
     expect(lines()).toEqual(['O1000', 'N10 G90 G54', 'N100 G1 Z-1', 'N110 G1 Z-2', 'N20 G1 X1', 'N30 G1 X2', 'N40 M30', '%']);
     expect(fake.selected).toEqual([{ first: 3, last: 4 }]);
-    expect(last().text).toBe('Inserted 2 lines from cut.nc at lines 3–4. Undo takes them back.');
-    expect(last().error).toBe(false);
+    expect(last()).toEqual({ text: 'Inserted 2 lines from cut.nc at lines 3–4. Undo takes them back.', error: false });
   });
 
   it('goes after the cursor line when the cursor is not in column 1', async () => {
@@ -446,9 +446,23 @@ describe('the program end', () => {
     await append.run(context);
     expect(lines().slice(-3)).toEqual(['N40 M30', 'N100 G1 Z-1', '%']);
     expect(last().text).toBe(
-      'Inserted 1 line from cut.nc at line 6. Undo takes it back. The program ends at line 5. The inserted blocks come after it and do not run unless they are called.',
+      'Inserted 1 line from cut.nc at line 6. Undo takes it back. The program ends at line 5. The inserted blocks come after it and do not run unless they are called or jumped to.',
     );
-    expect(last().error).toBe(true);
+    expect(last()).toMatchObject({ error: false, warning: true });
+  });
+
+  it('says that gEdit cannot tell, for an end behind a skip mark, above the insert and in the file (5f-15)', async () => {
+    open(['O1000', 'N10 G1 X1', '/N20 M30', 'N30 G1 X2'].join('\n'));
+    file('N100 G1 Z-1\n');
+    await append.run(context);
+    expect(last().text).toContain('The program may end at line 3: gEdit cannot tell');
+    expect(last()).toMatchObject({ error: false, warning: true });
+    open(PROGRAM.join('\n'));
+    file('/M30\n');
+    fake.cursor = { line: 3, column: 1 };
+    await insert.run(context);
+    expect(last().text).toContain('Line 3 (“/M30”) may end the program in the middle: gEdit cannot tell');
+    expect(last()).toMatchObject({ error: false, warning: true });
   });
 
   it('is silent inside the program', async () => {
@@ -587,7 +601,7 @@ describe('frames, edges and numbers in a real model (P4c review)', () => {
     expect(last().text).toBe(
       'Inserted 3 lines from cut.nc at lines 4–6. Undo takes them back. Left out the 2 % lines of the file. Line 4 (“O2000 (SUB)”) starts a program in the middle of this one: the blocks below it now belong to that program. Check the program.',
     );
-    expect(last().error).toBe(true);
+    expect(last()).toMatchObject({ error: false, warning: true });
   });
 
   it('a program end of the file in the middle warns that the blocks below do not run (NC-1)', async () => {
@@ -595,7 +609,7 @@ describe('frames, edges and numbers in a real model (P4c review)', () => {
     fake.cursor = { line: 3, column: 5 };
     await insert.run(context);
     expect(last().text).toContain('Line 5 (“N110 M30”) ends the program in the middle: the blocks below it do not run. Check the program.');
-    expect(last().error).toBe(true);
+    expect(last()).toMatchObject({ error: false, warning: true });
   });
 
   it('with the cursor where Open leaves it (1:1) the lines go below the program-start line (NC-3)', async () => {
@@ -612,7 +626,7 @@ describe('frames, edges and numbers in a real model (P4c review)', () => {
     expect(last().text).toBe(
       'Inserted 1 line from cut.nc at line 7. Undo takes it back. The % at line 6 ends the tape. The control reads nothing after it, so it does not read the inserted lines.',
     );
-    expect(last().error).toBe(true);
+    expect(last()).toMatchObject({ error: false, warning: true });
   });
 
   it('a file of nothing but % lines is refused', async () => {

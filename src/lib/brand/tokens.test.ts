@@ -183,6 +183,8 @@ describe('contrast of the pairs that carry text (4.5:1)', () => {
   it.each(MODES)('%s: the status bar reads in its normal text colour', (mode) => {
     expect(ratio(mode, '--status-text', '--status-bg')).toBeGreaterThanOrEqual(4.5);
     expect(ratio(mode, '--text-muted', '--status-bg')).toBeGreaterThanOrEqual(4.5);
+    // The frame and the sign of a warning on the status bar.
+    expect(ratio(mode, '--warning', '--status-bg')).toBeGreaterThanOrEqual(4.5);
     // The one orange on the bar is its 2px top line: a non-text mark, 3:1 where it can be had.
     expect(read('src/lib/components/shell/StatusBar.svelte')).toMatch(/border-top:\s*2px solid var\(--accent\)/);
     expect(TOKENS[mode].get('--status-bg')).not.toBe(TOKENS[mode].get('--accent'));

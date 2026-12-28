@@ -165,10 +165,10 @@ function stateAt(source: ProgramSource, after: ModalState): CalculatorContext['s
   const out: CalculatorContext['state'] = { ready: true, tool: after.tool?.station ?? null, values: {}, issues: [] };
   // While the spindle word is a position (a spindle that is turned to an angle), no speed is in force.
   const speed = after.spindleAngle ? null : takeWord(source, after.speed, after, 'speed');
-  for (const taken of [speed, takeWord(source, after.feed, after, 'feed')]) {
+  for (const [of, taken] of [['speed', speed], ['feed', takeWord(source, after.feed, after, 'feed')]] as const) {
     if (taken === null) continue;
     if (taken === 'notReady') return { ready: false, tool: null, values: {}, issues: [] };
-    if ('issue' in taken) out.issues.push(taken.issue);
+    if ('issue' in taken) out.issues.push({ ...taken.issue, of });
     else out.values[taken.quantity] = taken.value;
   }
   return out;

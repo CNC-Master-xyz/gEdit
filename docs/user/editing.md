@@ -251,12 +251,16 @@ The inserted lines are selected afterwards, so you see what came in. The insert 
 number change are one undo step. The status bar says *Inserted 12 lines from part2.nc at
 lines 40–51. Undo takes them back.*
 
-**Warnings.** The insert goes ahead, and the status bar says it in red:
+**Warnings.** The insert goes ahead, and the status bar says it as a warning:
 
 - **After a program end.** The insert point is below an `M30` (or the control's other program
   end, Klartext `END PGM`) with no new program start after it: *The program ends at line 38.
-  The inserted blocks come after it and do not run unless they are called.* A lone `%` is
-  not a program end. A file of several programs does not warn when the insert is in the
+  The inserted blocks come after it and do not run unless they are called or jumped to.* A
+  lone `%` is not a program end. Neither is an end that a condition decides about: a `RET`
+  between `IF` and `ENDIF`, or in a `WHILE` or `FOR` loop, warns only when you insert right
+  behind it, in the same branch. When every branch ends the program, it counts. Where gEdit
+  cannot tell (the block, or its `IF` and `ENDIF`, has a skip mark `/`, or an `ENDIF` has no `IF`), it says *The program
+  may end at line 38 …* and leaves the check to you. A file of several programs does not warn when the insert is in the
   second, and neither does a file that starts a program of its own.
 - **After the `%` that ends the tape.** The insert point is below the last `%` of the
   program: *The % at line 90 ends the tape. The control reads nothing after it, so it does
@@ -266,7 +270,8 @@ lines 40–51. Undo takes them back.*
   a program start (or the program's header) or a program end, and blocks of the program
   come after the inserted lines: *Line 42 (“M30”) ends the program in the middle: the blocks
   below it do not run. Check the program.* (or, for a start, that the blocks below now belong
-  to that program).
+  to that program). An end between `IF` and `ENDIF` is read as above: when it is the last
+  branch without one, the blocks behind the `ENDIF` do not run any more, and gEdit warns.
 
 **Block numbers.**
 

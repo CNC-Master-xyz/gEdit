@@ -137,3 +137,14 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
 export const layout: LayoutStore = createLayoutStore({
   regionOf: (panelId) => get(panels.panels).find((p) => p.id === panelId)?.region,
 });
+
+/** Whether the panel is the one its docked region shows now, as `PanelHost` picks it. */
+export function panelOnShow(panelId: string): boolean {
+  const list = get(panels.panels);
+  const region = list.find((panel) => panel.id === panelId)?.region;
+  if (region !== 'left' && region !== 'right' && region !== 'bottom') return false;
+  const { visible, active } = get(layout.state)[region];
+  if (!visible) return false;
+  const inRegion = list.filter((panel) => panel.region === region);
+  return (inRegion.find((panel) => panel.id === active) ?? inRegion[0])?.id === panelId;
+}

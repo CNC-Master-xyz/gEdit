@@ -163,7 +163,7 @@ export interface DropDeps {
   stat(paths: string[]): Promise<FileStat[]>;
   open(paths: string[]): Promise<unknown>;
   error(summary: string, detail: unknown): Promise<void>;
-  show(text: string, o?: { error?: boolean }): void;
+  show(text: string, o?: { error?: boolean; warning?: boolean }): void;
 }
 
 const dropDeps: DropDeps = {
@@ -202,9 +202,9 @@ export async function openDropped(paths: string[], deps: DropDeps = dropDeps): P
   if (folders > 0) notices.push(t('files.folderIgnored', { count: folders }));
   if (refused > 0) notices.push(t('files.dropRefused', { count: refused }));
   // A refusal is a failure whatever else came through; an ignored folder only when it was
-  // the whole drop.
+  // the whole drop, and a warning beside files that opened.
   if (notices.length > 0) {
-    deps.show(notices.join(' · '), { error: refused > 0 || wanted.length === 0 });
+    deps.show(notices.join(' · '), refused > 0 || wanted.length === 0 ? { error: true } : { warning: true });
   }
 }
 
