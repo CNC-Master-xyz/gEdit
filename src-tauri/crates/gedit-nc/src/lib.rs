@@ -47,7 +47,9 @@
 pub mod address_arithmetic;
 pub mod backplot;
 pub mod block;
+mod carried;
 pub mod channels;
+mod check_ways;
 pub mod code_entry;
 pub mod commands;
 pub mod cycles;

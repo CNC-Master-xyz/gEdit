@@ -656,7 +656,22 @@ the list described above, unchanged.
 Lists what a program does that the control or the machine will not like, before the
 program goes to the machine. It changes nothing: the result is a table in the **Results**
 panel, one row per finding, in line order, with the line, the check, a severity and the
-finding. Click a row to jump to the line. Check Program reads the program from top to bottom and does not follow jumps (`GOTO`, `IF`), unlike Check Wait Codes; a problem that only happens when a jump skips a line is not found.
+finding. Click a row to jump to the line.
+
+**Jumps, loops and calls.** Check Program reads the program from top to bottom. A finding that
+rests on something further up is then checked against the ways the program can run: jumps
+(`GOTO`, `IF`), loops, blocks with `/`, and calls of a program or a label in the same file. It
+stays only where a run brings that state to the block. So an `M5` that a `GOTO` always jumps over
+gives no *cut while the spindle is stopped*, and a subprogram that starts the spindle counts at the
+place where it is called. This holds for the checks of the spindle, the tool change in a cycle, the
+offset cancel, the speed after tapping, the speed clamp, the thread under surface speed, the codes
+refused in a state, the cycle call and the modal call. A condition is not worked out: both ways
+count. Two limits:
+
+- A problem that exists only on the way of a jump is not found: `G41`, a jump over the `G40`, and
+  then a code the control refuses under compensation.
+- For a selection the lines above and below it are read too. Where the document is too long for
+  that, the selection is checked as it is written.
 
 It is **a reading of the text, not a simulation**. It does not know where the tool is, what
 the stock looks like or whether the tool fits the hole; it finds what a program says about
