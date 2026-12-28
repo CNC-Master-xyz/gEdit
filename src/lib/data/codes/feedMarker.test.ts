@@ -83,6 +83,7 @@ const NOT_A_FEED: Record<string, string> = {
   'heidenhain-iso M103 F': 'a percentage, it follows the feed',
   // 5h-06: the grooving cycles: the share of the feed when the full width plunges.
   ...Object.fromEntries(['G860', 'G861', 'G862', 'G870', 'G871', 'G872'].map((code) => [`heidenhain-iso ${code} Q511`, 'a percentage, it follows the feed'])),
+  'heidenhain M103 F': 'a percentage, it follows the feed',
 };
 
 const FEED_LABEL = /\bfeed/i;

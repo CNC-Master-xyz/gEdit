@@ -16,6 +16,7 @@ import { validateProfile } from '$lib/core/profiles/validate';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { t } from '$lib/i18n';
 import { editorText, listFixtures, openFixture } from '../../../../tests/unit/helpers/fixtures';
+import { viewOf } from '../../../../tests/unit/helpers/inspectView';
 import { CodeDbError, emptyCodeDb, loadCodeDb, type CodeDbProblem } from './load';
 import { resolveCodeDbs } from './resolve';
 import { unionCodeDb, variantDialects } from '$lib/monaco/languages';
@@ -937,7 +938,7 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G40.1', 'G41.1', 'G42.1', 'G43.1', 'G43.4', 'G43.5', 'G49', 'G45', 'G46', 'G47', 'G48', 'G51',
       'G52', 'G53.1', 'G53.2', 'G53.6', 'G54', 'G60', 'G54.4', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4', 'G72.1', 'G72.2', 'G73', 'G74', 'G75', 'G76',
       'G77', 'G78', 'G79', 'G80.4', 'G80.5', 'G81', 'G81.1', 'G81.4', 'G81.5', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88',
-      'G89', 'G92.1', 'G98', 'G99', 'G160', 'G161', 'M96', 'M97',
+      'G89', 'G92.1', 'G98', 'G99', 'G160', 'G161', 'M19', 'M96', 'M97',
       // P4a fix B1 (§7 #312): the flow codes.
       'GOTO', 'DO', 'END',
     ]);
@@ -1008,7 +1009,7 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       // Wave Y (T093-T095): the pattern calls 220 and 221 (224 since: it runs a tap as they do), face milling 233 and the contour data of cycle 20.
       'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 291', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
       'PLANE SPATIAL', 'PLANE PROJECTED', 'PLANE EULER', 'PLANE VECTOR', 'PLANE POINTS', 'PLANE RELATIV',
-      'PLANE AXIAL', 'PLANE RESET', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
+      'PLANE AXIAL', 'PLANE RESET', 'M103', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
       // v1.2.0 manual-check fix round (D6-8): the words that choose between the two rotary solutions.
       'SEQ+', 'SEQ-', 'SYM+', 'SYM-',
     ]);
@@ -1036,7 +1037,7 @@ describe('B1: the words a code owns (`ownWords`, package A6)', () => {
     // the loaded entries, would read every one of these F words as a path feed.
     const owning = heidenhain.db.codes.filter((e) => e.ownWords !== undefined).map((e) => e.code).sort();
     expect(owning).toEqual([
-      'CYCL DEF 19', 'M128', 'M140', 'PLANE AXIAL', 'PLANE EULER', 'PLANE POINTS', 'PLANE PROJECTED',
+      'CYCL DEF 19', 'M103', 'M128', 'M140', 'PLANE AXIAL', 'PLANE EULER', 'PLANE POINTS', 'PLANE PROJECTED',
       'PLANE RELATIV', 'PLANE RESET', 'PLANE SPATIAL', 'PLANE VECTOR',
     ]);
     for (const code of owning) expect(lookupCode(heidenhain.db, code)?.ownWords, code).toEqual(['F']);
@@ -1474,6 +1475,41 @@ describe('P4b follow-ups (v1.2.0)', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[2].blockFeed']);
   });
 
+  it('5b-06: reads argumentsBehind of a modal code whose words are data only, and the shipped ones are G66.1', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G66.1', label: 'Macro', modal: true, wordsAreData: true, argumentsBehind: true },
+        { code: 'G65', label: 'Macro', wordsAreData: true, argumentsBehind: true },
+        { code: 'G1', label: 'Line', modal: true, argumentsBehind: true },
+        { code: 'G66', label: 'Macro', modal: true, wordsAreData: true, argumentsBehind: 'yes' },
+      ],
+    });
+    expect(db.codes.map((e) => e.argumentsBehind ?? null)).toEqual([true, null, null, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].argumentsBehind', 'codes[2].argumentsBehind', 'codes[3].argumentsBehind']);
+    for (const id of ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'mazak-t', 'brother', 'okuma-osp']) {
+      const want = ['brother', 'okuma-osp'].includes(id) ? [] : ['G66.1'];
+      expect(viewOf(id).db.codes.filter((e) => e.argumentsBehind).map((e) => e.code), id).toEqual(want);
+    }
+  });
+
+  it('5b-15, 5d-51: reads unitsFor beside units only, and namesMainSpindle true', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G70', label: 'Inch', sets: { units: 'inch', unitsFor: 'positions' } },
+        { code: 'G71', label: 'mm', sets: { units: 'mm', unitsFor: 'feed' } },
+        { code: 'G90', label: 'Absolute', sets: { distance: 'absolute', unitsFor: 'positions' } },
+        { code: '#MASTER', label: 'Main spindle', namesMainSpindle: true },
+        { code: '#LINK', label: 'Link', namesMainSpindle: 'S2' },
+      ],
+    });
+    expect(db.codes.map((e) => e.sets?.unitsFor ?? e.namesMainSpindle ?? null)).toEqual(['positions', null, null, true, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].sets.unitsFor', 'codes[2].sets.unitsFor', 'codes[4].namesMainSpindle']);
+  });
+
   it('P4b fix batch 3 (NC-1, NC-6): the subprogram calls carry call, and CYCL CALL POS a feed for its block only', () => {
     const calls = (db: CodeDb): string[] => db.codes.filter((e) => e.call === true).map((e) => e.code);
     expect(calls(heidenhain.db)).toEqual(['CALL LBL', 'CALL PGM']);
@@ -1492,6 +1528,9 @@ describe('P4b follow-ups (v1.2.0)', () => {
       // the feed programmed before it is in force again). G79: the feed of `G79:G01 … F500` counts for
       // the move to the point only (iTNC 530 DIN/ISO manual 340490-04 p. 304).
       'heidenhain-iso': ['G24', 'G25', 'G79'],
+      // 5b-17: the feed between the points of a hole pattern; after the pattern the program goes on as before
+      // (8070 canned cycles, Ref. 0809, p. 47-48).
+      'fagor-8065': ['G160', 'G161', 'G162', 'G163', 'G164', 'G165'],
     };
     for (const raw of Object.values(BUILTIN_CODE_DB_JSON)) {
       const db = load(raw).db;

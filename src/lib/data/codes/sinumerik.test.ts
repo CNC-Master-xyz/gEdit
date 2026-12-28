@@ -188,8 +188,8 @@ describe('what a code does to the modal state', () => {
     expect(entry('G17')?.sets).toEqual({ plane: 'XY' });
     expect(entry('G90')?.sets).toEqual({ distance: 'absolute' });
     expect(entry('G91')?.sets).toEqual({ distance: 'incremental' });
-    expect(entry('G70')?.sets).toEqual({ units: 'inch' });
-    expect(entry('G71')?.sets).toEqual({ units: 'mm' });
+    expect(entry('G70')?.sets).toEqual({ units: 'inch', unitsFor: 'positions' });
+    expect(entry('G71')?.sets).toEqual({ units: 'mm', unitsFor: 'positions' });
     expect(entry('G700')?.sets).toEqual({ units: 'inch' });
     expect(entry('G710')?.sets).toEqual({ units: 'mm' });
     // On this control the feed type and the spindle mode are one group (G group 15): G96

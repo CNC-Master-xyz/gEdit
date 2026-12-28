@@ -807,6 +807,10 @@ fn unsettled_call(tokens: &[Token], masked: &[char], cp: &CompiledProfile) -> Op
     })
 }
 
+/// How deep nested macro calls are followed (`argumentsBehind`): a loop that opens one in every
+/// pass must not make the state grow.
+const MACRO_CALLS_MAX: usize = 16;
+
 /// The number [`UnreadTool::probe`] writes: long enough for every tool word a profile reads,
 /// and with no zero that an ignore rule could take for an offset or an unload.
 const PROBE_NUMBER: &str = "1111";
@@ -827,6 +831,42 @@ pub fn next_tool(masked: &[char], cp: &CompiledProfile) -> Option<(String, Strin
     let read = all_digits(&station) || station.starts_with('"');
     let written = text((found.start(), found.end()));
     Some((if read { station } else { String::new() }, written))
+}
+
+/// The word that takes the tool away on a line without a tool change (`toolCall.putsAway`:
+/// Okuma `TD=0 M423`).
+pub fn puts_away(masked: &[char], cp: &CompiledProfile) -> Option<String> {
+    let pattern = cp.patterns.tool_puts_away.as_ref()?;
+    let found = pattern.search(masked)?;
+    let (start, end) = pattern
+        .group_index("word")
+        .and_then(|group| found.group(group))
+        .unwrap_or((found.start(), found.end()));
+    let word: String = masked[start..end].iter().collect();
+    Some(strip(&word).to_string())
+}
+
+/// The words with letters behind the tool address that call a tool on this line (Okuma
+/// `TL=050607 TDG=010012`), as written; a plain `T` word is none.
+pub fn named_tool_words(tokens: &[Token], masked: &[char], cp: &CompiledProfile) -> Vec<String> {
+    let address = upper(
+        cp.profile
+            .get("addresses")
+            .get("tool")
+            .as_str()
+            .unwrap_or(""),
+    );
+    if address.is_empty() {
+        return Vec::new();
+    }
+    let words: Vec<&Token> = tokens
+        .iter()
+        .filter(|token| token.kind != Kind::Whitespace)
+        .collect();
+    named_calls(&words, masked, cp, &address)
+        .into_iter()
+        .map(|at| strip(&words[at].text).to_string())
+        .collect()
 }
 
 /// A station of zeros only: `T0`, no tool.
@@ -1408,10 +1448,24 @@ pub struct ModalInterpreter<'a> {
     has_start_frames: bool,
     /// The database has a code whose `S` and `F` are for something else (`ratesFor`).
     has_rates_for: bool,
+    /// The database has a code whose arguments go on in the blocks behind it
+    /// (`argumentsBehind`).
+    has_arguments_behind: bool,
+    /// The group of the modal macro calls (`G66`, `G66.1`, `G67`), where the database has
+    /// `argumentsBehind`.
+    macro_group: Option<String>,
     /// The letters that write a position: the axes without the incremental ones (`U`, `W`).
     position_letters: HashSet<String>,
     has_empty_closes: bool,
     has_block_feed: bool,
+    /// The database has a code that names the main spindle (`namesMainSpindle`).
+    names_spindle: bool,
+    /// The words that give a cutting speed with their own value (`sets.speedUnit: 'surface'` on
+    /// an address: Klartext `VC:120`, Sinumerik `SVC=100`), upper case.
+    surface_words: HashSet<String>,
+    /// The modal groups with a code that switches the radius compensation on (`G41`, Okuma
+    /// `G44`).
+    comp_groups: HashSet<String>,
     has_modal_next: bool,
     /// The database has cycles that are defined and called (Heidenhain).
     has_definitions: bool,
@@ -1435,6 +1489,9 @@ pub struct ModalInterpreter<'a> {
     speed: Option<WordSeen>,
     speed_limit: Option<WordSeen>,
     active_cycle: Option<Cycle>,
+    /// Rule 17b: the code of a group before a code that a colon ties to a `blockFeed` code
+    /// (DIN/ISO `G79:G01 X+3`), put back when the next block starts.
+    group_back: Option<(String, Option<GroupValue>)>,
     /// Rule 17: the feed and the feed unit word in force before a `blockFeed` block.
     feed_back: Option<(Option<WordSeen>, Option<String>)>,
     defined_cycle: Option<Cycle>,
@@ -1444,6 +1501,9 @@ pub struct ModalInterpreter<'a> {
     /// The programs the control runs after every move, the last one called last: Okuma `MODIN`
     /// (`sets.callAfterMoves`), Sinumerik `MCALL` with a program behind it. Not in the state.
     modal_programs: Vec<String>,
+    /// The modal macro calls in force, the last one written last: the place of the entry and the
+    /// line; followed only where the database has `argumentsBehind`. Not in the state.
+    macro_calls: Vec<(usize, i64)>,
     /// `machineValue` (Okuma `G15 H0`): the code that selected the machine coordinate system,
     /// while it is in force. Not in the state.
     machine_system: Option<CodeAt>,
@@ -1490,6 +1550,19 @@ pub struct ModalInterpreter<'a> {
     place: Place,
     continued: bool,
     units: Setting,
+    /// The units the program starts in: those a control reads `F` in where a code switches the
+    /// positions alone.
+    basic_units: Setting,
+    /// The units of `F` where a code switched those of the positions alone; `None`: the same.
+    feed_units: Option<Setting>,
+    /// The spindle whose speed is in force (empty: the plain `S`), and the one the program named
+    /// as the main one.
+    speed_spindle: String,
+    /// The spindles with a speed of the program, while it names no main one.
+    speed_names: BTreeSet<String>,
+    main_named: Option<String>,
+    /// The line whose code named it.
+    main_named_line: i64,
     diameter: Option<Setting>,
 
     block: BlockFlags,
@@ -1502,6 +1575,11 @@ pub struct ModalInterpreter<'a> {
     block_upper_limit: bool,
     block_lower_limit: bool,
     block_owner: Option<usize>,
+    /// The macro call of an earlier block whose arguments the words of this block are, by the
+    /// place of its entry (`argumentsBehind`).
+    block_arguments: Option<usize>,
+    /// The words of the block are the arguments of a macro.
+    block_macro: bool,
     /// The block started the modal cycle in force.
     block_started: bool,
 }
@@ -1551,6 +1629,14 @@ impl<'a> ModalInterpreter<'a> {
         read_addresses.extend(speed_limit_words.iter().cloned());
         read_addresses.insert(feed_address.clone());
         read_addresses.insert(speed_address.clone());
+        let surface_words: HashSet<String> = codes
+            .iter()
+            .filter(|entry| Sets::of(entry).text("speedUnit") == Some("surface"))
+            .filter_map(|entry| entry.get("code").as_str())
+            .filter(|code| !code.is_empty() && code.chars().all(|c| c.is_ascii_alphabetic()))
+            .map(upper)
+            .collect();
+        read_addresses.extend(surface_words.iter().cloned());
 
         let tool_call = profile.get("toolCall");
         let tool_from = tool_call.get("toolFrom").as_str();
@@ -1613,9 +1699,24 @@ impl<'a> ModalInterpreter<'a> {
             has_axis_frames: codes.iter().any(|entry| entry.get("frameByAxis").is_true()),
             has_start_frames: codes.iter().any(from_start),
             has_rates_for: codes.iter().any(|entry| rates_for(entry).is_some()),
+            has_arguments_behind: entries.iter().any(|entry| entry.arguments_behind),
+            macro_group: entries
+                .iter()
+                .find(|entry| entry.arguments_behind)
+                .and_then(|entry| nonempty(entry.json.get("group").as_str()))
+                .map(str::to_string),
             position_letters: position_letters(addresses),
             has_empty_closes: codes.iter().any(|entry| empty_closes_of(entry).is_some()),
             has_block_feed: codes.iter().any(|entry| entry.get("blockFeed").is_true()),
+            names_spindle: codes
+                .iter()
+                .any(|entry| entry.get("namesMainSpindle").is_true()),
+            surface_words,
+            comp_groups: entries
+                .iter()
+                .filter(|entry| entry.sets.text("radiusComp") == Some("on"))
+                .filter_map(|entry| entry.json.get("group").as_str().map(str::to_string))
+                .collect(),
             has_modal_next: entries
                 .iter()
                 .any(|entry| cycle_is(entry, "call-modal-next")),
@@ -1644,10 +1745,12 @@ impl<'a> ModalInterpreter<'a> {
             speed_limit: None,
             active_cycle: None,
             feed_back: None,
+            group_back: None,
             defined_cycle: None,
             modal_call: None,
             mcall: None,
             modal_programs: Vec::new(),
+            macro_calls: Vec::new(),
             machine_system: None,
             machine_spans: Vec::new(),
             unknown_system: None,
@@ -1680,6 +1783,17 @@ impl<'a> ModalInterpreter<'a> {
                 assumed: false,
                 from: None,
             },
+            basic_units: Setting {
+                value: UNKNOWN.to_string(),
+                line: 0,
+                assumed: false,
+                from: None,
+            },
+            feed_units: None,
+            speed_spindle: String::new(),
+            speed_names: BTreeSet::new(),
+            main_named: None,
+            main_named_line: 0,
             diameter: None,
             block: BlockFlags::default(),
             block_ambiguous: None,
@@ -1690,6 +1804,8 @@ impl<'a> ModalInterpreter<'a> {
             block_upper_limit: false,
             block_lower_limit: false,
             block_owner: None,
+            block_arguments: None,
+            block_macro: false,
             block_started: false,
         };
         interp.has_machine_values = interp
@@ -1742,10 +1858,12 @@ impl<'a> ModalInterpreter<'a> {
         self.speed_limit = None;
         self.active_cycle = None;
         self.feed_back = None;
+        self.group_back = None;
         self.defined_cycle = None;
         self.modal_call = None;
         self.mcall = None;
         self.modal_programs.clear();
+        self.macro_calls.clear();
         self.block_modal_next = false;
         self.frames.clear();
         self.position_written = false;
@@ -1815,6 +1933,11 @@ impl<'a> ModalInterpreter<'a> {
                 from: source_of("units"),
             };
         }
+        self.basic_units = self.units.clone();
+        self.feed_units = None;
+        self.speed_spindle.clear();
+        self.speed_names.clear();
+        self.main_named = None;
         if let Some(diameter) = one_of(modal.get("diameter"), &["on", "off", "absolute-only"]) {
             self.diameter = Some(Setting {
                 value: diameter.to_string(),
@@ -1870,13 +1993,20 @@ impl<'a> ModalInterpreter<'a> {
             _ => false,
         });
         let same_block = self.continued || continued;
-        let (codes, ends_continued) = self.block_codes(tokens);
+        let (mut codes, ends_continued) = self.block_codes(tokens);
         self.continued = ends_continued;
         if !same_block {
             if let Some((feed, word)) = self.feed_back.take() {
                 // Rule 17: the feed of a `blockFeed` block was that block's alone.
                 self.feed = feed;
                 self.feed_unit_word = word;
+            }
+            if let Some((group, value)) = self.group_back.take() {
+                // Rule 17b: the move of `G79:G01` was that block's alone.
+                match value {
+                    Some(value) => self.set_group(&group, value),
+                    None => self.groups.retain(|(name, _)| *name != group),
+                }
             }
             self.clear_block();
         }
@@ -1899,6 +2029,10 @@ impl<'a> ModalInterpreter<'a> {
             }
             return;
         }
+        let outer = match self.has_arguments_behind {
+            true => self.follow_macro_calls(tokens, line, &mut codes),
+            false => None,
+        };
 
         // Two passes, because a block is not a sentence: every code of the block is applied
         // before a single address word is read (rules 4 and 6 both depend on it).
@@ -1912,11 +2046,26 @@ impl<'a> ModalInterpreter<'a> {
         if self.block_modal_next {
             self.mcall = None;
         }
+        if self.has_block_feed && self.group_back.is_none() {
+            self.group_back = self.tied_group(tokens);
+        }
         if self.has_definitions {
             self.apply_undescribed(tokens, line);
         }
         for (code, place) in &codes {
             self.apply_code(code, line, *place);
+        }
+        if let (Some((place, line)), Some(group)) = (outer, self.macro_group.clone()) {
+            // `G67` ended an inner call: the one around it is in force again.
+            let code = self.facts[place].canonical.clone().unwrap_or_default();
+            let (assumed, from) = (false, None);
+            let value = GroupValue {
+                code,
+                line,
+                assumed,
+                from,
+            };
+            self.set_group(&group, value);
         }
         if self.has_start_frames && !self.position_written {
             self.position_written = self.writes_position(tokens, &codes);
@@ -1958,16 +2107,105 @@ impl<'a> ModalInterpreter<'a> {
                 self.owned.clear();
             }
         }
-        let elsewhere = self.has_rates_for
-            && codes
-                .iter()
-                .any(|(_, place)| rates_for(&self.codes[*place]).is_some());
+        let mut elsewhere = self.block_arguments.is_some();
+        self.block_macro |= elsewhere;
+        if self.has_rates_for {
+            for (_, place) in &codes {
+                let rates = rates_for(&self.codes[*place]);
+                elsewhere |= rates.is_some();
+                self.block_macro |= rates == Some("macro");
+            }
+        }
         if !elsewhere {
             self.apply_words(tokens, line);
         }
-        if !masked.is_empty() {
+        // The `T` of a macro call is a variable of the macro (`G65 P9010 T5`: #20).
+        if !masked.is_empty() && !self.block_macro {
             self.apply_tool(tokens, masked, line);
         }
+    }
+
+    /// `argumentsBehind`: between Fanuc `G66.1` and `G67` every block is read as if `G65` with
+    /// the same program stood in front of it. Its words are arguments and are not executed, but
+    /// every G code that is not of one block (group 00) takes effect for the blocks behind it
+    /// (B-64694EN, p. 486-487, groups p. 63-65; Mazak H740PB6043G, p. 284: the G codes are
+    /// executed). So a modal code counts, and one with a frame too (`apply_unread_frame`). The
+    /// calls nest, and each `G67` ends the last one, of `G66` as well (B-64694EN, p. 483-484).
+    /// The answer is the call that is in force again behind such a `G67`.
+    fn follow_macro_calls(
+        &mut self,
+        tokens: &[Token],
+        line: i64,
+        codes: &mut Vec<(String, usize)>,
+    ) -> Option<(usize, i64)> {
+        let first = tokens.iter().find(|token| token.kind != Kind::Whitespace);
+        if first.is_some_and(|token| token.kind == Kind::ProgramMarker) {
+            self.macro_calls.clear();
+        }
+        self.block_arguments = self.call_with_arguments();
+        let mut outer = None;
+        for (_, place) in codes.iter() {
+            let entry = self.entries[*place];
+            if !entry.modal || self.facts[*place].group != self.macro_group {
+                continue;
+            }
+            // Deeper than gEdit follows them nobody knows which call a `G67` ends: from there on
+            // the words stay arguments.
+            let lost = self.macro_calls.len() == MACRO_CALLS_MAX;
+            if entry.modal_data() {
+                if !lost {
+                    self.macro_calls.push((*place, line));
+                }
+                outer = None;
+            } else {
+                if !lost {
+                    self.macro_calls.pop();
+                }
+                self.block_arguments = self.call_with_arguments();
+                outer = self.macro_calls.last().copied();
+            }
+        }
+        if self.block_arguments.is_some() {
+            codes.retain(|(code, place)| {
+                code.starts_with(['G', 'g'])
+                    && (self.entries[*place].modal || self.facts[*place].framed)
+            });
+        }
+        outer
+    }
+
+    /// The last macro call in force that makes arguments of the blocks behind it.
+    fn call_with_arguments(&self) -> Option<usize> {
+        let mut places = self.macro_calls.iter().rev().map(|(place, _)| *place);
+        places.find(|place| self.entries[*place].arguments_behind)
+    }
+
+    /// The code of the last modal macro call in force behind the block just applied (`G66`,
+    /// `G66.1`, Mazak `G130`), on a database with `argumentsBehind`; `None` where every one has
+    /// ended.
+    pub fn macro_call(&self) -> Option<&'a Json> {
+        self.macro_calls
+            .last()
+            .map(|(place, _)| &self.codes[*place])
+    }
+
+    /// The entry of the macro call of an earlier block whose arguments `tokens` are, a line of
+    /// the block just applied (Fanuc `G66.1`), or `None`. A block that writes no word calls
+    /// nothing.
+    pub fn arguments_of(&self, tokens: &[Token]) -> Option<&'a Json> {
+        let place = self.arguments_place(tokens)?;
+        Some(&self.codes[place])
+    }
+
+    fn arguments_place(&self, tokens: &[Token]) -> Option<usize> {
+        let words = || tokens.iter().any(|token| token.kind == Kind::Word);
+        self.block_arguments.filter(|_| words())
+    }
+
+    /// The words of the block just applied are the arguments of a macro, on its own code
+    /// (`G65`) or on one of an earlier block (`G66.1`): no speed, no feed and no tool.
+    pub fn words_to_macro(&self) -> bool {
+        self.block_macro
     }
 
     /// Rule 18: the line just applied stands in a data entry (Fanuc `G10 L52` … `G11`, the end
@@ -2001,6 +2239,8 @@ impl<'a> ModalInterpreter<'a> {
         self.block_upper_limit = false;
         self.block_lower_limit = false;
         self.block_owner = None;
+        self.block_arguments = None;
+        self.block_macro = false;
         self.block_system = None;
         self.system_waits = None;
         self.block_started = false;
@@ -2216,7 +2456,7 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     /// The number of the spindle a speed word names (`S2=900`, `S[2]=900`), or `None`.
-    fn numbered_speed(&self, token: &Token) -> Option<String> {
+    pub fn numbered_speed(&self, token: &Token) -> Option<String> {
         if !is_assignment(token) || is_suffixed(token) {
             return None;
         }
@@ -2313,6 +2553,9 @@ impl<'a> ModalInterpreter<'a> {
             );
         }
 
+        if sets.text("radiusComp") == Some("off") {
+            self.end_compensation(facts.group.as_deref());
+        }
         self.apply_sets(sets, line, false);
         match sets.text("spindleWord") {
             Some("angle") => {
@@ -2327,6 +2570,8 @@ impl<'a> ModalInterpreter<'a> {
         }
         if start_unknown {
             self.open_frame(&canonical, line, facts.group.as_deref(), BTreeSet::new());
+        } else if facts.framed && self.block_arguments.is_some() {
+            self.apply_unread_frame(entry, &canonical, facts.group.as_deref(), line);
         } else if facts.framed {
             self.apply_frame(entry, &canonical, facts.group.as_deref(), line);
         }
@@ -2421,6 +2666,53 @@ impl<'a> ModalInterpreter<'a> {
         }
     }
 
+    /// A code with `sets.radiusComp: 'off'` ends the radius compensation in force, whatever its
+    /// own group is: the DIN/ISO rotation `G73` ends `G41` (TNC 640 cycles 892905-18, 2019,
+    /// p. 235-236: the definition of the rotation cancels it). A group that has a compensation
+    /// of its own (Okuma machining centre, `G43` and `G44` in three dimensions) ends no other:
+    /// `G43` leaves `G41` on.
+    fn end_compensation(&mut self, group: Option<&str>) {
+        let only = group.filter(|group| self.comp_groups.contains(*group));
+        let ended: Vec<String> = self
+            .groups
+            .iter()
+            .filter(|(name, value)| {
+                only.is_none_or(|only| name == only)
+                    && self.entry_at(&value.code).is_some_and(|place| {
+                        self.entries[place].sets.text("radiusComp") == Some("on")
+                    })
+            })
+            .map(|(name, _)| name.clone())
+            .collect();
+        self.groups.retain(|(name, _)| !ended.contains(name));
+    }
+
+    /// Rule 17b: the group, with its code so far, of a modal code that a colon ties to a
+    /// `blockFeed` code in front of it (DIN/ISO `G79:G01 X+3 Y+4 Z+5`: the way the call goes to
+    /// its position). That code is part of the call: it says how this block moves, and the code
+    /// in force before it goes on behind the block (iTNC 530 DIN/ISO, SW 340 490-04,
+    /// p. 303-304: the block gives the start position of one cycle, and its feed is for that
+    /// way alone).
+    fn tied_group(&self, tokens: &[Token]) -> Option<(String, Option<GroupValue>)> {
+        let entry_of = |token: &Token| {
+            let address =
+                nonempty(token.address.as_deref()).filter(|_| token.kind == Kind::Word)?;
+            self.word_entry(address, token.value_text.as_deref().unwrap_or(""))
+        };
+        tokens.windows(3).find_map(|three| {
+            if three[1].text != ":" {
+                return None;
+            }
+            let call = entry_of(&three[0])?;
+            if !self.codes[call].get("blockFeed").is_true() {
+                return None;
+            }
+            let facts = &self.facts[entry_of(&three[2])?];
+            let group = facts.group.as_deref().filter(|_| facts.modal)?;
+            Some((group.to_string(), self.group(group).cloned()))
+        })
+    }
+
     /// `keepsCycle`: the motion code does not end the drilling cycle in force.
     fn keeps_cycle(&self, place: usize) -> bool {
         match self.entries[place].keeps_cycle {
@@ -2493,6 +2785,9 @@ impl<'a> ModalInterpreter<'a> {
         if !(self.has_bare_frames || self.has_zero_calls) {
             return;
         }
+        if self.has_zero_calls {
+            self.read_factors(tokens);
+        }
         for token in tokens {
             let value = token.value_text.as_deref().unwrap_or("");
             let address = token.address.as_deref().unwrap_or("");
@@ -2508,6 +2803,48 @@ impl<'a> ModalInterpreter<'a> {
                     continue; // one of the block's codes (`G17`), not a value
                 }
                 self.block_values = true;
+            }
+        }
+    }
+
+    /// D6-5 for a code that is no call: the argument that can close its frame stands behind it,
+    /// in brackets (Fagor `#SCALE [1]`) or in the word of its parameter (`G72 S1`).
+    fn read_factors(&mut self, tokens: &[Token]) {
+        for (i, token) in tokens.iter().enumerate() {
+            let code = match token.kind {
+                Kind::Keyword => token.text.clone(),
+                Kind::Word => format!(
+                    "{}{}",
+                    token.address.as_deref().unwrap_or(""),
+                    token.value_text.as_deref().unwrap_or("")
+                ),
+                _ => continue,
+            };
+            let param = match self.entry_at(&code) {
+                Some(place) => self.codes[place].get("params").items().first(),
+                None => None,
+            };
+            let Some(param) = param else { continue };
+            if param.get("frameZero").is_null() && param.get("frameCloses").is_null() {
+                continue;
+            }
+            let args = match next_code_token(tokens, i + 1) {
+                Some(next) if next.kind == Kind::Expression => next
+                    .text
+                    .strip_prefix('[')
+                    .and_then(|text| text.strip_suffix(']')),
+                Some(next)
+                    if next.kind == Kind::Word
+                        && next.address.as_deref().map(upper).as_deref()
+                            == param.get("address").as_str() =>
+                {
+                    Some(next.value_text.as_deref().unwrap_or(""))
+                }
+                _ => None,
+            };
+            if let Some(args) = args {
+                self.call_args
+                    .insert(lex::normalize_code(&code), args.to_string());
             }
         }
     }
@@ -2583,6 +2920,36 @@ impl<'a> ModalInterpreter<'a> {
             Some("close") => self.close_axes(group),
             _ => {}
         }
+    }
+
+    /// The frame of a G code whose words are the arguments of a macro (`argumentsBehind`): they
+    /// say nothing about it. A code that can open a frame opens it, also one that a zero would
+    /// end (`G7.1 C0`), and for every axis. An end counts only where it needs no words: `G69`
+    /// ends the rotation, `G50.1` not the mirror image of an axis nobody can name.
+    fn apply_unread_frame(&mut self, entry: &Json, code: &str, group: Option<&str>, line: i64) {
+        let zero_words = zero_words_of(entry);
+        if zero_words.is_empty() && frame_of(entry) == Some("close") {
+            for ended in entry.get("frameEndsGroups").items() {
+                self.close_group(ended.as_str());
+                self.groups
+                    .retain(|(name, _)| Some(name.as_str()) != ended.as_str());
+            }
+            let mut frames = std::mem::take(&mut self.frames);
+            frames.retain(|frame| {
+                let opener = self.entry_at(&frame.code).map(|place| &self.codes[place]);
+                frame.group.as_deref() != group
+                    || opener.is_some_and(|entry| {
+                        entry.get("frameByAxis").is_true() || from_start(entry)
+                    })
+            });
+            self.frames = frames;
+            return;
+        }
+        let axes = match entry.get("frameByAxis").is_true() {
+            true => self.axes.iter().cloned().collect(),
+            false => zero_words.into_iter().collect(),
+        };
+        self.open_frame(code, line, group, axes);
     }
 
     /// `frameFromStart`: the block writes a position. Data, machine positions and distances
@@ -2948,6 +3315,11 @@ impl<'a> ModalInterpreter<'a> {
                 assumed,
                 from: None,
             };
+            // Sinumerik `G70`/`G71`: the feed stays in the basic system of the control (840D
+            // sl/828D Grundlagen, 2013, p. 166-167), which is what the machine is set to;
+            // `G700`/`G710` switch both.
+            self.feed_units =
+                (sets.text("unitsFor") == Some("positions")).then(|| self.basic_units.clone());
         }
         if let Some(diameter) = one_of(sets.get("diameter"), &["on", "off", "absolute-only"]) {
             self.diameter = Some(Setting {
@@ -2969,9 +3341,61 @@ impl<'a> ModalInterpreter<'a> {
         }
     }
 
+    /// `namesMainSpindle` (Fagor `#MASTER S2`; 8065 programming manual, Ref. 1309, p. 116): from
+    /// here on the speed in force is that of the spindle named, unknown until the program writes
+    /// it. A name that cannot be read leaves it unknown too. The answer holds the names, which
+    /// are no speeds.
+    fn name_main_spindle<'t>(&mut self, tokens: &'t [Token], line: i64) -> Vec<&'t Token> {
+        let mut found = Vec::new();
+        for (i, token) in tokens.iter().enumerate() {
+            let names = token.kind == Kind::Keyword
+                && self
+                    .entry_at(&token.text)
+                    .is_some_and(|place| self.codes[place].get("namesMainSpindle").is_true());
+            if !names {
+                continue;
+            }
+            let behind = next_code_token(tokens, i + 1);
+            let name = behind
+                .map(|next| upper(strip(&next.text)))
+                .unwrap_or_default();
+            found.extend(behind);
+            let main = match name.strip_prefix(self.speed_address.as_str()) {
+                Some(number) if number.bytes().all(|b| b.is_ascii_digit()) => {
+                    spindle_number(number)
+                }
+                _ => "?".to_string(),
+            };
+            if main != self.speed_spindle {
+                self.speed = None;
+            }
+            self.main_named = Some(main);
+            self.main_named_line = line;
+        }
+        found
+    }
+
+    /// Whether a speed word of this spindle (empty: the plain `S`) gives the speed in force. Which
+    /// spindle is the main one at the start is a parameter of the machine (Fagor, 8065 programming
+    /// manual, Ref. 1309, p. 115-117), so while the program names none, the speed is known only as
+    /// long as one spindle alone has one.
+    fn counts_speed(&mut self, spindle: &str) -> bool {
+        if !self.names_spindle || self.main_named.is_some() {
+            return true;
+        }
+        self.speed_names.insert(spindle.to_string());
+        self.speed_names.len() == 1
+    }
+
     /// The address words of the block: the feed, the speed and the clamp.
     fn apply_words(&mut self, tokens: &[Token], line: i64) {
+        let names = if self.names_spindle {
+            self.name_main_spindle(tokens, line)
+        } else {
+            Vec::new()
+        };
         let angles = self.angle_words(tokens);
+        let mut surface = false;
         for (i, token) in tokens.iter().enumerate() {
             if token.kind != Kind::Word {
                 continue;
@@ -2984,6 +3408,10 @@ impl<'a> ModalInterpreter<'a> {
             {
                 continue;
             }
+            if names.iter().any(|name| std::ptr::eq(*name, token)) {
+                continue;
+            }
+            surface = surface || (token.index.is_none() && self.surface_words.contains(&address));
             if self.owned.contains_key(&i) {
                 // Rule 16: a function's own word (`M128 F800`) is skipped as a whole.
                 continue;
@@ -3000,6 +3428,27 @@ impl<'a> ModalInterpreter<'a> {
             }
             if main {
                 // P10 (decision 3): `S1=` and `S[1]=` are the main spindle's speed.
+                address = self.speed_address.clone();
+            }
+            let mut spindle = String::new();
+            if self.names_spindle && address != self.speed_address {
+                spindle = self.numbered_speed(token).unwrap_or_default();
+            }
+            if (!spindle.is_empty() || self.main_named.is_some())
+                && address.starts_with(&self.speed_address)
+            {
+                // The word is the speed in force where it is that of the main spindle; while the
+                // program has not named one, see `counts_speed`. A clamp or a dwell of a numbered
+                // spindle counts as long as no plain `S` is in force.
+                let no_speed =
+                    self.block.f_not_feed || self.block.speed_limit || self.spindle_angle.is_some();
+                let other = match &self.main_named {
+                    Some(main) => *main != spindle,
+                    None => no_speed && self.speed.is_some() && self.speed_spindle.is_empty(),
+                };
+                if other {
+                    continue;
+                }
                 address = self.speed_address.clone();
             }
             if self.feed_unit_words.contains_key(&address) {
@@ -3028,10 +3477,20 @@ impl<'a> ModalInterpreter<'a> {
                 } else if let Some((_, position)) = &mut self.spindle_angle {
                     // Okuma `G297`: the word is a position of the spindle, the speed stays.
                     *position = Some(word_seen(token, line).value_text);
-                } else {
+                } else if self.counts_speed(&spindle) {
                     self.speed = Some(word_seen(token, line));
+                    self.speed_spindle = spindle;
+                } else {
+                    self.speed = None;
                 }
             }
+        }
+        if surface {
+            // A cutting speed takes the place of the spindle speed: the control works the speed
+            // out (TNC 640 Klartext 892903-18, 2019, p. 527: `S` counts while no constant
+            // cutting speed is on). An `S` beside it is not in force either; one in a later
+            // block is.
+            self.speed = None;
         }
     }
 
@@ -3129,6 +3588,12 @@ impl<'a> ModalInterpreter<'a> {
             self.last_tool_unload = self.tool_from_before && ignored;
         }
         if !is_tool {
+            // Okuma `TD=0 M423` gives the mounted tool back.
+            if puts_away(&chars, cp).is_some() {
+                self.tool = None;
+                self.last_tool = None;
+                self.last_tool_unload = false;
+            }
             return;
         }
         if self.tool_from_before {
@@ -3311,6 +3776,9 @@ impl<'a> ModalInterpreter<'a> {
         state.insert("speedUnit", Json::from(self.speed_unit.as_str()));
         state.insert("distance", Json::from(self.distance.as_str()));
         state.insert("units", setting_json(&self.units, "value"));
+        if let Some(own) = self.feed_units() {
+            state.insert("feedUnits", setting_json(own, "value"));
+        }
         state.insert("plane", Json::from(self.plane.as_str()));
         state.insert(
             "diameter",
@@ -3474,6 +3942,13 @@ impl<'a> ModalInterpreter<'a> {
         &self.speed_unit
     }
 
+    /// The main spindle the program named last (Fagor `#MASTER S2`: `2`, `S`: empty, `?` for a name
+    /// that is not read), and the line of it.
+    pub fn named_main(&self) -> Option<(&str, i64)> {
+        let main = self.main_named.as_deref()?;
+        Some((main, self.main_named_line))
+    }
+
     /// `absolute`, `incremental` or unknown.
     pub fn distance(&self) -> &str {
         &self.distance
@@ -3497,6 +3972,7 @@ impl<'a> ModalInterpreter<'a> {
         self.plane = before.plane.clone();
         self.distance = before.distance.clone();
         self.units = before.units.clone();
+        self.feed_units = before.feed_units.clone();
         self.diameter = before.diameter.clone();
         self.axis_plane = before.axis_plane;
     }
@@ -3526,6 +4002,22 @@ impl<'a> ModalInterpreter<'a> {
     /// `mm`, `inch` or unknown, with the line that set it.
     pub fn units(&self) -> &Setting {
         &self.units
+    }
+
+    /// The units of `F` where they are not [`ModalInterpreter::units`]: Sinumerik `G70` and
+    /// `G71` switch the positions, and the control goes on reading `F` in its basic system.
+    pub fn feed_units(&self) -> Option<&Setting> {
+        self.feed_units
+            .as_ref()
+            .filter(|own| own.value != self.units.value)
+    }
+
+    /// The code in force that switched the units of the positions alone (Sinumerik `G70`, `G71`),
+    /// and its line: `F` is read in the units the machine is set up in.
+    pub fn positions_only(&self) -> Option<(&str, i64)> {
+        self.feed_units.as_ref()?;
+        self.group("units")
+            .map(|value| (value.code.as_str(), value.line))
     }
 
     /// The diameter mode (`on`, `off`, `absolute-only`), or `None` on a profile without one.
@@ -3875,6 +4367,12 @@ impl<'a> FeedModeTracker<'a> {
     /// block owns is no code of its own.
     fn written_of(&self, tokens: &[Token]) -> Vec<(usize, Kind)> {
         let mut out = Vec::new();
+        // The control reads the block as if the call of the macro stood in front of it.
+        out.extend(
+            self.interp
+                .arguments_place(tokens)
+                .map(|place| (place, Kind::Word)),
+        );
         for (i, token) in tokens.iter().enumerate() {
             let place = match token.kind {
                 Kind::Word => {

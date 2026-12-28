@@ -1,0 +1,25 @@
+{
+  "about": "A move to a parameter: X=P1 is written with three tokens (the 8065 takes a parameter or a calculation behind the =). A comparison and a parameter set to a value move nothing.",
+  "input": [
+    "%SLOT",
+    "N10 G71 G90",
+    "N20 G0 X=P1 Y=P2",
+    "N30 G1 X=P1+2",
+    "N40 Z=-P3 F200",
+    "N50 G2 X=P1 Y10 R20",
+    "N60 P1=5",
+    "N70 G1",
+    "N80 X=[P1*2]"
+  ],
+  "lines": {
+    "1": null,
+    "2": null,
+    "3": "rapid",
+    "4": "linear",
+    "5": "linear",
+    "6": "arc",
+    "7": null,
+    "8": null,
+    "9": "linear"
+  }
+}

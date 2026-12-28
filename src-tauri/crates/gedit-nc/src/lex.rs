@@ -305,6 +305,8 @@ pub struct Patterns {
     pub tool_ignore: Option<Regex>,
     /// `toolCall.unsettled`: a trigger line whose tool word gEdit cannot say the meaning of.
     pub tool_unsettled: Option<Regex>,
+    /// `toolCall.putsAway`: a line that takes the tool away (Okuma `TD=0 M423`).
+    pub tool_puts_away: Option<Regex>,
     pub tool: Option<Regex>,
     pub program_start: Vec<Regex>,
     pub program_end: Vec<Regex>,
@@ -532,6 +534,8 @@ pub fn compile_profile(profile: &Json) -> Result<CompiledProfile, String> {
         flags,
     )?);
     patterns.tool_ignore = compile_optional(tool_call.get("ignore"), "toolCall.ignore", flags)?;
+    patterns.tool_puts_away =
+        compile_optional(tool_call.get("putsAway"), "toolCall.putsAway", flags)?;
     patterns.tool_unsettled =
         compile_optional(tool_call.get("unsettled"), "toolCall.unsettled", flags)?;
     patterns.tool_next = compile_optional(tool_call.get("next"), "toolCall.next", flags)?;

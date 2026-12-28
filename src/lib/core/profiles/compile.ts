@@ -120,6 +120,7 @@ export function compileProfile(p: Profile): CompiledProfile {
       toolTrigger: compilePattern(toolCall.trigger, 'toolCall.trigger', flags),
       toolIgnore: compileOptional(toolCall.ignore, 'toolCall.ignore', flags),
       toolUnsettled: compileOptional(toolCall.unsettled, 'toolCall.unsettled', flags),
+      toolPutsAway: compileOptional(toolCall.putsAway, 'toolCall.putsAway', flags),
       toolNext: compileOptional(toolCall.next, 'toolCall.next', flags),
       tool: compilePattern(toolCall.tool, 'toolCall.tool', flags),
       programStart: compileList(program.start, 'program.start', flags),

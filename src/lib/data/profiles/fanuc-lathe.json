@@ -30,7 +30,8 @@
     "axes": ["X", "Z", "C", "Y", "U", "W"],
     "arcCenter": ["I", "K"],
     "diameter": ["X", "U"],
-    "angular": ["C"]
+    "angular": ["C"],
+    "sharedSpindleWord": true
   },
   "toolCall": {
     "trigger": "(?<![A-Z])T\\d{1,5}(?!\\d)",

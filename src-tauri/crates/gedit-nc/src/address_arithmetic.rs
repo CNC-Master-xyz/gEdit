@@ -24,6 +24,7 @@ use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine;
 use crate::modal::{self, py_str, ModalInterpreter, Rotary, RotaryState};
+use crate::outside::{self, Named};
 use crate::re::Regex;
 use crate::run::{self, count_text, decimals_param, thousands, Decimals, IsoBelow};
 use crate::script::{self, Outcome};
@@ -984,6 +985,9 @@ struct Line {
     inside: bool,
     /// The line stands in a data entry (Fanuc `G10 L52` … `G11`): its words are data.
     data: bool,
+    /// The words that belong to a code of the block (`ownWords`, Klartext `M103 F20`), by their
+    /// place, with the code.
+    owners: HashMap<usize, String>,
 }
 
 impl Line {
@@ -1403,6 +1407,7 @@ fn blocks_of<'a>(
             tokens,
             inside: true,
             data: false,
+            owners: HashMap::new(),
         });
     }
     if !pending.is_empty() {
@@ -1833,6 +1838,8 @@ impl<'a> Run<'a> {
             }
             self.interp.update(&tokens, number, "", Some(head));
             let data = self.is_data(&tokens);
+            let owner = |place| Some((place, self.interp.owner_of(place)?.to_string()));
+            let owners = (0..tokens.len()).filter_map(owner).collect();
             pending.push(Line {
                 index,
                 number,
@@ -1840,6 +1847,7 @@ impl<'a> Run<'a> {
                 tokens,
                 inside: index >= inside_from,
                 data,
+                owners,
             });
         }
         if !pending.is_empty() {
@@ -1946,6 +1954,7 @@ impl<'a> Run<'a> {
                 tokens,
                 inside: false,
                 data,
+                owners: HashMap::new(),
             });
         }
         if !pending.is_empty() {
@@ -2453,7 +2462,10 @@ impl<'a> Run<'a> {
             return self.level_group;
         }
 
-        // A modal macro call (`G66`), until another modal code of its group (`G67`).
+        // A modal macro call (`G66`), until another modal code of its group (`G67`). The calls nest,
+        // and each `G67` ends the last one (Fanuc 0i-F Plus, B-64694EN, p. 483-484 and 487), so the
+        // group goes on until the interpreter has no call left.
+        let ended = self.interp.macro_call().is_none();
         for (entry, _) in &entries {
             let group = match entry.get("group").as_str() {
                 Some(group) if self.interp.entries.of(entry).modal => group,
@@ -2461,7 +2473,8 @@ impl<'a> Run<'a> {
             };
             let calls = sets_of(&self.interp.entries, entry).text("callAfterMoves");
             if calls.is_some() {
-                if calls == Some("off") && self.macro_modal_group.as_deref() == Some(group) {
+                if calls == Some("off") && ended && self.macro_modal_group.as_deref() == Some(group)
+                {
                     // The Mazak `G67`, which ends a `G66` as well.
                     self.macro_group = None;
                     self.macro_modal_group = None;
@@ -2474,7 +2487,10 @@ impl<'a> Run<'a> {
                 self.macro_modal_group = Some(group.to_string());
                 return self.macro_group;
             }
-            if self.macro_group.is_some() && self.macro_modal_group.as_deref() == Some(group) {
+            if self.macro_group.is_some()
+                && ended
+                && self.macro_modal_group.as_deref() == Some(group)
+            {
                 self.macro_group = None;
                 self.macro_modal_group = None;
             }
@@ -3180,7 +3196,13 @@ impl<'a> Run<'a> {
                 cycle_block,
             )?;
             // A word that stays as written for another reason keeps that reason.
-            if let Some((reason, why)) = self.tap_feed(block, id).filter(|_| outcome.is_edit()) {
+            let owner = block.lines[id.0].owners.get(&id.1);
+            let owned = owner.map(|code| {
+                let why = format!("a value of {code}, so it is left as written");
+                ("data", why)
+            });
+            let kept = owned.or_else(|| self.tap_feed(block, id));
+            if let Some((reason, why)) = kept.filter(|_| outcome.is_edit()) {
                 let written = quote(&token.text);
                 let text = format!("{written}: {why}");
                 outcome = Out::skip(id.0, reason, text, &written);
@@ -4819,8 +4841,12 @@ impl<'a> Run<'a> {
 
     // -- one value ----------------------------------------------------------------
 
-    fn units(&self) -> &str {
-        let value = self.interp.units().value.as_str();
+    /// The units of a value of this class: those in force, or those `F` is read in where a code
+    /// switched the positions alone (Sinumerik `G70`, `G71`).
+    fn units(&self, class: Option<&str>) -> &str {
+        let feed = class.is_some_and(|class| class.starts_with("feed"));
+        let own = self.interp.feed_units().filter(|_| feed);
+        let value = own.unwrap_or(self.interp.units()).value.as_str();
         if value == "mm" || value == "inch" {
             value
         } else {
@@ -5296,7 +5322,7 @@ impl<'a> Run<'a> {
                 Decimal::from_int(1)
             };
         }
-        let units = self.units().to_string();
+        let units = self.units(class.as_deref()).to_string();
         self.change(
             block,
             &literal,
@@ -5314,14 +5340,20 @@ impl<'a> Run<'a> {
     /// thread is cut at this feed, so it stays as written.
     fn tap_feed(&self, block: &Block<'a>, id: TokId) -> Option<(&'static str, String)> {
         let place = (block.lines[id.0].index, block.tok(id).start);
-        if let Some(code) = self.tap_feeds.own_leads.get(&place) {
-            let thread = thread_words::names(code);
-            let reason = if thread { "thread-lead" } else { "tap-feed" };
-            return Some((reason, thread_words::own_lead_text(code)));
+        if let Some(own) = self.tap_feeds.own_leads.get(&place) {
+            let reason = if own.thread {
+                "thread-lead"
+            } else {
+                "tap-feed"
+            };
+            return Some((
+                reason,
+                thread_words::own_lead_text(&own.code, own.thread, own.change),
+            ));
         }
         let own = |mark: &&tap_words::Mark| mark.how == How::Block;
         let mark = self.tap_feeds.marks.get(&place).filter(own);
-        let thread = mark.is_some_and(|mark| thread_words::names(&mark.code));
+        let thread = mark.is_some_and(|mark| mark.thread);
         let reason = if thread { "thread-lead" } else { "tap-feed" };
         self.feed_in_force(place).map(|why| (reason, why))
     }
@@ -5339,6 +5371,7 @@ impl<'a> Run<'a> {
             });
         };
         let (code, line) = (&mark.code, mark.line);
+        let kind = if mark.thread { "thread" } else { "tap" };
         match mark.how {
             How::Back(defined) => {
                 return Some(format!(
@@ -5362,9 +5395,9 @@ impl<'a> Run<'a> {
         } else {
             ("can run", "can ask")
         };
-        if thread_words::names(code) {
+        if mark.thread && mark.how != How::Jump {
             return Some(if mark.how == How::Block {
-                thread_words::own_lead_text(code)
+                thread_words::own_lead_text(code, true, mark.source == Source::LeadChange)
             } else {
                 format!(
                     "the feed in force when the threading block in line {line} ({code}) {when}, which writes no lead of its own; it may be the lead of the thread, {keeps}"
@@ -5375,13 +5408,13 @@ impl<'a> Run<'a> {
             format!("the feed in force when the tapping block in line {line} ({code}) {when}");
         Some(match (mark.how, mark.source) {
             (How::Jump, _) => format!(
-                "the feed in force at {code} in line {line}; gEdit cannot tell where that goes, and a tap that writes no F may run at this feed, {keeps}"
+                "the feed in force at {code} in line {line}; gEdit cannot tell where that goes, and a {kind} that writes no F may run at this feed, {keeps}"
             ),
             (How::Block, _) => format!(
                 "a feed the tapping cycle {code} (line {line}) can take as its thread lead, {keeps}"
             ),
             (_, Source::Modal) => format!("{runs}, which writes no F of its own, {keeps}"),
-            (_, Source::Unsure) => format!(
+            (_, Source::Unsure | Source::LeadChange) => format!(
                 "{runs}, which writes no F of its own; gEdit does not know which feed {code} takes then, {keeps}"
             ),
             (_, Source::ToolCall) => format!(
@@ -5442,7 +5475,7 @@ impl<'a> Run<'a> {
                 ))
             }
         };
-        let units = self.units().to_string();
+        let units = self.units(class).to_string();
         self.change(
             block,
             literal,
@@ -6460,6 +6493,28 @@ fn apply_edits(lines: &[String], run: &Run) -> Vec<String> {
     out
 }
 
+/// The feeds this run changes, for the programs of other files that may run at them.
+fn changed_feeds(run: &Run) -> outside::Changed {
+    let known: HashSet<tap_words::Place> = run.tap_feeds.outside.places().collect();
+    let mut out = outside::Changed::new();
+    let blocks = run.blocks.iter();
+    for block in blocks.filter(|block| block.refusal.is_none() && block.inside) {
+        for (line, start, _, _) in &block.edits {
+            let line = &block.lines[*line];
+            let mut tokens = line.tokens.iter().filter(|_| line.inside);
+            let Some(token) = tokens.find(|token| token.start <= *start && *start < token.end)
+            else {
+                continue;
+            };
+            if known.contains(&(line.index, token.start)) {
+                let word = (token.text.to_string(), line.number);
+                out.insert((line.index, token.start), word);
+            }
+        }
+    }
+    out
+}
+
 /// The command's name in its errors.
 const SCRIPT: &str = "Address arithmetic";
 
@@ -6565,6 +6620,15 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     run.settle();
     let out = apply_edits(&all, &run);
     collect_findings(&run, &mut findings);
+    let named = Named {
+        word: "F",
+        what: "feed",
+        done: "changed",
+    };
+    let handed = outside::texts(&run.tap_feeds.outside, &changed_feeds(&run), named);
+    for (line, text) in handed {
+        findings.push_kept((line, "warning", text, "outside-program"));
+    }
     findings.items.sort_by_key(|finding| finding.0);
     let message = summary(&run, &findings);
     let payload = script::envelope(
