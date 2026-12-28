@@ -687,12 +687,16 @@ impl Signs {
         let branch = if names {
             // Back to the start of the program, and a text that is run as a block (840D sl NC
             // programming, SW 4.94, p. 1241-1275).
-            r"(?<![A-Z0-9_$])(?:GOTOS|EXECSTRING)(?![A-Z0-9_])"
+            r"(?<![A-Z_$])(?:GOTOS|EXECSTRING)(?![A-Z0-9_])"
         } else {
             // Fanuc: a branch over several blocks and the jump to a label (0i-F Plus, B-64694EN,
-            // p. 461-462), also in the short form of two letters. Fagor 8065: all jumps, branches
-            // and repeats. The TNC7 has the same words.
-            r"(?:\$(?:GOTO|IF|ELSE|ELSEIF|ENDIF|SWITCH|CASE|BREAK|DEFAULT|ENDSWITCH|FOR|CONTINUE|ENDFOR|WHILE|ENDWHILE|DO|ENDDO)|#(?:RPT|ABORT|EXBLK))(?![A-Z0-9_])|(?<![A-Z0-9_])(?:(?:ELSE(?:\s*IF)?|END\s*(?:IF|FOR|WHILE)|SWITCH|LGOTO)(?![A-Z0-9_])|LBL\s*\[|GO\s*[\d#\[]|WH\s*\[)|(?<![A-Z])TH(?:EN)?\s*;?\s*$"
+            // p. 461-462). Fagor 8065: all jumps, branches and repeats.
+            concat!(
+                r"(?<![A-Z_])(?:(?:ELSE|ELSEIF|ENDIF|LGOTO)(?![A-Z0-9_])|LBL\s*\[|THEN\s*;?\s*$)",
+                r"|\$(?:GOTO|IF|ELSE|ELSEIF|ENDIF|SWITCH|CASE|BREAK|DEFAULT|ENDSWITCH|FOR)(?![A-Z0-9_])",
+                r"|\$(?:CONTINUE|ENDFOR|WHILE|ENDWHILE|DO|ENDDO)(?![A-Z0-9_])",
+                r"|#(?:RPT|ABORT|EXBLK)(?![A-Z0-9_])",
+            )
         };
         let flags = Flags {
             ignore_case: true,
@@ -735,8 +739,8 @@ impl Signs {
                 "SEL PGM" => Some(Runs::Selects),
                 _ => {
                     let text: String = masked.iter().collect();
-                    let text = text.trim_start();
-                    let text = text.trim_start_matches(|c: char| c.is_ascii_digit());
+                    let front = |c: char| c.is_ascii_digit() || c.is_whitespace() || c == '/';
+                    let text = text.trim_start_matches(front);
                     let mut words = text.split_whitespace();
                     let two = (words.next(), words.next());
                     (two == (Some("CALL"), Some("SELECTED"))).then_some(Runs::Another)
