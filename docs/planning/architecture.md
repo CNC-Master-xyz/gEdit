@@ -132,9 +132,9 @@ These are the places where a plan says one thing and the code does another. The 
 | 2 | [P2](phase-2-implementation.md) | M6–M13 (and M12.5) | Real CAM output, safely: the Fanuc lathe, Okuma and Sinumerik, machine configurations, backups and recovery, program checks, extents and address arithmetic, compare review mode and NC-aware search, multi-channel programs, user profiles and code files | AD-16–AD-32 |
 | 3 | [P3](phase-3-implementation.md) | P3a, P3b | Understand and write: the TypeScript modal interpreter, the code inspector, hover in context, motion colours, templates with forms and formulas, Edit Cycle, the template manager | AD-33–AD-40 |
 | 4 | [P4](phase-4-implementation.md) | P4a–P4h | Comfort and geometry: Translate, Rotate and Mirror, drilling-cycle expansion and time, typing help, bookmarks, printing, renumber options, split and channel views, the aligned diff, Find in Folder, file associations, your own keys, packages and configuration export, the profile form | AD-41–AD-57 |
-| 2026-12 | [roadmap](roadmap.md#after-v120), [backplot.md](backplot.md) | – | The Backplot, the built-in Rust commands without Python, demo scripts, the Insert panel, the eight-tab ribbon (2026-12-05/06, the owner's decision; part of v1.2.0) | – |
+| 2026-12 | [roadmap](archive/roadmap-2026-12.md#after-v120), [backplot.md](backplot.md) | – | The Backplot, the built-in Rust commands without Python, demo scripts, the Insert panel, the eight-tab ribbon (2026-12-05/06, the owner's decision; part of v1.2.0) | – |
 
-Between the phases sit [bug-fix round 1](archive/bugfix-round-1.md) (2026-10-10), the [source review](archive/source-review-2026-09.md) that corrected the control data, and the [v1.2.0 triage](archive/v1.2-triage.md) that sorted every open item. The order of work after v1.2.0 is [v1.2-finish.md](v1.2-finish.md).
+Between the phases sit [bug-fix round 1](archive/bugfix-round-1.md) (2026-10-10), the [source review](archive/source-review-2026-09.md) that corrected the control data, and the [v1.2.0 triage](archive/v1.2-triage.md) that sorted every open item. The order of work after v1.2.0 is [v1.2-finish.md](archive/v1.2-finish.md).
 
 ## 2. Index of the architecture decisions AD-1 to AD-60
 
@@ -293,7 +293,7 @@ A contract is a section that **pins a shape** (a type, a file format, a command,
 - **`G0`–`G11`: the gates** a milestone must pass (types, unit, Rust, Python, build, runtime, performance, security and content review `G8`/`G10`, the owner's local programs `G11`); defined in P1 §4.3 and amended by P2 §5, P3 §4 and P4 §4.
 - **`M0`–`M13`, `P3a`, `P3b`, `P4a`–`P4h`: milestones**; `WP…` and `P3.n`, `P4.n`: their work packages (P1 §5, P2 §6, P3 §5, P4 §5).
 - **`R1`–`R14`, `T001`–`T267`**: the roadmap proposals of the [source review](archive/source-review-2026-09.md) and the rows of the [v1.2.0 triage](archive/v1.2-triage.md).
-- **`BL-…`, `NC-n`, `CODE-n`, `SEC-n`, `WY-NC-n`**: batch names and review-finding labels of the v1.2.0 waves, recorded in P4 §7 and in [TODO.md](../../TODO.md) and its [archived predecessor](archive/todo-2026-10.md).
+- **`BL-…`, `NC-n`, `CODE-n`, `SEC-n`, `WY-NC-n`**: batch names and review-finding labels of the v1.2.0 waves, recorded in P4 §7, in the archived TODO lists ([2026-12](archive/todo-2026-12.md), [2026-10](archive/todo-2026-10.md)) and, for what is still open, in [the roadmap](roadmap.md#phase-5-clean-table).
 
 ## 5. Where to look
 
@@ -308,9 +308,9 @@ A contract is a section that **pins a shape** (a type, a file format, a command,
 | What a control's syntax is, and what is still marked "verify" | [syntax/](syntax/syntax-fanuc.md) (Fanuc, [Heidenhain](syntax/syntax-heidenhain.md), [Sinumerik](syntax/syntax-sinumerik.md), [Okuma](syntax/syntax-okuma.md)); the machine facts page in [reviews/](reviews/README.md) |
 | The design of a feature that was a note first | [editor-core](editor-core.md), [nc-transformations](nc-transformations.md), [code-assistant](code-assistant.md), [file-compare](file-compare.md), [dialect-profiles](dialect-profiles.md), [scripting](scripting.md), [settings-ui](settings-ui.md), [backplot](backplot.md) |
 | What is planned, built, cut, and not planned | [roadmap.md](roadmap.md), [roadmap, Not planned](roadmap.md#not-planned) |
-| What is open now | [TODO.md](../../TODO.md); the order of work after v1.2.0 in [v1.2-finish.md](v1.2-finish.md) |
+| What is open now | [roadmap.md, Phase 5](roadmap.md#phase-5-clean-table): every open item, with its number, and the order of work |
 | What waits for the owner's sign-off | the owner review pages in [reviews/](reviews/README.md) |
-| Old records (the bug-fix round, the v1.2.0 triage, the source review, the TODO of 2026-10) | [archive/](archive/README.md) |
+| Old records (the bug-fix round, the v1.2.0 triage, the source review, the finish plan of v1.2.0, the roadmap of Phases 0 to 4, the TODO lists of 2026-10 and 2026-12) | [archive/](archive/README.md) |
 | How to build, test, release and contribute | [CONTRIBUTING.md](../../CONTRIBUTING.md); [CODING_STANDARDS.md](../../CODING_STANDARDS.md); [docs/releases](../releases/checklist.md) |
 | How the tests are made, and what the fixtures are | [tests/fixtures/README.md](../../tests/fixtures/README.md); [tests/runtime/README.md](../../tests/runtime/README.md); [the recorded runs](../../tests/fixtures/recorded/README.md) |
 | What changed in which version | [CHANGELOG.md](../../CHANGELOG.md) |

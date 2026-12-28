@@ -329,13 +329,13 @@ the `N` words between `G10 L50`/`L52` and `G11`, where `N` is a parameter number
 number. They leave these lines alone now (`syntax.blockNumber.dataEntry` of the Fanuc profiles).
 The values are `L3`, `L25`, `L50`, `L52`, `L75`, `L76` and `L77`, and `L30`, which only the manual
 of the 16i/18i punch press control has. What still reads such a line as an ordinary block is in
-[TODO.md](../../TODO.md).
+[the roadmap, 5c](roadmap.md#5c-cycles-reports-checks-and-the-backplot).
 
 ## Controls in the knowledge base that gEdit has no profile for
 
 The knowledge base holds programming manuals for more controls than gEdit reads. None of this is
 built; it is what a next round could start from. The finish plan parks several of these as
-"waiting on a manual" ([part D5](v1.2-finish.md#d-after-v120)); for those the manual is now there.
+"waiting on a manual" ([part D5](archive/v1.2-finish.md#d-after-v120)); for those the manual is now there.
 
 Checked on 2026-12-25 by listing the manuals of every manufacturer in the knowledge base and
 reading sample pages for the syntax. The manuals were not read through: each row says that

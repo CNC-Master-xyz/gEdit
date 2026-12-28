@@ -450,7 +450,7 @@ The position is set by a `G00` block before the cycle: X/Z (and C) for face hole
 | `G89` | Boring along X | `X`, `R`, `P`, `F`, `K` |
 | `G80` | Cancel | – |
 
-All of them take the position of the hole in the cross axis and `C` (or `H` incremental) as well, and an `M` word that names the C-axis clamp code. `R` is the distance from the initial level to the R point, written incrementally; `Q` never takes a decimal point. The database gives `G84`, `G85`, `G88` and `G89` only some of these words so far ([TODO](../../../TODO.md)).
+All of them take the position of the hole in the cross axis and `C` (or `H` incremental) as well, and an `M` word that names the C-axis clamp code. `R` is the distance from the initial level to the R point, written incrementally; `Q` never takes a decimal point. The database gives `G84`, `G85`, `G88` and `G89` only some of these words so far ([TODO](../archive/todo-2026-12.md)).
 
 On newer controls the cycle axes follow the selected plane. Keep drilling in G18, as in the source recommendation. The rigid-tapping M-code is machine specific.
 

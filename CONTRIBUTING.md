@@ -7,7 +7,7 @@ Where to read before you start:
 - [docs/user](docs/user/README.md) is what the app does today, from a CNC programmer's point of view.
 - [docs/planning/architecture.md](docs/planning/architecture.md) is how gEdit is built and why: an overview, and an index of the architecture decisions (AD-n) and the binding contracts. [docs/planning](docs/planning/README.md) is the index of the plans themselves.
 - The plans of record are [phase-1](docs/planning/phase-1-implementation.md), [phase-2](docs/planning/phase-2-implementation.md), [phase-3](docs/planning/phase-3-implementation.md) and [phase-4-implementation.md](docs/planning/phase-4-implementation.md). They hold the decisions, the binding contracts and the record of where the code deviated from them. The code cites them by id (`AD-n`, "plan §7 #n"), so the ids are never renumbered.
-- [TODO.md](TODO.md) lists what is still open, and [the finish plan](docs/planning/v1.2-finish.md) says what comes next. A change of any size starts from there.
+- [The roadmap](docs/planning/roadmap.md) lists what is still open (Phase 5, with a number for every item) and says what comes next. A change of any size starts from there, and it is merged into `dev`.
 
 Phases 1 to 4 are built. v1.2.0 is the first public release (the earlier tags, v1.0.0 and the milestones of Phase 4, were never published, by the owner's decision of 2026-10-12 and 2026-10-17); it holds everything up to 2026-12-06, and the owner's test of the release build holds the tag. The pages that are finished and kept only for their history are in [docs/planning/archive](docs/planning/archive/README.md).
 
@@ -213,7 +213,7 @@ Completion texts, code descriptions, templates, help and documentation are writt
 
 ### Evidence stays in the plan
 
-What was learned from real programs (counts, the labels of a review's findings, what particular programs write) is recorded in `docs/planning/` and nowhere else. Code, tests, fixtures, data files, the user guide, the changelog and the TODO list say what a rule does and why, in neutral words, and never name where the knowledge came from. `tests/unit/evidenceGate.test.ts` enforces it: it fails when a text file outside `docs/planning/` contains "clean-room", the phrase "real CAM output", the word "survey", "aggregate:", or a finding label (`F` and a number from 1 to 15) next to the milestone's name. Format markers such as `<PROG_BEGIN_C1>` are not evidence and are fine. The header of the test has the exact rules; only the test and this file are allowed to name them.
+What was learned from real programs (counts, the labels of a review's findings, what particular programs write) is recorded in `docs/planning/` and nowhere else. Code, tests, fixtures, data files, the user guide and the changelog say what a rule does and why, in neutral words, and never name where the knowledge came from. `tests/unit/evidenceGate.test.ts` enforces it: it fails when a text file outside `docs/planning/` contains "clean-room", the phrase "real CAM output", the word "survey", "aggregate:", or a finding label (`F` and a number from 1 to 15) next to the milestone's name. Format markers such as `<PROG_BEGIN_C1>` are not evidence and are fine. The header of the test has the exact rules; only the test and this file are allowed to name them.
 
 ### Built-in commands and the demo scripts
 

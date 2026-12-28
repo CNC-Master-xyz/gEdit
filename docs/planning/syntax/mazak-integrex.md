@@ -4,7 +4,7 @@ Can the shipped dialect *Mazak EIA/ISO milling* (`mazak`, step D7.2 of [more-dia
 
 Marks: **(verify)** = the manual leaves it open, contradicts itself, or only absence from a list speaks for it. **Not stated** = none of the sources below says it. Page numbers are PDF pages. In examples, `/` separates blocks. All examples were written for this paper.
 
-> **Built on 2026-12-26** as a first version: the dialect `mazak-t` ([D7.7](../more-dialects.md#d77-the-manuals-of-2026-12-26)). This paper is the state before the build; the name, the counts and the open points of the dialect are there and in [TODO.md](../../../TODO.md).
+> **Built on 2026-12-26** as a first version: the dialect `mazak-t` ([D7.7](../more-dialects.md#d77-the-manuals-of-2026-12-26)). This paper is the state before the build; the name, the counts and the open points of the dialect are there and in [the roadmap](../roadmap.md#mazak-series-t).
 
 ## In short
 
@@ -305,7 +305,7 @@ In `mazak.json`, but not in series T: `G15`, `G16`, `G33`, `G34.1`-`G37.1`, `G37
 
 26 of the 110: `G01.1`, `G10.1`, `G50.2`, `G51.2`, `G52.5`, `G53.5`, `G68.5`, `G69.5`, `G70`, `G71`, `G72`, `G88.2`, `G109`-`G113`, `G114.3`, `G122`, `G123`, `G122.1`, `G123.1`, `G234.1`, `G235`, `G236`, `G237.1`; and all `M` codes of §3.4 except `M3`-`M5`, `M998`, `M999`.
 
-`TODO.md` asks which spindle `M203` turns on a Mazak (`S500 M3` / `S1000 M203` / `G84`). The answer is §1.2: on a series T machine the milling spindle, on an e-series or j-series machine the turning spindle. It depends on the machine and is not written in the program.
+The list of open items ([the roadmap, 5b](../roadmap.md#5b-feeds-speeds-taps-and-the-tool-list)) asks which spindle `M203` turns on a Mazak (`S500 M3` / `S1000 M203` / `G84`). The answer is §1.2: on a series T machine the milling spindle, on an e-series or j-series machine the turning spindle. It depends on the machine and is not written in the program.
 
 ---
 

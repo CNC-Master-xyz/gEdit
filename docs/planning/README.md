@@ -2,7 +2,7 @@
 
 These documents say how gEdit is built and why, what was planned and what became of it, and what is still open. gEdit is an open-source desktop editor for NC code (Fanuc-style ISO code, Heidenhain Klartext, Okuma OSP and Sinumerik) with first-class scripting. They are working notes, not a promise. Every item has a priority and a rough size so contributors can pick up work.
 
-**Phases 1, 2, 3 and 4 are built** (Phase 1 M0–M5, Phase 2 M6–M13, Phase 3 P3a and P3b, Phase 4 P4a–P4h) and ship in **v1.2.0**, the first public release. It contains everything up to 2026-12-06, including the owner's decision of that day: the eleven built-in commands are written in Rust and gEdit ships no Python scripts, demo scripts, the Backplot and the Insert panel. The [roadmap](roadmap.md) has the status of every row; what is open is in [TODO.md](../../TODO.md). For what the program actually does today, read the [user guide](../user/README.md): where a design note and the guide differ, the guide is right.
+**Phases 1, 2, 3 and 4 are built** (Phase 1 M0–M5, Phase 2 M6–M13, Phase 3 P3a and P3b, Phase 4 P4a–P4h) and ship in **v1.2.0**, the first public release. It contains everything up to 2026-12-06, including the owner's decision of that day: the eleven built-in commands are written in Rust and gEdit ships no Python scripts, demo scripts, the Backplot and the Insert panel. Since then the work is on the branch `dev`: seven more dialects, the control help round, the settings dialog and the calculator. The [roadmap](roadmap.md) says where the project stands and holds every open item: they are done in one phase, [Phase 5](roadmap.md#phase-5-clean-table), before the work on the user interface begins. For what the program actually does today, read the [user guide](../user/README.md): where a design note and the guide differ, the guide is right.
 
 **Start with [architecture.md](architecture.md)**: a summary of how gEdit is built and why, an index of the architecture decisions AD-1 to AD-57 and of the contracts, and where to look. It is an index, not a replacement: the code, the tests and the data cite the plans by id, so the plans are kept unchanged.
 
@@ -13,14 +13,12 @@ These documents say how gEdit is built and why, what was planned and what became
 | Document | Content |
 |---|---|
 | [architecture.md](architecture.md) | How gEdit is built and why: the architecture as it is now, an index of AD-1 to AD-57, an index of the contracts (§7.x and §6.x of the plans) and where to look |
-| [roadmap.md](roadmap.md) | Phases 0 to 4 with the status of every row, the releases, what comes after v1.2.0, the backlog and the not-planned list |
-| [v1.2-finish.md](v1.2-finish.md) | The finish plan of v1.2.0 and the order of work after it (parts A to D) |
-| [TODO.md](../../TODO.md) | The open items only: what waits on the owner, and the loose ends after v1.2.0 |
-| [more-dialects.md](more-dialects.md) | The plan for the controls gEdit does not read yet (step D7): the order, what each costs, the open decisions. Proposed, not started |
+| [roadmap.md](roadmap.md) | The one page for where the project stands and what is open: the status, what is built, **Phase 5** with every open item and backlog feature (numbered), what waits on a fact, the proposed features, Phase 6 and the not-planned list. It replaced `TODO.md` and the finish plan on 2026-12-28 |
+| [more-dialects.md](more-dialects.md) | The plan for more controls (step D7) and what each step built: seven dialects and two channel presets are on `dev` since 2026-12-26 and 27. What is left in them is in the roadmap, package 5d |
 | [calculator.md](calculator.md) | Design note of the calculator for machinists (the owner, 2026-12-26): a page in a tab and a small panel, values from the program and results back as NC words, cards as data files, power and torque with a materials table. Step 1 is built and on `dev` (pull request #19), not released; the note records what was built and what differs from the plan |
 | [control-help-coverage.md](control-help-coverage.md) | What the built-in help of each control covers (code entries and templates), measured against the manuals, with the gaps |
 | [reviews/](reviews/README.md) | The owner's review pages (templates, code data, machine facts, manual checks, goldens) with the open sign-offs |
-| [syntax/](syntax/syntax-fanuc.md) | The syntax notes of the four controls, which the dialect data was written from, with what is still marked "verify": [Fanuc](syntax/syntax-fanuc.md), [Heidenhain](syntax/syntax-heidenhain.md), [Sinumerik](syntax/syntax-sinumerik.md), [Okuma](syntax/syntax-okuma.md). For step D7, not built yet: [Okuma machining centre](syntax/syntax-okuma-mc.md), [Haas](syntax/syntax-haas.md), [Mazak EIA/ISO](syntax/syntax-mazak.md) |
+| [syntax/](syntax/syntax-fanuc.md) | The syntax notes of the four controls, which the dialect data was written from, with what is still marked "verify": [Fanuc](syntax/syntax-fanuc.md), [Heidenhain](syntax/syntax-heidenhain.md), [Sinumerik](syntax/syntax-sinumerik.md), [Okuma](syntax/syntax-okuma.md). For the dialects of step D7: [Okuma machining centre](syntax/syntax-okuma-mc.md), [Haas](syntax/syntax-haas.md), [Mazak EIA/ISO](syntax/syntax-mazak.md) |
 | [GLOSSARY.md](../../GLOSSARY.md) | The words gEdit uses for its own things (channel, section, wait, channel view, change, aligned view, ...) and the words it avoids; the interface text and the docs use these terms |
 | [CODING_STANDARDS.md](../../CODING_STANDARDS.md) | The judgement rules that review agents read (every reader of a changed code-data member, refuse rather than guess) |
 
@@ -49,6 +47,9 @@ These documents say how gEdit is built and why, what was planned and what became
 | [archive/v1.2-triage.md](archive/v1.2-triage.md) | The sorting of every open item for v1.2.0, with the owner's answers of 2026-10-17 |
 | [archive/source-review-2026-09.md](archive/source-review-2026-09.md) | What the control manuals, the builders' handbooks and the owner's example programs showed after M8: what gEdit missed, the corrections made, and the roadmap proposals R1 to R10 |
 | [archive/todo-2026-10.md](archive/todo-2026-10.md) | The TODO list as it stood on 2026-10-28, unchanged |
+| [archive/todo-2026-12.md](archive/todo-2026-12.md) | The last TODO list, as it stood on 2026-12-28 when its open items moved to the roadmap, unchanged |
+| [archive/v1.2-finish.md](archive/v1.2-finish.md) | The finish plan of v1.2.0 (parts A to D); what was open of part D is in Phase 5 of the roadmap |
+| [archive/roadmap-2026-12.md](archive/roadmap-2026-12.md) | The roadmap of Phases 0 to 4, row by row, with the releases, as it stood on 2026-12-28 |
 
 ## Vision
 
@@ -111,5 +112,6 @@ Ids you meet in the code and in these documents (`AD-n`, `plan §7.x`, `#n`, `WP
 
 - **Phase 1** (M0–M5), the editor with profiles, transforms and the scripting backend; **Phase 2** (M6–M13), real CAM output safely: lathes, Okuma and Sinumerik, machine configurations, never losing work, checks, extents, address arithmetic, compare and search, multi-channel programs, user profiles and code files; **Phase 3** (P3a, P3b), understand and write: the inspector, hover in context, motion colours, templates; **Phase 4** (P4a–P4h), comfort and geometry: translate, rotate, mirror, drilling-cycle expansion and time, typing help, split and channel views, Find in Folder, your own keys and packages, the profile form. Each is built, reviewed and on `main`; the roadmap rows say how.
 - **After Phase 4** (2026-12-05/06, the owner): the eleven commands as Rust built-in commands, no shipped Python, demo scripts, the Backplot, the Insert panel, the eight-tab ribbon.
-- **v1.2.0** is the first public release. It is what is on the branch `dev` as of 2026-12-06 (merged to `main` when done); the owner's test of the release build (part B of [v1.2-finish.md](v1.2-finish.md)) holds the tag. v1.0.0 and v1.1.0 were tagged and never published.
-- **Not done:** what the owner's review pages still hold open (templates, code data and machine facts are shown as "review pending" or "verify" in the app until the owner signs them off), and the parts D1 to D6 of the finish plan after the tag.
+- **v1.2.0** is the first public release, published on 2026-12-08 from what was on the branch `dev` on 2026-12-06 ([the finish plan](archive/v1.2-finish.md)). v1.0.0 and v1.1.0 were tagged and never published.
+- **Since v1.2.0, on `dev`:** seven more dialects (thirteen in all), the control help round, the settings dialog in its new form and step 1 of the calculator.
+- **Not done:** what the owner's review pages still hold open (templates, code data and machine facts are shown as "review pending" or "verify" in the app until the owner signs them off), and every open item and backlog feature, which are [Phase 5 of the roadmap](roadmap.md#phase-5-clean-table). The work on the user interface and on speed (Phase 6) follows it.

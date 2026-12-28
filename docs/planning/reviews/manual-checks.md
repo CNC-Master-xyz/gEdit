@@ -4,7 +4,7 @@ What only a person on a real machine can see. The checks are grouped by platform
 
 Use the sample programs in `tests/fixtures/exit/` for the bundle checks: open them in gEdit first, not in another editor (they contain a BOM, CRLF, NUL bytes and Windows-1252 bytes on purpose). Use a copy of one of your own programs for the feature checks; never edit the original.
 
-Sources: [TODO.md](../../../TODO.md) "Manual checks", [the plan, section 10 of Phase 4](../phase-4-implementation.md#10-manual-checks-for-the-owner) (P4a and P4e), and the [release checklist](../../releases/checklist.md) (v1.2.0 is the first release that gets the platform checks on all three systems).
+Sources: the "Manual checks" of `TODO.md` (now in [the roadmap](../roadmap.md#5g-tests-ci-and-checks-in-the-app-window)), [the plan, section 10 of Phase 4](../phase-4-implementation.md#10-manual-checks-for-the-owner) (P4a and P4e), and the [release checklist](../../releases/checklist.md) (v1.2.0 is the first release that gets the platform checks on all three systems).
 
 ## 1. macOS (the `.dmg`)
 

@@ -14,7 +14,8 @@ channel presets, a correction and the Sinumerik ISO dialect; the rest of it was 
 five manuals and said that what is not there now is dropped; what the manuals make possible
 is [D7.7](#d77-the-manuals-of-2026-12-26).
 Each finished part is committed to `dev`. This plan is step **D7** of
-[part D of the finish plan](v1.2-finish.md#d-after-v120).
+[part D of the finish plan of v1.2.0](archive/v1.2-finish.md#d-after-v120). What is still open of it
+is in [Phase 5 of the roadmap, package 5d](roadmap.md#5d-the-dialects-added-since-v120).
 
 gEdit reads nine dialects on `dev`, those of D7.1 and D7.2 included, ten with the Brother
 dialect of D7.3, eleven with the Heidenhain DIN/ISO dialect of D7.4, twelve with Mazak series T of D7.7 and thirteen with the Fagor dialect of D7.7. The manuals knowledge base holds enough for more controls
@@ -130,7 +131,7 @@ the entries. The owner decides whether that is enough or the pages are added per
 
 **Still open in the commands** (what a user sees is in
 [the user guide](../user/dialects.md#what-the-commands-do-not-do-on-this-dialect); update both
-together; the cases with their programs are in [TODO.md](../../TODO.md)):
+together; the cases with their programs are in [the roadmap](roadmap.md#okuma-machining-centre)):
 
 - `G301`–`G349` have no entries. A `G15 H=…` with a variable is left as an unknown system; Extents
   words its positions as a coordinate frame.
@@ -184,7 +185,7 @@ the 274 code entries and 73 templates.
 **Still open in the commands** (what a user sees is in the user guide,
 [Haas](../user/dialects.md#what-the-commands-do-on-haas) and
 [Mazak](../user/dialects.md#what-the-commands-do-on-mazak); the cases with their programs are in
-[TODO.md](../../TODO.md) under *Haas and Mazak, still open*; update them together):
+[the roadmap](roadmap.md#haas-and-mazak) under *Haas and Mazak*; update them together):
 
 - Haas setting 29 (`G91` for one block) and an `L` on a straight move are not read.
 - The Mazak second feed `E` is left as written; scaling it needs a data mark of its own and the
@@ -232,8 +233,8 @@ names them).
 
 **Landed** on `dev` through pull request #6 on 2026-12-26 (nine of its ten checks passed; the
 macOS debug bundle job never got a runner). **Still open:** the owner's review of the code
-entries and the templates. What is still open is in [TODO.md](../../TODO.md) under *Brother,
-still open*. Nothing was tried on a machine, and no program written by a CAM system for this
+entries and the templates. What is still open is in [the roadmap](roadmap.md#brother) under
+*Brother*. Nothing was tried on a machine, and no program written by a CAM system for this
 control was available.
 
 **Hurco, dropped** (2026-12-26, with everything else that was waiting:
@@ -291,8 +292,8 @@ manuals of the TNC 426/430 to TNC 640: nothing was tried on a control, no real p
 format was available, and nothing is claimed for the TNC7.
 
 **Still open:** the owner's review (the second reading is done, its findings are fixed or
-listed). Open items are in [TODO.md](../../TODO.md) under
-*Heidenhain DIN/ISO, still open*.
+listed). Open items are in [the roadmap](roadmap.md#heidenhain-diniso) under
+*Heidenhain DIN/ISO*.
 
 **The second step,** which should wait until a real program was seen: scale feed, label checks,
 then the path (centre in its own block, `G90`/`G91` within a block, polar blocks and the other
@@ -358,7 +359,7 @@ Nothing was tried on a machine, and no real program of these builders was availa
 7. **Fagor:** can the programming manual of the 8070 be found? If nobody asks for this control, it
    goes off the plan. Answered on 2026-12-26: the 8065 programming manual arrived ([D7.7](#d77-the-manuals-of-2026-12-26)).
 
-Open items are in [TODO.md](../../TODO.md) under *Presets (D7.6), still open*.
+Open items are in [the roadmap](roadmap.md#presets-and-sinumerik-in-iso-mode) under *Presets and Sinumerik in ISO mode*.
 
 ### D7.7 The manuals of 2026-12-26
 
@@ -394,8 +395,8 @@ as the paper proves:
   `N90:` and references in brackets, each as a profile option that is off for every other dialect;
   the editor and the crate are held together by `tests/fixtures/fagor-8065/reader.json`. The name,
   the refusals and the cut were decided in the working session, not by the owner. Nothing was tried
-  on a control, and no real program was available. Open: *Fagor, still open* in
-  [TODO.md](../../TODO.md).
+  on a control, and no real program was available. Open: *Fagor* in
+  [the roadmap](roadmap.md#fagor).
 - **Mazak Integrex, EIA/ISO turning:** [the paper](syntax/mazak-integrex.md) is written
   (2026-12-26). The class book does not carry it; the facts come from the Matrix EIA/ISO
   manual for the Integrex IV that the knowledge base already held (H740PB0031E). Its verdict:
@@ -419,12 +420,12 @@ as the paper proves:
   two parts leave it open. **Nothing was tried on a machine or on a real program, and
   the facts come from H740PB0031E, not from the class book.** The limits are in
   [the user guide](../user/dialects.md#what-the-commands-do-on-mazak-series-t), the open points in
-  [TODO.md](../../TODO.md) under *Mazak series T, still open*.
+  [the roadmap](roadmap.md#mazak-series-t) under *Mazak series T*.
 - **Okuma OSP-P300S:** [the paper](syntax/okuma-p300s-additions.md) on what the two small
   manuals add to the Okuma lathe dialect, and the build from it (on `dev` since 2026-12-26,
   pull request #10): the tool list reads the tool words of a lathe with a tool changer (`TL=`,
   `TD=`, `TS=`), which it did not before, and the code file has 22 new entries. Open items
-  are in [TODO.md](../../TODO.md) under *Okuma OSP-P300S, still open*. Both manuals are for
+  are in [the roadmap](roadmap.md#okuma-osp-p300s) under *Okuma OSP-P300S*. Both manuals are for
   the lathe controls; neither is the programming manual of the OSP-P300 machining centre.
 
 **Dropped,** as this session reads the owner's sentence (everything that was waiting for a
@@ -438,7 +439,7 @@ manual, a program or a decision and is not covered by the five manuals):
   anything. What is on `dev` stays marked as not tried on real output.
 
 Not dropped: the open items of the dialects that are on `dev`, which are in
-[TODO.md](../../TODO.md).
+[the roadmap, package 5d](roadmap.md#5d-the-dialects-added-since-v120).
 
 ## D7.0 findings: what adding a dialect touches
 

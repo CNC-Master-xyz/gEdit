@@ -67,7 +67,7 @@ rather than ticking it.
 
 ## The release's own checks
 
-- [ ] The release's manual checks from the phase plan (§10 of [phase-4-implementation.md](../planning/phase-4-implementation.md#10-manual-checks-for-the-owner)) are done, or what is not done is written into the notes as a known limit. (v1.2.0: the owner's test, part B of [v1.2-finish.md](../planning/v1.2-finish.md#b-the-owners-test-of-v120-holds-the-tag).)
+- [ ] The release's manual checks from the phase plan (§10 of [phase-4-implementation.md](../planning/phase-4-implementation.md#10-manual-checks-for-the-owner)) are done, or what is not done is written into the notes as a known limit. (v1.2.0: the owner's test, part B of [v1.2-finish.md](../planning/archive/v1.2-finish.md#b-the-owners-test-of-v120-holds-the-tag).)
 
 ## Publish
 
