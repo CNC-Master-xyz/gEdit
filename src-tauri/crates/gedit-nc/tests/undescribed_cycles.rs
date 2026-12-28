@@ -193,7 +193,13 @@ fn expand_refuses_the_call_of_a_cycle_without_data() {
             );
         }
         // One that works where it is defined leaves the hole.
-        for cycle in ["CYCL DEF 400 PROBE Q1=2", "CYCL DEF 270 CONTOUR DATA"] {
+        for cycle in [
+            "CYCL DEF 400 PROBE Q1=2",
+            "CYCL DEF 270 CONTOUR DATA",
+            "CYCL DEF 239 LOAD Q570=1",
+            "CYCL DEF 800 ADJUST",
+            "CYCL DEF 1032 WHEEL",
+        ] {
             let got = answer(KLARTEXT, "expand_cycles", EXPAND, &klartext(cycle, call));
             assert!(got.text.matches("L Z-20").count() > 1, "{cycle}");
         }
@@ -239,4 +245,58 @@ fn the_reports_do_not_take_the_call_for_the_old_cycle() {
             assert!(drawn.dump().contains(name), "{}", drawn.dump());
         }
     }
+}
+
+/// A definition that is no machining cycle for certain does not end `M89` (TNC 640 cycles p. 66
+/// names `M99` and a machining cycle defined with `CYCL DEF`): the positions behind it may be
+/// calls, so none is read as a plain move.
+#[test]
+fn a_definition_nobody_knows_does_not_end_the_modal_call() {
+    for (cycle, name) in [
+        ("CYCL DEF 892 CHECK UNBALANCE Q450=0", "CYCL DEF 892"),
+        ("SEL CYCLE \"TNC:\\X.H\"", "SEL CYCLE"),
+    ] {
+        let mut program = klartext(cycle, "L X+50 Y+50 R0 FMAX");
+        program[12] = "L X+10 Y+10 R0 FMAX M89";
+        let got = answer(KLARTEXT, "expand_cycles", EXPAND, &program);
+        assert_eq!(got.text, program.join("\n"), "{cycle}");
+        assert!(got.on(CALLED).contains(&"no-schema"), "{}", got.whole);
+        let time = answer(KLARTEXT, "time_estimate", TIME, &program);
+        assert!(time.on(CALLED).join(" ").contains(name), "{}", time.whole);
+        // Extents says it once, at the first block that runs the cycle.
+        let extents = answer(KLARTEXT, "extents", "{}", &program);
+        let said = extents.on(CALLED - 1).join(" ");
+        assert!(said.contains(name), "{}", extents.whole);
+    }
+}
+
+/// Address Arithmetic groups a call with its definition and does so by the interpreter: a call of
+/// a cycle nobody described is left and said, not changed with the cycle defined before.
+#[test]
+fn address_arithmetic_leaves_the_call_of_a_cycle_without_data() {
+    const ADD: &str = r#"{"operation": "add", "operand": 5, "addresses": ["X"]}"#;
+    for (cycle, _) in REPLACE {
+        let last = "L X+50 Y+50 R0 FMAX M99";
+        let got = answer(KLARTEXT, "address_arithmetic", ADD, &klartext(cycle, last));
+        assert!(got.text.contains(last), "{cycle}: {}", got.text);
+        let said = got.on(CALLED);
+        assert!(said.contains(&"cycle-not-reviewed"), "{}", got.whole);
+    }
+    // The positions behind it under `M89` too.
+    for cycle in ["SEL CYCLE \"TNC:\\X.H\"", "CYCL DEF 892 CHECK UNBALANCE"] {
+        let mut program = klartext(cycle, "L X+50 Y+50 R0 FMAX");
+        program[12] = "L X+10 Y+10 R0 FMAX M89";
+        let got = answer(KLARTEXT, "address_arithmetic", ADD, &program);
+        assert!(got.text.contains(program[15]), "{cycle}: {}", got.text);
+        let said = got.on(CALLED);
+        assert!(said.contains(&"cycle-not-reviewed"), "{}", got.whole);
+    }
+    // One that works where it is defined leaves the cycle that is described.
+    let program = klartext("CYCL DEF 400 PROBE", "L X+50 Y+50 R0 FMAX M99");
+    let got = answer(KLARTEXT, "address_arithmetic", ADD, &program);
+    assert!(
+        got.text.contains("L X+55 Y+50 R0 FMAX M99"),
+        "{}",
+        got.whole
+    );
 }

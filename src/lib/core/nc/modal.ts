@@ -122,7 +122,7 @@ const MACHINING_CYCLES = new Set([
 ]);
 
 /** The cycles that work where they are defined, besides the touch probe cycles 400 to 499 and 1400 to 1499. */
-const DEFINITION_CYCLES = new Set([239, 270, 271, 285, 600, 601, 800, 801, 892]);
+const DEFINITION_CYCLES = new Set([239, 270, 271, 285, 600, 601, 800, 801, 1000, 1001, 1002, 1030, 1032, 1033]);
 
 /**
  * `numbered_cycle` in `modal.rs`, which names the manual pages: what a cycle that the code data
@@ -1071,7 +1071,7 @@ export class ModalInterpreter {
    */
   private applyUndescribed(tokens: readonly NcToken[], line: number, masked: string): void {
     let found = SELECTS_CYCLE.test(masked) ? 'SEL CYCLE' : null;
-    let unread = false;
+    let machining = false;
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i];
       let number: string | undefined;
@@ -1094,13 +1094,13 @@ export class ModalInterpreter {
       const definition = undescribed ? numberedCycle(number) : null;
       if (definition === null) continue;
       found = name;
-      unread = definition === 'unread';
+      machining = definition === 'machining';
     }
     if (found === null) return;
     this.s.definedCycle = { code: found, line, pitchFeed: false };
-    // The next machining cycle ends `M89`. One nobody knows may be none, so the positions still
-    // count as calls.
-    if (!unread) this.s.modalCall = null;
+    // The next machining cycle defined with `CYCL DEF` ends `M89`. Behind one nobody knows and
+    // behind `SEL CYCLE` the positions still count as calls.
+    if (machining) this.s.modalCall = null;
   }
 
   /** Rule 11: a cycle defined once and run where it is called (§7.4 rules 1–4). */

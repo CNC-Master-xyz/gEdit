@@ -132,6 +132,25 @@
       ]
     },
     {
+      "name": "the numbers that work where they are defined leave it",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "", "CYCL DEF 239"],
+        ["CYCL DEF 200", "", "CYCL DEF 600"],
+        ["CYCL DEF 200", "", "CYCL DEF 601"],
+        ["CYCL DEF 200", "", "CYCL DEF 800"],
+        ["CYCL DEF 200", "", "CYCL DEF 801"],
+        ["CYCL DEF 200", "", "CYCL DEF 1000"],
+        ["CYCL DEF 200", "", "CYCL DEF 1001"],
+        ["CYCL DEF 200", "", "CYCL DEF 1002"],
+        ["CYCL DEF 200", "", "CYCL DEF 1030"],
+        ["CYCL DEF 200", "", "CYCL DEF 1032"],
+        ["CYCL DEF 200", "", "CYCL DEF 1033"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+50 R0 FMAX M99"]
+      ]
+    },
+    {
       "name": "CYCL DEF 13.0 ORIENTATION leaves it",
       "profile": "heidenhain-klartext",
       "lines": [
@@ -218,6 +237,36 @@
         ["CYCL DEF 380", "CYCL DEF 380", "L X+30 R0 FMAX"],
         ["CYCL DEF 272", "", "CYCL DEF 272 OCM"],
         ["CYCL DEF 272", "", "L X+40 R0 FMAX"]
+      ]
+    },
+    {
+      "name": "the modal call stays behind 892",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M89"],
+        ["CYCL DEF 892", "", "CYCL DEF 892 CHECK UNBALANCE"],
+        ["CYCL DEF 892", "CYCL DEF 892", "L X+30 R0 FMAX"]
+      ]
+    },
+    {
+      "name": "the modal call stays behind SEL CYCLE",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M89"],
+        ["SEL CYCLE", "", "SEL CYCLE \"TNC:\\X.H\""],
+        ["SEL CYCLE", "SEL CYCLE", "L X+30 R0 FMAX"]
+      ]
+    },
+    {
+      "name": "the modal call stays behind a probing cycle",
+      "profile": "heidenhain-klartext",
+      "lines": [
+        ["CYCL DEF 200", "", "CYCL DEF 200 DRILLING"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+10 R0 FMAX M89"],
+        ["CYCL DEF 200", "", "CYCL DEF 400 PROBE"],
+        ["CYCL DEF 200", "CYCL DEF 200", "L X+30 R0 FMAX"]
       ]
     },
     {

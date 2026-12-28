@@ -1161,17 +1161,34 @@ pub enum Definition {
 ///
 /// The machining cycles are the list "before a cycle call" of the TNC 426 (Klartext p. 230) and
 /// the table of the TNC 640 (cycles p. 896-898). From their definition work 239 (p. 425), 270, 271
-/// and 285 (p. 289, 315, 406), 800, 801 and 892 (p. 898) and all touch probe cycles, among them
-/// the cameras 600 and 601 (p. 615, 817, 822).
+/// and 285 (p. 289, 315, 406), 800 and 801 (p. 449, 454, 898), 1000 to 1002, 1030, 1032 and 1033
+/// (p. 586-602) and all touch probe cycles, among them the cameras 600 and 601 (p. 615, 822, 901).
 ///
-/// 238 moves the axes to measure the machine and cuts nothing (p. 422); p. 423 has it called and
-/// the table on p. 897 has it work from its definition, so it is not known here.
+/// Of two numbers it is not known. 238 moves the axes to measure the machine and cuts nothing
+/// (p. 422); p. 423 has it called, the table on p. 897 has it work from its definition. 892 works
+/// from its definition in the table on p. 898, and neither the list on p. 64 nor its own pages
+/// (p. 464-465) say so.
 ///
 /// The TypeScript twin is `numberedCycle` in `modal.ts`.
 fn numbered_cycle(number: Option<&str>) -> Option<Definition> {
     let whole = number.and_then(|number| number.split('.').next()?.parse::<i64>().ok());
     match whole {
-        Some(239 | 270 | 271 | 285 | 400..=499 | 600 | 601 | 800 | 801 | 892 | 1400..=1499) => None,
+        Some(
+            239
+            | 270
+            | 271
+            | 285
+            | 400..=499
+            | 600
+            | 601
+            | 800
+            | 801
+            | 1000..=1002
+            | 1030
+            | 1032
+            | 1033
+            | 1400..=1499,
+        ) => None,
         Some(
             1
             | 3..=6
@@ -1201,8 +1218,9 @@ fn numbered_cycle(number: Option<&str>) -> Option<Definition> {
 }
 
 /// `SEL CYCLE` names a program that the next cycle call runs (TNC 640 cycles p. 66).
-fn selects_cycle(masked: &str) -> bool {
-    let text = upper(masked);
+fn selects_cycle(tokens: &[Token]) -> bool {
+    let code = tokens.iter().filter(|token| token.kind != Kind::Comment);
+    let text = upper(&code.map(|token| token.text.as_str()).collect::<String>());
     text.match_indices("SEL").any(|(at, word)| {
         let behind = &text[at + word.len()..];
         let name = behind.trim_start();
@@ -1886,7 +1904,7 @@ impl<'a> ModalInterpreter<'a> {
             self.mcall = None;
         }
         if self.has_definitions {
-            self.apply_undescribed(tokens, line, masked);
+            self.apply_undescribed(tokens, line);
         }
         for (code, place) in &codes {
             self.apply_code(code, line, *place);
@@ -2729,9 +2747,9 @@ impl<'a> ModalInterpreter<'a> {
     /// `SEL CYCLE`) replaces the one before it as well. A call runs it under the name it is written
     /// with, and nothing else is known of it. The number says which ones leave the cycle defined
     /// before (`numbered_cycle`).
-    fn apply_undescribed(&mut self, tokens: &[Token], line: i64, masked: &str) {
+    fn apply_undescribed(&mut self, tokens: &[Token], line: i64) {
         let mut found = None;
-        if selects_cycle(masked) {
+        if selects_cycle(tokens) {
             found = Some((Definition::Program, "SEL CYCLE".to_string()));
         }
         for (i, token) in tokens.iter().enumerate() {
@@ -2770,9 +2788,9 @@ impl<'a> ModalInterpreter<'a> {
             found = Some((definition, name));
         }
         if let Some((definition, code)) = found {
-            // The next machining cycle ends `M89`. One nobody knows may be none, so the positions
-            // still count as calls.
-            if definition != Definition::Unread {
+            // The next machining cycle defined with `CYCL DEF` ends `M89` (TNC 640 cycles p. 66).
+            // Behind one nobody knows and behind `SEL CYCLE` the positions still count as calls.
+            if definition == Definition::Machining {
                 self.modal_call = None;
             }
             self.block_undescribed = Some(definition);

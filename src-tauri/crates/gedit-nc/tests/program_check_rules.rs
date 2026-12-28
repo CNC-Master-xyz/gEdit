@@ -742,8 +742,8 @@ fn a_cycle_that_works_where_it_is_defined_leaves_the_one_to_call() {
     let iso = Control::new(DIN_ISO, "defaults");
     let call = "L X+50 R0 FMAX M99";
     let none: [String; 0] = [];
-    // TNC 640 cycles p. 425, 817, 822, 898.
-    for number in [239, 270, 600, 601, 800, 801, 892] {
+    // TNC 640 cycles p. 425, 586, 602, 817, 822, 898.
+    for number in [239, 270, 600, 601, 800, 801, 1000, 1033] {
         let cycle = format!("CYCL DEF {number}");
         let run = |before: &str| {
             let body = ["TOOL CALL 6 Z S5000", before, &cycle, call];
@@ -767,8 +767,9 @@ fn a_cycle_not_known_as_a_machining_cycle_needs_no_m3() {
     let iso = Control::new(DIN_ISO, "defaults");
     let call = "L X+50 R0 FMAX M99";
     let none: [String; 0] = [];
-    // 238 measures the machine (p. 422), and the others are in no manual gEdit was written from.
-    for number in [234, 235, 238, 299, 819, 890] {
+    // 238 measures the machine (p. 422), of 892 the pages do not agree (p. 64, 464, 898), and the
+    // others are in no manual gEdit was written from.
+    for number in [234, 235, 238, 299, 819, 890, 892] {
         let body = [
             "CYCL DEF 200 DRILL",
             "TOOL CALL 6 Z S5000",
