@@ -997,7 +997,7 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       // P4b fix batch 3 (NC-6): CYCL CALL POS, whose feed counts for its own block only.
       'CYCL DEF 26', 'PATTERN DEF', 'CYCL CALL POS', 'CYCL DEF 200', 'CYCL DEF 201', 'CYCL DEF 204', 'CYCL DEF 208', 'CYCL DEF 240', 'CYCL DEF 241', 'CYCL DEF 262', 'CYCL DEF 263', 'CYCL DEF 264', 'CYCL DEF 265', 'CYCL DEF 267', 'CYCL DEF 251', 'CYCL DEF 252', 'CYCL DEF 253', 'CYCL DEF 254', 'CYCL DEF 256',
       // Wave Y (T093-T095): the pattern calls 220 and 221 (224 since: it runs a tap as they do), face milling 233 and the contour data of cycle 20.
-      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
+      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 291', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
       'PLANE SPATIAL', 'PLANE PROJECTED', 'PLANE EULER', 'PLANE VECTOR', 'PLANE POINTS', 'PLANE RELATIV',
       'PLANE AXIAL', 'PLANE RESET', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
       // v1.2.0 manual-check fix round (D6-8): the words that choose between the two rotary solutions.

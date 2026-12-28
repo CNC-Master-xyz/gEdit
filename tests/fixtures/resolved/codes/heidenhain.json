@@ -920,7 +920,6 @@
       "description": "Gives, in sub-block 13.1, the angle from 0 to 360 degrees the spindle is stopped at. It does not turn the spindle by itself: M19 or M20 does, depending on the machine. Cycles 202, 204 and 209 use it inside, so define it again after them if you need your own angle.",
       "group": "cycle",
       "label": "Spindle orientation",
-      "ownSpindle": "orients",
       "review": "pending",
       "sets": {}
     },
@@ -4370,6 +4369,17 @@
       }
     },
     {
+      "code": "CYCL DEF 291",
+      "description": "Couples the spindle to the movement of the axes for turning by interpolation, or takes the coupling back. It stops the spindle and turns it to the centre itself, so no M3 is written. It runs at the next CYCL CALL, M99 or M89. gEdit has no help for its words yet.",
+      "group": "cycle",
+      "label": "Turning by interpolation, coupling",
+      "ownSpindle": "orients",
+      "review": "pending",
+      "sets": {
+        "cycle": "define"
+      }
+    },
+    {
       "actsAtDefinition": true,
       "code": "CYCL DEF 14",
       "description": "Lists, in sub-block 14.1, the labels of up to 12 subprograms whose contours are laid over each other into one contour for the SL cycles that follow (21 to 25). It acts from its definition on and is never called.",
@@ -5102,6 +5112,7 @@
     },
     {
       "axisWords": "machine",
+      "builderDatum": true,
       "code": "M92",
       "conflicts": [
         "tcp"
