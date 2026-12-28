@@ -655,8 +655,8 @@
    "ch": "Y",
    "after": "",
    "previousLine": null,
-   "space": false,
-   "why": "after an assignment value: the tokenizer reads one word"
+   "space": true,
+   "why": "a word after the value X=R1"
   },
   {
    "profile": "sinumerik",

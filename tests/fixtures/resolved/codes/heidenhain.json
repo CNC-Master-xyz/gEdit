@@ -9484,7 +9484,7 @@
     {
       "actsAtDefinition": true,
       "code": "CYCL DEF 271",
-      "description": "Gives the OCM cycles 272 to 274 their depth, allowances, surface and clearance height. It acts from its definition on and is never called: the cycles that follow use its values until cycle 271 is defined again. The contour stands before it, in CONTOUR DEF or cycle 14. Q203 and Q260 are absolute positions on the tool axis. For a TNC 640 with the OCM option.",
+      "description": "Gives the OCM cycles 272 to 274 their depth, allowances, surface and clearance height. It acts from its definition on and is never called: the cycles that follow use its values until cycle 271 is defined again. The contour stands before it, in CONTOUR DEF or cycle 14; an open boundary needs CONTOUR DEF. Q203 and Q260 are absolute positions on the tool axis. For a TNC 640 with the OCM option.",
       "group": "cycle",
       "label": "OCM contour data",
       "params": [
@@ -9531,7 +9531,7 @@
         },
         {
           "address": "Q569",
-          "label": "First contour: 0 a pocket, 1 an open boundary",
+          "label": "First contour of CONTOUR DEF: 0 a pocket, 1 an open boundary",
           "max": 1,
           "min": 0,
           "position": "none",

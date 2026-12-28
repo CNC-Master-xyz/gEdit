@@ -236,7 +236,9 @@ describe('cycles taken over from the Klartext file', () => {
       expect(entry(`G${n}`).description, `G${n}`).not.toMatch(/no help for its words/);
     }
     // 640z 298-313: the contour of this format comes from G37 or %:CNT:.
-    for (const n of [272, 273, 274, 292]) expect(entry(`G${n}`).description, `G${n}`).toContain('G37 or %:CNT:');
+    expect(entry('G292').description).toContain('G37 or %:CNT:');
+    // 5h-39, 640z 313, 317: the OCM cycles name CONTOUR DEF and cycle 14, which is G37 here.
+    for (const n of [271, 272, 273, 274]) expect(entry(`G${n}`).description, `G${n}`).toMatch(/CONTOUR DEF or G37/);
     // 640z 377, 386: what the first word chooses.
     expect(param('G291', 'Q560')?.label).toMatch(/0 off, 1 on/);
     expect(param('G292', 'Q560')?.label).toMatch(/0 mills .*1 turns/);
@@ -525,6 +527,8 @@ describe('5h-31: the probing cycles', () => {
     expect(entry('G403').description).toContain('With Q312 at 4 to 6 the offset goes into the active line of the preset table, whatever Q305 says');
     // p.615: these three may run with a datum shift and a rotation in force, the 4xx cycles may not.
     expect(entry('G1410').description).toContain('G28 and G72 have to be off');
+    // 5h-39: p. 615 names all five for the cycles 400 to 499; p. 786 says which of them G444 stops at.
+    expect(entry('G444').description).toMatch(/G53, G54, G28, G72 and G73 have to be off, .*only G28 and G72 stop the program/);
     expect(entry('G400').description).toContain('G53, G54, G28, G72 and G73 have to be off');
   });
 
@@ -591,6 +595,15 @@ describe('5h-31: the probing cycles', () => {
     // p.785-787: the normal of a face has a sign, and the tolerance is a text.
     for (const q of ['Q581', 'Q582', 'Q583']) expect(param('G444', q), q).toMatchObject({ min: -10, max: 10, decimals: true });
     expect(label('G444', 'QS400')).toContain('as text');
+    // 5h-39: p. 624 (a target with ?), p. 733-734 (limits of 0, corrections add up), p. 803, p. 835.
+    for (const code of ['G1410', 'G1411', 'G1420']) expect(label(code, 'Q1125'), code).toMatch(/with a \? target 1 and 2 do nothing/);
+    for (const code of ['G421', 'G422', 'G423', 'G424', 'G425', 'G426', 'G427', 'G430']) {
+      expect(entry(code).description, code).toContain('Limits of 0 switch the tolerance check off.');
+      // p. 769: 430 checks for breakage only.
+      expect((entry(code).description ?? '').includes('adds its deviation to the value in the tool table'), code).toBe(code !== 'G430');
+    }
+    expect(label('G460', 'Q455')).toContain('writes over the table');
+    expect(label('G450', 'QS409')).toContain('the average');
   });
 
   it('tool measuring: say which value is written, and which one locks the tool (640z p.880-891, 340590-11 p.313-317)', () => {
