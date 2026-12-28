@@ -11,6 +11,7 @@ use gedit_nc::json::{Json, Obj};
 const KLARTEXT: &str = "heidenhain-klartext";
 const DIN_ISO: &str = "heidenhain-iso";
 const OKUMA_MILL: &str = "okuma-osp-mill";
+const BROTHER: &str = "brother";
 
 fn load(path: &str) -> Json {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
@@ -953,4 +954,378 @@ fn a_cycle_that_may_be_one_to_call_gives_no_fault() {
     }
     assert_eq!(klartext.in_body(check, &["CYCL CALL"]), ["1 error"]);
     assert_eq!(iso.in_body(check, &["G79"]), ["1 error"]);
+}
+
+// -- the labels of a TNC, and the jumps to them (5d-29, 5d-30) ----------------------
+
+/// `(line, message)` of the jump targets of a program with these numbered lines behind its start.
+fn targets(control: &Control, body: &[&str]) -> Vec<(i64, String)> {
+    let (head, end) = if control.dialect == KLARTEXT {
+        ("0 BEGIN PGM T MM", "99 END PGM T MM")
+    } else {
+        ("%T G71 *", "N99999999 %T G71 *")
+    };
+    let program = [&[head], body, &[end]].concat();
+    control
+        .found("jumpTargets", &program)
+        .into_iter()
+        .map(|(at, message)| {
+            let line = at.strip_suffix(" error").expect("an error");
+            (line.parse().expect("a line"), message)
+        })
+        .collect()
+}
+
+fn row(line: i64, message: &str) -> (i64, String) {
+    (line, message.to_string())
+}
+
+#[test]
+fn a_call_of_a_label_that_stands_nowhere_is_an_error() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let iso = Control::new(DIN_ISO, "defaults");
+    let none = [];
+    for (block, label) in [
+        ("5 CALL LBL 4", "4"),
+        ("5 CALL LBL1 REP 10/10", "1"),
+        ("CALL LBL 04 REP 3 ; LBL 4", "4"),
+        ("5 CALL LBL \"UP1\"", "\"UP1\""),
+        ("5 FN 9: IF +Q1 EQU +Q3 GOTO LBL 5", "5"),
+        ("FN12: IF+10 LT+10 GOTO LBL5", "5"),
+        ("5 FN 10: IF +Q1 NE +0 GOTO LBL \"END\"", "\"END\""),
+    ] {
+        let message = format!("{block}: no label {label} in this program");
+        assert_eq!(targets(&klartext, &[block]), [row(2, &message)]);
+        let set = format!("9 LBL {label}");
+        assert_eq!(targets(&klartext, &[block, "8 M30", &set, "9 LBL 0"]), none);
+        assert_eq!(targets(&klartext, &[&set, block]), none);
+    }
+    for (block, label) in [
+        ("N20 L4,0 *", "4"),
+        ("L4,3*", "4"),
+        ("N20 L \"UP1\",0 *", "\"UP1\""),
+        ("N20 D09 P01 +Q1 P02 +0 P03 9 *", "9"),
+        ("D9 P01 +Q1 P02 +0 P03 9 *", "9"),
+        ("N20 D12 P01 +Q1 P02 +Q3 P03 \"END\" *", "\"END\""),
+    ] {
+        let message = format!("{block}: no label {label} in this program");
+        assert_eq!(targets(&iso, &[block]), [row(2, &message)]);
+        let set = format!("N90 G98 L{label} *");
+        assert_eq!(
+            targets(&iso, &[block, "N80 M30 *", &set, "N95 G98 L0 *"]),
+            none
+        );
+    }
+    // Numbers compare as numbers.
+    assert_eq!(targets(&klartext, &["1 LBL 04", "2 CALL LBL 4"]), none);
+    // The label of another program of the file is none of this one.
+    let two = [
+        "0 BEGIN PGM A MM",
+        "1 CALL LBL 1",
+        "2 M30",
+        "3 END PGM A MM",
+        "0 BEGIN PGM B MM",
+        "1 LBL 1",
+        "2 LBL 0",
+        "3 END PGM B MM",
+    ];
+    assert_eq!(klartext.found("jumpTargets", &two).len(), 1);
+}
+
+#[test]
+fn a_label_is_set_once_and_label_0_is_not_called() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let iso = Control::new(DIN_ISO, "defaults");
+    let twice =
+        "label 4 is set 2 times in this program (lines 2, 4); the control takes each label once";
+    assert_eq!(
+        targets(&klartext, &["1 LBL 4", "2 LBL 0", "3 LBL 04", "4 LBL 0"]),
+        [row(4, twice)]
+    );
+    assert_eq!(
+        targets(
+            &iso,
+            &["N1 G98 L4 *", "N2 G98 L0 *", "N3 G98 L4 *", "N4 G98 L0 *"]
+        ),
+        [row(4, twice)]
+    );
+    assert_eq!(
+        targets(&klartext, &["1 LBL \"UP\"", "2 LBL \"UP\""]).len(),
+        1
+    );
+    assert_eq!(
+        targets(&klartext, &["1 CALL LBL 0", "2 FN 9: IF +0 EQU +0 GOTO LBL 0", "3 LBL 0"]),
+        [
+            row(2, "1 CALL LBL 0: label 0 only ends a subprogram; it cannot be called"),
+            row(3, "2 FN 9: IF +0 EQU +0 GOTO LBL 0: label 0 only ends a subprogram; a jump cannot go to it"),
+        ]
+    );
+    assert_eq!(
+        targets(&iso, &["N1 L0,0 *", "N2 D11 P01 +0 P02 +0 P03 0 *"]).len(),
+        2
+    );
+}
+
+#[test]
+fn where_the_label_is_not_certain_nothing_is_said() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let iso = Control::new(DIN_ISO, "defaults");
+    let none = [];
+    for body in [
+        &["1 CALL LBL QS5"][..],
+        &["1 CALL LBL Q5", "2 FN 9: IF +Q1 EQU +Q3 GOTO LBL QS5"],
+        // Upper and lower case, a number as a name: not in the manuals.
+        &["1 CALL LBL \"up1\"", "2 LBL \"UP1\"", "3 LBL \"Up1\""],
+        &["1 CALL LBL 4", "2 LBL \"4\""],
+        &["1 CALL LBL 4", "2 LBL QS1"],
+        // A label nobody calls, and the label of another function.
+        &["1 LBL 7", "2 LBL 0"],
+        &[
+            "1 BLK FORM ROTATION Z DIM_D LBL 5",
+            "2 CYCL DEF 14.0 CONTOUR",
+            "3 CYCL DEF 14.1 CONTOUR LABEL1 /2",
+        ],
+        &["1 FUNCTION COUNT REPEAT LBL \"X\""],
+        &["/1 LBL 3", "/2 LBL 3"],
+        &["1 ; CALL LBL 9"],
+    ] {
+        assert_eq!(targets(&klartext, body), none, "{body:?}");
+    }
+    for body in [
+        &[
+            "N1 L Q5 *",
+            "N2 D09 P01 +Q1 P02 +Q3 P03 QS5 *",
+            "N3 D09 P01 +Q1 P02 +Q3 P03 Q5 *",
+        ][..],
+        &["N1 G99 T1 L+0 R+5 *", "N2 G99 T1 L5 R+5 *"],
+        &[
+            "N1 D01 P01 +Q1 P02 +Q3 P03 5 *",
+            "N2 D19 P01 +1 P02 +2 P03 5 *",
+        ],
+        &["N1 G98 L99 *"],
+        &["N1 G200 Q200=2 Q201=-20 *", "N2 G01 X+1 F100 *"],
+    ] {
+        assert_eq!(targets(&iso, body), none, "{body:?}");
+    }
+    // A part of a program: its label may stand in the rest.
+    assert_eq!(
+        klartext.found("jumpTargets", &["1 CALL LBL 4", "2 LBL 5", "3 LBL 5"]),
+        []
+    );
+    let program = [
+        "0 BEGIN PGM T MM",
+        "1 CALL LBL 4",
+        "2 L X+1",
+        "3 END PGM T MM",
+    ];
+    let part = klartext.answer(&program, Some((2, 3)));
+    assert_eq!(findings(&part, "jumpTargets"), []);
+}
+
+#[test]
+fn the_first_of_two_programs_without_its_last_block_gets_a_warning() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let second = ["0 BEGIN PGM B MM", "1 M30", "2 END PGM B MM"];
+    let found = |first: &[&str]| klartext.found("programFrame", &[first, &second].concat());
+    let cut = found(&["0 BEGIN PGM A MM", "1 M30"]);
+    assert_eq!(cut.len(), 1, "{cut:?}");
+    assert_eq!(cut[0].0, "3 warning");
+    assert_eq!(
+        cut[0].1,
+        "0 BEGIN PGM B MM: a new program starts, and the last block of the program 0 BEGIN PGM A MM (line 1) is missing: END PGM with its name"
+    );
+    assert_eq!(found(&["0 BEGIN PGM A MM", "1 M30", "2 END PGM A MM"]), []);
+    // The last block of a DIN/ISO program may stand without its number.
+    let iso = Control::new(DIN_ISO, "defaults");
+    let found = iso.found("programFrame", &["%A G71 *", "N10 M30 *", "%A G71 *"]);
+    assert!(
+        !found
+            .iter()
+            .any(|(_, message)| message.contains("a new program starts")),
+        "{found:?}"
+    );
+    // The same program pasted twice, the second time with its last block and without it.
+    let short = ["0 BEGIN PGM A MM", "1 L X+1 FMAX", "2 M30"];
+    let iso_short = ["%A G71 *", "N10 G00 X+0 *", "N20 M30 *"];
+    for (control, first, last, start) in [
+        (&klartext, &short, "3 END PGM A MM", "0 BEGIN PGM A MM"),
+        (&iso, &iso_short, "N99999999 %A G71 *", "%A G71 *"),
+        (&iso, &iso_short, "%A G71 *", "%A G71 *"),
+    ] {
+        let warned = |program: &[&str]| -> Vec<Finding> {
+            let found = control.found("programFrame", program).into_iter();
+            found
+                .filter(|(_, message)| message.contains("a new program starts"))
+                .collect()
+        };
+        let whole = [&first[..], &first[..], &[last]].concat();
+        for program in [&whole[..], &whole[..6]] {
+            let found = warned(program);
+            assert_eq!(found.len(), 1, "{program:?}: {found:?}");
+            assert_eq!(found[0].0, "4 warning");
+            let missing = format!("the last block of the program {start} (line 1) is missing");
+            assert!(found[0].1.contains(&missing), "{found:?}");
+        }
+        assert_eq!(warned(&[&first[..], &[last]].concat()), []);
+        // No code behind the last block: a comment, a structure line, the end mark of a file.
+        for behind in ["N80 ; end", "* - end", "N80 * - end", "\u{1a}", "\u{3}"] {
+            let program = [&first[..], &[last, behind]].concat();
+            assert_eq!(warned(&program), [], "{behind:?}");
+        }
+    }
+}
+
+// -- Brother (5d-20) ----------------------------------------------------------------
+
+#[test]
+fn a_tool_change_leaves_the_turning_spindle_running() {
+    // M140X1 operation manual p. 250-252.
+    let brother = Control::new(BROTHER, "defaults");
+    let rows = |program: &[&str]| -> Vec<String> {
+        let whole = [&["O0001", "G90 G54"], program, &["M30"]].concat();
+        let answer = brother.answer(&whole, None);
+        let checks = ["spindleOff", "toolChangeSpindle"].iter();
+        checks
+            .flat_map(|check| findings(&answer, check))
+            .map(|(at, _)| at)
+            .collect()
+    };
+    let none: [&str; 0] = [];
+    let change = "G100 T2 X0. Y0. Z50.";
+    assert_eq!(rows(&["M142", "M303 S500", change, "G1 X40. F0.2"]), none);
+    assert_eq!(
+        rows(&["M142 M303 S500", "G100 T2 X0. Z50.", "G1 X40. F0.2"]),
+        none
+    );
+    // The change still stops the milling spindle, and each spindle code stops the other.
+    assert_eq!(
+        rows(&["M3 S500", "G1 X1. F100.", change, "G1 X40. F100."]),
+        ["6 warning"]
+    );
+    let head = ["M142", "M303 S500", change];
+    assert_eq!(
+        rows(&[&head[..], &["M141", "G1 X40. F100."]].concat()),
+        ["7 warning"]
+    );
+    assert_eq!(
+        rows(&[&head[..], &["M305", "G1 X40. F100."]].concat()),
+        ["7 warning"]
+    );
+    assert_eq!(
+        rows(&["M3 S500", "G1 X1. F100.", "M142", "G1 X40. F0.2"]),
+        ["6 warning"]
+    );
+    // A subprogram: which spindle is selected is not known, until a code says it.
+    let called = |body: &[&str]| {
+        let whole = [&["O0001", "M98 P2", "M30", "O0002"], body, &["M99"]].concat();
+        let answer = brother.answer(&whole, Some((4, whole.len())));
+        let mut found = findings(&answer, "toolChangeSpindle");
+        found.extend(findings(&answer, "spindleOff"));
+        found.into_iter().map(|(at, _)| at).collect::<Vec<_>>()
+    };
+    assert_eq!(called(&[change, "G1 X40. F0.2"]), none);
+    assert_eq!(called(&["M141", change, "G1 X40. F100."]), ["7 warning"]);
+}
+
+#[test]
+fn a_brother_refuses_some_words_under_scaling_and_a_mirror() {
+    // CNC-C00 programming manual p. 63-69 and 79.
+    let brother = Control::new(BROTHER, "defaults");
+    let rows = |body: &[&str]| {
+        let whole = [&["O0001", "G90 G54", "S1000 M3"], body, &["M30"]].concat();
+        brother.found("stateConflicts", &whole)
+    };
+    let none: [Finding; 0] = [];
+    let at = |body: &[&str]| -> Vec<String> { rows(body).into_iter().map(|(at, _)| at).collect() };
+    let scaling = "G51 X0. Y0. P2000";
+    let mirror = "G51.1 X0.";
+    let rotation = "G68 X0. Y0. R30.";
+
+    // A plane code while a rotation is on from an earlier block, also the same plane.
+    for plane in ["G17", "G18", "G19"] {
+        assert_eq!(at(&[rotation, plane]), ["5 warning"], "{plane}");
+    }
+    assert_eq!(at(&["G168 X0. Y0. Q1", "G17"]), ["5 warning"]);
+    assert_eq!(rows(&["G17 G68 X0. Y0. R30.", "G69", "G17"]), none);
+    assert_eq!(rows(&[scaling, "G17"]), none);
+
+    // Corners under scaling only, also on the motion in force.
+    assert_eq!(
+        rows(&[scaling, "G1 X10. ,C5. F100.", "Y20. ,R2."]),
+        [
+            (
+                "5 warning".to_string(),
+                "G1 ,C5.: the control refuses it while the frame of G51 (line 4) is open"
+                    .to_string()
+            ),
+            (
+                "6 warning".to_string(),
+                "G1 ,R2.: the control refuses it while the frame of G51 (line 4) is open"
+                    .to_string()
+            ),
+        ]
+    );
+    for open in [mirror, rotation] {
+        assert_eq!(rows(&[open, "G1 X10. ,C5. F100.", "Y20."]), none, "{open}");
+    }
+    assert_eq!(rows(&[scaling, "G1 X10. F100.", "G50", "Y20. ,C2."]), none);
+
+    // A spiral or a cone under scaling or a mirror; a plain arc is allowed.
+    for word in ["L3", "Q1."] {
+        let spiral = format!("G2 X10. Y0. I5. J0. {word} F100.");
+        assert_eq!(at(&[scaling, &spiral]), ["5 warning"], "{word}");
+        assert_eq!(at(&[mirror, &spiral]), ["5 warning"], "{word}");
+        assert_eq!(rows(&[rotation, &spiral]), none, "{word}");
+    }
+    assert_eq!(rows(&[mirror, "G2 X10. Y0. I5. J0. F100."]), none);
+
+    // G10 only when it writes the work offset in use.
+    let message = "G10 L2: the control refuses it while the frame of G51 (line 4) is open; P1 is the work offset in use";
+    assert_eq!(
+        rows(&[scaling, "G10 L2 P1 X1."]),
+        [("5 warning".to_string(), message.to_string())]
+    );
+    assert_eq!(at(&[mirror, "G10 L99 P1 X1. Q1"]), ["5 warning"]);
+    assert_eq!(at(&["G54.1 P3", mirror, "G10 L20 P3 X1."]), ["6 warning"]);
+    assert_eq!(at(&["G54.1 P3", mirror, "G10 L98 P3 X1."]), ["6 warning"]);
+    for body in [
+        &[scaling, "G10 L2 P2 X1."][..],
+        &[scaling, "G10 L2 P0 X1."],
+        &[scaling, "G10 L2 X1."],
+        &[scaling, "G10 L2 P#1 X1."],
+        &[scaling, "G10 L#1 P1 X1."],
+        &[scaling, "G10 L10 P1 R1."],
+        &["G54.1 P3", scaling, "G10 L20 P1 X1."],
+        &["G54.1 P3", scaling, "G10 L2 P1 X1."],
+        &["G54.1 P#1", scaling, "G10 L20 P1 X1."],
+        &["M98 P2", scaling, "G10 L2 P1 X1."],
+        &[rotation, "G10 L2 P1 X1."],
+    ] {
+        assert_eq!(rows(body), none, "{body:?}");
+    }
+}
+
+/// Fanuc 21i-TB, B-63604EN-01, p. 172: no subprogram can be called between the first and the last
+/// block of a profile. `M198` calls one of an external device (30i-B, B-64484EN, p. 1146-1148).
+#[test]
+fn the_external_call_is_a_call_in_a_profile_too() {
+    let lathe = Control::new("fanuc-lathe", "defaults");
+    for call in ["M98 P1234", "M198 P1234", "M198 <PART>"] {
+        let program = [
+            "O1",
+            "G71 U2. R1.",
+            "G71 P10 Q20 U0.5 W0.1 F0.2",
+            "N10 G0 X20.",
+            call,
+            "N20 G1 Z-20.",
+            "M30",
+        ];
+        let message =
+            "a subprogram call inside the profile N10 to N20 that G71 on line 3 runs".to_string();
+        assert_eq!(
+            lathe.found("callInProfile", &program),
+            [("5 error".to_string(), message)],
+            "{call}"
+        );
+    }
 }

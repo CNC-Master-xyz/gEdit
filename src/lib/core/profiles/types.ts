@@ -157,8 +157,9 @@ export interface ReferenceRule {
   rewrite?: boolean;
   /**
    * D7.7: `'file'` is `own` for a reference whose target may also stand in another part of the file
-   * (Fagor `#ABORT N500`, with `N500:` above the main program). Where only another part has the
-   * number, Renumber refuses, and Check Program does not miss the block.
+   * (Fagor `#ABORT N500`, with `N500:` above the main program). Renumber follows it when the
+   * number stands once in the file and refuses when it stands more than once; Check Program does
+   * not miss the block.
    */
   program?: ReferenceRuleProgram;
   /**

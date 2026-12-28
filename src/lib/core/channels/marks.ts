@@ -44,6 +44,7 @@
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { GUARD_BUDGET_MS, guardJob } from '$lib/core/regexGuard/guard';
+import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { isLiteralPattern, type GuardProbe } from '$lib/core/regexGuard/job';
 import type { GuardRunner } from '$lib/core/regexGuard/runner';
 import { isWaitCode, parseWaitCodes, waitCodeId, waitCodeWordRe } from './codes';
@@ -427,6 +428,15 @@ function isBareWait(masked: string, start: number, end: number, address: number)
 const BLOCK_START = /^\s*(?:\/\d?\s*)?(?:N[ \t]*\d+)?/i;
 const HAS_WORD = /[A-Za-z0-9#]/;
 
+/** 5c-12: the block skip levels of a line (`SyncHit.skip`), or null. Asked only for a line with a mark. */
+function skipLevels(line: string, cp: CompiledProfile): string[] | null {
+  const rule = cp.profile.syntax?.blockSkip;
+  if (rule === undefined || ![...rule.chars].some((c) => line.includes(c))) return null;
+  const levels = new Set<string>();
+  for (const token of tokenizeLine(line, cp).tokens) if (token.kind === 'skip') levels.add(token.text.replace(/\D/g, '') || (rule.plainLevel ?? '/'));
+  return levels.size > 0 ? [...levels].sort() : null;
+}
+
 /** The partner word as `addressWords` reads it, digits after a blank included (`P1 2`, NC-08); global, built once per rule. */
 function partnerWordRe(address: string): RegExp {
   return new RegExp(`(?<![A-Za-z_])${address}(?![A-Za-z_])[ \\t]*[^\\sA-Za-z_(;=]*(?:[ \\t]+\\d[^\\sA-Za-z_(;=]*)*`, 'gi');
@@ -623,6 +633,8 @@ export function findMarks(
       hit = { ruleId: STOPS_AND_ENDS_RULE, mark: '', line: i + 1, partners: everyChannel, blocking: true };
     }
     if (hit === null) continue;
+    const skip = skipLevels(lines[i], cp);
+    if (skip !== null) hit.skip = skip;
     const at = o.channelOf(i + 1);
     const channels = typeof at === 'string' ? [at] : at.length > 0 ? at : [''];
     for (const channel of channels) {
