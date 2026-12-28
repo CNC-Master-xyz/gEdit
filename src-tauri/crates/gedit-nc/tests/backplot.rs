@@ -409,33 +409,33 @@ fn a_block_that_stays_where_the_tool_stands_has_a_point_and_no_segment() {
     );
 }
 
+/// The lines listed with the reason `corner`, and the words of their blocks.
+fn corners(profile: &str, text: &str) -> Vec<(i64, String)> {
+    let out = run(profile, text);
+    out.get("notDrawn")
+        .items()
+        .iter()
+        .filter(|row| row.get("reason").as_str() == Some("corner"))
+        .map(|row| {
+            let detail = row.get("detail").as_str().expect("a detail");
+            let (word, says) = detail.split_once(": ").expect("the word");
+            assert!(
+                says.ends_with("the moves are drawn to the corner"),
+                "{detail}"
+            );
+            (row.get("line").as_int().expect("a line"), word.to_string())
+        })
+        .collect()
+}
+
+fn rows(rows: &[(i64, &str)]) -> Vec<(i64, String)> {
+    rows.iter().map(|(l, w)| (*l, w.to_string())).collect()
+}
+
 /// 5c-28: a rounding or a chamfer at a corner is not drawn, and every block that writes one says
 /// so; the moves are drawn to the corner.
 #[test]
 fn a_rounding_or_a_chamfer_at_a_corner_is_listed() {
-    // The lines listed with the reason `corner`, and the words of their blocks.
-    let corners = |profile: &str, text: &str| -> Vec<(i64, String)> {
-        let out = run(profile, text);
-        let rows: Vec<(i64, String)> = out
-            .get("notDrawn")
-            .items()
-            .iter()
-            .filter(|row| row.get("reason").as_str() == Some("corner"))
-            .map(|row| {
-                let detail = row.get("detail").as_str().expect("a detail");
-                let (word, says) = detail.split_once(": ").expect("the word");
-                assert!(
-                    says.ends_with("the moves are drawn to the corner"),
-                    "{detail}"
-                );
-                (row.get("line").as_int().expect("a line"), word.to_string())
-            })
-            .collect();
-        rows
-    };
-    let rows = |rows: &[(i64, &str)]| -> Vec<(i64, String)> {
-        rows.iter().map(|(l, w)| (*l, w.to_string())).collect()
-    };
     let text = concat!(
         "BEGIN PGM A MM\nTOOL CALL 1 Z S1000\nL X+0 Y+0 Z+5 R0 FMAX\n",
         "L X+20 F100\nRND R5\nL Y+20\nRND5\nL X+0\nCHF 2\nL Y+0\nCHF2 F50\nL X+10\n",
@@ -509,6 +509,74 @@ fn a_rounding_or_a_chamfer_at_a_corner_is_listed() {
     );
 }
 
+/// 5c-50: a `C` that is an axis is no chamfer, the Okuma mill codes are shown as written, and a
+/// `,R` the control ignores has no row.
+#[test]
+fn a_corner_row_names_what_the_block_writes_and_nothing_else() {
+    // Under polar coordinate interpolation C is an axis of the plane; so it is after it.
+    assert_eq!(
+        corners(
+            LATHE,
+            concat!(
+                "G0 X50. Z5.\nG1 X40. C2. F0.2\nG12.1\nG1 X30. C5.\nX20. ,R1.\nC-5.\n",
+                "X10. C4.\nG13.1\nG1 X60. C3.\nM30\n",
+            )
+        ),
+        rows(&[(2, "C2."), (5, ",R1.")])
+    );
+    // Okuma mill: with or without a number, however it is attached.
+    assert_eq!(
+        corners(
+            "okuma-osp-mill",
+            concat!(
+                "G17 G90\nG0 X0 Y0 Z5\nG1 X10 CHFC2 F100\nY10 CHFR1\nX20 CHFC=2\n",
+                "Y20 CHFC = 3 F50\nCHFR X30\nY30\nM2\n",
+            )
+        ),
+        rows(&[
+            (3, "CHFC2"),
+            (4, "CHFR1"),
+            (5, "CHFC=2"),
+            (6, "CHFC = 3"),
+            (7, "CHFR")
+        ])
+    );
+    // In small letters, and in a packed block.
+    assert_eq!(
+        corners(
+            "okuma-osp-mill",
+            concat!(
+                "G17 G90\nG0 X0 Y0 Z5\nG1 X10 chfc=2 F100\nG01X30CHFC=2\nX40CHFR1Y5\n",
+                "Y20 CHFC=V1 F50\nX50 CHFR=[V1+2]F60\nX60 Chfc = 1.5\nM2\n",
+            )
+        ),
+        rows(&[
+            (3, "chfc=2"),
+            (4, "CHFC=2"),
+            (5, "CHFR1"),
+            (6, "CHFC=V1"),
+            (7, "CHFR=[V1+2]"),
+            (8, "Chfc = 1.5"),
+        ])
+    );
+    // `,R` and `,C` count in a feed move only: the control ignores them elsewhere.
+    assert_eq!(
+        corners(
+            MILL,
+            "G17 G90\nG0 X0. Y0. Z5. ,R2.\nG1 X10. F100.\n,R2.\nY10. ,R3.\nM30\n"
+        ),
+        rows(&[(5, ",R3.")])
+    );
+    // A line given by its angle has its end in the next block.
+    assert_eq!(
+        corners(
+            LATHE,
+            "G0 X50. Z5.\nG1 ,A135. ,R2. F0.2\nX60. Z-40. ,A180.\nM30\n"
+        ),
+        rows(&[(2, ",R2.")])
+    );
+}
+
 #[test]
 fn a_variable_is_not_drawn_and_says_why() {
     let out = run(
@@ -539,6 +607,452 @@ fn a_subprogram_call_is_not_followed() {
     // Nothing is known after the call: line 4 starts from nowhere.
     assert!(has(&out, 4, "start-unknown"));
     assert!(segs(&out).iter().all(|s| s.line != 4));
+}
+
+/// `(line, reason, detail)` of every `notDrawn` entry.
+fn rows_of(out: &Json) -> Vec<(i64, String, String)> {
+    out.get("notDrawn")
+        .items()
+        .iter()
+        .map(|row| {
+            let text = |key: &str| row.get(key).as_str().expect("a text").to_string();
+            (
+                row.get("line").as_int().expect("a line"),
+                text("reason"),
+                text("detail"),
+            )
+        })
+        .collect()
+}
+
+/// The lines and reasons listed, without the first positioning (its start is never known).
+fn rows_after_start(out: &Json) -> Vec<(i64, String)> {
+    let mut rows = not_drawn(out);
+    let first = rows.remove(0);
+    assert_eq!(first.1, "start-unknown", "{rows:?}");
+    rows
+}
+
+/// 5c-22: a call the walker follows is drawn from where the caller stands, with its modes, each
+/// time it runs, and the caller goes on from where it ends. The called program is not drawn
+/// again where it stands.
+#[test]
+fn a_subprogram_is_drawn_where_it_is_called() {
+    let main = concat!(
+        "O0001\nG21 G17 G90\nG0 X0. Y0. Z5.\nG1 X10. F100. M98 P1000\n",
+        "G0 X100. Y0. M98 P1000\nM30\n",
+    );
+    let sub = "O1000\nG91\nX2.\nG2 X4. Y4. I4. J0.\nG90\nM99\n";
+    let expected = |main_at: i64, sub_at: i64| {
+        let (m, b) = (main_at, sub_at);
+        vec![
+            s(m + 4, m + 3, 1, 0, p(0., 0., 5.), p(10., 0., 5.)),
+            s(b + 3, m + 4, 1, 0, p(10., 0., 5.), p(12., 0., 5.)),
+            s(b + 4, b + 3, 2, 0, p(12., 0., 5.), p(16., 4., 5.)),
+            s(m + 5, b + 4, 0, 0, p(16., 4., 5.), p(100., 0., 5.)),
+            s(b + 3, m + 5, 0, 0, p(100., 0., 5.), p(102., 0., 5.)),
+            s(b + 4, b + 3, 2, 0, p(102., 0., 5.), p(106., 4., 5.)),
+        ]
+    };
+    for (text, main_at, sub_at) in [
+        (format!("{main}{sub}"), 0, 6),
+        // The order of the programs in the file does not matter.
+        (format!("{sub}{main}"), 6, 0),
+    ] {
+        let out = run(MILL, &text);
+        assert_eq!(segs(&out), expected(main_at, sub_at), "{text}");
+        assert_eq!(rows_after_start(&out), vec![], "{text}");
+        let arcs: Vec<i64> = out
+            .get("arcs")
+            .items()
+            .iter()
+            .map(|arc| arc.get("seg").as_int().unwrap())
+            .collect();
+        assert_eq!(arcs, vec![2, 5], "{text}");
+        // One point per position a line writes, each time it runs.
+        let lines: Vec<i64> = points(&out).iter().map(|(line, ..)| *line).collect();
+        let (m, b) = (main_at, sub_at);
+        assert_eq!(
+            lines,
+            vec![m + 3, m + 4, b + 3, b + 4, m + 5, b + 3, b + 4],
+            "{text}"
+        );
+    }
+}
+
+/// A cycle of the caller drills at the positions of the subprogram, and a cycle of the
+/// subprogram from the height the caller stands at.
+#[test]
+fn the_cycle_in_force_runs_through_a_call() {
+    let holes = run(
+        MILL,
+        concat!(
+            "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nG99 G81 X0. Y0. Z-3. R1. F100.\nM98 P20\n",
+            "G80\nG0 X50.\nM30\nO20\nX10.\nX20.\nM99\n",
+        ),
+    );
+    assert_eq!(rows_after_start(&holes), vec![]);
+    let drilled = |line: i64| segs(&holes).iter().filter(|s| s.line == line).count();
+    assert_eq!((drilled(4), drilled(10), drilled(11)), (3, 3, 3));
+    assert_eq!(
+        segs(&holes).last(),
+        Some(&s(7, 11, 0, 0, p(20., 0., 1.), p(50., 0., 1.)))
+    );
+    let inside = run(
+        MILL,
+        concat!(
+            "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nG0 X50.\nM30\n",
+            "O20\nG98 G81 X10. Z-3. R1. F100.\nX20.\nG80\nM99\n",
+        ),
+    );
+    assert_eq!(rows_after_start(&inside), vec![]);
+    assert_eq!(
+        segs(&inside).last(),
+        Some(&s(5, 9, 0, 0, p(20., 0., 5.), p(50., 0., 5.)))
+    );
+}
+
+/// A row of a called program comes once however often it runs, and names the call.
+#[test]
+fn a_called_program_lists_a_row_once() {
+    let out = run(
+        MILL,
+        concat!(
+            "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nM98 P20\nM30\n",
+            "O20\nG1 X10. F100.\nX#1\nX20.\nM99\n",
+        ),
+    );
+    let rows = rows_of(&out);
+    let of_9: Vec<_> = rows.iter().filter(|row| row.0 == 9).collect();
+    assert_eq!(of_9.len(), 1, "{rows:?}");
+    assert!(of_9[0].2.ends_with("(in the call on line 4)"), "{rows:?}");
+    // The second call starts from X20, where the first one ends.
+    let of_8: Vec<Seg> = segs(&out).into_iter().filter(|s| s.line == 8).collect();
+    assert_eq!(
+        of_8,
+        vec![
+            s(8, 3, 1, 0, p(0., 0., 5.), p(10., 0., 5.)),
+            s(8, 10, 1, 0, p(20., 0., 5.), p(10., 0., 5.)),
+        ]
+    );
+}
+
+/// `/M98 P20` is drawn, but where it leaves the tool is not known: the block may not run.
+#[test]
+fn a_call_that_can_be_skipped_leaves_the_tool_open() {
+    // Where X starts on lines 5, 6 and 7.
+    let after = |call: &str| -> Vec<Option<f64>> {
+        let text = format!(
+            "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\n{call}\nG91 X5.\nG90 X50.\nX60.\nM30\n{}",
+            "O20\nG0 X20.\nM99\n"
+        );
+        let all = segs(&run(MILL, &text));
+        assert_eq!(all[0].to, p(20., 0., 5.), "{call}");
+        (5..8)
+            .map(|line| all.iter().find(|s| s.line == line).and_then(|s| s.from[0]))
+            .collect()
+    };
+    assert_eq!(after("M98 P20"), vec![Some(20.), Some(25.), Some(50.)]);
+    assert_eq!(after("/M98 P20"), vec![None, None, Some(50.)]);
+    // As a move of the block itself.
+    assert_eq!(after("/G0 X20."), after("/M98 P20"));
+}
+
+/// The words behind the name of a called program are its first block.
+#[test]
+fn the_words_on_the_o_line_of_a_called_program_run() {
+    let program = |sub: &str| {
+        let text = format!("O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nG0 X99.\nM30\n{sub}");
+        (run(MILL, &text), extents_ranges(MILL, &text))
+    };
+    let (out, ranges) = program("O20 G1 X-5. F100. (SLOT)\nY5.\nM99\n");
+    assert_eq!(
+        segs(&out),
+        vec![
+            s(7, 3, 1, 0, p(0., 0., 5.), p(-5., 0., 5.)),
+            s(8, 7, 1, 0, p(-5., 0., 5.), p(-5., 5., 5.)),
+            s(5, 8, 0, 0, p(-5., 5., 5.), p(99., 5., 5.)),
+        ]
+    );
+    assert_eq!(rows_after_start(&out), vec![]);
+    let x = ranges.iter().find(|range| range.0 == "X").expect("X");
+    assert_eq!((x.1, x.2), (-5., 99.));
+    // `G91` there is in force in the program.
+    let (out, _) = program("O20 G91\nG1 X5. F100.\nX5.\nG90\nM99\n");
+    let ends: Vec<_> = segs(&out).iter().map(|s| (s.line, s.to[0])).collect();
+    assert_eq!(ends, vec![(8, Some(5.)), (9, Some(10.)), (5, Some(99.))]);
+    // The end on that line: which lines the program has is not certain.
+    let (out, _) = program("O20 G1 X5. F100. M99\nY5.\nM99\n");
+    assert!(has(&out, 4, "called-program"));
+}
+
+/// Over the first `M99` a program goes on at another place, and comes back from there; behind
+/// `M30` it does not come back at all.
+#[test]
+fn a_called_program_that_may_not_come_back_from_its_first_end_is_not_followed() {
+    let program = |profile: &str, sub: &str| {
+        let text = format!("O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nG0 X99.\nM30\n{sub}");
+        let lines = lines_of(&text);
+        let report = gedit_nc::extents::run(&context(profile, lines.len()), &lines).stdout;
+        let report = Json::parse(&report).unwrap();
+        let open = report.get("findings").items().iter();
+        let open = open
+            .filter(|f| f.get("reason").as_str() == Some("call"))
+            .count()
+            == 1;
+        let out = run(profile, &text);
+        let listed = has(&out, 4, "called-program");
+        // The Extents follow the same calls.
+        assert_eq!(open, listed, "{sub}");
+        assert!(!listed || has(&out, 5, "start-unknown"), "{sub}");
+        listed
+    };
+    for (sub, listed) in [
+        (
+            "O20\nIF[#1EQ0]GOTO9\nG1 X5. F100.\nM99\nN9 G1 X50. F100.\nM99\n",
+            true,
+        ),
+        ("O20\nIF[#1EQ0]GOTO#2\nG1 X5. F100.\nM99\n", true),
+        ("O20\nG0 X73.\nM30\n", true),
+        ("O20\nIF[#1EQ0]GOTO9\nG1 X5. F100.\nN9 M99\n", false),
+        ("O20\nIF[#1EQ0]GOTO009\nG1 X5. F100.\nN9 Y5.\nM99\n", false),
+    ] {
+        for profile in [MILL, "haas"] {
+            assert_eq!(program(profile, sub), listed, "{profile} {sub}");
+        }
+    }
+    let input = "O20\nM96 P9 Q1\nG1 X5. F100.\nM99\nN9 X8.\nM99\n";
+    assert!(program("haas", input));
+}
+
+/// `/M98 P20`: `X` of a dwell is no position, X stays open behind it.
+#[test]
+fn a_dwell_in_x_does_not_say_where_the_tool_stands() {
+    let x_of = |between: &str| {
+        let text = format!(
+            "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\n/M98 P20\n{between}\nG1 X86. Y8. F100.\nM30\n{}",
+            "O20\nG0 X73.\nM99\n"
+        );
+        let all = segs(&run(MILL, &text));
+        all.iter().find(|s| s.line == 6).expect("line 6").from[0]
+    };
+    assert_eq!(x_of("G4 X1."), None);
+    assert_eq!(x_of("G4 P1000"), None);
+    assert_eq!(x_of("G0 X1."), Some(1.));
+}
+
+/// The taper the passes share is known behind a call that is followed: 0 where no pass writes
+/// one. Behind one that is not followed the row says what to write.
+#[test]
+fn a_pass_without_r_behind_a_call_is_drawn_where_the_taper_is_known() {
+    let sub = "O20\nG92 X39. Z-20. F1.5\nX38.\nM99\n";
+    let main = "O1\nG21 G99 G40\nG0 X42. Z5.\nM98 P20\nG92 X37. Z-20. F1.5\nM30\n";
+    let out = run(LATHE, &format!("{main}{sub}"));
+    assert_eq!(rows_after_start(&out), vec![]);
+    let lines: Vec<i64> = segs(&out).iter().map(|s| s.line).collect();
+    assert_eq!(lines, [[8; 4], [9; 4], [5; 4]].concat());
+    // A taper the called program writes stays for the passes of the caller.
+    let taper = sub.replace("F1.5", "R-1. F1.5");
+    let out = run(LATHE, &format!("{main}{taper}"));
+    let first = segs(&out).into_iter().find(|s| s.line == 5).unwrap();
+    assert_eq!(first.to[0], Some(17.5));
+    let unknown = main.replace("G0 X42. Z5.\nM98 P20", "M98 P77\nG0 X42. Z5.");
+    let out = run(LATHE, &unknown);
+    let row = rows_of(&out).into_iter().find(|row| row.0 == 5).unwrap();
+    assert_eq!(
+        (row.1.as_str(), row.2.as_str()),
+        (
+            "cycle",
+            "G92: the taper R of the pass is not known after M98 (line 3); write R in the block (R0. for no taper)"
+        )
+    );
+}
+
+/// Above the main program the called one is read first for itself, where the tracker says once
+/// that `G90` or `G91` is missing: the row stays though that walk is not drawn.
+#[test]
+fn a_called_program_above_the_main_one_keeps_the_row_of_a_move_it_cannot_draw() {
+    let sub = "O20\nG1 X33.\nM99\n";
+    let main = "O1\nM98 P20\nM30\n";
+    for (text, line) in [(format!("{sub}{main}"), 2), (format!("{main}{sub}"), 5)] {
+        let out = run(MILL, &text);
+        assert_eq!(segs(&out), vec![], "{text}");
+        assert_eq!(
+            not_drawn(&out),
+            vec![(line, "distance-unknown".to_string())],
+            "{text}"
+        );
+    }
+    // A row that only the walk by itself has goes out with it.
+    let text = "O20\nG1 X33. F100.\nM99\nO1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nM30\n";
+    assert_eq!(
+        not_drawn(&run(MILL, text)),
+        vec![(6, "start-unknown".to_string())]
+    );
+}
+
+/// What Extents does not follow either: a repeat count, a jump into the program, a program that
+/// calls another, one written twice, one that is missing, a macro with arguments.
+#[test]
+fn a_call_that_is_not_followed_stays_listed() {
+    let program = |call: &str, sub: &str| {
+        run(
+            MILL,
+            &format!("O1\nG21 G17 G90\nG0 X0. Y0. Z5.\n{call}\nG1 X10. F100.\nM30\n{sub}"),
+        )
+    };
+    let good = "O20\nG0 X1. Y1. Z1.\nM99\n";
+    for (call, sub) in [
+        ("M98 P20 L3", good.to_string()),
+        ("M98 P30020", good.to_string()),
+        ("M98 P21", good.to_string()),
+        ("G65 P20 A1.", good.to_string()),
+        ("M98 P20", format!("{good}{good}")),
+        ("M98 P20", "O20\nG0 X1. Y1. Z1.\nM98 P30\nM99\n".to_string()),
+    ] {
+        let out = program(call, &sub);
+        assert!(has(&out, 4, "called-program"), "{call} {sub}");
+        assert!(has(&out, 5, "start-unknown"), "{call} {sub}");
+        // The program is then drawn for itself, from its first position on.
+        assert!(points(&out).iter().any(|p| p.0 == 8), "{call} {sub}");
+    }
+    let followed = program("M98 P20", good);
+    assert_eq!(rows_after_start(&followed), vec![]);
+}
+
+/// The contour of a roughing cycle ends at the block number of its own program: `N20` of the
+/// subprogram is another block.
+#[test]
+fn a_block_number_of_the_called_program_is_not_the_callers_contour() {
+    let out = run(
+        LATHE,
+        concat!(
+            "O1\nG0 X60. Z2.\nM98 P20\nG71 U2. R1.\nG71 P10 Q20 U0.5 W0.1 F0.3\n",
+            "N10 G0 X20.\nG1 Z-10.\nN20 X60.\nM30\n",
+            "O20\nN10 G0 X50.\nN20 G0 X60.\nM99\n",
+        ),
+    );
+    let flagged: Vec<i64> = segs(&out)
+        .iter()
+        .filter(|s| s.flags & i64::from(backplot::FLAG_CONTOUR) != 0)
+        .map(|s| s.line)
+        .collect();
+    assert_eq!(flagged, vec![6, 7, 8]);
+}
+
+/// Each channel has programs of its own: the same number in both is two programs.
+#[test]
+fn a_channel_calls_its_own_programs() {
+    let resolved = fixtures().join("resolved/channels");
+    let index = load(&resolved.join("index.json"));
+    let file = index
+        .get("channels/resolve/c01-twin-single.json")
+        .as_str()
+        .expect("indexed");
+    let view = load(&fixtures().join("resolved").join(file));
+    // Channel 1 is lines 4 to 24, channel 2 lines 25 to 44.
+    let mut lines = vec![String::new(); 44];
+    for (at, text) in [
+        (4, "O1"),
+        (5, "G21 G99"),
+        (6, "G0 X40. Z2."),
+        (7, "M98 P20"),
+        (8, "M30"),
+        (9, "O20"),
+        (10, "G1 Z-10. F0.2"),
+        (11, "M99"),
+        (25, "O2"),
+        (26, "G21 G99"),
+        (27, "G0 X60. Z5."),
+        (28, "M98 P20"),
+        (29, "M98 P30"),
+        (30, "M30"),
+        (31, "O20"),
+        (32, "G1 Z-20. F0.2"),
+        (33, "M99"),
+    ] {
+        lines[at - 1] = text.to_string();
+    }
+    let ctx = context_from(&view, lines.len());
+    let out = Json::parse(&backplot::compute(&ctx, &lines).expect("a backplot")).unwrap();
+    let xz = |x: f64, z: f64| [Some(x), None, Some(z)];
+    assert_eq!(
+        segs(&out),
+        vec![
+            s(10, 6, 1, 0, xz(20., 2.), xz(20., -10.)),
+            s(32, 27, 1, 0, xz(30., 5.), xz(30., -20.)),
+        ]
+    );
+    assert_eq!(ints(out.get("seg").get("channel")), vec![0, 1]);
+    assert_eq!(
+        not_drawn(&out),
+        vec![
+            (6, "start-unknown".to_string()),
+            (27, "start-unknown".to_string()),
+            (29, "called-program".to_string())
+        ]
+    );
+}
+
+/// What the calls draw is what Extents measures, and both follow the same calls.
+#[test]
+fn the_calls_agree_with_the_extents() {
+    for (profile, text) in [
+        (
+            "fanuc-gcode",
+            concat!(
+                "O1\nG21 G17 G90\nG0 X0. Y0. Z5.\nM98 P20\nG0 X100. Y50. Z5.\nM98 P20\n",
+                "M98 P30 L2\nG90 G0 X10. Y10. Z10.\nM98 P40\nG0 Z30.\nM30\n",
+                "O20\nG91 G1 Z-7. F200.\nX20.\nG3 X10. Y10. I0. J10.\nX-20. G1\nG90 G0 Z5.\nM99\n",
+                "O30\nG90 G0 X5. Y5. Z5.\nM99\n",
+                "O40\nG90 G99 G81 X12. Y14. Z-13. R2. F100.\nX90.\nG80\nM99\n",
+            ),
+        ),
+        (
+            "fanuc-lathe",
+            concat!(
+                "O1\nG21 G99\nG0 X40. Z2.\nM98 P20\nG0 X40. Z-30.\nM98 P20\nG0 X100. Z100.\nM30\n",
+                "O20\nG1 W-12. F0.2\nU6.\nG0 W12.\nM99\n",
+            ),
+        ),
+    ] {
+        let out = run(profile, text);
+        let ranges = extents_ranges(profile, text);
+        let lathe = profile == "fanuc-lathe";
+        let axes: &[usize] = if lathe { &[0, 2] } else { &[0, 1, 2] };
+        for &i in axes {
+            let axis = ["X", "Y", "Z"][i];
+            let factor = if lathe && i == 0 { 2.0 } else { 1.0 };
+            let mut ends: Vec<f64> = points(&out).iter().filter_map(|p| p.1[i]).collect();
+            for seg in segs(&out) {
+                ends.extend(seg.from[i].iter().chain(&seg.to[i]));
+            }
+            let ends = ends.into_iter().map(|v| v * factor);
+            let (low, high) = ends.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+                (a.min(v), b.max(v))
+            });
+            let (_, min, max) = ranges.iter().find(|r| r.0 == axis).expect("a range");
+            assert_eq!((low, high), (*min, *max), "{profile} {axis}");
+        }
+        let lines = lines_of(text);
+        let report = gedit_nc::extents::run(&context(profile, lines.len()), &lines).stdout;
+        let report = Json::parse(&report).unwrap();
+        // Extents counts the calls it does not follow and names the first.
+        let theirs = report.get("findings").items().iter().find_map(|f| {
+            (f.get("reason").as_str() == Some("call")).then(|| {
+                let message = f.get("message").as_str().unwrap();
+                let count: usize = message.split(' ').next().unwrap().parse().unwrap();
+                (f.get("line").as_int().unwrap(), count)
+            })
+        });
+        let lines: Vec<i64> = not_drawn(&out)
+            .into_iter()
+            .filter(|(_, reason)| reason == "called-program")
+            .map(|(line, _)| line)
+            .collect();
+        let ours = lines.first().map(|first| (*first, lines.len()));
+        assert_eq!(ours, theirs, "{profile}: {}", report.get("findings").dump());
+    }
 }
 
 #[test]

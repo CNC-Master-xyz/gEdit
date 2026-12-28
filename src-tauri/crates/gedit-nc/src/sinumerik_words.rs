@@ -2,8 +2,9 @@
 //! file ([`crate::check_ways`]).
 //!
 //! The words are the list of operations and the predefined procedures of the 840D sl NC programming
-//! manual (SW 4.94, p. 1241-1275 and 1310-1332) and `WORKPIECE` (p. 1007). Left out are the words
-//! that do call a program (`CALL`, `EXTCALL`, `ISOCALL`, `MCALL`, `PCALL`), the addresses with one
+//! manual (SW 4.94, p. 1241-1275 and 1310-1332), `WORKPIECE` (p. 1007), and the older cycles
+//! `POCKET1` and `POCKET2` (840D cycles 2006, p. 3-32). Left out are the words that do call a
+//! program (`CALL`, `EXTCALL`, `ISOCALL`, `MCALL`, `PCALL`), the addresses with one
 //! letter, and the numbered names, which [`is_word`] knows by how they are built.
 
 use std::collections::HashSet;
@@ -49,7 +50,8 @@ const WORDS: &str = "
     ORIEULER ORIMKS ORIPATH ORIPATHS ORIPLANE ORIRESET ORIROTA ORIROTC ORIROTR ORIROTT ORIRPY
     ORIRPY2 ORIS ORISOF ORISOLH ORISON ORIVECT ORIVIRT1 ORIVIRT2 ORIWKS OS OSB OSC OSCILL OSCTRL
     OSD OSE OSNSC OSOF OSP1 OSP2 OSS OSSE OST OST1 OST2 OTOL OTOLG0 OVR OVRA OVRRAP PACCLIM
-    PAROT PAROTOF PDELAYOF PDELAYON PHI PHU PL PM PO POCKET3 POCKET4 POLF POLFA POLFMASK
+    PAROT PAROTOF PDELAYOF PDELAYON PHI PHU PL PM PO
+    POCKET1 POCKET2 POCKET3 POCKET4 POLF POLFA POLFMASK
     POLFMLIN POLY POLYPATH PON PONS POS POSA POSM POSMT POSP POSRANGE POT PR PREPRO PRESETON
     PRESETONS PRIO PRLOC PROC PROTA PROTD PROTS PSI PTP PTPG0 PTPWOC PUNCHAAC PUNCHACC PUTFTOC
     PUTFTOCF PW QU RAC RDISABLE READ REAL REDEF RELEASE REP REPEAT REPEATB REPOSA REPOSH REPOSHA
@@ -90,7 +92,14 @@ mod tests {
 
     #[test]
     fn a_word_of_the_control_is_no_program() {
-        for name in ["WORKPIECE", "GROUP_BEGIN", "SPCON", "CYCLE97", "GFRAME12"] {
+        for name in [
+            "WORKPIECE",
+            "GROUP_BEGIN",
+            "SPCON",
+            "POCKET1",
+            "CYCLE97",
+            "GFRAME12",
+        ] {
             assert!(is_word(name), "{name}");
         }
         for name in ["SPINDELEIN", "CYCLE", "CYCLE_A", "SUB1", "GFRAME"] {
