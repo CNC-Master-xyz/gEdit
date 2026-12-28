@@ -19,6 +19,7 @@
 import Moon from '@lucide/svelte/icons/moon';
 import SunMoon from '@lucide/svelte/icons/sun-moon';
 import { get } from 'svelte/store';
+import { notifyContextChanged } from '$lib/app/registry/commands';
 import { applyTheme, effectiveTheme, themeMode, type ThemeMode } from '$lib/app/theme';
 import { modals } from '$lib/app/modals';
 import { status } from '$lib/app/status';
@@ -95,6 +96,7 @@ export default {
       category: 'theme.category',
       icon: Moon,
       global: true,
+      pressed: () => get(effectiveTheme) === 'dark',
       run: () => toggleDarkMode(),
     },
   ],
@@ -117,7 +119,10 @@ export default {
       applyTheme(mode);
     });
     const stopEditor = installEditorSettings();
+    // Also when the system changes it, which no command context shows.
+    const stopPressed = effectiveTheme.subscribe(() => notifyContextChanged());
     return () => {
+      stopPressed();
       stopEditor();
       stopTheme();
     };

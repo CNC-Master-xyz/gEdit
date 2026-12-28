@@ -241,3 +241,18 @@ describe('settings store', () => {
     expect(store.get('editor.tabWidth')).toBe(8);
   });
 });
+
+// 5f-14: the store the app uses says what it dropped on the status bar, as a warning.
+describe('the notice of the app’s own settings store', () => {
+  it('is a warning for a value that could not be used: the app runs, the value was left out', async () => {
+    const { settings } = await import('./settings');
+    const { status } = await import('$lib/app/status');
+    try {
+      await settings.save({ 'editor.tabWidth': 99 });
+      expect(get(status.current)).toMatchObject({ error: false, warning: true });
+    } finally {
+      status.clear();
+    }
+  });
+});
+

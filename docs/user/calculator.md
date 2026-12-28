@@ -537,7 +537,13 @@ G1 X40. F0.2          cursor here: fills the spindle speed 1200 and the feed per
 - Under constant surface speed, the `S` word is a **cutting speed** and fills that field. The
   spindle speed is then not filled.
 - It never fills the result field.
-- If you set the units switch against the program, it leaves out the fields whose unit differs.
+- If you set the units switch against the program, it leaves out the fields whose unit differs, and
+  the status bar names them.
+- When you use it again at another block, a field that it filled before and cannot fill now is
+  **emptied**, so a card never holds the speed of one block and the feed of another. The status bar
+  says which field, and why the word there was not taken (`S#101` is a variable). A value you typed
+  yourself stays, and so does a calculated one once you have moved the result mark to another field:
+  take the feed per tooth from one block, mark the feed per minute, and use the speed of the next.
 - It does not take a variable, the lead of a thread or the feed of a tap. It also does not take a
   speed or feed that was written before the unit changed (for example feed per minute to feed per
   revolution).

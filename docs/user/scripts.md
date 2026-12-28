@@ -319,6 +319,23 @@ without listing them. A selection that holds the `G10` itself is still refused b
 because the block may write an offset. [Transformations](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)
 says which `G10` this holds for.
 
+**The `G11` is missing.** gEdit then reads every line below the `G10` as data, up to the next
+`G11`, the next program (`O2000`, `%`) or the end of the file, and cannot tell where the program
+goes on. A second `G10 L52` before a `G11` shows it too: the first one has no end. Translate,
+Rotate, Mirror, Expand Drilling Cycles, Address arithmetic and the two scale commands change
+nothing when the selection or the program holds such lines: one row, `data-entry-open`, stands at
+the line of the `G10`. The same goes for a selection further down in this program, also behind a
+second `G10` with its `G11`: what the lines before it set, a `G91` for example, is not known. Add
+the `G11`, or select only lines above the `G10` or in the next program.
+
+A selection above such a `G10` can be changed, but gEdit does not see what the program does behind
+the `G10`. A warning at that line says so. A move that waits on these lines (a rotary axis may turn
+there) is refused by Translate and left by Address arithmetic, as when the lines below a selection
+are not known. Extents, Statistics and Time and the Backplot leave the data lines out and list the
+same reason as a warning. With more than 50,000 lines or about 4 MB of text below the selection,
+only Address arithmetic and the two scale commands read those lines; the others do not notice then
+that a `G11` is missing.
+
 **A function's own `F` is not a path feed.** In Klartext the `F` behind `M128` (the feed of the
 compensating moves), behind `M140` (the retract), in a `PLANE … MOVE` or `TURN` line (the
 tilting move) and in cycle 19 (positioning the rotary axes) belongs to that function. It is
@@ -667,7 +684,7 @@ data the dialect does not have is not run; the general checks run on every diale
 |---|---|---|
 | **Program frame** | error, warning | A program that runs into the next start marker or the closing `%` with no end code; code after the end or after the closing `%`, which never runs; the end written twice; a tape with only one `%`. Also a file that stops short: a Klartext program with no `END PGM` (also when it has an `M30`), or with an `END PGM` that names another program than its `BEGIN PGM`; a Sinumerik main program (`.MPF`, or no header) that has no `M30`, `M2`, `M17` or `RET` anywhere. One row, on the last line. A Sinumerik subprogram (`.SPF`, `_SPF` or `PROC`, or a file whose first line is a commented subprogram header `;%_N_<name>_SPF`) is not judged, because it may end at its last block; nor is an untitled document, a main program whose last block is an unconditional jump (`GOTOB`, `GOTOF`, `GOTO`), or the data section of an archive (`%_N_<n>_<m>_MPF`, `<m>` not 0) On Brother, a list of `M98 P…` calls behind `M30` is allowed. On Heidenhain DIN/ISO: a program with no last block (`N99999999 %NAME G71 *`), also when it has an `M2` or `M30`, or whose last block names another program. The last block may have any number, or none. |
 | **Spindle** | warning | A cut while the spindle is stopped (the row names the code that stopped it; a Klartext `L` with no coordinate word is no cut, and the words of a cycle definition written behind a bare `L`, such as `L CYCL DEF 32.1 T0.05`, are not read as a move), or a cut before the program starts a spindle. The second is reported only in a program that starts a spindle somewhere, because a subprogram runs under its caller's spindle |
-| **Spindle after tool change** | warning | The first cut after a tool change with no spindle start in between. Only on a machining centre, whose tool change stops the spindle; a turret does not. On a Heidenhain the call of a cycle that starts the spindle itself (17, 18, 207, 209, 241; DIN/ISO `G85`, `G86`, `G207`, `G209`, `G241`) needs no `M3`. Neither does one of a cycle whose spindle gEdit cannot follow: a program as the cycle (cycle 12, `G39`, `SEL CYCLE`), a cycle of the machine builder (300 to 399), or turning by interpolation (291). After those, and after a spindle orientation (`M19`), nothing is reported until the next `M3`, `M4`, `M5` or tool call |
+| **Spindle after tool change** | warning | The first cut after a tool change with no spindle start in between. Only on a machining centre, whose tool change stops the spindle; a turret does not. On a Heidenhain the call of a cycle that starts the spindle itself (17, 18, 207, 209, 241; DIN/ISO `G85`, `G86`, `G207`, `G209`, `G241`) needs no `M3`. Neither does one of a cycle whose spindle gEdit cannot follow: a program as the cycle (cycle 12, `G39`, `SEL CYCLE`), a cycle of the machine builder (300 to 399), turning by interpolation (291), measuring the machine (238), and every other cycle number gEdit does not know as a machining cycle. After those, and after a spindle orientation (`M19`), nothing is reported until the next `M3`, `M4`, `M5` or tool call. A cycle that works where it is defined (probing cycles, 239, 800, 801) leaves the cycle defined before it for the next call |
 | **Tool change in a cycle** | warning | A tool change while a modal cycle, or a modal call such as `MCALL` or Klartext `M89`, is in force |
 | **Pass repeated** | warning | Fanuc lathe, G-code system A or B: a block that moves nothing while a single pass (`G90`, `G92`, `G94`; system B `G77`, `G78`, `G79`) is in force. The control runs that pass again in such a block: an empty block, a line with a comment only, a block with only `M`, `S` or `T` words, a block with only an `F` word or only a modal `G` code (`G40`, `G97`, `G99`, `G96 S200`). A blank line counts as an empty block. A dwell (`G04`), a one-shot code (`G50 S`, `G28`) and a block with a word gEdit does not know do not. Not checked on an Okuma, whose fixed thread cycles `G31` to `G33` are not run again by a block without a move. Write `G00` or `G01` first. |
 | **G-code system** | warning | Fanuc lathe: a block written the way G-code system C writes it (`G70` or `G71` alone for inch or metric input, `G20`, `G21` or `G24` with a position and a feed). gEdit reads systems A and B only, so the check says once per program that the program may be written in system C. It is a hint in this check and not a choice of the machine: gEdit has no system C to choose, so it cannot say so when the file is opened |
@@ -1834,6 +1851,7 @@ Translate leaves the block as it is.
 | Applies to | Id | A row says |
 |---|---|---|
 | All three | `no-database` | This run had no code database for this control, so gEdit cannot tell a machine position, a frame or a cycle from a move. Nothing is moved. |
+| All three | `data-entry-open` | A Fanuc data block (`G10 L52`, `G10 L3` …) in the program, the selection or above it in the same program has no `G11`, so gEdit cannot tell where the program goes on. The row stands at the `G10`, also when that is above the selection. Add the `G11`, or select only lines above the `G10` or in the next program. |
 | All three | `selection-unprimed` | The lines above the selection were not sent, so the distance mode, the units, a frame and a cycle in force there are not known. Run it on the whole program. Rotate and mirror add the arc direction and the compensation side to that list. |
 | Rotate and mirror | `selection-start` | The first move of the selection starts where the lines above leave the tool, and that point is not moved with the selection. An arc, an incremental move or (on a lathe) a move without Z, or without Y away from the turning axis, from there would miss the moved path. Start the selection at a block that moves to an absolute position, with Z on a lathe (and Y where Y is not 0). The Z mirror adds a single pass from there, and a pass that takes its Z from a block above the selection. |
 | Translate | `selection-start` | The selection starts where the lines above it leave the tool, and that point is not moved with the selection. A move from there that does not go to a written position on every shifted axis, an arc, an incremental move, or a turning or facing pass (which goes back to that point) would miss the moved path, and so would a pass that takes its end point from a block above the selection. Start the selection at a block that moves to a position on every shifted axis, and give its first pass every value. |
@@ -1940,7 +1958,9 @@ same on every way. When it is not, because the loop steps on, the run is refused
 (`position-unknown`) and the row names the block that has to write `X` and `Y`. When the text does not say where the tool stands (behind `M98 P2`, or behind `G0 X#1`) and the
 first move is a distance or an arc, the selection is changed and one warning names that block
 (`start-unwritten`) and the line that leaves the point open: the moves are turned or mirrored as they are written, the point they start
-from is not. If you rotate the middle of a program, start the selection at such a block. The lines
+from is not. A first move that leaves out the mirrored axis there (`G0 X#1` / `G0 Y20.`, mirrored in X) is refused by mirror
+(`position-unknown`), because it would run at the old X; where no line above writes that axis at all, it gets
+the same warning instead. If you rotate the middle of a program, start the selection at such a block. The lines
 before and after stay where they were.
 
 A feed move down in front of the first X and Y of the selection, or a drilling cycle there, runs at the point

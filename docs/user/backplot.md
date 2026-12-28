@@ -112,8 +112,10 @@ Apart from **Backplot** and **Update**, they work only while the panel is open a
 plot. **Tool Vectors** is not available for a program without tool vectors (a lathe program), and
 the four standard views only in 3D.
 
-A ribbon button does not show whether a switch is on; the buttons in the panel do, so you can use
-either. All of the commands are in the palette (`F1`) under *Backplot*. None has a key.
+A ribbon button that is a switch shows when it is on, with a frame and a filled background:
+**Backplot**, **Rapid Moves**, **Points**, **Tool Vectors**, **Caliper** and **2D / 3D** (on
+means 3D). The buttons in the panel show the same, so you can use either. All of the commands are
+in the palette (`F1`) under *Backplot*. None has a key.
 
 ---
 
@@ -215,6 +217,7 @@ A click on a row goes to that line. Nothing is guessed.
 | A move whose start is not known | For example the first moves of a program, before every axis has been written. |
 | A move with one axis not known | An axis is known at only one end of the move, for example the first Z move after `G28`, or `G43 Z25.` at the start of a program. |
 | A move whose kind is not known | The program does not say whether it is a rapid or a feed move. |
+| Data without its end code | A Fanuc `G10 L52` (or another data block) has no `G11`. Everything below it, up to the next `G11` or the next program, reads as data and is not drawn. Check whether the `G11` is missing. |
 | A cycle gEdit cannot write out | Not a drilling cycle of a milling program, or one that Expand Drilling Cycles refuses too. |
 
 ---

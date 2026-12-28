@@ -3157,6 +3157,98 @@ fn a_word_under_another_zero_point_is_no_position_for_mirror() {
     leaves(KLARTEXT, "rotate", &lines, None, expected);
 }
 
+/// `[G0 Y20.` behind `G0 X#1` runs at the X the lines above leave, which nobody can mirror (5a-34).
+#[test]
+fn a_first_move_at_a_mirrored_axis_nobody_knows_is_refused() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    let refused = |entry: &str, above: &[&str], first: &str, x: &str| {
+        let mut lines = above.to_vec();
+        lines.extend([first, x]);
+        let at = above.len() + 1;
+        let expected = (at as i64, "position-unknown", "");
+        for name in ["mirror", "rotate"] {
+            leaves(entry, name, &lines, Some((at, at + 1)), expected);
+        }
+    };
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        refused(entry, &[start, "G0 X#1 Y5."], "G0 Y20.", "X3.");
+        refused(entry, &[start, "M98 P100"], "G0 Y20.", "X3.");
+        refused(entry, &[start, "G0 X#1 Y5."], "G1 Y20. F100.", "X3.");
+        refused(
+            entry,
+            &[start, "G0 X#1 Y5."],
+            "G81 Y20. Z-5. R2. F100.",
+            "X3.",
+        );
+    }
+    refused(
+        OKUMA_MILL,
+        &["G17 G90 G0 X5. Y5. Z50.", "G0 X=V1"],
+        "G0 Y20.",
+        "X3.",
+    );
+    refused(
+        SINUMERIK,
+        &["G17 G90 G54 G0 X5 Y5 Z50", "G0 X=R1"],
+        "G0 Y20",
+        "X3",
+    );
+    let above = [
+        "TOOL CALL 1 Z S3000",
+        "L X+5 Y+5 Z+50 R0 FMAX",
+        "L X+Q1 R0 FMAX",
+    ];
+    refused(KLARTEXT, &above, "L Y+20 R0 FMAX", "L X+3");
+
+    // The mirrored axis is written, or it is the other one that nobody knows.
+    let lines = [start, "G0 X#1 Y5.", "G0 X4. Y20.", "X3."];
+    changes(
+        MILL,
+        "mirror",
+        &lines,
+        Some((3, 4)),
+        &["3: G0 X-4. Y20.", "4: X-3."],
+    );
+    let lines = [start, "G0 X5. Y#1", "G0 X4.", "Y3."];
+    changes(MILL, "mirror", &lines, Some((3, 4)), &["3: G0 X-4."]);
+    // At home, or at a place of the machine, the tool stands at no point of the part.
+    for home in ["G28 X0. Y0.", "G91 G28 X0. Y0.", "G53 G0 X0. Y0."] {
+        let lines = [start, home, "G90 G0 Y20.", "X3."];
+        changes(MILL, "mirror", &lines, Some((3, 4)), &["4: X-3."]);
+        let answer = run(MILL, "mirror", &lines, Some((3, 4)));
+        let said = |(_, reason, _): &(i64, String, String)| reason == "start-unwritten";
+        assert!(!answer.findings.iter().any(said), "{:?}", answer.findings);
+    }
+    // A subprogram alone in its file: nothing says where the call leaves the tool.
+    let lines = ["O2", "G90 G17 G0 Y20.", "X3.", "M99"];
+    let answer = run(MILL, "mirror", &lines, Some((2, 3)));
+    assert_eq!(answer.changed, ["3: X-3."]);
+    let rows: Vec<_> = answer
+        .findings
+        .iter()
+        .map(|row| (row.0, row.1.as_str()))
+        .collect();
+    assert!(rows.contains(&(2, "start-unwritten")), "{rows:?}");
+    // The return of the program above says nothing for the next one.
+    let lines = [start, "G28 X0. Y0.", "M30", "O2", "G0 Y20.", "X3.", "M99"];
+    leaves(
+        MILL,
+        "mirror",
+        &lines,
+        Some((5, 6)),
+        (5, "position-unknown", ""),
+    );
+    // The end of a distance from a point nobody knows.
+    let lines = [start, "G0 X#1", "G91 G1 X10. F100.", "G90 Y5.", "X50. Y2."];
+    leaves(
+        MILL,
+        "mirror",
+        &lines,
+        Some((4, 5)),
+        (4, "position-unknown", ""),
+    );
+}
+
 /// `/G0 X5.` behind `G55`, passed over, leaves the tool at the X5 of `G54`: the numbers are the
 /// same, the places are not.
 #[test]

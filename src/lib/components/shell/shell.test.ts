@@ -295,6 +295,25 @@ describe('StatusBar', () => {
     expect(html).not.toContain('data-testid="status-message"');
   });
 
+  it('marks a warning with a sign that is read out, not by colour alone, and marks no other message (5f-14)', async () => {
+    const { status } = await import('$lib/app/status');
+    try {
+      status.show('Saved without a backup', { warning: true });
+      const warned = render(StatusBar).body;
+      expect(warned).toContain('data-warning="1"');
+      expect(warned).toContain('data-error="0"');
+      expect(warned).toContain('role="img" aria-label="Warning"');
+      for (const options of [{ error: true }, {}]) {
+        status.show('Saved', options);
+        const html = render(StatusBar).body;
+        expect(html).toContain('data-warning="0"');
+        expect(html).not.toContain('aria-label="Warning"');
+      }
+    } finally {
+      status.clear();
+    }
+  });
+
   it('renders the registered items', () => {
     contribute();
     expect(render(StatusBar).body).toContain('data-item="script"');

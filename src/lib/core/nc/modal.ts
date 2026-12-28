@@ -117,19 +117,23 @@ function namesMainSpindle(token: NcToken, speedAddress: string, mainSpindle: str
 
 /** The machining cycles that a call runs and the code data does not describe. */
 const MACHINING_CYCLES = new Set([
-  1, 3, 4, 5, 6, 15, 16, 27, 28, 29, 39, 210, 211, 212, 213, 214, 215, 230, 231, 234, 235, 238, 272, 273, 274, 275, 276, 286, 287, 292,
+  1, 3, 4, 5, 6, 15, 16, 27, 28, 29, 39, 210, 211, 212, 213, 214, 215, 230, 231, 272, 273, 274, 275, 276, 286, 287, 292, 810, 811, 812,
+  813, 814, 815, 820, 821, 822, 823, 824, 830, 831, 832, 840, 841, 842, 850, 851, 852, 860, 861, 862, 870, 871, 872, 880, 883,
 ]);
+
+/** The cycles that work where they are defined, besides the touch probe cycles 400 to 499 and 1400 to 1499. */
+const DEFINITION_CYCLES = new Set([239, 270, 271, 285, 600, 601, 800, 801, 892]);
 
 /**
  * `numbered_cycle` in `modal.rs`, which names the manual pages: what a cycle that the code data
  * does not describe is to the next call, by its number. `null` for one that works where it is
- * defined (270, 271, 285 and the touch probe cycles) and so leaves the cycle that a call runs.
+ * defined and so leaves the cycle that a call runs.
  */
 function numberedCycle(number: string | undefined): 'machining' | 'unread' | null {
   const whole = (number ?? '').split('.')[0];
   const n = /^[+-]?[0-9]+$/.test(whole) ? Number(whole) : NaN;
-  if (n === 270 || n === 271 || n === 285 || (n >= 400 && n <= 499) || (n >= 1400 && n <= 1499)) return null;
-  return MACHINING_CYCLES.has(n) || (n >= 810 && n <= 899) ? 'machining' : 'unread';
+  if (DEFINITION_CYCLES.has(n) || (n >= 400 && n <= 499) || (n >= 1400 && n <= 1499)) return null;
+  return MACHINING_CYCLES.has(n) ? 'machining' : 'unread';
 }
 
 /** `SEL CYCLE` names a program that the next cycle call runs (TNC 640 cycles p. 66). */

@@ -1160,15 +1160,18 @@ pub enum Definition {
 /// (TNC 640 cycles p. 64-66, iTNC 530 cycles p. 53-55).
 ///
 /// The machining cycles are the list "before a cycle call" of the TNC 426 (Klartext p. 230) and
-/// the TNC 640 (cycles p. 64); 238, 286, 287, 292 and 880 are named as cycles to call at the
-/// cycle itself (p. 384, 411, 417, 423, 458), 270, 271 and 285 as working from the definition
-/// (p. 289, 315, 406), and with them all touch probe cycles (p. 64, 615).
+/// the table of the TNC 640 (cycles p. 896-898). From their definition work 239 (p. 425), 270, 271
+/// and 285 (p. 289, 315, 406), 800, 801 and 892 (p. 898) and all touch probe cycles, among them
+/// the cameras 600 and 601 (p. 615, 817, 822).
+///
+/// 238 moves the axes to measure the machine and cuts nothing (p. 422); p. 423 has it called and
+/// the table on p. 897 has it work from its definition, so it is not known here.
 ///
 /// The TypeScript twin is `numberedCycle` in `modal.ts`.
 fn numbered_cycle(number: Option<&str>) -> Option<Definition> {
     let whole = number.and_then(|number| number.split('.').next()?.parse::<i64>().ok());
     match whole {
-        Some(270 | 271 | 285 | 400..=499 | 1400..=1499) => None,
+        Some(239 | 270 | 271 | 285 | 400..=499 | 600 | 601 | 800 | 801 | 892 | 1400..=1499) => None,
         Some(
             1
             | 3..=6
@@ -1179,14 +1182,19 @@ fn numbered_cycle(number: Option<&str>) -> Option<Definition> {
             | 210..=215
             | 230
             | 231
-            | 234
-            | 235
-            | 238
             | 272..=276
             | 286
             | 287
             | 292
-            | 810..=899,
+            | 810..=815
+            | 820..=824
+            | 830..=832
+            | 840..=842
+            | 850..=852
+            | 860..=862
+            | 870..=872
+            | 880
+            | 883,
         ) => Some(Definition::Machining),
         _ => Some(Definition::Unread),
     }

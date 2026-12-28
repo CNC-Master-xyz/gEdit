@@ -135,6 +135,7 @@ export default {
     incrementalStart: 'An incremental move from an unknown position',
     unknownCode: 'A code this control does not know',
     data: 'A data block, not a move',
+    dataEntryOpen: 'Data without its end code (G11)',
     startUnknown: 'The start of the move is not known',
     machinePosition: 'A move in machine coordinates',
     motionUnknown: 'Rapid or feed move is not known',

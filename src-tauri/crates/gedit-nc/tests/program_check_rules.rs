@@ -737,6 +737,56 @@ fn a_call_runs_the_cycle_defined_last_also_one_the_data_does_not_know() {
 }
 
 #[test]
+fn a_cycle_that_works_where_it_is_defined_leaves_the_one_to_call() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let iso = Control::new(DIN_ISO, "defaults");
+    let call = "L X+50 R0 FMAX M99";
+    let none: [String; 0] = [];
+    // TNC 640 cycles p. 425, 817, 822, 898.
+    for number in [239, 270, 600, 601, 800, 801, 892] {
+        let cycle = format!("CYCL DEF {number}");
+        let run = |before: &str| {
+            let body = ["TOOL CALL 6 Z S5000", before, &cycle, call];
+            standing(&klartext, &body)
+        };
+        assert_eq!(run("CYCL DEF 200 DRILL"), ["4 warning"], "{number}");
+        assert_eq!(run("CYCL DEF 207 TAP"), none, "{number}");
+        let body = [
+            "T6 G17 S5000",
+            "G200 Q201=-20",
+            &format!("G{number}"),
+            "X+5 M99",
+        ];
+        assert_eq!(standing(&iso, &body), ["4 warning"], "{number}");
+    }
+}
+
+#[test]
+fn a_cycle_not_known_as_a_machining_cycle_needs_no_m3() {
+    let klartext = Control::new(KLARTEXT, "defaults");
+    let iso = Control::new(DIN_ISO, "defaults");
+    let call = "L X+50 R0 FMAX M99";
+    let none: [String; 0] = [];
+    // 238 measures the machine (p. 422), and the others are in no manual gEdit was written from.
+    for number in [234, 235, 238, 299, 819, 890] {
+        let body = [
+            "CYCL DEF 200 DRILL",
+            "TOOL CALL 6 Z S5000",
+            &format!("CYCL DEF {number}"),
+            call,
+        ];
+        assert_eq!(standing(&klartext, &body), none, "{number}");
+        let body = [
+            "G200 Q201=-20",
+            "T6 G17 S5000",
+            &format!("G{number}"),
+            "X+5 M99",
+        ];
+        assert_eq!(standing(&iso, &body), none, "{number}");
+    }
+}
+
+#[test]
 fn turning_by_interpolation_needs_no_m3() {
     // TNC 640 cycles p. 374-376, and the example on p. 429-431.
     let klartext = Control::new(KLARTEXT, "defaults");
@@ -807,6 +857,42 @@ fn the_last_block_of_a_din_iso_program_may_have_any_number() {
     // A call of a program names no unit.
     let call = found(&["%PART1 G71 *", "N10 %PART1 *", "N20 M30 *"]);
     assert_eq!(call.len(), 1, "{call:?}");
+}
+
+#[test]
+fn a_first_din_iso_block_with_a_number_ends_nothing() {
+    let iso = Control::new(DIN_ISO, "defaults");
+    let found = |program: &[&str]| iso.found("programFrame", program);
+    let none: [Finding; 0] = [];
+    for last in ["N1240 %T G71 *", "N99999999 %T G71 *"] {
+        let numbered = [
+            "N5 %T G71 *",
+            "N10 T5 G17 S1000 M3 *",
+            "N20 G01 X+10 F100 *",
+            last,
+        ];
+        assert_eq!(found(&numbered), none, "{last}");
+    }
+}
+
+#[test]
+fn a_din_iso_program_pasted_twice_starts_twice() {
+    let iso = Control::new(DIN_ISO, "defaults");
+    let found = |program: &[&str]| iso.found("programFrame", program);
+    // Without its last block between: the line starts it again.
+    let twice = [
+        "%T G71 *",
+        "N10 G00 X+0 *",
+        "%T G71 *",
+        "",
+        "; again",
+        "N10 G00 X+0 *",
+        "%T G71 *",
+    ];
+    let twice = found(&twice);
+    assert_eq!(twice.len(), 1, "{twice:?}");
+    assert_eq!(twice[0].0, "3 error");
+    assert!(twice[0].1.contains("a new program starts"), "{twice:?}");
 }
 
 // -- a cycle call and the cycle it calls (5d-45) ------------------------------------

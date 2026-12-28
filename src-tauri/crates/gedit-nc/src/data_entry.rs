@@ -15,11 +15,14 @@
 //!   (`program.start`), ends a data entry whose end code is missing.
 //!
 //! `tests/fixtures/data-entry/cases.json` holds both to one list of cases.
+//!
+//! A data entry without its end code hides where the program goes on. Every command asks
+//! [`unclosed`] for those of its scope: one that changes a program refuses, a report says so.
 
 use std::rc::Rc;
 
 use crate::json::Json;
-use crate::lex::{CompiledProfile, Kind, Token};
+use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::re::Regex;
 
 /// Where a line stands.
@@ -44,6 +47,7 @@ impl Place {
 #[derive(Debug)]
 struct Rule {
     code: String,
+    end_code: String,
     open: (String, String),
     end: (String, String),
     word: String,
@@ -93,14 +97,19 @@ fn plain_value(token: &Token) -> Option<&str> {
 }
 
 impl Rule {
-    /// The line has a word `address` whose plain number `wanted` accepts. Asked on every line, so
-    /// it copies no text.
-    fn has(&self, tokens: &[Token], address: &str, wanted: impl Fn(&str) -> bool) -> bool {
+    /// The word `address` of the line whose plain number `wanted` accepts. Asked on every line,
+    /// so it copies no text.
+    fn word_of<'t>(
+        &self,
+        tokens: &'t [Token],
+        address: &str,
+        wanted: impl Fn(&str) -> bool,
+    ) -> Option<&'t Token> {
         let named = |written: &str| {
             let upper = written.chars().flat_map(char::to_uppercase);
             upper.eq(address.chars())
         };
-        tokens.iter().any(|token| {
+        tokens.iter().find(|token| {
             token.kind == Kind::Word
                 && token.address.as_deref().is_some_and(named)
                 && plain_value(token).is_some_and(&wanted)
@@ -108,20 +117,28 @@ impl Rule {
     }
 
     fn ends(&self, tokens: &[Token]) -> bool {
-        self.has(tokens, &self.end.0, |value| value == self.end.1)
+        self.word_of(tokens, &self.end.0, |value| value == self.end.1)
+            .is_some()
     }
 
-    /// The line opens a data entry and does not end it again. The word is looked for first: it
-    /// is rare (`L`), the address of the code (`G`) is on most lines.
-    fn opens(&self, tokens: &[Token]) -> bool {
+    /// The code and the word that open a data entry on this line, which does not end it again.
+    /// The word is looked for first: it is rare (`L`), the address of the code (`G`) is on most
+    /// lines.
+    fn opening<'t>(&self, tokens: &'t [Token]) -> Option<(&'t Token, &'t Token)> {
         let listed = |value: &str| self.values.iter().any(|known| known == value);
-        self.has(tokens, &self.word, listed)
-            && self.has(tokens, &self.open.0, |value| value == self.open.1)
-            && !self.ends(tokens)
+        let word = self.word_of(tokens, &self.word, listed)?;
+        let code = self.word_of(tokens, &self.open.0, |value| value == self.open.1)?;
+        (!self.ends(tokens)).then_some((code, word))
     }
 
-    /// A program marker (`%`, `O1000`), or any line the profile starts a program with, outside
-    /// a comment.
+    /// `line` may open a data entry: it has the letter of the word somewhere.
+    fn may_open(&self, line: &str) -> bool {
+        line.contains(&self.word) || line.contains(&self.word.to_lowercase())
+    }
+
+    /// A program marker (`%`, `O1000`), or any line the profile starts a program with: a pattern
+    /// has to match the line as it is written and outside its comments, so `(PART B) O1000`
+    /// starts none.
     fn starts_program(&self, tokens: &[Token]) -> bool {
         let first = tokens.iter().find(|t| t.kind != Kind::Whitespace);
         if first.is_some_and(|t| t.kind == Kind::ProgramMarker) {
@@ -130,14 +147,17 @@ impl Rule {
         if self.starts.is_empty() {
             return false;
         }
-        let mut line: Vec<char> = Vec::new();
+        let starts = |line: &[char]| self.starts.iter().any(|regex| regex.search(line).is_some());
+        let written: Vec<char> = tokens.iter().flat_map(|t| t.text.chars()).collect();
+        if !starts(&written) {
+            return false;
+        }
+        let mut masked: Vec<char> = Vec::with_capacity(written.len());
         for token in tokens {
             let comment = token.kind == Kind::Comment;
-            line.extend(token.text.chars().map(|c| if comment { ' ' } else { c }));
+            masked.extend(token.text.chars().map(|c| if comment { ' ' } else { c }));
         }
-        self.starts
-            .iter()
-            .any(|regex| regex.search(&line).is_some())
+        starts(&masked)
     }
 }
 
@@ -160,10 +180,12 @@ impl DataEntry {
                 _ => None,
             })
             .collect();
+        let end = entry.get("end").as_str()?;
         let rule = Rule {
             code: code.to_string(),
+            end_code: end.to_string(),
             open: code_parts(code)?,
-            end: code_parts(entry.get("end").as_str()?)?,
+            end: code_parts(end)?,
             word: entry.get("word").as_str()?.to_uppercase(),
             values,
             starts: cp.patterns.program_start.clone(),
@@ -200,7 +222,7 @@ impl DataEntry {
     pub fn step(&mut self, tokens: &[Token]) -> Place {
         let place = self.place_of(tokens);
         self.on = match place {
-            Place::Outside => self.rule.opens(tokens),
+            Place::Outside => self.rule.opening(tokens).is_some(),
             Place::Data => true,
             Place::End => false,
         };
@@ -211,6 +233,173 @@ impl DataEntry {
     pub fn reset(&mut self) {
         self.on = false;
     }
+}
+
+/// A data entry without its end code: no `G11` before the next opening block, the next program or
+/// the end of the document. How far its data goes cannot be told, all below the opening block
+/// reads as data.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unclosed {
+    /// The document line of the opening block.
+    pub line: i64,
+    /// The code and the word that open it, as written (`G10 L50`).
+    pub opening: String,
+    /// The end code the profile names (`G11`).
+    pub end: String,
+}
+
+/// The id of a finding on an [`Unclosed`] data entry.
+pub const UNCLOSED: &str = "data-entry-open";
+
+impl Unclosed {
+    /// `the data that starts with G10 L50 on line 2 has no G11`.
+    pub fn clause(&self) -> String {
+        format!(
+            "the data that starts with {} on line {} has no {}",
+            self.opening, self.line, self.end
+        )
+    }
+
+    /// Why a command that changes a program does nothing.
+    pub fn refusal(&self) -> String {
+        format!(
+            "T{}, so gEdit cannot tell where the program goes on. Add the {}, or select only lines above line {} or in the next program.",
+            &self.clause()[1..],
+            self.end,
+            self.line
+        )
+    }
+
+    /// What a command leaves out that goes on with the lines it can read; `left` is what it does
+    /// not do with the lines behind the opening block (`counted`, `drawn`, `changed`).
+    pub fn warning(&self, left: &str) -> String {
+        format!(
+            "T{}, so gEdit reads every line below it, up to the next {}, the next program or the end of the file, as data: nothing there is {}. Check whether the {} is missing.",
+            &self.clause()[1..],
+            self.end,
+            left,
+            self.end
+        )
+    }
+
+    /// The entry stands below the scope ([`Open::ahead`]), and lines of the scope were `changed`
+    /// or left because nobody knows what the program does further down. A second run on changed
+    /// lines would change them twice, so the first one has to be undone.
+    pub fn ahead(&self, changed: bool) -> String {
+        let (undo, check) = if changed {
+            ("Undo the change, add", ", or check the moves, taps and threads below it: they may go on from a position, a feed or a speed changed here")
+        } else {
+            ("Add", "")
+        };
+        format!(
+            "T{}, so gEdit cannot see what the program does behind it. {undo} the {} and run the command again{check}.",
+            &self.clause()[1..],
+            self.end,
+        )
+    }
+}
+
+/// The data entries without their end code of a scope ([`unclosed`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Open {
+    /// Those with a line in the scope, the opening block or a line of the data, and those above it
+    /// in the same program: what the lines behind their `G10` set (`G91`, a plane, a zero point)
+    /// was never read. Blank lines and comments do not count.
+    pub inside: Vec<Unclosed>,
+    /// The first one that opens below the scope, in the program the scope ends in: a value
+    /// written in the scope may be in force where that program goes on.
+    pub ahead: Option<Unclosed>,
+}
+
+/// The data entries without their end code in and right below `lines`, which start at document
+/// line `first`; `above` and `below` are the lines around them: the end code may stand below the
+/// scope. Without `below` (`None`: not known) an entry open at the last line is not listed.
+///
+/// A line of the data that opens a data entry again proves that the one above has no end code: the
+/// control takes no other block in this mode (Fanuc B-63684EN-01, p. 336). [`DataEntry`] reads on
+/// as before, the lines between the two are data for every command.
+pub fn unclosed(
+    cp: &CompiledProfile,
+    above: &[String],
+    lines: &[String],
+    below: Option<&[String]>,
+    first: i64,
+) -> Open {
+    let mut found = Open::default();
+    let Some(mut entry) = DataEntry::of(cp) else {
+        return found;
+    };
+    let after = below.unwrap_or(&[]);
+    let all = || above.iter().chain(lines).chain(after);
+    if !all().any(|line| entry.rule.may_open(line)) {
+        return found;
+    }
+    let scope = first..first + lines.len() as i64;
+    let mut open: Option<Unclosed> = None;
+    let opened = |number: i64, tokens: &[Token], rule: &Rule| {
+        rule.opening(tokens).map(|(code, word)| Unclosed {
+            line: number,
+            opening: format!("{} {}", code.text.trim(), word.text.trim()),
+            end: rule.end_code.clone(),
+        })
+    };
+    let mut in_scope = false;
+    // The scope is behind, and no program has started since.
+    let mut same_program = true;
+    // Entries of the program so far that end in front of the scope.
+    let mut above_scope: Vec<Unclosed> = Vec::new();
+    let mut state: Option<LineState> = None;
+    let mut keep = |open: Unclosed, in_scope: bool, same_program: bool| {
+        if in_scope {
+            found.inside.push(open);
+        } else if same_program && open.line >= scope.end && found.ahead.is_none() {
+            found.ahead = Some(open);
+        }
+    };
+    for (number, text) in (first - above.len() as i64..).zip(all()) {
+        let (tokens, next) = lex::tokenize_line(text, cp, state);
+        state = Some(next);
+        let written = |t: &Token| !matches!(t.kind, Kind::Whitespace | Kind::Comment);
+        let in_line = scope.contains(&number) && tokens.iter().any(written);
+        match entry.step(&tokens) {
+            Place::Outside => {
+                if !above_scope.is_empty() && entry.rule.starts_program(&tokens) {
+                    above_scope.clear();
+                }
+                if let Some(open) = open.take() {
+                    keep(open, in_scope, same_program);
+                }
+                if number >= scope.end && entry.rule.starts_program(&tokens) {
+                    same_program = false;
+                }
+                in_scope = scope.contains(&number);
+                open = opened(number, &tokens, &entry.rule);
+            }
+            Place::Data => {
+                if let Some(again) = opened(number, &tokens, &entry.rule) {
+                    if let Some(open) = open.replace(again) {
+                        if !in_scope && open.line < scope.start {
+                            above_scope.push(open);
+                        } else {
+                            keep(open, in_scope, same_program);
+                        }
+                    }
+                    in_scope = false;
+                }
+                in_scope |= in_line;
+            }
+            Place::End => open = None,
+        }
+        if in_line {
+            for open in above_scope.drain(..) {
+                keep(open, true, same_program);
+            }
+        }
+    }
+    if let Some(open) = open.filter(|_| below.is_some()) {
+        keep(open, in_scope, same_program);
+    }
+    found
 }
 
 #[cfg(test)]
@@ -314,6 +503,98 @@ mod tests {
         ] {
             assert_eq!(places(&[line, "N1 R1"]), [Place::Outside; 2], "{}", line);
         }
+    }
+
+    /// Which data entries have no end code, asked for a part of a program.
+    #[test]
+    fn a_data_entry_without_its_end_code_is_named_where_the_scope_touches_it() {
+        let profile = load("resolved/profiles/fanuc-gcode.json");
+        let cp = lex::compile_profile(&profile).expect("a profile");
+        let text = [
+            "O1",
+            "N1 G10 L52",
+            "N2 R1",
+            "G11", // closed
+            "g010L3. P1",
+            "T1 L50",
+            "G0 X1.",
+            "",
+            "(NEXT)", // open: the lines 5 to 7
+            "O2",
+            "G0 X1.",
+            "G10 L50",
+            "%", // open: line 12
+        ];
+        let all: Vec<String> = text.iter().map(|line| line.to_string()).collect();
+        let at = |from: usize, to: usize, below: bool| -> Vec<(i64, String)> {
+            let below = below.then_some(&all[to..]);
+            unclosed(
+                &cp,
+                &all[..from - 1],
+                &all[from - 1..to],
+                below,
+                from as i64,
+            )
+            .inside
+            .into_iter()
+            .map(|open| (open.line, open.opening))
+            .collect()
+        };
+        let (five, twelve) = ((5, "g010 L3.".to_string()), (12, "G10 L50".to_string()));
+        assert_eq!(at(1, 13, true), [five.clone(), twelve.clone()]);
+        for (from, to) in [(1, 4), (2, 3), (3, 3), (8, 9), (8, 11), (13, 13)] {
+            assert_eq!(at(from, to, true), [], "lines {from} to {to}");
+        }
+        for (from, to) in [(1, 5), (5, 5), (6, 6), (7, 11)] {
+            assert_eq!(
+                at(from, to, true),
+                std::slice::from_ref(&five),
+                "lines {from} to {to}"
+            );
+        }
+        // The lines below were not sent: only what the next program ends is known to be open.
+        assert_eq!(at(6, 7, false), []);
+        assert_eq!(at(6, 10, false), [five]);
+        assert_eq!(at(3, 3, false), []);
+        assert_eq!(at(12, 12, true), [twelve]);
+        // The one below the scope, in the same program.
+        let ahead = |from: usize, to: usize| {
+            let (above, below) = (&all[..from - 1], &all[to..]);
+            let open = unclosed(&cp, above, &all[from - 1..to], Some(below), from as i64);
+            open.ahead.map(|open| open.line)
+        };
+        assert_eq!(ahead(1, 1), Some(5));
+        assert_eq!(ahead(3, 4), Some(5));
+        assert_eq!(ahead(1, 5), None);
+        assert_eq!(ahead(8, 9), None);
+        assert_eq!(ahead(10, 11), Some(12));
+        assert_eq!(ahead(1, 13), None);
+        // An opening block inside the data: the entry above has no end, and a new one starts.
+        let text = [
+            "G10 L52", "N1 R1", "G0 X1.", "G10 L50", "N2 R1", "G11", "G0 X1.", "", "(NEXT)", "O2",
+            "G0 X1.",
+        ];
+        let twice: Vec<String> = text.iter().map(|line| line.to_string()).collect();
+        let open = |from: usize, to: usize| {
+            let (above, below) = (&twice[..from - 1], &twice[to..]);
+            let open = unclosed(&cp, above, &twice[from - 1..to], Some(below), from as i64);
+            let inside: Vec<i64> = open.inside.iter().map(|open| open.line).collect();
+            (inside, open.ahead.map(|open| open.line))
+        };
+        for from in 1..=7 {
+            for to in from..=7 {
+                assert_eq!(open(from, to), (vec![1], None), "lines {from} to {to}");
+            }
+        }
+        // The next program is no concern of it, blank lines and comments in front included.
+        for (from, to) in [(8, 9), (8, 11), (10, 11), (11, 11)] {
+            assert_eq!(open(from, to), (vec![], None), "lines {from} to {to}");
+        }
+        assert_eq!(open(7, 11), (vec![1], None));
+        // A control without a data entry has none.
+        let brother = lex::compile_profile(&load("resolved/profiles/brother.json"));
+        let brother = brother.expect("a profile");
+        assert_eq!(unclosed(&brother, &[], &all, Some(&[]), 1), Open::default());
     }
 
     #[test]

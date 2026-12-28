@@ -29,6 +29,7 @@ import { CHANNEL_CAPS, STOPS_AND_ENDS_RULE, type ChannelParams, type SectionPatt
 import { t } from '$lib/i18n';
 import { EXTRA_AXIS_NAME, MAX_EXTRA_AXES, patternSubsetProblem } from '$lib/core/profiles/validate';
 import { foldersOf } from './folderRules';
+import { SINUMERIK_VALUE_WORDS } from './sinumerikWords';
 import type { MachineConfig, MachineProblem, NumberClass, NumberReading } from './types';
 
 /** `MachineConfig.id`, in characters; [`MACHINE_ID_RE`] is written from it. */
@@ -335,8 +336,9 @@ const KEYED_ADDRESSES: readonly [keyof Profile['addresses'], string][] = [
  * database, in plain words, or null when it is free to be an extra axis. Ignoring case, as the
  * names are stored in capitals. A name that is already a word of the profile would be read
  * as that word by one rule and as an axis by another, so it is refused rather than guessed:
- * an address of `addresses`, a keyword, a colon word, a parameter of a code, or a code or
- * alias made of letters only (`TRANS`, `MCALL`).
+ * an address of `addresses`, a keyword, a colon word, a parameter of a code, a code or
+ * alias made of letters only (`TRANS`, `MCALL`), or, on Sinumerik, a word of the control's
+ * language that takes a value and that the profile does not list (`AP`, `POS`).
  */
 export function extraAxisClash(name: string, profile: Profile, codes?: CodeDb): string | null {
   const key = name.toUpperCase();
@@ -367,6 +369,7 @@ export function extraAxisClash(name: string, profile: Profile, codes?: CodeDb): 
     const param = (Array.isArray(entry?.params) ? entry.params : []).find((candidate) => same(candidate?.address));
     if (param) return `"${name}" is already a parameter of ${entry.code}`;
   }
+  if (profile.grammar === 'sinumerik' && SINUMERIK_VALUE_WORDS.has(key)) return `"${name}" is already a word of the Sinumerik language`;
   return null;
 }
 

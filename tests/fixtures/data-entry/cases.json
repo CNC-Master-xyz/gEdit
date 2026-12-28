@@ -26,6 +26,18 @@
       ]
     },
     {
+      "name": "a program number behind a comment starts no program: the line has to match as written",
+      "profiles": ["fanuc-gcode", "fanuc-lathe", "haas", "mazak", "mazak-t"],
+      "lines": [
+        ["out", "G10 L50"],
+        ["data", "N1420 P1 R20000"],
+        ["data", "(PART B) O1000"],
+        ["data", "()O5"],
+        ["data", "N1 G0 X0"],
+        ["out", "O1000 (PART B)"]
+      ]
+    },
+    {
       "name": "without a G11, the other spellings of a program start end it",
       "profiles": ["fanuc-gcode", "fanuc-lathe", "haas", "mazak", "mazak-t"],
       "lines": [
