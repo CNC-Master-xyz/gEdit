@@ -123,6 +123,17 @@ describe('guardChannelPatterns', () => {
     expect(shown.ok === false && shown.problem.message.params?.pattern).toBe(`${longOne.slice(0, 57)}...`);
   });
 
+  it('refuses a program on a line of which the engine gave up: waits could be missing (5f-09)', async () => {
+    const runner: GuardRunner = {
+      run: () => Promise.resolve({ status: 'done', result: { probes: [{ id: 'sectionEnd', status: 'ok', matchedLines: 0, gaveUp: 1 }] } }),
+      dispose() {},
+    };
+    expect(await guardChannelPatterns(runner, lines, cp, singleFile)).toEqual({
+      ok: false,
+      problem: { path: 'sectionEnd', message: { key: 'channels.problems.patternGaveUp', params: { pattern: singleFile.sectionEnd, line: 2 } } },
+    });
+  });
+
   it('reads on (guarded: false) when the worker broke', async () => {
     expect(await guardChannelPatterns(spy('failed').runner, lines, cp, singleFile)).toEqual({ ok: true, guarded: false });
   });

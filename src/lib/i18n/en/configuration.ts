@@ -120,7 +120,7 @@ export default {
     parentDir: 'This entry’s name goes up a folder (..) and would leave the configuration folder.',
     emptySegment: 'This entry’s name has an empty part.',
     badSegment: 'This entry’s name has a part Windows cannot hold.',
-    duplicate: 'Two entries have the same name once capitals are ignored.',
+    duplicate: 'Two entries have names this computer would keep as one file (capitals, or accented letters stored in two ways).',
     link: 'This entry is a link. Links are never imported.',
     specialFile: 'This entry is not an ordinary file.',
     encrypted: 'This entry is encrypted. Encrypted files are not imported.',

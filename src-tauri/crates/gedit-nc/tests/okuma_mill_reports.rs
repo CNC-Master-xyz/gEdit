@@ -917,6 +917,86 @@ fn a_move_at_a_stored_feed_is_not_timed() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Feed per revolution: `S` is in 1/min and `G95` multiplies the feed by it; `G96` and `G97` are
+// coordinate-system codes (OSP-P200M MG33-018-R11, p. 16, 35, 36, 274; 5d-05)
+// ---------------------------------------------------------------------------
+
+/// The feed time of the last block: 10 mm behind `before`, at `F0.1` under `G95`.
+fn time_of_a_revolution_feed(before: &[&str], last: &str) -> Answer {
+    let mut program = vec!["G15 H1", "T1 M6", "G0 X0 Y0 Z0"];
+    program.extend(before);
+    program.push(last);
+    Run::new(&program).command("time_estimate")
+}
+
+#[test]
+fn a_feed_per_revolution_is_timed_with_the_speed() {
+    // 10 mm at 0.1 mm for one turn are 100 turns, 6 s at 1000/min.
+    for before in [
+        &["S1000 M3", "G95"][..],
+        &["G97", "S1000 M3", "G95"],
+        &["G196 S120", "G197 S1000", "G95"],
+        &["S1000 M3", "G297", "S90", "G296 S1000", "G95"],
+    ] {
+        let answer = time_of_a_revolution_feed(before, "G1 X10 F0.1");
+        assert!(
+            answer.message().contains("feed 0:06.0"),
+            "{:?}: {}",
+            before,
+            answer.payload.dump()
+        );
+        assert!(
+            !answer.message().contains("feed cannot be read"),
+            "{:?}: {}",
+            before,
+            answer.message()
+        );
+    }
+}
+
+#[test]
+fn a_feed_per_revolution_without_a_known_speed_is_not_timed() {
+    let feed = "G1 X10 F0.1";
+    for (before, last, why) in [
+        (
+            &["S1000 M3", "G196", "G95"][..],
+            feed,
+            "is a cutting speed (G196)",
+        ),
+        // The number behind `G196` stays a cutting speed until a new S.
+        (
+            &["G196 S120", "G197", "G95"],
+            feed,
+            "is a cutting speed (G196)",
+        ),
+        (
+            &["S1000 M3", "G297", "G95"],
+            feed,
+            "is a position of the spindle (G297)",
+        ),
+        (
+            &["S1000 M3", "G297", "S90", "G296", "G95"],
+            feed,
+            "is a position of the spindle (G297)",
+        ),
+        (&["S=VC1 M3", "G95"], feed, "no spindle speed in force"),
+        (&["M3", "G95"], feed, "no spindle speed in force"),
+        (&["S1000 M3", "G95"], "G1 X10 F5", "stored on the machine"),
+        (&["S1000 M3", "G95"], "G1 X10 F0", "a feed of 0"),
+        (&["S1000 M3", "G431", "G95"], feed, "not estimated"),
+    ] {
+        let answer = time_of_a_revolution_feed(before, last);
+        assert!(
+            answer.message().contains("feed 0:00.0"),
+            "{:?}: {}",
+            before,
+            answer.payload.dump()
+        );
+        answer.says(3 + before.len() + 1, why);
+    }
+}
+
 #[test]
 fn check_program_does_not_compare_a_spindle_position_with_the_top_speed() {
     let program = ["G15 H1", "S1000 M3", "G297", "S90", "G296", "S95", "M30"];

@@ -1,7 +1,8 @@
 // Light, dark and "follow the system" (plan §7.3, WP2.6). Owner: WP2.6.
 //
 // One choice drives three things, which is why this is a service and not a CSS class:
-//   - `data-theme` on `<html>`, which switches the variables in `app.css`
+//   - `data-theme` on `<html>`, which switches the variables in `app.css`, with the program
+//     map's two code colours beside it (`--nc-tool`, `--nc-comment`)
 //   - `setMonacoTheme()` ('vs' / 'vs-dark' in M2; M3 swaps in the generated themes)
 //   - `getCurrentWindow().setTheme()`, so the native title bar follows a manual choice
 //     (null for 'system'). This is the one capability M2 adds: `core:window:allow-set-theme`.
@@ -17,6 +18,7 @@
 // test needs neither a DOM nor a webview.
 
 import { writable, type Readable } from 'svelte/store';
+import { ROLE_COLORS } from '$lib/core/grammar/roles';
 import { setMonacoTheme } from '$lib/monaco/theme';
 import { isTauriRuntime } from '$lib/utils/platform';
 
@@ -33,7 +35,7 @@ export interface MediaQueryLike {
 export interface ThemeDeps {
   /** `(prefers-color-scheme: dark)`, or null where `matchMedia` is missing (SSR, node). */
   darkMedia: () => MediaQueryLike | null;
-  /** Sets `data-theme` on the document element. */
+  /** Sets `data-theme` and the program map's code colours on the document element. */
   setDataTheme: (mode: ResolvedTheme) => void;
   setMonacoTheme: (mode: ResolvedTheme) => void;
   /** The native window theme; null means "follow the system". */
@@ -141,7 +143,10 @@ function darkMedia(): MediaQueryLike | null {
 
 function setDataTheme(mode: ResolvedTheme): void {
   if (typeof document === 'undefined') return;
-  document.documentElement.setAttribute('data-theme', mode);
+  const root = document.documentElement;
+  root.setAttribute('data-theme', mode);
+  root.style.setProperty('--nc-tool', ROLE_COLORS[mode].tool);
+  root.style.setProperty('--nc-comment', ROLE_COLORS[mode].comment);
 }
 
 function setWindowTheme(mode: ResolvedTheme | null): void {

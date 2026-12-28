@@ -523,6 +523,24 @@ fn the_arc_after_the_whole_turns_is_part_of_the_length() {
     assert_eq!(time.feed_length(), "141.46");
 }
 
+/// An arc that ends at its start is a full circle (840D sl, NC programming, 2020, p. 106 and
+/// 189), and `TURN=` counts circles beside it (p. 205): `TURN=2` makes three, as the Backplot
+/// draws them (`a_helix_with_extra_turns` in `tests/backplot.rs`).
+#[test]
+fn a_full_circle_and_its_extra_turns_are_all_part_of_the_length() {
+    let length = |arc: &str| {
+        let program = ["G90 G17 G54 G94", "G0 X10 Y0 Z0", arc];
+        time(&Dialect::new(SINUMERIK), &program)
+            .feed_length()
+            .to_string()
+    };
+    assert_eq!(length("G3 X10 Y0 I-10 J0 F100"), "62.83");
+    assert_eq!(length("G3 X10 Y0 I-10 J0 F100 TURN=0"), "62.83");
+    assert_eq!(length("G3 X10 Y0 I-10 J0 F100 TURN=1"), "125.66");
+    assert_eq!(length("G3 X10 Y0 I-10 J0 F100 TURN=2"), "188.50");
+    assert_eq!(length("G2 I-10 J0 F100 TURN=2"), "188.50");
+}
+
 // ---------------------------------------------------------------------------
 // A block the program jumps to by its number alone
 // ---------------------------------------------------------------------------
@@ -895,6 +913,72 @@ fn a_hole_pattern_is_not_drawn_and_said_so() {
     assert_eq!(left_out.get("detail").as_str(), Some("G70 (line 4)"));
 }
 
+/// Haas `L` beside a straight move. The Haas pages at hand describe it on arcs, cycles and
+/// calls only (training book V1.3, p. 11, 20 to 38 and 56), so where `G91 G1 X10. L3` ends is
+/// open: it was read as one move of 10 mm. Every command takes the end as not known now.
+#[test]
+fn a_straight_move_with_a_repeat_count_ends_nowhere_known() {
+    let haas = Dialect::new(HAAS);
+    let program = |block: &'static str| {
+        let head = ["G90 G21 G17 G54 G94", "G0 X0. Y0. Z5."];
+        [head[0], head[1], block, "G90 Y5.", "X50.", "M30"]
+    };
+    let road = program("G91 G1 X10. L3 F100.");
+    let extents = |program: &[&str]| haas.run("extents", &[], program, None);
+    assert_eq!(extents(&road).ranges(), ["X 0 50 1", "Y 0 5 0", "Z 5 5 0"]);
+    assert_eq!(extents(&road).findings(), ["3 repeat"]);
+    assert_eq!(time(&haas, &road).feed_length(), "5.00");
+    let turned = haas.rotate(&road, 4);
+    assert_eq!(turned.findings(), ["4 position-unknown"]);
+    // Mirror needs the X as well: `Y5.` alone would cut at the X that was not mirrored (5a-34).
+    for block in [
+        "G91 G1 X10. L3 F100.",
+        "G91 G1 X10. L0 F100.",
+        "G1 X10. L#1 F100.",
+        "G1 X10. L0 F100.",
+    ] {
+        let text = |value: &str| Json::Str(value.to_string());
+        let about = [
+            ("about", text("y-axis")),
+            ("px", text("0")),
+            ("py", text("0")),
+        ];
+        let mirrored = haas.run("mirror", &about, &program(block), Some((4, 5)));
+        mirrored.refused(&["4 position-unknown"]);
+    }
+
+    let lines: Vec<String> = road.iter().map(|line| line.to_string()).collect();
+    let plot = backplot::compute(&haas.context(&[], &road, None), &lines).expect("a backplot");
+    let plot = Json::parse(&plot).unwrap();
+    let left_out = plot.get("notDrawn").items().iter();
+    let left_out: Vec<(Option<i64>, Option<&str>)> = left_out
+        .map(|row| (row.get("line").as_int(), row.get("reason").as_str()))
+        .filter(|(line, _)| line.is_some_and(|line| line > 2))
+        .collect();
+    assert_eq!(left_out[0], (Some(3), Some("repeat")));
+
+    // A number of runs nobody can read leaves a position open as well: it may be none.
+    for block in [
+        "G91 G1 X10. L0 F100.",
+        "G91 G1 X10. L#1 F100.",
+        "G1 X10. L0 F100.",
+    ] {
+        assert_eq!(extents(&program(block)).findings(), ["3 repeat"], "{block}");
+    }
+    // One run is the plain move, and a position is reached however often the block runs.
+    for block in ["G91 G1 X10. L1 F100.", "G1 X10. L3 F100."] {
+        assert!(extents(&program(block)).findings().is_empty(), "{block}");
+    }
+    // `L` belongs to the cycle or the call of the block.
+    let answer = extents(&program("G91 G81 X10. Z-6. R-4. F100. L3"));
+    assert_eq!(answer.ranges()[0], "X 0 50 0");
+    let answer = extents(&program("G91 G1 X10. F100. G65 P9000 L3"));
+    assert!(!answer.findings().contains(&"3 repeat".to_string()));
+    // Fanuc has no arc that `L` repeats: nothing changes there.
+    let answer = Dialect::new(FANUC).run("extents", &[], &road, None);
+    assert!(answer.findings().is_empty());
+}
+
 // ---------------------------------------------------------------------------
 // Words that belong to their code
 // ---------------------------------------------------------------------------
@@ -1134,5 +1218,77 @@ fn a_cycle_is_never_written_out_with_a_spline() {
         let expanded = mazak.expand(&program);
         let lines = ["G98 X5. Y5.", "Z2.", "G1 Z-10. F100.", "G0 Z50.", "G80"];
         expanded.wrote(&[before, &lines].concat());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5c-02: a cycle block with `K0` and no position
+// ---------------------------------------------------------------------------
+
+/// Milling: `K0` stores the values and drills nothing (0i-D machining center B-64304EN-2, p. 42;
+/// 0i-F Plus B-64694EN-2, p. 40), and the parameter K0D stands for turning only (0i-D parameters
+/// B-64310EN-01, p. 218). No report counts a hole at the present position.
+#[test]
+fn a_stored_cycle_on_a_mill_drills_no_hole_where_the_tool_stands() {
+    let program = [
+        "G90 G17 G21 G54 G98",
+        "G0 X10. Y5. Z50.",
+        "G81 Z-15. R1. F100. K0",
+        "G80",
+    ];
+    let mill = Dialect::new(FANUC);
+    let extents = mill.run("extents", &[], &program, None);
+    assert_eq!(extents.ranges(), ["X 10 10 0", "Y 5 5 0", "Z 50 50 0"]);
+    assert!(extents.findings().is_empty());
+    let estimate = time(&mill, &program);
+    assert!(estimate
+        .payload
+        .get("message")
+        .as_str()
+        .unwrap_or("")
+        .contains("feed 0:00.0"));
+    assert_eq!(estimate.findings(), ["2 position-unknown"]);
+    assert!(not_drawn(&mill, &program).is_empty());
+    // The next position drills with the values stored.
+    let next = [&program[..3], &["X20."], &program[3..]].concat();
+    let extents = mill.run("extents", &[], &next, None);
+    assert_eq!(extents.ranges(), ["X 10 20 0", "Y 5 5 0", "Z -15 50 0"]);
+}
+
+/// The lines the Backplot lists as a cycle it does not draw.
+fn not_drawn(dialect: &Dialect, program: &[&str]) -> Vec<i64> {
+    let lines: Vec<String> = program.iter().map(|line| line.to_string()).collect();
+    let context = dialect.context(&[], program, None);
+    let plot = backplot::compute(&context, &lines).expect("a backplot");
+    let plot = Json::parse(&plot).expect("a JSON answer");
+    let rows = plot.get("notDrawn").items().iter();
+    rows.filter(|row| row.get("reason").as_str() == Some("cycle"))
+        .filter_map(|row| row.get("line").as_int())
+        .collect()
+}
+
+/// Turning: a parameter decides whether such a block drills one hole, and its sense is the
+/// opposite on older controls (0i-D parameters B-64310EN-01, p. 218, 219; 16/18-B B-63530EN-03,
+/// p. 350, 351). The reports list the block as not worked out, and Statistics and Time says why.
+#[test]
+fn a_stored_cycle_on_a_fanuc_lathe_is_never_said_to_drill_nothing() {
+    let lathe = Dialect::new("fanuc-lathe");
+    let program = ["G0 X0. Z5.", "G83 Z-15. R-3. F0.1 K0", "G80"];
+    let extents = lathe.run("extents", &[], &program, None);
+    assert_eq!(extents.findings(), ["2 cycle"]);
+    assert_eq!(extents.ranges(), ["X 0 0 0", "Z 5 5 1"]);
+    assert_eq!(not_drawn(&lathe, &program), [2]);
+    let estimate = time(&lathe, &program);
+    let said = estimate.said(2);
+    assert!(
+        said.contains("with K0 a parameter of the control (K0D"),
+        "{said}"
+    );
+    // Without the count the block drills: no parameter to look up.
+    for count in ["", " K1", " K3"] {
+        let block = format!("G83 Z-15. R-3. F0.1{count}");
+        let said = time(&lathe, &["G0 X0. Z5.", &block, "G80"]).said(2);
+        assert!(said.contains("G83"), "{said}");
+        assert!(!said.contains("parameter of the control"), "{said}");
     }
 }

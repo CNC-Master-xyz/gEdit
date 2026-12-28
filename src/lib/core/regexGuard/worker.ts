@@ -16,9 +16,10 @@ export interface GuardRequest {
   job: GuardJob;
 }
 
-/** What the worker posts back: `started` before each probe, then `result` (or `error`). */
+/** What the worker posts back: `started` before each probe, `again` before a slow miss is asked again, then `result` (or `error`). */
 export type GuardReply =
   | { seq: number; started: string }
+  | { seq: number; again: true }
   | { seq: number; result: GuardJobResult }
   | { seq: number; error: string };
 
@@ -27,7 +28,10 @@ export function installGuardWorker(scope: GuardWorkerScope): void {
     const request = event.data as GuardRequest;
     if (request === null || typeof request !== 'object' || typeof request.seq !== 'number') return;
     try {
-      const result = runGuardJob(request.job, (id) => scope.postMessage({ seq: request.seq, started: id } satisfies GuardReply));
+      const result = runGuardJob(request.job, {
+        onProbe: (id) => scope.postMessage({ seq: request.seq, started: id } satisfies GuardReply),
+        onSecondLook: () => scope.postMessage({ seq: request.seq, again: true } satisfies GuardReply),
+      });
       scope.postMessage({ seq: request.seq, result } satisfies GuardReply);
     } catch (err) {
       scope.postMessage({ seq: request.seq, error: err instanceof Error ? err.message : String(err) } satisfies GuardReply);

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The file type of NC programs on Linux (5f-11), installed to /usr/share/mime/packages by the
+     packages. The extensions are those of bundle.fileAssociations in tauri.conf.json. It is a
+     kind of plain text, so every text editor still offers to open it. `.nc` also names netCDF
+     data files: the higher weight makes a `.nc` file an NC program. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-nc-program">
+    <comment>NC program</comment>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="text-x-generic"/>
+    <glob pattern="*.nc" weight="60"/>
+    <glob pattern="*.tap"/>
+    <glob pattern="*.cnc"/>
+    <glob pattern="*.eia"/>
+    <glob pattern="*.ncc"/>
+    <glob pattern="*.ptp"/>
+    <glob pattern="*.min"/>
+    <glob pattern="*.ssb"/>
+    <glob pattern="*.mpf"/>
+    <glob pattern="*.spf"/>
+  </mime-type>
+</mime-info>

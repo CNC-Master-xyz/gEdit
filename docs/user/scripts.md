@@ -933,12 +933,22 @@ computed number gets the decimals of the longest word of the cycle. Nothing is r
 value that does not fit its word refuses the cycle.
 
 **The pecks.** A peck depth is measured from the surface of the hole, which on Fanuc is the
-R point, in Klartext `Q203` and on Sinumerik the reference plane. Two values of a
+R point, in Klartext `Q203` and on Sinumerik the reference plane. A negative `Q` in `G73` or
+`G83` is read without its sign on Brother, as its manual says; on Fanuc and Haas, whose manuals
+do not say it clearly, it is refused. Two values of a
 peck cycle are settings of the control and not of the program: how far a high-speed peck
 cycle (`G73`) pulls back between pecks, and how far above the last depth a deep peck cycle
 (`G83`) comes back down at rapid. The form asks for both. They are **prefilled from the
 machine's Motion data** ([Machines](machines.md#motion-and-limits)) and you can change them
 for the run. A program with such a cycle and an empty field is refused.
+
+On Fanuc milling (the 0i-F Plus has it) the program can write this value itself, as `,D` in a
+`G73` or `G83` block that drills: `G83 X10. Y10. Z-20. R2. Q5. ,D1.5 F100.`. It then counts in
+place of the form's value, for this hole and the ones that follow until `G80` or a motion code,
+and the form's value is not asked for. The block is refused when `,D` is 0 or below, when it
+stands in a block that drills no hole, and when the cycle code changes (`G73` after `G83`) and
+the new block does not write `,D` again: the manual does not say what the control does then.
+Statistics and Time, the extents and the Backplot read `,D` the same way.
 
 The field **Units of the peck values** (mm or inch) says in which unit the two values are
 written. It is prefilled from the machine's units in Motion data. When the unit differs from
@@ -956,9 +966,8 @@ Left empty, the values are read in the units of the program.
   address word that is not a code, an `M`, `S`, `T` or `F` word, a block number or a
   parameter of that very cycle. Writing it out would put the stray word on a rapid move.
   Two cases are known: the `I` of the small-hole peck mode of `G83` (a mode set by an M code
-  of the machine), and the `,D` of `G73` and `G83`, the clearance of newer controls (`G83 …
-  Q5. ,D1.5`). gEdit does not read `,D` yet, so the block is refused and the value from the
-  form is never used instead.
+  of the machine), and a `,D` on Haas or Brother, whose manuals do not have it (on Fanuc see
+  *The pecks* above).
 - **A return level that is only assumed.** A Fanuc cycle returns to the initial level
   after `G98` and to the R point after `G99`. If neither the program nor the machine's power-on
   codes say which is in force, the cycle is refused as *the return level is only assumed*:
@@ -1000,21 +1009,35 @@ Left empty, the values are read in the units of the program.
 - **Blocks under `MCALL` that run the cycle without a position.** A block that writes only a
   feed or a spindle speed while `G0` or `G1` is in force, or only `G0`/`G1`, runs the cycle
   again on the control; written out, the hole would be missing.
-- **A block skip (`/`)** on a cycle block, on a line that holds cycle data (a definition, a
-  Fanuc drilling-data line), on a cancel or return mode while a cycle is in force, or on a block
-  that gets the motion code or the feed back from the cycle. Written out, the plain moves would
-  not be skipped the same way.
+- **A block skip (`/`)** on the block that starts the cycle, on a line that holds cycle data (a
+  definition, a Fanuc drilling-data line), on a cancel or return mode while a cycle is in force,
+  or on a block that gets the motion code or the feed back from the cycle. Written out, the plain
+  moves would not be skipped the same way. One case is written out, see
+  *A hole that can be skipped* below.
+- **A position under a new `MCALL` while the one before is still on** (Sinumerik): when no hole
+  was written out under the first `MCALL CYCLE…`, or when it stands above the selection, it stays
+  in the program, and the control would drill it at the position as well. Cancel it with `MCALL`
+  first.
 - **`K0` with a position** (Fanuc): the manual does not say whether the control still goes to
   the position. `K0` without a position is not refused: the control stores the values and
   drills nothing, so the block stays as written, block number and all, and an information row
   says so. The first move written after it carries `G0` and the feed, which ends the cycle on
-  the control as `G80` does.
+  the control as `G80` does. A `K0` line without a cycle code of its own (`Z-20. K0`, Haas
+  `L0`) below a hole that is written out is refused: the cycle has ended there, and the line
+  would move the tool. Write the cycle code into it (`G81 Z-20. K0`).
   A **repeat count above 9999** is refused as well.
-- **`G86` under any spindle code but `M3`.** The manual does not say which way the spindle
-  restarts after the stop, so `G86` is written out only while the clockwise spindle code
-  (`M3`) is in force. Under `M4`, or any other running-spindle code, it is refused
-  (*variant-unknown*, "M4 in force"), and so it is when no spindle direction is known at the
+- **`G86` under any spindle code but `M3`.** After the stop the control starts the spindle
+  clockwise again, whatever way it turned before, so `G86` is written out only while the
+  clockwise spindle code (`M3`) is in force. Under `M4` it is refused (*variant-unknown*, "G86
+  starts the spindle clockwise again; the program runs it counter-clockwise with M4"): check
+  whether the program is meant that way. It is also refused under any other running-spindle
+  code, and so it is when no spindle direction is known at the
   cycle (*value missing*, "the spindle direction in force").
+- **`G85` and `G89` under `G98` with the R point above the initial level** (`G91 G85 … R5.`, or
+  a high `R` under `G90`). The feed out ends at the R point, and the manuals do not show how the
+  control gets from there down to the initial level. Statistics and Time does not time such a
+  cycle and the Backplot does not draw it; both list it. The height behind it is not known until
+  the program writes a `Z`.
 - **`G43`, `G44` or `G49` in a cycle block.** A tool length offset in the block of the cycle
   is refused, because it changes the levels the cycle uses.
 - **Levels and depths that cannot be right.** A set-up clearance or a return distance below
@@ -1032,17 +1055,55 @@ Left empty, the values are read in the units of the program.
 - **A selection that cuts a cycle** (its values above the selection, or blocks that run it
   below), a cycle whose mode would have to be restored below the selection, and a Klartext
   selection that does not reach `END PGM` (the blocks below would need new numbers).
+  A selection may end while a `K0` block still holds its cycle, because that block stays as
+  written; it is refused when a line that is written out ended the cycle or held a value the
+  control still has, also one the stored cycle does not use itself (a `P` of `G82` above a
+  stored `G85`): a block below the selection may count on it.
 
 **Turning programs** are refused whole: the drilling cycles are written out on milling
 programs only.
 
+**A cycle that is still on above the selection.** The first move written in the selection then
+carries `G0`, which ends that cycle on the control, and the feed is written again.
+
 **Undo.** The program is replaced in one step, so one undo takes it back.
 
-Under `CYCLE83` a further-peck reduction `_DAM` of 0 is read as no reduction. A
-`CYCLE83` whose first retract `_DIS1` is 0 (the control works the distance out itself) is
-refused. The newer arguments of `CYCLE82` (`_VARI`, `S_ZA`, `S_FA`, `S_ZD`, `S_FD`) are
+Under `CYCLE83` a further-peck reduction `_DAM` of 0 is read as no reduction. With
+`_DIS1` at 0 the control works out itself how far above the last bottom the feed starts
+again. In a metric program and a hole up to 30 mm deep, measured from the safety distance
+above the surface, that is 0.6 mm, and gEdit writes the moves with it. For a deeper hole the
+manuals do not agree, and for inch they give no value: such a `CYCLE83` is refused until you
+write the distance into `_DIS1`. The newer arguments of `CYCLE82` (`_VARI`, `S_ZA`, `S_FA`, `S_ZD`, `S_FD`) are
 accepted only when they are 0 or left out; any other value is refused until gEdit knows
 what they do.
+
+**A hole that can be skipped.** On Fanuc and Brother, and under `MCALL` on Sinumerik mill, a line
+with a block skip that writes only the `X` and `Y` of one more hole is written out. Its lines
+get the same `/` (or `/2`), except the last one, the move up to the return level:
+
+```
+X20.            X20.
+                G1 Z-5.
+                G0 Z20.
+/X40.           /X40.
+                /Z2.
+                /G1 Z-5.
+                G0 Z20.
+```
+
+The last line stays without the mark so that the tool always comes out of the hole, also when
+somebody turns the switch on while the hole is drilled. With the hole skipped it moves nothing,
+because the tool stands at that level already. gEdit does this only where that holds: a hole of
+the same cycle was written out before, with no other move since; the return level is the same;
+`G90` is in force; and the hole is one feed move down and a rapid up (`G81`, `G82`, `CYCLE81`,
+`CYCLE82`, or a peck cycle that needs one peck only). A peck cycle with more pecks, `G85`, `G86`,
+`G89`, their `CYCLE` forms, `G91`, and Haas (its manual does not say what a skipped line leaves)
+stay refused. A line below that takes its `X` or `Y` from the skipped line is refused too.
+
+A `CYCLE86` with a lift-off in `X` or `Y` (`RPA`, `RPO`) is refused (*start-unknown*) where that
+axis comes from a line that can be skipped, or that a jump passes: the lift-off is a distance from
+the hole, and gEdit writes it as a position. Write the `X` and `Y` of the hole again on a line
+that always runs. Under `G91` the lift-off is written as a distance and needs nothing.
 
 **The way out of `CYCLE86`.** The control brings the tool back to the centre of the hole
 as part of its move up to the return plane. gEdit writes the move to the centre at the
@@ -2762,8 +2823,8 @@ A problem says where it is, for example *package shop-a: lathe.json*.
 **A package script cannot be edited in place.** Its commands in the Scripts tab are listed
 under the package's name. **Edit Script** asks whether to copy it to your scripts folder and edit the copy, and
 **Copy to My Scripts** in the palette makes the same copy. The copy goes
-to your own folder, shadows the original, and is yours to change. To change the package itself,
-edit the files in its folder.
+to your own folder, shadows the original, and is yours to change. A keyboard shortcut you gave the
+original runs the copy from then on. To change the package itself, edit the files in its folder.
 
 **Trust.** A package is as trusted as a script you wrote: its scripts run with your rights (see
 [Security](#security)). Switching a package on is your decision, and nothing runs just because a

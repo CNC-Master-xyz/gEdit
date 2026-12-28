@@ -36,6 +36,7 @@ use std::collections::HashSet;
 use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 
+use icu_normalizer::DecomposingNormalizerBorrowed;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use tauri::AppHandle;
@@ -139,6 +140,8 @@ pub enum RefusalReason {
     BadManifest,
     /// A manifest `format` higher than this build reads.
     NewerFormat,
+    /// Not a refusal of its own: the last row of a list that was cut at [`MAX_REFUSALS_LISTED`].
+    More,
 }
 
 /// One refusal: the entry (empty for the archive as a whole) and the reason.
@@ -535,8 +538,8 @@ impl Inventory {
 }
 
 /// Opens `bytes` as an archive and checks every entry. `Err` lists *every* refusal found (up to
-/// [`MAX_REFUSALS_LISTED`]; a last row with an empty path and the reason of the first one
-/// stands for "and more" when the list was cut), so the user sees all of them at once.
+/// [`MAX_REFUSALS_LISTED`]; a last row with an empty path and [`RefusalReason::More`] stands for
+/// "and more" when the list was cut), so the user sees all of them at once.
 pub fn inventory(bytes: &[u8]) -> Result<Inventory, Vec<Refusal>> {
     let archive_bytes = bytes.len() as u64;
     if archive_bytes > MAX_ARCHIVE_BYTES {
@@ -626,13 +629,7 @@ pub fn inventory(bytes: &[u8]) -> Result<Inventory, Vec<Refusal>> {
         refusals.push(Refusal::new("", RefusalReason::Ratio));
     }
     if !refusals.is_empty() {
-        let more = refusals.len() > MAX_REFUSALS_LISTED;
-        let first = refusals[0].reason;
-        refusals.truncate(MAX_REFUSALS_LISTED);
-        if more {
-            refusals.push(Refusal::new("", first));
-        }
-        return Err(refusals);
+        return Err(capped(refusals));
     }
     Ok(Inventory {
         entries,
@@ -900,11 +897,22 @@ fn join_segments(base: &Path, segments: &[&str]) -> PathBuf {
     path
 }
 
-/// What two entry names are the same under: the name without a closing `/`, case folded (a file
-/// system that folds case keeps one of two such files). The inventory refuses an archive holding
-/// two such names; the export uses the same key to leave the second out.
+/// What two entry names are the same under: the name without a closing `/`, with upper and lower
+/// case folded and in one Unicode form. A Mac keeps one file for two such names (`é` written as
+/// one character or as `e` with an accent mark, `ß` and `ss`, the long `ſ` and `s`), as does any
+/// file system that folds case. The inventory refuses an archive holding two such names; the
+/// export uses the same key to leave the second out.
 fn duplicate_key(name: &str) -> String {
-    name.trim_end_matches('/').to_lowercase()
+    let nfd = DecomposingNormalizerBorrowed::new_nfd();
+    // Folded letter by letter, by way of the capitals, which joins `ſ` to `s` and `ß` to `ss`.
+    let folded: String = nfd
+        .normalize(name.trim_end_matches('/'))
+        .chars()
+        .flat_map(char::to_lowercase)
+        .flat_map(char::to_uppercase)
+        .flat_map(char::to_lowercase)
+        .collect();
+    nfd.normalize(&folded).into_owned()
 }
 
 /// The bytes a JSON object is written as (the shape `config::save_json_object` writes).
@@ -964,9 +972,8 @@ fn refusal_text(refusals: &[Refusal]) -> String {
 /// Cuts a refusal list to [`MAX_REFUSALS_LISTED`], with the "and more" row of [`inventory`].
 fn capped(mut refusals: Vec<Refusal>) -> Vec<Refusal> {
     if refusals.len() > MAX_REFUSALS_LISTED {
-        let first = refusals[0].reason;
         refusals.truncate(MAX_REFUSALS_LISTED);
-        refusals.push(Refusal::new("", first));
+        refusals.push(Refusal::new("", RefusalReason::More));
     }
     refusals
 }
@@ -3665,6 +3672,28 @@ mod tests {
     }
 
     #[test]
+    fn two_names_one_computer_keeps_as_one_file_are_refused() {
+        // 5f-08: the composed and the decomposed `é`, the long `ſ` and `s`, `ß` and `ss`.
+        for (first, second) in [
+            ("scripts/caf\u{e9}.py", "scripts/cafe\u{301}.py"),
+            ("scripts/Caf\u{c9}.py", "scripts/cafe\u{301}.py"),
+            ("scripts/\u{17f}pan.py", "scripts/span.py"),
+            ("scripts/ma\u{df}.py", "scripts/MASS.py"),
+            ("scripts/ma\u{1e9e}.py", "scripts/mass.py"),
+        ] {
+            let bytes = config_zip(&[(first, b"a"), (second, b"b")]);
+            assert_eq!(
+                refused(&bytes),
+                vec![(second.to_string(), RefusalReason::Duplicate)],
+                "{first} and {second}"
+            );
+        }
+        // Different letters stay two files.
+        let bytes = config_zip(&[("scripts/cafe.py", b"a"), ("scripts/caf\u{e9}.py", b"b")]);
+        assert!(inventory(&bytes).is_ok());
+    }
+
+    #[test]
     fn more_than_fifty_refusals_are_cut_with_a_count_row() {
         let mut entries = vec![manifest_raw()];
         for i in 0..60 {
@@ -3673,7 +3702,8 @@ mod tests {
         let p = previewed(&scratch("fifty").1, &raw_zip(&entries));
         assert!(!p.ok);
         assert_eq!(p.refusals.len(), MAX_REFUSALS_LISTED + 1);
-        assert_eq!(p.refusals.last().unwrap().path, "");
+        let last = p.refusals.last().unwrap();
+        assert_eq!((last.path.as_str(), last.reason), ("", RefusalReason::More));
     }
 
     // --- the preview ---
